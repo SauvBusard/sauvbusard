@@ -12,7 +12,6 @@ services:
     build:
       context: ./deploy/garage
     entrypoint: ["s3-init"]
-    command: []
     restart: "no"
     depends_on:
       s3:
