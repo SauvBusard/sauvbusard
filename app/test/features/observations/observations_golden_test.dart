@@ -9,6 +9,8 @@ import 'package:sauvbusard/core/db/daos.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/community/moderation.dart';
+import 'package:sauvbusard/features/community/community_keys.dart';
+import 'package:sauvbusard/features/community/profile_screen.dart';
 import 'package:sauvbusard/features/community/report_sheet.dart';
 import 'package:sauvbusard/features/observations/media_viewer.dart';
 import 'package:sauvbusard/features/observations/mine_screen.dart';
@@ -18,6 +20,7 @@ import 'package:sauvbusard/features/observations/observations_keys.dart';
 import 'package:sauvbusard/features/observations/video_playback.dart';
 
 import '../../core/ui/ui_test_support.dart';
+import '../../support/feature_app.dart' show qa, settle;
 import '../../support/test_app.dart';
 import 'obs_test_support.dart';
 
@@ -155,8 +158,6 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await settle(tester);
 }
 
-Finder qa(String key) => find.byKey(ValueKey<String>(key));
-
 Map<String, Object?> _public({
   int? myVote,
   List<String> duplicates = const [],
@@ -172,7 +173,37 @@ Map<String, Object?> _public({
   videos: [remoteVideo('v1')],
 );
 
+Future<void> _toBottom(WidgetTester tester, AppDatabase db) async {
+  await tester.fling(find.byType(ListView).last, const Offset(0, -3000), 3000);
+  await settle(tester);
+}
+
 final _states = <_State>[
+  _State(
+    'profile_silver',
+    (m, s, db) => _profile(m, s, db, _profileJson()),
+    scales: [1.0, 2.0],
+  ),
+  _State(
+    'profile_new_endorsed',
+    (m, s, db) => _profile(m, s, db, _profileJson(level: 'new', reputation: 12, endorsed: true)),
+  ),
+  _State(
+    'profile_gold_own',
+    (m, s, db) => _profile(m, s, db, _profileJson(level: 'gold', reputation: 93, id: meId), id: meId),
+  ),
+  _State(
+    'profile_blocked',
+    (m, s, db) => _profile(m, s, db, _profileJson(blocked: true)),
+  ),
+  _State(
+    'profile_menu',
+    (m, s, db) => _profile(m, s, db, _profileJson()),
+    prepare: (t, db) => _tap(t, CommunityKeys.profileMore),
+  ),
+  _State('profile_offline', (m, s, db) => _profile(m, s, db, null, online: false)),
+  _State('profile_loading', (m, s, db) => _profile(m, s, db, null, hang: true)),
+  _State('profile_error', (m, s, db) => _profile(m, s, db, null)),
   _State('mine_filled', (m, s, db) => _mine(m, s, db), seed: _seedMine, scales: [1.0, 2.0]),
   _State(
     'mine_pending',
@@ -250,10 +281,19 @@ final _states = <_State>[
   _State(
     'detail_voted',
     (m, s, db) => _detail(m, s, db, 'PUB', _public(myVote: 1)),
-    prepare: (t, db) async {
-      await t.ensureVisible(qa(ObservationsKeys.detailVoteUp));
-      await t.pump();
-    },
+    prepare: _toBottom,
+  ),
+  _State(
+    'detail_public_bottom',
+    (m, s, db) => _detail(m, s, db, 'PUB', _public(duplicates: ['x'])),
+    prepare: _toBottom,
+    scales: [1.0, 2.0],
+  ),
+  _State(
+    'detail_own_bottom',
+    (m, s, db) => _detail(m, s, db, 'OWN', null),
+    seed: _seedOwn,
+    prepare: _toBottom,
   ),
   _State(
     'detail_blurred',
@@ -393,6 +433,55 @@ final _states = <_State>[
     },
   ),
 ];
+
+Map<String, Object?> _profileJson({
+  String level = 'silver',
+  int reputation = 72,
+  bool endorsed = false,
+  bool blocked = false,
+  String id = brunoId,
+}) => {
+  'id': id,
+  'pseudonym': 'obs_bruno',
+  'display_name': null,
+  'role': 'observer',
+  'member_since': '2026-03',
+  'observation_count': 42,
+  'nest_count': 3,
+  'votes_up_received': 36,
+  'votes_down_received': 1,
+  'endorsement_count': 12,
+  'reputation': reputation,
+  'reputation_level': level,
+  'endorsed_by_me': endorsed,
+  'blocked_by_me': blocked,
+};
+
+Widget _profile(
+  SbMode mode,
+  double scale,
+  AppDatabase db,
+  Map<String, Object?>? json, {
+  bool online = true,
+  bool hang = false,
+  String id = brunoId,
+}) => obsApp(
+  mode,
+  scale,
+  ProfileScreen(userId: id),
+  '/users/$id',
+  db: db,
+  scenario: ObsScenario(
+    online: online,
+    handler: (options) async {
+      if (hang) await Completer<void>().future;
+      if (json == null) {
+        return (status: 500, body: {'status': 500, 'code': 'x', 'title': 'x'});
+      }
+      return (status: 200, body: json);
+    },
+  ),
+);
 
 class _Launcher extends StatelessWidget {
   const _Launcher();

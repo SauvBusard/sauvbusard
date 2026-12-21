@@ -37,7 +37,8 @@ class ProfileScreen extends ConsumerWidget {
               title: t.community.profile_title,
               leading: SbLeading.back,
               leadingLabel: t.common.back,
-              onLeading: () => context.canPop() ? context.pop() : context.go('/map'),
+              onLeading: () =>
+                  context.canPop() ? context.pop() : context.go('/map'),
               actions: [
                 if (user != null && !isSelf && !user.blockedByMe)
                   SbOverflowMenu(
@@ -118,13 +119,16 @@ class _ProfileError extends StatelessWidget {
         onAction: onRetry,
       );
     }
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: SbErrorState(
-        qaKey: CommunityKeys.profileError,
-        title: t.community.not_found,
-        retryLabel: t.common.retry,
-        onRetry: onRetry,
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: SbErrorState(
+          qaKey: CommunityKeys.profileError,
+          title: t.community.not_found,
+          retryLabel: t.common.retry,
+          onRetry: onRetry,
+        ),
       ),
     );
   }
@@ -204,7 +208,8 @@ class _ProfileBody extends ConsumerWidget {
     final sb = context.sb;
     final c = sb.colors;
     final since = user.memberSinceDate;
-    final level = t.community.levels[user.reputationLevel] ?? user.reputationLevel;
+    final level =
+        t.community.levels[user.reputationLevel] ?? user.reputationLevel;
     return ListView(
       padding: EdgeInsets.fromLTRB(sb.margin, 16, sb.margin, 32),
       children: [
@@ -223,7 +228,9 @@ class _ProfileBody extends ConsumerWidget {
                     QaId(
                       CommunityKeys.profileMemberSince,
                       child: Text(
-                        t.community.member_since(month: SbFormat.monthYear(since)),
+                        t.community.member_since(
+                          month: SbFormat.monthYear(since),
+                        ),
                         style: sb.text.bodySmall.copyWith(color: c.inkMuted),
                       ),
                     ),
@@ -270,7 +277,9 @@ class _ProfileBody extends ConsumerWidget {
                         children: [
                           TextSpan(
                             text: '${t.community.reputation} ',
-                            style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                            style: sb.text.bodySmall.copyWith(
+                              color: c.inkMuted,
+                            ),
                           ),
                           TextSpan(
                             text: t.community.reputation_value(
@@ -290,34 +299,25 @@ class _ProfileBody extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: SbStatTile(
-                size: SbStatSize.compact,
-                label: t.community.observations,
-                value: SbFormat.integer(user.observationCount),
-                qaKey: CommunityKeys.profileObservations,
-              ),
+        _StatTiles(
+          tiles: [
+            SbStatTile(
+              size: SbStatSize.compact,
+              label: t.community.observations,
+              value: SbFormat.integer(user.observationCount),
+              qaKey: CommunityKeys.profileObservations,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: SbStatTile(
-                size: SbStatSize.compact,
-                label: t.community.nests,
-                value: SbFormat.integer(user.nestCount),
-                qaKey: CommunityKeys.profileNests,
-              ),
+            SbStatTile(
+              size: SbStatSize.compact,
+              label: t.community.nests,
+              value: SbFormat.integer(user.nestCount),
+              qaKey: CommunityKeys.profileNests,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: SbStatTile(
-                size: SbStatSize.compact,
-                label: t.community.endorsements_count,
-                value: SbFormat.integer(user.endorsementCount),
-                valueQaKey: CommunityKeys.profileEndorseCount,
-              ),
+            SbStatTile(
+              size: SbStatSize.compact,
+              label: t.community.endorsements_count,
+              value: SbFormat.integer(user.endorsementCount),
+              valueQaKey: CommunityKeys.profileEndorseCount,
             ),
           ],
         ),
@@ -412,13 +412,52 @@ class _ReputationBar extends StatelessWidget {
                 height: 16,
                 child: Stack(
                   children: [
-                    Positioned(left: box.maxWidth * 0.4 - 8, child: Text('40', style: style)),
-                    Positioned(left: box.maxWidth * 0.7 - 8, child: Text('70', style: style)),
+                    Positioned(
+                      left: box.maxWidth * 0.4 - 8,
+                      child: Text('40', style: style),
+                    ),
+                    Positioned(
+                      left: box.maxWidth * 0.7 - 8,
+                      child: Text('70', style: style),
+                    ),
                   ],
                 ),
               );
             },
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTiles extends StatelessWidget {
+  const _StatTiles({required this.tiles});
+
+  final List<Widget> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final stacked = MediaQuery.textScalerOf(context).scale(14) > 19;
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < tiles.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            tiles[i],
+          ],
+        ],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < tiles.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(child: tiles[i]),
+          ],
         ],
       ),
     );

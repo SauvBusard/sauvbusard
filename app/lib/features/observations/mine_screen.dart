@@ -27,16 +27,16 @@ final pendingObservationIdsProvider = StreamProvider<Set<String>>(
 
 final minePhotoCountsProvider = StreamProvider<Map<String, int>>((ref) {
   final db = ref.watch(appDatabaseProvider);
-  return (db.select(db.photosLocal)..where((p) => p.deletedAt.isNull()))
-      .watch()
-      .map((rows) {
-        final counts = <String, int>{};
-        for (final r in rows) {
-          final id = r.observationId;
-          if (id != null) counts[id] = (counts[id] ?? 0) + 1;
-        }
-        return counts;
-      });
+  return (db.select(
+    db.photosLocal,
+  )..where((p) => p.deletedAt.isNull())).watch().map((rows) {
+    final counts = <String, int>{};
+    for (final r in rows) {
+      final id = r.observationId;
+      if (id != null) counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return counts;
+  });
 });
 
 class MineScreen extends ConsumerStatefulWidget {
@@ -76,13 +76,16 @@ class _MineScreenState extends ConsumerState<MineScreen> {
           padding: EdgeInsets.all(16),
           child: SbSkeleton(kind: SbSkeletonKind.list, count: 6),
         ),
-        error: (_, _) => Padding(
-          padding: const EdgeInsets.all(16),
-          child: SbErrorState(
-            qaKey: ObservationsKeys.mineError,
-            title: t.observations.mine.load_error,
-            retryLabel: t.common.retry,
-            onRetry: () => ref.invalidate(liveObservationsProvider),
+        error: (_, _) => Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SbErrorState(
+              qaKey: ObservationsKeys.mineError,
+              title: t.observations.mine.load_error,
+              retryLabel: t.common.retry,
+              onRetry: () => ref.invalidate(liveObservationsProvider),
+            ),
           ),
         ),
         data: (items) {
@@ -117,7 +120,9 @@ class _MineScreenState extends ConsumerState<MineScreen> {
             children: [
               _FilterBar(
                 selected: _filter,
-                pendingCount: all.where((e) => e.sync == MineSync.pending).length,
+                pendingCount: all
+                    .where((e) => e.sync == MineSync.pending)
+                    .length,
                 errorCount: all.where((e) => e.sync == MineSync.error).length,
                 onSelected: (f) => setState(() => _filter = f),
               ),
@@ -133,9 +138,14 @@ class _MineScreenState extends ConsumerState<MineScreen> {
                                 height: box.maxHeight,
                                 child: SbEmptyState(
                                   icon: Icons.filter_list_off_rounded,
-                                  title: t.observations.mine.filtered_empty_title,
-                                  message: t.observations.mine.filtered_empty_message,
-                                  actionLabel: t.observations.mine.filtered_empty_action,
+                                  title:
+                                      t.observations.mine.filtered_empty_title,
+                                  message: t
+                                      .observations
+                                      .mine
+                                      .filtered_empty_message,
+                                  actionLabel:
+                                      t.observations.mine.filtered_empty_action,
                                   onAction: () =>
                                       setState(() => _filter = MineFilter.all),
                                 ),

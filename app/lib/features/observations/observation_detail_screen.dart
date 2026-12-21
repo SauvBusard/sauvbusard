@@ -399,6 +399,7 @@ class _DetailBody extends ConsumerWidget {
                   label: t.common.edit,
                   kind: SbButtonKind.outline,
                   leading: const Icon(Icons.edit_outlined),
+                  expanded: true,
                   qaKey: ObservationsKeys.detailEdit,
                   onPressed: () => context.push('/observations/${view.id}/edit'),
                 ),
@@ -409,6 +410,7 @@ class _DetailBody extends ConsumerWidget {
                   label: t.common.delete,
                   kind: SbButtonKind.dangerOutline,
                   leading: const Icon(Icons.delete_outline_rounded),
+                  expanded: true,
                   qaKey: ObservationsKeys.detailDelete,
                   onPressed: () => _confirmDelete(context, ref, view.id),
                 ),
@@ -555,9 +557,9 @@ class _WhenWhere extends ConsumerWidget {
       miniMap = const SbMiniMap(kind: SbMiniMapKind.blurred, height: 120);
     } else if (!online) {
       miniMap = SbMiniMap(
-        kind: SbMiniMapKind.coordinates,
+        kind: SbMiniMapKind.unavailable,
         height: 120,
-        coordinates: coordinates,
+        message: t.observations.map_unavailable,
       );
     } else {
       final accuracy = view.gpsAccuracyM;
@@ -917,6 +919,31 @@ class _VoteButton extends StatelessWidget {
   }
 }
 
+class _VoteButtons extends StatelessWidget {
+  const _VoteButtons({required this.up, required this.down});
+
+  final Widget up;
+  final Widget down;
+
+  @override
+  Widget build(BuildContext context) {
+    final stacked = MediaQuery.textScalerOf(context).scale(14) > 19;
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [up, const SizedBox(height: 8), down],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: up),
+        const SizedBox(width: 8),
+        Expanded(child: down),
+      ],
+    );
+  }
+}
+
 class _VoteSection extends ConsumerWidget {
   const _VoteSection({required this.view, required this.state});
 
@@ -946,30 +973,23 @@ class _VoteSection extends ConsumerWidget {
             child: Text(t.observations.vote_title, style: sb.text.label),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _VoteButton(
-                  qaKey: ObservationsKeys.detailVoteUp,
-                  active: view.myVote == 1,
-                  icon: Icons.thumb_up_outlined,
-                  activeIcon: Icons.thumb_up_rounded,
-                  label: t.observations.vote_up(count: view.votesUp),
-                  onTap: onVote == null ? null : () => onVote(1),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _VoteButton(
-                  qaKey: ObservationsKeys.detailVoteDown,
-                  active: view.myVote == -1,
-                  icon: Icons.thumb_down_outlined,
-                  activeIcon: Icons.thumb_down_rounded,
-                  label: t.observations.vote_down(count: view.votesDown),
-                  onTap: onVote == null ? null : () => onVote(-1),
-                ),
-              ),
-            ],
+          _VoteButtons(
+            up: _VoteButton(
+              qaKey: ObservationsKeys.detailVoteUp,
+              active: view.myVote == 1,
+              icon: Icons.thumb_up_outlined,
+              activeIcon: Icons.thumb_up_rounded,
+              label: t.observations.vote_up(count: view.votesUp),
+              onTap: onVote == null ? null : () => onVote(1),
+            ),
+            down: _VoteButton(
+              qaKey: ObservationsKeys.detailVoteDown,
+              active: view.myVote == -1,
+              icon: Icons.thumb_down_outlined,
+              activeIcon: Icons.thumb_down_rounded,
+              label: t.observations.vote_down(count: view.votesDown),
+              onTap: onVote == null ? null : () => onVote(-1),
+            ),
           ),
           const SizedBox(height: 12),
           QaId(

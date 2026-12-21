@@ -51,4 +51,7 @@ class ProfileController extends AsyncNotifier<PublicUser> {
 }
 
 final profileProvider = AsyncNotifierProvider.autoDispose
-    .family<ProfileController, PublicUser, String>(ProfileController.new);
+    .family<ProfileController, PublicUser, String>(
+      ProfileController.new,
+      retry: (_, _) => null,
+    );
