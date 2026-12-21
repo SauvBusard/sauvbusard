@@ -1,6 +1,6 @@
 <script lang="ts">
   import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { navigate } from '../../app/router.svelte';
   import { api, ApiError } from '../../lib/api';
   import { invalidate } from '../../lib/data';
@@ -48,11 +48,17 @@
 
   let { record = null, returnTo = '/observations' }: { record?: ObservationRecord | null; returnTo?: string } = $props();
 
-  const editing = record !== null;
+  const initial = untrack(() => ({
+    editing: record !== null,
+    draft: record ? fromRecord(record) : emptyDraft(loadLast()),
+    id: record?.id ?? uuidv7(),
+    version: record?.updated_at ?? null,
+  }));
+  const editing = initial.editing;
   let ref = $state<FullReference | null>(null);
   let loadError = $state<Error | null>(null);
-  let draft = $state<ObservationDraft>(record ? fromRecord(record) : emptyDraft(loadLast()));
-  let baseline = $state(JSON.stringify(draft));
+  let draft = $state<ObservationDraft>(initial.draft);
+  let baseline = $state(JSON.stringify(initial.draft));
   let errors = $state<Errors>({});
   let showErrors = $state(false);
   let saving = $state(false);
@@ -61,8 +67,8 @@
   let conflict = $state(false);
   let nearby = $state<{ id: string; lat: number; lon: number; label?: string }[]>([]);
   let scope = $state<HTMLElement>();
-  let currentId = $state(record?.id ?? uuidv7());
-  let version = $state<string | null>(record?.updated_at ?? null);
+  let currentId = $state(initial.id);
+  let version = $state<string | null>(initial.version);
   let summary = $state<HTMLElement>();
   let key = $state(0);
 
@@ -246,6 +252,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
+    if (!scope?.contains(event.target as Node)) return;
     if (matchesCombo(event, 'Mod+Shift+Enter')) {
       event.preventDefault();
       if (!editing) void submit(true);
@@ -274,7 +281,9 @@
   const title = $derived(editing ? 'Modifier l’observation' : 'Nouvelle observation');
 </script>
 
-<form class="entry" bind:this={scope} data-testid={TID.obs.screen} novalidate onsubmit={(e) => { e.preventDefault(); void submit(false); }} {onkeydown}>
+<svelte:window {onkeydown} />
+
+<form class="entry" bind:this={scope} data-testid={TID.obs.screen} novalidate onsubmit={(e) => { e.preventDefault(); void submit(false); }}>
   <header class="top">
     <h1 tabindex="-1">{title}</h1>
   </header>

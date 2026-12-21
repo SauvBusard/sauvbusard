@@ -44,6 +44,16 @@
     notes: 'auto',
   };
 
+  const states = $derived(
+    rows.map((row, i) => {
+      const v = validations[i];
+      const blank = isBlank(row);
+      const bad = !blank && (!v?.record || Object.values(row.serverErrors).some(Boolean) || !!row.rowError);
+      const errors = Object.keys(v?.errors ?? {}).length + Object.values(row.serverErrors).filter(Boolean).length + (row.rowError ? 1 : 0);
+      return { blank, bad, errors, state: blank ? 'blank' : bad ? 'error' : 'ok' };
+    }),
+  );
+
   function cellMessage(i: number, field: FieldKey): string | null {
     return rows[i]!.serverErrors[field] ?? validations[i]?.errors[field] ?? null;
   }
@@ -106,14 +116,10 @@
     </thead>
     <tbody>
       {#each rows as row, i (row.id)}
-        {@const v = validations[i]}
-        {@const blank = isBlank(row)}
-        {@const bad = !blank && (!v?.record || Object.values(row.serverErrors).some(Boolean) || !!row.rowError)}
-        <tr data-testid={TID.series.row(i)} class:bad>
+        <tr data-testid={TID.series.row(i)} class={{ bad: states[i]?.bad }}>
           <td class="num">{i + 1}</td>
           {#each FIELDS as field (field)}
-            {@const message = cellMessage(i, field)}
-            <td class:err={!!message}>
+            <td class={{ err: !!cellMessage(i, field) }}>
               <input
                 type="text"
                 value={row.cells[field]}
@@ -124,11 +130,10 @@
                 placeholder={PLACEHOLDER[field]}
                 autocomplete="off"
                 spellcheck="false"
-                class:mono={field === 'date' || field === 'time' || field === 'lat' || field === 'lon'}
-                class:right={field === 'count' || field === 'breeding_index'}
+                class={{ mono: field === 'date' || field === 'time' || field === 'lat' || field === 'lon', right: field === 'count' || field === 'breeding_index' }}
                 aria-label="{FIELD_LABEL[field]}, ligne {i + 1}"
-                aria-invalid={message ? 'true' : undefined}
-                title={message ?? undefined}
+                aria-invalid={cellMessage(i, field) ? 'true' : undefined}
+                title={cellMessage(i, field) ?? undefined}
                 data-row={i}
                 data-field={field}
                 data-testid={TID.series.cell(i, field)}
@@ -136,12 +141,12 @@
             </td>
           {/each}
           <td class="state">
-            <span class="status" data-testid={TID.series.rowStatus(i)} data-state={blank ? 'blank' : bad ? 'error' : 'ok'}>
-              {#if blank}
+            <span class="status" data-testid={TID.series.rowStatus(i)} data-state={states[i]?.state}>
+              {#if states[i]?.blank}
                 <span class="sr">Ligne vide</span>
-              {:else if bad}
+              {:else if states[i]?.bad}
                 <CircleXIcon size={16} aria-hidden="true" />
-                <span class="count">{Object.keys(v?.errors ?? {}).length + Object.values(row.serverErrors).filter(Boolean).length + (row.rowError ? 1 : 0)}</span>
+                <span class="count">{states[i]?.errors}</span>
                 <span class="sr">en erreur</span>
               {:else}
                 <CircleCheckIcon size={16} aria-hidden="true" />
