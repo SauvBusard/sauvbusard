@@ -20,7 +20,7 @@
   import PageHead from '../../lib/ui/PageHeader.svelte';
   import { TID } from './testids';
   import TypeIcon from './TypeIcon.svelte';
-  import { daysLeft, daysLeftLabel, itemKey, restoreErrorMessage, restoreOrder, TYPE_LABELS, urgency, type TrashItem, type TrashType } from './trash';
+  import { daysLeft, daysLeftLabel, frenchLabel, itemKey, restoreErrorMessage, restoreOrder, TYPE_LABELS, urgency, type TrashItem, type TrashType } from './trash';
 
   const trash = createPaged<TrashItem>('/me/trash', 100);
   const s = trash.state;
@@ -42,11 +42,11 @@
   const idOf = (key: string) => key.slice(key.indexOf(':') + 1);
 
   const columns: ColumnDef<TrashItem>[] = [
-    col('label', 'Libellé', 340, (i) => i.label, { rich: true }),
+    col('label', 'Libellé', 340, (i) => frenchLabel(i.label), { rich: true }),
     col('type', 'Type', 130, (i) => TYPE_LABELS[i.type]),
     col('deleted', 'Supprimé le', 120, (i) => i.deleted_at, { text: (i) => formatDate(i.deleted_at) }),
     col('left', 'Purge dans', 150, (i) => i.purge_at, { rich: true, text: (i) => daysLeftLabel(daysLeft(i.purge_at, now)) }),
-    col('bytes', 'Taille', 90, (i) => i.bytes ?? null, { align: 'end', text: (i) => (i.bytes ? formatBytes(i.bytes) : '—') }),
+    col('bytes', 'Taille', 90, (i) => i.bytes ?? null, { align: 'end', text: (i) => (i.bytes ? formatBytes(i.bytes) : '–') }),
     col('actions', 'Actions', 84, () => null, { rich: true, text: () => '', exportable: false }),
   ];
   const grid = createGrid(() => columns);
@@ -132,7 +132,7 @@
 
   const purgeMessage = $derived(
     purging && purging.length === 1
-      ? `« ${purging[0]?.label} » sera effacé ainsi que ses fichiers. Cette action est irréversible.`
+      ? `« ${frenchLabel(purging[0]?.label ?? '')} » sera effacé ainsi que ses fichiers. Cette action est irréversible.`
       : `${formatInt(purging?.length ?? 0)} éléments seront effacés ainsi que leurs fichiers. Cette action est irréversible.`,
   );
 </script>
@@ -171,18 +171,18 @@
       label="Ma corbeille"
       noun={['élément', 'éléments']}
       height={gridHeight(items.length, grid.density, 12)}
-      rowLabel={(i) => i.label}
+      rowLabel={(i) => frenchLabel(i.label)}
       testids={{ row: (key) => TID.row(idOf(key)) }}
     >
       {#snippet cell(item, c)}
         {#if c.key === 'label'}
-          <span class="label" title={item.label}><TypeIcon type={item.type} /><span class="text">{item.label}</span></span>
+          <span class="label" title={frenchLabel(item.label)}><TypeIcon type={item.type} /><span class="text">{frenchLabel(item.label)}</span></span>
         {:else if c.key === 'left'}
           <Badge tone={urgency(daysLeft(item.purge_at, now))} testid={TID.daysLeft(item.id)}>{daysLeftLabel(daysLeft(item.purge_at, now))}</Badge>
         {:else}
           <span class="row-actions">
-            <IconButton icon={RotateCcwIcon} label="Restaurer {item.label}" size="sm" disabled={working} onclick={() => restore([item])} testid={TID.restore(item.id)} />
-            <IconButton icon={Trash2Icon} label="Supprimer définitivement {item.label}" size="sm" disabled={working} onclick={() => askPurge([item])} testid={TID.purge(item.id)} />
+            <IconButton icon={RotateCcwIcon} label="Restaurer {frenchLabel(item.label)}" size="sm" disabled={working} onclick={() => restore([item])} testid={TID.restore(item.id)} />
+            <IconButton icon={Trash2Icon} label="Supprimer définitivement {frenchLabel(item.label)}" size="sm" disabled={working} onclick={() => askPurge([item])} testid={TID.purge(item.id)} />
           </span>
         {/if}
       {/snippet}

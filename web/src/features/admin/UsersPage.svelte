@@ -33,11 +33,11 @@
     col('status', 'État', 95, (u) => STATUS_LABEL[u.status], { rich: true }),
     col('created', 'Créé', 95, (u) => u.created_at, { serverSort: 'created_at', text: (u) => formatDate(u.created_at) }),
     col('seen', 'Vu', 115, (u) => u.last_seen_at, { serverSort: 'last_seen_at', text: (u) => formatRelative(u.last_seen_at) }),
-    col('synced', 'Synchro', 115, (u) => u.last_sync_at, { text: (u) => (u.last_sync_at ? formatRelative(u.last_sync_at) : '—') }),
+    col('synced', 'Synchro', 115, (u) => u.last_sync_at, { text: (u) => (u.last_sync_at ? formatRelative(u.last_sync_at) : '–') }),
     col('observations', 'Observ.', 70, (u) => u.observation_count, { align: 'end', text: (u) => formatInt(u.observation_count) }),
     col('nests', 'Nids', 55, (u) => u.nest_count, { align: 'end', text: (u) => formatInt(u.nest_count) }),
     col('storage', 'Stockage', 90, (u) => u.media_bytes, { align: 'end', serverSort: 'media_bytes', text: (u) => formatBytes(u.media_bytes) }),
-    col('totp', '2FA', 50, (u) => (u.totp_enabled ? 1 : 0), { text: (u) => (u.totp_enabled ? 'Oui' : '—') }),
+    col('totp', '2FA', 50, (u) => (u.totp_enabled ? 1 : 0), { text: (u) => (u.totp_enabled ? 'Oui' : '–') }),
   ];
   const grid = createGrid(() => columns, [{ key: 'created', desc: true }]);
   const serverSort = $derived.by<UserSort>(() => {

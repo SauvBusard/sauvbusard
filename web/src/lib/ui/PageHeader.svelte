@@ -16,7 +16,7 @@
 <style>
   .head {
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-4);
     flex-wrap: wrap;

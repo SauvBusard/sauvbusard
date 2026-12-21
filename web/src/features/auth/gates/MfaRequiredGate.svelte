@@ -32,7 +32,7 @@
   .gate {
     display: flex;
     gap: var(--space-4);
-    max-width: 680px;
+    max-width: 720px;
     margin: var(--space-12) auto;
     padding: var(--space-6);
     border: 1px solid var(--border);
