@@ -1,9 +1,13 @@
 <script lang="ts">
-  import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
   import DownloadIcon from '@lucide/svelte/icons/download';
   import { href } from '../../app/router.svelte';
   import { useQuery } from '../../lib/data';
+  import { csvFilename, toCsv } from '../../lib/export/csv';
+  import { downloadText } from '../../lib/export/download';
+  import DataTable from '../../lib/table/DataTable.svelte';
+  import type { ColumnDef, OpenRequest } from '../../lib/table/types';
   import Button from '../../lib/ui/Button.svelte';
+  import Dialog from '../../lib/ui/Dialog.svelte';
   import DateField from '../../lib/ui/DateField.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorState from '../../lib/ui/ErrorState.svelte';
@@ -12,9 +16,11 @@
   import Tabs from '../../lib/ui/Tabs.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { formatDate, formatDateTime } from '../../lib/ui/format';
-  import { adminMessage, ENTITY_LABEL, EVENT_SHORT, getAudit, getEvents, getUsers, TARGET_LABEL, type AdminEvent, type AuditEntry } from './api';
-  import { downloadCsv, toCsv } from './csv';
+  import { adminMessage, ENTITY_LABEL, EVENT_SHORT, getAudit, getEvents, getSectors, getUsers, TARGET_LABEL, type AdminEvent, type AuditEntry } from './api';
+  import { auditDetail, detailSummary } from './auditDetail';
+  import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
+  import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
 
   let tab = $state('events');
@@ -27,13 +33,49 @@
   let cursor = $state<string | null>(null);
   let loading = $state(false);
   let error = $state<string | null>(null);
-  let open = $state<string | null>(null);
+  let opened = $state<AdminEvent | null>(null);
+  let detailOpen = $state(false);
+  let activeEvent = $state<string | null>(null);
+
+  defaultActive(
+    () => events.map((e) => e.id),
+    () => activeEvent,
+    (id) => (activeEvent = id),
+  );
+
   let seq = 0;
 
   const admins = useQuery(() => 'admin/users-admins', (s) => getUsers({ role: 'admin', limit: 100 }, s));
   const actorOptions = $derived((admins.data?.items ?? []).map((u) => ({ value: u.id, label: u.pseudonym })));
   const rows = $derived(tab === 'events' ? events : access);
-  const SECRET = /password|secret|token/i;
+  const sectorsQuery = useQuery(() => 'admin/sectors', (s) => getSectors(s));
+  const sectorNames = $derived(Object.fromEntries((sectorsQuery.data?.features ?? []).map((f) => [f.id, f.properties.name])));
+  const linesOf = (e: AdminEvent) => auditDetail(e.detail, { sectors: sectorNames });
+
+  const eventColumns: ColumnDef<AdminEvent>[] = [
+    col('at', 'Date', 150, (e) => e.at, { text: (e) => formatDateTime(e.at) }),
+    col('actor', 'Acteur', 140, (e) => e.actor_pseudonym),
+    col('action', 'Action', 190, (e) => EVENT_SHORT[e.action] ?? e.action),
+    col('target', 'Cible', 190, (e) => `${TARGET_LABEL[e.target_type] ?? e.target_type} ${e.target_id.slice(-8)}`, { rich: true }),
+    col('detail', 'Détail', 460, (e) => detailSummary(linesOf(e)), { text: (e) => detailSummary(linesOf(e)) || '—' }),
+  ];
+  const accessColumns: ColumnDef<AuditEntry>[] = [
+    col('day', 'Jour', 110, (a) => a.day, { text: (a) => formatDate(a.day) }),
+    col('first_at', 'Premier accès', 150, (a) => a.first_at, { text: (a) => formatDateTime(a.first_at) }),
+    col('actor', 'Acteur', 150, (a) => a.actor_pseudonym),
+    col('type', 'Type', 180, (a) => ENTITY_LABEL[a.entity_type] ?? a.entity_type),
+    col('entity', 'Entité', 300, (a) => a.entity_id, { mono: true }),
+  ];
+  const eventGrid = createGrid(() => eventColumns);
+  const accessGrid = createGrid(() => accessColumns);
+  const accessKey = (a: AuditEntry) => `${a.actor_id}|${a.entity_type}|${a.entity_id}|${a.day}`;
+
+  function openEvent(req: OpenRequest) {
+    const found = events.find((e) => e.id === req.id);
+    if (!found || !auditDetail(found.detail).length) return;
+    opened = found;
+    detailOpen = true;
+  }
 
   function query(after: string | null): Record<string, string | number | null> {
     const q: Record<string, string | number | null> = { limit: 50, actor_id: actor || null, from: from || null, to: to || null, cursor: after };
@@ -66,7 +108,6 @@
 
   $effect(() => {
     void [tab, actor, from, to];
-    open = null;
     void load(false);
   });
 
@@ -76,24 +117,15 @@
     targetTimer = setTimeout(() => load(false), 300);
   }
 
-  function clean(value: unknown): unknown {
-    if (Array.isArray(value)) return value.map(clean);
-    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, SECRET.test(k) ? '•••' : clean(v)]));
-    return value;
-  }
-
-  const detail = (e: AdminEvent) => JSON.stringify(clean(e.detail), null, 2);
-  const summary = (e: AdminEvent) => {
-    const keys = Object.entries(e.detail ?? {});
-    return keys.length ? keys.map(([k, v]) => `${k} : ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ') : '';
-  };
-
   function exportCsv() {
-    const stamp = new Date().toISOString().slice(0, 10);
     if (tab === 'events') {
-      downloadCsv(`journal-actions-${stamp}.csv`, toCsv(['date', 'acteur', 'action', 'type_cible', 'cible', 'detail'], events.map((e) => [e.at, e.actor_pseudonym, e.action, e.target_type, e.target_id, JSON.stringify(clean(e.detail))])));
+      const header = ['date', 'acteur', 'action', 'type_cible', 'cible', 'detail'];
+      const body = events.map((e) => [e.at, e.actor_pseudonym, EVENT_SHORT[e.action] ?? e.action, TARGET_LABEL[e.target_type] ?? e.target_type, e.target_id, detailSummary(linesOf(e))]);
+      downloadText(toCsv(header, body), csvFilename('journal-actions'));
     } else {
-      downloadCsv(`journal-acces-${stamp}.csv`, toCsv(['jour', 'premier_acces', 'acteur', 'type', 'entite'], access.map((a) => [a.day, a.first_at, a.actor_pseudonym, a.entity_type, a.entity_id])));
+      const header = ['jour', 'premier_acces', 'acteur', 'type', 'entite'];
+      const body = access.map((a) => [a.day, a.first_at, a.actor_pseudonym, ENTITY_LABEL[a.entity_type] ?? a.entity_type, a.entity_id]);
+      downloadText(toCsv(header, body), csvFilename('journal-acces'));
     }
   }
 
@@ -106,15 +138,11 @@
 </script>
 
 <section class="adm-page" data-testid={TID.audit.screen}>
-  <header class="adm-head">
-    <div>
-      <h1 tabindex="-1">Journal</h1>
-      <p class="sub">Actions d’administration (conservées 1 an) et accès aux positions exactes.</p>
-    </div>
-    <div class="adm-actions">
+  <PageHead title="Journal" lead="Actions d’administration (conservées 1 an) et accès aux positions exactes.">
+    {#snippet actions()}
       <Button icon={DownloadIcon} disabled={!rows.length} onclick={exportCsv} testid={TID.audit.exportCsv}>Exporter CSV</Button>
-    </div>
-  </header>
+    {/snippet}
+  </PageHead>
 
   <Tabs
     label="Journaux"
@@ -143,92 +171,95 @@
   {:else if !rows.length}
     <EmptyState title="Aucune entrée" text="Aucune ligne ne correspond à ces filtres sur la période." />
   {:else}
-    <div class="adm-table-wrap">
-      {#if tab === 'events'}
-        <table class="adm-table">
-          <thead><tr><th class="check"></th><th>Date</th><th>Acteur</th><th>Action</th><th>Cible</th><th>Détail</th></tr></thead>
-          <tbody>
-            {#each events as e, i (e.id)}
-              <tr data-testid={TID.audit.row(i)} data-action={e.action}>
-                <td class="check">
-                  <button type="button" class="chev" aria-expanded={open === e.id} aria-label="Détail de l’action {i + 1}" onclick={() => (open = open === e.id ? null : e.id)}>
-                    <ChevronRightIcon size={14} class={open === e.id ? 'rot' : ''} aria-hidden="true" />
-                  </button>
-                </td>
-                <td class="tnum">{formatDateTime(e.at)}</td>
-                <td><b>{e.actor_pseudonym}</b></td>
-                <td>{EVENT_SHORT[e.action] ?? e.action}</td>
-                <td>
-                  <span class="muted">{TARGET_LABEL[e.target_type] ?? e.target_type}</span>
-                  {#if e.target_type === 'user'}<a class="mono idl" href={href(`/admin/utilisateurs/${e.target_id}`)}>{e.target_id.slice(-8)}</a>{:else}<span class="mono">{e.target_id.slice(-8)}</span>{/if}
-                </td>
-                <td class="wide muted" title={summary(e)}>{summary(e)}</td>
-              </tr>
-              {#if open === e.id}
-                <tr class="det"><td></td><td colspan="5"><pre>{detail(e)}</pre></td></tr>
-              {/if}
-            {/each}
-          </tbody>
-        </table>
-      {:else}
-        <table class="adm-table">
-          <thead><tr><th>Jour</th><th>Premier accès</th><th>Acteur</th><th>Type</th><th>Entité</th></tr></thead>
-          <tbody>
-            {#each access as a, i (a.actor_id + a.entity_type + a.entity_id + a.day)}
-              <tr data-testid={TID.audit.row(i)}>
-                <td class="tnum">{formatDate(a.day)}</td>
-                <td class="tnum">{formatDateTime(a.first_at)}</td>
-                <td><b>{a.actor_pseudonym}</b></td>
-                <td>{ENTITY_LABEL[a.entity_type] ?? a.entity_type}</td>
-                <td class="wide mono" title={a.entity_id}>{a.entity_id}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      {/if}
-    </div>
+    {#if tab === 'events'}
+      <DataTable
+        rows={eventGrid.sorted(events)}
+        columns={eventColumns}
+        visible={eventGrid.visible}
+        rowId={(e) => e.id}
+        bind:activeId={activeEvent}
+        density={eventGrid.density}
+        sort={eventGrid.sort}
+        onsort={eventGrid.setSort}
+        ondensity={eventGrid.setDensity}
+        onvisible={eventGrid.setVisible}
+        defaultVisible={eventGrid.defaults}
+        onopen={openEvent}
+        label="Actions d’administration"
+        noun={['action', 'actions']}
+        height={gridHeight(events.length, eventGrid.density, 14)}
+        rowLabel={(e) => `${e.actor_pseudonym} : ${EVENT_SHORT[e.action] ?? e.action}`}
+        testids={{ row: (_id, i) => TID.audit.row(i) }}
+      >
+        {#snippet cell(e)}
+          <span class="target">
+            <span class="muted">{TARGET_LABEL[e.target_type] ?? e.target_type}</span>
+            {#if e.target_type === 'user'}<a class="mono idl" href={href(`/admin/utilisateurs/${e.target_id}`)}>{e.target_id.slice(-8)}</a>{:else}<span class="mono">{e.target_id.slice(-8)}</span>{/if}
+          </span>
+        {/snippet}
+      </DataTable>
+    {:else}
+      <DataTable
+        rows={accessGrid.sorted(access)}
+        columns={accessColumns}
+        visible={accessGrid.visible}
+        rowId={accessKey}
+        density={accessGrid.density}
+        sort={accessGrid.sort}
+        onsort={accessGrid.setSort}
+        ondensity={accessGrid.setDensity}
+        onvisible={accessGrid.setVisible}
+        defaultVisible={accessGrid.defaults}
+        label="Accès aux positions exactes"
+        noun={['accès', 'accès']}
+        height={gridHeight(access.length, accessGrid.density, 14)}
+        rowLabel={(a) => `${a.actor_pseudonym} : ${ENTITY_LABEL[a.entity_type] ?? a.entity_type}`}
+        testids={{ row: (_id, i) => TID.audit.row(i) }}
+      />
+    {/if}
     <div class="adm-foot">
-      <span class="tnum">{rows.length} ligne{rows.length > 1 ? 's' : ''} chargée{rows.length > 1 ? 's' : ''}</span>
+      <span>{cursor ? 'La liste continue.' : ''}</span>
       {#if error}<span class="adm-danger" role="alert">{error}</span>{/if}
       {#if cursor}<Button size="sm" loading={loading} onclick={() => load(true)} testid={TID.audit.more}>Charger plus</Button>{/if}
     </div>
   {/if}
 </section>
 
+<Dialog bind:open={detailOpen} title={opened ? (EVENT_SHORT[opened.action] ?? opened.action) : 'Détail'} description={opened ? `${opened.actor_pseudonym}, ${formatDateTime(opened.at)}` : undefined} width={520} testid="admin.audit.detail">
+  {#if opened}
+    <dl class="lines">
+      {#each linesOf(opened) as line (line.key)}
+        <dt>{line.label}</dt>
+        <dd>{line.value}</dd>
+      {/each}
+    </dl>
+  {/if}
+  {#snippet footer()}
+    <Button onclick={() => (detailOpen = false)}>Fermer</Button>
+  {/snippet}
+</Dialog>
+
 <style>
-  .chev {
-    all: unset;
-    display: inline-grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    cursor: pointer;
-    border-radius: var(--radius-control);
-    color: var(--text-muted);
-  }
-  .chev:hover {
-    background: var(--hover);
-  }
-  .chev:focus-visible {
-    outline: 2px solid var(--focus);
-  }
-  .chev :global(.rot) {
-    transform: rotate(90deg);
+  .target {
+    display: inline-flex;
+    gap: var(--space-2);
   }
   .idl {
     color: var(--primary);
   }
-  .det td {
-    height: auto;
-    padding: var(--space-2) var(--row-pad) var(--space-3);
-    white-space: normal;
-    max-width: none;
-    background: var(--surface-muted);
-  }
-  pre {
+  .lines {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-1) var(--space-4);
     margin: 0;
-    font: var(--text-sm);
-    font-family: var(--font-mono);
-    white-space: pre-wrap;
+    font: var(--text-md);
+  }
+  .lines dt {
+    color: var(--text-muted);
+  }
+  .lines dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 </style>

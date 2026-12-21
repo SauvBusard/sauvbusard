@@ -69,15 +69,15 @@
     border-bottom: 1px solid var(--border);
     background: var(--surface-muted);
     color: var(--text-muted);
-    font: var(--text-xs);
-    letter-spacing: 0.04em;
+    font-size: var(--row-font);
+    font-weight: 500;
     text-align: left;
-    text-transform: uppercase;
   }
   td {
     height: var(--row-h);
     padding: 0 var(--space-4);
     border-bottom: 1px solid var(--border);
+    font-size: var(--row-font);
   }
   tr:last-child td {
     border-bottom: 0;

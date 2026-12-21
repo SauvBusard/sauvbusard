@@ -25,6 +25,7 @@
   import { GeoJsonError, MAX_NAME, nameFor, parseGeoJson, type Candidate, type ParsedGeoJson } from './geojson';
   import SectorMap from './SectorMap.svelte';
   import { TID } from './testids';
+  import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
 
   const sectors = useQuery(
@@ -238,15 +239,12 @@
 </script>
 
 <section class="adm-page" data-testid={TID.sectors.screen}>
-  <header class="adm-head">
-    <div>
-      <h1>Secteurs</h1>
-      <p class="sub">{sectors.data ? `${formatInt(features.length)} secteur${features.length > 1 ? "s" : ""} · ` : ""}import GeoJSON seulement</p>
-    </div>
-    <div class="adm-actions">
+  <PageHead title="Secteurs">
+    {sectors.data ? `${formatInt(features.length)} secteur${features.length > 1 ? 's' : ''} · ` : ''}Les secteurs se créent par import GeoJSON.
+    {#snippet actions()}
       <Button variant="primary" icon={UploadIcon} onclick={() => (importOpen = true)} testid={TID.sectors.import}>Importer un GeoJSON</Button>
-    </div>
-  </header>
+    {/snippet}
+  </PageHead>
 
   {#if sectors.error}
     <ErrorState title="Secteurs indisponibles" message={adminMessage(sectors.error)} onretry={() => sectors.refresh()} />
@@ -289,12 +287,14 @@
                     <button class="rowlink" onclick={() => (selected = f.id)}>{f.properties.name}</button>
                   {/if}
                 </td>
-                <td class="coords">
-                  {#each f.properties.coordinator_pseudonyms as p (p)}
-                    {#if byPseudonym.has(p)}<a href={href(`/admin/utilisateurs/${byPseudonym.get(p)!.id}`)}>{p}</a>{:else}<span>{p}</span>{/if}
-                  {:else}
-                    <span class="muted">Aucun</span>
-                  {/each}
+                <td>
+                  <div class="coords">
+                    {#each f.properties.coordinator_pseudonyms as p (p)}
+                      {#if byPseudonym.has(p)}<a href={href(`/admin/utilisateurs/${byPseudonym.get(p)!.id}`)}>{p}</a>{:else}<span>{p}</span>{/if}
+                    {:else}
+                      <span class="muted">Aucun</span>
+                    {/each}
+                  </div>
                 </td>
                 <td class="act">
                   <span class="row-actions">
@@ -417,10 +417,7 @@
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
     align-items: center;
-    height: auto;
-    padding-block: var(--space-2);
-    white-space: normal;
-    max-width: none;
+    padding-block: var(--space-1);
   }
   .coords a {
     color: var(--text);

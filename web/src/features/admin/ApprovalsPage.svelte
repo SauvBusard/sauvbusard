@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import CheckIcon from '@lucide/svelte/icons/check';
   import UserCheckIcon from '@lucide/svelte/icons/user-check';
   import XIcon from '@lucide/svelte/icons/x';
@@ -7,7 +7,8 @@
   import { useQuery } from '../../lib/data';
   import { manager } from '../../lib/session/index.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import Checkbox from '../../lib/ui/Checkbox.svelte';
+  import DataTable from '../../lib/table/DataTable.svelte';
+  import type { ColumnDef } from '../../lib/table/types';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorState from '../../lib/ui/ErrorState.svelte';
   import { formatDate, formatInt } from '../../lib/ui/format';
@@ -18,7 +19,9 @@
   import { adminMessage, ageDays, bulkUsers, getUsers, setStatus, type AdminUser } from './api';
   import { afterRemoval, moveActive, queueAction } from './approvalsNav';
   import Confirm from './Confirm.svelte';
+  import { aliasChecks, col, createGrid, gridHeight, stopActivation } from '../account/kit/grid.svelte';
   import { TID } from './testids';
+  import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
 
   const STALE_DAYS = 14;
@@ -38,6 +41,18 @@
   let reason = $state('');
   let rejectError = $state<string | null>(null);
   let confirm = $state<ReturnType<typeof Confirm>>();
+  let table = $state<{ focusRow(id: string): void }>();
+  let width = $state(window.innerWidth);
+
+  const columns: ColumnDef<AdminUser>[] = [
+    col('pseudonym', 'Pseudonyme', 150, (u) => u.pseudonym, { rich: true }),
+    col('created', 'Inscrit le', 100, (u) => u.created_at, { text: (u) => formatDate(u.created_at) }),
+    col('wait', 'Attente', 80, (u) => ageDays(u.created_at), { align: 'end', rich: true, text: (u) => `${formatInt(ageDays(u.created_at))} j` }),
+    col('note', 'Note de présentation', 260, (u) => u.registration_note, { text: (u) => u.registration_note || '—' }),
+    col('actions', 'Actions', 230, () => null, { rich: true, text: () => '' }),
+  ];
+  const grid = createGrid(() => columns);
+  const visible = $derived(width < 768 ? ['pseudonym', 'actions'] : grid.visible);
 
   $effect(() => {
     const data = query.data;
@@ -53,11 +68,9 @@
 
   const ids = $derived(rows.map((u) => u.id));
   const allSelected = $derived(rows.length > 0 && selected.size === rows.length);
-  const someSelected = $derived(selected.size > 0 && !allSelected);
 
-  async function focusRow(id: string | null) {
-    await tick();
-    if (id) document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)?.focus({ preventScroll: false });
+  function focusRow(id: string | null) {
+    if (id) table?.focusRow(id);
   }
 
   async function removed(done: string[]) {
@@ -66,7 +79,7 @@
     rows = rows.filter((u) => !gone.has(u.id));
     selected = new Set([...selected].filter((id) => !gone.has(id)));
     active = next;
-    void focusRow(next);
+    focusRow(next);
     void manager.reloadMe();
   }
 
@@ -131,6 +144,10 @@
     selected = allSelected ? new Set() : new Set(ids);
   }
 
+  function select(next: string[]) {
+    selected = new Set(next);
+  }
+
   function onkeydown(event: KeyboardEvent) {
     if (event.defaultPrevented || rejectOpen || document.querySelector('dialog[open]')) return;
     const target = event.target as HTMLElement | null;
@@ -140,7 +157,7 @@
     if (action === 'next' || action === 'previous') {
       event.preventDefault();
       active = moveActive(ids, active, action);
-      void focusRow(active);
+      focusRow(active);
       return;
     }
     if (!active) return;
@@ -152,27 +169,21 @@
 
   const stale = (u: AdminUser) => ageDays(u.created_at) > STALE_DAYS;
 
-  function noteOf(u: AdminUser): string {
-    return u.registration_note ?? '';
-  }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} bind:innerWidth={width} />
 
 <section class="adm-page" data-testid={TID.approvals.screen}>
-  <div class="adm-head">
-    <div>
-      <h1>Comptes à valider{#if loaded}&nbsp;<span class="count tnum">({formatInt(rows.length)})</span>{/if}</h1>
-      <p class="sub">Vérifiez la note de présentation avant de valider. <Kbd keys="j" /> <Kbd keys="k" /> pour naviguer, <Kbd keys="a" /> valide, <Kbd keys="r" /> refuse, <Kbd keys="x" /> sélectionne.</p>
-    </div>
-    {#if rows.length}
-      <div class="adm-actions">
-        <Button variant="secondary" size="sm" onclick={toggleAll} testid={TID.approvals.selectAll}>{allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}</Button>
-        <Button variant="primary" size="sm" icon={CheckIcon} disabled={!selected.size || busy} onclick={() => approve([...selected])} testid={TID.approvals.bulkApprove}>Valider la sélection{selected.size ? ` (${formatInt(selected.size)})` : ''}</Button>
-        <Button variant="secondary" size="sm" icon={XIcon} disabled={!selected.size || busy} onclick={() => askReject([...selected])} testid={TID.approvals.bulkReject}>Refuser la sélection…</Button>
-      </div>
-    {/if}
-  </div>
+  <PageHead title="Comptes à valider" count={loaded ? rows.length : null}>
+    Vérifiez la note de présentation avant de valider. <Kbd keys="j" /> <Kbd keys="k" /> pour naviguer, <Kbd keys="a" /> valide, <Kbd keys="r" /> refuse, <Kbd keys="x" /> sélectionne.
+    {#snippet actions()}
+      {#if rows.length}
+        <Button onclick={toggleAll} testid={TID.approvals.selectAll}>{allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}</Button>
+        <Button icon={XIcon} disabled={!selected.size || busy} onclick={() => askReject([...selected])} testid={TID.approvals.bulkReject}>Refuser la sélection</Button>
+        <Button variant="primary" icon={CheckIcon} disabled={!selected.size || busy} onclick={() => approve([...selected])} testid={TID.approvals.bulkApprove}>Valider la sélection{selected.size ? ` (${formatInt(selected.size)})` : ''}</Button>
+      {/if}
+    {/snippet}
+  </PageHead>
 
   {#if query.error && !loaded}
     <ErrorState message={adminMessage(query.error)} onretry={() => query.refresh()} />
@@ -181,45 +192,42 @@
   {:else if !rows.length}
     <EmptyState icon={UserCheckIcon} title="Aucun compte en attente" text="Les nouvelles inscriptions apparaîtront ici dès qu’elles seront envoyées." testid={TID.approvals.empty} />
   {:else}
-    <div class="adm-table-wrap">
-      <table class="adm-table queue" aria-label="Comptes en attente de validation">
-        <thead>
-          <tr>
-            <th class="check"><Checkbox checked={allSelected} indeterminate={someSelected} label="Tout sélectionner" onchange={toggleAll}><span class="sr-only">Tout sélectionner</span></Checkbox></th>
-            <th>Pseudonyme</th>
-            <th>Inscrit le</th>
-            <th class="num">Attente</th>
-            <th>Note de présentation</th>
-            <th class="act"><span class="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each rows as u (u.id)}
-            <tr
-              data-row={u.id}
-              data-active={active === u.id}
-              aria-selected={selected.has(u.id)}
-              tabindex={active === u.id ? 0 : -1}
-              data-testid={TID.approvals.row(u.id)}
-              onclick={() => (active = u.id)}
-            >
-              <td class="check" data-label="">
-                <Checkbox checked={selected.has(u.id)} label="Sélectionner {u.pseudonym}" onchange={() => toggle(u.id)} testid={TID.approvals.select(u.id)}><span class="sr-only">Sélectionner {u.pseudonym}</span></Checkbox>
-              </td>
-              <td class="who" data-label="Pseudonyme"><a href={href(`/admin/utilisateurs/${u.id}`)} class="name">{u.pseudonym}</a></td>
-              <td data-label="Inscrit le" class="tnum">{formatDate(u.created_at)}</td>
-              <td data-label="Attente" class={['num', { 'adm-warn': stale(u) }]}>{formatInt(ageDays(u.created_at))} j{stale(u) ? ' ⚠' : ''}</td>
-              <td data-label="Note" class="wide note" title={noteOf(u)}>{noteOf(u) || '—'}</td>
-              <td class="act">
-                <div class="buttons">
-                  <Button size="sm" variant="primary" disabled={busy} onclick={() => approve([u.id])} testid={TID.approvals.approve(u.id)}>Valider <Kbd keys="a" /></Button>
-                  <Button size="sm" variant="secondary" disabled={busy} onclick={() => askReject([u.id])} testid={TID.approvals.reject(u.id)}>Refuser <Kbd keys="r" /></Button>
-                </div>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+    <div class="grid" {@attach aliasChecks((id) => TID.approvals.select(id), undefined)}>
+      <DataTable
+        bind:this={table}
+        {rows}
+        {columns}
+        {visible}
+        rowId={(u) => u.id}
+        selectable
+        selected={[...selected]}
+        onselect={select}
+        bind:activeId={active}
+        density={grid.density}
+        sort={grid.sort}
+        onsort={grid.setSort}
+        ondensity={grid.setDensity}
+        onvisible={grid.setVisible}
+        defaultVisible={grid.defaults}
+        label="Comptes en attente de validation"
+        noun={['compte', 'comptes']}
+        height={gridHeight(rows.length, grid.density, 12)}
+        rowLabel={(u) => u.pseudonym}
+        testids={{ row: (id) => TID.approvals.row(id) }}
+      >
+        {#snippet cell(u, c)}
+          {#if c.key === 'pseudonym'}
+            <a href={href(`/admin/utilisateurs/${u.id}`)} class="name">{u.pseudonym}</a>
+          {:else if c.key === 'wait'}
+            <span class={{ 'adm-warn': stale(u) }}>{formatInt(ageDays(u.created_at))} j{stale(u) ? ' ⚠' : ''}</span>
+          {:else}
+            <span class="buttons" role="presentation" onkeydown={stopActivation}>
+              <Button size="sm" variant="primary" disabled={busy} onclick={() => approve([u.id])} testid={TID.approvals.approve(u.id)}>Valider <Kbd keys="a" /></Button>
+              <Button size="sm" variant="secondary" disabled={busy} onclick={() => askReject([u.id])} testid={TID.approvals.reject(u.id)}>Refuser <Kbd keys="r" /></Button>
+            </span>
+          {/if}
+        {/snippet}
+      </DataTable>
     </div>
   {/if}
 </section>
@@ -241,11 +249,7 @@
 </Confirm>
 
 <style>
-  h1 .count {
-    font-weight: 400;
-    color: var(--text-muted);
-  }
-    .name {
+  .name {
     color: var(--text);
     font-weight: 600;
     text-decoration: none;
@@ -259,65 +263,5 @@
   }
   .buttons :global(.kbd) {
     margin-left: var(--space-1);
-  }
-  tr:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
-  }
-  tr {
-    outline: none;
-  }
-  td.note {
-    color: var(--text-muted);
-  }
-  @media (max-width: 767px) {
-    .queue :global(thead) {
-      display: none;
-    }
-    .queue,
-    .queue :global(tbody) {
-      display: block;
-    }
-    .queue :global(tr) {
-      display: grid;
-      grid-template-columns: 36px 1fr auto;
-      gap: 2px var(--space-2);
-      padding: var(--space-2) var(--space-3);
-      border-bottom: 1px solid var(--border);
-    }
-    .queue :global(td) {
-      display: block;
-      height: auto;
-      padding: 0;
-      border: 0;
-      max-width: none;
-      white-space: normal;
-    }
-    .queue :global(tbody tr td),
-    .queue :global(tbody tr:hover td),
-    .queue :global(tbody tr[data-active='true'] td),
-    .queue :global(tbody tr[aria-selected='true'] td) {
-      background: transparent;
-      box-shadow: none;
-    }
-    .queue :global(tbody tr[data-active='true']),
-    .queue :global(tbody tr[aria-selected='true']) {
-      background: var(--surface-selected);
-    }
-    .queue :global(td.check) {
-      grid-row: 1 / span 3;
-      align-self: start;
-    }
-    .queue :global(td.num) {
-      text-align: left;
-    }
-    .queue :global(td.note) {
-      grid-column: 2 / span 2;
-    }
-    .queue :global(td.act) {
-      grid-column: 2 / span 2;
-      text-align: left;
-      margin-top: var(--space-2);
-    }
   }
 </style>
