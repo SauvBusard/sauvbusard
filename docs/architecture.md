@@ -6,17 +6,17 @@ Document de référence technique. Les codes métier viennent de `docs/domain/re
 
 | Dossier | Rôle | Pile |
 |---|---|---|
-| `app/` | Saisie terrain hors-ligne, carte communautaire, nids, stats. iOS, Android, web (et Linux desktop uniquement pour les tests QA) | Flutter 3.50, Riverpod, go_router, drift (SQLite, wasm sur web), flutter_map, geolocator, image_picker + éditeur d'image, video_player, plugin local `busard_media` (jpegli par FFI, transcodage vidéo matériel), slang (i18n) |
+| `app/` | Saisie terrain hors-ligne, carte communautaire, nids, stats. iOS, Android (et Linux desktop uniquement pour les tests QA) | Flutter 3.50, Riverpod, go_router, drift (SQLite), flutter_map, geolocator, image_picker + éditeur d'image, video_player, plugin local `busard_media` (jpegli par FFI, transcodage vidéo matériel), slang (i18n) |
 | `server/` | API REST, synchro, validation et assainissement des médias (sans réencodage), floutage, stats agrégées, exports, snapshot public | Rust 1.99, axum, tokio, sqlx (SQLite, WAL), argon2, jsonwebtoken, image (décodage de contrôle seulement), img-parts, mp4-atom ; binaire unique + Dockerfile, sans ffmpeg |
-| `web/` | Site statique d'analyse des données ouvertes, requêtes SQL utilisateur ; tableau de bord d'administration authentifié (`/admin`, §16) | Vite, TypeScript, Svelte 5, DuckDB-WASM, Observable Plot, MapLibre GL JS |
+| `web/` | Application de bureau dans le navigateur (`https://bird.bb-bbb.com`, seul client web ; l'app Flutter n'est pas publiée sur le web) : analyse des données ouvertes, requêtes SQL utilisateur ; tableau de bord d'administration authentifié (`/admin`, §16) | Vite, TypeScript, Svelte 5, DuckDB-WASM, Observable Plot, MapLibre GL JS |
 | `qa/` | Parcours QA automatisé de bout en bout, jeu de données factice, rapport | bash, Node (Playwright), Flutter `integration_test` |
 | `brand/` | Logo SVG, sources d'icônes | SVG |
 
 ```
- [app mobile/web] --HTTPS JSON--> [server axum] --sqlx--> SQLite (WAL, Litestream -> S3)
+ [app mobile] --HTTPS JSON--> [server axum] --sqlx--> SQLite (WAL, Litestream -> S3)
         |  drift local (outbox)          |--> stockage médias : photos, vidéos (disque | S3)
         |                                |--> snapshot public (CSV/GeoJSON, quotidien)
- [web analytique] <--HTTP GET statique--/   (servi par le serveur ou publié sur GitHub Pages/Releases)
+ [application de bureau web] <--HTTP GET statique--/   (servi par le serveur ou publié sur GitHub Pages/Releases)
         DuckDB-WASM exécute le SQL de l'utilisateur dans le navigateur
 ```
 
@@ -123,7 +123,7 @@ Règles exactes, états et codes : `reference.md` « Comptes ». **Aucun email n
 - Accès : JWT HS256, 15 min, claims `sub` (user id), `role`, `mfa` (booléen, session ouverte avec 2FA), `iat`, `exp`. Secret `JWT_SECRET` (32 octets min). Le rôle et l'état du compte sont relus en base à chaque requête (une suspension ou un changement de rôle prend effet immédiatement), le claim `role` n'est qu'indicatif pour le client.
 - Rafraîchissement : jeton opaque 32 octets aléatoires base64url, 30 jours glissants, stocké haché (SHA-256), avec `family_id` ; la famille porte `mfa` et `web`. Chaque `/auth/refresh` révoque le jeton présenté et en émet un nouveau dans la même famille. Présenter un jeton déjà révoqué révoque toute la famille (vol présumé).
 - `/auth/login`, `/auth/register`, `/auth/login/mfa` : `AUTH_RATE_LIMIT_PER_MIN` requêtes/min/IP en mémoire (`429`) ; `/auth/recover` : 10 / 15 min / IP.
-- Le client mobile stocke le jeton de rafraîchissement dans `flutter_secure_storage` ; l'app Flutter web en `localStorage` (limite assumée, documentée) ; le tableau de bord d'administration utilise une session web à cookie (§8.5).
+- Le client mobile stocke le jeton de rafraîchissement dans `flutter_secure_storage` ; le tableau de bord d'administration utilise une session web à cookie (§8.5).
 - Secrets de compte au repos : `ACCOUNT_SECRETS_KEY` (32 octets en base64, obligatoire pour `serve`) ; deux sous-clés HKDF-SHA256 : chiffrement AES-256-GCM des secrets TOTP (`v1:` + nonce + chiffré, en base64) et poivre HMAC-SHA256 des codes de secours et de réinitialisation. Perdre la clé désactive les 2FA existantes (les utilisateurs passent par un code de secours ou un admin) ; la sauvegarder dans le gestionnaire de secrets.
 
 ### 8.1 Validation des comptes
@@ -180,18 +180,13 @@ Règles et limites : `docs/domain/reference.md` « Médias » ; elles sont servi
 ### 9.1 Photos sur l'appareil
 
 1. Source : `image_picker` (appareil photo ou galerie, sans `maxWidth`/`imageQuality` pour ne pas réencoder deux fois).
-2. Décodage par le moteur de la plateforme via `dart:ui` (`ImageDescriptor`, taille cible côté long 2048 px) : HEIC pris en charge sur iOS et Android, navigateur sur le web ; l'orientation EXIF est appliquée aux pixels à cette étape ; sortie RGBA sRGB.
+2. Décodage par le moteur de la plateforme via `dart:ui` (`ImageDescriptor`, taille cible côté long 2048 px) : HEIC pris en charge sur iOS et Android ; l'orientation EXIF est appliquée aux pixels à cette étape ; sortie RGBA sRGB.
 3. Retouche (rotation, recadrage, luminosité) sur les pixels RGBA dans un isolate, comme aujourd'hui.
 4. Encodage **jpegli** (`google/jpegli`, BSD-3-Clause, API libjpeg62) par FFI : qualité 85, progressif, quantification adaptative, sous-échantillonnage par défaut de jpegli, **sans** mode XYB (il exige un profil ICC, que le serveur retire). Seul un en-tête JFIF minimal est écrit : aucune donnée EXIF, ICC ni commentaire. Vignette : côté long 400 px, qualité 80, même encodeur.
 5. Mobile : jpegli et Highway sont compilés depuis leurs sources (commit épinglé, sous-module ou archive vérifiée) par un hook de build Dart (`hook/build.dart`, `native_toolchain_c`, C++) du plugin local `app/packages/busard_media`, pour Android (NDK), iOS et Linux desktop (QA) ; aucune bibliothèque précompilée versionnée.
-6. Web (décision du propriétaire : jpegli dès la v1) : les hooks natifs ne ciblent pas le web, jpegli y est donc compilé en WebAssembly.
-   - Construction : `app/packages/busard_media/wasm/build.sh` exécuté dans l'image `emscripten/emsdk:<version épinglée>` (Docker), sur les mêmes commits épinglés de jpegli et Highway que le mobile ; CMake (`emcmake`) avec la seule bibliothèque jpegli statique, cible Highway WASM SIMD128 statique (pas de répartition dynamique), sans threads (donc sans COOP/COEP), `-Oz`, `-flto`, `MODULARIZE`, `EXPORT_ES6`, `ALLOW_MEMORY_GROWTH`, une fonction C exportée `jpegli_encode_rgba(ptr, w, h, quality, progressive, out_len_ptr)`. Variables d'environnement fixées (`SOURCE_DATE_EPOCH`, chemins remappés) pour un résultat reproductible : deux constructions donnent le même SHA-256, vérifié en CI.
-   - Produits non versionnés (code généré) : `jpegli.wasm` et `jpegli.mjs`, écrits dans `app/web/jpegli/` avant `flutter build web`. La CI (jobs app, qa, release web) les construit avec le même script, cache indexé par (commit jpegli, commit Highway, version emsdk, empreinte du script) ; l'image web du compose les construit dans une étape Docker dédiée.
-   - Budget : `jpegli.wasm` ≤ 600 Kio brut et ≤ 250 Kio compressé brotli ; la CI échoue au-delà.
-   - Appel : un worker dédié `app/web/jpegli/jpegli_worker.js` charge le module au premier encodage (jamais au démarrage) ; Dart lui envoie les pixels RGBA par `postMessage` avec transfert de l'`ArrayBuffer` (`dart:js_interop`, `package:web`) et reçoit les octets JPEG ; une file d'un encodage à la fois. Exige `'wasm-unsafe-eval'` et `worker-src 'self'` dans la CSP (§8.5).
-   - Repli testé, seulement si le module ne se charge pas (navigateur sans WASM SIMD, CSP, échec réseau) : `canvas.toBlob('image/jpeg', 0.85)` dans le worker (`OffscreenCanvas`), JPEG conforme mais environ 20 à 40 % plus lourd ; un message discret « Compression réduite sur ce navigateur ». Forçable en QA par `--dart-define=BUSARD_FORCE_JPEG_FALLBACK=true`.
-7. Taille attendue côté long 2048 px : 200 à 400 Kio par photo (mesure indicative sur deux photos d'oiseaux : −29 % et −41 % par rapport à l'encodeur JPEG q85 utilisé jusqu'ici) ; vignette 15 à 40 Kio.
-8. Stockage local : `photos_local` garde l'image (`data`) et ajoute la vignette (`thumb`) en blob ; changement du schéma drift (gelé, via le lead).
+6. Taille attendue côté long 2048 px : 200 à 400 Kio par photo (mesure indicative sur deux photos d'oiseaux : −29 % et −41 % par rapport à l'encodeur JPEG q85 utilisé jusqu'ici) ; vignette 15 à 40 Kio.
+7. Stockage local : `photos_local` garde l'image (`data`) et ajoute la vignette (`thumb`) en blob ; changement du schéma drift (gelé, via le lead).
+8. Site de bureau (`web/`, seul client navigateur) : jpegli compilé en WebAssembly (Emscripten, mêmes commits épinglés que le mobile, SIMD128, sans threads), construit par `web/wasm/jpegli/` dans l'image `emscripten/emsdk` épinglée, jamais versionné ; budget ≤ 600 Kio brut et ≤ 250 Kio brotli. Un worker dédié le charge au premier encodage ; repli testé sur `canvas.toBlob('image/jpeg')` seulement si le module ne se charge pas. Mêmes règles de sortie que le mobile (orientation appliquée, côté long ≤ 2048, vignette 400 px, plafonds d'octets). Vidéo depuis le navigateur : hors v1, le site affiche « Ajout de vidéo disponible dans l'app mobile ».
 
 ### 9.2 Vidéos sur l'appareil
 
@@ -199,11 +194,10 @@ Règles et limites : `docs/domain/reference.md` « Médias » ; elles sont servi
 2. Transcodage matériel dans le plugin `busard_media` (sortie H.264 MP4 sans son, cadre 1920 × 1080 dans les deux orientations, jamais agrandi, ≤ 30 i/s, 3 Mbit/s, image clé toutes les 2 s, SDR BT.709) :
    - Android : Media3 Transformer (`androidx.media3:media3-transformer` et `media3-effect`, dernière version stable ≥ 1.9.4) : `setVideoMimeType(VIDEO_H264)`, `EditedMediaItem.setRemoveAudio(true)`, `Presentation` pour la mise à l'échelle, plafonnement de la cadence, `VideoEncoderSettings` (débit 3 Mbit/s), `ClippingConfiguration` pour la découpe, `Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL` (API 29+ ; une vidéo HDR sur un appareil plus ancien est refusée avec un message), jamais de liste d'édition MP4 (`experimentalSetMp4EditListTrimEnabled` laissé désactivé : une liste d'édition cache des images « coupées » dans le fichier).
    - iOS : `AVAssetReader` + `AVAssetWriter` (`AVVideoCodecType.h264`, `AVVideoProfileLevelH264HighAutoLevel`, `AVVideoAverageBitRateKey` 3 000 000, intervalle d'images clés 60, composition vidéo à 30 i/s avec propriétés de couleur BT.709 pour convertir le HDR en SDR, `timeRange` pour la découpe, aucune entrée audio, `metadata = []`, `shouldOptimizeForNetworkUse = true`).
-   - Web : WebCodecs via Mediabunny (MPL-2.0, fichier JS servi par `app/web/`), seulement si `VideoEncoder.isConfigSupported` accepte `avc1.640028` en 1080p ; sinon le bouton vidéo est remplacé par « Ajout de vidéo disponible dans l'app mobile » (Firefox Android, Safari < 16.4). Pas d'enregistrement par la caméra sur le web.
    - Code natif écrit dans le dépôt (environ 200 lignes par plateforme) plutôt qu'un paquet pub tiers : les paquets existants sont récents, à éditeur non vérifié et moins contrôlables (débit, HDR, liste d'édition) ; `video_compress_next` (MIT) peut servir de référence.
-3. Affiche : image à `min(1 s, durée / 2)` (Android `MediaMetadataRetriever.getScaledFrameAtTime`, iOS `AVAssetImageGenerator` avec `appliesPreferredTrackTransform`, web `<video>` + canvas), puis pipeline photo §9.1 : côté long 1280 px, plus vignette 400 px.
+3. Affiche : image à `min(1 s, durée / 2)` (Android `MediaMetadataRetriever.getScaledFrameAtTime`, iOS `AVAssetImageGenerator` avec `appliesPreferredTrackTransform`), puis pipeline photo §9.1 : côté long 1280 px, plus vignette 400 px.
 4. Contrôle local avant mise en file : taille, durée, définition et débit moyen comparés à `media_limits` ; si l'encodeur a dépassé 4 Mbit/s, un second passage à 2 Mbit/s ; sinon message d'erreur, rien n'est envoyé. L'empreinte SHA-256 est calculée à ce moment.
-5. Stockage local : table drift `videos_local` (`id`, `observation_id`, `nest_id`, `path`, `data` (web seulement), `bytes`, `sha256`, `duration_ms`, `width`, `height`, `poster`, `poster_thumb`, `received_bytes`, `created_at`, `ready_at`, `deleted_at`, `url_poster_thumb`, `url_poster`, `sync_error`) ; mobile : fichier `videos/{id}.mp4` dans le dossier de support de l'app ; le fichier source de la galerie n'est jamais copié. Une fois la vidéo `ready` sur le serveur, le MP4 local est supprimé (l'affiche reste) : la lecture se fait ensuite en flux.
+5. Stockage local : table drift `videos_local` (`id`, `observation_id`, `nest_id`, `path`, `bytes`, `sha256`, `duration_ms`, `width`, `height`, `poster`, `poster_thumb`, `received_bytes`, `created_at`, `ready_at`, `deleted_at`, `url_poster_thumb`, `url_poster`, `sync_error`) ; mobile : fichier `videos/{id}.mp4` dans le dossier de support de l'app ; le fichier source de la galerie n'est jamais copié. Une fois la vidéo `ready` sur le serveur, le MP4 local est supprimé (l'affiche reste) : la lecture se fait ensuite en flux.
 6. Coût : encodeur matériel, de l'ordre de 10 à 30 s pour 30 s de 1080p sur un téléphone de milieu de gamme (estimation, mesure dans T24), une seule fois au moment de l'ajout, avec progression et annulation ; jamais en tâche de fond.
 
 ### 9.3 Envoi reprenable des vidéos
@@ -281,7 +275,7 @@ app/lib/
     qa/                        QaId (clé + identifiant sémantique), qaMode                 [gelé]
     reference/                 codes et libellés de reference.md, table aile pliée         [gelé]
   features/<feature>/          écrans, providers, widgets, <feature>_keys.dart, <feature>_routes.dart
-app/packages/busard_media/     plugin local (dépendance par chemin) : jpegli par FFI (hook de build), transcodage vidéo Android/iOS, implémentation web
+app/packages/busard_media/     plugin local (dépendance par chemin) : jpegli par FFI (hook de build), transcodage vidéo Android/iOS
   i18n/<feature>_fr.i18n.json  chaînes par espace de noms slang (une par feature)
 ```
 
@@ -290,7 +284,7 @@ Features : `auth`, `capture`, `observations`, `map`, `nests`, `community`, `stat
 - `app/router.dart` assemble les listes `List<RouteBase>` exportées par chaque `features/<f>/<f>_routes.dart`. Après la vague 1, ajouter une route ne touche que le fichier routes de sa feature.
 - Chaque widget interactif est enveloppé par `QaId('<id>', child: …)` qui pose `ValueKey('<id>')` et `Semantics(identifier: '<id>')`. Les ids sont ceux du livre de scénarios `docs/qa/parcours.md` et sont déclarés comme constantes dans `features/<f>/<f>_keys.dart`.
 - Points de couture matériel (`core/device/`) : interfaces exposées par des providers Riverpod. `AppConfig.fakeDevice` (dart-define `BUSARD_FAKE_DEVICE=true`) ou des overrides de test remplacent par `FakeLocationService` (position et permission scriptables), `FakePhotoSource` (renvoie des JPEG de `assets/qa/`), `FakeVideoSource` (renvoie `assets/qa/harrier_clip.mp4` déjà conforme, ou `harrier_clip_45s.mp4` pour la découpe), `FakeVideoTranscoder` (Linux desktop et tests : vidéo recopiée telle quelle, affiche extraite d'un JPEG fixe ; le transcodage n'a pas d'implémentation Linux, alors que jpegli, compilé aussi pour Linux par le hook, sert tel quel aux parcours QA), `FakeVideoPlayer` (Linux : `video_player` n'y a pas d'implémentation ; affiche l'affiche et un état de lecture), `FakeConnectivity` + `OfflineHttpClient` (coupe le réseau à la demande), `FixedClock`, `RecordingExternalNavigator` (enregistre l'URL de navigation externe au lieu de l'ouvrir). En mode faux matériel, flutter_map utilise un fournisseur de tuiles local (damier généré) pour des captures déterministes.
-- `AppConfig.qaMode` (dart-define `BUSARD_QA=true`) active `SemanticsBinding.instance.ensureSemantics()` au démarrage (nécessaire pour Playwright sur Flutter web) et désactive les animations longues.
+- `AppConfig.qaMode` (dart-define `BUSARD_QA=true`) active `SemanticsBinding.instance.ensureSemantics()` au démarrage et désactive les animations longues.
 - Logo partenaire : widget `PartnerLogo` (`core/brand/`) affiché dans l'écran À propos, en pied de l'écran de connexion et du splash ; le site `web/` l'affiche en pied de page. Source unique `brand/partners/lpo-54-55-88.png` (fichier officiel de LPO Meurthe-et-Moselle, Meuse, Vosges, 550x252, utilisé tel quel : ni recoloration, ni recadrage, ni redessin), copiée dans `app/assets/partners/` et `web/public/partners/` par `brand/sync-partners.sh`. Fichier absent : rien n'est rendu. Aucun agent ne télécharge, ne modifie ni n'imite ce logo. Le logo de l'app reste un busard original (`brand/`).
 - `AppConfig.apiBaseUrl` (dart-define `BUSARD_API_URL`, défaut `http://localhost:8787`).
 - Code généré (drift, slang) non versionné ; `app/tool/gen.sh` le régénère et doit précéder `flutter analyze`.
@@ -299,11 +293,10 @@ Features : `auth`, `capture`, `observations`, `map`, `nests`, `community`, `stat
 
 - `qa/run.sh` : compile le serveur, le lance sur une base temporaire (`127.0.0.1:8787`), charge `qa/seed/dataset.json` via `sauvbusard-server seed`, puis exécute :
   1. `flutter test integration_test -d linux` sous `xvfb-run` avec `--dart-define=BUSARD_FAKE_DEVICE=true --dart-define=BUSARD_QA=true` (parcours app complets) ;
-  2. Playwright (Chromium fourni par Playwright) sur le build Flutter web (`flutter build web` avec les mêmes dart-define, servi statiquement) pour les parcours marqués « web app » ;
-  3. Playwright sur `web/` (build statique, snapshot produit par `sauvbusard-server snapshot` depuis la même base seedée).
+  2. Playwright (Chromium fourni par Playwright) sur `web/` (build statique, snapshot produit par `sauvbusard-server snapshot` depuis la même base seedée).
 - Chaque étape prend une capture PNG : côté Flutter, un helper `qaStep(tester, 'P03.04', 'description')` capture le `RepaintBoundary` racine (fonctionne en desktop) et écrit `qa/artifacts/<run>/app/P03.04.png` et une ligne JSONL de résultat ; côté Playwright, `page.screenshot()` et le reporter JSON.
 - `qa/report.mjs` fusionne en `qa/artifacts/<run>/report.md` et `report.json` : par étape id, description, statut, durée, chemin de capture, erreur. Code de sortie non nul si un échec.
-- Les tests Flutter web ciblent `flt-semantics-identifier="<id>"` ; si l'attribut n'est pas émis par la version de Flutter, repli sur `aria-label` = id en mode QA (décision de la tâche QA-HARNESS, documentée dans le runbook).
+- La cible `web-app` (Flutter en Chromium) est retirée : l'app Flutter n'est plus publiée sur le web.
 - 2FA en QA : le harnais calcule les codes TOTP à partir du secret connu du seed (`admin_dan`) ou renvoyé par `POST /me/2fa/setup`, avec l'horloge réelle (le serveur n'utilise pas l'horloge factice de l'app).
 - Runbook agent : `docs/qa/agent-runbook.md`.
 
@@ -318,7 +311,7 @@ Features : `auth`, `capture`, `observations`, `map`, `nests`, `community`, `stat
 
 - CI GitHub Actions, Linux uniquement, filtrée par chemins : `server`, `app`, `web`, `qa` (parcours complet, captures en artefacts), sécurité (CodeQL, OSV-Scanner, cargo-deny, Trivy). Dependabot pour cargo, pub, npm, github-actions, docker, avec fusion automatique des mises à jour mineures et correctifs une fois la CI verte.
 - Toutes les actions tierces sont épinglées par SHA de commit complet, version en commentaire de fin de ligne.
-- Publication **manuelle** uniquement (`workflow_dispatch`, épinglés dans l'onglet Actions) : « Release — apps » (APK universel et par ABI signés, AAB, IPA signé pour TestFlight et IPA non signé pour SideStore, sommes de contrôle, GitHub Release, envoi optionnel Play interne et TestFlight ; un seul job macOS), « Release — server » (image GHCR multi-arch). Le site d'analyse et l'app web sont construits par le conteneur `web` de la pile Coolify ; le site public `site/` est publié sur GitHub Pages par le workflow « Pages ».
+- Publication **manuelle** uniquement (`workflow_dispatch`, épinglés dans l'onglet Actions) : « Release — apps » (APK universel et par ABI signés, AAB, IPA signé pour TestFlight et IPA non signé pour SideStore, sommes de contrôle, GitHub Release, envoi optionnel Play interne et TestFlight ; un seul job macOS), « Release — server » (image GHCR multi-arch). L'application de bureau (`web/`) est construite par le conteneur `web` de la pile Coolify (image Node/pnpm puis Caddy ; `/app` et `/app/*` redirigent vers `/`) ; le site public `site/` est publié sur GitHub Pages par le workflow « Pages ».
 - Installation hors stores : Obtainium (Android) et source SideStore/AltStore `store/sidestore/apps.json` (iOS). Détails : `docs/release/`, `docs/install/`, `docs/plan/tasks.md`.
 
 ## 16. Tableau de bord d'administration (site `web/`)

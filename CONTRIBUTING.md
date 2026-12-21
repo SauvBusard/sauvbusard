@@ -23,7 +23,7 @@ Avant d'ouvrir une PR, faites passer celles des composants touchés.
 
 ```bash
 cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check
-cd app && ./tool/gen.sh && flutter analyze && flutter test && flutter build web
+cd app && ./tool/gen.sh && flutter analyze && flutter test
 cd web && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build
 npx @redocly/cli lint docs/api/openapi.yaml
 ```

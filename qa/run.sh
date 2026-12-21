@@ -7,7 +7,6 @@ free_port() {
   node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'
 }
 API_PORT="${QA_API_PORT:-$(free_port)}"
-WEB_APP_PORT="${QA_WEB_APP_PORT:-$(free_port)}"
 WEB_PORT="${QA_WEB_PORT:-$(free_port)}"
 API_URL="http://127.0.0.1:$API_PORT"
 profile="${QA_SERVER_PROFILE:-release}"
@@ -18,7 +17,7 @@ scenario=""
 allow_missing=()
 
 usage() {
-  echo "usage: qa/run.sh [--only app|web-app|web] [--scenario <regex>] [--allow-missing-tests]"
+  echo "usage: qa/run.sh [--only app|web] [--scenario <regex>] [--allow-missing-tests]"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -32,11 +31,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$only" in
-  ""|app|web-app|web) ;;
+  ""|app|web) ;;
   *) usage >&2; exit 2 ;;
 esac
 
-targets=(app web-app web)
+targets=(app web)
 [[ -n "$only" ]] && targets=("$only")
 
 if [[ -z "${QA_SKIP_COVERAGE:-}" ]]; then
@@ -109,7 +108,7 @@ server_env() {
   export SNAPSHOT_SALT="qa-only-fake-salt"
   export ACCESS_TOKEN_TTL_S=5
   export PRIVACY_CONTACT_EMAIL=privacy@example.test
-  export CORS_ORIGINS="http://127.0.0.1:$WEB_APP_PORT,http://127.0.0.1:$WEB_PORT"
+  export CORS_ORIGINS="http://127.0.0.1:$WEB_PORT"
   export RUST_LOG="${RUST_LOG:-info}"
 }
 
@@ -183,12 +182,10 @@ playwright_run() {
     if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$spec"; then continue; fi
     name="$(basename "$spec" .spec.ts)"
     part="$run_dir/$project/part-$name.json"
-    if [[ "$project" == "web-app" ]]; then fresh_server "$project-$name"; fi
     QA_RUN_DIR="$run_dir" \
       QA_PW_JSON="$part" \
       QA_API_URL="$API_URL" \
       QA_SEED_DIR="$QA/seed" \
-      QA_WEB_APP_URL="http://127.0.0.1:$WEB_APP_PORT" \
       QA_WEB_URL="http://127.0.0.1:$WEB_PORT" \
       pnpm -C "$QA" exec playwright test "$spec" --project="$project" --pass-with-no-tests "${grep_args[@]}" || status=$?
     merge_playwright_json "$part" "$run_dir/$project/playwright.json"
@@ -217,13 +214,6 @@ target_app() {
   return "$status"
 }
 
-target_web_app() {
-  [[ -x "$ROOT/app/tool/gen.sh" ]] && "$ROOT/app/tool/gen.sh"
-  (cd "$ROOT/app" && flutter build web "${dart_defines[@]}")
-  serve_static "$ROOT/app/build/web" "$WEB_APP_PORT"
-  playwright_run web-app @web-app
-}
-
 target_web() {
   fresh_server web
   if [[ -n "${QA_SNAPSHOT_DIR:-}" ]]; then
@@ -250,7 +240,6 @@ for target in "${targets[@]}"; do
   code=0
   case "$target" in
     app) target_app || code=$? ;;
-    web-app) target_web_app || code=$? ;;
     web) target_web || code=$? ;;
   esac
   stop_server
