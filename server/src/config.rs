@@ -1,0 +1,116 @@
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use std::path::PathBuf;
+
+#[derive(Parser, Debug, Clone)]
+#[command(name = "sauvbusard-server", version, about = "SauvBusard API server")]
+pub struct Cli {
+    #[command(flatten)]
+    pub config: Config,
+    #[command(subcommand)]
+    pub command: Option<Command>,
+}
+
+#[derive(Subcommand, Debug, Clone)]
+pub enum Command {
+    Serve,
+    Migrate,
+    Seed {
+        file: PathBuf,
+    },
+    Snapshot {
+        #[arg(long)]
+        out: PathBuf,
+    },
+    CreateAdmin {
+        #[arg(long)]
+        email: String,
+        #[arg(long)]
+        pseudonym: String,
+        #[arg(long)]
+        password: String,
+    },
+    Purge,
+    Healthcheck,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum PhotoStoreKind {
+    Fs,
+    S3,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct Config {
+    #[arg(long, env = "BIND_ADDR", default_value = "0.0.0.0:8787")]
+    pub bind_addr: String,
+    #[arg(long, env = "DATABASE_URL", default_value = "sqlite://data/busard.db")]
+    pub database_url: String,
+    #[arg(long, env = "JWT_SECRET", hide_env_values = true)]
+    pub jwt_secret: Option<String>,
+    #[arg(long, env = "PHOTO_STORE", value_enum, default_value = "fs")]
+    pub photo_store: PhotoStoreKind,
+    #[arg(long, env = "PHOTO_DIR", default_value = "data/photos")]
+    pub photo_dir: PathBuf,
+    #[arg(long, env = "S3_ENDPOINT")]
+    pub s3_endpoint: Option<String>,
+    #[arg(long, env = "S3_BUCKET")]
+    pub s3_bucket: Option<String>,
+    #[arg(long, env = "S3_REGION")]
+    pub s3_region: Option<String>,
+    #[arg(long, env = "S3_ACCESS_KEY", hide_env_values = true)]
+    pub s3_access_key: Option<String>,
+    #[arg(long, env = "S3_SECRET_KEY", hide_env_values = true)]
+    pub s3_secret_key: Option<String>,
+    #[arg(long, env = "SNAPSHOT_DIR", default_value = "data/snapshot")]
+    pub snapshot_dir: PathBuf,
+    #[arg(long, env = "SNAPSHOT_INTERVAL_H", default_value_t = 24)]
+    pub snapshot_interval_h: u64,
+    #[arg(long, env = "SNAPSHOT_SALT", hide_env_values = true)]
+    pub snapshot_salt: Option<String>,
+    #[arg(long, env = "BLUR_GRID_M", default_value_t = 5000)]
+    pub blur_grid_m: u32,
+    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-01")]
+    pub privacy_policy_version: String,
+    #[arg(long, env = "ACCESS_TOKEN_TTL_S", default_value_t = 900)]
+    pub access_token_ttl_s: u64,
+    #[arg(
+        long,
+        env = "DATA_CONTROLLER",
+        default_value = "LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO)"
+    )]
+    pub data_controller: String,
+    #[arg(long, env = "PRIVACY_CONTACT_EMAIL", default_value = "")]
+    pub privacy_contact_email: String,
+    #[arg(long, env = "CORS_ORIGINS", value_delimiter = ',')]
+    pub cors_origins: Vec<String>,
+    #[arg(long, env = "AUTH_RATE_LIMIT_PER_MIN", default_value_t = 10)]
+    pub auth_rate_limit_per_min: u32,
+    #[arg(long, env = "TRUST_FORWARDED_FOR", default_value_t = false)]
+    pub trust_forwarded_for: bool,
+}
+
+impl Config {
+    pub fn validate_for_serve(&self) -> Result<(), String> {
+        match &self.jwt_secret {
+            Some(s) if s.len() >= 32 => {}
+            _ => return Err("JWT_SECRET must be set and at least 32 bytes long".into()),
+        }
+        if self.photo_store == PhotoStoreKind::S3
+            && (self.s3_bucket.is_none()
+                || self.s3_access_key.is_none()
+                || self.s3_secret_key.is_none())
+        {
+            return Err(
+                "PHOTO_STORE=s3 requires S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY".into(),
+            );
+        }
+        if self.blur_grid_m == 0 {
+            return Err("BLUR_GRID_M must be positive".into());
+        }
+        Ok(())
+    }
+
+    pub fn jwt_secret_bytes(&self) -> &[u8] {
+        self.jwt_secret.as_deref().unwrap_or("").as_bytes()
+    }
+}

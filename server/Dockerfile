@@ -1,0 +1,24 @@
+FROM rust:1.99-slim-bookworm AS build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY Cargo.toml Cargo.lock build.rs ./
+COPY migrations ./migrations
+COPY assets ./assets
+COPY .sqlx ./.sqlx
+COPY src ./src
+ENV SQLX_OFFLINE=true
+RUN cargo build --release --locked && cp target/release/sauvbusard-server /sauvbusard-server && mkdir -p /data && chown 65532:65532 /data
+
+FROM gcr.io/distroless/cc-debian12:nonroot
+COPY --from=build --chown=65532:65532 /data /data
+COPY --from=build /sauvbusard-server /usr/local/bin/sauvbusard-server
+ENV BIND_ADDR=0.0.0.0:8787 \
+    DATABASE_URL=sqlite:///data/busard.db \
+    PHOTO_DIR=/data/photos \
+    SNAPSHOT_DIR=/data/snapshot
+VOLUME ["/data"]
+EXPOSE 8787
+USER nonroot
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["/usr/local/bin/sauvbusard-server", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/sauvbusard-server"]
+CMD ["serve"]

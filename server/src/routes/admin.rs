@@ -1,0 +1,311 @@
+use super::util::*;
+use crate::app::AppState;
+use crate::auth::extract::{ApiJson, AuthUser};
+use crate::domain::actor::Actor;
+use crate::domain::community::public_user;
+use crate::domain::time;
+use crate::error::{ApiError, ApiResult, FieldError};
+use crate::geo::{self, parse_geometry};
+use axum::Json;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::{Row, SqliteConnection};
+
+fn require_admin(actor: &Actor) -> ApiResult<()> {
+    if actor.is_admin() {
+        Ok(())
+    } else {
+        Err(ApiError::forbidden("forbidden"))
+    }
+}
+
+fn geo_json(body: Value) -> Response {
+    let mut res = Json(body).into_response();
+    res.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/geo+json"),
+    );
+    res
+}
+
+async fn feature(conn: &mut SqliteConnection, id: &str) -> Result<Option<Value>, sqlx::Error> {
+    let Some(row) = sqlx::query("SELECT id, name, geometry FROM sectors WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&mut *conn)
+        .await?
+    else {
+        return Ok(None);
+    };
+    let pseudonyms: Vec<String> = sqlx::query_scalar(
+        "SELECT u.pseudonym FROM sector_coordinators sc JOIN users u ON u.id = sc.user_id WHERE sc.sector_id = ? ORDER BY u.pseudonym",
+    )
+    .bind(id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let geometry: Value =
+        serde_json::from_str(&row.get::<String, _>("geometry")).unwrap_or(Value::Null);
+    Ok(Some(json!({
+        "type": "Feature",
+        "id": row.get::<String, _>("id"),
+        "geometry": geometry,
+        "properties": { "name": row.get::<String, _>("name"), "coordinator_pseudonyms": pseudonyms },
+    })))
+}
+
+pub async fn list_sectors(State(state): State<AppState>) -> ApiResult<Response> {
+    let mut conn = state.pool.acquire().await?;
+    let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM sectors ORDER BY name, id")
+        .fetch_all(&mut *conn)
+        .await?;
+    let mut features = Vec::new();
+    for id in ids {
+        if let Some(f) = feature(&mut conn, &id).await? {
+            features.push(f);
+        }
+    }
+    Ok(geo_json(
+        json!({ "type": "FeatureCollection", "features": features }),
+    ))
+}
+
+pub struct SectorData {
+    pub name: String,
+    pub geometry: Value,
+    pub bbox: (f64, f64, f64, f64),
+}
+
+pub fn parse_sector(body: &Value) -> ApiResult<SectorData> {
+    let mut errors = Vec::new();
+    let name = body
+        .get("name")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or_default()
+        .to_string();
+    if name.is_empty() || name.chars().count() > 128 {
+        errors.push(FieldError::new("name", "1 to 128 characters"));
+    }
+    let mut geometry = Value::Null;
+    let mut bbox = (0.0, 0.0, 0.0, 0.0);
+    match body.get("geometry") {
+        Some(g) => match parse_geometry(g) {
+            Ok(shape) => {
+                bbox = shape.bbox();
+                geometry = json!({ "type": g["type"], "coordinates": g["coordinates"] });
+            }
+            Err(e) => errors.push(FieldError::new("geometry", e)),
+        },
+        None => errors.push(FieldError::new("geometry", "required")),
+    }
+    if errors.is_empty() {
+        Ok(SectorData {
+            name,
+            geometry,
+            bbox,
+        })
+    } else {
+        Err(ApiError::validation(errors))
+    }
+}
+
+pub async fn insert_sector(
+    conn: &mut SqliteConnection,
+    id: &str,
+    d: &SectorData,
+    created_at: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO sectors (id, name, geometry, min_lon, min_lat, max_lon, max_lat, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, geometry = excluded.geometry, min_lon = excluded.min_lon,
+         min_lat = excluded.min_lat, max_lon = excluded.max_lon, max_lat = excluded.max_lat, updated_at = excluded.updated_at",
+    )
+    .bind(id)
+    .bind(&d.name)
+    .bind(d.geometry.to_string())
+    .bind(d.bbox.0)
+    .bind(d.bbox.1)
+    .bind(d.bbox.2)
+    .bind(d.bbox.3)
+    .bind(created_at)
+    .bind(created_at)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+pub async fn create_sector(
+    State(state): State<AppState>,
+    AuthUser(actor): AuthUser,
+    ApiJson(body): ApiJson<Value>,
+) -> ApiResult<Response> {
+    require_admin(&actor)?;
+    let data = parse_sector(&body)?;
+    let id = uuid::Uuid::now_v7().to_string();
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    insert_sector(&mut tx, &id, &data, &time::now()).await?;
+    geo::recompute_sectors(&mut tx).await?;
+    let f = feature(&mut tx, &id).await?.unwrap_or(Value::Null);
+    tx.commit().await?;
+    let mut res = geo_json(f);
+    *res.status_mut() = StatusCode::CREATED;
+    Ok(res)
+}
+
+pub async fn put_sector(
+    State(state): State<AppState>,
+    AuthUser(actor): AuthUser,
+    Path(id): Path<String>,
+    ApiJson(body): ApiJson<Value>,
+) -> ApiResult<Response> {
+    require_admin(&actor)?;
+    let data = parse_sector(&body)?;
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    if feature(&mut tx, &id).await?.is_none() {
+        return Err(ApiError::not_found());
+    }
+    insert_sector(&mut tx, &id, &data, &time::now()).await?;
+    geo::recompute_sectors(&mut tx).await?;
+    let f = feature(&mut tx, &id).await?.unwrap_or(Value::Null);
+    tx.commit().await?;
+    Ok(geo_json(f))
+}
+
+pub async fn delete_sector(
+    State(state): State<AppState>,
+    AuthUser(actor): AuthUser,
+    Path(id): Path<String>,
+) -> ApiResult<StatusCode> {
+    require_admin(&actor)?;
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let n = sqlx::query("DELETE FROM sectors WHERE id = ?")
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    if n == 0 {
+        return Err(ApiError::not_found());
+    }
+    geo::recompute_sectors(&mut tx).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub struct RoleReq {
+    role: String,
+    sector_ids: Option<Vec<String>>,
+}
+
+pub async fn set_role(
+    State(state): State<AppState>,
+    AuthUser(actor): AuthUser,
+    Path(id): Path<String>,
+    ApiJson(req): ApiJson<RoleReq>,
+) -> ApiResult<Json<Value>> {
+    require_admin(&actor)?;
+    if !["observer", "coordinator", "admin"].contains(&req.role.as_str()) {
+        return Err(ApiError::invalid(
+            "role",
+            "must be observer, coordinator or admin",
+        ));
+    }
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE id = ?")
+        .bind(&id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if exists == 0 {
+        return Err(ApiError::not_found());
+    }
+    let sectors = if req.role == "coordinator" {
+        req.sector_ids.unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    for s in &sectors {
+        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sectors WHERE id = ?")
+            .bind(s)
+            .fetch_one(&mut *tx)
+            .await?;
+        if n == 0 {
+            return Err(ApiError::invalid("sector_ids", "unknown sector"));
+        }
+    }
+    sqlx::query("UPDATE users SET role = ?, updated_at = ? WHERE id = ?")
+        .bind(&req.role)
+        .bind(time::now())
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM sector_coordinators WHERE user_id = ?")
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    for s in &sectors {
+        sqlx::query("INSERT OR IGNORE INTO sector_coordinators (sector_id, user_id) VALUES (?, ?)")
+            .bind(s)
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    let user = public_user(&mut tx, &id, &actor)
+        .await?
+        .ok_or_else(ApiError::not_found)?;
+    tx.commit().await?;
+    Ok(Json(user))
+}
+
+pub async fn list_audit(
+    State(state): State<AppState>,
+    AuthUser(actor): AuthUser,
+    Query(p): Query<Params>,
+) -> ApiResult<Json<Value>> {
+    require_admin(&actor)?;
+    let lim = limit(&p, 100, 500)?;
+    let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+        "SELECT rowid AS rid, actor_id, actor_pseudonym, entity_type, entity_id, day, first_at FROM access_audit WHERE 1 = 1",
+    );
+    if let Some(v) = time_bound(&p, "from", false)? {
+        qb.push(" AND first_at >= ").push_bind(v);
+    }
+    if let Some(v) = time_bound(&p, "to", true)? {
+        qb.push(" AND first_at < ").push_bind(v);
+    }
+    if let Some(v) = p.get("actor_id") {
+        qb.push(" AND actor_id = ").push_bind(v.clone());
+    }
+    if let Some((at, rid)) = pair_cursor(&p)? {
+        let rid: i64 = rid
+            .parse()
+            .map_err(|_| ApiError::invalid("cursor", "invalid cursor"))?;
+        qb.push(" AND (first_at, rowid) < (")
+            .push_bind(at)
+            .push(", ")
+            .push_bind(rid)
+            .push(")");
+    }
+    qb.push(" ORDER BY first_at DESC, rowid DESC LIMIT ")
+        .push_bind(lim + 1);
+    let rows = qb.build().fetch_all(&state.pool).await?;
+    let more = rows.len() as i64 > lim;
+    let mut items = Vec::new();
+    let mut last = None;
+    for r in rows.iter().take(lim as usize) {
+        items.push(json!({
+            "actor_id": r.get::<String, _>("actor_id"),
+            "actor_pseudonym": r.get::<String, _>("actor_pseudonym"),
+            "entity_type": r.get::<String, _>("entity_type"),
+            "entity_id": r.get::<String, _>("entity_id"),
+            "day": r.get::<String, _>("day"),
+            "first_at": r.get::<String, _>("first_at"),
+        }));
+        last = Some((
+            r.get::<String, _>("first_at"),
+            r.get::<i64, _>("rid").to_string(),
+        ));
+    }
+    Ok(Json(page(items, if more { last } else { None })))
+}
