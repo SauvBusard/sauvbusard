@@ -6,6 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compareZone } from './compare';
 import { FINISHED, NO_FILTERS, rateBySql, where, yearlyTilesSql, type Filters } from './queries';
 import { compareEffortSql, compareNestsSql } from './queries.effort';
+import { barsChartSpec, lossItems } from './charts.pages';
+import { LIGHT } from './plot.svelte';
+import { lossesSql } from './queries.repro';
 import { createTableSql, TABLES } from './schema';
 
 const require = createRequire(import.meta.url);
@@ -127,5 +130,32 @@ describe('season against the three previous ones', () => {
     expect(c.nests.baseline).toBeCloseTo(prev.reduce((s, y) => s + y.nests, 0) / prev.length, 9);
     expect(c.fledged.baseline).toBeCloseTo(prev.reduce((s, y) => s + y.fledged_total, 0) / prev.length, 9);
     expect(c.nests.years).toEqual([2023, 2024, 2025]);
+  });
+});
+
+describe('losses chart on the sample snapshot', () => {
+  const parse = (line: string) => [...line.matchAll(/("([^"]|"")*"|[^,]*)(,|$)/g)].slice(0, -1).map((m) => m[1]!.replace(/^"|"$/g, '').replace(/""/g, '"'));
+  const csv = readFileSync(resolve(snapshotDir, 'nests.csv'), 'utf8').trim().split('\n');
+  const head = parse(csv[0]!);
+  const nests = csv.slice(1).map((line) => Object.fromEntries(parse(line).map((v, i) => [head[i]!, v])));
+  const finished = ['fledged', 'fledged_cleared', 'failed', 'failed_protected'];
+
+  for (const year of [2023, 2024, 2025, 2026]) {
+    it(`matches an independent sum of nests.csv for ${year}`, () => {
+      const [l] = rows<{ nests: number; chicks_max: number; eggs_unhatched: number }>(lossesSql(f({ year })));
+      const own = nests.filter((n) => Number(n.season_year) === year && finished.includes(n.status!));
+      expect(l!.nests).toBe(own.length);
+      expect(l!.chicks_max).toBe(own.reduce((s, n) => s + Number(n.chicks_max || 0), 0));
+      expect(l!.eggs_unhatched).toBe(own.reduce((s, n) => s + Number(n.eggs_unhatched || 0), 0));
+    });
+  }
+
+  it('draws zero-length bars on a 0 to 100 % scale instead of full-width bars', () => {
+    const [l] = rows<Parameters<typeof lossItems>[0] & object>(lossesSql(f({ year: 2025 })));
+    const items = lossItems(l as never);
+    expect(items).toHaveLength(4);
+    expect(items.every((i) => i.value === 0 && i.count === 0)).toBe(true);
+    const spec = barsChartSpec({ title: 't', subtitle: 's', items, horizontal: true, percent: true, valueLabel: 'Part', countLabel: 'Effectif', summary: '' });
+    expect((spec.options(LIGHT, 700).x as { domain: number[] }).domain).toEqual([0, 1]);
   });
 });

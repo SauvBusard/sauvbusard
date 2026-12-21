@@ -14,10 +14,16 @@
     "build": "vite build && node scripts/spa-fallback.mjs",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run --project unit",
+    "test:duckdb": "vitest run --project duckdb"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
     "@codemirror/lang-sql": "6.10.0",
+    "@codemirror/lint": "6.9.8",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
     "@duckdb/duckdb-wasm": "1.33.1-dev57.0",
     "@fontsource-variable/ibm-plex-sans": "5.3.1",
     "@lucide/svelte": "1.94.0",

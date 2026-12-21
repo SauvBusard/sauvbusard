@@ -6,7 +6,11 @@ import GitCompareIcon from '@lucide/svelte/icons/git-compare';
 import TagIcon from '@lucide/svelte/icons/tag';
 import ListChecksIcon from '@lucide/svelte/icons/list-checks';
 import type { RouteDef } from '../../app/types';
+import { registerParam } from '../../lib/url/core';
 import { TID } from './testids';
+
+registerParam('x', { kind: 'text', max: 120 });
+registerParam('comparer', { kind: 'flag' });
 
 export const routes: RouteDef[] = [
   {

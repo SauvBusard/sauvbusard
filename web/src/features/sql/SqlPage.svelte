@@ -180,7 +180,7 @@
         const pos = errorPosition(message, text);
         if (pos) {
           errorWhere = `ligne ${pos.line}, colonne ${pos.column}`;
-          if (!selectionOnly) editor?.markError(pos.offset, pos.offset + pos.length);
+          if (!selectionOnly) editor?.markError(pos.offset, pos.offset + pos.length, error);
         }
       }
     } finally {

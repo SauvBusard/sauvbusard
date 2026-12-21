@@ -41,6 +41,73 @@ export function legendMarks(entries: LegendEntry[], p: Palette, left: number, to
   return marks;
 }
 
+const AXIS_FONT = '12px "IBM Plex Sans Variable", system-ui, sans-serif';
+const AVERAGE_GLYPH = 6.3;
+let probe: CanvasRenderingContext2D | null | undefined;
+
+export function textWidth(text: string): number {
+  if (probe === undefined) {
+    probe = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+    if (probe) probe.font = AXIS_FONT;
+  }
+  return probe ? probe.measureText(text).width : text.length * AVERAGE_GLYPH;
+}
+
+export const AXIS_GAP = 16;
+
+export function leftMargin(labels: string[], width: number, { min = 96, share = 0.36 }: { min?: number; share?: number } = {}): number {
+  const wanted = Math.ceil(Math.max(0, ...labels.map(textWidth))) + AXIS_GAP;
+  return Math.max(min, Math.min(wanted, Math.floor(width * share)));
+}
+
+export function fitLabel(label: string, available: number, lines = 2): string {
+  if (textWidth(label) <= available) return label;
+  const words = label.split(' ');
+  const out: string[] = [];
+  let line = '';
+  let used = 0;
+  for (let i = 0; i < words.length; i++) {
+    const next = line ? `${line} ${words[i]}` : words[i]!;
+    if (textWidth(next) <= available || !line) {
+      line = next;
+      continue;
+    }
+    out.push(line);
+    used++;
+    line = words[i]!;
+    if (used === lines - 1) {
+      line = words.slice(i).join(' ');
+      break;
+    }
+  }
+  out.push(line);
+  const last = out.length - 1;
+  let text = out[last]!;
+  if (textWidth(text) > available) {
+    while (text.length > 1 && textWidth(`${text}…`) > available) text = text.slice(0, -1);
+    out[last] = `${text.trimEnd()}…`;
+  }
+  return out.join('\n');
+}
+
+export function yTickFormat(left: number): (label: string) => string {
+  return (label) => fitLabel(label, left - AXIS_GAP);
+}
+
+export function dodge(positions: number[], gap: number, min: number, max: number): number[] {
+  const order = positions.map((p, i) => [p, i] as const).sort((a, b) => a[0] - b[0]);
+  const placed = order.map(([p]) => Math.min(Math.max(p, min), max));
+  for (let i = 1; i < placed.length; i++) placed[i] = Math.max(placed[i]!, placed[i - 1]! + gap);
+  const over = placed.length ? placed[placed.length - 1]! - max : 0;
+  if (over > 0) {
+    placed[placed.length - 1] = max;
+    for (let i = placed.length - 2; i >= 0; i--) placed[i] = Math.min(placed[i]!, placed[i + 1]! - gap);
+  }
+  const out = new Array<number>(positions.length);
+  order.forEach(([, i], k) => (out[i] = placed[k]!));
+  return out;
+}
+
 export function integerTicks(max: number, target = 6): number[] {
   const step = Math.max(1, Math.ceil(max / target));
   return Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step);
@@ -115,8 +182,8 @@ export function rateMarks(items: RateItem[], p: Palette, color: (r: RateItem) =>
   return [
     Plot.ruleX([0], { stroke: p.grid }),
     Plot.ruleY(solid, { y: 'label', x1: 'low', x2: 'high', stroke: p.muted, strokeWidth: 1.5, strokeOpacity: dim }),
-    Plot.dot(solid, { y: 'label', x: 'rate', fill: color, r: 3.5, stroke: p.surface, strokeWidth: 1, fillOpacity: dim, channels: { n: 'n' } }),
-    Plot.dot(weak, { y: 'label', x: 'rate', fill: 'none', stroke: p.weak, r: 3.5, strokeWidth: 1.5 }),
+    Plot.dot(solid, { y: 'label', x: 'rate', fill: color, r: 3.5, stroke: p.surface, strokeWidth: 1, fillOpacity: dim, tip: true, title: (r: RateItem) => `${r.label}\n${rateLabel(r)}` }),
+    Plot.dot(weak, { y: 'label', x: 'rate', fill: 'none', stroke: p.weak, r: 3.5, strokeWidth: 1.5, tip: true, title: (r: RateItem) => `${r.label}\n${rateLabel(r)}` }),
     Plot.text(items, {
       y: 'label',
       x: (r: RateItem) => r.high ?? r.rate ?? 0,
@@ -152,12 +219,15 @@ export function rateChartSpec(args: {
     height,
     margins,
     summary: `${items.length} groupes. ${best ? `Taux le plus élevé : ${best.label}, ${pct(best.rate)} sur ${best.n} nids terminés.` : 'Aucun groupe n’atteint 5 nids terminés.'}`,
-    options: (p, width) => ({
-      ...baseOptions(p, width, { height, margins }),
-      x: { label: args.xLabel ?? 'Taux de succès, intervalle de Wilson à 95 %', domain: [0, 1], tickFormat: (d: number) => `${Math.round(d * 100)} %`, grid: true, ticks: 5 },
-      y: { label: null, domain: items.map((r) => r.label), padding: 0.4 },
-      marks: rateMarks(items, p, args.color ? args.color(p) : () => p.primary, args.selected ?? null),
-    }),
+    options: (p, width) => {
+      const left = leftMargin(items.map((r) => r.label), width);
+      return {
+        ...baseOptions(p, width, { height, margins: { ...margins, left } }),
+        x: { label: args.xLabel ?? 'Taux de succès, intervalle de Wilson à 95 %', domain: [0, 1], tickFormat: (d: number) => `${Math.round(d * 100)} %`, grid: true, ticks: 5 },
+        y: { label: null, domain: items.map((r) => r.label), padding: 0.4, tickFormat: yTickFormat(left) },
+        marks: rateMarks(items, p, args.color ? args.color(p) : () => p.primary, args.selected ?? null),
+      };
+    },
   };
 }
 
@@ -270,10 +340,12 @@ export function pairedRateChartSpec(args: { title: string; subtitle: string; fir
     height,
     margins,
     summary: `${labels.length} cultures comparées entre nids protégés et sans intervention.`,
-    options: (p, width) => ({
-      ...baseOptions(p, width, { height, margins }),
+    options: (p, width) => {
+      const left = leftMargin(labels, width);
+      return {
+      ...baseOptions(p, width, { height, margins: { ...margins, left } }),
       x: { label: 'Taux de succès, intervalle de Wilson à 95 %', domain: [0, 1], tickFormat: (d: number) => `${Math.round(d * 100)} %`, grid: true, ticks: 5 },
-      y: { label: null, domain: labels, padding: 0.3 },
+      y: { label: null, domain: labels, padding: 0.3, tickFormat: yTickFormat(left) },
       marks: [
         Plot.ruleX([0], { stroke: p.grid }),
         ...(['with', 'without'] as const).flatMap((g) => {
@@ -310,10 +382,11 @@ export function pairedRateChartSpec(args: { title: string; subtitle: string; fir
             { label: args.withoutLabel, color: p.series[2]!, symbol: 'square' },
           ],
           p,
-          margins.left,
+          left,
           margins.top,
         ),
       ],
-    }),
+      };
+    },
   };
 }

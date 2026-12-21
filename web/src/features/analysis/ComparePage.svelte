@@ -27,7 +27,7 @@
 
   const sectorName = (code: string) => snapshot.catalog?.sectors.find((s) => s.value === code)?.label ?? code;
 
-  const COLUMNS = ['Nids', 'Écart', 'Taux de succès', 'Écart', 'Jeunes par nid', 'Écart', 'Jeunes à l’envol', 'Écart', 'Indice d’effort', 'Écart'];
+  const COLUMNS = ['Nids', 'Taux de succès', 'Jeunes par nid', 'Jeunes à l’envol', 'Indice d’effort'];
 
   function show(ind: Indicator, kind: 'int' | 'pct' | 'num' | 'idx'): string {
     if (ind.value === null) return '–';
@@ -45,11 +45,11 @@
 
   const KINDS = ['int', 'pct', 'num', 'int', 'idx'] as const;
 
-  function build(nests: NestRow[], effort: EffRow[], label: (k: string) => string) {
+  type Model = { rows: TableCell[][]; deltas: (string | null)[][]; tones: (number | null)[][]; signs: number[][] };
+
+  function build(nests: NestRow[], effort: EffRow[], label: (k: string) => string): Model {
     const keys = [...new Set(nests.map((r) => r.key))].sort();
-    const rows: TableCell[][] = [];
-    const tones: (number | null)[][] = [];
-    const signs: number[][] = [];
+    const model: Model = { rows: [], deltas: [], tones: [], signs: [] };
     for (const key of keys) {
       const c = compareZone(
         nests.filter((r) => r.key === key),
@@ -58,18 +58,21 @@
       );
       const inds = [c.nests, c.rate, c.productivity, c.fledged, c.effort];
       const row: TableCell[] = [label(key)];
+      const deltas: (string | null)[] = [null];
       const tone: (number | null)[] = [null];
       const sign: number[] = [0];
       inds.forEach((ind, i) => {
-        row.push(show(ind, KINDS[i]!), delta(ind, KINDS[i]!));
-        tone.push(null, ind.change === null ? null : toneOf(ind.change));
-        sign.push(0, ind.change === null ? 0 : Math.abs(ind.change) < 0.005 ? 0 : ind.change > 0 ? 1 : -1);
+        row.push(show(ind, KINDS[i]!));
+        deltas.push(delta(ind, KINDS[i]!));
+        tone.push(ind.change === null ? null : toneOf(ind.change));
+        sign.push(ind.change === null ? 0 : Math.abs(ind.change) < 0.005 ? 0 : ind.change > 0 ? 1 : -1);
       });
-      rows.push(row);
-      tones.push(tone);
-      signs.push(sign);
+      model.rows.push(row);
+      model.deltas.push(deltas);
+      model.tones.push(tone);
+      model.signs.push(sign);
     }
-    return { rows, tones, signs };
+    return model;
   }
 
   const dep = $derived(build(depNests.rows, depEffort.rows, departementLabel));
@@ -78,14 +81,21 @@
   const context = $derived(scopeParts(filters, snapshot.catalog, { year: false }).join(' · '));
 </script>
 
-{#snippet cellOf(model: { tones: (number | null)[][]; signs: number[][] }, value: TableCell, r: number, c: number)}
-  {#if model.tones[r]?.[c] !== null && model.tones[r]?.[c] !== undefined}
-    <span class="delta" style:--tone={p.div[model.tones[r]![c]!]}>
-      {#if model.signs[r]![c]! > 0}<ArrowUpIcon size={14} strokeWidth={2} aria-hidden="true" />{:else if model.signs[r]![c]! < 0}<ArrowDownIcon size={14} strokeWidth={2} aria-hidden="true" />{:else}<MinusIcon size={14} strokeWidth={2} aria-hidden="true" />{/if}
-      {value}
-    </span>
+{#snippet cellOf(model: Model, value: TableCell, r: number, c: number)}
+  {#if c === 0}
+    {value}
   {:else}
-    {value ?? '–'}
+    <span class="pair">
+      <span class="value">{value ?? '–'}</span>
+      {#if model.tones[r]?.[c] !== null && model.tones[r]?.[c] !== undefined}
+        <span class="delta" style:--tone={p.div[model.tones[r]![c]!]}>
+          {#if model.signs[r]![c]! > 0}<ArrowUpIcon size={14} strokeWidth={2} aria-hidden="true" />{:else if model.signs[r]![c]! < 0}<ArrowDownIcon size={14} strokeWidth={2} aria-hidden="true" />{:else}<MinusIcon size={14} strokeWidth={2} aria-hidden="true" />{/if}
+          {model.deltas[r]![c]}
+        </span>
+      {:else}
+        <span class="nobase">{model.deltas[r]![c]}</span>
+      {/if}
+    </span>
   {/if}
 {/snippet}
 
@@ -100,6 +110,7 @@
       testid="analysis.compare.table"
       caption={`Saison ${year} contre la ${baselineText}, par département`}
       selectedRow={null}
+      stacked
     >
       {#snippet cell(value, r, c)}{@render cellOf(dep, value, r, c)}{/snippet}
     </StatTable>
@@ -113,6 +124,7 @@
       testid="analysis.compare.table.sector"
       caption={`Saison ${year} contre la ${baselineText}, par secteur`}
       empty="Aucun nid rattaché à un secteur pour ces filtres."
+      stacked
     >
       {#snippet cell(value, r, c)}{@render cellOf(sec, value, r, c)}{/snippet}
     </StatTable>
@@ -132,6 +144,19 @@
   .context {
     color: var(--text-muted);
     font: var(--text-sm);
+  }
+  .pair {
+    display: grid;
+    justify-items: start;
+    gap: 2px;
+    padding: var(--space-1) 0;
+  }
+  .value {
+    font-weight: 600;
+  }
+  .nobase {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
   }
   .delta :global(svg) {
     flex: none;

@@ -70,7 +70,7 @@
   );
 </script>
 
-<AnalysisPage title="Phénologie" lead="Calendrier hebdomadaire des observations, pontes, envols et moissons, et fenêtre de risque de la moisson.">
+<AnalysisPage title="Phénologie" showYear={!scope.compare} lead="Calendrier hebdomadaire des observations, pontes, envols et moissons, et fenêtre de risque de la moisson.">
   <div class="toolbar">
     <Switch label="Superposer les saisons" checked={scope.compare} onclick={() => updateScope({ compare: !scope.compare, year: scope.compare ? scope.year : null })} testid="analysis.compare_years" />
     {#if scope.compare}

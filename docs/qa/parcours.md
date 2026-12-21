@@ -272,11 +272,12 @@ Anonyme, puis `obs_alice` aux étapes 11-12.
 | 1 | `/sql`, menu « Exemples » > « Bilan par département » | Requête dans l'éditeur | `sidebar.item.sql`, `sql.examples`, `sql.example.0`, `sql.editor` |
 | 2 | `Ctrl+Entrée` | Tableau, compteur > 0, durée | `sql.result.table`, `sql.result.rowcount` |
 | 3 | Effacer l'éditeur, taper `SELECT species, count(*) n FROM obs` | Liste de complétion avec `observations` ; `Entrée` complète | `sql.editor`, `sql.completion` |
+| 3b | Taper `SELECT * FROM nests WHERE species = 'py` | La liste propose les codes de la liste « species » (`pygargus`, libellé en détail) ; `Entrée` insère le code | `sql.editor`, `sql.completion` |
 | 4 | Terminer la requête ` GROUP BY 1 ORDER BY 2 DESC`, exécuter | 1 à 6 lignes | `sql.run` |
 | 5 | Schéma : déplier `nests`, cliquer `habitat` | `habitat` inséré au curseur ; description du dictionnaire au survol | `sql.schema`, `sql.schema.table.nests`, `sql.schema.column.nests.habitat` |
 | 6 | Onglet « Graphe » : barres, x = species, y = n | Barres | `sql.tab.chart`, `sql.chart.type`, `sql.chart.x`, `sql.chart.y`, `sql.chart` |
 | 7 | « Exporter CSV », « Exporter Parquet », « Exporter PNG » | Trois fichiers non vides ; (test) le Parquet se relit avec DuckDB | `sql.export_csv`, `sql.export_parquet`, `sql.export_png` |
-| 8 | `SELEC x`, exécuter | Erreur lisible, position soulignée dans l'éditeur, page fonctionnelle | `sql.error` |
+| 8 | `SELEC x`, exécuter | Erreur lisible, position soulignée (diagnostic de l'éditeur, `data-error-pos` sur `sql.editor`), page fonctionnelle | `sql.error` |
 | 9 | « Partager », ouvrir le lien dans un nouvel onglet | Même requête pré-remplie | `sql.share` |
 | 10 | `SELECT * FROM range(1000000)`, exécuter | « 100 000 premières lignes affichées » ; « Annuler » disponible pendant l'exécution ; défilement jusqu'à la dernière ligne affichée | `sql.result.truncated`, `sql.cancel` |
 | 11 | Onglet « Historique » | Les requêtes des étapes précédentes, la plus récente en tête ; clic = rechargée | `sql.tab.history`, `sql.history.row.0` |
@@ -658,6 +659,10 @@ Anonyme. Valeurs attendues dans `qa/seed/expected.json` (taux, bornes de Wilson,
 | 2 | Bascule « Tableau » | Tableau taux, borne basse, borne haute, n = `expected.json` | `analysis.chart.success_habitat.toggle`, `analysis.chart.success_habitat.table` |
 | 3 | Clic sur la barre « BLE » | Puce « Culture : Blé (non barbu) » ; les autres graphes de la page changent ; URL `x=culture:BLE` | `analysis.crossfilter.chip.culture` |
 | 4 | `/analyse` : brosse sur la phénologie, semaines 20 à 26 | Puce « Semaines 20-26 » ; tuiles et carte recalculées en moins de 300 ms | `analysis.chart.phenology`, `analysis.crossfilter.chip.semaine` |
+| 4b | Au clavier : champs « Semaine de » 20 et « à » 30, `Entrée` ; puis « Effacer la sélection » | Puce « Semaines 20-30 » (même état que la brosse, valeurs bornées à la plage du graphe) ; la puce disparaît à l'effacement | `analysis.chart.phenology.week_from`, `analysis.chart.phenology.week_to`, `analysis.chart.phenology.week_clear` |
+| 4c | `/analyse?annee=2025&x=semaine:20-26`, recharger | La puce et les champs de semaines gardent 20-26 (paramètres `x` et `comparer` conservés par la normalisation de l'URL) ; « Toutes les saisons » s'écrit `annee=0` | `analysis.crossfilter.chip.semaine` |
+| 4d | `/analyse/reproduction?annee=2025`, graphe « Causes de pertes » | Échelle de 0 à 100 %, libellés « 0 % (0) » : aucune barre pleine largeur sans valeur | `analysis.chart.losses` |
+| 4e | « Exporter PNG » de la carte, mode Départements puis Mailles | Le PNG contient la légende (classes de taux, effectif faible, ou classes de mailles et espèces) | `analysis.map.card.export_png` |
 | 5 | `/analyse/comparaison` | Tableau saison N contre moyenne des 3 précédentes par département = `expected.json` ; écarts colorés en divergente avec signe, flèche et texte « intervalles disjoints » ; second tableau par secteur | `analysis.compare.table`, `analysis.compare.table.sector` |
 | 6 | `/analyse/effort` | Observations pour 100 jours-observateur par année et département avec intervalles de Poisson = `expected.json` | `analysis.chart.effort_index` |
 | 7 | Carte du tableau de bord : mode « Secteurs » | Choroplèthe des secteurs ; secteur à moins de 3 nids hachuré « effectif faible » | `analysis.map`, `analysis.map.mode.sectors` |

@@ -1,5 +1,5 @@
 import * as Plot from '@observablehq/plot';
-import { baseOptions, pct, type ChartSpec } from './charts';
+import { baseOptions, dodge, leftMargin, pct, yTickFormat, type ChartSpec } from './charts';
 import { speciesFill } from './plot.svelte';
 import { effortIndex, MIN_N, type Mean } from './stats';
 import { formatInt, formatNumber } from '../ui/format';
@@ -57,13 +57,16 @@ export interface BarItem {
   label: string;
   value: number;
   count?: number;
+  tick?: string;
 }
 
 export function barsChartSpec(args: { title: string; subtitle: string; items: BarItem[]; horizontal: boolean; valueLabel: string; percent?: boolean; xLabel?: string; countLabel?: string; summary: string }): ChartSpec {
   const labels = args.items.map((i) => i.label);
   const height = args.horizontal ? Math.max(140, 40 * args.items.length + 60) : 260;
-  const margins = args.horizontal ? { top: 8, right: 90, bottom: 40, left: 230 } : { top: 12, right: 16, bottom: 44, left: 56 };
-  const fmt = (v: number) => (args.percent ? pct(v, 1) : formatInt(v));
+  const margins = args.horizontal ? { top: 8, right: 120, bottom: 40, left: 230 } : { top: 30, right: 16, bottom: 44, left: 56 };
+  const fmt = (i: BarItem) => (args.percent ? `${pct(i.value, 1)}${i.count === undefined ? '' : ` (${formatInt(i.count)})`}` : formatInt(i.value));
+  const top = Math.max(0, ...args.items.map((i) => i.value));
+  const share = top > 0 ? Math.min(1, Math.ceil(top * 10) / 10) : args.percent ? 1 : 0;
   return {
     title: args.title,
     subtitle: args.subtitle,
@@ -72,29 +75,53 @@ export function barsChartSpec(args: { title: string; subtitle: string; items: Ba
     height,
     margins,
     summary: args.summary,
-    options: (p, width) => ({
-      ...baseOptions(p, width, { height, margins }),
-      ...(args.horizontal
-        ? {
-            x: { label: args.valueLabel, grid: true, tickFormat: args.percent ? (d: number) => `${Math.round(d * 100)} %` : undefined },
-            y: { label: null, domain: labels, padding: 0.35 },
-            marks: [
-              Plot.ruleX([0], { stroke: p.grid }),
-              Plot.barX(args.items, { y: 'label', x: 'value', fill: p.primary }),
-              Plot.text(args.items, { y: 'label', x: 'value', dx: 6, text: (i: BarItem) => fmt(i.value), textAnchor: 'start', fill: p.text }),
-            ],
-          }
-        : {
-            x: { label: args.xLabel ?? null, type: 'band' as const, domain: labels, padding: 0.2 },
-            y: { label: args.valueLabel, grid: true, nice: true, tickFormat: args.percent ? (d: number) => `${Math.round(d * 100)} %` : undefined },
-            marks: [
-              Plot.ruleY([0], { stroke: p.grid }),
-              Plot.barY(args.items, { x: 'label', y: 'value', fill: p.primary, tip: true }),
-              Plot.text(args.items, { x: 'label', y: 'value', dy: -8, text: (i: BarItem) => fmt(i.value), fill: p.text }),
-            ],
-          }),
-    }),
+    options: (p, width) => {
+      const left = args.horizontal ? leftMargin(labels, width) : margins.left;
+      return {
+        ...baseOptions(p, width, { height, margins: { ...margins, left } }),
+        ...(args.horizontal
+          ? {
+              x: { label: args.valueLabel, grid: true, ...(args.percent ? { domain: [0, share], tickFormat: (d: number) => `${Math.round(d * 100)} %` } : {}) },
+              y: { label: null, domain: labels, padding: 0.35, tickFormat: yTickFormat(left) },
+              marks: [
+                Plot.ruleX([0], { stroke: p.grid }),
+                Plot.barX(args.items, { y: 'label', x: 'value', fill: p.primary, tip: true, title: (i: BarItem) => `${i.label}\n${fmt(i)}` }),
+                Plot.text(args.items, { y: 'label', x: 'value', dx: 6, text: fmt, textAnchor: 'start', fill: p.text }),
+              ],
+            }
+          : {
+              x: { label: args.xLabel ?? null, type: 'band' as const, domain: labels, padding: 0.2, tickFormat: (l: string) => args.items.find((i) => i.label === l)?.tick ?? l },
+              y: { label: args.valueLabel, grid: true, nice: true, tickFormat: args.percent ? (d: number) => `${Math.round(d * 100)} %` : undefined },
+              marks: [
+                Plot.ruleY([0], { stroke: p.grid }),
+                Plot.barY(args.items, { x: 'label', y: 'value', fill: p.primary, tip: true }),
+                Plot.text(args.items, { x: 'label', y: 'value', dy: -8, text: fmt, fill: p.text }),
+              ],
+            }),
+      };
+    },
   };
+}
+
+export interface Losses {
+  nests: number;
+  chicks_max: number;
+  eggs_unhatched: number;
+  chicks_dead_in_nest: number;
+  chicks_missing: number;
+  dead_after_fledging: number;
+}
+
+export function lossItems(l: Losses | undefined): BarItem[] {
+  const max = Number(l?.chicks_max ?? 0);
+  if (!l || !(l.nests > 0) || !(max > 0)) return [];
+  const entries: [string, number][] = [
+    ['Œufs non éclos', Number(l.eggs_unhatched)],
+    ['Poussins morts au nid', Number(l.chicks_dead_in_nest)],
+    ['Poussins disparus', Number(l.chicks_missing)],
+    ['Morts après l’envol', Number(l.dead_after_fledging)],
+  ];
+  return entries.map(([label, count]) => ({ label, value: count / max, count }));
 }
 
 export interface LineRow {
@@ -181,6 +208,12 @@ export function effortIndexSpec(rows: EffortRow[], args: { title: string; subtit
   };
 }
 
+export function niceCeil(v: number): number {
+  const exp = Math.pow(10, Math.floor(Math.log10(v)));
+  const m = v / exp;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * exp;
+}
+
 export interface TrendRow {
   species: string;
   label: string;
@@ -204,22 +237,34 @@ export function speciesTrendSpec(rows: TrendRow[], args: { title: string; subtit
     height,
     margins,
     summary: `${species.length} espèces, indice d’abondance corrigé de l’effort par saison.`,
-    options: (p, width) => ({
-      ...baseOptions(p, width, { height, margins }),
-      x: { label: null, type: 'point' as const, domain: years, padding: 0.4 },
-      y: { label: 'Observations pour 100 jours-observateur', grid: true, nice: true, zero: true },
-      marks: [
-        Plot.ruleY([0], { stroke: p.grid }),
-        ...species.flatMap((s, i) => {
-          const d = data.filter((r) => r.species === s && r.e.value !== null).map((r) => ({ ...r, x: String(r.year), v: r.e.value! }));
-          const color = speciesFill(p, s);
-          return [
-            Plot.lineY(d, { x: 'x', y: 'v', stroke: color, strokeWidth: 2 }),
-            Plot.dot(d, { x: 'x', y: 'v', stroke: color, fill: p.surface, symbol: SYMBOLS[i % 6], r: 3.5, strokeWidth: 1.5, tip: true, title: (r: (typeof d)[number]) => `${r.label} ${r.year}\n${formatNumber(r.v, 1)} (n = ${r.k})` }),
-            Plot.text(d, Plot.selectLast({ x: 'x', y: 'v', text: () => d[0]?.label ?? s, fill: color, dx: 8, textAnchor: 'start', fontWeight: 600 })),
-          ];
-        }),
-      ],
-    }),
+    options: (p, width) => {
+      const series = species.map((s) => ({ s, d: data.filter((r) => r.species === s && r.e.value !== null).map((r) => ({ ...r, x: String(r.year), v: r.e.value! })) }));
+      const top = niceCeil(Math.max(1, ...series.flatMap(({ d }) => d.map((r) => r.v))));
+      const inner = height - margins.top - margins.bottom;
+      const toPx = (v: number) => inner - (v / top) * inner;
+      const ends = series.filter(({ d }) => d.length).map(({ s, d }) => ({ s, last: d.reduce((a, b) => (b.year > a.year ? b : a)) }));
+      const placed = dodge(ends.map(({ last }) => toPx(last.v)), 15, 0, inner);
+      const shift = new Map(ends.map(({ s, last }, i) => [s, placed[i]! - toPx(last.v)]));
+      return {
+        ...baseOptions(p, width, { height, margins }),
+        x: { label: null, type: 'point' as const, domain: years, padding: 0.4 },
+        y: { label: 'Observations pour 100 jours-observateur', grid: true, domain: [0, top], ticks: 6 },
+        marks: [
+          Plot.ruleY([0], { stroke: p.grid }),
+          ...series.flatMap(({ s, d }, i) => {
+            const color = speciesFill(p, s);
+            const lastYear = d.length ? Math.max(...d.map((r) => r.year)) : 0;
+            return [
+              Plot.lineY(d, { x: 'x', y: 'v', stroke: color, strokeWidth: 2 }),
+              Plot.dot(d, { x: 'x', y: 'v', stroke: color, fill: p.surface, symbol: SYMBOLS[i % 6], r: 3.5, strokeWidth: 1.5, tip: true, title: (r: (typeof d)[number]) => `${r.label} ${r.year}\n${formatNumber(r.v, 1)} (n = ${r.k})` }),
+              Plot.text(
+                d.filter((r) => r.year === lastYear),
+                { x: 'x', y: 'v', text: () => d[0]?.label ?? s, fill: color, dx: 10, dy: shift.get(s) ?? 0, textAnchor: 'start', fontWeight: 600 },
+              ),
+            ];
+          }),
+        ],
+      };
+    },
   };
 }
