@@ -1,6 +1,6 @@
 # Palette SauvBusard
 
-Logo : busard mâle (gris clair, extrémités d'ailes noires) en vol, ailes relevées en V, devant un soleil pâle et au-dessus d'un champ de céréales. Dessin original.
+Logo : busard cendré mâle vu en vol plané (gris clair, extrémités d'ailes noires digitées, barre alaire, queue barrée) au-dessus d'une couronne de deux épis de blé, symbole de la protection des nids dans les cultures. Dessin original.
 
 ## Couleurs
 
