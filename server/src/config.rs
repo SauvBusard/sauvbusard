@@ -120,6 +120,12 @@ pub struct Config {
         default_value_t = 21_474_836_480
     )]
     pub media_storage_max_bytes: u64,
+    #[arg(long, env = "MEDIA_UPLOAD_DIR", default_value = "data/uploads")]
+    pub media_upload_dir: PathBuf,
+    #[arg(long, env = "MEDIA_UPLOAD_TTL_H", default_value_t = 24)]
+    pub media_upload_ttl_h: u64,
+    #[arg(long, env = "MEDIA_URL_TTL_S", default_value_t = 3600)]
+    pub media_url_ttl_s: u64,
     #[arg(long, env = "LITESTREAM_METRICS_URL")]
     pub litestream_metrics_url: Option<String>,
 }
@@ -141,6 +147,9 @@ impl Config {
         }
         if self.blur_grid_m == 0 {
             return Err("BLUR_GRID_M must be positive".into());
+        }
+        if self.media_upload_ttl_h == 0 || self.media_url_ttl_s == 0 {
+            return Err("MEDIA_UPLOAD_TTL_H and MEDIA_URL_TTL_S must be positive".into());
         }
         self.validate_account_settings()
     }

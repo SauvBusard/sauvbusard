@@ -8,6 +8,7 @@ use crate::app::AppState;
 use crate::db;
 use crate::error::{ApiError, ApiResult, FieldError};
 use crate::geo;
+use crate::media::sign::UrlSigner;
 use chrono::Duration;
 use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection};
@@ -25,6 +26,7 @@ pub async fn view_row(
     viewer: &Actor,
     grid_m: f64,
     with_duplicates: bool,
+    signer: &UrlSigner,
 ) -> Result<Value, sqlx::Error> {
     let sp = spec::observation();
     let mut m = row_json(row, &sp.fields, sp.server_cols);
@@ -41,6 +43,10 @@ pub async fn view_row(
     m.insert(
         "photos".into(),
         Value::Array(store::photos_of(conn, "observation_id", &id).await?),
+    );
+    m.insert(
+        "videos".into(),
+        Value::Array(store::videos_of(conn, "observation_id", &id, viewer, signer).await?),
     );
     let (up, down) = store::counted_votes(conn, &id).await?;
     m.insert("votes_up".into(), up.into());
@@ -113,7 +119,15 @@ pub async fn load(
         return Ok(None);
     }
     Ok(Some(
-        view_row(&mut conn, &row, viewer, state.blur_grid(), with_duplicates).await?,
+        view_row(
+            &mut conn,
+            &row,
+            viewer,
+            state.blur_grid(),
+            with_duplicates,
+            &state.signer,
+        )
+        .await?,
     ))
 }
 
@@ -309,7 +323,17 @@ pub async fn list(
     let mut items = Vec::new();
     let mut last = None;
     for row in rows.iter().take(f.limit as usize) {
-        items.push(view_row(&mut conn, row, viewer, state.blur_grid(), false).await?);
+        items.push(
+            view_row(
+                &mut conn,
+                row,
+                viewer,
+                state.blur_grid(),
+                false,
+                &state.signer,
+            )
+            .await?,
+        );
         last = Some((
             row.get::<String, _>("observed_at"),
             row.get::<String, _>("id"),

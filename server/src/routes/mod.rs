@@ -3,6 +3,7 @@ pub mod admin_system;
 pub mod admin_users;
 pub mod community;
 pub mod me;
+pub mod media_common;
 pub mod nests;
 pub mod observations;
 pub mod photos;
@@ -10,6 +11,7 @@ pub mod security;
 pub mod system;
 pub mod trash;
 pub mod util;
+pub mod videos;
 
 use crate::app::AppState;
 use axum::Router;
@@ -87,9 +89,23 @@ pub fn api(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/photos",
-            post(photos::upload).layer(DefaultBodyLimit::max(16 * 1024 * 1024)),
+            post(photos::upload).layer(DefaultBodyLimit::max(2 * 1024 * 1024)),
         )
         .route("/photos/{id}", get(photos::get).delete(photos::delete))
+        .route(
+            "/videos",
+            post(videos::create).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route("/videos/{id}", get(videos::get).delete(videos::delete))
+        .route(
+            "/videos/{id}/content",
+            put(videos::put_content)
+                .layer(DefaultBodyLimit::max(
+                    crate::media::VIDEO_CHUNK_BYTES + 1024,
+                ))
+                .get(videos::stream),
+        )
+        .route("/videos/{id}/poster", get(videos::poster))
         .route("/nests", get(nests::list).post(nests::create))
         .route(
             "/nests/{id}",
@@ -150,6 +166,9 @@ pub fn app(state: AppState) -> Router {
     let exposed = [
         axum::http::header::RETRY_AFTER,
         axum::http::header::CONTENT_DISPOSITION,
+        axum::http::header::CONTENT_RANGE,
+        axum::http::header::ACCEPT_RANGES,
+        header::HeaderName::from_static("upload-offset"),
     ];
     if origins.iter().any(|o| o == "*") {
         router = router.layer(
@@ -173,6 +192,8 @@ pub fn app(state: AppState) -> Router {
                 .allow_headers([
                     header::AUTHORIZATION,
                     header::CONTENT_TYPE,
+                    header::CONTENT_RANGE,
+                    header::RANGE,
                     header::HeaderName::from_static("x-requested-with"),
                 ])
                 .allow_origin(

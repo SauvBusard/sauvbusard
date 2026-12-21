@@ -1,7 +1,3 @@
-mod process;
-
-pub use process::{Processed, process_image};
-
 use crate::config::{Config, PhotoStoreKind};
 use bytes::Bytes;
 use object_store::path::Path as StorePath;
@@ -16,6 +12,8 @@ pub trait PhotoStore: Send + Sync {
     fn put<'a>(&'a self, key: &'a str, data: Bytes) -> StoreFuture<'a, ()>;
     fn get<'a>(&'a self, key: &'a str) -> StoreFuture<'a, Option<Bytes>>;
     fn delete<'a>(&'a self, key: &'a str) -> StoreFuture<'a, ()>;
+    fn size<'a>(&'a self, key: &'a str) -> StoreFuture<'a, Option<u64>>;
+    fn get_range<'a>(&'a self, key: &'a str, start: u64, end: u64) -> StoreFuture<'a, Bytes>;
 }
 
 pub struct ObjectPhotoStore {
@@ -75,6 +73,25 @@ impl PhotoStore for ObjectPhotoStore {
                 Err(object_store::Error::NotFound { .. }) => Ok(None),
                 Err(e) => Err(e.to_string()),
             }
+        })
+    }
+
+    fn size<'a>(&'a self, key: &'a str) -> StoreFuture<'a, Option<u64>> {
+        Box::pin(async move {
+            match self.inner.head(&StorePath::from(key)).await {
+                Ok(m) => Ok(Some(m.size)),
+                Err(object_store::Error::NotFound { .. }) => Ok(None),
+                Err(e) => Err(e.to_string()),
+            }
+        })
+    }
+
+    fn get_range<'a>(&'a self, key: &'a str, start: u64, end: u64) -> StoreFuture<'a, Bytes> {
+        Box::pin(async move {
+            self.inner
+                .get_range(&StorePath::from(key), start..end)
+                .await
+                .map_err(|e| e.to_string())
         })
     }
 

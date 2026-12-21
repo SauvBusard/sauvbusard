@@ -9,6 +9,7 @@ use crate::app::AppState;
 use crate::db;
 use crate::error::{ApiError, ApiResult, FieldError};
 use crate::geo;
+use crate::media::sign::UrlSigner;
 use axum::http::StatusCode;
 use chrono::{Duration, NaiveDate};
 use serde_json::{Value, json};
@@ -48,6 +49,8 @@ pub async fn detail(
     conn: &mut SqliteConnection,
     mut nest: Value,
     exact: bool,
+    viewer: &Actor,
+    signer: &UrlSigner,
 ) -> Result<Value, sqlx::Error> {
     let id = nest["id"].as_str().unwrap_or_default().to_string();
     let events = sqlx::query(
@@ -80,6 +83,10 @@ pub async fn detail(
     o.insert(
         "photos".into(),
         Value::Array(store::photos_of(conn, "nest_id", &id).await?),
+    );
+    o.insert(
+        "videos".into(),
+        Value::Array(store::videos_of(conn, "nest_id", &id, viewer, signer).await?),
     );
     Ok(nest)
 }
@@ -138,7 +145,7 @@ pub async fn load(
     }
     let (v, exact) = view_row(&mut conn, &row, viewer, state.blur_grid()).await?;
     Ok(Some(if with_detail {
-        detail(&mut conn, v, exact).await?
+        detail(&mut conn, v, exact, viewer, &state.signer).await?
     } else {
         v
     }))

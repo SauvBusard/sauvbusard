@@ -8,6 +8,7 @@ pub mod domain;
 pub mod error;
 pub mod exports;
 pub mod geo;
+pub mod media;
 pub mod photos;
 pub mod retention;
 pub mod routes;

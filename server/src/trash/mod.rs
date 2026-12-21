@@ -5,6 +5,7 @@ use crate::domain::actor::Actor;
 use crate::domain::reference::SPECIES;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult};
+use crate::media::{poster_key, poster_thumb_key, video_key};
 use crate::photos::{PhotoStore, full_key, thumb_key};
 use chrono::Duration;
 use serde_json::{Value, json};
@@ -305,8 +306,12 @@ impl Files {
     }
 }
 
-pub async fn erase_video_files(_store: &dyn PhotoStore, _video_ids: &[String]) {
-    // Hook for the media task: remove the video file, its poster and thumbnail, and any partial upload.
+pub async fn erase_video_files(store: &dyn PhotoStore, video_ids: &[String]) {
+    for id in video_ids {
+        let _ = store.delete(&video_key(id)).await;
+        let _ = store.delete(&poster_key(id)).await;
+        let _ = store.delete(&poster_thumb_key(id)).await;
+    }
 }
 
 pub async fn remove_files(store: &dyn PhotoStore, files: &Files) {

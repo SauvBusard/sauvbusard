@@ -291,7 +291,9 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
     .fetch_all(&mut *conn)
     .await?
     {
-        obs.push(observations::view_row(&mut conn, &row, &actor, grid, false).await?);
+        obs.push(
+            observations::view_row(&mut conn, &row, &actor, grid, false, &state.signer).await?,
+        );
     }
     let mut nest_list = Vec::new();
     for row in sqlx::query(sqlx::AssertSqlSafe(format!(
