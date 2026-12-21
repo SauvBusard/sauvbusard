@@ -42,6 +42,7 @@ class PhotosLocal extends Table {
   TextColumn get observationId => text().nullable()();
   TextColumn get nestId => text().nullable()();
   BlobColumn get data => blob().nullable()();
+  BlobColumn get thumb => blob().nullable()();
   IntColumn get width => integer().withDefault(const Constant(0))();
   IntColumn get height => integer().withDefault(const Constant(0))();
   IntColumn get bytes => integer().withDefault(const Constant(0))();
@@ -50,6 +51,30 @@ class PhotosLocal extends Table {
   DateTimeColumn get deletedAt => dateTime().nullable()();
   TextColumn get urlThumb => text().nullable()();
   TextColumn get urlFull => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class VideosLocal extends Table {
+  TextColumn get id => text()();
+  TextColumn get observationId => text().nullable()();
+  TextColumn get nestId => text().nullable()();
+  TextColumn get path => text().nullable()();
+  IntColumn get bytes => integer().withDefault(const Constant(0))();
+  TextColumn get sha256 => text().withDefault(const Constant(''))();
+  IntColumn get durationMs => integer().withDefault(const Constant(0))();
+  IntColumn get width => integer().withDefault(const Constant(0))();
+  IntColumn get height => integer().withDefault(const Constant(0))();
+  BlobColumn get poster => blob().nullable()();
+  BlobColumn get posterThumb => blob().nullable()();
+  IntColumn get receivedBytes => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get readyAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  TextColumn get urlPosterThumb => text().nullable()();
+  TextColumn get urlPoster => text().nullable()();
+  TextColumn get syncError => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

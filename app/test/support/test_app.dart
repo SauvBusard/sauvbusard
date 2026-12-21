@@ -50,14 +50,21 @@ List<Override> testOverrides(
   ];
 }
 
-Widget testApp(AppDatabase db, {SessionState? session}) {
+Widget testApp(
+  AppDatabase db, {
+  SessionState? session,
+  List<Override> overrides = const [],
+}) {
   LocaleSettings.setLocale(AppLocale.fr);
   return TranslationProvider(
     child: ProviderScope(
-      overrides: testOverrides(
-        db,
-        session: session ?? const SessionSignedIn(testUser),
-      ),
+      overrides: [
+        ...testOverrides(
+          db,
+          session: session ?? const SessionSignedIn(testUser),
+        ),
+        ...overrides,
+      ],
       child: const BusardApp(),
     ),
   );

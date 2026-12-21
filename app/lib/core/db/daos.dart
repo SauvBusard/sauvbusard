@@ -60,7 +60,7 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   }
 }
 
-@DriftAccessor(tables: [Observations, PhotosLocal, Outbox])
+@DriftAccessor(tables: [Observations, PhotosLocal, VideosLocal, Outbox])
 class ObservationsDao extends DatabaseAccessor<AppDatabase>
     with _$ObservationsDaoMixin {
   ObservationsDao(super.db);
@@ -69,6 +69,8 @@ class ObservationsDao extends DatabaseAccessor<AppDatabase>
     ObservationsCompanion row, {
     List<PhotosLocalCompanion> newPhotos = const [],
     List<String> removedPhotoIds = const [],
+    List<VideosLocalCompanion> newVideos = const [],
+    List<String> removedVideoIds = const [],
     required DateTime now,
   }) {
     return transaction(() async {
@@ -76,6 +78,21 @@ class ObservationsDao extends DatabaseAccessor<AppDatabase>
       final id = row.id.value;
       for (final photo in newPhotos) {
         await into(photosLocal).insertOnConflictUpdate(photo);
+      }
+      for (final video in newVideos) {
+        await into(videosLocal).insertOnConflictUpdate(video);
+      }
+      for (final videoId in removedVideoIds) {
+        final existing = await (select(videosLocal)
+              ..where((v) => v.id.equals(videoId)))
+            .getSingleOrNull();
+        if (existing == null) continue;
+        if (existing.readyAt == null) {
+          await (delete(videosLocal)..where((v) => v.id.equals(videoId))).go();
+        } else {
+          await (update(videosLocal)..where((v) => v.id.equals(videoId)))
+              .write(VideosLocalCompanion(deletedAt: Value(now.toUtc())));
+        }
       }
       for (final photoId in removedPhotoIds) {
         final existing = await (select(photosLocal)
@@ -148,6 +165,15 @@ class ObservationsDao extends DatabaseAccessor<AppDatabase>
             (p) => p.observationId.equals(observationId) & p.deletedAt.isNull(),
           )
           ..orderBy([(p) => OrderingTerm.asc(p.createdAt)]))
+        .get();
+  }
+
+  Future<List<VideosLocalData>> videos(String observationId) {
+    return (select(videosLocal)
+          ..where(
+            (v) => v.observationId.equals(observationId) & v.deletedAt.isNull(),
+          )
+          ..orderBy([(v) => OrderingTerm.asc(v.createdAt)]))
         .get();
   }
 
