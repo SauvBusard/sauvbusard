@@ -31,8 +31,9 @@
 
   let ref = $state<FullReference | null>(null);
   let loadError = $state<Error | null>(null);
-  let draft = $state<NestDraft>(emptyNest());
-  let baseline = $state(JSON.stringify(draft));
+  const initialDraft = emptyNest();
+  let draft = $state<NestDraft>(initialDraft);
+  let baseline = $state(JSON.stringify(initialDraft));
   let errors = $state<NestErrors>({});
   let showErrors = $state(false);
   let saving = $state(false);
@@ -146,6 +147,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
+    if (!scope?.contains(event.target as Node)) return;
     if (matchesCombo(event, 'Mod+Shift+Enter')) {
       event.preventDefault();
       void submit(true);
@@ -165,7 +167,9 @@
   ];
 </script>
 
-<form class="entry" bind:this={scope} data-testid={TID.nest.screen} novalidate onsubmit={(e) => { e.preventDefault(); void submit(false); }} {onkeydown}>
+<svelte:window {onkeydown} />
+
+<form class="entry" bind:this={scope} data-testid={TID.nest.screen} novalidate onsubmit={(e) => { e.preventDefault(); void submit(false); }}>
   <header class="top"><h1 tabindex="-1">Nouveau nid</h1></header>
 
   {#if loadError}

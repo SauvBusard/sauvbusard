@@ -131,9 +131,10 @@
     <div class="work">
       <div class="stage" bind:this={stage} style:width="{cw}px" style:height="{ch}px" data-testid={ED.preview} data-rotation={rotation} data-brightness={brightness}>
         <canvas bind:this={canvas}></canvas>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
           class="crop"
-          role="group"
+          role="application"
           tabindex="0"
           aria-label="Zone de recadrage. Flèches : déplacer. Ctrl + flèches : redimensionner."
           data-testid={ED.crop}

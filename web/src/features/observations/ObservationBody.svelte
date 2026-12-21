@@ -11,10 +11,12 @@
   import ThumbsUpIcon from '@lucide/svelte/icons/thumbs-up';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import UserXIcon from '@lucide/svelte/icons/user-x';
-  import { closePanel, openPanel, panel } from '../../app/panel';
+  import { setPageCrumb } from '../../app/pagemeta.svelte';
+  import { closePanel, openPanel, panel, setPanelTitle } from '../../app/panel';
   import { href, navigate } from '../../app/router.svelte';
   import { api, ApiError } from '../../lib/api';
   import { invalidate, mutate, useQuery } from '../../lib/data';
+  import { lightboxItems, openLightbox } from '../../lib/media';
   import { problemMessage, session } from '../../lib/session/index.svelte';
   import { viewerOf } from '../../lib/table/access';
   import { breedingLabel, fullReference, labelOf, loadFullReference, speciesLabel } from '../../lib/table/reference.svelte';
@@ -32,9 +34,11 @@
   import SpeciesDot from '../../lib/ui/SpeciesDot.svelte';
   import Tabs from '../../lib/ui/Tabs.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
+  import AddMedia from '../media/AddMedia.svelte';
   import { openReportDialog, toggleBlock } from '../moderation';
   import { normalizeDetail } from './detail';
   import { coordinatesText, directionsUrl, geoUri } from './geo';
+  import LazyMiniMap from './LazyMiniMap.svelte';
   import { observationView } from './privacy';
   import { TID } from './testids';
   import Thumb from './Thumb.svelte';
@@ -80,6 +84,35 @@
   const dateText = $derived(detail ? formatDateTime(detail.observed_at) : '');
   const geo = $derived(detail ? geoUri(detail) : null);
   const mediaCount = $derived(detail ? detail.photos.length + detail.videos.length : 0);
+
+  const title = $derived(detail ? `${speciesLabel(detail.species)} · ${formatInt(detail.count)}${NBSP}ind.` : '');
+  const subtitle = $derived(
+    detail ? [dateText, [detail.departement_code, detail.sector_id ? sectorName(detail.sector_id) : null].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') : '',
+  );
+
+  $effect(() => {
+    if (!detail) return;
+    if (layout === 'panel') setPanelTitle({ kind: 'observation', id }, title, subtitle);
+    else setPageCrumb(title);
+  });
+
+  const lightbox = $derived(
+    detail && view
+      ? lightboxItems(detail.photos, detail.videos, {
+          parent: { type: 'observation', id },
+          title,
+          subtitle: dateText,
+          author: view.author,
+          authorId: detail.author_id,
+          meId: session.me?.id ?? null,
+        })
+      : [],
+  );
+
+  function openMedia(index: number, event: MouseEvent) {
+    const origin = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    openLightbox(lightbox, index, { origin, onremoved: () => void query.refresh() });
+  }
 
   const tagText = $derived.by(() => {
     if (!detail) return '';
@@ -139,7 +172,6 @@
   }
 
   function edit() {
-    if (layout === 'panel') closePanel();
     navigate(`/observations/${id}/modifier`);
   }
 
@@ -213,30 +245,39 @@
     <Skeleton variant="rows" rows={5} />
   </div>
 {:else}
+  {#snippet more()}
+    <Menu {items} label="Plus d’actions">
+      {#snippet trigger({ props })}
+        <IconButton icon={EllipsisIcon} label="Plus d’actions" testid={TID.more} {...props} />
+      {/snippet}
+    </Menu>
+  {/snippet}
+
   <article class={['body', layout]}>
     <header class="head">
-      <div class="title">
-        <h2 class="identity">
-          <SpeciesDot code={detail.species} label={speciesLabel(detail.species)} />
+      {#if layout === 'page'}
+        <div class="title">
+          <h2 class="identity">
+            <SpeciesDot code={detail.species} label={speciesLabel(detail.species)} />
+            <span class="muted">·</span>
+            <span>{labelOf(fullReference.value?.sexes, detail.sex)}</span>
+            <span class="muted tnum">×{formatInt(detail.count)}</span>
+          </h2>
+          {@render more()}
+        </div>
+      {/if}
+      <div class="meta">
+        {#if layout === 'page'}
+          <span class="tnum">{dateText}</span>
           <span class="muted">·</span>
-          <span>{labelOf(fullReference.value?.sexes, detail.sex)}</span>
-          <span class="muted tnum">×{formatInt(detail.count)}</span>
-        </h2>
-        <Menu {items} label="Plus d’actions">
-          {#snippet trigger({ props })}
-            <IconButton icon={EllipsisIcon} label="Plus d’actions" testid={TID.more} {...props} />
-          {/snippet}
-        </Menu>
-      </div>
-      <p class="meta">
-        <span class="tnum">{dateText}</span>
-        <span class="muted">·</span>
+        {/if}
         {#if view.authorLinkId}
           <a href={href(`/utilisateurs/${view.authorLinkId}`)} data-testid={TID.author}>{view.author}</a>
         {:else}
           <span data-testid={view.author === 'Utilisateur masqué' ? TID.authorHidden : undefined}>{view.author}</span>
         {/if}
-      </p>
+        {#if layout === 'panel'}<span class="grow">{@render more()}</span>{/if}
+      </div>
       <div class="badges">
         {#if detail.location_precision === 'blurred'}
           <Badge tone="warning" testid={TID.precision}>Position floutée (~{gridKm}{NBSP}km)</Badge>
@@ -251,6 +292,10 @@
 
     {#snippet details()}
       <dl class="facts">
+        {#if layout === 'panel'}
+          <dt>Sexe / âge</dt>
+          <dd>{labelOf(fullReference.value?.sexes, detail.sex)}</dd>
+        {/if}
         <dt>Comportement</dt>
         <dd>{breedingLabel(detail.breeding_index)}</dd>
         <dt>Marquage</dt>
@@ -299,14 +344,17 @@
       {#if view.showMedia && mediaCount > 0}
         <div class="thumbs">
           {#each detail.photos as photo, i (photo.id)}
-            <Thumb src={photo.url_thumb} label={`Photo ${i + 1}`} testid={TID.photo(i)} />
+            <Thumb src={photo.url_thumb} label={`Photo ${i + 1}`} testid={TID.photo(i)} onopen={(e) => openMedia(i, e)} />
           {/each}
           {#each detail.videos as video, i (video.id)}
-            <Thumb src={video.url_poster_thumb} label={`Vidéo ${i + 1}`} video duration={duration(video.duration_ms)} testid={TID.video(i)} />
+            <Thumb src={video.url_poster_thumb} label={`Vidéo ${i + 1}`} video duration={duration(video.duration_ms)} testid={TID.video(i)} onopen={(e) => openMedia(detail.photos.length + i, e)} />
           {/each}
         </div>
       {:else}
         <p class="muted empty">{view.showMedia ? 'Aucune photo ni vidéo.' : 'Médias masqués.'}</p>
+      {/if}
+      {#if view.canEdit}
+        <AddMedia parent={{ type: 'observation', id }} existing={{ photos: detail.photos.length, videos: detail.videos.length }} onuploaded={() => void query.refresh()} />
       {/if}
     {/snippet}
 
@@ -327,7 +375,19 @@
     {:else}
       <div class="columns">
         <section aria-label="Détails">{@render details()}</section>
-        <section aria-label="Médias">{@render media()}</section>
+        <section class="side" aria-label="Médias">
+          <h3 class="section">Position</h3>
+          <LazyMiniMap
+            lat={detail.lat}
+            lon={detail.lon}
+            precision={detail.location_precision}
+            kind="observation"
+            code={detail.species}
+            gridM={fullReference.value?.blur_grid_m ?? 5000}
+          />
+          <h3 class="section">Médias</h3>
+          {@render media()}
+        </section>
       </div>
     {/if}
 
@@ -389,9 +449,26 @@
     font: var(--title-sm);
     min-width: 0;
   }
+  .grow {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+  }
+  .side {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+  }
+  .section {
+    margin: 0;
+    font: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-muted);
+  }
   .meta {
     margin: 0;
     display: flex;
+    align-items: center;
     gap: var(--space-2);
     font: var(--text-sm);
     flex-wrap: wrap;

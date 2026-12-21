@@ -1,9 +1,9 @@
 <script lang="ts">
   import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { navigate } from '../../app/router.svelte';
   import { api, ApiError } from '../../lib/api';
-  import { invalidate } from '../../lib/data';
+  import { invalidate, reportStale } from '../../lib/data';
   import { installLeaveGuard, MediaQueue, MediaDropzone, remainingFor } from '../../lib/media';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -25,6 +25,8 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import { uuidv7 } from './ids';
   import {
+    changedFields,
+    CONFLICT_LABELS,
     emptyDraft,
     FIELD_LABEL,
     fromRecord,
@@ -33,6 +35,7 @@
     lastOf,
     loadLast,
     nextAfterSave,
+    normalizedRecord,
     orderedErrors,
     saveLast,
     toInput,
@@ -48,21 +51,26 @@
 
   let { record = null, returnTo = '/observations' }: { record?: ObservationRecord | null; returnTo?: string } = $props();
 
-  const editing = record !== null;
+  const initial = untrack(() => ({
+    editing: record !== null,
+    draft: record ? fromRecord(record) : emptyDraft(loadLast()),
+    id: record?.id ?? uuidv7(),
+    version: record?.updated_at ?? null,
+  }));
+  const editing = initial.editing;
   let ref = $state<FullReference | null>(null);
   let loadError = $state<Error | null>(null);
-  let draft = $state<ObservationDraft>(record ? fromRecord(record) : emptyDraft(loadLast()));
-  let baseline = $state(JSON.stringify(draft));
+  let draft = $state<ObservationDraft>(initial.draft);
+  let baseline = $state(JSON.stringify(initial.draft));
   let errors = $state<Errors>({});
   let showErrors = $state(false);
   let saving = $state(false);
   let banner = $state<string | null>(null);
   let confirmLeave = $state(false);
-  let conflict = $state(false);
   let nearby = $state<{ id: string; lat: number; lon: number; label?: string }[]>([]);
   let scope = $state<HTMLElement>();
-  let currentId = $state(record?.id ?? uuidv7());
-  let version = $state<string | null>(record?.updated_at ?? null);
+  let currentId = $state(initial.id);
+  let version = $state<string | null>(initial.version);
   let summary = $state<HTMLElement>();
   let key = $state(0);
 
@@ -226,12 +234,45 @@
         navigate(returnTo);
       }
     } catch (e) {
-      if (e instanceof ApiError && e.status === 412) conflict = true;
+      if (e instanceof ApiError && e.status === 412) await reportConflict(body);
       else if (e instanceof ApiError && e.status === 422) applyServerErrors(e);
       else banner = e instanceof ApiError && e.code === 'network' ? 'Connexion impossible au serveur.' : e instanceof ApiError ? (e.problem?.detail ?? 'Enregistrement impossible.') : 'Enregistrement impossible.';
     } finally {
       saving = false;
     }
+  }
+
+  async function reportConflict(input: object) {
+    const body = input as Record<string, unknown>;
+    let current: ObservationRecord | null = null;
+    try {
+      current = await api<ObservationRecord>(`/observations/${currentId}`);
+    } catch {
+      banner = 'Cette fiche a été modifiée par quelqu’un d’autre. Rechargez la page puis refaites votre modification.';
+      return;
+    }
+    const finish = async () => {
+      baseline = JSON.stringify(draft);
+      queue.clear();
+      await invalidate('observations');
+      navigate(returnTo);
+    };
+    reportStale({
+      title: 'Observation',
+      mine: changedFields(body, record as unknown as Record<string, unknown>),
+      record: normalizedRecord(current as unknown as Record<string, unknown>),
+      labels: CONFLICT_LABELS,
+      keepMine: async (latest) => {
+        try {
+          await api<ObservationRecord>(`/observations/${currentId}`, { method: 'PUT', body, ifMatch: latest });
+          toast('Observation enregistrée', { tone: 'success' });
+          await finish();
+        } catch (e) {
+          banner = e instanceof ApiError ? (e.problem?.detail ?? 'Enregistrement impossible.') : 'Enregistrement impossible.';
+        }
+      },
+      takeTheirs: () => void finish(),
+    });
   }
 
   function cancel() {
@@ -246,6 +287,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
+    if (!scope?.contains(event.target as Node)) return;
     if (matchesCombo(event, 'Mod+Shift+Enter')) {
       event.preventDefault();
       if (!editing) void submit(true);
@@ -274,7 +316,9 @@
   const title = $derived(editing ? 'Modifier l’observation' : 'Nouvelle observation');
 </script>
 
-<form class="entry" bind:this={scope} data-testid={TID.obs.screen} novalidate onsubmit={(e) => { e.preventDefault(); void submit(false); }} {onkeydown}>
+<svelte:window {onkeydown} />
+
+<form class="entry" bind:this={scope} data-testid={TID.obs.screen} novalidate onsubmit={(e) => { e.preventDefault(); void submit(false); }}>
   <header class="top">
     <h1 tabindex="-1">{title}</h1>
   </header>
@@ -348,15 +392,6 @@
 </form>
 
 <ConfirmDialog bind:open={confirmLeave} title="Abandonner la saisie ?" message="Les informations saisies et les médias ajoutés seront perdus." confirmLabel="Abandonner" cancelLabel="Continuer la saisie" danger onconfirm={leave} testid="confirm" />
-<ConfirmDialog
-  bind:open={conflict}
-  title="Cette fiche a été modifiée sur un autre appareil"
-  message="Rechargez la fiche pour voir la version actuelle, puis refaites votre modification."
-  confirmLabel="Recharger"
-  cancelLabel="Fermer"
-  onconfirm={() => location.reload()}
-  testid="conflict.dialog"
-/>
 
 <style>
   .entry {

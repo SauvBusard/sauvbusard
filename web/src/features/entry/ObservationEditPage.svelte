@@ -8,6 +8,11 @@
 
   let { params }: { params: Record<string, string> } = $props();
 
+  const returnTo = $derived.by(() => {
+    const previous = (history.state as { from?: unknown } | null)?.from;
+    return typeof previous === 'string' && previous.startsWith('/') && !previous.includes('/modifier') ? previous : `/observations?fiche=o:${params.id}`;
+  });
+
   const query = useQuery(
     () => `observations/${params.id}`,
     (signal) => api<ObservationRecord>(`/observations/${params.id}`, { signal }),
@@ -16,7 +21,7 @@
 
 {#if query.data}
   {#key query.data.id}
-    <ObservationForm record={query.data} returnTo={`/observations?fiche=o:${query.data.id}`} />
+    <ObservationForm record={query.data} {returnTo} />
   {/key}
 {:else if query.error}
   <ErrorState title="Observation introuvable" message="Cet élément n’existe pas ou a été supprimé." onretry={() => query.refresh()} />
