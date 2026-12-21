@@ -330,3 +330,144 @@ class ApiPhoto {
   final String urlThumb;
   final String urlFull;
 }
+
+class ApiVideo {
+  const ApiVideo({
+    required this.id,
+    required this.status,
+    required this.bytes,
+    required this.receivedBytes,
+    required this.width,
+    required this.height,
+    required this.durationMs,
+    required this.createdAt,
+    required this.readyAt,
+    required this.urlPoster,
+    required this.urlPosterThumb,
+    required this.contentUrl,
+    required this.contentUrlExpiresAt,
+    this.observationId,
+    this.nestId,
+  });
+
+  factory ApiVideo.fromJson(Map<String, dynamic> json) => ApiVideo(
+    id: json['id'] as String,
+    observationId: json['observation_id'] as String?,
+    nestId: json['nest_id'] as String?,
+    status: json['status'] as String? ?? 'uploading',
+    bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+    receivedBytes: (json['received_bytes'] as num?)?.toInt() ?? 0,
+    width: (json['width'] as num?)?.toInt(),
+    height: (json['height'] as num?)?.toInt(),
+    durationMs: (json['duration_ms'] as num?)?.toInt(),
+    createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+    readyAt: DateTime.tryParse(json['ready_at'] as String? ?? ''),
+    urlPoster: json['url_poster'] as String?,
+    urlPosterThumb: json['url_poster_thumb'] as String?,
+    contentUrl: json['content_url'] as String?,
+    contentUrlExpiresAt: DateTime.tryParse(
+      json['content_url_expires_at'] as String? ?? '',
+    ),
+  );
+
+  final String id;
+  final String? observationId;
+  final String? nestId;
+  final String status;
+  final int bytes;
+  final int receivedBytes;
+  final int? width;
+  final int? height;
+  final int? durationMs;
+  final DateTime? createdAt;
+  final DateTime? readyAt;
+  final String? urlPoster;
+  final String? urlPosterThumb;
+  final String? contentUrl;
+  final DateTime? contentUrlExpiresAt;
+
+  bool get isReady => status == 'ready';
+}
+
+enum TrashType {
+  observation('observation'),
+  nest('nest'),
+  nestVisit('nest_visit'),
+  nestChick('nest_chick'),
+  photo('photo'),
+  video('video');
+
+  const TrashType(this.wire);
+
+  final String wire;
+
+  static TrashType? parse(String? value) {
+    for (final type in values) {
+      if (type.wire == value) return type;
+    }
+    return null;
+  }
+}
+
+class TrashItem {
+  const TrashItem({
+    required this.type,
+    required this.id,
+    required this.label,
+    required this.deletedAt,
+    required this.purgeAt,
+    this.parentType,
+    this.parentId,
+    this.bytes,
+    this.urlThumb,
+  });
+
+  static TrashItem? tryParse(Map<String, dynamic> json) {
+    final type = TrashType.parse(json['type'] as String?);
+    final deletedAt = DateTime.tryParse(json['deleted_at'] as String? ?? '');
+    final purgeAt = DateTime.tryParse(json['purge_at'] as String? ?? '');
+    if (type == null || deletedAt == null || purgeAt == null) return null;
+    return TrashItem(
+      type: type,
+      id: json['id'] as String,
+      label: json['label'] as String? ?? '',
+      deletedAt: deletedAt.toUtc(),
+      purgeAt: purgeAt.toUtc(),
+      parentType: TrashType.parse(json['parent_type'] as String?),
+      parentId: json['parent_id'] as String?,
+      bytes: (json['bytes'] as num?)?.toInt(),
+      urlThumb: json['url_thumb'] as String?,
+    );
+  }
+
+  final TrashType type;
+  final String id;
+  final String label;
+  final DateTime deletedAt;
+  final DateTime purgeAt;
+  final TrashType? parentType;
+  final String? parentId;
+  final int? bytes;
+  final String? urlThumb;
+
+  int daysLeft(DateTime now) {
+    final left = purgeAt.difference(now.toUtc());
+    if (left.isNegative) return 0;
+    return (left.inMinutes / Duration.minutesPerDay).ceil();
+  }
+}
+
+class TrashPage {
+  const TrashPage({required this.items, required this.nextCursor});
+
+  factory TrashPage.fromJson(Map<String, dynamic> json) => TrashPage(
+    items: [
+      for (final raw in (json['items'] as List<dynamic>? ?? const []))
+        ?TrashItem.tryParse(raw as Map<String, dynamic>),
+    ],
+    nextCursor: json['next_cursor'] as String?,
+  );
+
+  final List<TrashItem> items;
+  final String? nextCursor;
+}

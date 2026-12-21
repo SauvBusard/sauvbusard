@@ -4,5 +4,32 @@
   "failed": "Synchro impossible, nouvel essai plus tard",
   "pending": "En attente d'envoi : $count",
   "conflict_notice": "Saisie modifiée sur un autre appareil : la version la plus récente est conservée",
-  "item_error": "Non envoyée : $message"
+  "item_error": "Non envoyée : $message",
+  "photo_refused": "Une photo refusée par le serveur a été retirée de la saisie",
+  "video_waiting": "Vidéo en attente d'envoi",
+  "video_progress": "Envoi de la vidéo : $percent %",
+  "video_ready": "Vidéo envoyée",
+  "video_refused": "Vidéo refusée : $reason",
+  "video_reason": {
+    "validation": "fichier non valide",
+    "media_unsupported_format": "format non pris en charge",
+    "media_dimensions_exceeded": "définition supérieure à 1920 × 1080",
+    "media_orientation_not_applied": "orientation non appliquée",
+    "media_thumbnail_mismatch": "affiche incohérente",
+    "media_too_large": "fichier trop lourd (16 Mo maximum)",
+    "video_codec_unsupported": "codec non pris en charge (H.264 attendu)",
+    "video_extra_tracks": "pistes supplémentaires (son ou données)",
+    "video_too_long": "durée supérieure à 30 secondes",
+    "video_too_short": "durée inférieure à 1 seconde",
+    "video_frame_rate_exceeded": "plus de 30 images par seconde",
+    "video_bitrate_exceeded": "débit trop élevé",
+    "upload_checksum_mismatch": "fichier altéré",
+    "media_limit_reached": "nombre maximal de vidéos atteint",
+    "video_quota_exceeded": "quota de vidéos atteint",
+    "storage_full": "stockage du serveur plein",
+    "file_missing": "fichier introuvable sur l'appareil",
+    "forbidden": "droits insuffisants",
+    "not_found": "saisie introuvable",
+    "other": "refus du serveur"
+  }
 }
