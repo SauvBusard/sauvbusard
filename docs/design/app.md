@@ -642,7 +642,7 @@ Spécifications :
 | Avec un indice différent (ex. 5) | 8 appuis + 1 défilement | **5 appuis** |
 | Même combinaison que la précédente | 4 appuis + 1 défilement (espèce mémorisée seulement) | **3 appuis** (bouton, « Comme la dernière fois », Enregistrer) ou **2** (appui long sur le bouton central, Enregistrer) |
 
-Cible : **≤ 4 appuis et 0 défilement** pour l'observation courante, vérifiée par un test widget qui compte les `tap` (§ 8, T43).
+Cible : **≤ 4 appuis et 0 défilement** pour l'observation courante, vérifiée par un test widget qui compte les `tap` (§ 8, T53).
 
 Après enregistrement : retour à l'écran d'origine ; vibration moyenne ; toast `capture.saved` « Observation enregistrée » avec action « Voir » ; sur la carte, le nouveau marqueur apparaît avec une pulsation unique (§ 5). Le bouton central est immédiatement disponible pour la saisie suivante (le toast ne le recouvre pas : il s'affiche au-dessus de la barre, décalé de 16 px).
 
@@ -1008,11 +1008,11 @@ Tous les couples texte/fond du § 2 sont ≥ 4,5:1 (≥ 7:1 en plein soleil) ; t
 
 ### 6.4 Cibles
 
-48 × 48 minimum (56 en plein soleil, contrôlé par P23 étape 3 qui mesure `capture.fab` ; le bouton central fait 64, 72 en plein soleil), 8 px entre cibles adjacentes ; zones d'appui étendues invisibles pour les icônes de suppression de vignette et de visite. Bandeau hors ligne replié sur la carte : la clé `shell.offline_banner` passe sur la puce « Hors ligne » de la barre d'app, dont le libellé accessible porte le texte complet « Hors ligne – vos saisies seront envoyées plus tard » ; P06 (qui attend la clé puis son absence au retour du réseau) fonctionne sans changement, T42 le vérifie.
+48 × 48 minimum (56 en plein soleil, contrôlé par P23 étape 3 qui mesure `capture.fab` ; le bouton central fait 64, 72 en plein soleil), 8 px entre cibles adjacentes ; zones d'appui étendues invisibles pour les icônes de suppression de vignette et de visite. Bandeau hors ligne replié sur la carte : la clé `shell.offline_banner` passe sur la puce « Hors ligne » de la barre d'app, dont le libellé accessible porte le texte complet « Hors ligne – vos saisies seront envoyées plus tard » ; P06 (qui attend la clé puis son absence au retour du réseau) fonctionne sans changement, T52 le vérifie.
 
 ### 6.5 Clés QA
 
-Principe : **toutes les clés existantes sont conservées** (liste de `app/lib/features/*/*_keys.dart` et de `docs/qa/parcours.md`). Changements de position ou de comportement, à répercuter par T42 dans le harnais et dans `docs/qa/parcours.md` :
+Principe : **toutes les clés existantes sont conservées** (liste de `app/lib/features/*/*_keys.dart` et de `docs/qa/parcours.md`). Changements de position ou de comportement, à répercuter par T52 dans le harnais et dans `docs/qa/parcours.md` :
 
 | Clé | Avant | Après | Effet sur les tests |
 |---|---|---|---|
@@ -1021,7 +1021,7 @@ Principe : **toutes les clés existantes sont conservées** (liste de `app/lib/f
 | `shell.sync_badge` | toujours affiché, « 0 » compris | **absent quand 0** | `expectTextIn(..., equals('0'))` remplacé par un assistant `expectPending(tester, 0)` qui accepte l'absence (P06, P21, P22, P25, P28, P30) |
 | `shell.sync_now` | icône seule | puce (icône + libellé + pastille) | aucun |
 | `sync.status` | texte du bandeau d'état | libellé de la puce (« À jour », « Envoi… », « Hors ligne ») ou bandeau d'échec (« Synchro impossible, nouvel essai plus tard ») | aucun (texte identique) |
-| `shell.offline_banner` | bandeau rouge permanent | bandeau calme ; sur la carte replié dans la puce « Hors ligne » qui reprend la clé (§ 6.4) | aucun ; T42 vérifie P06 |
+| `shell.offline_banner` | bandeau rouge permanent | bandeau calme ; sur la carte replié dans la puce « Hors ligne » qui reprend la clé (§ 6.4) | aucun ; T52 vérifie P06 |
 | `capture.species`, `capture.sex`, `capture.behaviour`, `capture.tag_status` | champ qui ouvre une feuille | en-tête inerte « Libellé · Valeur » | `chooseOption` n'appuie sur le champ que si l'option n'est pas visible ; `expectTextIn` inchangé |
 | `capture.species.option.macrourus`, `.maillardi` | dans la feuille | derrière « + Pâle, Maillard » (`capture.species.more`) | `chooseOption` : si l'option est absente, appuyer `capture.species.more` |
 | `map.legend.toggle` / `map.legend.panel` | bouton + panneau de liste | bouton « Filtres » + panneau non modal | aucun : la bascule reste au même endroit, le panneau ne bloque pas la carte |
@@ -1108,10 +1108,10 @@ Changements dans `app/lib/app/theme.dart` (gelé, via le lead) : `buildTheme` co
 
 Ajouté à `docs/plan/tasks.md` (vague 8). Résumé de l'ordre proposé :
 
-1. **T41 Fondation** (seule, d'abord) : jetons, thème, polices, police d'icônes, composants, coque. En parallèle possible de T23 et T24 (aucun écran touché).
-2. **T42 Harnais** juste après T41 : `chooseOption`, `expectPending`, scénario de revue visuelle P35.
-3. **Vague R1** en parallèle : **T43 Saisie** (absorbe l'interface de T25 pour `capture` : limite de photos, ajout et découpe de vidéo), **T44 Carte** (+ Rejoindre). T25 se réduit au moteur (`core/sync`, envoi reprenable, contrôleurs sans widget) et tourne en parallèle.
-4. **Vague R2** : **T47 Stats**, **T45 Observations** (fiche, liste, visionneuse, lecteur ; absorbe l'interface de T25 et T32 pour `observations`), **T46 Nids** (absorbe l'interface de T25 et T32 pour `nests`).
+1. **T51 Fondation** (seule, d'abord) : jetons, thème, polices, police d'icônes, composants, coque. En parallèle possible de T23 et T24 (aucun écran touché).
+2. **T52 Harnais** juste après T51 : `chooseOption`, `expectPending`, scénario de revue visuelle P35.
+3. **Vague R1** en parallèle : **T53 Saisie** (absorbe l'interface de T25 pour `capture` : limite de photos, ajout et découpe de vidéo), **T54 Carte** (+ Rejoindre). T25 se réduit au moteur (`core/sync`, envoi reprenable, contrôleurs sans widget) et tourne en parallèle.
+4. **Vague R2** : **T57 Stats**, **T55 Observations** (fiche, liste, visionneuse, lecteur ; absorbe l'interface de T25 et T32 pour `observations`), **T56 Nids** (absorbe l'interface de T25 et T32 pour `nests`).
 5. **Vague R3** : **T31** (comptes, 2FA) et **T32** (corbeille) construisent leurs écrans directement avec les composants et les maquettes de ce document (T48 « Auth et Moi » fusionnée dans T31) ; **T36** (règles, signalement, masquage) ensuite, menus et feuilles avec `SbOverflowMenu`, `SbSheet` ; le profil public (§ 4.14) est livré par T36.
 
 Ainsi aucun écran n'est construit deux fois : chaque tâche v2 qui touche une interface passe après la refonte de cet écran ou la réalise elle-même.
