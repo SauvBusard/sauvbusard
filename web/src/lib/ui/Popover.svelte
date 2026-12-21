@@ -1,0 +1,107 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+
+  let {
+    open = $bindable(false),
+    align = 'start',
+    side = 'bottom',
+    label,
+    trigger,
+    children,
+    width,
+    testid,
+  }: {
+    open?: boolean;
+    align?: 'start' | 'end';
+    side?: 'bottom' | 'top' | 'right';
+    label: string;
+    trigger: Snippet<[{ toggle: () => void; expanded: boolean; controls: string }]>;
+    children: Snippet<[{ close: () => void }]>;
+    width?: number;
+    testid?: string;
+  } = $props();
+
+  const id = $props.id();
+  let root = $state<HTMLElement>();
+
+  function close(restore = true) {
+    open = false;
+    if (restore) root?.querySelector<HTMLElement>('[aria-controls]')?.focus();
+  }
+  function toggle() {
+    open = !open;
+  }
+
+  $effect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (root && !root.contains(e.target as Node)) close(false);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  });
+</script>
+
+<div
+  class="popover-root"
+  bind:this={root}
+  role="presentation"
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && open) {
+      e.stopPropagation();
+      close();
+    }
+  }}
+  onfocusout={(e) => {
+    if (open && root && e.relatedTarget instanceof Node && !root.contains(e.relatedTarget)) close(false);
+  }}
+>
+  {@render trigger({ toggle, expanded: open, controls: id })}
+  {#if open}
+    <div class={['popover', align, side]} {id} role="dialog" aria-label={label} style:width={width ? `${width}px` : undefined} data-testid={testid}>
+      {@render children({ close: () => close() })}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .popover-root {
+    position: relative;
+    display: inline-flex;
+  }
+  .popover {
+    position: absolute;
+    z-index: 50;
+    min-width: 200px;
+    padding: var(--space-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-2);
+    animation: pop var(--dur-panel) var(--ease);
+  }
+  .bottom {
+    top: calc(100% + 4px);
+  }
+  .top {
+    bottom: calc(100% + 4px);
+  }
+  .right {
+    left: calc(100% + 4px);
+    bottom: 0;
+  }
+  .bottom.start,
+  .top.start {
+    left: 0;
+  }
+  .bottom.end,
+  .top.end {
+    right: 0;
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(-2px);
+    }
+  }
+</style>

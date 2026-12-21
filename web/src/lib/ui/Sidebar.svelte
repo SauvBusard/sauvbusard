@@ -1,0 +1,280 @@
+<script lang="ts" module>
+  import type { Component } from 'svelte';
+
+  export interface SidebarItem {
+    label: string;
+    href: string;
+    icon: Component;
+    testid: string;
+    active: boolean;
+    count?: number | null;
+    countLabel?: string;
+    countTestid?: string;
+    shortcut?: string;
+  }
+
+  export interface SidebarGroup {
+    id: string;
+    label: string;
+    testid?: string;
+    items: SidebarItem[];
+  }
+</script>
+
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import PanelLeftCloseIcon from '@lucide/svelte/icons/panel-left-close';
+  import PanelLeftOpenIcon from '@lucide/svelte/icons/panel-left-open';
+  import IconButton from './IconButton.svelte';
+  import Tooltip from './Tooltip.svelte';
+
+  let {
+    groups,
+    footerItems = [],
+    collapsed = false,
+    overlay = false,
+    brandHref,
+    logoSrc,
+    ontoggle,
+    footer,
+    testid = 'sidebar',
+  }: {
+    groups: SidebarGroup[];
+    footerItems?: SidebarItem[];
+    collapsed?: boolean;
+    overlay?: boolean;
+    brandHref: string;
+    logoSrc: string;
+    ontoggle: () => void;
+    footer?: Snippet<[{ collapsed: boolean }]>;
+    testid?: string;
+  } = $props();
+
+  const rail = $derived(collapsed && !overlay);
+</script>
+
+{#snippet entry(item: SidebarItem)}
+  {#snippet link()}
+    <a class={['item', { active: item.active }]} href={item.href} aria-current={item.active ? 'page' : undefined} data-testid={item.testid}>
+      <item.icon size={18} strokeWidth={1.75} aria-hidden="true" />
+      <span class="label">{item.label}</span>
+      {#if item.count}
+        <span class="count tnum" data-testid={item.countTestid} aria-label={item.countLabel}>{item.count > 99 ? '99+' : item.count}</span>
+      {/if}
+    </a>
+  {/snippet}
+  <li>
+    {#if rail}
+      <Tooltip text={item.count ? `${item.label} (${item.count})` : item.label} shortcut={item.shortcut} placement="right">{@render link()}</Tooltip>
+    {:else}
+      {@render link()}
+    {/if}
+  </li>
+{/snippet}
+
+<nav class={['sidebar', { rail, overlay }]} aria-label="Navigation principale" data-testid={rail ? `${testid}.rail` : testid}>
+  <div class="brand">
+    <a class="logo" href={brandHref} aria-label="SauvBusard, accueil">
+      <img src={logoSrc} alt="" width="24" height="24" />
+      <span class="name">SauvBusard</span>
+    </a>
+    <IconButton
+      icon={rail ? PanelLeftOpenIcon : PanelLeftCloseIcon}
+      label={rail ? 'Déplier la barre latérale' : 'Replier la barre latérale'}
+      shortcut="["
+      size="sm"
+      onclick={ontoggle}
+      testid="sidebar.toggle"
+      aria-expanded={!rail}
+      tooltip={rail ? 'right' : 'bottom'}
+    />
+  </div>
+  <div class="scroll">
+    {#each groups as group (group.id)}
+      <section class="group" data-testid={group.testid} aria-labelledby="sb-group-{group.id}">
+        <h2 id="sb-group-{group.id}" class={{ 'sr-only': rail }}>{group.label}</h2>
+        <ul>
+          {#each group.items as item (item.href)}
+            {@render entry(item)}
+          {/each}
+        </ul>
+      </section>
+    {/each}
+  </div>
+  <div class="foot">
+    {#if footerItems.length}
+      <ul>
+        {#each footerItems as item (item.href)}
+          {@render entry(item)}
+        {/each}
+      </ul>
+    {/if}
+    {@render footer?.({ collapsed: rail })}
+  </div>
+</nav>
+
+<style>
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    width: var(--sidebar-width);
+    height: 100%;
+    background: var(--surface-muted);
+    border-right: 1px solid var(--border);
+    transition: width var(--dur-panel) var(--ease);
+  }
+  .rail {
+    width: var(--rail-width);
+  }
+  .overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 45;
+    box-shadow: var(--shadow-3);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    height: var(--topbar-height);
+    padding: 0 var(--space-2) 0 var(--space-4);
+    border-bottom: 1px solid var(--border);
+    flex: none;
+  }
+  .rail .brand {
+    flex-direction: column;
+    justify-content: center;
+    height: auto;
+    padding: var(--space-2) 0;
+    gap: var(--space-1);
+  }
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text);
+    font: var(--title-sm);
+    text-decoration: none;
+    letter-spacing: -0.01em;
+    border-radius: var(--radius-control);
+  }
+  .logo img {
+    border-radius: 50%;
+  }
+  .rail .name {
+    display: none;
+  }
+  .scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: var(--space-2) 0;
+  }
+  .group + .group {
+    margin-top: var(--space-3);
+  }
+  .rail .group + .group {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+  h2 {
+    padding: var(--space-1) var(--space-4);
+    font: 600 0.6875rem/1rem var(--font-sans);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  ul {
+    margin: 0;
+    padding: 0 var(--space-2);
+    list-style: none;
+    display: grid;
+    gap: 1px;
+  }
+  .item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: var(--control-h);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-control);
+    color: var(--text);
+    font: var(--text-md);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .rail ul {
+    padding: 0 var(--space-2);
+  }
+  .rail .item {
+    justify-content: center;
+    padding: 0;
+    width: 40px;
+  }
+  .rail .label {
+    display: none;
+  }
+  .item :global(svg) {
+    flex: none;
+    color: var(--text-muted);
+  }
+  .item:hover {
+    background: var(--hover);
+    text-decoration: none;
+  }
+  .item.active {
+    background: var(--surface-selected);
+    font-weight: 600;
+  }
+  .item.active :global(svg) {
+    color: var(--primary);
+  }
+  .item.active::before {
+    content: '';
+    position: absolute;
+    left: calc(-1 * var(--space-2));
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    border-radius: 0 2px 2px 0;
+    background: var(--primary);
+  }
+  .label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .count {
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--on-accent);
+    font: 600 0.6875rem/18px var(--font-sans);
+    text-align: center;
+  }
+  .rail .count {
+    position: absolute;
+    top: 1px;
+    right: -2px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    line-height: 16px;
+    font-size: 0.625rem;
+    box-shadow: 0 0 0 2px var(--surface-muted);
+  }
+  .foot {
+    flex: none;
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--border);
+    display: grid;
+    gap: var(--space-1);
+  }
+</style>
