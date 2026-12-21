@@ -7,7 +7,6 @@ import 'package:sauvbusard/app/router.dart';
 import 'package:sauvbusard/core/api/api_client.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
-import 'package:sauvbusard/core/sync/sync_engine.dart';
 import 'package:sauvbusard/i18n/strings.g.dart';
 
 import 'fake_adapter.dart';
@@ -31,7 +30,6 @@ class FeatureApp {
         overrides: [
           ...testOverrides(db, session: session),
           dioProvider.overrideWithValue(dio),
-          syncAutoStartProvider.overrideWithValue(false),
         ],
         child: const BusardApp(),
       ),

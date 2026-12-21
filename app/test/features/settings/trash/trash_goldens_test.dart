@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sauvbusard/core/api/problem.dart';
 import 'package:sauvbusard/core/auth/session.dart';
+import 'package:sauvbusard/core/sync/sync_engine.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/settings/settings_page.dart';
 import 'package:sauvbusard/features/settings/trash/trash_controller.dart';
@@ -92,10 +93,13 @@ void main() {
           await tester.pumpWidget(
             TranslationProvider(
               child: ProviderScope(
-                overrides: testOverrides(
-                  db,
-                  session: const SessionSignedIn(testUser),
-                ),
+                overrides: [
+                  ...testOverrides(
+                    db,
+                    session: const SessionSignedIn(testUser),
+                  ),
+                  syncStatusProvider.overrideWith((ref) => Stream.value(0)),
+                ],
                 child: RepaintBoundary(
                   key: key,
                   child: MaterialApp(

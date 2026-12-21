@@ -40,6 +40,7 @@ void main() {
   for (final path in [
     '/users/$_someone',
     '/observations/$_someone',
+    '/nests/$_someone',
     '/settings',
     '/settings/security',
     '/about',

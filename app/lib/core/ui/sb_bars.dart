@@ -37,11 +37,17 @@ class SbAppBar extends StatelessWidget {
 
   static double heightFor(BuildContext context) {
     final sb = context.sb;
+    if (sbTextScale(context) < 1.3 && !sb.isSun) return sb.sizing.appBar;
+    return sb.sizing.appBar + 24;
+  }
+
+  static TextStyle titleStyle(BuildContext context) {
+    final sb = context.sb;
     final scale = sbTextScale(context);
-    if (scale < 1.3 && !sb.isSun) return sb.sizing.appBar;
-    final style = sb.text.title.copyWith(fontSize: scale > 1.5 ? 16 : null);
-    final line = (style.fontSize ?? 20) * (style.height ?? 1.3) * scale;
-    return math.max(sb.sizing.appBar, 2 * line + 16);
+    final base = sb.text.title;
+    if (scale < 1.3 && !sb.isSun) return base;
+    final fit = (heightFor(context) - 16) / (2 * (base.height ?? 1.3) * scale);
+    return base.copyWith(fontSize: math.min(base.fontSize ?? 20, fit));
   }
 
   static PreferredSizeWidget preferred(BuildContext context, SbAppBar bar) {
@@ -96,7 +102,7 @@ class SbAppBar extends StatelessWidget {
                     title ?? '',
                     maxLines: scale >= 1.3 || sb.isSun ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
-                    style: sb.text.title.copyWith(fontSize: scale > 1.5 ? 16 : null),
+                    style: titleStyle(context),
                   ),
             ),
           ),

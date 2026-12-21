@@ -31,7 +31,9 @@ Future<void> _expectAction(WidgetTester tester, String text) async {
 
 Future<void> _clearToast(WidgetTester tester) async {
   ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).clearSnackBars();
-  await tester.pump(const Duration(milliseconds: 300));
+  for (var i = 0; i < 20 && find.byType(SnackBar).evaluate().isNotEmpty; i++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
 }
 
 Future<void> _choose(WidgetTester tester, String key, String option) async {

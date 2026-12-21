@@ -197,7 +197,6 @@ Widget obsApp(
       overrides: [
         ...testOverrides(db),
         dioProvider.overrideWithValue(dio),
-        syncAutoStartProvider.overrideWithValue(false),
         photoBytesProvider.overrideWith(
           (ref, url) async => photos[url.codeUnits.fold<int>(0, (a, b) => a + b) % photos.length],
         ),
