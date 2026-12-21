@@ -238,6 +238,7 @@ async fn approving_a_pending_account_opens_access_and_is_recorded_twice() {
                 "pseudonym": "nouveau_test",
                 "password": PASSWORD,
                 "accepted_privacy_policy_version": app.state.config.privacy_policy_version,
+                "accepted_terms_version": app.state.config.terms_version,
                 "registration_note": "bénévole du groupe fictif",
             })),
         )

@@ -27,12 +27,12 @@ pub struct FamilySpec {
 }
 
 impl FamilySpec {
-    pub fn new(state: &AppState, mfa: bool, web: bool) -> Self {
+    pub fn new(state: &AppState, mfa: bool, web: bool, remember: bool) -> Self {
         Self {
             id: uuid::Uuid::now_v7().to_string(),
             mfa,
             web,
-            expires_at: web.then(|| {
+            expires_at: (web && !remember).then(|| {
                 state
                     .clock
                     .stamp_in(Duration::hours(state.config.web_session_ttl_h as i64))
@@ -80,7 +80,12 @@ pub async fn issue_pair(
     let refresh = token::new_refresh_token();
     let hash = token::hash_refresh(&refresh);
     let now = state.clock.now();
-    let mut expires = now + Duration::days(REFRESH_DAYS);
+    let days = if spec.web {
+        state.config.web_session_remember_days as i64
+    } else {
+        REFRESH_DAYS
+    };
+    let mut expires = now + Duration::days(days);
     if let Some(limit) = spec.expires_at.as_deref().and_then(time::parse) {
         expires = expires.min(limit);
     }
@@ -110,7 +115,10 @@ pub async fn issue_pair(
     let me = me_json(
         conn,
         user_id,
-        &state.config.privacy_policy_version,
+        (
+            &state.config.privacy_policy_version,
+            &state.config.terms_version,
+        ),
         spec.mfa,
     )
     .await?;

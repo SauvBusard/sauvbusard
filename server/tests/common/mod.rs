@@ -302,6 +302,7 @@ impl TestApp {
                     "pseudonym": pseudonym,
                     "password": PASSWORD,
                     "accepted_privacy_policy_version": self.state.config.privacy_policy_version,
+                    "accepted_terms_version": self.state.config.terms_version,
                 })),
             )
             .await;
@@ -400,4 +401,82 @@ pub fn nest(id: &str, updated_at: &str) -> Value {
 
 pub fn uid(n: u32) -> String {
     format!("01900000-0000-7000-8000-{n:012}")
+}
+
+pub const PHOTO_BOB: &str = "01900000-0000-7000-8000-000000000611";
+pub const PHOTO_ALICE: &str = "01900000-0000-7000-8000-000000000612";
+pub const VIDEO_BOB: &str = "01900000-0000-7000-8000-000000000621";
+
+impl TestApp {
+    pub async fn active_user(&self, pseudonym: &str) -> (String, String) {
+        let (_, v) = self.register_active(pseudonym).await;
+        (
+            v["user"]["id"].as_str().expect("id").to_string(),
+            v["access_token"].as_str().expect("token").to_string(),
+        )
+    }
+
+    pub async fn report_as(
+        &self,
+        token: &str,
+        id: &str,
+        target_type: &str,
+        target_id: &str,
+        reason: &str,
+    ) -> (StatusCode, Value) {
+        let (s, _, v) = self
+            .bearer(
+                Method::POST,
+                "/reports",
+                token,
+                Some(json!({"id": id, "target_type": target_type, "target_id": target_id, "reason": reason})),
+            )
+            .await;
+        (s, v)
+    }
+
+    pub async fn report_from(
+        &self,
+        user: &str,
+        n: u32,
+        target_type: &str,
+        target_id: &str,
+    ) -> (StatusCode, Value) {
+        let t = self.token(user);
+        self.report_as(&t, &uid(70000 + n), target_type, target_id, "inappropriate")
+            .await
+    }
+
+    pub async fn photo_status(&self, id: &str, token: &str) -> StatusCode {
+        self.bearer(
+            Method::GET,
+            &format!("/photos/{id}?size=thumb"),
+            token,
+            None,
+        )
+        .await
+        .0
+    }
+
+    pub async fn resolve(
+        &self,
+        target_type: &str,
+        target_id: &str,
+        decision: &str,
+    ) -> (StatusCode, Value) {
+        self.post(
+            "/admin/reports/resolve",
+            ADMIN,
+            json!({"target_type": target_type, "target_id": target_id, "decision": decision, "reason": "inappropriate"}),
+        )
+        .await
+    }
+
+    pub async fn status_of(&self, user: &str) -> String {
+        sqlx::query_scalar("SELECT status FROM users WHERE id = ?")
+            .bind(user)
+            .fetch_one(&self.state.pool)
+            .await
+            .expect("status")
+    }
 }

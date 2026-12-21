@@ -276,3 +276,123 @@ async fn cors_allows_credentials_for_configured_origins_only() {
         .await;
     assert!(!h.contains_key("access-control-allow-origin"));
 }
+
+async fn remember_login(app: &TestApp, login: &str) -> (StatusCode, HeaderMap, Value) {
+    app.send_h(
+        Method::POST,
+        "/api/v1/auth/login",
+        &web_headers(),
+        Some(json!({"login": login, "password": PASSWORD, "session": "web", "remember": true})),
+    )
+    .await
+}
+
+async fn default_web_app() -> TestApp {
+    let app = TestApp::with_args(&["--cors-origins", ORIGIN]).await;
+    app.seed().await;
+    app
+}
+
+#[tokio::test]
+async fn web_session_lasts_24_hours_by_default_without_an_idle_cut_off() {
+    let app = default_web_app().await;
+    let (_, h, _) = web_login(&app, "alice_test").await;
+    assert!((24 * 3600 - 2..=24 * 3600).contains(&max_age(&h)));
+    let mut current = cookie_value(&h);
+    for _ in 0..2 {
+        app.state.clock.advance(Duration::hours(10));
+        let cookie = format!("sb_refresh={current}");
+        let mut hd = web_headers();
+        hd.push(("cookie", &cookie));
+        let (s, h2, _) = refresh(&app, &hd).await;
+        assert_eq!(s, StatusCode::OK);
+        current = cookie_value(&h2);
+    }
+    app.state.clock.advance(Duration::hours(5));
+    let cookie = format!("sb_refresh={current}");
+    let mut hd = web_headers();
+    hd.push(("cookie", &cookie));
+    let (s, _, v) = refresh(&app, &hd).await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::UNAUTHORIZED, Some("refresh_invalid"))
+    );
+}
+
+#[tokio::test]
+async fn remember_me_keeps_a_rolling_30_day_session() {
+    let app = default_web_app().await;
+    let (s, h, v) = remember_login(&app, "alice_test").await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(v["refresh_token"], Value::Null);
+    let thirty = 30 * 24 * 3600;
+    assert!((thirty - 2..=thirty).contains(&max_age(&h)));
+    let mut current = cookie_value(&h);
+    for _ in 0..3 {
+        app.state.clock.advance(Duration::days(20));
+        let cookie = format!("sb_refresh={current}");
+        let mut hd = web_headers();
+        hd.push(("cookie", &cookie));
+        let (s, h2, _) = refresh(&app, &hd).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!((thirty - 5..=thirty).contains(&max_age(&h2)));
+        current = cookie_value(&h2);
+    }
+    app.state.clock.advance(Duration::days(31));
+    let cookie = format!("sb_refresh={current}");
+    let mut hd = web_headers();
+    hd.push(("cookie", &cookie));
+    let (s, _, v) = refresh(&app, &hd).await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::UNAUTHORIZED, Some("refresh_invalid"))
+    );
+}
+
+#[tokio::test]
+async fn remember_me_is_ignored_for_app_sessions() {
+    let app = default_web_app().await;
+    let (s, _, v) = app
+        .anon(
+            Method::POST,
+            "/auth/login",
+            Some(json!({"login": "alice_test", "password": PASSWORD, "remember": true})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(v["refresh_token"].is_string());
+    let family: Option<String> = sqlx::query_scalar(
+        "SELECT family_expires_at FROM refresh_tokens WHERE user_id = ? AND web = 0",
+    )
+    .bind(ALICE)
+    .fetch_one(&app.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(family, None);
+}
+
+#[tokio::test]
+async fn remember_me_survives_the_2fa_step() {
+    let app = default_web_app().await;
+    let (s, _, v) = remember_login(&app, "admin_test").await;
+    assert_eq!((s, &v["mfa_required"]), (StatusCode::OK, &json!(true)));
+    let (s, h, _) = app
+        .send_h(
+            Method::POST,
+            "/api/v1/auth/login/mfa",
+            &web_headers(),
+            Some(json!({"mfa_token": v["mfa_token"], "code": app.totp(TOTP_SECRET, 0)})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    let thirty = 30 * 24 * 3600;
+    assert!((thirty - 2..=thirty).contains(&max_age(&h)));
+    let family: Option<String> = sqlx::query_scalar(
+        "SELECT family_expires_at FROM refresh_tokens WHERE user_id = ? AND web = 1",
+    )
+    .bind(ADMIN)
+    .fetch_one(&app.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(family, None);
+}

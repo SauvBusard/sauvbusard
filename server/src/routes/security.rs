@@ -167,7 +167,7 @@ pub async fn security_events(
 ) -> ApiResult<Json<Value>> {
     let since = time::fmt(state.clock.now() - chrono::Duration::days(365));
     let rows = sqlx::query(
-        "SELECT kind, at, actor_id FROM account_events WHERE user_id = ? AND at >= ? ORDER BY at DESC, rowid DESC",
+        "SELECT kind, at, actor_id, reason, target_type, target_id FROM account_events WHERE user_id = ? AND at >= ? ORDER BY at DESC, rowid DESC",
     )
     .bind(&actor.id)
     .bind(since)
@@ -177,11 +177,17 @@ pub async fn security_events(
         rows.iter()
             .map(|r| {
                 let by = r.get::<Option<String>, _>("actor_id");
-                json!({
+                let mut event = json!({
                     "kind": r.get::<String, _>("kind"),
                     "at": r.get::<String, _>("at"),
                     "by_admin": by.is_some_and(|a| a != actor.id),
-                })
+                });
+                for key in ["reason", "target_type", "target_id"] {
+                    if let Some(v) = r.get::<Option<String>, _>(key) {
+                        event[key] = Value::String(v);
+                    }
+                }
+                event
             })
             .collect(),
     )))
@@ -213,7 +219,10 @@ pub async fn cancel_deletion(
     let me = me_json(
         &mut tx,
         &actor.id,
-        &state.config.privacy_policy_version,
+        (
+            &state.config.privacy_policy_version,
+            &state.config.terms_version,
+        ),
         actor.mfa,
     )
     .await?;

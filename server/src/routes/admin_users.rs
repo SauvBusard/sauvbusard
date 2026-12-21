@@ -234,26 +234,30 @@ fn not_on_oneself(actor: &Actor, id: &str) -> ApiResult<()> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Decision {
+pub(crate) enum Decision {
     Approve,
     Reject,
     Suspend,
     Reactivate,
 }
 
-async fn decide(
-    state: &AppState,
+pub(crate) struct Moderated<'a> {
+    pub reason: &'a str,
+    pub target: (&'a str, &'a str),
+}
+
+pub(crate) async fn apply_decision(
+    conn: &mut SqliteConnection,
     actor: &Actor,
     id: &str,
     decision: Decision,
     reason: Option<&str>,
+    at: &str,
+    moderated: Option<&Moderated<'_>>,
 ) -> ApiResult<()> {
-    not_on_oneself(actor, id)?;
-    let reason = clean_reason(reason)?;
-    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let current: String = sqlx::query_scalar("SELECT status FROM users WHERE id = ?")
         .bind(id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut *conn)
         .await?
         .ok_or_else(ApiError::not_found)?;
     let allowed = match decision {
@@ -270,35 +274,63 @@ async fn decide(
     }
     let (status, kept_reason, account_kind, admin_action) = match decision {
         Decision::Approve => ("active", None, "approved", "user_approved"),
-        Decision::Reject => ("rejected", reason.clone(), "rejected", "user_rejected"),
-        Decision::Suspend => ("suspended", reason.clone(), "suspended", "user_suspended"),
+        Decision::Reject => ("rejected", reason, "rejected", "user_rejected"),
+        Decision::Suspend => ("suspended", reason, "suspended", "user_suspended"),
         Decision::Reactivate => ("active", None, "reactivated", "user_reactivated"),
     };
-    let at = state.clock.stamp();
     sqlx::query(
         "UPDATE users SET status = ?, status_reason = ?, status_changed_at = ?, status_changed_by = ?, registration_note = NULL, updated_at = ? WHERE id = ?",
     )
     .bind(status)
     .bind(kept_reason)
-    .bind(&at)
+    .bind(at)
     .bind(&actor.id)
-    .bind(&at)
+    .bind(at)
     .bind(id)
-    .execute(&mut *tx)
+    .execute(&mut *conn)
     .await?;
     if status != "active" {
-        accounts::revoke_all_families(&mut tx, id, &at).await?;
+        accounts::revoke_all_families(&mut *conn, id, at).await?;
     }
-    event(&mut tx, id, account_kind, Some(&actor.id), &at).await?;
+    match moderated {
+        Some(m) => {
+            accounts::moderation_event(
+                &mut *conn,
+                id,
+                account_kind,
+                &actor.id,
+                at,
+                m.reason,
+                m.target,
+            )
+            .await?
+        }
+        None => event(&mut *conn, id, account_kind, Some(&actor.id), at).await?,
+    }
     admin_event(
-        &mut tx,
+        &mut *conn,
         (&actor.id, &actor.pseudonym),
         admin_action,
         ("user", id),
         &json!({ "reason": reason }),
-        &at,
+        at,
     )
     .await?;
+    Ok(())
+}
+
+async fn decide(
+    state: &AppState,
+    actor: &Actor,
+    id: &str,
+    decision: Decision,
+    reason: Option<&str>,
+) -> ApiResult<()> {
+    not_on_oneself(actor, id)?;
+    let reason = clean_reason(reason)?;
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let at = state.clock.stamp();
+    apply_decision(&mut tx, actor, id, decision, reason.as_deref(), &at, None).await?;
     tx.commit().await?;
     Ok(())
 }

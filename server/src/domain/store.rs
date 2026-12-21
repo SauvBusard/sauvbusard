@@ -44,6 +44,7 @@ pub fn photo_json(row: &sqlx::sqlite::SqliteRow) -> Value {
         "created_at": row.get::<String, _>("created_at"),
         "url_thumb": format!("/api/v1/photos/{id}?size=thumb"),
         "url_full": format!("/api/v1/photos/{id}?size=full"),
+        "under_review": false,
     })
 }
 

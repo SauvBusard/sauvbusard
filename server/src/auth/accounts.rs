@@ -54,6 +54,31 @@ pub async fn event(
     Ok(())
 }
 
+pub async fn moderation_event(
+    conn: &mut SqliteConnection,
+    user_id: &str,
+    kind: &str,
+    actor_id: &str,
+    at: &str,
+    reason: &str,
+    target: (&str, &str),
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO account_events (id, user_id, kind, actor_id, at, reason, target_type, target_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(uuid::Uuid::now_v7().to_string())
+    .bind(user_id)
+    .bind(kind)
+    .bind(actor_id)
+    .bind(at)
+    .bind(reason)
+    .bind(target.0)
+    .bind(target.1)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 pub async fn admin_event(
     conn: &mut SqliteConnection,
     actor: (&str, &str),

@@ -104,9 +104,9 @@ paths:
         is pending get a normal session (their `Me.status` / `Me.deletion_due_at` tell the client which screen to show).
         If 2FA is enabled the response is an `MfaChallenge` instead of a session; finish with POST /auth/login/mfa.
         `session = web` (every browser client, all roles: the desktop web application on an origin of CORS_ORIGINS): the refresh token is not returned
-        in the body but set as cookie `sb_refresh` (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, absolute lifetime WEB_SESSION_TTL_H with no
-        extension past that; the family is revoked after WEB_SESSION_IDLE_MIN minutes without a refresh); such requests must carry header
-        `X-Requested-With: sauvbusard`. Rate limited 10/min/IP.
+        in the body but set as cookie `sb_refresh` (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, absolute lifetime WEB_SESSION_TTL_H, 24 h by default, with no
+        extension past that and no idle cut-off; with `remember = true` the session instead lasts WEB_SESSION_REMEMBER_DAYS, 30 by default, rolling:
+        every refresh extends it); such requests must carry header `X-Requested-With: sauvbusard`. Admin routes always need a 2FA session. Rate limited 10/min/IP.
       requestBody:
         required: true
         content:
@@ -2695,6 +2695,7 @@ components:
         login: { type: string, description: 'Pseudonym, case-insensitive' }
         password: { type: string }
         session: { type: string, enum: [app, web], default: app, description: '`web`: refresh token in the `sb_refresh` cookie only' }
+        remember: { type: boolean, default: false, description: 'Web sessions only ("Rester connecté"): rolling WEB_SESSION_REMEMBER_DAYS instead of the absolute WEB_SESSION_TTL_H; ignored for `app`; kept through the 2FA step' }
     RefreshRequest:
       type: object
       properties:

@@ -76,7 +76,7 @@ Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œu
 | Masquages | jusqu'à « Ne plus masquer » ou suppression de l'un des deux comptes |
 | Acceptation des règles | durée du compte |
 | Vues enregistrées | jusqu'à leur suppression par l'utilisateur ou la suppression du compte |
-| Session web | 12 h au plus, révoquée après 2 h sans activité ou à la déconnexion |
+| Session web | 24 h au plus, ou 30 jours glissants si « Rester connecté » est coché ; révoquée à la déconnexion |
 | Journal de sécurité du compte, journal d'administration | 1 an ; journal de sécurité effacé avec le compte |
 | Contact agriculteur | jusqu'à suppression par l'auteur ou suppression du nid ; recommandation : effacer en fin de saison (rappel dans l'app, plus tard) |
 | Sauvegardes Litestream | rétention 30 jours : une donnée effacée peut subsister jusqu'à 30 jours dans les sauvegardes chiffrées, jamais restaurée sauf sinistre (à indiquer dans la politique) |

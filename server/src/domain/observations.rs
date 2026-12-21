@@ -52,6 +52,7 @@ pub async fn view_row(
             .await?
             .map_or(Value::Null, Value::from),
     );
+    crate::moderation::shape::observation(conn, viewer, &mut m).await?;
     if with_duplicates {
         let ids = duplicates(conn, &id, &m_exact_coords(row)).await?;
         m.insert("possible_duplicate_ids".into(), json!(ids));

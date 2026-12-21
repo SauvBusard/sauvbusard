@@ -78,6 +78,7 @@ pub struct Located {
     pub sector_id: Option<String>,
     pub deleted_at: Option<String>,
     pub parent_deleted_at: Option<String>,
+    pub moderated: bool,
 }
 
 pub async fn locate(
@@ -99,17 +100,38 @@ pub async fn locate(
     };
     let row = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(id)
-        .fetch_optional(conn)
+        .fetch_optional(&mut *conn)
         .await?;
-    Ok(row.map(|r| Located {
+    let Some(r) = row else { return Ok(None) };
+    let deleted_at: Option<String> = r.get("deleted_at");
+    let moderated = match &deleted_at {
+        Some(at) => {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM reports WHERE target_type = ? AND target_id = ? AND status = 'actioned'
+                 AND resolution IN ('trash', 'trash_and_suspend') AND resolved_at >= ?",
+            )
+            .bind(kind.as_str())
+            .bind(id)
+            .bind(at)
+            .fetch_one(conn)
+            .await?
+                > 0
+        }
+        None => false,
+    };
+    Ok(Some(Located {
         author_id: r.get("author_id"),
         sector_id: r.get("sector_id"),
-        deleted_at: r.get("deleted_at"),
+        deleted_at,
         parent_deleted_at: r.get("parent_deleted_at"),
+        moderated,
     }))
 }
 
-fn authorize(actor: &Actor, kind: Kind, loc: &Located, coordinator: bool) -> ApiResult<bool> {
+fn authorize(actor: &Actor, kind: Kind, loc: &Located, restore: bool) -> ApiResult<bool> {
+    if restore && loc.moderated && !actor.is_admin() {
+        return Err(ApiError::forbidden("forbidden"));
+    }
     if actor.is_author(loc.author_id.as_deref()) {
         return Ok(false);
     }
@@ -120,7 +142,7 @@ fn authorize(actor: &Actor, kind: Kind, loc: &Located, coordinator: bool) -> Api
             Err(ApiError::forbidden("mfa_enrolment_required"))
         };
     }
-    if coordinator && kind.follows_nest_sector() && actor.coordinates(loc.sector_id.as_deref()) {
+    if restore && kind.follows_nest_sector() && actor.coordinates(loc.sector_id.as_deref()) {
         return Ok(true);
     }
     Err(ApiError::forbidden("forbidden"))
@@ -152,6 +174,58 @@ pub async fn bump_parent(
         }
     }
     Ok(())
+}
+
+pub async fn trash_row(
+    conn: &mut SqliteConnection,
+    kind: Kind,
+    id: &str,
+    at: &str,
+) -> Result<bool, sqlx::Error> {
+    let trashed: Option<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT deleted_at FROM {} WHERE id = ?",
+        kind.table()
+    )))
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    if !matches!(trashed, Some(None)) {
+        return Ok(false);
+    }
+    match kind {
+        Kind::Observation | Kind::Nest | Kind::Visit | Kind::Chick => {
+            let seq = db::next_seq(&mut *conn).await?;
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE {} SET deleted_at = ?1, updated_at = ?1, seq = ?2 WHERE id = ?3",
+                kind.table()
+            )))
+            .bind(at)
+            .bind(seq)
+            .bind(id)
+            .execute(&mut *conn)
+            .await?;
+            if kind == Kind::Nest {
+                crate::domain::nests::cascade_delete(&mut *conn, id, at).await?;
+            }
+        }
+        Kind::Photo | Kind::Video => {
+            let set_updated = if kind == Kind::Video {
+                ", updated_at = ?1"
+            } else {
+                ""
+            };
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE {} SET deleted_at = ?1{set_updated} WHERE id = ?2",
+                kind.table()
+            )))
+            .bind(at)
+            .bind(id)
+            .execute(&mut *conn)
+            .await?;
+            bump_parent(&mut *conn, kind, id).await?;
+        }
+    }
+    Ok(true)
 }
 
 pub async fn soft_delete_media(
@@ -496,7 +570,7 @@ fn species_label(code: Option<&str>) -> String {
         .to_string()
 }
 
-fn label(kind: &str, species: Option<&str>, date: &str) -> String {
+pub fn label(kind: &str, species: Option<&str>, date: &str) -> String {
     match kind {
         "observation" => format!("{}, {}", species_label(species), french_date(date)),
         "nest" => format!("Nid, {}, {date}", species_label(species)),

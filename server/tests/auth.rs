@@ -48,7 +48,7 @@ async fn register_rejects_bad_input_and_duplicates() {
         .anon(
             Method::POST,
             "/auth/register",
-            Some(json!({"pseudonym": "user_c", "password": "short", "accepted_privacy_policy_version": "2026-12-01"})),
+            Some(json!({"pseudonym": "user_c", "password": "short", "accepted_privacy_policy_version": "2026-12-01", "accepted_terms_version": "2026-12-21"})),
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
@@ -59,7 +59,7 @@ async fn register_rejects_bad_input_and_duplicates() {
         .anon(
             Method::POST,
             "/auth/register",
-            Some(json!({"pseudonym": "user_c", "password": PASSWORD, "accepted_privacy_policy_version": "1999-01-01"})),
+            Some(json!({"pseudonym": "user_c", "password": PASSWORD, "accepted_privacy_policy_version": "1999-01-01", "accepted_terms_version": "2026-12-21"})),
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);

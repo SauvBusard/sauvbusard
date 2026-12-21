@@ -620,10 +620,10 @@ Démarre maintenant. Vérifications : `docker compose build web`, `curl -sI` sur
 
 ### T72 Serveur : API de bureau — vague 8, sonnet
 
-Chemins : `server/**` (dégel ciblé : `routes/{observations,nests,batch,search,media,me}.rs`, `domain/`, `auth/` (inactivité web), `config.rs`, `migrations/0005_web.sql`), `server/tests/web_*.rs`.
+Chemins : `server/**` (dégel ciblé : `routes/{observations,nests,batch,search,media,me}.rs`, `domain/`, `auth/`, `config.rs`, `migrations/0005_web.sql`), `server/tests/web_*.rs`.
 
-Livrables : `view=summary`, `sort`, `include_total`, nouveaux filtres de `GET /observations` et `GET /nests` (projections floutées identiques au détail, `q` limité aux nids vus en exact, curseur encodant la clé de tri, index nécessaires) ; `ETag` et `If-Match` (412 `stale`, `updated_at` fixé par le serveur) sur les quatre PUT ; `POST /batch` (opérations indépendantes, mêmes droits que les routes unitaires, 30/min) ; `GET /search` (60/min, aucune fuite de champ localisant) ; `GET /media` ; `/me/views` (table `saved_views`, 200 par utilisateur, export RGPD, suppression avec le compte) ; `session: web` pour tous les rôles et `WEB_SESSION_IDLE_MIN`.
-Tests : chaque filtre et tri, `limit` 5 000 en résumé et 422 au-delà, `farmer_contact` absent de toute projection résumée, recherche d'un lieu-dit flouté sans résultat, 412 puis succès, lot mixte (applied, stale, forbidden), quota de vues, inactivité web.
+Livrables : `view=summary`, `sort`, `include_total`, nouveaux filtres de `GET /observations` et `GET /nests` (projections floutées identiques au détail, `q` limité aux nids vus en exact, curseur encodant la clé de tri, index nécessaires) ; `ETag` et `If-Match` (412 `stale`, `updated_at` fixé par le serveur) sur les quatre PUT ; `POST /batch` (opérations indépendantes, mêmes droits que les routes unitaires, 30/min) ; `GET /search` (60/min, aucune fuite de champ localisant) ; `GET /media` ; `/me/views` (table `saved_views`, 200 par utilisateur, export RGPD, suppression avec le compte) ; `session: web` pour tous les rôles (durées : architecture §8.5, déjà livrées par T35).
+Tests : chaque filtre et tri, `limit` 5 000 en résumé et 422 au-delà, `farmer_contact` absent de toute projection résumée, recherche d'un lieu-dit flouté sans résultat, 412 puis succès, lot mixte (applied, stale, forbidden), quota de vues.
 
 Après T30 puis T35 (mêmes fichiers). Vérifications : comme T01 ; `npx --yes @redocly/cli lint --config .github/redocly.yaml docs/api/openapi.yaml`.
 

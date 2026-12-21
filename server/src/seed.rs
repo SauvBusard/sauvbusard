@@ -4,8 +4,11 @@ use crate::domain::actor::load_actor;
 use crate::domain::nests::{self, Child};
 use crate::domain::observations::{self, Outcome};
 use crate::domain::time;
+use crate::photos::{full_key, process_image, thumb_key};
 use crate::routes::admin::{insert_sector, parse_sector};
+use crate::trash::{Kind, bump_parent};
 use serde_json::{Map, Value};
+use std::path::Path;
 
 fn items<'a>(doc: &'a Value, key: &str) -> &'a [Value] {
     doc.get(key)
@@ -38,8 +41,16 @@ fn entity_body(item: &Value) -> Result<(String, Value), String> {
 }
 
 pub async fn run(state: &AppState, doc: &Value) -> Result<String, String> {
+    run_in(state, doc, Path::new(".")).await
+}
+
+fn stamp(v: &Value, key: &str) -> Option<String> {
+    v.get(key).and_then(Value::as_str).and_then(time::normalize)
+}
+
+pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String, String> {
     let e = |ctx: &str, err: String| format!("{ctx}: {err}");
-    let mut counts = [0usize; 8];
+    let mut counts = [0usize; 10];
     for u in items(doc, "users") {
         let id = str_of(u, "id")?;
         let pseudonym = str_of(u, "pseudonym")?;
@@ -107,6 +118,14 @@ pub async fn run(state: &AppState, doc: &Value) -> Result<String, String> {
                 .await
                 .map_err(|x| e(id, x.to_string()))?;
         }
+        if let Some(changed) = stamp(u, "status_changed_at") {
+            sqlx::query("UPDATE users SET status_changed_at = ? WHERE id = ?")
+                .bind(changed)
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|x| e(id, x.to_string()))?;
+        }
         if let Some(enc) = totp {
             sqlx::query("UPDATE users SET totp_secret = ?, totp_enabled_at = ? WHERE id = ?")
                 .bind(enc)
@@ -133,7 +152,18 @@ pub async fn run(state: &AppState, doc: &Value) -> Result<String, String> {
                 .map_err(|x| e(id, x.to_string()))?;
             }
         }
-        crate::auth::record_consent(&mut tx, id, &state.config.privacy_policy_version)
+        let consent = u
+            .get("consent_version")
+            .and_then(Value::as_str)
+            .unwrap_or(&state.config.privacy_policy_version);
+        crate::auth::record_consent(&mut tx, id, consent)
+            .await
+            .map_err(|x| x.to_string())?;
+        let terms = u
+            .get("terms_version")
+            .and_then(Value::as_str)
+            .unwrap_or(&state.config.terms_version);
+        crate::routes::reports::record_terms(&mut tx, id, terms, &created)
             .await
             .map_err(|x| x.to_string())?;
         tx.commit().await.map_err(|x| x.to_string())?;
@@ -204,6 +234,66 @@ pub async fn run(state: &AppState, doc: &Value) -> Result<String, String> {
             }
         }
     }
+    for p in items(doc, "photos") {
+        let id = str_of(p, "id")?;
+        let file = base.join(str_of(p, "file")?);
+        let raw =
+            std::fs::read(&file).map_err(|x| e(&file.display().to_string(), x.to_string()))?;
+        let processed = tokio::task::spawn_blocking(move || process_image(&raw))
+            .await
+            .map_err(|x| x.to_string())?
+            .map_err(|x| e(id, x))?;
+        state
+            .photos
+            .put(&full_key(id), processed.full.clone().into())
+            .await
+            .map_err(|x| e(id, x))?;
+        state
+            .photos
+            .put(&thumb_key(id), processed.thumb.clone().into())
+            .await
+            .map_err(|x| e(id, x))?;
+        let mut tx = state
+            .pool
+            .begin_with("BEGIN IMMEDIATE")
+            .await
+            .map_err(|x| x.to_string())?;
+        let done = sqlx::query("INSERT OR IGNORE INTO photos (id, observation_id, nest_id, author_id, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+            .bind(id)
+            .bind(p.get("observation_id").and_then(Value::as_str))
+            .bind(p.get("nest_id").and_then(Value::as_str))
+            .bind(str_of(p, "author_id")?)
+            .bind(i64::from(processed.width))
+            .bind(i64::from(processed.height))
+            .bind(processed.full.len() as i64)
+            .bind(stamp(p, "created_at").unwrap_or_else(time::now))
+            .execute(&mut *tx)
+            .await
+            .map_err(|x| e(id, x.to_string()))?;
+        if done.rows_affected() > 0 {
+            bump_parent(&mut tx, Kind::Photo, id)
+                .await
+                .map_err(|x| e(id, x.to_string()))?;
+            counts[8] += 1;
+        }
+        tx.commit().await.map_err(|x| x.to_string())?;
+    }
+    for r in items(doc, "reports") {
+        let id = str_of(r, "id")?;
+        let done = sqlx::query("INSERT OR IGNORE INTO reports (id, reporter_id, target_type, target_id, target_author_id, reason, comment, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)")
+            .bind(id)
+            .bind(str_of(r, "reporter_id")?)
+            .bind(str_of(r, "target_type")?)
+            .bind(str_of(r, "target_id")?)
+            .bind(r.get("target_author_id").and_then(Value::as_str))
+            .bind(str_of(r, "reason")?)
+            .bind(r.get("comment").and_then(Value::as_str))
+            .bind(stamp(r, "created_at").unwrap_or_else(time::now))
+            .execute(&state.pool)
+            .await
+            .map_err(|x| e(id, x.to_string()))?;
+        counts[9] += done.rows_affected() as usize;
+    }
     for v in items(doc, "votes") {
         let now = time::now();
         sqlx::query("INSERT OR REPLACE INTO votes (observation_id, voter_id, value, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)")
@@ -227,7 +317,16 @@ pub async fn run(state: &AppState, doc: &Value) -> Result<String, String> {
         counts[7] += 1;
     }
     Ok(format!(
-        "seeded users={} sectors={} nests={} observations={} nest_visits={} nest_chicks={} votes={} endorsements={}",
-        counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6], counts[7]
+        "seeded users={} sectors={} nests={} observations={} nest_visits={} nest_chicks={} votes={} endorsements={} photos={} reports={}",
+        counts[0],
+        counts[1],
+        counts[2],
+        counts[3],
+        counts[4],
+        counts[5],
+        counts[6],
+        counts[7],
+        counts[8],
+        counts[9]
     ))
 }
