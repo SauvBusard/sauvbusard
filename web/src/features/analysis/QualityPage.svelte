@@ -2,4 +2,4 @@
   import PagePlaceholder from '../../lib/ui/PagePlaceholder.svelte';
 </script>
 
-<PagePlaceholder title="Qualité" owner="T65" />
+<PagePlaceholder title="Quality" owner="T65" />

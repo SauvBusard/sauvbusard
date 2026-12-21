@@ -1,8 +1,15 @@
-import { queryObjects } from './duckdb';
+import { queryObjects, readableError } from './duckdb';
 import type { Cell } from '../export/csv';
 
-export function liveQuery<T extends Record<string, Cell>>(sqlFn: () => string | null) {
-  const state = $state({ rows: [] as T[], loading: true, error: '' });
+export interface Live<T> {
+  rows: T[];
+  loading: boolean;
+  error: string;
+  ready: boolean;
+}
+
+export function liveQuery<T extends Record<string, Cell>>(sqlFn: () => string | null, delay = 150): Live<T> {
+  const state = $state<Live<T>>({ rows: [], loading: true, error: '', ready: false });
   let id = 0;
   $effect(() => {
     const sql = sqlFn();
@@ -13,18 +20,26 @@ export function liveQuery<T extends Record<string, Cell>>(sqlFn: () => string | 
       return;
     }
     state.loading = true;
-    queryObjects<T>(sql)
-      .then((rows) => {
-        if (mine !== id) return;
-        state.rows = rows;
-        state.error = '';
-        state.loading = false;
-      })
-      .catch((e: unknown) => {
-        if (mine !== id) return;
-        state.error = e instanceof Error ? e.message : String(e);
-        state.loading = false;
-      });
+    const run = () =>
+      queryObjects<T>(sql)
+        .then((rows) => {
+          if (mine !== id) return;
+          state.rows = rows;
+          state.error = '';
+          state.loading = false;
+          state.ready = true;
+        })
+        .catch((e: unknown) => {
+          if (mine !== id) return;
+          state.error = readableError(e);
+          state.loading = false;
+        });
+    if (!state.ready) {
+      void run();
+      return;
+    }
+    const timer = setTimeout(run, delay);
+    return () => clearTimeout(timer);
   });
   return state;
 }

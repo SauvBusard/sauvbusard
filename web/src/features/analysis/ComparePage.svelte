@@ -2,4 +2,4 @@
   import PagePlaceholder from '../../lib/ui/PagePlaceholder.svelte';
 </script>
 
-<PagePlaceholder title="Comparaison" owner="T65" />
+<PagePlaceholder title="Compare" owner="T65" />

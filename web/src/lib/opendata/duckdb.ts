@@ -37,12 +37,12 @@ function getConn(): Promise<duckdb.AsyncDuckDBConnection> {
   return connPromise;
 }
 
-export async function loadTables(baseUrl: string): Promise<void> {
+export async function loadTables(baseUrl: string, fresh = false): Promise<void> {
   const db = await getDb();
   const conn = await getConn();
   await Promise.all(
     TABLES.map(async (table) => {
-      const response = await fetch(new URL(table.file, baseUrl));
+      const response = await fetch(new URL(table.file, baseUrl), fresh ? { cache: 'reload' } : {});
       if (!response.ok) throw new Error(`${table.file} : HTTP ${response.status}`);
       await db.registerFileBuffer(table.file, new Uint8Array(await response.arrayBuffer()));
     }),
