@@ -4,7 +4,8 @@ use crate::domain::actor::load_actor;
 use crate::domain::nests::{self, Child};
 use crate::domain::observations::{self, Outcome};
 use crate::domain::time;
-use crate::photos::{full_key, process_image, thumb_key};
+use crate::media::jpeg::{Role, sanitize};
+use crate::photos::{full_key, thumb_key};
 use crate::routes::admin::{insert_sector, parse_sector};
 use crate::trash::{Kind, bump_parent};
 use serde_json::{Map, Value};
@@ -239,18 +240,31 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
         let file = base.join(str_of(p, "file")?);
         let raw =
             std::fs::read(&file).map_err(|x| e(&file.display().to_string(), x.to_string()))?;
-        let processed = tokio::task::spawn_blocking(move || process_image(&raw))
+        let (full, thumb, width, height) = tokio::task::spawn_blocking(move || {
+            let full = sanitize(&raw, Role::Image).map_err(|x| x.detail)?;
+            let small = image::load_from_memory(&full.bytes)
+                .map_err(|x| x.to_string())?
+                .thumbnail(400, 400)
+                .to_rgb8();
+            let mut jpeg = Vec::new();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 80)
+                .encode_image(&small)
+                .map_err(|x| x.to_string())?;
+            let thumb = sanitize(&jpeg, Role::Thumb).map_err(|x| x.detail)?;
+            Ok::<_, String>((full.bytes, thumb.bytes, full.width, full.height))
+        })
+        .await
+        .map_err(|x| x.to_string())?
+        .map_err(|x| e(id, x))?;
+        let full_len = full.len();
+        state
+            .photos
+            .put(&full_key(id), full.into())
             .await
-            .map_err(|x| x.to_string())?
             .map_err(|x| e(id, x))?;
         state
             .photos
-            .put(&full_key(id), processed.full.clone().into())
-            .await
-            .map_err(|x| e(id, x))?;
-        state
-            .photos
-            .put(&thumb_key(id), processed.thumb.clone().into())
+            .put(&thumb_key(id), thumb.into())
             .await
             .map_err(|x| e(id, x))?;
         let mut tx = state
@@ -263,9 +277,9 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
             .bind(p.get("observation_id").and_then(Value::as_str))
             .bind(p.get("nest_id").and_then(Value::as_str))
             .bind(str_of(p, "author_id")?)
-            .bind(i64::from(processed.width))
-            .bind(i64::from(processed.height))
-            .bind(processed.full.len() as i64)
+            .bind(i64::from(width))
+            .bind(i64::from(height))
+            .bind(full_len as i64)
             .bind(stamp(p, "created_at").unwrap_or_else(time::now))
             .execute(&mut *tx)
             .await

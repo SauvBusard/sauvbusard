@@ -42,6 +42,7 @@ pub fn build_reference(config: &Config) -> Value {
         "moderation_response_hours": crate::moderation::RESPONSE_HOURS,
         "report_reasons": labels(crate::moderation::REASONS),
         "trash_days": 90,
+        "media_limits": crate::media::limits(config),
         "account_deletion_grace_days": config.account_deletion_grace_days.min(28),
         "species": SPECIES_META.iter().map(|(code, national, taxref, scientific, abbr)| {
             let label = SPECIES.iter().find(|(c, _)| c == code).map(|(_, l)| *l).unwrap_or_default();

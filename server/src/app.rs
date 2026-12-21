@@ -3,11 +3,13 @@ use crate::auth::limiter::RateLimiter;
 use crate::auth::mfa::Challenges;
 use crate::clock::Clock;
 use crate::config::Config;
+use crate::media::sign::UrlSigner;
 use crate::photos::PhotoStore;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::SqlitePool;
 use std::sync::{Arc, Mutex};
+use tokio::sync::Semaphore;
 
 pub type BackupCache = Mutex<Option<(std::time::Instant, Option<DateTime<Utc>>)>>;
 
@@ -23,6 +25,8 @@ pub struct AppState {
     pub challenges: Arc<Challenges>,
     pub started_at: DateTime<Utc>,
     pub backup_cache: Arc<BackupCache>,
+    pub signer: Arc<UrlSigner>,
+    pub video_slots: Arc<Semaphore>,
 }
 
 impl AppState {
@@ -33,17 +37,25 @@ impl AppState {
             .as_deref()
             .and_then(|k| AccountKeys::from_base64(k).ok())
             .map(Arc::new);
+        let clock = Arc::new(Clock::default());
+        let signer = Arc::new(UrlSigner::new(
+            config.jwt_secret_bytes(),
+            config.media_url_ttl_s,
+            clock.clone(),
+        ));
         Self {
             pool,
             config: Arc::new(config),
             photos,
             reference: Arc::new(reference),
             limiter: Arc::new(RateLimiter::new()),
-            clock: Arc::new(Clock::default()),
+            clock,
             keys,
             challenges: Arc::new(Challenges::default()),
             started_at: Utc::now(),
             backup_cache: Arc::new(Mutex::new(None)),
+            signer,
+            video_slots: Arc::new(Semaphore::new(2)),
         }
     }
 

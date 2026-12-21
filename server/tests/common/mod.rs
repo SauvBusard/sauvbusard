@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod media;
+
 use axum::Router;
 use axum::body::Body;
 use axum::extract::connect_info::MockConnectInfo;
@@ -40,6 +42,7 @@ pub fn config_args(dir: &std::path::Path, extra: &[&str]) -> Cli {
     let defaults = [
         ("--database-url", db),
         ("--photo-dir", photos),
+        ("--media-upload-dir", format!("{}/uploads", dir.display())),
         ("--jwt-secret", SECRET.to_string()),
         ("--account-secrets-key", ACCOUNT_KEY.to_string()),
         ("--auth-rate-limit-per-min", "10000".to_string()),

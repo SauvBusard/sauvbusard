@@ -4,6 +4,7 @@ pub mod admin_system;
 pub mod admin_users;
 pub mod community;
 pub mod me;
+pub mod media_common;
 pub mod nests;
 pub mod observations;
 pub mod photos;
@@ -12,9 +13,10 @@ pub mod security;
 pub mod system;
 pub mod trash;
 pub mod util;
+pub mod videos;
 
 use crate::app::AppState;
-use crate::moderation::guard::{guard_photo, terms_gate};
+use crate::moderation::guard::{guard_photo, guard_video, terms_gate};
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderValue, Method, header};
@@ -27,6 +29,7 @@ use tower_http::trace::TraceLayer;
 pub fn api(state: &AppState) -> Router<AppState> {
     let gate = from_fn_with_state(state.clone(), terms_gate);
     let photo_guard = from_fn_with_state(state.clone(), guard_photo);
+    let video_guard = from_fn_with_state(state.clone(), guard_video);
     Router::new()
         .route("/health", get(system::health))
         .route("/reference", get(system::reference))
@@ -93,7 +96,7 @@ pub fn api(state: &AppState) -> Router<AppState> {
         .route(
             "/photos",
             post(photos::upload)
-                .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
+                .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
                 .route_layer(gate.clone()),
         )
         .route(
@@ -101,6 +104,30 @@ pub fn api(state: &AppState) -> Router<AppState> {
             get(photos::get)
                 .route_layer(photo_guard)
                 .delete(photos::delete),
+        )
+        .route(
+            "/videos",
+            post(videos::create)
+                .layer(DefaultBodyLimit::max(1024 * 1024))
+                .route_layer(gate.clone()),
+        )
+        .route(
+            "/videos/{id}",
+            get(videos::get)
+                .route_layer(video_guard.clone())
+                .delete(videos::delete),
+        )
+        .route(
+            "/videos/{id}/content",
+            put(videos::put_content)
+                .layer(DefaultBodyLimit::max(
+                    crate::media::VIDEO_CHUNK_BYTES + 1024,
+                ))
+                .get(videos::stream),
+        )
+        .route(
+            "/videos/{id}/poster",
+            get(videos::poster).route_layer(video_guard),
         )
         .route(
             "/nests",
@@ -187,6 +214,9 @@ pub fn app(state: AppState) -> Router {
     let exposed = [
         axum::http::header::RETRY_AFTER,
         axum::http::header::CONTENT_DISPOSITION,
+        axum::http::header::CONTENT_RANGE,
+        axum::http::header::ACCEPT_RANGES,
+        header::HeaderName::from_static("upload-offset"),
     ];
     if origins.iter().any(|o| o == "*") {
         router = router.layer(
@@ -210,6 +240,8 @@ pub fn app(state: AppState) -> Router {
                 .allow_headers([
                     header::AUTHORIZATION,
                     header::CONTENT_TYPE,
+                    header::CONTENT_RANGE,
+                    header::RANGE,
                     header::HeaderName::from_static("x-requested-with"),
                 ])
                 .allow_origin(

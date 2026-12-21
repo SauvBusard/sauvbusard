@@ -65,7 +65,7 @@ pub async fn pull(
         all.push((
             r.get("seq"),
             "observations",
-            observations::view_row(&mut tx, r, &actor, grid, false).await?,
+            observations::view_row(&mut tx, r, &actor, grid, false, &state.signer).await?,
         ));
     }
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
