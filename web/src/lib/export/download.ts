@@ -13,7 +13,11 @@ export function downloadText(text: string, filename: string, type = 'text/csv;ch
   downloadBlob(new Blob([text], { type }), filename);
 }
 
-export async function svgToPngBlob(svg: SVGSVGElement, scale = 2): Promise<Blob> {
+import { layoutCaption, type PngMeta } from './caption';
+
+export type { PngMeta } from './caption';
+
+export async function svgToPngBlob(svg: SVGSVGElement, scale = 2, meta?: PngMeta): Promise<Blob> {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   const box = svg.getBoundingClientRect();
   const width = Number(svg.getAttribute('width')) || box.width;
@@ -38,7 +42,7 @@ export async function svgToPngBlob(svg: SVGSVGElement, scale = 2): Promise<Blob>
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return canvasToBlob(canvas);
+  return canvasToBlob(meta ? annotateCanvas(canvas, meta, scale) : canvas);
 }
 
 export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -47,7 +51,51 @@ export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
-export async function exportSvgPng(svg: SVGSVGElement | null, filename: string): Promise<void> {
+export function annotateCanvas(source: HTMLCanvasElement, meta: PngMeta, scale = Math.min(3, Math.max(1, Math.round(source.width / 700)))): HTMLCanvasElement {
+  const probe = document.createElement('canvas').getContext('2d');
+  if (!probe) throw new Error('Canvas indisponible.');
+  const font = (bold: boolean, size: number) => `${bold ? 600 : 400} ${size * scale}px "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif`;
+  const layout = layoutCaption(
+    meta,
+    source.width,
+    (text, bold) => {
+      probe.font = font(bold, bold ? 18 : 13);
+      return probe.measureText(text).width;
+    },
+    scale,
+  );
+  const canvas = document.createElement('canvas');
+  canvas.width = source.width;
+  canvas.height = Math.round(layout.headerHeight + source.height + layout.footerHeight);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas indisponible.');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.textBaseline = 'top';
+  let y = layout.pad;
+  ctx.fillStyle = '#1a2b33';
+  ctx.font = font(true, 18);
+  for (const line of layout.titleLines) {
+    ctx.fillText(line, layout.pad, y);
+    y += 26 * scale;
+  }
+  ctx.fillStyle = '#4c606b';
+  ctx.font = font(false, 13);
+  for (const line of layout.filterLines) {
+    ctx.fillText(line, layout.pad, y);
+    y += 20 * scale;
+  }
+  ctx.drawImage(source, 0, layout.headerHeight);
+  ctx.fillStyle = '#4c606b';
+  ctx.fillText(layout.footer, layout.pad, layout.headerHeight + source.height + 8 * scale);
+  return canvas;
+}
+
+export async function exportSvgPng(svg: SVGSVGElement | null, filename: string, meta?: PngMeta): Promise<void> {
   if (!svg) return;
-  downloadBlob(await svgToPngBlob(svg), filename);
+  downloadBlob(await svgToPngBlob(svg, 2, meta), filename);
+}
+
+export async function exportCanvasPng(canvas: HTMLCanvasElement, filename: string, meta?: PngMeta): Promise<void> {
+  downloadBlob(await canvasToBlob(meta ? annotateCanvas(canvas, meta) : canvas), filename);
 }

@@ -71,7 +71,7 @@ describe('api', () => {
 
   it('throws a typed ApiError with the Problem', async () => {
     holder.fetch = async () => json(422, { type: 'about:blank', title: 't', status: 422, code: 'validation', errors: [{ field: 'count', message: 'm' }] });
-    const error = await api('/x').catch((e: any) => e);
+    const error: any = await api('/x').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(422);
     expect(error.code).toBe('validation');
@@ -82,7 +82,7 @@ describe('api', () => {
     holder.fetch = async () => {
       throw new TypeError('failed');
     };
-    const error = await api('/x').catch((e: any) => e);
+    const error: any = await api('/x').catch((e: unknown) => e);
     expect(error.status).toBe(0);
     expect(error.code).toBe('network');
     holder.fetch = async () => {
@@ -93,7 +93,7 @@ describe('api', () => {
 
   it('exposes stale conflicts with the server record', async () => {
     holder.fetch = async () => json(412, { type: 'about:blank', title: 't', status: 412, code: 'stale', server_record: { id: 'o1', updated_at: 'v2' } });
-    const error = await api('/x', { method: 'PUT', body: {}, ifMatch: 'v1' }).catch((e: any) => e);
+    const error: any = await api('/x', { method: 'PUT', body: {}, ifMatch: 'v1' }).catch((e: unknown) => e);
     expect(isStale(error)).toBe(true);
     expect(serverRecordOf(error)).toEqual({ id: 'o1', updated_at: 'v2' });
     expect(isStale(new Error('x'))).toBe(false);
