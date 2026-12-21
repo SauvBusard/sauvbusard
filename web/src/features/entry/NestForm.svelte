@@ -93,6 +93,12 @@
       return;
     }
     saving = true;
+    await queue.settled();
+    if (queue.untranscoded.length) {
+      banner = `La vidéo « ${queue.untranscoded[0]!.name} » n’est pas transcodée : choisissez la séquence puis « Transcoder », ou retirez-la.`;
+      saving = false;
+      return;
+    }
     try {
       await api('/nests', { method: 'POST', body: toNestInput(draft, { id: currentId }) });
       let failed = 0;

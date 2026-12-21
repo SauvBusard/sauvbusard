@@ -33,8 +33,8 @@ export function videoSupported(): Promise<boolean> {
 }
 
 async function open(file: Blob) {
-  const mb = await import('mediabunny');
-  const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS });
+  const mb = await import('./mb');
+  const input = new mb.Input({ source: new mb.BlobSource(file), formats: [mb.MP4, mb.QTFF, mb.WEBM, mb.MATROSKA] });
   return { mb, input };
 }
 

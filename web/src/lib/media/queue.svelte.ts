@@ -44,6 +44,7 @@ export class MediaQueue {
   videoOk = $state<boolean | null>(null);
 
   #internal = new Map<string, Internal>();
+  #tracked = new Set<Promise<unknown>>();
   #limits: MediaLimits;
   #remaining: () => Remaining;
   #photoMax: () => number;
@@ -78,6 +79,21 @@ export class MediaQueue {
   get counts(): { photos: number; videos: number } {
     const live = this.items.filter((i) => i.status !== 'error' && i.status !== 'done');
     return { photos: live.filter((i) => i.kind === 'photo').length, videos: live.filter((i) => i.kind === 'video').length };
+  }
+
+  #track<T>(promise: Promise<T>): Promise<T> {
+    this.#tracked.add(promise);
+    const done = () => this.#tracked.delete(promise);
+    promise.then(done, done);
+    return promise;
+  }
+
+  async settled(): Promise<void> {
+    while (this.#tracked.size) await Promise.allSettled([...this.#tracked]);
+  }
+
+  get untranscoded(): QueueItem[] {
+    return this.items.filter((i) => i.kind === 'video' && i.status === 'trim');
   }
 
   #available(): Remaining {
@@ -120,8 +136,8 @@ export class MediaQueue {
     for (const { file, kind } of adm.accepted) {
       if (kind === 'heic') this.#push('photo', file, 'error', HEIC_MESSAGE);
       else if (kind === 'unsupported') this.#push('photo', file, 'error', mediaErrorMessage(new Error('media_unsupported_format')));
-      else if (kind === 'photo') void this.#preparePhoto(this.#push('photo', file, 'preparing'));
-      else void this.#prepareVideo(this.#push('video', file, 'preparing'));
+      else if (kind === 'photo') void this.#track(this.#preparePhoto(this.#push('photo', file, 'preparing')));
+      else void this.#track(this.#prepareVideo(this.#push('video', file, 'preparing')));
     }
   }
 
@@ -160,10 +176,14 @@ export class MediaQueue {
     }
   }
 
-  async retouch(key: string, edit: PhotoEdit): Promise<void> {
+  retouch(key: string, edit: PhotoEdit): Promise<void> {
+    return this.#track(this.#retouch(key, edit));
+  }
+
+  async #retouch(key: string, edit: PhotoEdit): Promise<void> {
     const state = this.#internal.get(key);
     if (!state) return;
-    this.#patch(key, { edit });
+    this.#patch(key, { edit, status: 'preparing', progress: 0.1 });
     if (isIdentity(edit)) {
       await this.#preparePhoto(key);
       return;
@@ -222,7 +242,11 @@ export class MediaQueue {
     item.window = windowAt(start, item.duration, this.#limits.video_max_duration_ms / 1000);
   }
 
-  async transcode(key: string): Promise<void> {
+  transcode(key: string): Promise<void> {
+    return this.#track(this.#transcode(key));
+  }
+
+  async #transcode(key: string): Promise<void> {
     const state = this.#internal.get(key);
     const item = this.items.find((i) => i.key === key);
     if (!state || !item?.window) return;

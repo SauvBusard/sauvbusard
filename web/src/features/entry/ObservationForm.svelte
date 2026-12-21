@@ -186,6 +186,12 @@
       return;
     }
     saving = true;
+    await queue.settled();
+    if (queue.untranscoded.length) {
+      banner = `La vidéo « ${queue.untranscoded[0]!.name} » n’est pas transcodée : choisissez la séquence puis « Transcoder », ou retirez-la.`;
+      saving = false;
+      return;
+    }
     const body = toInput(draft, { id: currentId, createdAt: record?.created_at, nestId: record?.nest_id, locationSource: record?.location_source, gpsAccuracy: record?.gps_accuracy_m });
     try {
       const saved = editing
