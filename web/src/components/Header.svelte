@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { config } from '../lib/config';
   import { href, navigate, router } from '../lib/router.svelte';
   import type { RouteName } from '../lib/routes';
   import { TID } from '../lib/testids';
@@ -21,7 +22,9 @@
 
 <header>
   <div class="bar">
-    <a class="brand" href={href('dashboard')} onclick={(e) => go(e, 'dashboard')}>SauvBusard <span>analyse</span></a>
+    <a class="brand" href={href('dashboard')} onclick={(e) => go(e, 'dashboard')}
+      ><img src={config.publicUrl('logo.svg')} alt="" width="40" height="40" />SauvBusard <span>analyse</span></a
+    >
     <nav aria-label="Navigation principale">
       {#each links as link (link.id)}
         <a
@@ -37,8 +40,9 @@
 
 <style>
   header {
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    background: var(--brand);
+    color: var(--brand-text);
+    border-bottom: 3px solid var(--gold);
   }
   .bar {
     max-width: 1200px;
@@ -53,11 +57,17 @@
     font-weight: 700;
     font-size: 1.15rem;
     text-decoration: none;
-    color: var(--text);
+    color: var(--brand-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .brand img {
+    border-radius: 50%;
   }
   .brand span {
     font-weight: 400;
-    color: var(--muted);
+    opacity: 0.85;
   }
   nav {
     display: flex;
@@ -68,10 +78,13 @@
     padding: 0.35rem 0.75rem;
     border-radius: 8px;
     text-decoration: none;
-    color: var(--text);
+    color: var(--brand-text);
+  }
+  nav a:hover {
+    background: rgb(255 255 255 / 0.12);
   }
   nav a[aria-current='page'] {
-    background: var(--accent);
-    color: var(--accent-text);
+    background: var(--gold);
+    color: var(--gold-text);
   }
 </style>

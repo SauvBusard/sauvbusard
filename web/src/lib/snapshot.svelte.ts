@@ -64,13 +64,19 @@ async function loadCatalog(): Promise<Catalog> {
   const codeRows = await queryObjects<{ list: string; code: string; label_fr: string }>('SELECT list, code, label_fr FROM codes');
   const codes: Record<string, Record<string, string>> = {};
   for (const row of codeRows) (codes[row.list] ??= {})[row.code] = row.label_fr;
+  const used = await queryObjects<{ code: string }>(
+    'SELECT DISTINCT departement_code AS code FROM (SELECT departement_code FROM observations UNION ALL SELECT departement_code FROM nests) WHERE departement_code IS NOT NULL',
+  );
+  const usedCodes = new Set(used.map((r) => r.code));
+  const withData = deps.filter((d) => usedCodes.has(d.code));
+  const listed = withData.length ? withData : deps;
   const regions = new Map<string, string>();
-  for (const d of deps) regions.set(d.region_code, d.region_name);
+  for (const d of listed) regions.set(d.region_code, d.region_name);
   return {
     years: years.map((r) => r.y),
     species: species.map((s) => ({ value: s.code, label: s.label_fr })),
     regions: [...regions].map(([value, label]) => ({ value, label })),
-    departements: deps.map((d) => ({ value: d.code, label: `${d.code} ${d.name}`, region: d.region_code })),
+    departements: listed.map((d) => ({ value: d.code, label: `${d.code} ${d.name}`, region: d.region_code })),
     codes,
   };
 }

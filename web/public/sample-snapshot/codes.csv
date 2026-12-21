@@ -10,33 +10,34 @@ sex,female,Femelle
 sex,pair,Couple
 sex,immature,Immature
 sex,female_type,Type femelle
-sex,unknown,Inconnu
-breeding_index,1,"Observation en période de reproduction, milieu favorable"
+sex,unknown,Indéterminé
+breeding_index,0,Hors reproduction
+breeding_index,1,Observation pendant la période de reproduction dans un milieu favorable
 breeding_index,2,Comportement territorial (parade)
-breeding_index,3,Cris d'alarme ou comportement agité
+breeding_index,3,Cris d'alarme ou autre comportement agité suggérant la présence d'un nid
 breeding_index,4,"Transport de matériel, construction de nid"
 breeding_index,5,Passage de proie
 breeding_index,6,Adulte gagnant un nid
-breeding_index,7,Nid avec oeuf(s)
+breeding_index,7,Nid avec œuf(s)
 breeding_index,8,Nid avec poussin(s)
-breeding_index,9,Juvénile volant (nid non visité)
+breeding_index,9,Juvénile volant (pour nid non visité)
 tag_status,no,Non marqué
 tag_status,unread,Marque non lue
 tag_status,read,Marque lue
-tag_status,undefined,Non défini
+tag_status,undefined,Indéterminé
 nest_status,suspected,Nid supposé
 nest_status,located,Nid localisé
-nest_status,marked,Nid jalonné
-nest_status,protected,Nid protégé
+nest_status,marked,Nid localisé et jalonné
+nest_status,protected,Nid jalonné et protégé
 nest_status,fledged,Jeunes à l'envol
 nest_status,fledged_cleared,"Jeunes à l'envol, enclos retiré"
-nest_status,failed_protected,"Échec, nid protégé"
+nest_status,failed_protected,Nid protégé en échec
 nest_status,failed,Nid en échec
-sheet_type,NID,Nid
-sheet_type,CPL,Couple
+sheet_type,NID,Nid (œufs ou jeunes présents)
+sheet_type,CPL,Couple sans œufs ni jeunes
 nest_type,birth,Naissance
 nest_type,host,Accueil
-nest_type,care_center,CDS
+nest_type,care_center,Centre de soins
 nest_type,hack,Taquet
 nest_type,release_site,Site de lâcher
 habitat,AVO,Avoine
@@ -51,8 +52,8 @@ habitat,FET,Fétuque
 habitat,FRI,Friche
 habitat,PRA,Graminées diverses (prairie)
 habitat,JAC,Jachère
-habitat,LAH,Lande humide
-habitat,LAS,Lande sèche
+habitat,LAH,"Lande humide (bruyères, molinie, bourdaine)"
+habitat,LAS,"Lande sèche (genêts, ajoncs, bruyère)"
 habitat,LUZ,Luzerne
 habitat,MAR,Marais
 habitat,ORP,Orge de printemps
@@ -61,12 +62,12 @@ habitat,PIN,Pinède d'âge indéterminé
 habitat,POI,Pois
 habitat,RAY,Ray-grass
 habitat,FEU,Régénération de feuillus
-habitat,RON,"Roncier, soude, clématite"
+habitat,RON,"Roncier, soude, clématite (buisson)"
 habitat,ROS,Roselière
-habitat,AUT,Autre
+habitat,AUT,Autre (préciser dans les remarques)
 protection_method,NON,Pas d'intervention
 protection_method,CGT,Cage-traîneau
-protection_method,CAG,Cage sans fond / carré grillagé
+protection_method,CAG,Cage sans fond / carré grillagé avant moisson
 protection_method,SA,Système anti-verse
 protection_method,DEG,Déplacement + grillage
 protection_method,DEP,Déplacement

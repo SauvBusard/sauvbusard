@@ -1,79 +1,79 @@
 {
-  "generated_at": "2026-12-01T03:00:00Z",
-  "schema_version": 1,
-  "licence": "ODbL-1.0",
   "attribution": "Contributeurs SauvBusard",
   "blur_grid_m": 5000,
   "files": [
     {
+      "bytes": 29734,
+      "media_type": "text/csv",
       "name": "observations.csv",
-      "media_type": "text/csv",
-      "rows": 88,
-      "bytes": 13631,
-      "sha256": "2753f7f1e43ed3c8b0e8bf16bfca99caf3c5df91651179b30d985a906caf70b3"
+      "rows": 203,
+      "sha256": "42709ffb3814772f65367e8508554ac8e433c11fbc4faa22bd6a755dd6c89f91"
     },
     {
+      "bytes": 11759,
+      "media_type": "text/csv",
       "name": "nests.csv",
-      "media_type": "text/csv",
-      "rows": 15,
-      "bytes": 5022,
-      "sha256": "09626918cff570e88632ee006ffc8248df6eebc6be36ee86656b2ddb9f6d6129"
+      "rows": 42,
+      "sha256": "28ccdae17e85bf09c10c77ebab0d6d07beda06024538bf2a9a7b55eb61262e09"
     },
     {
+      "bytes": 940,
+      "media_type": "text/csv",
       "name": "nest_visits.csv",
-      "media_type": "text/csv",
-      "rows": 31,
-      "bytes": 2808,
-      "sha256": "f4f7bf216a0ba364a52e9e89a6f24b9daeb224c9ebd6870225a09e778328626a"
+      "rows": 10,
+      "sha256": "408dee9e3420f972e76e0a3f461ffefd72cb01a8840187f8fdfd4c59f1def438"
     },
     {
+      "bytes": 838,
+      "media_type": "text/csv",
       "name": "chicks.csv",
-      "media_type": "text/csv",
-      "rows": 29,
-      "bytes": 3713,
-      "sha256": "d07954fa0ebda75ae2d950cfc218304121b1c91056861a28293de0e984381531"
+      "rows": 6,
+      "sha256": "2f03b21e664bcb35d9fb204fe73ceb9a5ee98678cfc6bfa78528182bfaee8fb9"
     },
     {
+      "bytes": 3191,
+      "media_type": "text/csv",
       "name": "departements.csv",
-      "media_type": "text/csv",
-      "rows": 6,
-      "bytes": 208,
-      "sha256": "f00fcf9648af8a1ebc603074613a1438461840c4a7630fe3ac256deb86e22300"
+      "rows": 96,
+      "sha256": "749c2018ac0729ecd96ad4e99a8d87f4dd1ee23652e1b37259055dbb429ca1de"
     },
     {
-      "name": "species.csv",
-      "media_type": "text/csv",
-      "rows": 6,
       "bytes": 384,
+      "media_type": "text/csv",
+      "name": "species.csv",
+      "rows": 6,
       "sha256": "ab551defbacb22ebad1a57a9a4c47fa96c826ca1e14329e8e0022d3c4416d56e"
     },
     {
-      "name": "codes.csv",
+      "bytes": 3378,
       "media_type": "text/csv",
-      "rows": 93,
-      "bytes": 3073,
-      "sha256": "3ef1b387d39decf29b650f57e17e15ebc47341c75898e3319e03919843fe8394"
+      "name": "codes.csv",
+      "rows": 94,
+      "sha256": "de79ff2b9cc7b03a07b22762c0e5769c6236a9f20a69ffa7f30b7193f578ba06"
     },
     {
+      "bytes": 108005,
+      "media_type": "application/geo+json",
       "name": "observations.geojson",
-      "media_type": "application/geo+json",
-      "rows": 88,
-      "bytes": 47276,
-      "sha256": "b0168010c3b6359b29a506047be8be3f36947797a67c5a2322a417c599be761b"
+      "rows": 203,
+      "sha256": "f02f9b9a29f2d2a5f090bc59a910b71f49d1da1a768a5321a5ad8b0f3eb835a9"
     },
     {
+      "bytes": 261,
+      "media_type": "application/geo+json",
       "name": "sectors.geojson",
-      "media_type": "application/geo+json",
-      "rows": 6,
-      "bytes": 1480,
-      "sha256": "8a18d7868d87f0cec7c441893d78ff66cb3ce624112c594cbb096803f6a07d7b"
+      "rows": 1,
+      "sha256": "0d0a3eaa8c14737e71fd84f9a86dd819a5c0682792d8feb7e6e2ea440e034ab2"
     },
     {
-      "name": "departements.geojson",
+      "bytes": 256268,
       "media_type": "application/geo+json",
-      "rows": 6,
-      "bytes": 1589,
-      "sha256": "408aaa1c2780c4c937803d9a4e596a7d6859059208fad9853229415b59f61a54"
+      "name": "departements.geojson",
+      "rows": 96,
+      "sha256": "680f92bad9806ed78464f80c113d13e50659962152adc06e77c8673cae47d224"
     }
-  ]
+  ],
+  "generated_at": "2026-12-21T15:17:26Z",
+  "licence": "ODbL-1.0",
+  "schema_version": 1
 }
