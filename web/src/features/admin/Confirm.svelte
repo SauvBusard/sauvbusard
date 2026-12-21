@@ -49,6 +49,7 @@
   }
 </script>
 
+{#if open}
 <Dialog bind:this={dialog} bind:open {title} {busy} width={460} testid="{TID.confirm}.dialog">
   <p class="consequence">{consequence}</p>
   {#if children}<div class="extra">{@render children()}</div>{/if}
@@ -63,6 +64,7 @@
     <Button variant={danger ? 'danger' : 'primary'} loading={busy} disabled={!ready} onclick={confirm} testid={TID.confirm}>{confirmLabel}</Button>
   {/snippet}
 </Dialog>
+{/if}
 
 <style>
   .consequence {

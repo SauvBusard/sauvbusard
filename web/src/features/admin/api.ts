@@ -186,3 +186,42 @@ export const TYPE_LABEL: Record<TrashType, string> = {
 export function ageDays(iso: string, now: number = Date.now()): number {
   return Math.max(0, Math.floor((now - new Date(iso).getTime()) / 86_400_000));
 }
+
+export const EVENT_LABEL: Record<string, string> = {
+  user_approved: 'a validé le compte',
+  user_rejected: 'a refusé le compte',
+  user_suspended: 'a suspendu le compte',
+  user_reactivated: 'a réactivé le compte',
+  user_deleted: 'a effacé le compte',
+  role_changed: 'a changé le rôle de',
+  reset_code_issued: 'a émis un code de réinitialisation pour',
+  mfa_reset: 'a réinitialisé la 2FA de',
+  content_deleted: 'a mis en corbeille',
+  content_restored: 'a restauré',
+  content_purged: 'a supprimé définitivement',
+  sector_created: 'a créé le secteur',
+  sector_updated: 'a modifié le secteur',
+  sector_deleted: 'a supprimé le secteur',
+  report_dismissed: 'a classé sans suite le signalement de',
+  report_actioned: 'a donné suite au signalement de',
+};
+export const EVENT_SHORT: Record<string, string> = {
+  user_approved: 'Compte validé',
+  user_rejected: 'Compte refusé',
+  user_suspended: 'Compte suspendu',
+  user_reactivated: 'Compte réactivé',
+  user_deleted: 'Compte effacé',
+  role_changed: 'Rôle changé',
+  reset_code_issued: 'Code de réinitialisation',
+  mfa_reset: '2FA réinitialisée',
+  content_deleted: 'Mis en corbeille',
+  content_restored: 'Restauré',
+  content_purged: 'Supprimé définitivement',
+  sector_created: 'Secteur créé',
+  sector_updated: 'Secteur modifié',
+  sector_deleted: 'Secteur supprimé',
+  report_dismissed: 'Signalement sans suite',
+  report_actioned: 'Signalement traité',
+};
+export const TARGET_LABEL: Record<string, string> = { user: 'Compte', sector: 'Secteur', ...TYPE_LABEL };
+export const ENTITY_LABEL: Record<string, string> = { observation: 'Observation', nest: 'Nid (position exacte)', export: 'Export' };
