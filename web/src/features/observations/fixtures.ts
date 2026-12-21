@@ -1,0 +1,36 @@
+import type { ObsRow } from './types';
+
+export function obsRow(over: Partial<ObsRow> = {}): ObsRow {
+  return {
+    id: '019b0000-0001-7000-8000-000000000001',
+    observed_at: '2026-06-14T07:32:00Z',
+    species: 'pygargus',
+    sex: 'male',
+    breeding_index: 5,
+    tag_status: 'read',
+    wing_tag_code: 'R12',
+    ring_number: null,
+    melanistic: false,
+    count: 3,
+    lat: 48.68,
+    lon: 5.89,
+    location_precision: 'exact',
+    sensitive: true,
+    departement_code: '54',
+    sector_id: null,
+    nest_id: null,
+    author_id: 'alice',
+    author_pseudonym: 'obs_alice',
+    author_hidden: false,
+    under_review: false,
+    photo_count: 2,
+    video_count: 1,
+    votes_up: 4,
+    votes_down: 1,
+    score: 0.62,
+    created_at: '2026-06-14T07:40:00Z',
+    updated_at: '2026-06-14T07:40:00Z',
+    notes: 'Chasse au-dessus du colza',
+    ...over,
+  };
+}

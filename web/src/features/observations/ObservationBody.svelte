@@ -1,0 +1,494 @@
+<script lang="ts">
+  import { sectorName } from '../../lib/table/sectors.svelte';
+  import CopyIcon from '@lucide/svelte/icons/copy';
+  import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+  import FlagIcon from '@lucide/svelte/icons/flag';
+  import LinkIcon from '@lucide/svelte/icons/link';
+  import NavigationIcon from '@lucide/svelte/icons/navigation';
+  import PencilIcon from '@lucide/svelte/icons/pencil';
+  import SmartphoneIcon from '@lucide/svelte/icons/smartphone';
+  import ThumbsDownIcon from '@lucide/svelte/icons/thumbs-down';
+  import ThumbsUpIcon from '@lucide/svelte/icons/thumbs-up';
+  import Trash2Icon from '@lucide/svelte/icons/trash-2';
+  import UserXIcon from '@lucide/svelte/icons/user-x';
+  import { closePanel, openPanel, panel } from '../../app/panel';
+  import { href, navigate } from '../../app/router.svelte';
+  import { api, ApiError } from '../../lib/api';
+  import { invalidate, mutate, useQuery } from '../../lib/data';
+  import { problemMessage, session } from '../../lib/session/index.svelte';
+  import { viewerOf } from '../../lib/table/access';
+  import { breedingLabel, fullReference, labelOf, loadFullReference, speciesLabel } from '../../lib/table/reference.svelte';
+  import Badge from '../../lib/ui/Badge.svelte';
+  import Button from '../../lib/ui/Button.svelte';
+  import Dialog from '../../lib/ui/Dialog.svelte';
+  import EmptyState from '../../lib/ui/EmptyState.svelte';
+  import ErrorState from '../../lib/ui/ErrorState.svelte';
+  import { NBSP, formatDateTime, formatInt, formatNumber } from '../../lib/ui/format';
+  import IconButton from '../../lib/ui/IconButton.svelte';
+  import { isTypingTarget } from '../../lib/ui/keys';
+  import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
+  import QrCode from '../../lib/ui/QrCode.svelte';
+  import Skeleton from '../../lib/ui/Skeleton.svelte';
+  import SpeciesDot from '../../lib/ui/SpeciesDot.svelte';
+  import Tabs from '../../lib/ui/Tabs.svelte';
+  import { toast } from '../../lib/ui/toasts.svelte';
+  import { openReportDialog, toggleBlock } from '../moderation';
+  import { normalizeDetail } from './detail';
+  import { coordinatesText, directionsUrl, geoUri } from './geo';
+  import { observationView } from './privacy';
+  import { TID } from './testids';
+  import Thumb from './Thumb.svelte';
+  import type { VoteSummary } from './types';
+  import { applyVote, fromSummary, type VoteState, type VoteValue } from './votes';
+
+  let { id, layout = 'panel' }: { id: string; layout?: 'panel' | 'page' } = $props();
+
+  const query = useQuery(
+    () => `observations/${id}`,
+    async (signal) => normalizeDetail(await api<Record<string, unknown>>(`/observations/${id}`, { signal })),
+  );
+
+  const viewer = $derived(viewerOf(session.me));
+  const detail = $derived(query.data);
+  const view = $derived(detail ? observationView(detail, viewer) : null);
+  const gridKm = $derived(Math.round((fullReference.value?.blur_grid_m ?? 5000) / 1000));
+  const notFound = $derived(query.error instanceof ApiError && query.error.status === 404);
+
+  let tab = $state('details');
+  let vote = $state<(VoteState & { score: number }) | null>(null);
+  let voting = $state(false);
+  let phoneOpen = $state(false);
+
+  const shown = $derived(
+    vote ?? (detail ? { votes_up: detail.votes_up, votes_down: detail.votes_down, my_vote: detail.my_vote, score: detail.score } : null),
+  );
+
+  $effect(() => {
+    void query.updatedAt;
+    vote = null;
+  });
+
+  $effect(() => {
+    void loadFullReference();
+  });
+
+  $effect(() => {
+    void id;
+    tab = 'details';
+  });
+
+  const dateText = $derived(detail ? formatDateTime(detail.observed_at) : '');
+  const geo = $derived(detail ? geoUri(detail) : null);
+  const mediaCount = $derived(detail ? detail.photos.length + detail.videos.length : 0);
+
+  const tagText = $derived.by(() => {
+    if (!detail) return '';
+    const status = labelOf(fullReference.value?.tag_statuses, detail.tag_status);
+    const parts = [status, detail.wing_tag_code, detail.ring_number].filter(Boolean);
+    return parts.join(' · ');
+  });
+
+  function duration(ms: number | null): string | undefined {
+    if (ms === null) return undefined;
+    const s = Math.round(ms / 1000);
+    return `0:${String(s).padStart(2, '0')}`;
+  }
+
+  async function castVote(value: VoteValue) {
+    if (!detail || !shown || voting || !view?.canVote) return;
+    voting = true;
+    const previous = vote;
+    const next = applyVote(shown, value);
+    vote = { ...next, score: shown.score };
+    try {
+      const summary =
+        next.my_vote === null
+          ? await api<VoteSummary>(`/observations/${id}/vote`, { method: 'DELETE' })
+          : await api<VoteSummary>(`/observations/${id}/vote`, { method: 'PUT', body: { value } });
+      vote = fromSummary(summary);
+      void invalidate('observations');
+    } catch (e) {
+      vote = previous;
+      toast(problemMessage(e), { tone: 'error' });
+    } finally {
+      voting = false;
+    }
+  }
+
+  function leave() {
+    if (layout === 'panel') closePanel();
+    else navigate('/observations');
+  }
+
+  async function trash() {
+    if (!detail) return;
+    try {
+      const results = await mutate([{ op: 'delete', type: 'observation', id }], {
+        undo: [{ op: 'restore', type: 'observation', id }],
+      });
+      if (results.some((r) => r.status >= 400)) throw new Error('refused');
+      leave();
+      toast('Observation mise à la corbeille', {
+        undo: async () => {
+          await mutate([{ op: 'restore', type: 'observation', id }]);
+        },
+      });
+    } catch (e) {
+      toast(problemMessage(e), { tone: 'error' });
+    }
+  }
+
+  function edit() {
+    if (layout === 'panel') closePanel();
+    navigate(`/observations/${id}/modifier`);
+  }
+
+  function copy(text: string, done: string) {
+    navigator.clipboard.writeText(text).then(
+      () => toast(done),
+      () => toast('Copie impossible', { tone: 'error' }),
+    );
+  }
+
+  function copyLink() {
+    copy(new URL(href(`/observations/${id}`), window.location.origin).toString(), 'Lien copié');
+  }
+
+  function openDirections() {
+    const url = detail ? directionsUrl(detail) : null;
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  function openDuplicate() {
+    const first = detail?.possible_duplicate_ids[0];
+    if (!first) return;
+    if (layout === 'panel' && panel.target) openPanel({ kind: 'observation', id: first });
+    else navigate(`/observations/${first}`);
+  }
+
+  const items = $derived.by<MenuItem[]>(() => {
+    if (!detail || !view) return [];
+    const list: MenuItem[] = [];
+    if (view.canReport)
+      list.push({
+        id: 'report',
+        label: 'Signaler',
+        icon: FlagIcon,
+        testid: TID.report,
+        onselect: () => void openReportDialog({ type: 'observation', id, authorId: detail.author_id, label: speciesLabel(detail.species) }),
+      });
+    if (view.canBlock && detail.author_id) {
+      const author = detail.author_id;
+      list.push({ id: 'block', label: 'Masquer cet utilisateur', icon: UserXIcon, testid: TID.block, onselect: () => void toggleBlock(author) });
+    }
+    list.push({ id: 'link', label: 'Copier le lien', icon: LinkIcon, separatorBefore: list.length > 0, testid: TID.copyLink, onselect: copyLink });
+    if (geo) list.push({ id: 'phone', label: 'Envoyer au téléphone', icon: SmartphoneIcon, testid: TID.sendToPhone, onselect: () => (phoneOpen = true) });
+    if (view.canTrash)
+      list.push({ id: 'trash', label: 'Mettre à la corbeille', icon: Trash2Icon, danger: true, separatorBefore: true, shortcut: 'Delete', testid: TID.trash, onselect: () => void trash() });
+    return list;
+  });
+
+  function onkeydown(event: KeyboardEvent) {
+    if (!view || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
+    if (document.querySelector('dialog[open]')) return;
+    if (event.key === 'e' && view.canEdit) {
+      event.preventDefault();
+      edit();
+    } else if (event.key === 'Delete' && view.canTrash) {
+      event.preventDefault();
+      void trash();
+    }
+  }
+</script>
+
+<svelte:window {onkeydown} />
+
+{#if notFound}
+  <EmptyState title="Observation introuvable" text="Elle a été supprimée ou vous n’y avez pas accès." testid={TID.notFound} />
+{:else if query.error && !detail}
+  <ErrorState message={problemMessage(query.error)} onretry={() => void query.refresh()} testid={TID.error} />
+{:else if !detail || !view || !shown}
+  <div class="loading" data-testid={TID.loading}>
+    <Skeleton variant="line" width="60%" />
+    <Skeleton variant="rows" rows={5} />
+  </div>
+{:else}
+  <article class={['body', layout]}>
+    <header class="head">
+      <div class="title">
+        <h2 class="identity">
+          <SpeciesDot code={detail.species} label={speciesLabel(detail.species)} />
+          <span class="muted">·</span>
+          <span>{labelOf(fullReference.value?.sexes, detail.sex)}</span>
+          <span class="muted tnum">×{formatInt(detail.count)}</span>
+        </h2>
+        <Menu {items} label="Plus d’actions">
+          {#snippet trigger({ props })}
+            <IconButton icon={EllipsisIcon} label="Plus d’actions" testid={TID.more} {...props} />
+          {/snippet}
+        </Menu>
+      </div>
+      <p class="meta">
+        <span class="tnum">{dateText}</span>
+        <span class="muted">·</span>
+        {#if view.authorLinkId}
+          <a href={href(`/utilisateurs/${view.authorLinkId}`)} data-testid={TID.author}>{view.author}</a>
+        {:else}
+          <span data-testid={view.author === 'Utilisateur masqué' ? TID.authorHidden : undefined}>{view.author}</span>
+        {/if}
+      </p>
+      <div class="badges">
+        {#if detail.location_precision === 'blurred'}
+          <Badge tone="warning" testid={TID.precision}>Position floutée (~{gridKm}{NBSP}km)</Badge>
+        {:else}
+          <Badge tone="success" testid={TID.precision}>
+            Position exacte{#if detail.gps_accuracy_m !== null}{NBSP}±{NBSP}{formatNumber(detail.gps_accuracy_m, 0)}{NBSP}m{/if}
+          </Badge>
+        {/if}
+        {#if view.showUnderReview}<Badge tone="danger" testid={TID.underReview}>En cours d’examen</Badge>{/if}
+      </div>
+    </header>
+
+    {#snippet details()}
+      <dl class="facts">
+        <dt>Comportement</dt>
+        <dd>{breedingLabel(detail.breeding_index)}</dd>
+        <dt>Marquage</dt>
+        <dd>{tagText || '–'}</dd>
+        <dt>Mélanique</dt>
+        <dd>{detail.melanistic ? 'Oui' : 'Non'}</dd>
+        {#if view.showNotes}
+          <dt>Notes</dt>
+          <dd class="notes" data-testid={TID.notes}>{detail.notes}</dd>
+        {/if}
+        <dt>Département</dt>
+        <dd>{detail.departement_code ?? '–'}{detail.sector_id ? ` · ${sectorName(detail.sector_id)}` : ''}</dd>
+        {#if detail.possible_duplicate_ids.length}
+          <dt>Doublons ?</dt>
+          <dd>
+            <button type="button" class="link" onclick={openDuplicate} data-testid={TID.duplicates}>
+              {detail.possible_duplicate_ids.length}{NBSP}{detail.possible_duplicate_ids.length > 1 ? 'observations proches' : 'observation proche'} ▸
+            </button>
+          </dd>
+        {/if}
+      </dl>
+      <div class="votes" aria-label="Votes">
+        <Button
+          size="sm"
+          variant={shown.my_vote === 1 ? 'primary' : 'secondary'}
+          icon={ThumbsUpIcon}
+          disabled={!view.canVote}
+          aria-pressed={shown.my_vote === 1}
+          onclick={() => castVote(1)}
+          testid={TID.voteUp}>Fiable <span class="tnum">{formatInt(shown.votes_up)}</span></Button
+        >
+        <Button
+          size="sm"
+          variant={shown.my_vote === -1 ? 'primary' : 'secondary'}
+          icon={ThumbsDownIcon}
+          disabled={!view.canVote}
+          aria-pressed={shown.my_vote === -1}
+          onclick={() => castVote(-1)}
+          testid={TID.voteDown}>Douteuse <span class="tnum">{formatInt(shown.votes_down)}</span></Button
+        >
+        <span class="score">Score <strong class="tnum" data-testid={TID.score}>{formatNumber(shown.score, 2)}</strong></span>
+      </div>
+    {/snippet}
+
+    {#snippet media()}
+      {#if view.showMedia && mediaCount > 0}
+        <div class="thumbs">
+          {#each detail.photos as photo, i (photo.id)}
+            <Thumb src={photo.url_thumb} label={`Photo ${i + 1}`} testid={TID.photo(i)} />
+          {/each}
+          {#each detail.videos as video, i (video.id)}
+            <Thumb src={video.url_poster_thumb} label={`Vidéo ${i + 1}`} video duration={duration(video.duration_ms)} testid={TID.video(i)} />
+          {/each}
+        </div>
+      {:else}
+        <p class="muted empty">{view.showMedia ? 'Aucune photo ni vidéo.' : 'Médias masqués.'}</p>
+      {/if}
+    {/snippet}
+
+    {#if layout === 'panel'}
+      <Tabs
+        tabs={[
+          { value: 'details', label: 'Détails' },
+          { value: 'media', label: 'Médias', count: view.showMedia ? mediaCount : 0 },
+        ]}
+        bind:value={tab}
+        label="Sections de l’observation"
+        testid={TID.tabs}
+      >
+        {#snippet panel(current)}
+          {#if current === 'media'}{@render media()}{:else}{@render details()}{/if}
+        {/snippet}
+      </Tabs>
+    {:else}
+      <div class="columns">
+        <section aria-label="Détails">{@render details()}</section>
+        <section aria-label="Médias">{@render media()}</section>
+      </div>
+    {/if}
+
+    <footer class="actions">
+      {#if view.canEdit}
+        <Button size="sm" icon={PencilIcon} onclick={edit} testid={TID.edit}>Modifier <kbd class="key">e</kbd></Button>
+      {/if}
+      {#if view.canNavigate}
+        <Button size="sm" icon={NavigationIcon} onclick={openDirections} testid={TID.directions}>Itinéraire</Button>
+        <Button
+          size="sm"
+          icon={CopyIcon}
+          onclick={() => copy(coordinatesText(detail) ?? '', 'Coordonnées copiées')}
+          testid={TID.copyCoordinates}>Copier les coordonnées</Button
+        >
+      {/if}
+    </footer>
+  </article>
+
+  <Dialog bind:open={phoneOpen} title="Envoyer au téléphone" description="Scannez le code avec l’appareil photo du téléphone pour ouvrir l’itinéraire." width={360} testid={TID.phoneDialog}>
+    {#if geo}
+      <div class="qr"><QrCode value={geo} size={200} label="Code QR de la position" testid={TID.qr} /></div>
+    {/if}
+  </Dialog>
+{/if}
+
+<style>
+  .loading {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    min-height: 100%;
+  }
+  .body.page {
+    max-width: 1040px;
+    padding: 0;
+  }
+  .head {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .identity {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font: var(--title-sm);
+    min-width: 0;
+  }
+  .meta {
+    margin: 0;
+    display: flex;
+    gap: var(--space-2);
+    font: var(--text-sm);
+    flex-wrap: wrap;
+  }
+  .badges {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .muted {
+    color: var(--text-muted);
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
+    margin: 0 0 var(--space-4);
+    font: var(--text-md);
+  }
+  .facts dt {
+    color: var(--text-muted);
+    font: var(--text-sm);
+    padding-top: 1px;
+  }
+  .facts dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .notes {
+    white-space: pre-wrap;
+  }
+  .link {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--primary);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .votes {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+  }
+  .score {
+    margin-left: auto;
+    font: var(--text-sm);
+    color: var(--text-muted);
+  }
+  .score strong {
+    color: var(--text);
+  }
+  .thumbs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+  .empty {
+    margin: 0;
+    font: var(--text-sm);
+  }
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+  .actions {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    margin-top: auto;
+    padding: var(--space-3) 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .page .actions {
+    position: static;
+    background: transparent;
+  }
+  .key {
+    margin-left: var(--space-1);
+    padding: 0 4px;
+    border-radius: var(--radius-control);
+    box-shadow: inset 0 0 0 1px var(--control-border);
+    font: var(--text-xs);
+  }
+  .qr {
+    display: grid;
+    place-items: center;
+    padding: var(--space-2);
+  }
+</style>

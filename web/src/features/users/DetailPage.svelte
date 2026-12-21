@@ -1,5 +1,10 @@
 <script lang="ts">
-  import PagePlaceholder from '../../lib/ui/PagePlaceholder.svelte';
+  import ProfileBody from './ProfileBody.svelte';
+  import { TID } from './testids';
+
+  let { params }: { params: Record<string, string> } = $props();
 </script>
 
-<PagePlaceholder title="Profil" owner="T63" />
+<div data-testid={TID.screen}>
+  <ProfileBody id={params.id ?? ''} layout="page" />
+</div>
