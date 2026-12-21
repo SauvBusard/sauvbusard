@@ -1,6 +1,6 @@
-import { prefs, setDensity } from '../../app/prefs.svelte';
-import { sortRows } from '../../lib/table/model';
-import { DENSITY_METRICS, type ColumnDef, type Density, type SortKey } from '../../lib/table/types';
+import { prefs, setDensity } from '../../../app/prefs.svelte';
+import { sortRows } from '../../../lib/table/model';
+import { DENSITY_METRICS, type ColumnDef, type Density, type SortKey } from '../../../lib/table/types';
 
 type Cell = string | number | null;
 

@@ -19,8 +19,9 @@
   import { adminMessage, ageDays, bulkUsers, getUsers, setStatus, type AdminUser } from './api';
   import { afterRemoval, moveActive, queueAction } from './approvalsNav';
   import Confirm from './Confirm.svelte';
-  import { aliasChecks, col, createGrid, gridHeight, stopActivation } from './grid.svelte';
+  import { aliasChecks, col, createGrid, gridHeight, stopActivation } from '../account/kit/grid.svelte';
   import { TID } from './testids';
+  import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
 
   const STALE_DAYS = 14;
@@ -173,19 +174,16 @@
 <svelte:window {onkeydown} bind:innerWidth={width} />
 
 <section class="adm-page" data-testid={TID.approvals.screen}>
-  <div class="adm-head">
-    <div>
-      <h1>Comptes à valider{#if loaded}&nbsp;<span class="count tnum">({formatInt(rows.length)})</span>{/if}</h1>
-      <p class="sub">Vérifiez la note de présentation avant de valider. <Kbd keys="j" /> <Kbd keys="k" /> pour naviguer, <Kbd keys="a" /> valide, <Kbd keys="r" /> refuse, <Kbd keys="x" /> sélectionne.</p>
-    </div>
-    {#if rows.length}
-      <div class="adm-actions">
-        <Button variant="secondary" size="sm" onclick={toggleAll} testid={TID.approvals.selectAll}>{allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}</Button>
-        <Button variant="primary" size="sm" icon={CheckIcon} disabled={!selected.size || busy} onclick={() => approve([...selected])} testid={TID.approvals.bulkApprove}>Valider la sélection{selected.size ? ` (${formatInt(selected.size)})` : ''}</Button>
-        <Button variant="secondary" size="sm" icon={XIcon} disabled={!selected.size || busy} onclick={() => askReject([...selected])} testid={TID.approvals.bulkReject}>Refuser la sélection</Button>
-      </div>
-    {/if}
-  </div>
+  <PageHead title="Comptes à valider" count={loaded ? rows.length : null}>
+    Vérifiez la note de présentation avant de valider. <Kbd keys="j" /> <Kbd keys="k" /> pour naviguer, <Kbd keys="a" /> valide, <Kbd keys="r" /> refuse, <Kbd keys="x" /> sélectionne.
+    {#snippet actions()}
+      {#if rows.length}
+        <Button onclick={toggleAll} testid={TID.approvals.selectAll}>{allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}</Button>
+        <Button icon={XIcon} disabled={!selected.size || busy} onclick={() => askReject([...selected])} testid={TID.approvals.bulkReject}>Refuser la sélection</Button>
+        <Button variant="primary" icon={CheckIcon} disabled={!selected.size || busy} onclick={() => approve([...selected])} testid={TID.approvals.bulkApprove}>Valider la sélection{selected.size ? ` (${formatInt(selected.size)})` : ''}</Button>
+      {/if}
+    {/snippet}
+  </PageHead>
 
   {#if query.error && !loaded}
     <ErrorState message={adminMessage(query.error)} onretry={() => query.refresh()} />
@@ -251,10 +249,6 @@
 </Confirm>
 
 <style>
-  h1 .count {
-    font-weight: 400;
-    color: var(--text-muted);
-  }
   .name {
     color: var(--text);
     font-weight: 600;

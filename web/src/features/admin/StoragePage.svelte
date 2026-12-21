@@ -9,9 +9,10 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { formatBytes } from '../../lib/ui/format';
   import { adminMessage, getStorage, type AdminStorage } from './api';
-  import { col, createGrid, gridHeight } from './grid.svelte';
+  import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
   import StackedBar from './StackedBar.svelte';
   import { TID } from './testids';
+  import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
 
   let extra = $state<AdminStorage['users']>([]);
@@ -60,12 +61,7 @@
 </script>
 
 <section class="adm-page" data-testid={TID.storage.screen}>
-  <header class="adm-head">
-    <div>
-      <h1 tabindex="-1">Stockage</h1>
-      <p class="sub">Médias et base de données</p>
-    </div>
-  </header>
+  <PageHead title="Stockage" lead="Médias et base de données" />
 
   {#if first.error}
     <ErrorState title="Stockage indisponible" message={adminMessage(first.error)} onretry={() => first.refresh()} />

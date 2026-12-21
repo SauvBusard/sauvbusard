@@ -15,8 +15,9 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import { ROLE_LABEL, STATUS_LABEL, adminMessage, bulkUsers, getSummary, getUsers, type AdminUser, type DeadKind } from './api';
   import Confirm from './Confirm.svelte';
-  import { aliasChecks, col, createGrid, gridHeight } from './grid.svelte';
+  import { aliasChecks, col, createGrid, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
+  import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
 
   const EXPLAIN: Record<DeadKind, string> = {
@@ -132,16 +133,13 @@
 </script>
 
 <section class="adm-page" data-testid={TID.dead.screen}>
-  <div class="adm-head">
-    <div>
-      <h1>Comptes inactifs</h1>
-      <p class="sub">{EXPLAIN[kind]}</p>
-    </div>
-    <div class="adm-actions">
-      <Button size="sm" onclick={toggleAll} disabled={!rows.length} testid={TID.dead.selectAll}>{allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}</Button>
-      <Button size="sm" variant="danger" disabled={!count} onclick={ask} testid={TID.dead.bulkDelete}>Effacer{count ? ` (${formatInt(count)})` : ''}</Button>
-    </div>
-  </div>
+  <PageHead title="Comptes inactifs">
+    {EXPLAIN[kind]}
+    {#snippet actions()}
+      <Button onclick={toggleAll} disabled={!rows.length} testid={TID.dead.selectAll}>{allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}</Button>
+      <Button variant="danger" disabled={!count} onclick={ask} testid={TID.dead.bulkDelete}>Effacer{count ? ` (${formatInt(count)})` : ''}</Button>
+    {/snippet}
+  </PageHead>
 
   <Tabs {tabs} bind:value={tab} label="Type de compte inactif" testid="admin.dead.filter" />
 

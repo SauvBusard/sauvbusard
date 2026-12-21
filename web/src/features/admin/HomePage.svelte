@@ -11,6 +11,7 @@
   import { adminMessage, EVENT_LABEL, getEvents, getHealth, getStorage, getSummary, TARGET_LABEL } from './api';
   import StackedBar from './StackedBar.svelte';
   import { TID } from './testids';
+  import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
 
   const summary = useQuery(() => 'admin/summary', (s) => getSummary(s));
@@ -40,12 +41,7 @@
 <svelte:window {onkeydown} />
 
 <section class="adm-page" data-testid={TID.summary.screen}>
-  <header class="adm-head">
-    <div>
-      <h1 tabindex="-1">Administration</h1>
-      <p class="sub">Session avec double authentification active</p>
-    </div>
-  </header>
+  <PageHead title="Administration" lead="Session avec double authentification active" />
 
   {#if summary.error}
     <ErrorState title="Compteurs indisponibles" message={adminMessage(summary.error)} onretry={() => summary.refresh()} />

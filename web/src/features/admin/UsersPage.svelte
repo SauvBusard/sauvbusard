@@ -15,9 +15,10 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { ROLE_LABEL, STATUS_LABEL, STATUS_TONE, adminMessage, getUsers, type AdminUser, type UserSort } from './api';
-  import { col, createGrid, gridHeight } from './grid.svelte';
+  import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import UserFiche from './UserFiche.svelte';
+  import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
 
   let { params }: { params: { id?: string } } = $props();
@@ -134,12 +135,7 @@
 
 <div class={['layout', { inline: inline && selectedId, narrow: selectedId }]}>
   <section class="adm-page" data-testid={TID.users.screen}>
-    <div class="adm-head">
-      <div>
-        <h1>Utilisateurs</h1>
-        <p class="sub">Comptes, rôles et volumes. Ouvrez une fiche pour agir sur un compte.</p>
-      </div>
-    </div>
+    <PageHead title="Utilisateurs" lead="Comptes, rôles et volumes. Ouvrez une fiche pour agir sur un compte." />
 
     <div class="adm-toolbar">
       <div class="grow">

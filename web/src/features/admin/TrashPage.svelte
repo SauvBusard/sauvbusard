@@ -3,6 +3,7 @@
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import { href } from '../../app/router.svelte';
   import { invalidate, mutate, type BatchOperation } from '../../lib/data';
+  import Badge from '../../lib/ui/Badge.svelte';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import DataTable from '../../lib/table/DataTable.svelte';
@@ -17,9 +18,11 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import { adminMessage, getTrash, getUsers, TYPE_LABEL, type TrashItem, type TrashType } from './api';
   import Confirm from './Confirm.svelte';
+  import { daysLeft, daysLeftLabel, urgency } from '../trash/trash';
   import TrashThumb from './TrashThumb.svelte';
-  import { aliasChecks, col, createGrid, gridHeight, stopActivation } from './grid.svelte';
+  import { aliasChecks, col, createGrid, gridHeight, stopActivation } from '../account/kit/grid.svelte';
   import { TID } from './testids';
+  import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
 
   const key = (t: { type: string; id: string }) => `${t.type}:${t.id}`;
@@ -74,10 +77,6 @@
     void load(true);
   });
 
-  function days(item: TrashItem): number {
-    return Math.max(0, Math.ceil((new Date(item.purge_at).getTime() - Date.now()) / 86_400_000));
-  }
-
   function select(next: string[]) {
     selected = Object.fromEntries(next.map((k) => [k, true]));
   }
@@ -88,7 +87,7 @@
     col('label', 'Libellé', 280, (i) => i.label),
     col('author', 'Auteur', 160, (i) => i.author_pseudonym ?? 'Compte supprimé', { rich: true }),
     col('deleted', 'Supprimé le', 110, (i) => i.deleted_at, { text: (i) => formatDate(i.deleted_at) }),
-    col('purge', 'Purge dans', 110, (i) => i.purge_at, { text: (i) => `${days(i) <= 7 ? '⚠ ' : ''}${formatInt(days(i))} j` }),
+    col('purge', 'Purge dans', 110, (i) => i.purge_at, { rich: true, text: (i) => daysLeftLabel(daysLeft(i.purge_at)) }),
     col('bytes', 'Taille', 90, (i) => i.bytes ?? null, { align: 'end', text: (i) => (i.bytes ? formatBytes(i.bytes) : '—') }),
     col('actions', 'Actions', 84, () => null, { rich: true, text: () => '', exportable: false }),
   ];
@@ -135,20 +134,16 @@
 </script>
 
 <section class="adm-page" data-testid={TID.trash.screen}>
-  <header class="adm-head">
-    <div>
-      <h1>Corbeille de tous les utilisateurs</h1>
-      <p class="sub">Les éléments sont supprimés définitivement 90 jours après leur mise en corbeille.</p>
-    </div>
-    <div class="adm-actions">
+  <PageHead title="Corbeille de tous les utilisateurs" lead="Les éléments sont supprimés définitivement 90 jours après leur mise en corbeille.">
+    {#snippet actions()}
       <Button variant="secondary" icon={ArchiveRestoreIcon} disabled={chosen.length === 0 || busy} loading={busy} onclick={() => run('restore', chosen)} testid={TID.trash.bulkRestore}>
         Restaurer{chosen.length ? ` (${formatInt(chosen.length)})` : ''}
       </Button>
       <Button variant="danger" icon={Trash2Icon} disabled={chosen.length === 0 || busy} onclick={() => askPurge(chosen)} testid={TID.trash.bulkPurge}>
         Supprimer définitivement{chosen.length ? ` (${formatInt(chosen.length)})` : ''}
       </Button>
-    </div>
-  </header>
+    {/snippet}
+  </PageHead>
 
   <div class="adm-toolbar">
     <div class="sel"><Select label="Type" bind:value={type} options={typeOptions} testid={TID.trash.filterType} /></div>
@@ -193,6 +188,8 @@
         {#snippet cell(item, c)}
           {#if c.key === 'thumb'}
             <TrashThumb url={item.url_thumb} type={item.type} />
+          {:else if c.key === 'purge'}
+            <Badge tone={urgency(daysLeft(item.purge_at))}>{daysLeftLabel(daysLeft(item.purge_at))}</Badge>
           {:else if c.key === 'author'}
             {#if item.author_id}<a href={href(`/admin/utilisateurs/${item.author_id}`)}>{item.author_pseudonym ?? 'Compte supprimé'}</a>{:else}<span class="muted">Compte supprimé</span>{/if}
           {:else}

@@ -18,8 +18,9 @@
   import { formatDate, formatDateTime } from '../../lib/ui/format';
   import { adminMessage, ENTITY_LABEL, EVENT_SHORT, getAudit, getEvents, getSectors, getUsers, TARGET_LABEL, type AdminEvent, type AuditEntry } from './api';
   import { auditDetail, detailSummary } from './auditDetail';
-  import { col, createGrid, gridHeight } from './grid.svelte';
+  import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
+  import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
 
   let tab = $state('events');
@@ -129,15 +130,11 @@
 </script>
 
 <section class="adm-page" data-testid={TID.audit.screen}>
-  <header class="adm-head">
-    <div>
-      <h1 tabindex="-1">Journal</h1>
-      <p class="sub">Actions d’administration (conservées 1 an) et accès aux positions exactes.</p>
-    </div>
-    <div class="adm-actions">
+  <PageHead title="Journal" lead="Actions d’administration (conservées 1 an) et accès aux positions exactes.">
+    {#snippet actions()}
       <Button icon={DownloadIcon} disabled={!rows.length} onclick={exportCsv} testid={TID.audit.exportCsv}>Exporter CSV</Button>
-    </div>
-  </header>
+    {/snippet}
+  </PageHead>
 
   <Tabs
     label="Journaux"

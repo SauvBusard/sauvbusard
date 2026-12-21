@@ -25,6 +25,7 @@
   import { GeoJsonError, MAX_NAME, nameFor, parseGeoJson, type Candidate, type ParsedGeoJson } from './geojson';
   import SectorMap from './SectorMap.svelte';
   import { TID } from './testids';
+  import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
 
   const sectors = useQuery(
@@ -238,15 +239,12 @@
 </script>
 
 <section class="adm-page" data-testid={TID.sectors.screen}>
-  <header class="adm-head">
-    <div>
-      <h1>Secteurs</h1>
-      <p class="sub">{sectors.data ? `${formatInt(features.length)} secteur${features.length > 1 ? "s" : ""} · ` : ""}import GeoJSON seulement</p>
-    </div>
-    <div class="adm-actions">
+  <PageHead title="Secteurs">
+    {sectors.data ? `${formatInt(features.length)} secteur${features.length > 1 ? 's' : ''} · ` : ''}Les secteurs se créent par import GeoJSON.
+    {#snippet actions()}
       <Button variant="primary" icon={UploadIcon} onclick={() => (importOpen = true)} testid={TID.sectors.import}>Importer un GeoJSON</Button>
-    </div>
-  </header>
+    {/snippet}
+  </PageHead>
 
   {#if sectors.error}
     <ErrorState title="Secteurs indisponibles" message={adminMessage(sectors.error)} onretry={() => sectors.refresh()} />

@@ -6,7 +6,8 @@
   import { manager, problemMessage } from '../../lib/session/index.svelte';
   import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import Checkbox from '../../lib/ui/Checkbox.svelte';
+  import DataTable from '../../lib/table/DataTable.svelte';
+  import type { ColumnDef } from '../../lib/table/types';
   import ConfirmDialog from '../../lib/ui/ConfirmDialog.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorState from '../../lib/ui/ErrorState.svelte';
@@ -15,6 +16,8 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import { createPaged } from '../account/paged.svelte';
+  import { col, createGrid, gridHeight, stopActivation } from '../account/kit/grid.svelte';
+  import PageHead from '../account/kit/PageHead.svelte';
   import { TID } from './testids';
   import TypeIcon from './TypeIcon.svelte';
   import { daysLeft, daysLeftLabel, itemKey, restoreErrorMessage, restoreOrder, TYPE_LABELS, urgency, type TrashItem, type TrashType } from './trash';
@@ -36,15 +39,20 @@
   const chosen = $derived(items.filter((i) => selected.has(itemKey(i))));
   const allChecked = $derived(items.length > 0 && chosen.length === items.length);
 
-  function toggle(item: TrashItem, on: boolean) {
-    const next = new Set(selected);
-    if (on) next.add(itemKey(item));
-    else next.delete(itemKey(item));
-    selected = next;
-  }
+  const idOf = (key: string) => key.slice(key.indexOf(':') + 1);
 
-  function toggleAll(on: boolean) {
-    selected = on ? new Set(items.map(itemKey)) : new Set();
+  const columns: ColumnDef<TrashItem>[] = [
+    col('label', 'Libellé', 340, (i) => i.label, { rich: true }),
+    col('type', 'Type', 130, (i) => TYPE_LABELS[i.type]),
+    col('deleted', 'Supprimé le', 120, (i) => i.deleted_at, { text: (i) => formatDate(i.deleted_at) }),
+    col('left', 'Purge dans', 150, (i) => i.purge_at, { rich: true, text: (i) => daysLeftLabel(daysLeft(i.purge_at, now)) }),
+    col('bytes', 'Taille', 90, (i) => i.bytes ?? null, { align: 'end', text: (i) => (i.bytes ? formatBytes(i.bytes) : '—') }),
+    col('actions', 'Actions', 84, () => null, { rich: true, text: () => '', exportable: false }),
+  ];
+  const grid = createGrid(() => columns);
+
+  function select(next: string[]) {
+    selected = new Set(next);
   }
 
   async function refreshAll() {
@@ -124,13 +132,13 @@
 </script>
 
 <section class="trash" data-testid={TID.screen}>
-  <header>
-    <div>
-      <h1 tabindex="-1">Ma corbeille</h1>
-      <p class="lead">Ce que vous avez supprimé reste restaurable 90 jours, puis il est effacé définitivement avec ses fichiers.</p>
-    </div>
-    <Button variant="danger" icon={Trash2Icon} disabled={items.length === 0 || working} onclick={() => { confirming = 'empty'; confirmOpen = true; }} testid={TID.empty}>Vider la corbeille</Button>
-  </header>
+  <PageHead title="Ma corbeille" lead="Ce que vous avez supprimé reste restaurable 90 jours, puis il est effacé définitivement avec ses fichiers.">
+    {#snippet actions()}
+      <Button icon={RotateCcwIcon} disabled={chosen.length === 0 || working} onclick={() => restore(chosen)} testid={TID.restoreSelected}>Restaurer{chosen.length ? ` (${formatInt(chosen.length)})` : ''}</Button>
+      <Button variant="danger" icon={Trash2Icon} disabled={chosen.length === 0 || working} onclick={() => askPurge(chosen)} testid={TID.purgeSelected}>Supprimer définitivement{chosen.length ? ` (${formatInt(chosen.length)})` : ''}</Button>
+      <Button variant="danger" disabled={items.length === 0 || working} onclick={() => { confirming = 'empty'; confirmOpen = true; }} testid={TID.empty}>Vider la corbeille</Button>
+    {/snippet}
+  </PageHead>
 
   {#if s.error && !s.loaded}
     <ErrorState message="Votre corbeille n’a pas pu être chargée." onretry={() => trash.reload()} />
@@ -139,51 +147,41 @@
   {:else if items.length === 0}
     <EmptyState title="La corbeille est vide" text="Les éléments que vous supprimez apparaissent ici pendant 90 jours." icon={Trash2Icon} testid={TID.emptyState} />
   {:else}
-    <div class={['bar', { active: chosen.length > 0 }]} aria-live="polite">
-      {#if chosen.length > 0}
-        <strong class="tnum">{formatInt(chosen.length)} sélectionné{chosen.length > 1 ? 's' : ''}</strong>
-        <Button size="sm" icon={RotateCcwIcon} disabled={working} onclick={() => restore(chosen)} testid={TID.restoreSelected}>Restaurer</Button>
-        <Button size="sm" variant="danger" icon={Trash2Icon} disabled={working} onclick={() => askPurge(chosen)} testid={TID.purgeSelected}>Supprimer définitivement</Button>
-        <Button size="sm" variant="quiet" onclick={() => toggleAll(false)}>Tout désélectionner</Button>
-      {:else}
-        <span class="muted tnum">{formatInt(items.length)} élément{items.length > 1 ? 's' : ''}</span>
-      {/if}
-    </div>
-    <div class="table">
-      <table>
-        <thead>
-          <tr>
-            <th class="check"><Checkbox checked={allChecked} indeterminate={chosen.length > 0 && !allChecked} onchange={(e) => toggleAll(e.currentTarget.checked)} aria-label="Tout sélectionner" /></th>
-            <th>Élément</th>
-            <th class="type">Type</th>
-            <th class="date">Supprimé le</th>
-            <th class="left">Jours restants</th>
-            <th class="actions"><span class="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each items as item (itemKey(item))}
-            <tr class={{ selected: selected.has(itemKey(item)) }} data-testid={TID.row(item.id)}>
-              <td class="check"><Checkbox checked={selected.has(itemKey(item))} onchange={(e) => toggle(item, e.currentTarget.checked)} aria-label="Sélectionner {item.label}" /></td>
-              <td class="label" title={item.label}>
-                <TypeIcon type={item.type} />
-                <span>{item.label}</span>
-                {#if item.bytes}<span class="muted size tnum">{formatBytes(item.bytes)}</span>{/if}
-              </td>
-              <td class="type muted">{TYPE_LABELS[item.type]}</td>
-              <td class="date tnum">{formatDate(item.deleted_at)}</td>
-              <td class="left"><Badge tone={urgency(daysLeft(item.purge_at, now))} testid={TID.daysLeft(item.id)}>{daysLeftLabel(daysLeft(item.purge_at, now))}</Badge></td>
-              <td class="actions">
-                <IconButton icon={RotateCcwIcon} label="Restaurer" size="sm" disabled={working} onclick={() => restore([item])} testid={TID.restore(item.id)} />
-                <IconButton icon={Trash2Icon} label="Supprimer définitivement" size="sm" disabled={working} onclick={() => askPurge([item])} testid={TID.purge(item.id)} />
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      rows={grid.sorted(items)}
+      {columns}
+      visible={grid.visible}
+      rowId={itemKey}
+      selectable
+      selected={[...selected]}
+      onselect={select}
+      density={grid.density}
+      sort={grid.sort}
+      onsort={grid.setSort}
+      ondensity={grid.setDensity}
+      onvisible={grid.setVisible}
+      defaultVisible={grid.defaults}
+      label="Ma corbeille"
+      noun={['élément', 'éléments']}
+      height={gridHeight(items.length, grid.density, 12)}
+      rowLabel={(i) => i.label}
+      testids={{ row: (key) => TID.row(idOf(key)) }}
+    >
+      {#snippet cell(item, c)}
+        {#if c.key === 'label'}
+          <span class="label" title={item.label}><TypeIcon type={item.type} /><span class="text">{item.label}</span></span>
+        {:else if c.key === 'left'}
+          <Badge tone={urgency(daysLeft(item.purge_at, now))} testid={TID.daysLeft(item.id)}>{daysLeftLabel(daysLeft(item.purge_at, now))}</Badge>
+        {:else}
+          <span class="row-actions" role="presentation" onkeydown={stopActivation}>
+            <IconButton icon={RotateCcwIcon} label="Restaurer {item.label}" size="sm" disabled={working} onclick={() => restore([item])} testid={TID.restore(item.id)} />
+            <IconButton icon={Trash2Icon} label="Supprimer définitivement {item.label}" size="sm" disabled={working} onclick={() => askPurge([item])} testid={TID.purge(item.id)} />
+          </span>
+        {/if}
+      {/snippet}
+    </DataTable>
     {#if s.cursor}
-      <div class="more"><Button variant="secondary" loading={s.loading} onclick={() => trash.more()}>Afficher plus</Button></div>
+      <div class="more"><Button size="sm" loading={s.loading} onclick={() => trash.more()}>Afficher plus</Button></div>
     {/if}
   {/if}
 </section>
@@ -202,93 +200,25 @@
   .trash {
     display: grid;
     gap: var(--space-4);
-    max-width: 1040px;
+    max-width: 1280px;
   }
-  header {
-    display: flex;
-    align-items: start;
-    justify-content: space-between;
-    gap: var(--space-6);
-  }
-  .lead {
-    margin-top: var(--space-1);
-    color: var(--text-muted);
-    max-width: 64ch;
-  }
-  .bar {
+  .label {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: var(--control-h);
+    min-width: 0;
   }
-  .bar.active strong {
-    margin-right: var(--space-2);
-  }
-  .table {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-    background: var(--surface);
-    overflow: hidden;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  th {
-    height: var(--head-h);
-    padding: 0 var(--row-pad);
-    border-bottom: 1px solid var(--border);
-    background: var(--surface-muted);
+  .label > :global(svg) {
+    flex: none;
     color: var(--text-muted);
-    font: var(--text-xs);
-    letter-spacing: 0.04em;
-    text-align: left;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
-  td {
-    height: var(--row-h);
-    padding: 0 var(--row-pad);
-    border-bottom: 1px solid var(--border);
-    font-size: var(--row-font);
-    white-space: nowrap;
-  }
-  tbody tr:last-child td {
-    border-bottom: 0;
-  }
-  tbody tr:hover {
-    background: var(--hover);
-  }
-  tbody tr.selected {
-    background: var(--surface-selected);
-  }
-  .check {
-    width: 1%;
-    padding-right: 0;
-  }
-  .label {
-    max-width: 0;
-    width: 100%;
+  .text {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .label > :global(svg) {
-    display: inline-block;
-    margin-right: var(--space-2);
-    vertical-align: -3px;
-    color: var(--text-muted);
-  }
-  .size {
-    margin-left: var(--space-2);
-  }
-  .type,
-  .date,
-  .left,
-  .actions {
-    width: 1%;
-  }
-  .actions {
-    text-align: right;
+  .row-actions {
+    display: inline-flex;
+    gap: var(--space-1);
   }
   .more {
     display: flex;
