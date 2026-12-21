@@ -17,7 +17,7 @@ scenario=""
 allow_missing=()
 
 usage() {
-  echo "usage: qa/run.sh [--only app|web] [--scenario <regex>] [--allow-missing-tests]"
+  echo "usage: qa/run.sh [--only app|web|web-mock] [--scenario <regex>] [--allow-missing-tests]"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -31,7 +31,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$only" in
-  ""|app|web) ;;
+  ""|app|web|web-mock) ;;
   *) usage >&2; exit 2 ;;
 esac
 
@@ -106,6 +106,7 @@ server_env() {
   export PHOTO_DIR="$dir/photos"
   export SNAPSHOT_DIR="$dir/snapshot"
   export SNAPSHOT_SALT="qa-only-fake-salt"
+  export ACCOUNT_SECRETS_KEY="cWEtb25seS1mYWtlLWFjY291bnQta2V5LTAxMjM0NTY="
   export ACCESS_TOKEN_TTL_S=5
   export PRIVACY_CONTACT_EMAIL=privacy@example.test
   export CORS_ORIGINS="http://127.0.0.1:$WEB_PORT"
@@ -174,6 +175,8 @@ merge_playwright_json() {
 
 playwright_run() {
   local project="$1" tag="$2" status=0
+  local out="${project%-*}"
+  mkdir -p "$run_dir/$out"
   local grep_args=()
   [[ -n "$scenario" ]] && grep_args=(--grep "$scenario")
   local spec name part
@@ -181,14 +184,14 @@ playwright_run() {
     grep -qE "$tag" "$spec" || continue
     if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$spec"; then continue; fi
     name="$(basename "$spec" .spec.ts)"
-    part="$run_dir/$project/part-$name.json"
+    part="$run_dir/$out/part-$project-$name.json"
     QA_RUN_DIR="$run_dir" \
       QA_PW_JSON="$part" \
       QA_API_URL="$API_URL" \
       QA_SEED_DIR="$QA/seed" \
       QA_WEB_URL="http://127.0.0.1:$WEB_PORT" \
       pnpm -C "$QA" exec playwright test "$spec" --project="$project" --pass-with-no-tests "${grep_args[@]}" || status=$?
-    merge_playwright_json "$part" "$run_dir/$project/playwright.json"
+    merge_playwright_json "$part" "$run_dir/$out/playwright.json"
   done
   return "$status"
 }
@@ -214,6 +217,18 @@ target_app() {
   return "$status"
 }
 
+build_web() {
+  local snapshot="$1" api_url="$2"
+  pnpm -C "$ROOT/web" install --frozen-lockfile
+  VITE_QA=true VITE_API_URL="$api_url" VITE_SNAPSHOT_URL="$snapshot" pnpm -C "$ROOT/web" build
+  rm -rf "$tmp/web-dist"
+  cp -r "$ROOT/web/dist" "$tmp/web-dist"
+}
+
+chrome_available() {
+  [[ -x /opt/google/chrome/chrome ]] || command -v google-chrome >/dev/null 2>&1
+}
+
 target_web() {
   fresh_server web
   if [[ -n "${QA_SNAPSHOT_DIR:-}" ]]; then
@@ -224,31 +239,44 @@ target_web() {
       "$server_bin" snapshot --out "$tmp/snapshot"
     ) >>"$run_dir/server.log" 2>&1
   fi
-  pnpm -C "$ROOT/web" install --frozen-lockfile
-  VITE_SNAPSHOT_URL=/snapshot pnpm -C "$ROOT/web" build
-  rm -rf "$tmp/web-dist"
-  cp -r "$ROOT/web/dist" "$tmp/web-dist"
+  build_web /snapshot "$API_URL/api/v1"
   cp -r "$tmp/snapshot" "$tmp/web-dist/snapshot"
   serve_static "$tmp/web-dist" "$WEB_PORT"
-  playwright_run web '@web([^-]|$)'
+  local status=0
+  playwright_run web '@web([^-]|$)' || status=$?
+  playwright_run web-mock '@web-mock' || status=$?
+  if chrome_available; then
+    playwright_run web-chrome '@web-chrome' || status=$?
+  else
+    echo "Google Chrome absent : projet web-chrome ignoré (P41 étapes 6 à 8)" >&2
+  fi
+  return "$status"
+}
+
+target_web_mock() {
+  build_web ./sample-snapshot/ /api/v1
+  serve_static "$tmp/web-dist" "$WEB_PORT"
+  playwright_run web-mock '@web-mock'
 }
 
 ran=()
 for target in "${targets[@]}"; do
-  mkdir -p "$run_dir/$target"
+  report_target="${target%-mock}"
+  mkdir -p "$run_dir/$report_target"
   echo "== $target =="
   code=0
   case "$target" in
     app) target_app || code=$? ;;
     web) target_web || code=$? ;;
+    web-mock) target_web_mock || code=$? ;;
   esac
   stop_server
-  if [[ -n "$scenario" && ! -f "$run_dir/$target/steps.jsonl" && "$code" -eq 0 ]]; then
+  if [[ -n "$scenario" && ! -f "$run_dir/$report_target/steps.jsonl" && "$code" -eq 0 ]]; then
     echo "no step matched in $target for scenario $scenario"
     continue
   fi
-  echo "$code" >"$run_dir/$target/exit_code"
-  ran+=("$target")
+  echo "$code" >"$run_dir/$report_target/exit_code"
+  ran+=("$report_target")
 done
 
 if [[ ${#ran[@]} -eq 0 ]]; then
