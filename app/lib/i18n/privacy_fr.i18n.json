@@ -7,7 +7,7 @@
   "sections": [
     {
       "title": "Pourquoi ces données",
-      "body": "SauvBusard sert à recenser et protéger les busards : observations, fiches de nids, photos. Votre compte (email, pseudonyme) permet d'attribuer vos saisies et de coordonner les bénévoles."
+      "body": "SauvBusard sert à recenser et protéger les busards : observations, fiches de nids, photos. Votre compte (un pseudonyme, sans adresse e-mail) permet d'attribuer vos saisies et de coordonner les bénévoles."
     },
     {
       "title": "Ce qui est visible des autres",
@@ -15,7 +15,7 @@
     },
     {
       "title": "Données ouvertes",
-      "body": "Un jeu de données pseudonymisé et flouté, sans email ni pseudonyme, est publié sous licence ODbL pour permettre des analyses publiques."
+      "body": "Un jeu de données pseudonymisé et flouté, sans pseudonyme, est publié sous licence ODbL pour permettre des analyses publiques."
     },
     {
       "title": "Photos",

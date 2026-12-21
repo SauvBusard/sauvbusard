@@ -2,7 +2,7 @@
   "tagline": "Suivi et protection des busards",
   "login": {
     "title": "Connexion",
-    "email": "Pseudonyme",
+    "pseudonym": "Pseudonyme",
     "password": "Mot de passe",
     "submit": "Se connecter",
     "forgot": "Mot de passe oublié ?",
