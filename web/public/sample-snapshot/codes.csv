@@ -1,0 +1,94 @@
+list,code,label_fr
+species,pygargus,Busard cendré
+species,cyaneus,Busard Saint-Martin
+species,aeruginosus,Busard des roseaux
+species,macrourus,Busard pâle
+species,maillardi,Busard de Maillard
+species,unknown,Busard indéterminé
+sex,male,Mâle
+sex,female,Femelle
+sex,pair,Couple
+sex,immature,Immature
+sex,female_type,Type femelle
+sex,unknown,Inconnu
+breeding_index,1,"Observation en période de reproduction, milieu favorable"
+breeding_index,2,Comportement territorial (parade)
+breeding_index,3,Cris d'alarme ou comportement agité
+breeding_index,4,"Transport de matériel, construction de nid"
+breeding_index,5,Passage de proie
+breeding_index,6,Adulte gagnant un nid
+breeding_index,7,Nid avec oeuf(s)
+breeding_index,8,Nid avec poussin(s)
+breeding_index,9,Juvénile volant (nid non visité)
+tag_status,no,Non marqué
+tag_status,unread,Marque non lue
+tag_status,read,Marque lue
+tag_status,undefined,Non défini
+nest_status,suspected,Nid supposé
+nest_status,located,Nid localisé
+nest_status,marked,Nid jalonné
+nest_status,protected,Nid protégé
+nest_status,fledged,Jeunes à l'envol
+nest_status,fledged_cleared,"Jeunes à l'envol, enclos retiré"
+nest_status,failed_protected,"Échec, nid protégé"
+nest_status,failed,Nid en échec
+sheet_type,NID,Nid
+sheet_type,CPL,Couple
+nest_type,birth,Naissance
+nest_type,host,Accueil
+nest_type,care_center,CDS
+nest_type,hack,Taquet
+nest_type,release_site,Site de lâcher
+habitat,AVO,Avoine
+habitat,BAB,Bande-abri
+habitat,BLE,Blé (non barbu)
+habitat,BLB,Blé barbu
+habitat,CIV,CIVE
+habitat,COL,Colza
+habitat,CF,Coupe forestière
+habitat,DAC,Dactyle
+habitat,FET,Fétuque
+habitat,FRI,Friche
+habitat,PRA,Graminées diverses (prairie)
+habitat,JAC,Jachère
+habitat,LAH,Lande humide
+habitat,LAS,Lande sèche
+habitat,LUZ,Luzerne
+habitat,MAR,Marais
+habitat,ORP,Orge de printemps
+habitat,ORH,Orge d'hiver
+habitat,PIN,Pinède d'âge indéterminé
+habitat,POI,Pois
+habitat,RAY,Ray-grass
+habitat,FEU,Régénération de feuillus
+habitat,RON,"Roncier, soude, clématite"
+habitat,ROS,Roselière
+habitat,AUT,Autre
+protection_method,NON,Pas d'intervention
+protection_method,CGT,Cage-traîneau
+protection_method,CAG,Cage sans fond / carré grillagé
+protection_method,SA,Système anti-verse
+protection_method,DEG,Déplacement + grillage
+protection_method,DEP,Déplacement
+protection_method,JAL,Jalons
+protection_method,BOT,Bottes de paille
+protection_method,CEL,Clôture électrique
+protection_method,INJ,Injection dans un autre nid
+protection_method,NTM,Nid trouvé à la moisson
+protection_method,CDS,Centre de soins
+protection_method,CANM,Carré non moissonné
+protection_method,AUT,Autre
+adult_identity,ringed,Bagué
+adult_identity,not_ringed,Non bagué
+adult_identity,tagged_read,Marque lue
+adult_identity,tagged_unread,Marque non lue
+adult_identity,not_tagged,Non marqué
+adult_identity,unknown,Inconnu
+chick_sex,?,Indéterminé
+chick_sex,female,Femelle
+chick_sex,female_probable,Femelle probable
+chick_sex,male,Mâle
+chick_sex,male_probable,Mâle probable
+farmer_agreement,yes,Oui
+farmer_agreement,no,Non
+farmer_agreement,pending,En attente

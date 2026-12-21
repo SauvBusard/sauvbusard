@@ -66,11 +66,10 @@ jobs:
         working-directory: web
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
-          VITE_API_URL: ${{ inputs.api_url }}
           VITE_SNAPSHOT_URL: ${{ inputs.snapshot_url }}
         run: |
           pnpm install --frozen-lockfile
-          pnpm build --base "$BASE_PATH/"
+          VITE_BASE="$BASE_PATH/" pnpm build
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:

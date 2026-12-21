@@ -1,0 +1,79 @@
+{
+  "generated_at": "2026-12-01T03:00:00Z",
+  "schema_version": 1,
+  "licence": "ODbL-1.0",
+  "attribution": "Contributeurs SauvBusard",
+  "blur_grid_m": 5000,
+  "files": [
+    {
+      "name": "observations.csv",
+      "media_type": "text/csv",
+      "rows": 88,
+      "bytes": 13631,
+      "sha256": "2753f7f1e43ed3c8b0e8bf16bfca99caf3c5df91651179b30d985a906caf70b3"
+    },
+    {
+      "name": "nests.csv",
+      "media_type": "text/csv",
+      "rows": 15,
+      "bytes": 5022,
+      "sha256": "09626918cff570e88632ee006ffc8248df6eebc6be36ee86656b2ddb9f6d6129"
+    },
+    {
+      "name": "nest_visits.csv",
+      "media_type": "text/csv",
+      "rows": 31,
+      "bytes": 2808,
+      "sha256": "f4f7bf216a0ba364a52e9e89a6f24b9daeb224c9ebd6870225a09e778328626a"
+    },
+    {
+      "name": "chicks.csv",
+      "media_type": "text/csv",
+      "rows": 29,
+      "bytes": 3713,
+      "sha256": "d07954fa0ebda75ae2d950cfc218304121b1c91056861a28293de0e984381531"
+    },
+    {
+      "name": "departements.csv",
+      "media_type": "text/csv",
+      "rows": 6,
+      "bytes": 208,
+      "sha256": "f00fcf9648af8a1ebc603074613a1438461840c4a7630fe3ac256deb86e22300"
+    },
+    {
+      "name": "species.csv",
+      "media_type": "text/csv",
+      "rows": 6,
+      "bytes": 384,
+      "sha256": "ab551defbacb22ebad1a57a9a4c47fa96c826ca1e14329e8e0022d3c4416d56e"
+    },
+    {
+      "name": "codes.csv",
+      "media_type": "text/csv",
+      "rows": 93,
+      "bytes": 3073,
+      "sha256": "3ef1b387d39decf29b650f57e17e15ebc47341c75898e3319e03919843fe8394"
+    },
+    {
+      "name": "observations.geojson",
+      "media_type": "application/geo+json",
+      "rows": 88,
+      "bytes": 47276,
+      "sha256": "b0168010c3b6359b29a506047be8be3f36947797a67c5a2322a417c599be761b"
+    },
+    {
+      "name": "sectors.geojson",
+      "media_type": "application/geo+json",
+      "rows": 6,
+      "bytes": 1480,
+      "sha256": "8a18d7868d87f0cec7c441893d78ff66cb3ce624112c594cbb096803f6a07d7b"
+    },
+    {
+      "name": "departements.geojson",
+      "media_type": "application/geo+json",
+      "rows": 6,
+      "bytes": 1589,
+      "sha256": "408aaa1c2780c4c937803d9a4e596a7d6859059208fad9853229415b59f61a54"
+    }
+  ]
+}
