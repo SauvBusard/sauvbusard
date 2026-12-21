@@ -229,6 +229,7 @@ class SbSegmented<T> extends StatelessWidget {
     this.perRow,
     this.groupLabel,
     this.qaKey,
+    this.optionQaKey,
   });
 
   final List<SbChoice<T>> choices;
@@ -237,6 +238,7 @@ class SbSegmented<T> extends StatelessWidget {
   final int? perRow;
   final String? groupLabel;
   final String? qaKey;
+  final String Function(SbChoice<T> choice)? optionQaKey;
 
   @override
   Widget build(BuildContext context) {
@@ -342,7 +344,12 @@ class SbSegmented<T> extends StatelessWidget {
         ),
       ),
     );
-    return sbQa(qaKey == null ? null : '$qaKey.option.${choice.code ?? choice.value}', segment);
+    return sbQa(
+      optionQaKey != null
+          ? optionQaKey!(choice)
+          : (qaKey == null ? null : '$qaKey.option.${choice.code ?? choice.value}'),
+      segment,
+    );
   }
 }
 

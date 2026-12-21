@@ -4,6 +4,7 @@ import '../auth/token_manager.dart';
 
 const _retriedKey = 'busard_retried';
 const _anonymousKey = 'busard_anonymous';
+const _credentialCodes = {'invalid_credentials', 'mfa_invalid', 'mfa_locked'};
 
 class AuthInterceptor extends Interceptor {
   AuthInterceptor({required this.tokens, required this.dio});
@@ -47,7 +48,10 @@ class AuthInterceptor extends Interceptor {
     ResponseInterceptorHandler handler,
   ) async {
     final options = response.requestOptions;
+    final data = response.data;
+    final code = data is Map<String, dynamic> ? data['code'] : null;
     final unauthorized = response.statusCode == 401 &&
+        !_credentialCodes.contains(code) &&
         options.extra[_anonymousKey] != true &&
         options.extra[_retriedKey] != true;
     if (!unauthorized) {

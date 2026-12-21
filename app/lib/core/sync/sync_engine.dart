@@ -58,7 +58,11 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     clock: ref.watch(clockProvider),
     canSync: () {
       final session = ref.read(sessionProvider);
-      return session is SessionSignedIn && !session.consentRequired;
+      return session is SessionSignedIn &&
+          !session.consentRequired &&
+          !session.user.termsRequired &&
+          !session.user.isPending &&
+          !session.user.deletionPending;
     },
     isOnline: () => ref.read(connectivityProvider).isOnline(),
     onPhase: (phase) => ref.read(syncPhaseProvider.notifier).set(phase),
@@ -84,6 +88,11 @@ final syncCoordinatorProvider = Provider<void>((ref) {
       timer = Timer(debounce, () => engine.syncNow());
     }
     lastCount = count;
+  });
+  ref.listen(currentUserProvider, (previous, next) {
+    final wasWaiting = previous == null || previous.isPending || previous.deletionPending;
+    final waiting = next == null || next.isPending || next.deletionPending;
+    if (wasWaiting && !waiting) engine.syncNow();
   });
   ref.listen(onlineProvider, (previous, next) {
     if (previous?.value == false && next.value == true) engine.syncNow();

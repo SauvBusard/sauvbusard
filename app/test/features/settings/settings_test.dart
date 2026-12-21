@@ -1,71 +1,128 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sauvbusard/core/api/models.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sauvbusard/app/router.dart';
 import 'package:sauvbusard/core/auth/session.dart';
+import 'package:sauvbusard/core/db/app_prefs.dart';
 import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/core/db/db_provider.dart';
+import 'package:sauvbusard/core/device/connectivity_service.dart';
 import 'package:sauvbusard/core/device/file_sharer.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/features/settings/settings_keys.dart';
 
 import '../../support/feature_app.dart';
 import '../../support/test_app.dart';
-
-const _admin = Me(
-  id: '018f0000-0000-7000-8000-0000000000ad',
-  email: 'dan@example.test',
-  pseudonym: 'admin_dan',
-  displayName: null,
-  role: 'admin',
-  locale: 'fr',
-  createdAt: null,
-  coordinatorSectorIds: [],
-  acceptedPrivacyPolicyVersion: '2026-12-01',
-  consentRequired: false,
-);
+import 'settings_support.dart';
 
 void main() {
   late AppDatabase db;
+  late FakeServer server;
 
-  setUp(() => db = memoryDatabase());
+  setUp(() {
+    db = memoryDatabase();
+    server = FakeServer();
+  });
   tearDown(() => db.close());
 
-  testWidgets('admin entry only shows for administrators', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(420, 1600));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final app = FeatureApp(db, (options) async => (status: 200, body: {}));
-    await app.open(tester, '/settings');
-    expect(qa(SettingsKeys.audit), findsNothing);
-    expect(qa(SettingsKeys.exportData), findsOneWidget);
-    expect(qa(SettingsKeys.deleteAccount), findsOneWidget);
-    expect(qa(SettingsKeys.publicProfile), findsOneWidget);
-    await disposeApp(tester);
+  FeatureApp appFor({FakeServer? s, SessionState? session}) {
+    final srv = s ?? server;
+    return FeatureApp(db, handlerOf(srv), session: session ?? srv.session());
+  }
 
-    final adminApp = FeatureApp(
-      db,
-      (options) async => (status: 200, body: {}),
-      session: const SessionSignedIn(_admin),
-    );
-    await adminApp.open(tester, '/settings');
+  testWidgets('Moi shows the header and the grouped rows for an observer', (tester) async {
+    await tallScreen(tester);
+    final app = appFor();
+    await app.open(tester, '/settings');
+
+    expect(find.text('obs_alice'), findsOneWidget);
+    expect(find.text('Observateur'), findsOneWidget);
+    expect(find.textContaining('Connecté en tant que'), findsNothing);
+    for (final key in [
+      SettingsKeys.publicProfile,
+      SettingsKeys.editProfile,
+      SettingsKeys.rememberLast,
+      SettingsKeys.themeSystem,
+      SettingsKeys.themeLight,
+      SettingsKeys.themeDark,
+      SettingsKeys.sunMode,
+      SettingsKeys.security,
+      SettingsKeys.blockedUsers,
+      SettingsKeys.exportData,
+      SettingsKeys.privacyPolicy,
+      SettingsKeys.rules,
+      SettingsKeys.about,
+      SettingsKeys.logout,
+      SettingsKeys.deleteAccount,
+    ]) {
+      expect(qa(key), findsOneWidget, reason: key);
+    }
+    expect(qa(SettingsKeys.audit), findsNothing);
+    expect(find.text('COMPTE'), findsOneWidget);
+    expect(find.text('ADMINISTRATION'), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('Moi shows the administration group for administrators only', (tester) async {
+    await tallScreen(tester);
+    final app = appFor(session: const SessionSignedIn(adminUser));
+    await app.open(tester, '/settings');
     expect(qa(SettingsKeys.audit), findsOneWidget);
+    expect(find.text('Administrateur'), findsOneWidget);
+    expect(find.text('ADMINISTRATION'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('theme choice persists and sun mode always forces the light theme', (tester) async {
+    await tallScreen(tester);
+    final app = appFor();
+    await app.open(tester, '/settings');
+    final container = app.container(tester);
+
+    await tapQa(tester, SettingsKeys.themeDark);
+    expect(container.read(appPrefsProvider).themeMode, 'dark');
+    expect(await container.read(kvDaoProvider).pref(prefThemeMode), 'dark');
+    var theme = Theme.of(tester.element(qa(SettingsKeys.themeDark)));
+    expect(theme.brightness, Brightness.dark);
+
+    await tapQa(tester, SettingsKeys.sunMode);
+    expect(container.read(appPrefsProvider).sunMode, isTrue);
+    expect(await container.read(kvDaoProvider).pref(prefSunMode), 'true');
+    theme = Theme.of(tester.element(qa(SettingsKeys.themeDark)));
+    expect(theme.brightness, Brightness.light);
+    expect(find.text('Le mode plein soleil utilise toujours le thème clair'), findsOneWidget);
+
+    await tapQa(tester, SettingsKeys.themeSystem);
+    expect(container.read(appPrefsProvider).themeMode, 'dark');
+
+    await tapQa(tester, SettingsKeys.sunMode);
+    theme = Theme.of(tester.element(qa(SettingsKeys.themeDark)));
+    expect(theme.brightness, Brightness.dark);
+    await disposeApp(tester);
+  });
+
+  testWidgets('remember last choices switch persists', (tester) async {
+    await tallScreen(tester);
+    final app = appFor();
+    await app.open(tester, '/settings');
+    await tapQa(tester, SettingsKeys.rememberLast);
+    expect(app.container(tester).read(appPrefsProvider).rememberLast, isFalse);
     await disposeApp(tester);
   });
 
   testWidgets('personal data export is shared as a JSON file', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(420, 1600));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tallScreen(tester);
     final app = FeatureApp(db, (options) async {
       return (
         status: 200,
         body: {
-          'user': {'email': 'alice@example.test'},
+          'user': {'pseudonym': 'obs_alice'},
           'observations': <Object?>[],
         },
       );
     });
     await app.open(tester, '/settings');
 
-    await tester.tap(qa(SettingsKeys.exportData));
-    await settle(tester);
+    await tapQa(tester, SettingsKeys.exportData);
 
     final sharer = app.container(tester).read(fileSharerProvider) as FakeFileSharer;
     expect(sharer.shared, ['sauvbusard-export.json']);
@@ -73,45 +130,85 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('account deletion reports a wrong password then signs out', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(420, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final app = FeatureApp(db, (options) async {
-      if (options.method == 'DELETE' && options.uri.path.endsWith('/me')) {
-        final data = options.data as Map;
-        expect(data['observations'], 'delete');
-        if (data['password'] != 'Busard-QA-2026!') {
-          return (
-            status: 401,
-            body: {
-              'type': 'about:blank',
-              'title': 'x',
-              'status': 401,
-              'code': 'invalid_credentials',
-            },
-          );
-        }
-        return (status: 204, body: null);
-      }
-      return (status: 200, body: {});
-    });
-    await app.open(tester, '/settings/delete');
+  testWidgets('edit profile saves the pseudonym and updates the session', (tester) async {
+    await tallScreen(tester);
+    final app = appFor();
+    await app.open(tester, '/settings/profile');
 
-    expect(qa(SettingsKeys.deleteScreen), findsOneWidget);
-    await tester.tap(qa(SettingsKeys.deleteModeDelete));
-    await tester.pump();
-    await tester.enterText(qa(SettingsKeys.deletePassword), 'wrong');
-    await tester.pump();
-    await tester.tap(qa(SettingsKeys.deleteConfirm));
-    await settle(tester);
-    expect(find.text('Mot de passe incorrect'), findsOneWidget);
+    await type(tester, SettingsKeys.editProfilePseudonym, 'ab');
+    await tapQa(tester, SettingsKeys.editProfileSave);
+    expect(qa(SettingsKeys.editProfileError), findsOneWidget);
+    expect(find.textContaining('3 à 32 caractères'), findsWidgets);
+    expect(app.requestsTo('/me', method: 'PATCH'), isEmpty);
 
-    await tester.enterText(qa(SettingsKeys.deletePassword), 'Busard-QA-2026!');
-    await tester.pump();
-    await tester.tap(qa(SettingsKeys.deleteConfirm));
+    await type(tester, SettingsKeys.editProfilePseudonym, 'alice_2');
+    await type(tester, SettingsKeys.editProfileDisplayName, 'Alice F.');
+    await tapQa(tester, SettingsKeys.editProfileSave);
+    final patch = app.requestsTo('/me', method: 'PATCH').single.data as Map;
+    expect(patch, {'pseudonym': 'alice_2', 'display_name': 'Alice F.'});
+    final user = app.container(tester).read(currentUserProvider)!;
+    expect(user.pseudonym, 'alice_2');
+    expect(find.text('Profil mis à jour'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('edit profile reports a taken pseudonym', (tester) async {
+    await tallScreen(tester);
+    server.pseudonymTaken = true;
+    final app = appFor();
+    await app.open(tester, '/settings/profile');
+    await type(tester, SettingsKeys.editProfilePseudonym, 'obs_bruno');
+    await tapQa(tester, SettingsKeys.editProfileSave);
+    expect(qa(SettingsKeys.editProfileError), findsOneWidget);
+    expect(find.text('Ce pseudonyme est déjà pris'), findsOneWidget);
+    expect(app.container(tester).read(currentUserProvider)!.pseudonym, 'obs_alice');
+    await disposeApp(tester);
+  });
+
+  testWidgets('blocked users list unblocks a user', (tester) async {
+    await tallScreen(tester);
+    server.blocks = [
+      {'user_id': 'u-bruno', 'pseudonym': 'obs_bruno'},
+      {'user_id': 'u-gone', 'pseudonym': null},
+    ];
+    final app = appFor();
+    await app.open(tester, '/settings/blocked');
+
+    expect(qa(SettingsKeys.blockedScreen), findsOneWidget);
+    expect(qa(SettingsKeys.blockedItem('u-bruno')), findsOneWidget);
+    expect(find.text('obs_bruno'), findsOneWidget);
+    expect(find.text('Utilisateur supprimé'), findsOneWidget);
+
+    await tapQa(tester, SettingsKeys.blockedUnblock('u-bruno'));
+    expect(server.log, contains('DELETE /me/blocks/u-bruno'));
+    expect(qa(SettingsKeys.blockedItem('u-bruno')), findsNothing);
+    expect(qa(SettingsKeys.blockedItem('u-gone')), findsOneWidget);
+
+    await tapQa(tester, SettingsKeys.blockedUnblock('u-gone'));
+    expect(qa(SettingsKeys.blockedEmpty), findsOneWidget);
+    expect(find.text("Personne n'est masqué"), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('blocked users shows the offline state without a connection', (tester) async {
+    await tallScreen(tester);
+    server.offline = true;
+    final app = appFor();
+    await app.open(tester, '/settings/blocked');
+    expect(qa(SettingsKeys.blockedOffline), findsOneWidget);
+    expect(find.text('Disponible en ligne'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('security screen asks for a connection when offline', (tester) async {
+    await tallScreen(tester);
+    final app = appFor();
+    await app.open(tester, '/settings');
+    (app.container(tester).read(connectivityProvider) as FakeConnectivity).setOnline(false);
+    app.container(tester).read(routerProvider).go('/settings/security');
     await settle(tester);
-    expect(qa('auth.login.screen'), findsOneWidget);
-    expect(qa('auth.account_deleted'), findsOneWidget);
+    expect(qa(SettingsKeys.securityOffline), findsOneWidget);
+    expect(qa(SettingsKeys.mfaEnable), findsNothing);
     await disposeApp(tester);
   });
 }

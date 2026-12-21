@@ -19,16 +19,17 @@ List<RouteBase> buildRoutes({bool gallery = false}) => [
         GoRoute(path: '/gallery', builder: (context, state) => const GalleryScreen()),
       ...authRoutes(),
       ...captureRoutes(),
+      ...settingsRoutes(),
       ShellRoute(
         builder: (context, state, child) =>
             AppShell(location: state.uri.path, child: child),
         routes: [
+          ...pendingRoutes(),
           ...mapRoutes(),
           ...observationsRoutes(),
           ...nestsRoutes(),
           ...statsRoutes(),
           ...communityRoutes(),
-          ...settingsRoutes(),
         ],
       ),
     ];

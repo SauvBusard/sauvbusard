@@ -34,7 +34,28 @@ class SessionSignedIn extends SessionState {
   bool get consentRequired => user.consentRequired;
 }
 
-enum AuthNotice { sessionExpired, accountDeleted }
+class SessionBlocked extends SessionState {
+  const SessionBlocked(this.status, {this.reason});
+
+  final AccountStatus status;
+  final String? reason;
+}
+
+enum AuthNotice { sessionExpired, accountDeleted, accountDeletionScheduled }
+
+class PendingRecoveryCodes extends Notifier<List<String>?> {
+  @override
+  List<String>? build() => null;
+
+  void show(List<String> codes) => state = List.unmodifiable(codes);
+
+  void clear() => state = null;
+}
+
+final pendingRecoveryCodesProvider =
+    NotifierProvider<PendingRecoveryCodes, List<String>?>(
+      PendingRecoveryCodes.new,
+    );
 
 class AuthNoticeNotifier extends Notifier<AuthNotice?> {
   @override
@@ -119,6 +140,12 @@ class SessionController extends Notifier<SessionState> {
   }
 
   Future<void> _setUser(Me user) async {
+    if (user.status == AccountStatus.rejected ||
+        user.status == AccountStatus.suspended) {
+      await _tokens.clear();
+      state = SessionBlocked(user.status, reason: user.statusReason);
+      return;
+    }
     await ref.read(tokenStoreProvider).writeUserJson(jsonEncode(user.toJson()));
     state = SessionSignedIn(user);
   }
@@ -136,24 +163,65 @@ class SessionController extends Notifier<SessionState> {
     await _setUser(user);
   }
 
-  Future<void> login({required String email, required String password}) async {
-    await _complete(await _api.login(email: email, password: password));
+  Future<LoginOutcome> login({
+    required String login,
+    required String password,
+  }) => _guard(() async {
+    final outcome = await _api.login(login: login, password: password);
+    if (outcome is LoggedIn) await _complete(outcome.pair);
+    return outcome;
+  });
+
+  Future<void> loginMfa({required String mfaToken, required String code}) =>
+      _guard(() async => _complete(await _api.loginMfa(mfaToken: mfaToken, code: code)));
+
+  Future<LoginOutcome> recover({
+    required String login,
+    required String code,
+    required String newPassword,
+  }) => _guard(() async {
+    final outcome = await _api.recover(
+      login: login,
+      code: code,
+      newPassword: newPassword,
+    );
+    if (outcome is LoggedIn) await _complete(outcome.pair);
+    return outcome;
+  });
+
+  Future<T> _guard<T>(Future<T> Function() body) async {
+    try {
+      return await body();
+    } on ApiException catch (e) {
+      final status = switch (e.code) {
+        'account_rejected' => AccountStatus.rejected,
+        'account_suspended' => AccountStatus.suspended,
+        _ => null,
+      };
+      if (status != null) {
+        state = SessionBlocked(status, reason: e.problem?.detail);
+      }
+      rethrow;
+    }
   }
 
   Future<void> register({
-    required String email,
     required String pseudonym,
     required String password,
+    String? displayName,
+    String? note,
   }) async {
     final reference = await ref.read(referenceProvider.future);
-    await _complete(
-      await _api.register(
-        email: email,
-        pseudonym: pseudonym,
-        password: password,
-        policyVersion: reference.privacyPolicyVersion,
-      ),
+    final result = await _api.register(
+      pseudonym: pseudonym,
+      password: password,
+      policyVersion: reference.privacyPolicyVersion,
+      termsVersion: reference.termsVersion,
+      displayName: displayName,
+      note: note,
     );
+    ref.read(pendingRecoveryCodesProvider.notifier).show(result.recoveryCodes);
+    await _complete(result.pair);
   }
 
   Future<void> refreshMe() async {
@@ -162,6 +230,12 @@ class SessionController extends Notifier<SessionState> {
     } on ApiException {
       return;
     }
+  }
+
+  Future<void> acceptTerms() async {
+    final reference = await ref.read(referenceProvider.future);
+    await _api.acceptTerms(reference.termsVersion);
+    await refreshMe();
   }
 
   Future<void> acceptConsent() async {
@@ -191,6 +265,22 @@ class SessionController extends Notifier<SessionState> {
     ref.read(authNoticeProvider.notifier).set(AuthNotice.accountDeleted);
     state = const SessionSignedOut();
   }
+
+  Future<void> accountDeletionScheduled() async {
+    await _tokens.clear();
+    ref.read(authNoticeProvider.notifier).set(AuthNotice.accountDeletionScheduled);
+    state = const SessionSignedOut();
+  }
+
+  Future<void> cancelDeletion() async {
+    await _setUser(await _api.cancelDeletion());
+  }
+
+  Future<void> leaveBlocked() async {
+    state = const SessionSignedOut();
+  }
+
+  void updateUser(Me user) => unawaited(_setUser(user));
 
   void _expire() {
     if (state is SessionSignedIn) {

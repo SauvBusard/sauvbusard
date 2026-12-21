@@ -94,34 +94,73 @@ class ApiClient {
   Future<Reference> getReference() async =>
       Reference.fromJson(await getReferenceJson());
 
-  Future<TokenPair> register({
-    required String email,
+  Future<({TokenPair pair, List<String> recoveryCodes})> register({
     required String pseudonym,
     required String password,
     required String policyVersion,
+    required String termsVersion,
     String? displayName,
+    String? note,
   }) {
     return post(
       '/auth/register',
-      (d) => TokenPair.fromJson(d as Map<String, dynamic>),
+      (d) {
+        final json = d as Map<String, dynamic>;
+        return (
+          pair: TokenPair.fromJson(json),
+          recoveryCodes: _codes(json['recovery_codes']),
+        );
+      },
       anonymous: true,
       body: {
-        'email': email,
         'pseudonym': pseudonym,
         'password': password,
         'accepted_privacy_policy_version': policyVersion,
+        'accepted_terms_version': termsVersion,
         if (displayName != null && displayName.isNotEmpty)
           'display_name': displayName,
+        if (note != null && note.isNotEmpty) 'registration_note': note,
       },
     );
   }
 
-  Future<TokenPair> login({required String email, required String password}) {
+  List<String> _codes(dynamic raw) => [
+        for (final c in (raw as List<dynamic>? ?? const [])) c as String,
+      ];
+
+  Future<LoginOutcome> login({required String login, required String password}) {
     return post(
       '/auth/login',
+      (d) => LoginOutcome.fromJson(d as Map<String, dynamic>),
+      anonymous: true,
+      body: {'login': login, 'password': password, 'session': 'app'},
+    );
+  }
+
+  Future<TokenPair> loginMfa({required String mfaToken, required String code}) {
+    return post(
+      '/auth/login/mfa',
       (d) => TokenPair.fromJson(d as Map<String, dynamic>),
       anonymous: true,
-      body: {'email': email, 'password': password},
+      body: {'mfa_token': mfaToken, 'code': code},
+    );
+  }
+
+  Future<LoginOutcome> recover({
+    required String login,
+    required String code,
+    required String newPassword,
+  }) {
+    return post(
+      '/auth/recover',
+      (d) => LoginOutcome.fromJson(d as Map<String, dynamic>),
+      anonymous: true,
+      body: {
+        'login': login,
+        'code': code,
+        'new_password': newPassword,
+        'session': 'app',
+      },
     );
   }
 
@@ -136,6 +175,14 @@ class ApiClient {
 
   Future<Me> getMe() => get('/me', (d) => Me.fromJson(d as Map<String, dynamic>));
 
+  Future<Me> updateMe(Map<String, dynamic> patch) async {
+    final response = await _call(
+      () => dio.patch<dynamic>('/me', data: patch),
+      (d) => Me.fromJson(d as Map<String, dynamic>),
+    );
+    return response;
+  }
+
   Future<void> giveConsent(String version) {
     return post(
       '/me/consents',
@@ -143,4 +190,84 @@ class ApiClient {
       body: {'privacy_policy_version': version},
     );
   }
+
+  Future<void> acceptTerms(String version) {
+    return post('/me/terms', (_) {}, body: {'accepted_terms_version': version});
+  }
+
+  Map<String, dynamic> _confirm(String password, String? code) => {
+        'password': password,
+        if (code != null && code.isNotEmpty) 'code': code,
+      };
+
+  Future<TotpSetup> setupTotp({required String password}) => post(
+        '/me/2fa/setup',
+        (d) => TotpSetup.fromJson(d as Map<String, dynamic>),
+        body: _confirm(password, null),
+      );
+
+  Future<List<String>> enableTotp(String code) => post(
+        '/me/2fa/enable',
+        (d) => _codes((d as Map<String, dynamic>)['recovery_codes']),
+        body: {'code': code},
+      );
+
+  Future<void> disableTotp({required String password, required String code}) =>
+      post('/me/2fa/disable', (_) {}, body: _confirm(password, code));
+
+  Future<List<String>> regenerateRecoveryCodes({
+    required String password,
+    String? code,
+  }) => post(
+        '/me/recovery-codes',
+        (d) => _codes((d as Map<String, dynamic>)['recovery_codes']),
+        body: _confirm(password, code),
+      );
+
+  Future<List<SecurityEvent>> securityEvents() => get(
+        '/me/security-events',
+        (d) => [
+          for (final e in d is List<dynamic> ? d : const <dynamic>[])
+            SecurityEvent.fromJson(e as Map<String, dynamic>),
+        ],
+      );
+
+  Future<DateTime> requestDeletion({
+    required String password,
+    String? code,
+    required bool deleteContent,
+    required bool immediate,
+  }) async {
+    final response = await _call<Object?>(
+      () => dio.delete<dynamic>(
+        '/me',
+        data: {
+          ..._confirm(password, code),
+          'observations': deleteContent ? 'delete' : 'anonymise',
+          'immediate': immediate,
+        },
+      ),
+      (d) => d is Map<String, dynamic> ? d['deletion_due_at'] as String? : null,
+    );
+    return DateTime.tryParse(response as String? ?? '') ?? DateTime.now();
+  }
+
+  Future<void> confirmDeletion({required String password, String? code}) =>
+      post('/me/deletion/confirm', (_) {}, body: _confirm(password, code));
+
+  Future<Me> cancelDeletion() => post(
+        '/me/deletion/cancel',
+        (d) => Me.fromJson(d as Map<String, dynamic>),
+      );
+
+  Future<List<BlockedUser>> blocks() => get(
+        '/me/blocks',
+        (d) => [
+          for (final b in d as List<dynamic>)
+            BlockedUser.fromJson(b as Map<String, dynamic>),
+        ],
+      );
+
+  Future<void> unblock(String userId) =>
+      delete('/me/blocks/$userId', (_) {});
 }

@@ -116,7 +116,9 @@ class SyncService implements SyncEngine {
 
   Future<void> _fail(ApiException error) async {
     if (_disposed) return;
-    if (error.status == 401) {
+    if (error.status == 401 ||
+        error.code == 'account_pending' ||
+        error.code == 'account_deletion_pending') {
       onPhase(SyncPhase.idle);
       return;
     }

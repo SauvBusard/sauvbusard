@@ -2,14 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/qa/qa_id.dart';
+import '../../core/reference/reference_repository.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'auth_errors.dart';
 import 'auth_keys.dart';
 import 'auth_layout.dart';
+import 'auth_widgets.dart';
 
-final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 final _pseudonymPattern = RegExp(r'^[A-Za-z0-9_.-]{3,32}$');
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -20,63 +23,75 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
-  final _email = TextEditingController();
   final _pseudonym = TextEditingController();
+  final _displayName = TextEditingController();
   final _password = TextEditingController();
-  bool _consent = false;
+  final _note = TextEditingController();
+  bool _policy = false;
+  bool _rules = false;
   bool _busy = false;
+  bool _submitted = false;
   String? _error;
 
   @override
   void dispose() {
-    _email.dispose();
     _pseudonym.dispose();
+    _displayName.dispose();
     _password.dispose();
+    _note.dispose();
     super.dispose();
-  }
-
-  String? get _emailError {
-    final value = _email.text.trim();
-    if (value.isEmpty || _emailPattern.hasMatch(value)) return null;
-    return t.auth.register.email_invalid;
   }
 
   String? get _pseudonymError {
     final value = _pseudonym.text;
-    if (value.isEmpty || _pseudonymPattern.hasMatch(value)) return null;
-    return t.auth.register.pseudonym_invalid;
+    if (value.isEmpty) {
+      return _submitted ? t.auth.register.pseudonym_required : null;
+    }
+    return _pseudonymPattern.hasMatch(value)
+        ? null
+        : t.auth.register.pseudonym_invalid;
   }
 
   String? get _passwordError {
     final value = _password.text;
-    if (value.isEmpty) return null;
+    if (value.isEmpty) {
+      return _submitted ? t.auth.register.password_required : null;
+    }
     if (value.length < 10) return t.auth.register.password_min;
     if (value.length > 128) return t.auth.register.password_max;
     return null;
   }
 
   bool get _valid =>
-      _emailPattern.hasMatch(_email.text.trim()) &&
       _pseudonymPattern.hasMatch(_pseudonym.text) &&
       _password.text.length >= 10 &&
       _password.text.length <= 128;
 
-  bool get _canSubmit => _valid && _consent && !_busy;
+  Future<void> _register() => ref
+      .read(sessionProvider.notifier)
+      .register(
+        pseudonym: _pseudonym.text,
+        password: _password.text,
+        displayName: _displayName.text.trim(),
+        note: _note.text.trim(),
+      );
 
   Future<void> _submit() async {
-    if (!_canSubmit) return;
+    if (_busy || !_policy || !_rules) return;
     setState(() {
-      _busy = true;
+      _submitted = true;
       _error = null;
     });
+    if (!_valid) return;
+    setState(() => _busy = true);
     try {
-      await ref
-          .read(sessionProvider.notifier)
-          .register(
-            email: _email.text.trim(),
-            pseudonym: _pseudonym.text,
-            password: _password.text,
-          );
+      try {
+        await _register();
+      } on ApiException catch (e) {
+        if (e.code != 'consent_version_mismatch') rethrow;
+        ref.invalidate(referenceProvider);
+        await _register();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = authErrorMessage(e));
@@ -87,111 +102,134 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sb = context.sb;
+    final reference = ref.watch(referenceProvider);
+    final closed = reference.value?.registrationOpen == false;
+    final bothChecked = _policy && _rules;
+    final gap = const SizedBox(height: 12);
     return QaId(
       AuthKeys.registerScreen,
       child: AuthLayout(
         title: t.auth.register.title,
         showBack: true,
+        reason: bothChecked ? null : t.auth.register.submit_reason,
+        primary: SbButton(
+          label: t.auth.register.submit,
+          expanded: true,
+          loading: _busy,
+          onPressed: bothChecked && !closed ? _submit : null,
+          qaKey: AuthKeys.registerSubmit,
+        ),
         children: [
-          QaId(
-            AuthKeys.registerEmail,
-            child: TextField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: t.auth.register.email,
-                errorText: _emailError,
+          if (closed) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(SbRadius.s),
+              child: SbNotice(
+                message: t.auth.register.closed,
+                kind: SbNoticeKind.warning,
               ),
-              onChanged: (_) => setState(() {}),
             ),
+            const SizedBox(height: 16),
+          ],
+          _group(sb, t.auth.register.group_identity),
+          SbTextField(
+            controller: _pseudonym,
+            label: t.auth.register.pseudonym,
+            hint: t.auth.register.pseudonym_placeholder,
+            helper: t.auth.register.pseudonym_hint,
+            errorText: _pseudonymError,
+            qaKey: AuthKeys.registerPseudonym,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.newUsername],
+            onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: 12),
-          QaId(
-            AuthKeys.registerPseudonym,
-            child: TextField(
-              controller: _pseudonym,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: t.auth.register.pseudonym,
-                helperText: t.auth.register.pseudonym_hint,
-                errorText: _pseudonymError,
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
+          gap,
+          SbTextField(
+            controller: _displayName,
+            label: t.auth.register.display_name,
+            qaKey: AuthKeys.registerDisplayName,
+            maxLength: 64,
+            textInputAction: TextInputAction.next,
           ),
-          const SizedBox(height: 12),
-          QaId(
-            AuthKeys.registerPassword,
-            child: TextField(
-              controller: _password,
-              obscureText: true,
-              autofillHints: const [AutofillHints.newPassword],
-              decoration: InputDecoration(
-                labelText: t.auth.register.password,
-                errorText: _passwordError,
-              ),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _submit(),
-            ),
+          gap,
+          SbTextField(
+            controller: _password,
+            label: t.auth.register.password,
+            qaKey: AuthKeys.registerPassword,
+            obscure: true,
+            showLabel: t.auth.login.show_password,
+            hideLabel: t.auth.login.hide_password,
+            errorText: _passwordError,
+            autofillHints: const [AutofillHints.newPassword],
+            textInputAction: TextInputAction.next,
+            onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 8),
-          QaId(
-            AuthKeys.registerPolicyLink,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => context.push('/privacy'),
-                child: Text(t.auth.register.policy_link),
-              ),
+          PasswordGauge(
+            length: _password.text.length,
+            hint: t.auth.register.password_hint,
+            okLabel: t.auth.register.password_ok,
+          ),
+          const SizedBox(height: 24),
+          _group(sb, t.auth.register.group_admin),
+          SbTextField(
+            controller: _note,
+            label: t.auth.register.note,
+            hint: t.auth.register.note_placeholder,
+            qaKey: AuthKeys.registerNote,
+            minLines: 3,
+            maxLines: 5,
+            maxLength: 280,
+            counter: true,
+          ),
+          const SizedBox(height: 24),
+          _group(sb, t.auth.register.group_commitments),
+          AuthCheckRow(
+            value: _policy,
+            onChanged: (v) => setState(() => _policy = v),
+            label: t.auth.register.consent,
+            qaKey: AuthKeys.registerConsent,
+            link: AuthLink(
+              label: t.auth.register.policy_link,
+              qaKey: AuthKeys.registerPolicyLink,
+              onTap: () => context.push('/privacy'),
             ),
           ),
-          QaId(
-            AuthKeys.registerConsent,
-            child: CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              value: _consent,
-              title: Text(t.auth.register.consent),
-              onChanged: (v) => setState(() => _consent = v ?? false),
+          const SizedBox(height: 4),
+          AuthCheckRow(
+            value: _rules,
+            onChanged: (v) => setState(() => _rules = v),
+            label: t.auth.register.rules,
+            qaKey: AuthKeys.registerRules,
+            link: AuthLink(
+              label: t.auth.register.rules_link,
+              qaKey: AuthKeys.registerRulesLink,
+              onTap: () => context.push('/rules'),
             ),
           ),
-          if (_error != null)
-            QaId(
-              AuthKeys.error,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-            ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            AuthErrorBox(message: _error!),
+          ],
           const SizedBox(height: 8),
-          QaId(
-            AuthKeys.registerSubmit,
-            child: FilledButton(
-              onPressed: _canSubmit ? _submit : null,
-              child: _busy
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(t.auth.register.submit),
-            ),
-          ),
-          const SizedBox(height: 8),
-          QaId(
-            AuthKeys.registerToLogin,
-            child: TextButton(
+          Center(
+            child: SbButton(
+              label: t.auth.register.to_login,
+              kind: SbButtonKind.text,
               onPressed: () => context.pop(),
-              child: Text(t.auth.register.to_login),
+              qaKey: AuthKeys.registerToLogin,
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _group(SbTheme sb, String label) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Semantics(
+      header: true,
+      child: Text(label, style: sb.text.titleSmall),
+    ),
+  );
 }
