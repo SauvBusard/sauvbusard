@@ -4,7 +4,7 @@ Pile complète (API, photos, sauvegarde, sites) déployée depuis `docker-compos
 
 | Service | Rôle | Public | Port interne |
 |---|---|---|---|
-| `server` | API Rust (SQLite dans le volume `data`) | `https://api.bird.bb-bbb.com` | 8787 |
+| `server` | API Rust (SQLite dans le volume `data`) | `https://api-bird.bb-bbb.com` | 8787 |
 | `web` | Site d'analyse (`/`) et app Flutter web (`/app/`), Caddy sans TLS | `https://bird.bb-bbb.com` | 8080 |
 | `s3` | Garage, stockage objet S3 des photos (volume `s3-data`) | non | 3900 |
 | `s3-init` | Initialisation idempotente de Garage (layout, clé, buckets), tâche unique | non | |
@@ -17,14 +17,16 @@ Ordre de démarrage garanti par `depends_on` : `s3` (sain) puis `s3-init` (termi
 
 ## 1. DNS
 
-Chez le registrar de `bb-bbb.com`, deux enregistrements pointant vers l'IP publique du serveur Coolify (ou un CNAME vers son nom d'hôte) :
+Coolify tourne derrière le tunnel Cloudflare `home-tunnel` (LXC 104), dont la règle « catch-all » envoie tout sous-domaine non mappé vers le Traefik de Coolify. Aucun port n'est ouvert sur Internet et Cloudflare termine HTTPS.
 
 | Nom | Type | Valeur |
 |---|---|---|
-| `bird.bb-bbb.com` | A (et AAAA si IPv6) | IP du serveur Coolify |
-| `api.bird.bb-bbb.com` | A (et AAAA si IPv6) | IP du serveur Coolify |
+| `bird.bb-bbb.com` | CNAME (proxifié) | `<id du tunnel>.cfargotunnel.com` |
+| `api-bird.bb-bbb.com` | CNAME (proxifié) | `<id du tunnel>.cfargotunnel.com` |
 
-Les ports 80 et 443 du serveur doivent être joignables (Let's Encrypt par HTTP-01). Si le domaine est derrière Cloudflare, laisser les deux entrées en « DNS only » le temps de la première émission de certificat.
+`cloudflared tunnel route dns home-tunnel <nom>` crée chaque entrée (`sync-domains.py` le fait aussi après un déploiement Coolify). L'API est sur `api-bird` et non `api.bird` : le certificat Cloudflare gratuit ne couvre qu'un niveau de sous-domaine (`*.bb-bbb.com`).
+
+Sur le réseau local, Technitium résout ces deux noms vers HAProxy (`192.168.1.13`, certificat `*.bb-bbb.com`), qui relaie vers le port 80 de Coolify.
 
 ## 2. Créer la ressource
 
@@ -37,8 +39,10 @@ Les ports 80 et 443 du serveur doivent être joignables (Let's Encrypt par HTTP-
 
 Dans la ressource, section **Domains** (un champ par service ayant un port exposé) :
 
-- service `server` : `https://api.bird.bb-bbb.com:8787`
-- service `web` : `https://bird.bb-bbb.com:8080`
+- service `server` : `http://api-bird.bb-bbb.com:8787`
+- service `web` : `http://bird.bb-bbb.com:8080`
+
+En `http://` : le tunnel et HAProxy parlent HTTP à Traefik ; un domaine en `https://` ferait rediriger Traefik vers HTTPS en boucle.
 
 Le suffixe `:8787` / `:8080` est le port interne du conteneur, pas un port public. Le fichier compose déclare `SERVICE_FQDN_SERVER_8787` et `SERVICE_FQDN_WEB_8080` : Coolify pré-remplit un domaine temporaire (sslip.io) pour ces deux services, à remplacer par les domaines ci-dessus. Aucun autre service n'a de domaine.
 
@@ -56,7 +60,7 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `SERVICE_PASSWORD_64_S3SECRET` | générée (64 caractères) | Secret de la clé S3. |
 | `DATA_CONTROLLER` | optionnelle | Défaut : « LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO) ». |
 | `PUBLIC_SITE_URL` | optionnelle | Défaut `https://bird.bb-bbb.com` ; devient `CORS_ORIGINS`. |
-| `PUBLIC_API_URL` | optionnelle, **build** | Défaut `https://api.bird.bb-bbb.com` ; compilée dans l'app Flutter web et le site. Un changement impose un nouveau build. |
+| `PUBLIC_API_URL` | optionnelle, **build** | Défaut `https://api-bird.bb-bbb.com` ; compilée dans l'app Flutter web et le site. Un changement impose un nouveau build. |
 | `PUBLIC_SNAPSHOT_URL` | optionnelle, **build** | Défaut `<PUBLIC_API_URL>/snapshot/`. |
 | `BLUR_GRID_M`, `SNAPSHOT_INTERVAL_H`, `AUTH_RATE_LIMIT_PER_MIN`, `RUST_LOG` | optionnelles | Défauts : 5000, 24, 10, `info`. |
 | `PHOTO_BUCKET`, `BACKUP_LOCAL_BUCKET` | optionnelles | Défauts `sauvbusard-photos`, `sauvbusard-backup`. |
@@ -94,15 +98,15 @@ Le premier build compile le serveur Rust, le site Vite et l'app Flutter web : pr
 3. Vérifications :
 
    ```bash
-   curl -fsS https://api.bird.bb-bbb.com/api/v1/health            # {"db":"ok","status":"ok",...}
-   curl -fsS https://api.bird.bb-bbb.com/snapshot/manifest.json   # snapshot public
+   curl -fsS https://api-bird.bb-bbb.com/api/v1/health            # {"db":"ok","status":"ok",...}
+   curl -fsS https://api-bird.bb-bbb.com/snapshot/manifest.json   # snapshot public
    curl -fsSI https://bird.bb-bbb.com/                            # 200 text/html
    curl -fsSI https://bird.bb-bbb.com/app/                        # 200 text/html
    curl -fsS https://bird.bb-bbb.com/legal.json                   # contact RGPD relayé depuis l'API
    ```
 
    Ouvrir `https://bird.bb-bbb.com/` : le site charge le snapshot depuis l'API (CORS limité à `PUBLIC_SITE_URL`). Ouvrir `https://bird.bb-bbb.com/app/`, se connecter avec le compte créé.
-4. Pointer les builds mobiles sur l'API : `API_BASE_URL=https://api.bird.bb-bbb.com` dans le workflow de release des apps.
+4. Pointer les builds mobiles sur l'API : `API_BASE_URL=https://api-bird.bb-bbb.com` dans le workflow de release des apps.
 
 ## 7. Sauvegarde et restauration
 

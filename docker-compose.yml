@@ -89,7 +89,7 @@ services:
       context: .
       dockerfile: deploy/web/Dockerfile
       args:
-        PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api.bird.bb-bbb.com}
+        PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}
         PUBLIC_SNAPSHOT_URL: ${PUBLIC_SNAPSHOT_URL:-}
     restart: unless-stopped
     environment:
