@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DownloadIcon from '@lucide/svelte/icons/download';
   import { untrack } from 'svelte';
   import { openPanel, panel } from '../../app/panel';
   import { navigate } from '../../app/router.svelte';
@@ -8,7 +9,8 @@
   import ActionBar from '../../lib/table/ActionBar.svelte';
   import DataTable from '../../lib/table/DataTable.svelte';
   import FilterBar from '../../lib/table/FilterBar.svelte';
-  import { clearFilterParams } from '../../lib/table/filters';
+  import { activeFilterCount, clearFilterParams } from '../../lib/table/filters';
+  import { currentParams, param } from '../../lib/table/urlstate.svelte';
   import { createListController } from '../../lib/table/list.svelte';
   import { csvFileName, toCsv } from '../../lib/table/model';
   import { fullReference, loadFullReference } from '../../lib/table/reference.svelte';
@@ -137,6 +139,8 @@
     return activeId;
   }
 
+  const filtered = $derived(activeFilterCount('nests', currentParams()) > 0 || !!param('q'));
+
   function clearFilters() {
     setParams({ ...clearFilterParams('nests'), q: null }, 'push');
   }
@@ -197,6 +201,7 @@
       defaultVisible={prefs.defaults}
       onvisible={(next) => prefs.setVisible(next)}
       ondensity={(d) => prefs.setDensity(d)}
+      hideCount={embedded}
       rowLabel={(r) => r.national_code ?? 'Nid sans code'}
     >
       {#snippet cell(row, col)}
@@ -207,12 +212,16 @@
         {/if}
       {/snippet}
       {#snippet empty()}
-        <EmptyState testid={emptyTestid} title="Aucun nid ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
-          {#snippet action()}<Button size="sm" onclick={clearFilters}>Effacer les filtres</Button>{/snippet}
-        </EmptyState>
+        {#if filtered}
+          <EmptyState testid={emptyTestid} title="Aucun nid ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
+            {#snippet action()}<Button size="sm" onclick={clearFilters}>Effacer les filtres</Button>{/snippet}
+          </EmptyState>
+        {:else}
+          <EmptyState testid={emptyTestid} title="Aucun nid" text="Les nids enregistrés apparaîtront ici." />
+        {/if}
       {/snippet}
       {#snippet toolbarEnd()}
-        <Button size="sm" variant="quiet" onclick={exportCsv} testid={GRID.exportCsv}>Exporter CSV</Button>
+        <Button size="sm" variant="quiet" icon={DownloadIcon} disabled={list.total === 0} onclick={exportCsv} testid={GRID.exportCsv}>Exporter CSV</Button>
       {/snippet}
     </DataTable>
   </div>

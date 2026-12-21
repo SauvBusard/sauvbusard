@@ -1,4 +1,8 @@
 <script lang="ts">
+  import DownloadIcon from '@lucide/svelte/icons/download';
+  import PencilIcon from '@lucide/svelte/icons/pencil';
+  import RepeatIcon from '@lucide/svelte/icons/arrow-right-left';
+  import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import { session } from '../session/index.svelte';
   import Button from '../ui/Button.svelte';
   import ConfirmDialog from '../ui/ConfirmDialog.svelte';
@@ -80,29 +84,29 @@
     {formatInt(count)} sélectionné{count > 1 ? 's' : ''}
   </span>
   <div class="actions">
-    <Button size="sm" variant="secondary" onclick={onexport} testid={ACTIONS.exportCsv}>Exporter CSV</Button>
+    <Button size="sm" variant="secondary" icon={DownloadIcon} onclick={onexport} testid={ACTIONS.exportCsv}>Exporter CSV</Button>
     {#if editForeign}
       <Tooltip text={foreignReason(editForeign)} placement="bottom">
-        <Button size="sm" variant="secondary" disabled testid={ACTIONS.editField}>Modifier un champ</Button>
+        <Button size="sm" variant="secondary" icon={PencilIcon} disabled testid={ACTIONS.editField}>Modifier un champ</Button>
       </Tooltip>
     {:else}
-      <Button size="sm" variant="secondary" onclick={() => (editOpen = true)} testid={ACTIONS.editField}>Modifier un champ</Button>
+      <Button size="sm" variant="secondary" icon={PencilIcon} onclick={() => (editOpen = true)} testid={ACTIONS.editField}>Modifier un champ</Button>
     {/if}
     {#if kind === 'nests'}
       {#if transitionReason}
         <Tooltip text={transitionReason} placement="bottom">
-          <Button size="sm" variant="secondary" disabled testid={ACTIONS.transition}>Transition</Button>
+          <Button size="sm" variant="secondary" icon={RepeatIcon} disabled testid={ACTIONS.transition}>Transition</Button>
         </Tooltip>
       {:else}
-        <Button size="sm" variant="secondary" onclick={() => (transitionOpen = true)} testid={ACTIONS.transition}>Transition</Button>
+        <Button size="sm" variant="secondary" icon={RepeatIcon} onclick={() => (transitionOpen = true)} testid={ACTIONS.transition}>Transition</Button>
       {/if}
     {/if}
     {#if trashForeign}
       <Tooltip text={foreignReason(trashForeign)} placement="bottom">
-        <Button size="sm" variant="secondary" disabled testid={ACTIONS.trash}>Mettre à la corbeille</Button>
+        <Button size="sm" variant="secondary" icon={Trash2Icon} disabled testid={ACTIONS.trash}>Mettre à la corbeille</Button>
       </Tooltip>
     {:else}
-      <Button size="sm" variant="secondary" onclick={() => (trashOpen = true)} testid={ACTIONS.trash}>Mettre à la corbeille</Button>
+      <Button size="sm" variant="secondary" icon={Trash2Icon} onclick={() => (trashOpen = true)} testid={ACTIONS.trash}>Mettre à la corbeille</Button>
     {/if}
   </div>
   <Button size="sm" variant="quiet" onclick={onclear} testid={ACTIONS.clear}>Effacer la sélection</Button>

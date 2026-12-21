@@ -19,7 +19,8 @@
   import Button from '../../lib/ui/Button.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import { setParams } from '../../lib/url';
-  import { clearFilterParams } from '../../lib/table/filters';
+  import { activeFilterCount, clearFilterParams } from '../../lib/table/filters';
+  import { currentParams, param } from '../../lib/table/urlstate.svelte';
   import { isTypingTarget } from '../../lib/ui/keys';
   import SpeciesDot from '../../lib/ui/SpeciesDot.svelte';
   import { downloadText } from '../../lib/export/download';
@@ -151,6 +152,8 @@
     closePanel();
   }
 
+  const filtered = $derived(activeFilterCount('observations', currentParams()) > 0 || !!param('q'));
+
   function clearFilters() {
     setParams({ ...clearFilterParams('observations'), q: null }, 'push');
   }
@@ -209,6 +212,7 @@
       defaultVisible={prefs.defaults}
       onvisible={prefs.setVisible}
       ondensity={prefs.setDensity}
+      hideCount={embedded}
       rowLabel={(r) => `${r.species} ${r.observed_at}`}
     >
       {#snippet cell(row, col)}
@@ -219,12 +223,16 @@
         {/if}
       {/snippet}
       {#snippet empty()}
-        <EmptyState testid={emptyTestid} title="Aucune observation ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
-          {#snippet action()}<Button size="sm" onclick={clearFilters}>Effacer les filtres</Button>{/snippet}
-        </EmptyState>
+        {#if filtered}
+          <EmptyState testid={emptyTestid} title="Aucune observation ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
+            {#snippet action()}<Button size="sm" onclick={clearFilters}>Effacer les filtres</Button>{/snippet}
+          </EmptyState>
+        {:else}
+          <EmptyState testid={emptyTestid} title="Aucune observation" text="Les observations enregistrées apparaîtront ici." />
+        {/if}
       {/snippet}
       {#snippet toolbarEnd()}
-        <Button size="sm" variant="quiet" icon={DownloadIcon} onclick={exportCsv} testid={GRID.exportCsv}>Exporter CSV</Button>
+        <Button size="sm" variant="quiet" icon={DownloadIcon} disabled={list.total === 0} onclick={exportCsv} testid={GRID.exportCsv}>Exporter CSV</Button>
       {/snippet}
     </DataTable>
   </div>
