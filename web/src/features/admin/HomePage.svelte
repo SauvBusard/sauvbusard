@@ -1,5 +1,244 @@
 <script lang="ts">
-  import PagePlaceholder from '../../lib/ui/PagePlaceholder.svelte';
+  import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
+  import CircleXIcon from '@lucide/svelte/icons/circle-x';
+  import CircleHelpIcon from '@lucide/svelte/icons/circle-help';
+  import { useQuery } from '../../lib/data';
+  import { href, navigate } from '../../app/router.svelte';
+  import ErrorState from '../../lib/ui/ErrorState.svelte';
+  import Kbd from '../../lib/ui/Kbd.svelte';
+  import Skeleton from '../../lib/ui/Skeleton.svelte';
+  import { formatBytes, formatDateTime, formatInt, formatRelative, formatTime } from '../../lib/ui/format';
+  import { adminMessage, EVENT_LABEL, getEvents, getHealth, getStorage, getSummary, TARGET_LABEL } from './api';
+  import StackedBar from './StackedBar.svelte';
+  import { TID } from './testids';
+  import './admin.css';
+
+  const summary = useQuery(() => 'admin/summary', (s) => getSummary(s));
+  const storage = useQuery(() => 'admin/storage-home', (s) => getStorage(null, s));
+  const health = useQuery(() => 'admin/health-home', (s) => getHealth(s));
+  const events = useQuery(() => 'admin/events-home', (s) => getEvents({ limit: 10 }, s));
+
+  const dead = $derived(summary.data ? Object.values(summary.data.dead_counts).reduce((a, b) => a + b, 0) : 0);
+
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key !== 'a' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (document.querySelector('dialog[open]')) return;
+    navigate('/admin/validations');
+  }
+
+  const CONTENT = new Set(['observation', 'nest', 'nest_visit', 'nest_chick', 'photo', 'video']);
+  function eventText(e: { action: string; target_type: string; target_id: string; detail: Record<string, unknown> }): string {
+    const id8 = e.target_id.slice(-8);
+    const named = typeof e.detail.pseudonym === 'string' ? e.detail.pseudonym : typeof e.detail.name === 'string' ? e.detail.name : null;
+    const subject = named ?? (CONTENT.has(e.target_type) ? `${(TARGET_LABEL[e.target_type] ?? '').toLowerCase()} ${id8}` : id8);
+    return `${EVENT_LABEL[e.action] ?? e.action} ${subject}`;
+  }
 </script>
 
-<PagePlaceholder title="Administration" owner="T67" testid="admin.home.screen" />
+<svelte:window {onkeydown} />
+
+<section class="adm-page" data-testid={TID.summary.screen}>
+  <header class="adm-head">
+    <div>
+      <h1 tabindex="-1">Administration</h1>
+      <p class="sub">Session avec double authentification active</p>
+    </div>
+  </header>
+
+  {#if summary.error}
+    <ErrorState title="Compteurs indisponibles" message={adminMessage(summary.error)} onretry={() => summary.refresh()} />
+  {:else}
+    <div class="tiles">
+      {#each [{ id: TID.summary.pending, label: 'Comptes à valider', value: summary.data?.pending_count, note: !summary.data ? 'à traiter dans la file' : summary.data.pending_count ? 'à traiter dans la file' : 'file vide', to: '/admin/validations', action: 'Traiter', key: 'a', warn: false }, { id: TID.summary.reports, label: 'Signalements', value: summary.data?.open_reports, note: 'cibles avec signalement ouvert', to: '/admin/signalements', action: 'Traiter', warn: false }, { id: TID.summary.deletions, label: 'Suppressions', value: summary.data?.deletion_pending_count, note: 'de compte en cours', to: '/admin/utilisateurs', action: 'Voir', warn: false }, { id: TID.summary.dead, label: 'Comptes inactifs', value: summary.data ? dead : undefined, note: 'inactifs, en attente ou sans synchro', to: '/admin/inactifs', action: 'Voir', warn: false }, { id: TID.summary.trash, label: 'Corbeille', value: summary.data?.trash_items, note: storage.data ? `${formatBytes(storage.data.trash_bytes)} de médias` : 'éléments', to: '/admin/corbeille', action: 'Voir', warn: false }] as tile (tile.id)}
+        <div class="tile" data-testid={tile.id}>
+          <h2>{tile.label}</h2>
+          {#if summary.data}
+            <p class="value tnum" data-testid="{tile.id}.value">{formatInt(tile.value)}</p>
+          {:else}
+            <Skeleton variant="line" width="48px" height="32px" />
+          {/if}
+          <p class="note">{tile.note}</p>
+          <a class="go" href={href(tile.to)} data-testid="{tile.id}.link">{tile.action}{#if tile.key}<Kbd keys={tile.key} />{/if}</a>
+        </div>
+      {/each}
+    </div>
+  {/if}
+
+  <div class="cols">
+    <section class="block" data-testid={TID.summary.storage} aria-labelledby="h-storage">
+      <header><h2 id="h-storage">Stockage</h2><a href={href('/admin/stockage')}>Détail</a></header>
+      {#if storage.error}
+        <ErrorState title="Stockage indisponible" message={adminMessage(storage.error)} onretry={() => storage.refresh()} />
+      {:else if storage.data}
+        {@const s = storage.data}
+        <StackedBar
+          label="Médias"
+          cap={s.media_cap_bytes}
+          segments={[
+            { label: 'Photos', bytes: s.photos_bytes },
+            { label: 'Vidéos', bytes: s.videos_bytes },
+            { label: 'Affiches', bytes: s.posters_bytes },
+            { label: 'Corbeille', bytes: s.trash_bytes },
+          ]}
+        />
+        <p class="line tnum">Base {formatBytes(s.database_bytes)} · journal WAL {formatBytes(s.wal_bytes)}</p>
+      {:else}
+        <Skeleton variant="rows" rows={3} />
+      {/if}
+    </section>
+
+    <section class="block" data-testid={TID.summary.health} aria-labelledby="h-health">
+      <header><h2 id="h-health">État</h2><a href={href('/admin/etat')}>Détail</a></header>
+      {#if health.error}
+        <ErrorState title="État indisponible" message={adminMessage(health.error)} onretry={() => health.refresh()} />
+      {:else if health.data}
+        {@const h = health.data}
+        <ul class="checks">
+          <li>{#if h.database_ok}<CircleCheckIcon size={16} class="ok" aria-hidden="true" />{:else}<CircleXIcon size={16} class="ko" aria-hidden="true" />{/if}Base {h.database_ok ? 'OK' : 'en défaut'}</li>
+          <li>{#if h.store_ok}<CircleCheckIcon size={16} class="ok" aria-hidden="true" />{:else}<CircleXIcon size={16} class="ko" aria-hidden="true" />{/if}Stockage objet {h.store_ok ? 'OK' : 'en défaut'}</li>
+          <li>
+            {#if h.backup.last_replicated_at}<CircleCheckIcon size={16} class="ok" aria-hidden="true" />Sauvegarde {formatRelative(h.backup.last_replicated_at)}{:else}<CircleHelpIcon size={16} class="unk" aria-hidden="true" />Sauvegarde inconnue{/if}
+          </li>
+        </ul>
+        <p class="line">Version <span class="mono">{h.version}</span> · démarré {formatRelative(h.started_at)}</p>
+        <p class="line tnum">Dernière purge {h.last_purge_at ? formatTime(h.last_purge_at) : '–'} · dernier snapshot {h.last_snapshot_at ? formatTime(h.last_snapshot_at) : '–'}</p>
+      {:else}
+        <Skeleton variant="rows" rows={3} />
+      {/if}
+    </section>
+  </div>
+
+  <section class="block" data-testid={TID.summary.events} aria-labelledby="h-events">
+    <header><h2 id="h-events">Dernières actions</h2><a href={href('/admin/journal')}>Journal</a></header>
+    {#if events.error}
+      <ErrorState title="Journal indisponible" message={adminMessage(events.error)} onretry={() => events.refresh()} />
+    {:else if events.data}
+      {#if events.data.items.length}
+        <ol class="events">
+          {#each events.data.items as e (e.id)}
+            <li><span class="tnum muted when">{formatDateTime(e.at)}</span><span class="who">{e.actor_pseudonym}</span><span class="what">{eventText(e)}</span></li>
+          {/each}
+        </ol>
+      {:else}
+        <p class="muted">Aucune action d’administration enregistrée.</p>
+      {/if}
+    {:else}
+      <Skeleton variant="rows" rows={4} />
+    {/if}
+  </section>
+</section>
+
+<style>
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .tile {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border-right: 1px solid var(--border);
+    min-width: 0;
+  }
+  .tile:last-child {
+    border-right: 0;
+  }
+  h2 {
+    font: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .value {
+    font: var(--title-lg);
+    line-height: 2.25rem;
+  }
+  .note {
+    font: var(--text-sm);
+    color: var(--text-muted);
+    min-height: 2.25rem;
+  }
+  .go {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: start;
+    font: var(--text-sm);
+    font-weight: 600;
+    color: var(--primary);
+    height: 24px;
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .block {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+  }
+  .block > header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .block > header a {
+    font: var(--text-sm);
+    color: var(--primary);
+  }
+  .line {
+    font: var(--text-sm);
+    color: var(--text-muted);
+  }
+  .checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .checks li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .checks :global(.ok) {
+    color: var(--primary);
+  }
+  .checks :global(.ko) {
+    color: var(--danger);
+  }
+  .checks :global(.unk) {
+    color: var(--text-muted);
+  }
+  .events {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font: var(--text-sm);
+  }
+  .events li {
+    display: grid;
+    grid-template-columns: 120px 120px 1fr;
+    gap: var(--space-3);
+    padding: var(--space-1) 0;
+    border-top: 1px solid var(--border);
+  }
+  .events li:first-child {
+    border-top: 0;
+  }
+  .who {
+    font-weight: 600;
+  }
+</style>
