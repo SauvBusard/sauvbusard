@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
+import '../../core/db/daos.dart';
 import '../../core/db/database.dart';
 import '../../core/db/db_provider.dart';
 import '../../core/device/providers.dart';
@@ -58,6 +59,8 @@ class MapFiltersNotifier extends Notifier<MapFilters> {
   }
 
   void setBasemap(Basemap value) => state = state.copyWith(basemap: value);
+
+  void reset() => state = MapFilters(basemap: state.basemap);
 }
 
 final mapFiltersProvider = NotifierProvider<MapFiltersNotifier, MapFilters>(
@@ -226,3 +229,8 @@ final visibleMapProvider = Provider<VisibleMap>((ref) {
   final filters = ref.watch(mapFiltersProvider);
   return applyFilters(data, filters, ref.watch(clockProvider).now());
 });
+
+final mapPendingObservationIdsProvider = StreamProvider<Set<String>>(
+  (ref) =>
+      ref.watch(outboxDaoProvider).watchPendingIds(OutboxEntity.observation),
+);

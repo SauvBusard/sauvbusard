@@ -3,38 +3,183 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/qa/qa_id.dart';
-import '../../core/reference/codes.dart' as codes;
+import '../../core/reference/labels.dart';
+import '../../core/ui/ui.dart';
+import '../../i18n/strings.g.dart';
 import 'map_keys.dart';
 import 'map_models.dart';
 
-const markerSize = 40.0;
+const markerBox = 48.0;
+const clusterBox = 52.0;
 
-Marker observationMarker(MapObservation o, VoidCallback onTap) {
-  return Marker(
-    point: LatLng(o.lat, o.lon),
-    width: markerSize,
-    height: markerSize,
-    child: QaId(
-      MapKeys.marker(o.id),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: codes.speciesColors[o.species],
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: Colors.white,
-              width: o.blurred ? 1 : 2,
-              strokeAlign: BorderSide.strokeAlignOutside,
+@immutable
+class MapItem {
+  const MapItem.observation(MapObservation this.observation) : nest = null;
+  const MapItem.nest(MapNest this.nest) : observation = null;
+
+  final MapObservation? observation;
+  final MapNest? nest;
+
+  String get id => observation?.id ?? nest!.id;
+  double get lat => observation?.lat ?? nest!.lat;
+  double get lon => observation?.lon ?? nest!.lon;
+  String get species => observation?.species ?? nest!.species;
+  bool get blurred => observation?.blurred ?? nest!.blurred;
+  String? get author => observation?.authorPseudonym ?? nest?.authorPseudonym;
+}
+
+@immutable
+class MapGroup {
+  const MapGroup(this.lat, this.lon, this.items);
+
+  final double lat;
+  final double lon;
+  final List<MapItem> items;
+
+  LatLng get point => LatLng(lat, lon);
+
+  Map<String, int> get distribution {
+    final counts = <String, int>{};
+    for (final i in items) {
+      counts.update(i.species, (n) => n + 1, ifAbsent: () => 1);
+    }
+    return counts;
+  }
+}
+
+class MapGroups {
+  const MapGroups({required this.exact, required this.blurred});
+
+  final List<MapGroup> exact;
+  final List<MapGroup> blurred;
+}
+
+MapGroups groupMapItems(VisibleMap visible) {
+  final exact = <String, List<MapItem>>{};
+  final blurred = <String, List<MapItem>>{};
+  void add(MapItem item) {
+    final digits = item.blurred ? 4 : 5;
+    final key =
+        '${item.lat.toStringAsFixed(digits)},${item.lon.toStringAsFixed(digits)}';
+    (item.blurred ? blurred : exact).putIfAbsent(key, () => []).add(item);
+  }
+
+  final observations = [...visible.observations]
+    ..sort((a, b) => b.observedAt.compareTo(a.observedAt));
+  for (final o in observations) {
+    add(MapItem.observation(o));
+  }
+  for (final n in visible.nests) {
+    add(MapItem.nest(n));
+  }
+  List<MapGroup> build(Map<String, List<MapItem>> source) => [
+    for (final items in source.values)
+      MapGroup(items.first.lat, items.first.lon, items),
+  ];
+  return MapGroups(exact: build(exact), blurred: build(blurred));
+}
+
+class MapMarkerKey extends ValueKey<String> {
+  const MapMarkerKey(super.value, this.distribution);
+
+  final Map<String, int> distribution;
+
+  int get weight => distribution.values.fold(0, (a, b) => a + b);
+}
+
+typedef MapItemTap = void Function(MapItem item);
+typedef MapGroupTap = void Function(MapGroup group);
+
+String itemSemanticLabel(MapItem item) {
+  final o = item.observation;
+  if (o != null) {
+    return t.map.marker.observation(
+      species: speciesLabel(o.species),
+      date: SbFormat.date(o.observedAt.toLocal()),
+    );
+  }
+  final n = item.nest!;
+  return t.map.marker.nest(
+    species: speciesLabel(n.species),
+    status: nestStatusLabel(n.status),
+  );
+}
+
+Widget itemBadge(
+  MapItem item, {
+  double size = 36,
+  bool own = false,
+  bool unsynced = false,
+}) {
+  final o = item.observation;
+  if (o != null) {
+    return SbSpeciesBadge(
+      species: o.species,
+      size: size,
+      own: own,
+      unsynced: unsynced,
+    );
+  }
+  final n = item.nest!;
+  return SbNestBadge(status: n.status, species: n.species, size: size);
+}
+
+Marker exactMarker(
+  MapGroup group, {
+  required Set<String> pending,
+  required String? me,
+  required MapItemTap onItem,
+  required MapGroupTap onStack,
+}) {
+  final distribution = group.distribution;
+  if (group.items.length > 1) {
+    final label = t.map.marker.stack(count: group.items.length);
+    return Marker(
+      key: MapMarkerKey('stack-${group.items.first.id}', distribution),
+      point: group.point,
+      width: clusterBox,
+      height: clusterBox,
+      child: QaId(
+        MapKeys.marker('stack.${group.items.first.id}'),
+        child: Semantics(
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onStack(group),
+            child: Center(
+              child: SbClusterBubble(
+                count: group.items.length,
+                distribution: distribution,
+              ),
             ),
           ),
-          child: Text(
-            codes.speciesAbbr[o.species] ?? 'B?',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+  final item = group.items.single;
+  final o = item.observation;
+  return Marker(
+    key: MapMarkerKey(item.id, distribution),
+    point: group.point,
+    width: markerBox,
+    height: markerBox,
+    child: QaId(
+      MapKeys.marker(item.id),
+      child: Semantics(
+        button: true,
+        label: itemSemanticLabel(item),
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onItem(item),
+          child: Center(
+            child: itemBadge(
+              item,
+              own: o != null && me != null && o.authorPseudonym == me,
+              unsynced: o != null && pending.contains(o.id),
             ),
           ),
         ),
@@ -43,45 +188,54 @@ Marker observationMarker(MapObservation o, VoidCallback onTap) {
   );
 }
 
-Marker nestMarker(MapNest n, VoidCallback onTap) {
-  final status = nestStatusColors[n.status] ?? Colors.grey;
+Marker blurMarker(
+  MapGroup group, {
+  required MapItemTap onItem,
+  required MapGroupTap onStack,
+}) {
+  final single = group.items.length == 1;
+  final id = single ? group.items.single.id : 'cell.${group.items.first.id}';
   return Marker(
-    point: LatLng(n.lat, n.lon),
-    width: markerSize,
-    height: markerSize,
+    point: group.point,
+    width: markerBox,
+    height: markerBox,
     child: QaId(
-      MapKeys.marker(n.id),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: status,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: codes.speciesColors[n.species] ?? Colors.grey,
-              width: 4,
-            ),
+      MapKeys.marker(id),
+      child: Semantics(
+        button: true,
+        label: single
+            ? itemSemanticLabel(group.items.single)
+            : t.map.marker.cell(count: group.items.length),
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => single ? onItem(group.items.single) : onStack(group),
+          child: Center(
+            child: SbBlurCell(pill: true, count: group.items.length),
           ),
-          child: const Icon(Icons.egg, color: Colors.white, size: 20),
         ),
       ),
     ),
   );
 }
 
-Widget clusterBubble(BuildContext context, int count) {
-  final scheme = Theme.of(context).colorScheme;
-  return Container(
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: scheme.primary,
-      shape: BoxShape.circle,
-      border: Border.all(color: Colors.white, width: 2),
-    ),
-    child: Text(
-      '$count',
-      style: TextStyle(color: scheme.onPrimary, fontWeight: FontWeight.bold),
-    ),
+Widget clusterBuilder(BuildContext context, List<Marker> markers) {
+  final distribution = <String, int>{};
+  var count = 0;
+  for (final m in markers) {
+    final key = m.key;
+    if (key is MapMarkerKey) {
+      count += key.weight;
+      key.distribution.forEach(
+        (code, n) => distribution.update(code, (v) => v + n, ifAbsent: () => n),
+      );
+    } else {
+      count += 1;
+    }
+  }
+  return SbClusterBubble(
+    count: count,
+    distribution: distribution,
+    semanticLabel: t.map.marker.cluster(count: count),
   );
 }
