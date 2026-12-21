@@ -1,6 +1,6 @@
 # Palette SauvBusard
 
-Logo : busard cendré mâle vu en vol plané (gris clair, main noire à quatre rémiges digitées, barre alaire, croupion blanc, longue queue grise) au-dessus d'une couronne de deux épis de blé, symbole de la protection des nids dans les cultures. Dessin original.
+Logo : busard cendré mâle vu en vol plané (gris clair, main noire à quatre rémiges digitées, barre alaire, croupion blanc, longue queue grise) au centre du disque, les ailes sur le diamètre, au-dessus d'une couronne de deux épis de blé, symbole de la protection des nids dans les cultures. Dessin original.
 
 ## Couleurs
 
