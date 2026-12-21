@@ -37,14 +37,14 @@ export interface Hidden {
   lon: number
 }
 
-export function leaks(text: string, contacts: string[], hidden: Hidden[]): string[] {
+export function leaks(text: string, contacts: (string | null)[], hidden: Hidden[]): string[] {
   const problems: string[] = []
   const rows = parseCsv(text)
   const header = rows[0] ?? []
   const idCol = header.findIndex((h) => /^(id|identifiant)$/i.test(h.trim()))
   const coordCols = header.map((h, i) => (/^(lat|lon|lng|latitude|longitude|position|coord)/i.test(h.trim()) ? i : -1)).filter((i) => i >= 0)
   for (const h of header) if (/farmer|agriculteur|contact/i.test(h)) problems.push(`colonne ${h}`)
-  for (const c of contacts) if (text.includes(c)) problems.push(`contact ${c}`)
+  for (const c of contacts) if (c && text.includes(c)) problems.push(`contact ${c}`)
   for (const rec of hidden) {
     for (const v of [rec.lat, rec.lon]) if (text.includes(v.toFixed(4))) problems.push(`coordonnée exacte ${v.toFixed(4)} de ${rec.id}`)
   }

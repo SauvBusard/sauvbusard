@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test'
 import { test as base, expect } from './step'
-import { installMock, fixtures, PASSWORD, TOTP } from './mock/mock.js'
+import { installMock as rawInstallMock, fixtures, PASSWORD, TOTP } from './mock/mock.js'
 
-export type Mock = Awaited<ReturnType<typeof installMock>>
-export type MockOptions = { as?: string; loggedIn?: boolean; mfa?: boolean; empty?: boolean }
+export type Mock = Awaited<ReturnType<typeof rawInstallMock>>
+export type MockOptions = { as?: string; loggedIn?: boolean; mfa?: boolean; empty?: boolean; state?: unknown; role?: string; quiet?: boolean }
+
+export const installMock = (page: Page, options: MockOptions = {}): Promise<Mock> => rawInstallMock(page, options as Record<string, never>)
 
 export const test = base.extend<{ mockOptions: MockOptions; mock: Mock }>({
   mockOptions: [{ loggedIn: false }, { option: true }],
@@ -17,7 +19,7 @@ export const test = base.extend<{ mockOptions: MockOptions; mock: Mock }>({
   }
 })
 
-export { expect, fixtures, installMock, PASSWORD, TOTP }
+export { expect, fixtures, PASSWORD, TOTP }
 
 export const T = (page: Page, id: string) => page.getByTestId(id)
 
