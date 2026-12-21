@@ -21,6 +21,7 @@ abstract final class SettingsKeys {
   static const audit = 'settings.audit';
   static const security = 'settings.security';
   static const blockedUsers = 'settings.blocked_users';
+  static const trash = 'settings.trash';
   static const aboutScreen = 'about.screen';
   static const aboutSupportContact = 'about.support_contact';
 

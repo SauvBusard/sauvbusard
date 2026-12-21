@@ -206,27 +206,31 @@ Connecté `obs_alice`.
 |---|---|---|---|
 | 1 | Onglet Nids > « + Nid » | Statut « Nid supposé », espèce indéterminée, fiche NID, Naissance, « Pas d'intervention », accord « En attente », position GPS | `shell.nav.nests`, `nests.new`, `nest_form.status`, `nest_form.sheet_type`, `nest_form.nest_type` |
 | 2 | Espèce cendré, INSEE `54528`, lieu-dit « Le Grand Champ », code local `A-01`, culture « Blé (non barbu) », enregistrer | Détail : « Nid supposé », action « Passer au drone », code national `26CP54528A` | `nest_form.species`, `nest_form.commune_insee`, `nest_form.lieu_dit`, `nest_form.local_code`, `nest_form.habitat`, `nest_form.save`, `nest_detail.status`, `nest_detail.next_action`, `nest_detail.national_code` |
-| 3 | Regarder les transitions | Seulement « Nid localisé » et « Nid en échec » | `nest_detail.transition.located`, `nest_detail.transition.failed` |
-| 4 | « Nid localisé », confirmer | Action « Poser un jalon, prévenir l'agriculteur » | `nest_detail.transition.located`, `nest_detail.transition.confirm` |
+| 3 | Regarder la frise et la carte « Prochaine étape » | Frise à 6 étapes, « Nid supposé » courant ; bouton plein « Nid localisé » (étape suivante) et bouton contour danger « Nid en échec » (autre issue) ; pas d'autre transition | `nest_detail.lifecycle`, `nest_detail.transition.located`, `nest_detail.transition.failed` |
+| 4 | « Nid localisé » : la feuille de confirmation propose la date (aujourd'hui par défaut) ; confirmer | Action « Poser un jalon, prévenir l'agriculteur » ; la frise date l'étape franchie | `nest_detail.transition.located`, `nest_detail.transition.confirm` |
 | 5 | Modifier : drone oui, 2 survols, accord « Oui », date de contact, contact « Agriculteur Fictif », jalons oui | Contact visible pour l'auteur | `nest_detail.edit`, `nest_form.drone_used`, `nest_form.drone_flights`, `nest_form.farmer_agreement`, `nest_form.farmer_contacted_on`, `nest_form.farmer_contact`, `nest_form.stakes` |
 | 6 | Transition « Nid jalonné » | Action « Poser un enclos » | `nest_detail.transition.marked` |
 | 7 | Modifier : protection « Cage sans fond », date de pose, déplacements 15 m et 20 m | Total « 35 m » | `nest_form.protection_method`, `nest_form.protection_installed_on`, `nest_form.move.add`, `nest_form.move.0`, `nest_form.move.1`, `nest_form.moves_total` |
 | 8 | Transition « Protégé » | Action « Contrôler régulièrement » | `nest_detail.transition.protected` |
-| 9 | « Ajouter une visite » : 4 œufs, 0 poussin, note | Visite listée et datée | `nest_detail.visit.add`, `visit_form.visited_at`, `visit_form.eggs_seen`, `visit_form.chicks_seen`, `visit_form.notes`, `visit_form.save`, `nest_detail.visit.0` |
-| 10 | « Ajouter un poussin » : bague `FRP-0100`, 250 g, « Femelle probable », aile 98 mm, baguage 15/06/2026 | Aperçu « 14 jours, né le 01/06/2026 » ; poussin listé | `nest_detail.chick.add`, `chick_form.ring_number`, `chick_form.weight_g`, `chick_form.sex`, `chick_form.wing_mm`, `chick_form.ringed_on`, `chick_form.age_preview`, `chick_form.save`, `nest_detail.chick.0` |
+| 9 | « Ajouter une visite » : 4 œufs, 0 poussin, note | Visite listée et datée, œufs et poussins en pictogrammes « ×4 » et « ×0 » sur une seule ligne | `nest_detail.visit.add`, `visit_form.visited_at`, `visit_form.eggs_seen`, `visit_form.chicks_seen`, `visit_form.notes`, `visit_form.save`, `nest_detail.visit.0` |
+| 10 | « Ajouter un poussin » : bague `FRP-0100`, 250 g, « Femelle probable », aile 98 mm, baguage 15/06/2026 | Aperçu « 14 jours · né le 01/06/2026 » avec jauge d'âge et « Table CEBC Chizé, busard cendré » ; poussin listé avec « 14 jours · né le 01/06/2026 » | `nest_detail.chick.add`, `chick_form.ring_number`, `chick_form.weight_g`, `chick_form.sex`, `chick_form.wing_mm`, `chick_form.ringed_on`, `chick_form.age_preview`, `chick_form.save`, `nest_detail.chick.0` |
 | 11 | Modifier : 3 poussins max, 2 envolés avant moisson, 1 après, date d'envol, date de moisson précision « avant » | Total à l'envol « 3 » | `nest_form.chicks_max`, `nest_form.fledged_before_harvest`, `nest_form.fledged_after_harvest`, `nest_form.fledged_total`, `nest_form.fledging_on`, `nest_form.harvest_on`, `nest_form.harvest_precision` |
 | 12 | « Jeunes à l'envol » puis « Envol, enclos retiré » | Action « Fiche prête à exporter » ; aucune transition | `nest_detail.transition.fledged`, `nest_detail.transition.fledged_cleared` |
-| 13 | Ouvrir l'historique | 6 événements datés, dans l'ordre | `nest_detail.history`, `nest_detail.history.5` |
+| 13 | Ouvrir la ligne « Historique des statuts (6) » | Une feuille liste 6 événements datés, dans l'ordre | `nest_detail.history`, `nest_detail.history.5` |
 | 14 | Modifier : 12 œufs | Avertissement non bloquant « Valeur inhabituelle » | `nest_form.eggs_count`, `nest_form.warning` |
+| 14b | Formulaire de nid : puces de saut « Essentiel · Dates · Ponte · Jeunes · Protection · Adultes · Agriculteur · Remarques » ; dates vides « Non renseignée » avec bouton effacer ; légende de confidentialité sous le contact agriculteur ; aile hors table (300 mm) dans le formulaire de poussin | Chaque puce défile jusqu'à sa section ; « Hors de la table (8 à 32 jours) » et jauge en butée | `nest_form.jump.essential`, `nest_form.jump.dates`, `nest_form.jump.laying`, `nest_form.jump.chicks`, `nest_form.jump.protection`, `nest_form.jump.adults`, `nest_form.jump.farmer`, `nest_form.jump.remarks`, `chick_form.age_preview` |
+| 15 | Onglet Nids : puces de filtre | Chaque puce affiche son effectif ; « À agir » liste les nids localisés ou jalonnés et ceux sans visite depuis plus de 7 jours ; « Terminés » les statuts finaux ; une liste vide affiche un message sans quitter l'écran | `nests.filter.active`, `nests.filter.todo`, `nests.filter.done`, `nests.filter.all`, `nests.filtered_empty`, `nests.item.<id>` |
+| 16 | Fiche : « Ajouter une photo » (galerie), puis supprimer la photo, confirmer | Vignette ajoutée (12 photos au plus, `nest_detail.photo.limit` à la 12e) ; après suppression, bandeau « Photo mise à la corbeille » avec « Annuler » ; Annuler restaure la photo | `nest_detail.photo.add`, `nest_detail.photo.source.gallery`, `nest_detail.photo.0`, `nest_detail.photo.0.delete`, `nest_detail.photo.confirm`, `nest_detail.toast`, `nest_detail.undo` |
+| 17 | Supprimer une visite, confirmer, puis « Annuler » dans le bandeau | La visite revient ; même comportement pour un poussin | `nest_detail.visit.delete.0`, `nest_detail.item_delete.confirm`, `nest_detail.undo` |
 
 ### P13 Nid en échec — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Nouveau nid → localisé → protégé (méthode « Clôture électrique ») | Statut protégé | `nest_detail.transition.located`, `nest_detail.transition.protected` |
-| 2 | « Protégé en échec », cause « Prédation » dans la boîte de dialogue | Action « Retirer l'enclos » | `nest_detail.transition.failed_protected`, `nest_detail.transition.note` |
+| 2 | « Protégé en échec », cause « Prédation » dans la feuille de confirmation | Action « Retirer l'enclos » | `nest_detail.transition.failed_protected`, `nest_detail.transition.note` |
 | 3 | « Nid en échec » | Statut final | `nest_detail.transition.failed` |
-| 4 | Supprimer, confirmer | Disparaît de la liste | `nest_detail.delete`, `nest_detail.delete.confirm` |
+| 4 | Menu « … » > Supprimer ce nid, confirmer | Disparaît de la liste ; bandeau « Nid mis à la corbeille » avec « Annuler » | `nest_detail.more`, `nest_detail.delete`, `nest_detail.delete.confirm`, `nest_detail.toast`, `nest_detail.undo` |
 
 La cause saisie dans la boîte de transition est écrite dans `failure_cause` du nid (fonctionne hors ligne).
 
@@ -307,7 +311,7 @@ Anonyme, puis `obs_alice` aux étapes 11-12.
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Alice : carte, `NEST_BRUNO` | Maille floutée, badge | `map.marker.NEST_BRUNO`, `map.popup` |
-| 2 | Ouvrir la fiche | Pas de commune, lieu-dit, code national, contact ; ni modification ni transition | `nest_detail.precision`, `nest_detail.farmer_contact` (absent), `nest_detail.edit` (absent) |
+| 2 | Ouvrir la fiche | Zone floutée dessinée (jamais un point ni des coordonnées), « Nid flouté · maille de ~5 km » ; pas de commune, lieu-dit, code national, contact ; ni modification ni transition | `nest_detail.precision`, `nest_detail.farmer_contact` (absent), `nest_detail.edit` (absent) |
 | 3 | `coord_chloe` ouvre `NEST_BRUNO` | Exact, lieu-dit, contact agriculteur, toutes transitions | `nest_detail.precision`, `nest_detail.farmer_contact`, `nest_detail.transition.failed` |
 | 4 | Chloé ouvre un nid hors secteur | Flouté | `nest_detail.precision` |
 | 5 | `admin_dan` : Réglages > Journal d'accès | Ligne `coord_chloe` / `NEST_BRUNO` du jour | `settings.audit`, `audit.item.0` |
@@ -781,8 +785,10 @@ Connecté `admin_dan` (session 2FA). Fichier `qa/fixtures/secteur_sud.geojson` (
 | Profil public, réputation, recommandation | P11 |
 | Fiche de nid, transitions, actions conseillées | P12, P13 |
 | Visites, poussins, âge | P12 |
+| Filtres de la liste des nids, corbeille et annulation, photos de nid | P12, P13 |
 | Protection, déplacements, totaux, code national | P12 |
 | Contrôles de cohérence | P12 |
+| Formulaire de nid : barre de sauts, champs de date, aide à l'âge hors table | P12 (14b) |
 | Statistiques | P14 |
 | Export PNG (app) | P14 |
 | Export CSV (app) | P15 |

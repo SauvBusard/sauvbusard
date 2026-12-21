@@ -8,6 +8,7 @@ import 'edit_profile_screen.dart';
 import 'security_journal_screen.dart';
 import 'security_screen.dart';
 import 'settings_screen.dart';
+import 'trash/trash_routes.dart';
 
 GoRoute _page(String path, GoRouterWidgetBuilder builder) =>
     GoRoute(path: path, builder: builder);
@@ -21,4 +22,5 @@ List<RouteBase> settingsRoutes() => [
   _page('/settings/delete', (_, _) => const DeleteAccountScreen()),
   _page('/settings/audit', (_, _) => const AuditScreen()),
   _page('/about', (_, _) => const AboutScreen()),
+  ...trashRoutes(),
 ];

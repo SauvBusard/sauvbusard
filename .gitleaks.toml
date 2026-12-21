@@ -1,0 +1,13 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fictional credentials in tests, QA seeds and example files"
+paths = [
+  '''(^|/)tests?/''',
+  '''(^|/)integration_test/''',
+  '''(^|/)e2e/''',
+  '''^qa/''',
+  '''\.test\.ts$''',
+  '''\.env\.example$''',
+]

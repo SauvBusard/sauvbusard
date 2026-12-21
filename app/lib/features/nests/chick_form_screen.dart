@@ -12,8 +12,9 @@ import '../../core/qa/qa_id.dart';
 import '../../core/reference/chick_age.dart';
 import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
-import '../../core/ui/choice_field.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import 'chick_age_gauge.dart';
 import 'form_widgets.dart';
 import 'nest_rules.dart';
 import 'nests_keys.dart';
@@ -42,6 +43,9 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ScaffoldMessenger.of(context).clearSnackBars();
+    });
     _load();
   }
 
@@ -79,18 +83,23 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
     return measured == null ? null : chickBirthDate(measured, _ageDays);
   }
 
-  String? get _agePreview {
-    final days = _ageDays;
-    final birth = _birth;
-    if (_wingMm == null) return null;
-    if (!codes.speciesNationalCode.containsKey(_species) ||
-        _species == 'macrourus' ||
-        _species == 'maillardi' ||
-        _species == 'unknown') {
-      return t.nests.chick.age_needs_species;
-    }
-    if (days == null || birth == null) return t.nests.chick.age_unknown;
-    return t.nests.chick.age_preview(days: '$days', date: displayDate.format(birth));
+  bool get _tableSpecies =>
+      _species == 'pygargus' || _species == 'cyaneus' || _species == 'aeruginosus';
+
+  int get _tableMin => codes.wingAgeTable.keys.reduce((a, b) => a < b ? a : b);
+
+  int get _tableMax => codes.wingAgeTable.keys.reduce((a, b) => a > b ? a : b);
+
+  bool get _outOfTable => _tableSpecies && _wingMm != null && _ageDays == null;
+
+  bool get _pinnedAtMax {
+    final reference = codes.wingAgeTable[_tableMin];
+    final first = switch (_species) {
+      'pygargus' => reference?.pygargus,
+      'cyaneus' => reference?.cyaneus,
+      _ => reference?.aeruginosus,
+    };
+    return first != null && _wingMm != null && _wingMm! > first;
   }
 
   List<String> _errors() {
@@ -130,10 +139,110 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
           now: now,
         );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(t.nests.chick.saved)),
-    );
+    SbToast.show(context, message: t.nests.chick.saved);
     context.pop();
+  }
+
+  PreferredSizeWidget _bar(String title) => SbAppBar.preferred(
+        context,
+        SbAppBar(
+          title: title,
+          leading: SbLeading.close,
+          onLeading: () => context.pop(),
+          leadingLabel: t.common.close,
+        ),
+      );
+
+  Widget _ageAid(BuildContext context) {
+    final sb = context.sb;
+    final ui = t.nests.form_ui;
+    final days = _ageDays;
+    final birth = _birth;
+    final hasWing = _wingMm != null;
+    if (!_tableSpecies) {
+      if (!hasWing) return const SizedBox.shrink();
+      return QaId(
+        NestsKeys.chickAgePreview,
+        child: SbCard(
+          tone: SbTone.warning,
+          child: Text(t.nests.chick.age_needs_species, style: sb.text.bodySmall),
+        ),
+      );
+    }
+    final gauge = ChickAgeGauge(
+      minDays: _tableMin,
+      maxDays: _tableMax,
+      ageDays: days,
+      outOfTable: _outOfTable,
+      pinnedAtMax: _pinnedAtMax,
+    );
+    if (!hasWing) return gauge;
+    final label = speciesLabel(_species);
+    final species = label.isEmpty
+        ? label
+        : '${label[0].toLowerCase()}${label.substring(1)}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        gauge,
+        const SizedBox(height: 12),
+        QaId(
+          NestsKeys.chickAgePreview,
+          child: SbCard(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SbIcon(SbIcons.wingRuler, size: 28, color: sb.colors.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _outOfTable || days == null || birth == null
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              size: 20,
+                              color: sb.colors.warning,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                ui.age_out(
+                                  min: '$_tableMin',
+                                  max: '$_tableMax',
+                                ),
+                                style: sb.text.titleSmall.copyWith(
+                                  color: sb.colors.warning,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              ui.age_line(
+                                days: '$days',
+                                date: displayDate.format(birth),
+                              ),
+                              style: sb.text.titleSmall,
+                            ),
+                            Text(
+                              ui.age_table(species: species),
+                              style: sb.text.caption.copyWith(
+                                color: sb.colors.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -143,43 +252,68 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
         : t.nests.chick_edit_title;
     if (_loading) {
       return Scaffold(
-        appBar: AppBar(title: Text(title)),
-        body: const Center(child: CircularProgressIndicator()),
+        appBar: _bar(title),
+        body: const Padding(
+          padding: EdgeInsets.all(16),
+          child: SbSkeleton(kind: SbSkeletonKind.list, count: 3),
+        ),
       );
     }
+    final sb = context.sb;
     final errors = _errors();
     final f = t.nests.chick;
-    final preview = _agePreview;
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: _bar(title),
       body: QaId(
         NestsKeys.chickScreen,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(sb.margin, 16, sb.margin, 32),
           children: [
             FormText(
               qaKey: NestsKeys.chickRingNumber,
               label: f.ring_number,
               value: _ring,
-              upper: true,
+              mono: true,
               onChanged: (v) => setState(() => _ring = v),
             ),
-            const SizedBox(height: 12),
-            FormText(
-              qaKey: NestsKeys.chickWeightG,
-              label: f.weight_g,
-              value: _weight,
-              number: true,
-              onChanged: (v) => setState(() => _weight = v),
+            const SizedBox(height: 24),
+            SbGroupHeader(label: t.nests.form_ui.wing_group),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SbStepper(
+                  qaKey: NestsKeys.chickWingMm,
+                  label: f.wing_mm,
+                  max: 999,
+                  value: int.tryParse(_wing.trim()) ?? 0,
+                  incrementLabel: t.nests.form_ui.increase(field: f.wing_mm),
+                  decrementLabel: t.nests.form_ui.decrease(field: f.wing_mm),
+                  onChanged: (v) => setState(() => _wing = '$v'),
+                ),
+                const SizedBox(width: 8),
+                Text('mm', style: sb.text.titleSmall),
+              ],
             ),
-            const SizedBox(height: 12),
-            ChoiceField<String>(
+            const SizedBox(height: 16),
+            _ageAid(context),
+            const SizedBox(height: 16),
+            FormDate(
+              qaKey: NestsKeys.chickRingedOn,
+              label: f.ringed_on,
+              value: _ringedOn,
+              onChanged: (v) => setState(() => _ringedOn = v),
+            ),
+            const SizedBox(height: 16),
+            FormChoice<String>(
               qaKey: NestsKeys.chickSex,
               label: f.sex,
               value: _sex,
-              options: [
+              perRow: 2,
+              choices: [
                 for (final s in codes.chickSexes)
-                  ChoiceOption(
+                  SbChoice(
                     value: s,
                     label: chickSexLabel(s),
                     code: s == '?' ? 'unknown' : s,
@@ -187,49 +321,29 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
               ],
               onChanged: (v) => setState(() => _sex = v),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             FormText(
-              qaKey: NestsKeys.chickWingMm,
-              label: f.wing_mm,
-              value: _wing,
+              qaKey: NestsKeys.chickWeightG,
+              label: f.weight_g,
+              value: _weight,
               number: true,
-              onChanged: (v) => setState(() => _wing = v),
-            ),
-            const SizedBox(height: 12),
-            FormDate(
-              qaKey: NestsKeys.chickRingedOn,
-              label: f.ringed_on,
-              value: _ringedOn,
-              onChanged: (v) => setState(() => _ringedOn = v),
-            ),
-            if (preview != null) ...[
-              const SizedBox(height: 12),
-              QaId(
-                NestsKeys.chickAgePreview,
-                child: Text(
-                  preview,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            ],
-            if (errors.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              for (final e in errors)
-                Text(
-                  e,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-            ],
-            const SizedBox(height: 24),
-            QaId(
-              NestsKeys.chickSave,
-              child: FilledButton.icon(
-                onPressed: errors.isEmpty && !_saving ? _save : null,
-                icon: const Icon(Icons.check),
-                label: Text(t.common.save),
-              ),
+              errorText: isBlankOrNonNegative(_weight)
+                  ? null
+                  : t.nests.validation.number(field: f.weight_g),
+              onChanged: (v) => setState(() => _weight = v),
             ),
           ],
+        ),
+      ),
+      bottomNavigationBar: SbStickyActionBar(
+        reason: errors.isEmpty ? null : errors.join('\n'),
+        primary: SbButton(
+          qaKey: NestsKeys.chickSave,
+          label: t.common.save,
+          expanded: true,
+          leading: const Icon(Icons.check_rounded),
+          loading: _saving,
+          onPressed: errors.isEmpty && !_saving ? _save : null,
         ),
       ),
     );

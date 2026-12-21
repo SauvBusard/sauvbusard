@@ -105,6 +105,14 @@ class SettingsScreen extends ConsumerWidget {
             title: s.section_data,
             children: [
               SbListRow(
+                qaKey: SettingsKeys.trash,
+                leading: const Icon(Icons.delete_outline_rounded),
+                title: s.trash,
+                subtitle: s.trash_hint,
+                chevron: true,
+                onTap: () => context.push('/settings/trash'),
+              ),
+              SbListRow(
                 qaKey: SettingsKeys.exportData,
                 leading: const Icon(Icons.file_download_outlined),
                 title: s.export_data,
