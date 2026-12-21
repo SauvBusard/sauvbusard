@@ -7,15 +7,11 @@
   import { SHELL } from './testids';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
-  let enabled = $state(prefs.shortcuts);
-  $effect(() => {
-    if (enabled !== prefs.shortcuts) setShortcuts(enabled);
-  });
 </script>
 
 <Dialog bind:open title="Raccourcis clavier" description="Les raccourcis à une touche ne s’appliquent pas pendant la saisie dans un champ." width={760} testid={SHELL.shortcutsDialog}>
   {#snippet header()}
-    <div class="toggle"><Switch label="Raccourcis à une touche" bind:checked={enabled} /></div>
+    <div class="toggle"><Switch label="Raccourcis à une touche" bind:checked={() => prefs.shortcuts, setShortcuts} /></div>
   {/snippet}
   <div class="cols">
     {#each SHORTCUTS as group (group.group)}
