@@ -3,3 +3,5 @@ dist
 public/legal.json
 .env.local
 public/jpegli/
+
+src/lib/api/schema.gen.ts

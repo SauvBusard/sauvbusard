@@ -84,10 +84,13 @@ export interface BatchOperation {
   note?: string | null;
 }
 
+export type BatchStatus = 'applied' | 'stale' | 'forbidden' | 'invalid' | 'not_found';
+
 export interface BatchResult {
+  index: number;
   id: string;
-  status: number;
-  code?: string;
+  status: BatchStatus;
+  error?: { code: string; detail?: string };
   record?: Record<string, unknown>;
 }
 
