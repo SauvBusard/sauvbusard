@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
+    <clipPath id="band"><path d="M230 269.7 L370 239 L380 262 L240 292 Z"/></clipPath>
     <clipPath id="tipn"><path d="M120 0 L330 0 L250 150 L150 190 Z"/></clipPath>
     <clipPath id="tipf"><path d="M340 0 L460 0 L440 170 L352 128 Z"/></clipPath>
     <path id="far" d="M292 262 C306 204 340 124 412 58 C408 96 398 140 382 180 C368 216 350 248 334 270 Z"/>
@@ -15,7 +16,7 @@
   <path fill="#0F1A21" d="M70 338 L84 318 L104 312 L116 342 L90 350 Z"/>
   <path fill="#F2B632" d="M398 262 L412 268 C416 272 414 280 408 286 C408 280 404 276 398 276 Z"/>
   <use href="#near" fill="#C9D5DC"/>
-  <path fill="#5F7684" d="M344 258 C320 262 290 268 262 276 L256 264 C286 256 318 250 342 246 Z"/>
+  <use href="#near" fill="#5F7684" clip-path="url(#band)"/>
   <use href="#near" fill="#0F1A21" clip-path="url(#tipn)"/>
   <circle cx="384" cy="264" r="4.5" fill="#0F1A21"/>
 </svg>
