@@ -24,5 +24,6 @@ void main() {
       await waitFor(tester, byQa('map.view'));
       expect(byQa('shell.nav.map'), findsOneWidget);
     });
+    qaFinish();
   });
 }

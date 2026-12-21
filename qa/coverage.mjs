@@ -83,7 +83,7 @@ export function collectCodeKeys(root) {
   const declared = new Set()
   const anywhereApp = new Set()
   const webIds = new Set()
-  const literal = /(['"])([a-z][a-z0-9_]*(?:\.[A-Za-z0-9_<>$\-{}]+)+)\1/g
+  const literal = /(['"`])([a-z][a-z0-9_]*(?:\.[A-Za-z0-9_<>$\-{}]+)+)\1/g
   for (const file of walk(appLib, (f) => f.endsWith('.dart'))) {
     const text = readFileSync(file, 'utf8')
     for (const m of text.matchAll(literal)) anywhereApp.add(m[2])
