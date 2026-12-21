@@ -8,15 +8,65 @@ use crate::app::AppState;
 use crate::db;
 use crate::error::{ApiError, ApiResult, FieldError};
 use crate::geo;
+use crate::media::sign::UrlSigner;
 use chrono::Duration;
 use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection};
 
-pub const SELECT: &str = "SELECT o.*, CASE WHEN u.deletion_due_at IS NULL THEN u.pseudonym END AS author_pseudonym FROM observations o LEFT JOIN users u ON u.id = o.author_id";
+macro_rules! columns {
+    () => {
+        "SELECT o.*, CASE WHEN u.deletion_due_at IS NULL THEN u.pseudonym END AS author_pseudonym"
+    };
+}
+
+macro_rules! from {
+    () => {
+        " FROM observations o LEFT JOIN users u ON u.id = o.author_id"
+    };
+}
+
+pub const COLUMNS: &str = columns!();
+pub const FROM: &str = from!();
+pub const SELECT: &str = concat!(columns!(), from!());
 
 pub enum Outcome {
     Applied,
     Stale,
+}
+
+#[derive(Clone, Debug)]
+pub enum Precondition {
+    Any,
+    Version(String),
+}
+
+impl Precondition {
+    pub fn parse(raw: &str) -> Option<Precondition> {
+        let t = raw.trim();
+        if t == "*" {
+            return Some(Precondition::Any);
+        }
+        let t = t.strip_prefix("W/").unwrap_or(t);
+        let t = t.trim_matches('"');
+        time::parse(t).map(|d| Precondition::Version(time::fmt(d)))
+    }
+
+    pub fn matches(&self, stored: &str) -> bool {
+        match self {
+            Precondition::Any => true,
+            Precondition::Version(v) => v == stored,
+        }
+    }
+}
+
+pub fn next_version(stored: &str) -> String {
+    std::cmp::max(time::now(), time::bump(stored))
+}
+
+pub fn with_current_stamp(obj: &Obj) -> Obj {
+    let mut owned = obj.clone();
+    owned.insert("updated_at".into(), Value::String(time::now()));
+    owned
 }
 
 pub async fn view_row(
@@ -25,6 +75,7 @@ pub async fn view_row(
     viewer: &Actor,
     grid_m: f64,
     with_duplicates: bool,
+    signer: &UrlSigner,
 ) -> Result<Value, sqlx::Error> {
     let sp = spec::observation();
     let mut m = row_json(row, &sp.fields, sp.server_cols);
@@ -41,6 +92,10 @@ pub async fn view_row(
     m.insert(
         "photos".into(),
         Value::Array(store::photos_of(conn, "observation_id", &id).await?),
+    );
+    m.insert(
+        "videos".into(),
+        Value::Array(store::videos_of(conn, "observation_id", &id, viewer, signer).await?),
     );
     let (up, down) = store::counted_votes(conn, &id).await?;
     m.insert("votes_up".into(), up.into());
@@ -114,7 +169,15 @@ pub async fn load(
         return Ok(None);
     }
     Ok(Some(
-        view_row(&mut conn, &row, viewer, state.blur_grid(), with_duplicates).await?,
+        view_row(
+            &mut conn,
+            &row,
+            viewer,
+            state.blur_grid(),
+            with_duplicates,
+            &state.signer,
+        )
+        .await?,
     ))
 }
 
@@ -124,7 +187,23 @@ pub fn parse_object(raw: &Value) -> ApiResult<&Obj> {
 }
 
 pub async fn write(state: &AppState, actor: &Actor, raw: &Value) -> ApiResult<(String, Outcome)> {
-    let obj = parse_object(raw)?;
+    write_with(state, actor, raw, None).await
+}
+
+pub async fn write_with(
+    state: &AppState,
+    actor: &Actor,
+    raw: &Value,
+    pre: Option<&Precondition>,
+) -> ApiResult<(String, Outcome)> {
+    let parsed = parse_object(raw)?;
+    let stamped;
+    let obj = if pre.is_some() {
+        stamped = with_current_stamp(parsed);
+        &stamped
+    } else {
+        parsed
+    };
     let sp = spec::observation();
     let mut errors: Vec<FieldError> = Vec::new();
     let mut vals = validate(&sp.fields, obj, &mut errors);
@@ -175,8 +254,15 @@ pub async fn write(state: &AppState, actor: &Actor, raw: &Value) -> ApiResult<(S
             return Err(ApiError::forbidden("forbidden"));
         }
         let stored: String = row.get("updated_at");
-        if vals["updated_at"].as_str().unwrap_or_default() <= stored.as_str() {
-            return Ok((id, Outcome::Stale));
+        match pre {
+            Some(p) if !p.matches(&stored) => return Ok((id, Outcome::Stale)),
+            Some(_) => {
+                vals.insert("updated_at".into(), Value::String(next_version(&stored)));
+            }
+            None if vals["updated_at"].as_str().unwrap_or_default() <= stored.as_str() => {
+                return Ok((id, Outcome::Stale));
+            }
+            None => {}
         }
     }
     let placement = geo::place(
@@ -241,80 +327,4 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
     tx.commit().await?;
     crate::stats::clear_cache();
     Ok(())
-}
-
-pub struct ListFilter {
-    pub bbox: Option<(f64, f64, f64, f64)>,
-    pub species: Vec<String>,
-    pub from: Option<String>,
-    pub to: Option<String>,
-    pub breeding_min: Option<i64>,
-    pub author_id: Option<String>,
-    pub sector_id: Option<String>,
-    pub limit: i64,
-    pub cursor: Option<(String, String)>,
-}
-
-pub async fn list(
-    state: &AppState,
-    viewer: &Actor,
-    f: ListFilter,
-) -> ApiResult<(Vec<Value>, Option<(String, String)>)> {
-    let mut qb =
-        sqlx::QueryBuilder::<sqlx::Sqlite>::new(format!("{SELECT} WHERE o.deleted_at IS NULL"));
-    if let Some((a, b, c, d)) = f.bbox {
-        qb.push(" AND o.lon >= ")
-            .push_bind(a)
-            .push(" AND o.lat >= ")
-            .push_bind(b);
-        qb.push(" AND o.lon <= ")
-            .push_bind(c)
-            .push(" AND o.lat <= ")
-            .push_bind(d);
-    }
-    if !f.species.is_empty() {
-        qb.push(" AND o.species IN (");
-        let mut sep = qb.separated(", ");
-        for s in &f.species {
-            sep.push_bind(s.clone());
-        }
-        qb.push(")");
-    }
-    if let Some(v) = &f.from {
-        qb.push(" AND o.observed_at >= ").push_bind(v.clone());
-    }
-    if let Some(v) = &f.to {
-        qb.push(" AND o.observed_at < ").push_bind(v.clone());
-    }
-    if let Some(v) = f.breeding_min {
-        qb.push(" AND o.breeding_index >= ").push_bind(v);
-    }
-    if let Some(v) = &f.author_id {
-        qb.push(" AND o.author_id = ").push_bind(v.clone());
-    }
-    if let Some(v) = &f.sector_id {
-        qb.push(" AND o.sector_id = ").push_bind(v.clone());
-    }
-    if let Some((at, id)) = &f.cursor {
-        qb.push(" AND (o.observed_at, o.id) < (")
-            .push_bind(at.clone())
-            .push(", ")
-            .push_bind(id.clone())
-            .push(")");
-    }
-    qb.push(" ORDER BY o.observed_at DESC, o.id DESC LIMIT ")
-        .push_bind(f.limit + 1);
-    let mut conn = state.pool.acquire().await?;
-    let rows = qb.build().fetch_all(&mut *conn).await?;
-    let more = rows.len() as i64 > f.limit;
-    let mut items = Vec::new();
-    let mut last = None;
-    for row in rows.iter().take(f.limit as usize) {
-        items.push(view_row(&mut conn, row, viewer, state.blur_grid(), false).await?);
-        last = Some((
-            row.get::<String, _>("observed_at"),
-            row.get::<String, _>("id"),
-        ));
-    }
-    Ok((items, if more { last } else { None }))
 }

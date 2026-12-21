@@ -1,11 +1,15 @@
 use super::util::*;
 use crate::app::AppState;
 use crate::auth::extract::{ApiJson, AuthUser};
-use crate::domain::observations::{self as obs, ListFilter, Outcome};
+use crate::domain::listing::{
+    self, OBS_SORTS, ObsFilter, ObsQuery, Window, parse_sort, read_cursor,
+};
+use crate::domain::observations::{self as obs, Outcome};
+use crate::domain::reference::{SEXES, TAG_STATUSES};
 use crate::error::{ApiError, ApiResult};
 use axum::Json;
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::Value;
 
@@ -14,24 +18,44 @@ pub async fn list(
     AuthUser(actor): AuthUser,
     Query(p): Query<Params>,
 ) -> ApiResult<Json<Value>> {
-    let author = if flag(&p, "mine")? {
-        Some(actor.id.clone())
-    } else {
-        p.get("author_id").cloned()
-    };
-    let filter = ListFilter {
+    let summary = view_of(&p)?;
+    let sort = parse_sort(p.get("sort").map(String::as_str), OBS_SORTS, "-observed_at")?;
+    let filter = ObsFilter {
         bbox: bbox(&p)?,
         species: species(&p)?,
         from: time_bound(&p, "from", false)?,
         to: time_bound(&p, "to", true)?,
         breeding_min: int(&p, "breeding_min")?,
-        author_id: author,
-        sector_id: p.get("sector_id").cloned(),
-        limit: limit(&p, 100, 500)?,
-        cursor: pair_cursor(&p)?,
+        breeding_max: int(&p, "breeding_max")?,
+        author_id: uuid_param(&p, "author_id")?,
+        mine: flag(&p, "mine")?,
+        sector_id: uuid_param(&p, "sector_id")?,
+        year: int(&p, "year")?,
+        region: text(&p, "region", 1, 8)?,
+        departement: text(&p, "departement", 1, 4)?,
+        sexes: list_of(&p, "sex", &codes(SEXES))?,
+        tag_statuses: list_of(&p, "tag_status", &codes(TAG_STATUSES))?,
+        tag: text(&p, "tag", 1, 32)?,
+        has_media: p
+            .contains_key("has_media")
+            .then(|| flag(&p, "has_media"))
+            .transpose()?,
+        nest_id: uuid_param(&p, "nest_id")?,
     };
-    let (items, next) = obs::list(&state, &actor, filter).await?;
-    Ok(Json(page(items, next)))
+    let window = Window {
+        sort,
+        cursor: read_cursor(p.get("cursor"), sort.col)?,
+        limit: list_limit(&p, summary)?,
+        include_total: flag(&p, "include_total")?,
+    };
+    let query = ObsQuery {
+        filter,
+        window,
+        summary,
+    };
+    Ok(Json(
+        listing::list_observations(&state, &actor, query).await?,
+    ))
 }
 
 async fn current(
@@ -62,10 +86,10 @@ pub async fn get(
     State(state): State<AppState>,
     AuthUser(actor): AuthUser,
     Path(id): Path<String>,
-) -> ApiResult<Json<Value>> {
+) -> ApiResult<Response> {
     obs::load(&state, &actor, &id, true, false)
         .await?
-        .map(Json)
+        .map(with_etag)
         .ok_or_else(ApiError::not_found)
 }
 
@@ -73,19 +97,21 @@ pub async fn put(
     State(state): State<AppState>,
     AuthUser(actor): AuthUser,
     Path(id): Path<String>,
+    headers: HeaderMap,
     ApiJson(body): ApiJson<Value>,
-) -> ApiResult<Json<Value>> {
+) -> ApiResult<Response> {
+    let pre = if_match(&headers)?;
     if body.get("id").and_then(Value::as_str) != Some(id.as_str()) {
         return Err(ApiError::invalid("id", "must equal the path id"));
     }
     if obs::load(&state, &actor, &id, false, true).await?.is_none() {
         return Err(ApiError::not_found());
     }
-    let (_, outcome) = obs::write(&state, &actor, &body).await?;
+    let (_, outcome) = obs::write_with(&state, &actor, &body, pre.as_ref()).await?;
     let record = current(&state, &actor, &id).await?;
     match outcome {
-        Outcome::Applied => Ok(Json(record)),
-        Outcome::Stale => Err(ApiError::stale(record)),
+        Outcome::Applied => Ok(with_etag(record)),
+        Outcome::Stale => Err(stale_for(&pre, record)),
     }
 }
 

@@ -1,6 +1,7 @@
 use super::admin_users::{dead_condition, dead_cutoff};
 use super::util::*;
 use crate::app::AppState;
+use crate::auth::accounts::{admin_event, retry_in};
 use crate::auth::extract::AuthUser;
 use crate::config::PhotoStoreKind;
 use crate::domain::time;
@@ -345,4 +346,52 @@ pub async fn events(
         last = Some((at, id));
     }
     Ok(Json(page(items, if more { last } else { None })))
+}
+
+const REFRESH_EVERY_MIN: i64 = 10;
+const REFRESH_ACTION: &str = "snapshot_refreshed";
+
+pub async fn refresh_snapshot(
+    State(state): State<AppState>,
+    AuthUser(actor): AuthUser,
+) -> ApiResult<Json<Value>> {
+    actor.require_admin_session()?;
+    crate::exports::salt(&state)?;
+    let now = state.clock.now();
+    let at = time::fmt(now);
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let last: Option<String> =
+        sqlx::query_scalar("SELECT MAX(at) FROM admin_events WHERE action = ?")
+            .bind(REFRESH_ACTION)
+            .fetch_one(&mut *tx)
+            .await?;
+    if let Some(wait) = last.and_then(|l| time::parse(&l)).and_then(|l| {
+        retry_in(
+            &time::fmt(l + chrono::Duration::minutes(REFRESH_EVERY_MIN)),
+            now,
+        )
+    }) {
+        return Err(ApiError::rate_limited(wait));
+    }
+    admin_event(
+        &mut tx,
+        (&actor.id, &actor.pseudonym),
+        REFRESH_ACTION,
+        ("snapshot", "manifest"),
+        &json!({}),
+        &at,
+    )
+    .await?;
+    tx.commit().await?;
+    match crate::snapshot::generate(&state.pool, &state.config, &state.config.snapshot_dir).await {
+        Ok(manifest) => Ok(Json(manifest)),
+        Err(e) => {
+            sqlx::query("DELETE FROM admin_events WHERE action = ? AND at = ?")
+                .bind(REFRESH_ACTION)
+                .bind(&at)
+                .execute(&state.pool)
+                .await?;
+            Err(ApiError::internal(e))
+        }
+    }
 }

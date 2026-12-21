@@ -1,4 +1,4 @@
-use super::accounts::blocked;
+use super::accounts::blocked_for;
 use crate::app::AppState;
 use crate::domain::actor::{Actor, load_actor};
 use crate::error::{ApiError, FieldError};
@@ -42,7 +42,7 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<(Actor, Gate), 
     .bind(&actor.id)
     .fetch_one(&mut *conn)
     .await?;
-    if let Some(err) = blocked(&row.get::<String, _>("status")) {
+    if let Some(err) = blocked_for(&mut conn, &actor.id, &row.get::<String, _>("status")).await? {
         return Err(err);
     }
     let totp = row.get::<i64, _>("totp") == 1;

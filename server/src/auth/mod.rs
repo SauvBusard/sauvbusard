@@ -13,7 +13,7 @@ use crate::app::AppState;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult, FieldError};
 use accounts::{
-    FactorMode, NewUser, blocked, check_second_factor, event, insert_user, new_recovery_codes,
+    FactorMode, NewUser, blocked_for, check_second_factor, event, insert_user, new_recovery_codes,
     pseudonym_taken, recover_lock_state, retry_in, revoke_all_families,
 };
 use axum::Json;
@@ -155,14 +155,23 @@ pub struct RegisterReq {
     registration_note: Option<String>,
     accepted_privacy_policy_version: String,
     accepted_terms_version: String,
+    #[serde(default)]
+    session: SessionKind,
+    #[serde(default)]
+    remember: bool,
 }
 
 pub async fn register(
     State(state): State<AppState>,
     ClientIp(ip): ClientIp,
+    headers: HeaderMap,
     ApiJson(req): ApiJson<RegisterReq>,
 ) -> ApiResult<Response> {
     throttle(&state, &ip, "auth")?;
+    let web = req.session == SessionKind::Web;
+    if web {
+        check_web_request(&state, &headers)?;
+    }
     if !state.config.registration_open {
         return Err(ApiError::code(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -242,7 +251,7 @@ pub async fn register(
     crate::routes::reports::record_terms(&mut tx, &id, &state.config.terms_version, &now).await?;
     event(&mut tx, &id, "registered", None, &now).await?;
     let codes = new_recovery_codes(&state, &mut tx, &id, &now).await?;
-    let spec = FamilySpec::new(&state, false, false, false);
+    let spec = FamilySpec::new(&state, false, web, web && req.remember);
     let out = issue_pair(&state, &mut tx, &id, "observer", &spec).await?;
     tx.commit().await?;
     Ok(out
@@ -339,7 +348,9 @@ pub async fn login(
     if !password::verify(req.password, user.password_hash.clone()).await {
         return Err(ApiError::unauthorized("invalid_credentials"));
     }
-    if let Some(err) = blocked(&user.status) {
+    if let Some(err) =
+        blocked_for(&mut *state.pool.acquire().await?, &user.id, &user.status).await?
+    {
         return Err(err);
     }
     let id = user.id.clone();
@@ -400,7 +411,7 @@ pub async fn login_mfa(
         state.challenges.finish(&req.mfa_token);
         return Err(ApiError::unauthorized("mfa_invalid"));
     };
-    if let Some(err) = blocked(&user.get::<String, _>("status")) {
+    if let Some(err) = blocked_for(&mut tx, &user_id, &user.get::<String, _>("status")).await? {
         state.challenges.finish(&req.mfa_token);
         return Err(err);
     }
@@ -435,6 +446,8 @@ pub struct RecoverReq {
     new_password: String,
     #[serde(default)]
     session: SessionKind,
+    #[serde(default)]
+    remember: bool,
 }
 
 pub async fn recover(
@@ -526,7 +539,7 @@ pub async fn recover(
         tx.commit().await?;
         return Err(ApiError::unauthorized("recovery_invalid"));
     }
-    if let Some(err) = blocked(&user.get::<String, _>("status")) {
+    if let Some(err) = blocked_for(&mut tx, &user_id, &user.get::<String, _>("status")).await? {
         return Err(err);
     }
     let hash = password::hash(req.new_password)
@@ -552,7 +565,7 @@ pub async fn recover(
         &user_id,
         &user.get::<String, _>("role"),
         req.session,
-        false,
+        req.remember,
         user.get::<i64, _>("totp") == 1,
     )
     .await?;

@@ -217,6 +217,9 @@ pub fn spawn_daily(state: AppState) {
             if let Err(e) = purge_at(&state.pool, state.photos.as_ref(), state.clock.now()).await {
                 tracing::error!(error = %e, "retention purge failed");
             }
+            if let Err(e) = crate::media::upload::purge_abandoned(&state, state.clock.now()).await {
+                tracing::error!(error = %e, "abandoned upload purge failed");
+            }
         }
     });
 }

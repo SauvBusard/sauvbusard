@@ -152,7 +152,9 @@ pub async fn run(cli: Cli) -> BoxResult {
             let pool = db::connect(&config.database_url).await?;
             let store = photos::from_config(&config)?;
             let report = retention::purge(&pool, store.as_ref()).await?;
-            println!("purge done: {report:?}");
+            let state = AppState::new(pool, config, store);
+            let uploads = crate::media::upload::purge_abandoned(&state, state.clock.now()).await?;
+            println!("purge done: {report:?}, abandoned uploads removed: {uploads}");
             Ok(())
         }
         Command::Healthcheck => healthcheck(&config).await,

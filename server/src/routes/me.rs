@@ -297,7 +297,9 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
     .fetch_all(&mut *conn)
     .await?
     {
-        obs.push(observations::view_row(&mut conn, &row, &actor, grid, false).await?);
+        obs.push(
+            observations::view_row(&mut conn, &row, &actor, grid, false, &state.signer).await?,
+        );
     }
     let mut nest_list = Vec::new();
     for row in sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -377,6 +379,14 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
     .iter()
     .map(|r| json!({"terms_version": r.get::<String, _>("terms_version"), "accepted_at": r.get::<String, _>("accepted_at")}))
     .collect();
+    let views: Vec<Value> =
+        sqlx::query("SELECT * FROM saved_views WHERE user_id = ? ORDER BY created_at, id")
+            .bind(&actor.id)
+            .fetch_all(&mut *conn)
+            .await?
+            .iter()
+            .map(crate::routes::views::view_json)
+            .collect();
     let user = me_json(
         &mut conn,
         &actor.id,
@@ -394,6 +404,7 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
         "terms_acceptances": terms,
         "reports": reports,
         "blocks": blocks,
+        "saved_views": views,
         "observations": obs,
         "nests": nest_list,
         "nest_visits": visits,
