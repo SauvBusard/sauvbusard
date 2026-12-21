@@ -48,3 +48,7 @@ Copier `upload-keystore.jks` et son mot de passe dans deux endroits distincts ho
 ## 5. Enregistrer la clé auprès de Play
 
 À la création de l'app dans la Play Console, laisser « Play App Signing » actif (par défaut). Le premier AAB envoyé, signé par cette clé d'envoi, enregistre la clé auprès de Google (`docs/release/play-console.md`).
+
+## Sauvegarde
+
+Le keystore d'upload (en base64) et son mot de passe sont sauvegardés dans le gestionnaire de secrets du propriétaire (Infisical auto-hébergé, dossier `/sauvbusard`, clés `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`). Tout nouveau secret généré pour le projet y est ajouté avant d'être déposé dans GitHub.
