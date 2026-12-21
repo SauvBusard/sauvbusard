@@ -326,10 +326,13 @@ class SbSegmented<T> extends StatelessWidget {
                   const SizedBox(width: 6),
                 ],
                 Flexible(
-                  child: Text(
-                    choice.short ?? choice.label,
-                    textAlign: TextAlign.center,
-                    style: sb.text.label.copyWith(color: fg),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      choice.short ?? choice.label,
+                      maxLines: 1,
+                      style: sb.text.label.copyWith(color: fg),
+                    ),
                   ),
                 ),
               ],

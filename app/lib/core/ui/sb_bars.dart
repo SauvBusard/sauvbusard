@@ -172,7 +172,17 @@ class _SbSyncChipState extends State<SbSyncChip> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
-    if (widget.state == SbSyncState.sending) _spin.forward(from: 0);
+  }
+
+  bool _first = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_first && widget.state == SbSyncState.sending && !sbReduceMotion(context)) {
+      _spin.forward(from: 0);
+    }
+    _first = false;
   }
 
   @override
@@ -246,14 +256,17 @@ class _SbSyncChipState extends State<SbSyncChip> with SingleTickerProviderStateM
                 constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(10)),
-                alignment: Alignment.center,
-                child: Text(
-                  '${widget.count}',
-                  style: sb.text.caption.copyWith(
-                    color: badgeFg,
-                    fontWeight: FontWeight.w700,
-                    height: 1.1,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Text(
+                    '${widget.count}',
+                    style: sb.text.caption.copyWith(
+                      color: badgeFg,
+                      fontWeight: FontWeight.w700,
+                      height: 1.1,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ),
@@ -331,7 +344,21 @@ class SbCaptureButton extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: ExcludeSemantics(
-              child: Text(label, style: sb.text.labelSmall.copyWith(fontWeight: FontWeight.w600)),
+              child: SizedBox(
+                width: size + 20,
+                height: 18,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.3,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: sb.text.labelSmall.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
       ],

@@ -287,6 +287,7 @@ class SbStepper extends StatefulWidget {
 
 class _SbStepperState extends State<SbStepper> {
   late final TextEditingController _controller;
+  late int _value = widget.value;
   Timer? _hold;
   Timer? _repeat;
   bool _repeated = false;
@@ -300,6 +301,7 @@ class _SbStepperState extends State<SbStepper> {
   @override
   void didUpdateWidget(SbStepper old) {
     super.didUpdateWidget(old);
+    _value = widget.value;
     if (int.tryParse(_controller.text) != widget.value) {
       _controller.text = '${widget.value}';
     }
@@ -314,8 +316,11 @@ class _SbStepperState extends State<SbStepper> {
   }
 
   void _step(int delta) {
-    final next = (widget.value + delta).clamp(widget.min, widget.max);
-    if (next != widget.value) widget.onChanged(next);
+    final next = (_value + delta).clamp(widget.min, widget.max);
+    if (next != _value) {
+      _value = next;
+      widget.onChanged(next);
+    }
   }
 
   void _down(int delta) {
@@ -669,62 +674,71 @@ class SbPickerField extends StatelessWidget {
     final empty = value == null || value!.isEmpty;
     final hasError = errorText != null;
     final minHeight = sb.isSun ? 60.0 : 52.0;
-    final field = SbPressable(
-      onTap: enabled ? onTap : null,
-      radius: SbRadius.s,
-      semanticLabel: [
-        ?label,
-        empty ? placeholder : value,
-      ].whereType<String>().join(', '),
-      excludeChildSemantics: true,
-      child: Container(
-        constraints: BoxConstraints(minHeight: minHeight),
-        padding: const EdgeInsets.only(left: 16, right: 4),
-        decoration: BoxDecoration(
-          color: enabled ? c.surface : c.surfaceSunken,
-          borderRadius: BorderRadius.circular(SbRadius.s),
-          border: Border.all(color: hasError ? c.danger : c.lineStrong, width: sb.borderWidth),
-        ),
-        child: Row(
-          children: [
-            if (leading != null) ...[
-              IconTheme(
-                data: IconThemeData(color: c.inkMuted, size: 20),
-                child: leading!,
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Text(
-                  empty ? (placeholder ?? '') : value!,
-                  style: empty
-                      ? sb.text.body.copyWith(color: c.inkMuted, fontStyle: FontStyle.italic)
-                      : sb.text.body,
+    final field = Container(
+      constraints: BoxConstraints(minHeight: minHeight),
+      decoration: BoxDecoration(
+        color: enabled ? c.surface : c.surfaceSunken,
+        borderRadius: BorderRadius.circular(SbRadius.s),
+        border: Border.all(color: hasError ? c.danger : c.lineStrong, width: sb.borderWidth),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SbPressable(
+              onTap: enabled ? onTap : null,
+              radius: SbRadius.s,
+              semanticLabel: [?label, empty ? placeholder : value].whereType<String>().join(', '),
+              excludeChildSemantics: true,
+              child: Container(
+                constraints: BoxConstraints(minHeight: minHeight - 2 * sb.borderWidth),
+                padding: const EdgeInsets.only(left: 16),
+                child: Row(
+                  children: [
+                    if (leading != null) ...[
+                      IconTheme(
+                        data: IconThemeData(color: c.inkMuted, size: 20),
+                        child: leading!,
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Text(
+                          empty ? (placeholder ?? '') : value!,
+                          style: empty
+                              ? sb.text.body.copyWith(
+                                  color: c.inkMuted,
+                                  fontStyle: FontStyle.italic,
+                                )
+                              : sb.text.body,
+                        ),
+                      ),
+                    ),
+                    if (empty || onClear == null)
+                      SizedBox(
+                        width: 40,
+                        height: sb.target,
+                        child: Icon(Icons.expand_more_rounded, color: c.inkMuted),
+                      ),
+                  ],
                 ),
               ),
             ),
-            if (!empty && onClear != null)
-              SbPressable(
-                onTap: onClear,
-                radius: 24,
-                semanticLabel: clearLabel,
-                excludeChildSemantics: true,
-                child: SizedBox(
-                  width: sb.target,
-                  height: sb.target,
-                  child: Icon(Icons.close_rounded, size: 20, color: c.inkMuted),
-                ),
-              )
-            else
-              SizedBox(
-                width: 36,
+          ),
+          if (!empty && onClear != null)
+            SbPressable(
+              onTap: onClear,
+              radius: 24,
+              semanticLabel: clearLabel,
+              excludeChildSemantics: true,
+              child: SizedBox(
+                width: sb.target,
                 height: sb.target,
-                child: Icon(Icons.expand_more_rounded, color: c.inkMuted),
+                child: Icon(Icons.close_rounded, size: 20, color: c.inkMuted),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
     return Column(

@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/auth/session.dart';
+import '../core/device/providers.dart';
 import 'routes.dart';
 
-const _publicPaths = {'/login', '/register', '/privacy'};
+const _publicPaths = {'/login', '/register', '/privacy', '/gallery'};
 const _guestOnlyPaths = {'/login', '/register', '/splash', '/consent'};
 
 String? redirectFor(SessionState session, String location) {
@@ -34,7 +35,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     navigatorKey: rootNavigatorKey,
     redirect: (context, state) =>
         redirectFor(ref.read(sessionProvider), state.uri.path),
-    routes: buildRoutes(),
+    routes: buildRoutes(
+      gallery: kDebugMode || ref.read(appConfigProvider).qaMode,
+    ),
   );
   ref.onDispose(router.dispose);
   return router;

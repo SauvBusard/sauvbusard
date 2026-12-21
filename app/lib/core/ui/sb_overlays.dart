@@ -519,7 +519,7 @@ class SbNotice extends StatelessWidget {
           SbNoticeKind.security => Icons.shield_outlined,
           SbNoticeKind.success => Icons.check_circle_outline_rounded,
         };
-    Widget linkButton(SbNoticeAction a) => sbQa(
+    Widget linkButton(SbNoticeAction a, {double pad = 8}) => sbQa(
       a.qaKey,
       SbPressable(
         onTap: a.onTap,
@@ -529,8 +529,9 @@ class SbNotice extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: sb.target, minWidth: sb.target),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: EdgeInsets.symmetric(horizontal: pad),
             child: Center(
+              widthFactor: 1,
               child: Text(
                 a.label,
                 style: sb.text.labelSmall.copyWith(
@@ -551,7 +552,7 @@ class SbNotice extends StatelessWidget {
               children: [
                 for (var i = 0; i < segments!.length; i++) ...[
                   if (i > 0) Text('\u00B7', style: sb.text.bodySmall.copyWith(color: colors.fg)),
-                  linkButton(segments![i]),
+                  linkButton(segments![i], pad: 4),
                 ],
               ],
             ),

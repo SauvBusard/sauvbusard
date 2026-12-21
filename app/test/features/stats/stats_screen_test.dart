@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ScaffoldMessenger, ScaffoldMessengerState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/device/file_sharer.dart';
@@ -288,6 +289,10 @@ void main() {
     expect(csvRequest.queryParameters['from'], '2026-01-01');
     expect(csvRequest.queryParameters['to'], '2026-12-31');
 
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
+        .removeCurrentSnackBar();
+    await tester.pump();
     await tapKey(tester, StatsKeys.exportNests);
     expect(sharer.files['nests.csv'], isNotNull);
     final nestsRequest =
