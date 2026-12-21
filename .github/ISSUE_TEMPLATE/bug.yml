@@ -1,0 +1,36 @@
+name: Bug
+description: Signaler un défaut
+labels: [bug]
+body:
+  - type: input
+    id: step
+    attributes:
+      label: Étape QA
+      description: Identifiant de l'étape de docs/qa/parcours.md concernée (ex. P03.12), si connu
+  - type: dropdown
+    id: component
+    attributes:
+      label: Composant
+      options: [app, server, web, qa, autre]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Comportement observé
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportement attendu
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Pour reproduire
+  - type: input
+    id: version
+    attributes:
+      label: Version et plateforme

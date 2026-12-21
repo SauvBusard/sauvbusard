@@ -1,0 +1,85 @@
+name: QA
+
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'server/**'
+      - 'web/**'
+      - 'qa/**'
+      - '.github/workflows/qa.yml'
+  push:
+    branches: [main]
+
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  SQLX_OFFLINE: "true"
+
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-dev libsqlite3-dev clang cmake ninja-build pkg-config
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: server
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.x
+          cache: true
+      - run: app/tool/gen.sh
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: qa/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: |
+            qa/pnpm-lock.yaml
+            web/pnpm-lock.yaml
+      - run: pnpm -C qa install --frozen-lockfile
+      - run: pnpm -C web install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('qa/pnpm-lock.yaml') }}
+      - name: Playwright browser
+        if: steps.playwright.outputs.cache-hit != 'true'
+        run: pnpm -C qa exec playwright install --with-deps chromium
+      - name: Playwright system dependencies
+        if: steps.playwright.outputs.cache-hit == 'true'
+        run: pnpm -C qa exec playwright install-deps chromium
+      - run: qa/run.sh
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f qa/artifacts/latest/report.md ]; then
+            cat qa/artifacts/latest/report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-artifacts
+          path: qa/artifacts/latest/
+          retention-days: 14
+          if-no-files-found: warn
