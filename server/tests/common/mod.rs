@@ -72,6 +72,9 @@ impl TestApp {
         let cli = config_args(dir.path(), extra);
         let pool = db::connect(&cli.config.database_url).await.expect("db");
         db::migrate(&pool).await.expect("migrate");
+        sauvbusard_server::geo::sync_blur(&pool, f64::from(cli.config.blur_grid_m))
+            .await
+            .expect("blur");
         let store = photos::from_config(&cli.config).expect("photos");
         let state = AppState::new(pool, cli.config, store);
         let router = routes::app(state.clone())

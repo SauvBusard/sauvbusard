@@ -10,8 +10,9 @@ pub async fn public_user(
     viewer: &Actor,
 ) -> Result<Option<Value>, sqlx::Error> {
     let Some(u) =
-        sqlx::query("SELECT id, pseudonym, display_name, role, created_at FROM users WHERE id = ? AND deletion_due_at IS NULL")
+        sqlx::query("SELECT id, pseudonym, display_name, role, created_at FROM users WHERE id = ? AND deletion_due_at IS NULL AND (status = 'active' OR ?)")
             .bind(id)
+            .bind(viewer.is_admin())
             .fetch_optional(&mut *conn)
             .await?
     else {

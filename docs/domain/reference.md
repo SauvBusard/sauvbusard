@@ -254,6 +254,8 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 | Règle | Valeur |
 |---|---|
 | Mot de passe | 10 à 128 caractères |
+| Échecs de connexion | 20 mots de passe faux pour un même pseudonyme en 15 min : ce pseudonyme reçoit 429 `rate_limited` (`Retry-After`) jusqu'à expiration de la fenêtre glissante, en plus de la limite par IP |
+| Session révoquée | déconnexion, changement ou récupération du mot de passe, changement de 2FA, suspension : le jeton d'accès de la session meurt avec elle (401), sans attendre son expiration |
 | Codes de secours | 10 codes à usage unique, format `xxxx-xxxx-xxxx` (12 caractères base32 minuscules, 60 bits), affichés une seule fois à l'inscription et à chaque régénération ; un code remplace le mot de passe oublié ou le code 2FA |
 | Code de réinitialisation administrateur | émis par un admin après vérification d'identité en personne ou par téléphone ; format `XXXXX-XXXXX` (10 caractères base32, 50 bits), usage unique, valable 30 min, un seul actif par compte ; un admin ne peut pas s'en émettre un (commande `reset-password` pour le dernier admin) |
 | Tentatives de récupération | 5 échecs par compte : récupération bloquée 1 h (429 `recovery_locked`) ; 10 requêtes / 15 min / IP |

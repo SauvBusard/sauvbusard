@@ -1,4 +1,5 @@
 use super::actor::{Actor, Role};
+use super::lookups::Lookups;
 use super::reference::{round3, wilson};
 use super::{nests, observations, store};
 use crate::app::AppState;
@@ -8,6 +9,7 @@ use crate::routes::util::{decode_cursor, encode_cursor};
 use serde_json::{Map, Value, json};
 use sqlx::sqlite::SqliteRow;
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
+use std::collections::HashMap;
 
 pub const FULL_LIMIT: i64 = 500;
 pub const SUMMARY_LIMIT: i64 = 5000;
@@ -67,20 +69,31 @@ fn numeric(col: Col) -> bool {
     matches!(col, Col::Num(_) | Col::Fledged)
 }
 
-pub fn push_nest_exact(qb: &mut QueryBuilder<Sqlite>, viewer: &Actor) {
-    if viewer.is_admin() {
+fn push_privileged(qb: &mut QueryBuilder<Sqlite>, a: &str, viewer: &Actor) {
+    if viewer.admin_session() {
         qb.push("1 = 1");
         return;
     }
-    qb.push("(n.author_id = ").push_bind(viewer.id.clone());
+    qb.push(format!("({a}.author_id = "))
+        .push_bind(viewer.id.clone());
     if viewer.role == Role::Coordinator && !viewer.sectors.is_empty() {
-        qb.push(" OR n.sector_id IN (");
+        qb.push(format!(" OR {a}.sector_id IN ("));
         let mut sep = qb.separated(", ");
         for s in &viewer.sectors {
             sep.push_bind(s.clone());
         }
         qb.push(")");
     }
+    qb.push(")");
+}
+
+pub fn push_nest_exact(qb: &mut QueryBuilder<Sqlite>, viewer: &Actor) {
+    push_privileged(qb, "n", viewer);
+}
+
+pub fn push_obs_exact(qb: &mut QueryBuilder<Sqlite>, viewer: &Actor) {
+    qb.push("(o.breeding_index < 3 OR ");
+    push_privileged(qb, "o", viewer);
     qb.push(")");
 }
 
@@ -259,16 +272,28 @@ fn push_in(qb: &mut QueryBuilder<Sqlite>, column: &str, list: &[String]) {
     qb.push(")");
 }
 
-fn push_bbox(qb: &mut QueryBuilder<Sqlite>, a: &str, bbox: Option<(f64, f64, f64, f64)>) {
-    if let Some((w, s, e, n)) = bbox {
-        qb.push(format!(" AND {a}.lon >= "))
-            .push_bind(w)
-            .push(format!(" AND {a}.lat >= "))
-            .push_bind(s)
-            .push(format!(" AND {a}.lon <= "))
-            .push_bind(e)
-            .push(format!(" AND {a}.lat <= "))
-            .push_bind(n);
+fn push_not_blocked(qb: &mut QueryBuilder<Sqlite>, a: &str, viewer: &Actor) {
+    qb.push(" AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = ")
+        .push_bind(viewer.id.clone())
+        .push(format!(" AND b.blocked_id = {a}.author_id)"));
+}
+
+fn push_bbox(
+    qb: &mut QueryBuilder<Sqlite>,
+    a: &str,
+    bbox: Option<(f64, f64, f64, f64)>,
+    exact: &dyn Fn(&mut QueryBuilder<Sqlite>),
+) {
+    let Some((w, s, e, n)) = bbox else { return };
+    for (axis, lo, hi) in [("lon", w, e), ("lat", s, n)] {
+        qb.push(" AND (CASE WHEN ");
+        exact(qb);
+        qb.push(format!(
+            " THEN {a}.{axis} ELSE {a}.blur_{axis} END) BETWEEN "
+        ))
+        .push_bind(lo)
+        .push(" AND ")
+        .push_bind(hi);
     }
 }
 
@@ -320,7 +345,7 @@ fn push_visible_media(qb: &mut QueryBuilder<Sqlite>, viewer: &Actor, table: &str
 }
 
 fn push_obs_filters(qb: &mut QueryBuilder<Sqlite>, f: &ObsFilter, viewer: &Actor) {
-    push_bbox(qb, "o", f.bbox);
+    push_bbox(qb, "o", f.bbox, &|qb| push_obs_exact(qb, viewer));
     push_in(qb, "o.species", &f.species);
     push_in(qb, "o.sex", &f.sexes);
     push_in(qb, "o.tag_status", &f.tag_statuses);
@@ -349,6 +374,9 @@ fn push_obs_filters(qb: &mut QueryBuilder<Sqlite>, f: &ObsFilter, viewer: &Actor
         if let Some(v) = value {
             qb.push(format!(" AND {column} = ")).push_bind(v.clone());
         }
+    }
+    if f.author_id.is_some() {
+        push_not_blocked(qb, "o", viewer);
     }
     if let Some(y) = f.year {
         qb.push(" AND substr(o.observed_at, 1, 4) = ")
@@ -402,7 +430,7 @@ pub struct NestFilter {
 }
 
 fn push_nest_filters(qb: &mut QueryBuilder<Sqlite>, f: &NestFilter, viewer: &Actor) {
-    push_bbox(qb, "n", f.bbox);
+    push_bbox(qb, "n", f.bbox, &|qb| push_nest_exact(qb, viewer));
     push_in(qb, "n.species", &f.species);
     push_in(qb, "n.status", &f.statuses);
     push_in(qb, "n.habitat", &f.habitats);
@@ -423,6 +451,9 @@ fn push_nest_filters(qb: &mut QueryBuilder<Sqlite>, f: &NestFilter, viewer: &Act
         if let Some(v) = value {
             qb.push(format!(" AND {column} = ")).push_bind(v.clone());
         }
+    }
+    if f.author_id.is_some() {
+        push_not_blocked(qb, "n", viewer);
     }
     if let Some(t) = &f.tag {
         qb.push(" AND (");
@@ -542,39 +573,46 @@ pub fn observation_summary(v: &Value) -> Value {
     Value::Object(m)
 }
 
-async fn nest_summary(
-    conn: &mut SqliteConnection,
-    state: &AppState,
+fn nest_summary(
     viewer: &Actor,
+    grid_m: f64,
+    lk: &Lookups,
+    visits: &HashMap<String, (i64, Option<String>)>,
     row: &SqliteRow,
-) -> ApiResult<Value> {
-    let (mut v, _) = nests::view_row(conn, row, viewer, state.blur_grid()).await?;
+) -> Value {
+    let (mut v, _) = nests::view_row(row, viewer, grid_m, lk);
     let id = row.get::<String, _>("id");
     let o = v.as_object_mut().expect("object");
-    o.insert(
-        "photos".into(),
-        Value::Array(store::photos_of(conn, "nest_id", &id).await?),
-    );
-    o.insert(
-        "videos".into(),
-        Value::Array(store::videos_of(conn, "nest_id", &id, viewer, &state.signer).await?),
-    );
-    crate::moderation::shape::nest(conn, viewer, o).await?;
-    let (visits, last): (i64, Option<String>) = sqlx::query_as(
-        "SELECT COUNT(*), MAX(visited_at) FROM nest_visits WHERE nest_id = ? AND deleted_at IS NULL",
-    )
-    .bind(&id)
-    .fetch_one(&mut *conn)
-    .await?;
+    o.insert("photos".into(), Value::Array(lk.photos(&id)));
+    o.insert("videos".into(), Value::Array(lk.videos(&id)));
+    crate::moderation::shape::nest(lk, viewer, o);
+    let (count, last) = visits.get(&id).cloned().unwrap_or((0, None));
     let mut m = pick(&v, NEST_SUMMARY);
-    m.insert("visit_count".into(), visits.into());
+    m.insert("visit_count".into(), count.into());
     m.insert(
         "last_visit_at".into(),
         last.map_or(Value::Null, Value::from),
     );
     m.insert("photo_count".into(), len_of(&v, "photos").into());
     m.insert("video_count".into(), len_of(&v, "videos").into());
-    Ok(Value::Object(m))
+    Value::Object(m)
+}
+
+async fn visit_stats(
+    conn: &mut SqliteConnection,
+    rows: &[SqliteRow],
+) -> ApiResult<HashMap<String, (i64, Option<String>)>> {
+    let ids: Vec<String> = rows.iter().map(|r| r.get("id")).collect();
+    let stats: Vec<(String, i64, Option<String>)> = sqlx::query_as(
+        "SELECT nest_id, COUNT(*), MAX(visited_at) FROM nest_visits WHERE nest_id IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL GROUP BY nest_id",
+    )
+    .bind(serde_json::to_string(&ids).expect("serialize ids"))
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(stats
+        .into_iter()
+        .map(|(id, n, last)| (id, (n, last)))
+        .collect())
 }
 
 fn page(items: Vec<Value>, next: Option<(String, String)>, total: Option<i64>) -> Value {
@@ -592,18 +630,23 @@ pub async fn list_nests(state: &AppState, viewer: &Actor, q: NestQuery) -> ApiRe
     let mut conn = state.pool.acquire().await?;
     let filters = |qb: &mut QueryBuilder<Sqlite>| push_nest_filters(qb, &q.filter, viewer);
     let fetched = fetch(&mut conn, &NESTS, viewer, &q.window, &filters).await?;
-    let mut items = Vec::with_capacity(fetched.rows.len());
-    for row in &fetched.rows {
-        if q.summary {
-            items.push(nest_summary(&mut conn, state, viewer, row).await?);
-        } else {
-            items.push(
-                nests::view_row(&mut conn, row, viewer, state.blur_grid())
-                    .await?
-                    .0,
-            );
-        }
-    }
+    let grid = state.blur_grid();
+    let lk = nests::lookups(&mut conn, viewer, &state.signer, &fetched.rows).await?;
+    let items = if q.summary {
+        let visits = visit_stats(&mut conn, &fetched.rows).await?;
+        fetched
+            .rows
+            .iter()
+            .map(|row| nest_summary(viewer, grid, &lk, &visits, row))
+            .collect()
+    } else {
+        fetched
+            .rows
+            .iter()
+            .map(|row| nests::view_row(row, viewer, grid, &lk).0)
+            .collect()
+    };
+    lk.flush(&mut conn, viewer).await?;
     Ok(page(items, fetched.next, fetched.total))
 }
 
@@ -615,23 +658,20 @@ pub async fn list_observations(state: &AppState, viewer: &Actor, q: ObsQuery) ->
     } else {
         fetch(&mut conn, &OBSERVATIONS, viewer, &q.window, &filters).await?
     };
-    let mut items = Vec::with_capacity(fetched.rows.len());
-    for row in &fetched.rows {
-        let full = observations::view_row(
-            &mut conn,
-            row,
-            viewer,
-            state.blur_grid(),
-            false,
-            &state.signer,
-        )
-        .await?;
-        items.push(if q.summary {
-            observation_summary(&full)
-        } else {
-            full
-        });
-    }
+    let full = observations::view_rows(
+        &mut conn,
+        &fetched.rows,
+        viewer,
+        state.blur_grid(),
+        false,
+        &state.signer,
+    )
+    .await?;
+    let items = if q.summary {
+        full.iter().map(observation_summary).collect()
+    } else {
+        full
+    };
     Ok(page(items, fetched.next, fetched.total))
 }
 
@@ -640,17 +680,14 @@ async fn fetch_by_score(
     win: &Window,
     filters: Filters<'_>,
 ) -> ApiResult<Fetched> {
-    let cutoff = store::eligibility_cutoff();
     let (pre, post) = store::ELIGIBLE_USER.split_once('?').expect("placeholder");
-    let mut qb = QueryBuilder::<Sqlite>::new("SELECT o.id AS id");
-    for (alias, value) in [("up", 1), ("down", -1)] {
-        qb.push(format!(
-            ", (SELECT COUNT(*) FROM votes v JOIN users u ON u.id = v.voter_id WHERE v.observation_id = o.id AND v.value = {value} AND {pre}"
-        ))
-        .push_bind(cutoff.clone())
-        .push(format!("{post}) AS {alias}"));
-    }
-    qb.push(" FROM observations o WHERE o.deleted_at IS NULL");
+    let mut qb = QueryBuilder::<Sqlite>::new(format!(
+        "WITH eligible AS (SELECT u.id FROM users u WHERE {pre}"
+    ));
+    qb.push_bind(store::eligibility_cutoff());
+    qb.push(format!(
+        "{post}), tally AS (SELECT v.observation_id AS id, SUM(CASE WHEN v.value = 1 THEN 1 ELSE 0 END) AS up, SUM(CASE WHEN v.value = -1 THEN 1 ELSE 0 END) AS down FROM votes v JOIN eligible e ON e.id = v.voter_id GROUP BY v.observation_id) SELECT o.id AS id, COALESCE(t.up, 0) AS up, COALESCE(t.down, 0) AS down FROM observations o LEFT JOIN tally t ON t.id = o.id WHERE o.deleted_at IS NULL"
+    ));
     filters(&mut qb);
     let scored = qb.build().fetch_all(&mut *conn).await?;
     let total = scored.len() as i64;
@@ -691,17 +728,21 @@ async fn fetch_by_score(
         (true, Some((s, id))) => Some((format!("{s:.3}"), id.clone())),
         _ => None,
     };
-    let mut rows = Vec::with_capacity(ranked.len());
-    for (_, id) in &ranked {
-        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
-            "{} WHERE o.id = ?",
-            observations::SELECT
-        )))
-        .bind(id)
-        .fetch_one(&mut *conn)
-        .await?;
-        rows.push(row);
-    }
+    let ids: Vec<&String> = ranked.iter().map(|(_, id)| id).collect();
+    let mut by_id: HashMap<String, SqliteRow> = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "{} WHERE o.id IN (SELECT value FROM json_each(?))",
+        observations::SELECT
+    )))
+    .bind(serde_json::to_string(&ids).expect("serialize ids"))
+    .fetch_all(&mut *conn)
+    .await?
+    .into_iter()
+    .map(|r| (r.get::<String, _>("id"), r))
+    .collect();
+    let rows: Vec<SqliteRow> = ranked
+        .iter()
+        .filter_map(|(_, id)| by_id.remove(id))
+        .collect();
     Ok(Fetched {
         rows,
         next,

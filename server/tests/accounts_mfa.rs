@@ -261,8 +261,8 @@ async fn enabling_revokes_other_sessions_and_marks_the_current_one() {
         .await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(v["user"]["mfa_session"], true);
-    let (_, _, me) = app.bearer(Method::GET, "/me", &token, None).await;
-    assert_eq!(me["mfa_session"], false);
+    let (s, _, _) = app.bearer(Method::GET, "/me", &token, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
     let (_, _, me) = app.bearer(Method::GET, "/me", &current, None).await;
     assert_eq!(me["mfa_session"], true);
 }

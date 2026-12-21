@@ -82,8 +82,12 @@ impl Actor {
             && sector_id.is_some_and(|s| self.sectors.iter().any(|x| x == s))
     }
 
+    pub fn admin_session(&self) -> bool {
+        self.is_admin() && self.mfa
+    }
+
     pub fn privileged_on(&self, sector_id: Option<&str>) -> bool {
-        self.is_admin() || self.coordinates(sector_id)
+        self.admin_session() || self.coordinates(sector_id)
     }
 
     pub fn can_edit(&self, author_id: Option<&str>, sector_id: Option<&str>) -> bool {

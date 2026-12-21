@@ -212,7 +212,10 @@ pub fn api(state: &AppState) -> Router<AppState> {
 
 pub fn app(state: AppState) -> Router {
     let mut router = Router::new()
-        .nest("/api/v1", api(&state))
+        .nest(
+            "/api/v1",
+            api(&state).layer(axum::middleware::map_response(security_headers)),
+        )
         .merge(crate::snapshot::router())
         .fallback(fallback)
         .layer(CompressionLayer::new())
@@ -270,6 +273,26 @@ pub fn app(state: AppState) -> Router {
         );
     }
     router.with_state(state)
+}
+
+async fn security_headers(mut res: axum::response::Response) -> axum::response::Response {
+    let h = res.headers_mut();
+    h.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    h.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    h.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    h.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("default-src 'none'; frame-ancestors 'none'; sandbox"),
+    );
+    h.entry(header::CACHE_CONTROL)
+        .or_insert(HeaderValue::from_static("no-store"));
+    res
 }
 
 async fn fallback() -> crate::error::ApiError {

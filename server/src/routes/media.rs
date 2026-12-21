@@ -63,11 +63,11 @@ fn push_filters(qb: &mut QueryBuilder<Sqlite>, f: &Filter, viewer_id: &str) {
 }
 
 async fn item(
+    conn: &mut sqlx::SqliteConnection,
     state: &AppState,
     viewer: &crate::domain::actor::Actor,
     r: &SqliteRow,
 ) -> ApiResult<Value> {
-    let mut conn = state.pool.acquire().await?;
     let kind: String = r.get("kind");
     let id: String = r.get("id");
     let (photo, video) = if kind == "photo" {
@@ -76,7 +76,7 @@ async fn item(
             .fetch_one(&mut *conn)
             .await?;
         let mut v = photo_json(&row);
-        v["under_review"] = under_review(&mut conn, Target::Photo, &id).await?.into();
+        v["under_review"] = under_review(&mut *conn, Target::Photo, &id).await?.into();
         (v, Value::Null)
     } else {
         let row = sqlx::query("SELECT * FROM videos WHERE id = ?")
@@ -84,7 +84,7 @@ async fn item(
             .fetch_one(&mut *conn)
             .await?;
         let mut v = video_json(&row, viewer, &state.signer);
-        v["under_review"] = under_review(&mut conn, Target::Video, &id).await?.into();
+        v["under_review"] = under_review(&mut *conn, Target::Video, &id).await?.into();
         (Value::Null, v)
     };
     let observation: Option<String> = r.get("observation_id");
@@ -188,7 +188,7 @@ pub async fn list(
                 break 'pages;
             }
             last_taken = Some((r.get::<String, _>("created_at"), id));
-            items.push(item(&state, &actor, r).await?);
+            items.push(item(&mut conn, &state, &actor, r).await?);
         }
         if exhausted {
             break;

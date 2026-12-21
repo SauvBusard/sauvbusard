@@ -61,12 +61,9 @@ pub async fn pull(
     .bind(lim + 1)
     .fetch_all(&mut *tx)
     .await?;
-    for r in &rows {
-        all.push((
-            r.get("seq"),
-            "observations",
-            observations::view_row(&mut tx, r, &actor, grid, false, &state.signer).await?,
-        ));
+    let views = observations::view_rows(&mut tx, &rows, &actor, grid, false, &state.signer).await?;
+    for (r, v) in rows.iter().zip(views) {
+        all.push((r.get("seq"), "observations", v));
     }
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "{} WHERE n.author_id = ? AND n.seq > ? ORDER BY n.seq LIMIT ?",
@@ -77,12 +74,9 @@ pub async fn pull(
     .bind(lim + 1)
     .fetch_all(&mut *tx)
     .await?;
-    for r in &rows {
-        all.push((
-            r.get("seq"),
-            "nests",
-            nests::view_row(&mut tx, r, &actor, grid).await?.0,
-        ));
+    let views = nests::view_rows(&mut tx, &rows, &actor, grid, &state.signer).await?;
+    for (r, v) in rows.iter().zip(views) {
+        all.push((r.get("seq"), "nests", v));
     }
     for (table, key, chick) in [
         ("nest_visits", "nest_visits", false),

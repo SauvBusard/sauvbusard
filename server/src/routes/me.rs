@@ -144,6 +144,7 @@ pub async fn delete(
             "must be anonymise or delete",
         ));
     }
+    super::security::throttle(&state, &actor.id)?;
     confirm_identity(&state, &actor.id, req.password, req.code.as_deref(), false).await?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     if actor.is_admin() && other_active_admins(&mut tx, &actor.id).await? == 0 {
@@ -202,6 +203,7 @@ pub async fn change_password(
     MeUser(actor): MeUser,
     ApiJson(req): ApiJson<PasswordReq>,
 ) -> ApiResult<Response> {
+    super::security::throttle(&state, &actor.id)?;
     crate::auth::accounts::check_password(&state, &actor.id, req.current_password).await?;
     if !valid_password(&req.new_password) {
         return Err(ApiError::invalid("new_password", "10 to 128 characters"));
@@ -288,30 +290,22 @@ pub async fn give_consent(
 pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> ApiResult<Response> {
     let mut conn = state.pool.acquire().await?;
     let grid = state.blur_grid();
-    let mut obs = Vec::new();
-    for row in sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "{} WHERE o.author_id = ? ORDER BY o.created_at, o.id",
         observations::SELECT
     )))
     .bind(&actor.id)
     .fetch_all(&mut *conn)
-    .await?
-    {
-        obs.push(
-            observations::view_row(&mut conn, &row, &actor, grid, false, &state.signer).await?,
-        );
-    }
-    let mut nest_list = Vec::new();
-    for row in sqlx::query(sqlx::AssertSqlSafe(format!(
+    .await?;
+    let obs = observations::view_rows(&mut conn, &rows, &actor, grid, false, &state.signer).await?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "{} WHERE n.author_id = ? ORDER BY n.created_at, n.id",
         nests::SELECT
     )))
     .bind(&actor.id)
     .fetch_all(&mut *conn)
-    .await?
-    {
-        nest_list.push(nests::view_row(&mut conn, &row, &actor, grid).await?.0);
-    }
+    .await?;
+    let nest_list = nests::view_rows(&mut conn, &rows, &actor, grid, &state.signer).await?;
     let visits: Vec<Value> =
         sqlx::query("SELECT * FROM nest_visits WHERE author_id = ? ORDER BY created_at, id")
             .bind(&actor.id)

@@ -18,7 +18,7 @@ use std::time::Duration;
 
 const ISSUER: &str = "SauvBusard";
 
-fn throttle(state: &AppState, user_id: &str) -> ApiResult<()> {
+pub fn throttle(state: &AppState, user_id: &str) -> ApiResult<()> {
     state
         .limiter
         .check(
