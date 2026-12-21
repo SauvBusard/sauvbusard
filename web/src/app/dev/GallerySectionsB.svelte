@@ -114,9 +114,9 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card wide">
     <h2>RadioGroup</h2>
-    <div class="grid">
+    <div class="grid radios">
       <RadioGroup label="Sexe et âge" bind:value={radio} options={sexes} />
       <RadioGroup label="Petit format" size="sm" bind:value={radioSm} options={sexes} />
       <RadioGroup label="Obligatoire" value="" options={sexes} required help="Une seule réponse" />
@@ -249,9 +249,9 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card wide">
     <h2>ChartCard</h2>
-    <div class="grid">
+    <div class="grid charts">
       <ChartCard
         title="Nids par statut"
         subtitle="2026 · Meuse · n = 212 · mis à jour le 21/12/2026"
@@ -386,6 +386,12 @@
   h2 {
     margin: 0 0 var(--space-3);
     font: var(--title-sm);
+  }
+  .grid.charts {
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  }
+  .grid.radios {
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
   }
   .grid {
     display: grid;

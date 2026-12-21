@@ -8,11 +8,12 @@
   import ImagePlusIcon from '@lucide/svelte/icons/image-plus';
   import KeyboardIcon from '@lucide/svelte/icons/keyboard';
   import PlusIcon from '@lucide/svelte/icons/plus';
+  import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
   import SunMoonIcon from '@lucide/svelte/icons/sun-moon';
   import UserIcon from '@lucide/svelte/icons/user';
   import HistoryIcon from '@lucide/svelte/icons/clock';
-  import { search, type SearchHit } from '../lib/api';
-  import { session } from '../lib/session/index.svelte';
+  import { api, search, type SearchHit } from '../lib/api';
+  import { isAdmin, problemMessage, session } from '../lib/session/index.svelte';
   import CommandPalette, { type PaletteGroup, type PaletteItem } from '../lib/ui/CommandPalette.svelte';
   import { toast } from '../lib/ui/toasts.svelte';
   import { fuzzyFilter } from './fuzzy';
@@ -105,12 +106,20 @@
     );
   }
 
+  function refreshSnapshot() {
+    void api('/admin/snapshot/refresh', { method: 'POST' }).then(
+      () => toast('Actualisation des données lancée.', { tone: 'success' }),
+      (e) => toast(problemMessage(e), { tone: 'error' }),
+    );
+  }
+
   const actions = $derived(
     [
       canSearch && { id: 'new_observation', label: 'Nouvelle observation', icon: PlusIcon, shortcut: 'n', run: () => navigate('/observations/nouvelle') },
       canSearch && { id: 'new_nest', label: 'Nouveau nid', icon: PlusIcon, run: () => navigate('/nids/nouveau') },
       canSearch && { id: 'import_photos', label: 'Importer des photos', icon: ImagePlusIcon, run: () => navigate('/medias?importer=1') },
       canSearch && { id: 'export_csv', label: 'Exporter la vue en CSV', icon: DownloadIcon, run: () => window.dispatchEvent(new CustomEvent('sb:export-csv')) },
+      canSearch && isAdmin() && { id: 'refresh_snapshot', label: 'Actualiser les données', icon: RefreshCwIcon, run: refreshSnapshot },
       { id: 'copy_link', label: 'Copier le lien de la vue', icon: CopyIcon, run: copyLink },
       { id: 'toggle_theme', label: 'Basculer le thème', icon: SunMoonIcon, run: toggleTheme },
       { id: 'shortcuts', label: 'Afficher les raccourcis', icon: KeyboardIcon, shortcut: '?', run: onshortcuts },

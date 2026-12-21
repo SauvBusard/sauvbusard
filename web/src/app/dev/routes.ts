@@ -1,8 +1,7 @@
-import { config } from '../config';
 import type { RouteDef } from '../types';
 
 export const routes: RouteDef[] =
-  config.dev || config.qa
+  import.meta.env.DEV || import.meta.env.VITE_QA === 'true'
     ? [
         {
           path: '/dev/composants',

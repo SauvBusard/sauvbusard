@@ -101,7 +101,7 @@
             tooltip={rail ? 'right' : 'top'}
           />
           {#if !me && !rail}
-            <Button variant="primary" size="sm" icon={LogInIcon} href={href('/connexion')} testid={SHELL.sidebarLogin} full>Se connecter</Button>
+            <Button variant="primary" size="sm" icon={LogInIcon} href={href(`/connexion?suite=${encodeURIComponent(ctx.path)}`)} testid={SHELL.sidebarLogin} full>Se connecter</Button>
           {:else if !me}
             <IconButton icon={LogInIcon} label="Se connecter" size="sm" onclick={() => navigate('/connexion')} testid={SHELL.sidebarLogin} tooltip="right" />
           {/if}
@@ -137,8 +137,6 @@
             </button>
           {/snippet}
         </Menu>
-      {:else if session.status === 'anonymous'}
-        <Button variant="secondary" size="sm" href={href(`/connexion?suite=${encodeURIComponent(ctx.path)}`)}>Se connecter</Button>
       {/if}
     {/snippet}
   </TopBar>

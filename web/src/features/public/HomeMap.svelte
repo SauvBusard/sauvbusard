@@ -17,7 +17,7 @@
     season: number | null;
   } = $props();
 
-  const SCALE = ['#EAF2E6', '#BFD9C3', '#8CBBA0', '#4F8F74', '#14503F'];
+  const SCALE = [1, 2, 3, 4, 5].map((i) => `var(--seq-${i})`);
   const W = 640;
   const H = 400;
 
@@ -119,6 +119,11 @@
 
 <style>
   .map {
+    --seq-1: #eaf2e6;
+    --seq-2: #bfd9c3;
+    --seq-3: #8cbba0;
+    --seq-4: #4f8f74;
+    --seq-5: #14503f;
     display: grid;
     gap: var(--space-2);
     margin: 0;
@@ -194,7 +199,11 @@
     background: var(--surface-muted);
     border-radius: var(--radius-control);
   }
-  :global([data-theme='dark']) .deps path.data {
-    filter: brightness(0.9);
+  :global([data-theme='dark']) .map {
+    --seq-1: #1f3a33;
+    --seq-2: #24574a;
+    --seq-3: #2f7a63;
+    --seq-4: #45a07f;
+    --seq-5: #7fd0ad;
   }
 </style>

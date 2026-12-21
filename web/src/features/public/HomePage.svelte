@@ -67,7 +67,7 @@
         <p class="eyebrow">LPO Meurthe-et-Moselle, Meuse, Vosges</p>
         <h1>Protéger les nids de busards dans les cultures</h1>
         <p class="lead">
-          Bénévoles et coordinateurs suivent les busards cendrés, Saint-Martin et des roseaux, localisent leurs nids et les protègent avant la moisson.
+          Bénévoles et coordinateurs suivent les busards cendrés, <span class="nowrap">Saint-Martin</span> et des roseaux, localisent leurs nids et les protègent avant la moisson.
           Les données du suivi sont ouvertes, floutées sur une maille de {gridKm}&nbsp;km.
         </p>
         <div class="cta">
