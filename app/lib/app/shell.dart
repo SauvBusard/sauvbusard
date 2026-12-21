@@ -208,7 +208,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         ],
       ),
       bottomNavigationBar: SbNavBar(
-        leading: items,
+        leading: widget.pendingAccount ? items : items.sublist(0, 2),
+        trailing: widget.pendingAccount ? const [] : items.sublist(2),
         selectedIndex: widget.pendingAccount ? (selected == 1 ? 1 : 0) : selected,
         onSelected: (i) => context.go(paths[i]),
         capture: SbCaptureButton(
