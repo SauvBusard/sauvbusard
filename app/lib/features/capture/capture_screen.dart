@@ -1,610 +1,557 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/device/photo_source.dart';
 import '../../core/device/providers.dart';
-import '../../core/qa/qa_id.dart';
 import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
-import '../../core/ui/choice_field.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import 'behaviour_help_sheet.dart';
 import 'capture_controller.dart';
 import 'capture_keys.dart';
-import 'location_picker_screen.dart';
+import 'capture_media_section.dart';
+import 'capture_position.dart';
+import 'capture_validation.dart';
 import 'widgets.dart';
 
-final _dateFormat = DateFormat('dd/MM/yyyy HH:mm');
+const _primarySpecies = ['pygargus', 'cyaneus', 'aeruginosus', 'unknown'];
+const _moreSpecies = ['macrourus', 'maillardi'];
+const _tagOrder = ['undefined', 'no', 'unread', 'read'];
 
-class CaptureScreen extends ConsumerWidget {
-  const CaptureScreen({super.key, this.editId});
+class CaptureScreen extends ConsumerStatefulWidget {
+  const CaptureScreen({super.key, this.editId, this.repeatLast = false});
 
   final String? editId;
+  final bool repeatLast;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = captureFormProvider(editId);
+  ConsumerState<CaptureScreen> createState() => _CaptureScreenState();
+}
+
+class _CaptureScreenState extends ConsumerState<CaptureScreen> {
+  final _scroll = ScrollController();
+  final _fieldKeys = <CaptureField?, GlobalKey>{
+    for (final field in CaptureField.values) field: GlobalKey(),
+    null: GlobalKey(),
+  };
+  bool _repeatApplied = false;
+
+  CaptureFormController get _controller =>
+      ref.read(captureFormProvider(widget.editId).notifier);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _jumpTo(CaptureField? field) {
+    final context = _fieldKeys[field]?.currentContext;
+    if (context == null) {
+      _scroll.animateTo(
+        0,
+        duration: sbDuration(this.context, 250),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+    Scrollable.ensureVisible(
+      context,
+      duration: sbDuration(this.context, 250),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _pickDateTime() async {
+    final provider = captureFormProvider(widget.editId);
+    final value = ref.read(provider).observedAt;
+    final now = ref.read(clockProvider).now().toLocal();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: value,
+      firstDate: DateTime(2000),
+      lastDate: now.add(const Duration(days: 366)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(value),
+    );
+    if (time == null) return;
+    _controller.setObservedAt(
+      DateTime(date.year, date.month, date.day, time.hour, time.minute),
+    );
+  }
+
+  Future<void> _help() async {
+    final provider = captureFormProvider(widget.editId);
+    final picked = await showBehaviourHelp(
+      context,
+      selected: ref.read(provider).breedingIndex,
+    );
+    if (picked != null) _setBreeding(picked);
+  }
+
+  void _setBreeding(int index) {
+    final before = ref.read(captureFormProvider(widget.editId)).sensitive;
+    _controller.setBreeding(index);
+    if (!before && index >= codes.sensitiveBreedingIndex) {
+      announce(context, t.capture.sensitive_hint);
+    }
+  }
+
+  Future<void> _save() async {
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final id = await _controller.save();
+    if (id == null || !mounted) return;
+    HapticFeedback.mediumImpact();
+    announce(context, t.capture.saved);
+    messenger.showSnackBar(
+      SnackBar(
+        content: sbQa(CaptureKeys.saved, Text(t.capture.saved)),
+        action: SnackBarAction(
+          key: const ValueKey<String>(CaptureKeys.savedView),
+          label: t.capture.saved_view,
+          onPressed: () => router.go('/observations/$id'),
+        ),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      ),
+    );
+    if (widget.editId != null) {
+      router.go('/observations/$id');
+    } else if (router.canPop()) {
+      router.pop();
+    } else {
+      router.go('/map');
+    }
+  }
+
+  String _dateLabel(DateTime value) {
+    final now = ref.read(clockProvider).now().toLocal();
+    final day = SbFormat.relativeDay(
+      value,
+      now,
+      today: t.capture.today,
+      yesterday: t.capture.yesterday,
+    );
+    return '$day ${SbFormat.time(value)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = captureFormProvider(widget.editId);
     final state = ref.watch(provider);
-    final controller = ref.read(provider.notifier);
-    final errors = controller.errors;
-    final canSave =
-        !state.loading && !state.saving && state.hasLocation && errors.isEmpty;
+    final sb = context.sb;
+    final c = sb.colors;
+    final issues = _controller.issues;
+    final missingLocation = !state.hasLocation;
+    final String? reason = state.preparingVideo
+        ? t.capture.validation.preparing_video
+        : issues.isNotEmpty
+        ? issues.first.message
+        : missingLocation && !state.loading
+        ? t.capture.validation.no_location
+        : null;
+    final canSave = !state.loading && !state.saving && reason == null;
+
+    if (widget.repeatLast && !_repeatApplied && state.canRepeatLast) {
+      _repeatApplied = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.applyLastChoices();
+      });
+    }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(state.isEdit ? t.capture.title_edit : t.capture.title),
+      backgroundColor: c.background,
+      appBar: SbAppBar.preferred(
+        context,
+        SbAppBar(
+          title: state.isEdit ? t.capture.title_edit : t.capture.title,
+          leading: SbLeading.close,
+          leadingLabel: t.capture.close,
+          leadingQaKey: CaptureKeys.close,
+          onLeading: () => context.pop(),
+          actions: [
+            _DateChip(
+              label: _dateLabel(state.observedAt),
+              onTap: _pickDateTime,
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
       ),
-      body: QaId(
+      body: sbQa(
         CaptureKeys.screen,
-        child: state.loading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                children: [
-                  _LocationSection(editId: editId),
-                  const SizedBox(height: 16),
-                  _DateTimeField(editId: editId),
-                  const SizedBox(height: 16),
-                  ChoiceField<String>(
-                    qaKey: CaptureKeys.species,
-                    label: t.capture.species,
-                    value: state.species,
-                    options: [
-                      for (final code in codes.species)
-                        ChoiceOption(
-                          value: code,
-                          label: speciesLabel(code),
-                          code: code,
-                        ),
-                    ],
-                    onChanged: controller.setSpecies,
-                  ),
-                  const SizedBox(height: 16),
-                  ChoiceField<String>(
-                    qaKey: CaptureKeys.sex,
-                    label: t.capture.sex,
-                    value: state.sex,
-                    options: [
-                      for (final code in codes.sexes)
-                        ChoiceOption(
-                          value: code,
-                          label: sexLabel(code),
-                          code: code,
-                        ),
-                    ],
-                    onChanged: controller.setSex,
-                  ),
-                  const SizedBox(height: 16),
-                  ChoiceField<int>(
-                    qaKey: CaptureKeys.behaviour,
-                    label: t.capture.behaviour,
-                    value: state.breedingIndex,
-                    options: [
-                      for (final code in codes.breedingIndices)
-                        ChoiceOption(
-                          value: code,
-                          label: breedingOptionLabel(code),
-                          code: code == 0 ? 'none' : '$code',
-                        ),
-                    ],
-                    onChanged: controller.setBreeding,
-                  ),
-                  if (state.sensitive) ...[
-                    const SizedBox(height: 8),
-                    QaId(
-                      CaptureKeys.sensitiveHint,
-                      child: _SensitiveBanner(text: t.capture.sensitive_hint),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  ChoiceField<String>(
-                    qaKey: CaptureKeys.tagStatus,
-                    label: t.capture.tag_status,
-                    value: state.tagStatus,
-                    options: [
-                      for (final code in codes.tagStatuses)
-                        ChoiceOption(
-                          value: code,
-                          label: tagStatusLabel(code),
-                          code: code,
-                        ),
-                    ],
-                    onChanged: controller.setTagStatus,
-                  ),
-                  if (state.tagStatus == 'read') ...[
-                    const SizedBox(height: 16),
-                    QaId(
-                      CaptureKeys.wingTagCode,
-                      child: SyncedTextField(
-                        value: state.wingTagCode,
-                        onChanged: controller.setWingTag,
-                        textCapitalization: TextCapitalization.characters,
-                        inputFormatters: const [UpperCaseFormatter()],
-                        decoration: InputDecoration(
-                          labelText: t.capture.wing_tag_code,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    QaId(
-                      CaptureKeys.ringNumber,
-                      child: SyncedTextField(
-                        value: state.ringNumber,
-                        onChanged: controller.setRing,
-                        textCapitalization: TextCapitalization.characters,
-                        decoration: InputDecoration(
-                          labelText: t.capture.ring_number,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  QaId(
-                    CaptureKeys.melanistic,
-                    child: CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      value: state.melanistic,
-                      title: Text(t.capture.melanistic),
-                      onChanged: (v) => controller.setMelanistic(v ?? false),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _CountField(editId: editId),
-                  const SizedBox(height: 16),
-                  QaId(
-                    CaptureKeys.notes,
-                    child: SyncedTextField(
-                      value: state.notes,
-                      onChanged: controller.setNotes,
-                      maxLines: 4,
-                      keyboardType: TextInputType.multiline,
-                      decoration: InputDecoration(
-                        labelText: t.capture.notes,
-                        alignLabelWithHint: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _PhotosSection(editId: editId),
-                  if (errors.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    QaId(
-                      CaptureKeys.validationError,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final message in errors)
-                            Text(
-                              message,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  QaId(
-                    CaptureKeys.save,
-                    child: FilledButton.icon(
-                      onPressed: canSave ? () => _save(context, ref) : null,
-                      icon: const Icon(Icons.check),
-                      label: Text(t.capture.save),
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-
-  Future<void> _save(BuildContext context, WidgetRef ref) async {
-    final id = await ref.read(captureFormProvider(editId).notifier).save();
-    if (id == null || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: QaId(CaptureKeys.saved, child: Text(t.capture.saved))),
-    );
-    if (editId != null) {
-      context.go('/observations/$id');
-    } else {
-      context.go('/map');
-    }
-  }
-}
-
-class _SensitiveBanner extends StatelessWidget {
-  const _SensitiveBanner({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: scheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.shield_outlined, color: scheme.onTertiaryContainer),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(color: scheme.onTertiaryContainer),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LocationSection extends ConsumerWidget {
-  const _LocationSection({required this.editId});
-
-  final String? editId;
-
-  String _summary(CaptureFormState s) {
-    if (s.source == LocationSource.map) return t.capture.location.map_point;
-    final lat = s.lat!.toStringAsFixed(5);
-    final lon = s.lon!.toStringAsFixed(5);
-    final acc = s.accuracyM;
-    if (acc == null) {
-      return t.capture.location.gps_no_accuracy(lat: lat, lon: lon);
-    }
-    return t.capture.location.gps(
-      lat: lat,
-      lon: lon,
-      accuracy: acc.round().toString(),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = captureFormProvider(editId);
-    final state = ref.watch(provider);
-    final controller = ref.read(provider.notifier);
-    final theme = Theme.of(context);
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Column(
           children: [
-            Text(t.capture.location.title, style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            if (state.hasLocation)
-              QaId(
-                CaptureKeys.locationSummary,
-                child: Text(
-                  _summary(state),
-                  style: theme.textTheme.titleMedium,
-                ),
-              )
-            else if (state.gps == GpsStatus.locating)
-              Row(
-                children: [
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(t.capture.location.locating),
-                ],
-              )
-            else
-              QaId(
-                CaptureKeys.gpsDenied,
-                child: Text(
-                  t.capture.gps_denied,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                QaId(
-                  CaptureKeys.locationEditOnMap,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final start = state.hasLocation
-                          ? LatLng(state.lat!, state.lon!)
-                          : null;
-                      final picked = await context.push<LatLng>(
-                        '/location-picker',
-                        extra: LocationPickerArgs(initial: start),
-                      );
-                      if (picked != null) {
-                        controller.setMapPoint(
-                          picked.latitude,
-                          picked.longitude,
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.edit_location_alt),
-                    label: Text(t.capture.location.edit_on_map),
-                  ),
-                ),
-                if (state.gps == GpsStatus.unavailable ||
-                    state.source == LocationSource.map)
-                  QaId(
-                    CaptureKeys.locationRetry,
-                    child: TextButton.icon(
-                      onPressed: controller.retryGps,
-                      icon: const Icon(Icons.my_location),
-                      label: Text(t.capture.location.retry),
+            Expanded(
+              child: state.loading
+                  ? Padding(
+                      padding: EdgeInsets.all(sb.margin),
+                      child: const SbSkeleton(kind: SbSkeletonKind.card),
+                    )
+                  : SingleChildScrollView(
+                      controller: _scroll,
+                      padding: const EdgeInsets.only(top: 8, bottom: 24),
+                      child: _form(context, state, issues),
                     ),
-                  ),
-              ],
+            ),
+            SbStickyActionBar(
+              reason: reason,
+              reasonQaKey: CaptureKeys.validationError,
+              onReasonTap: reason == null
+                  ? null
+                  : () => _jumpTo(issues.isEmpty ? null : issues.first.field),
+              primary: SbButton(
+                label: t.capture.save,
+                expanded: true,
+                leading: const Icon(Icons.check_rounded),
+                qaKey: CaptureKeys.save,
+                loading: state.saving,
+                onPressed: canSave ? _save : null,
+              ),
             ),
           ],
         ),
       ),
     );
   }
-}
 
-class _DateTimeField extends ConsumerWidget {
-  const _DateTimeField({required this.editId});
-
-  final String? editId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = captureFormProvider(editId);
-    final value = ref.watch(provider.select((s) => s.observedAt));
-    final controller = ref.read(provider.notifier);
-    return QaId(
-      CaptureKeys.datetime,
-      child: InkWell(
-        onTap: () async {
-          final now = ref.read(clockProvider).now();
-          final date = await showDatePicker(
-            context: context,
-            initialDate: value,
-            firstDate: DateTime(2000),
-            lastDate: now.add(const Duration(days: 366)),
-          );
-          if (date == null || !context.mounted) return;
-          final time = await showTimePicker(
-            context: context,
-            initialTime: TimeOfDay.fromDateTime(value),
-          );
-          if (time == null) return;
-          controller.setObservedAt(
-            DateTime(date.year, date.month, date.day, time.hour, time.minute),
-          );
-        },
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: t.capture.datetime,
-            suffixIcon: const Icon(Icons.event),
-          ),
-          child: Text(_dateFormat.format(value)),
-        ),
-      ),
-    );
-  }
-}
-
-class _CountField extends ConsumerWidget {
-  const _CountField({required this.editId});
-
-  final String? editId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = captureFormProvider(editId);
-    final text = ref.watch(provider.select((s) => s.countText));
-    final controller = ref.read(provider.notifier);
-    return Row(
-      children: [
-        QaId(
-          CaptureKeys.countDec,
-          child: IconButton.filledTonal(
-            tooltip: t.capture.count_dec,
-            onPressed: controller.decrementCount,
-            icon: const Icon(Icons.remove),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: QaId(
-            CaptureKeys.count,
-            child: SyncedTextField(
-              value: text,
-              onChanged: controller.setCountText,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
-              ],
-              decoration: InputDecoration(labelText: t.capture.count),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        QaId(
-          CaptureKeys.countInc,
-          child: IconButton.filledTonal(
-            tooltip: t.capture.count_inc,
-            onPressed: controller.incrementCount,
-            icon: const Icon(Icons.add),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PhotosSection extends ConsumerWidget {
-  const _PhotosSection({required this.editId});
-
-  final String? editId;
-
-  Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final origin = await showModalBottomSheet<PhotoOrigin>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            QaId(
-              CaptureKeys.photoSourceCamera,
-              child: ListTile(
-                leading: const Icon(Icons.photo_camera),
-                title: Text(t.capture.photo_camera),
-                onTap: () => Navigator.of(sheet).pop(PhotoOrigin.camera),
-              ),
-            ),
-            QaId(
-              CaptureKeys.photoSourceGallery,
-              child: ListTile(
-                leading: const Icon(Icons.photo_library),
-                title: Text(t.capture.photo_gallery),
-                onTap: () => Navigator.of(sheet).pop(PhotoOrigin.gallery),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (origin == null || !context.mounted) return;
-    final picked = await ref.read(photoSourceProvider).pick(origin);
-    if (picked == null || !context.mounted) return;
-    final edited = await context.push<Uint8List>(
-      '/photo-editor',
-      extra: picked.bytes,
-    );
-    if (edited == null) return;
-    try {
-      await ref.read(captureFormProvider(editId).notifier).addPhoto(edited);
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(t.capture.photo_failed)));
+  Widget _form(
+    BuildContext context,
+    CaptureFormState state,
+    List<CaptureIssue> issues,
+  ) {
+    final sb = context.sb;
+    final c = sb.colors;
+    String? issueFor(CaptureField field) {
+      for (final issue in issues) {
+        if (issue.field == field) return issue.message;
+      }
+      return null;
     }
-  }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = captureFormProvider(editId);
-    final photos = ref.watch(provider.select((s) => s.photos));
-    final controller = ref.read(provider.notifier);
-    final theme = Theme.of(context);
+    final repeatLabel = state.canRepeatLast
+        ? t.capture.repeat_last(
+            species: _speciesShort(state.lastSpecies!),
+            sex: sexLabel(state.lastSex ?? 'unknown'),
+            index: state.lastBreeding ?? 1,
+          )
+        : null;
+    const gap = SizedBox(height: 12);
+
+    Widget padded(List<Widget> children) => Padding(
+      padding: EdgeInsets.symmetric(horizontal: sb.margin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(t.capture.photos, style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (var i = 0; i < photos.length; i++)
-              _Thumb(
-                photo: photos[i],
-                index: i,
-                onRemove: () => controller.removePhoto(i),
+        padded([
+          if (repeatLabel != null) ...[
+            RepeatLastButton(
+              qaKey: CaptureKeys.repeatLast,
+              label: repeatLabel,
+              semanticLabel: t.capture.repeat_last_semantic(
+                species: speciesLabel(state.lastSpecies!),
+                sex: sexLabel(state.lastSex ?? 'unknown'),
+                index: state.lastBreeding ?? 1,
               ),
+              onTap: _controller.applyLastChoices,
+            ),
+            const SizedBox(height: 8),
           ],
-        ),
-        if (photos.any((p) => p.blurry))
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              t.capture.photo_blurry,
-              style: TextStyle(color: theme.colorScheme.error),
+          KeyedSubtree(
+            key: _fieldKeys[null],
+            child: CapturePosition(editId: widget.editId),
+          ),
+          gap,
+          SbGroupHeader(
+            label: t.capture.species,
+            value: speciesLabel(state.species),
+            qaKey: CaptureKeys.species,
+          ),
+          const SizedBox(height: 6),
+          SbChoiceTiles<String>(
+            groupLabel: t.capture.species,
+            qaKey: CaptureKeys.species,
+            moreQaKey: CaptureKeys.speciesMore,
+            moreLabel: t.capture.species_more,
+            value: state.species,
+            onChanged: _controller.setSpecies,
+            choices: [
+              for (final code in _primarySpecies) _speciesChoice(context, code),
+            ],
+            moreChoices: [
+              for (final code in _moreSpecies) _speciesChoice(context, code),
+            ],
+          ),
+          gap,
+          SbGroupHeader(
+            label: t.capture.sex,
+            value: sexLabel(state.sex),
+            qaKey: CaptureKeys.sex,
+          ),
+          const SizedBox(height: 6),
+          SbSegmented<String>(
+            groupLabel: t.capture.sex,
+            qaKey: CaptureKeys.sex,
+            value: state.sex,
+            perRow: 3,
+            onChanged: _controller.setSex,
+            choices: [
+              for (final code in codes.sexes)
+                SbChoice<String>(
+                  value: code,
+                  code: code,
+                  label: sexLabel(code),
+                  short: switch (code) {
+                    'female_type' => t.capture.sex_short.female_type,
+                    'unknown' => t.capture.sex_short.unknown,
+                    _ => null,
+                  },
+                  semanticLabel: sexLabel(code),
+                  icon: sbSexIcon(code),
+                ),
+            ],
+          ),
+          gap,
+          SbGroupHeader(
+            label: t.capture.behaviour,
+            value: _behaviourValue(state.breedingIndex),
+            qaKey: CaptureKeys.behaviour,
+            helpLabel: t.capture.behaviour_help,
+            onHelp: _help,
+          ),
+          const SizedBox(height: 6),
+          SbIndexPicker(
+            qaKey: CaptureKeys.behaviour,
+            value: state.breedingIndex,
+            onChanged: _setBreeding,
+            sensitiveFrom: codes.sensitiveBreedingIndex,
+            semanticLabelFor: behaviourSemantic,
+            description: breedingLabel(state.breedingIndex),
+          ),
+          AnimatedSize(
+            duration: sbDuration(context, 200),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: state.sensitive
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: SbNotice(
+                      message: t.capture.sensitive_hint,
+                      kind: SbNoticeKind.security,
+                      qaKey: CaptureKeys.sensitiveHint,
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          const SizedBox(height: 24),
+          Semantics(
+            header: true,
+            child: Text(t.capture.details, style: sb.text.title),
+          ),
+          gap,
+          KeyedSubtree(
+            key: _fieldKeys[CaptureField.count],
+            child: Column(
+              children: [
+                Text(
+                  t.capture.count,
+                  style: sb.text.label.copyWith(color: c.inkMuted),
+                ),
+                const SizedBox(height: 6),
+                SbStepper(
+                  qaKey: CaptureKeys.count,
+                  value: int.tryParse(state.countText.trim()) ?? 1,
+                  min: 1,
+                  max: 999,
+                  label: t.capture.count,
+                  incrementLabel: t.capture.count_inc,
+                  decrementLabel: t.capture.count_dec,
+                  errorText: issueFor(CaptureField.count),
+                  onChanged: (v) => _controller.setCountText('$v'),
+                ),
+              ],
             ),
           ),
-        const SizedBox(height: 8),
-        QaId(
-          CaptureKeys.photoAdd,
-          child: OutlinedButton.icon(
-            onPressed: () => _add(context, ref),
-            icon: const Icon(Icons.add_a_photo),
-            label: Text(t.capture.photo_add),
+          gap,
+          SbGroupHeader(
+            label: t.capture.tag_status,
+            value: tagStatusLabel(state.tagStatus),
+            qaKey: CaptureKeys.tagStatus,
           ),
+          const SizedBox(height: 6),
+          SbSegmented<String>(
+            groupLabel: t.capture.tag_status,
+            qaKey: CaptureKeys.tagStatus,
+            value: state.tagStatus,
+            perRow: 2,
+            onChanged: _controller.setTagStatus,
+            choices: [
+              for (final code in _tagOrder)
+                SbChoice<String>(
+                  value: code,
+                  code: code,
+                  label: tagStatusLabel(code),
+                  short: switch (code) {
+                    'undefined' => t.capture.tag_status_short.undefined,
+                    'no' => t.capture.tag_status_short.no,
+                    'unread' => t.capture.tag_status_short.unread,
+                    _ => t.capture.tag_status_short.read,
+                  },
+                  semanticLabel: tagStatusLabel(code),
+                ),
+            ],
+          ),
+          AnimatedSize(
+            duration: sbDuration(context, 200),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: state.tagStatus == 'read'
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Column(
+                      children: [
+                        KeyedSubtree(
+                          key: _fieldKeys[CaptureField.wingTag],
+                          child: UpperCaseTextField(
+                            qaKey: CaptureKeys.wingTagCode,
+                            label: t.capture.wing_tag_code,
+                            value: state.wingTagCode,
+                            errorText: issueFor(CaptureField.wingTag),
+                            onChanged: _controller.setWingTag,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        KeyedSubtree(
+                          key: _fieldKeys[CaptureField.ring],
+                          child: UpperCaseTextField(
+                            qaKey: CaptureKeys.ringNumber,
+                            label: t.capture.ring_number,
+                            value: state.ringNumber,
+                            errorText: issueFor(CaptureField.ring),
+                            onChanged: _controller.setRing,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          const SizedBox(height: 8),
+        ]),
+        SbListRow(
+          title: t.capture.melanistic,
+          switchValue: state.melanistic,
+          onSwitch: _controller.setMelanistic,
+          qaKey: CaptureKeys.melanistic,
         ),
+        padded([
+          const SizedBox(height: 8),
+          KeyedSubtree(
+            key: _fieldKeys[CaptureField.notes],
+            child: SbTextField(
+              qaKey: CaptureKeys.notes,
+              label: t.capture.notes,
+              hint: t.capture.notes_hint,
+              initialValue: state.notes,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 2000,
+              keyboardType: TextInputType.multiline,
+              errorText: issueFor(CaptureField.notes),
+              onChanged: _controller.setNotes,
+            ),
+          ),
+          gap,
+          Semantics(
+            header: true,
+            child: Text(
+              t.capture.photos,
+              style: sb.text.label.copyWith(color: c.inkMuted),
+            ),
+          ),
+          const SizedBox(height: 8),
+          CaptureMediaSection(editId: widget.editId),
+        ]),
       ],
     );
   }
+
+  String _speciesShort(String code) => t.capture.species_short[code] ?? code;
+
+  SbChoice<String> _speciesChoice(BuildContext context, String code) {
+    return SbChoice<String>(
+      value: code,
+      code: code,
+      label: _speciesShort(code),
+      short: codes.speciesAbbr[code],
+      semanticLabel: speciesLabel(code),
+      icon: sbSpeciesIcon(code),
+      iconColor: context.sb.speciesColor(code),
+    );
+  }
+
+  String _behaviourValue(int index) =>
+      '${index == 0 ? '\u2013' : index} ${breedingShortLabel(index)}';
 }
 
-class _Thumb extends StatelessWidget {
-  const _Thumb({
-    required this.photo,
-    required this.index,
-    required this.onRemove,
-  });
+class _DateChip extends StatelessWidget {
+  const _DateChip({required this.label, required this.onTap});
 
-  final PhotoDraft photo;
-  final int index;
-  final VoidCallback onRemove;
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 96,
-      height: 96,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: QaId(
-              CaptureKeys.photoThumb(index),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: photo.bytes == null
-                    ? ColoredBox(
-                        color: scheme.surfaceContainerHighest,
-                        child: const Icon(Icons.image),
-                      )
-                    : Image.memory(
-                        photo.bytes!,
-                        fit: BoxFit.cover,
-                        cacheWidth: 192,
+    final sb = context.sb;
+    final c = sb.colors;
+    return sbQa(
+      CaptureKeys.datetime,
+      SbPressable(
+        onTap: onTap,
+        radius: 24,
+        semanticLabel: '${t.capture.datetime}, $label',
+        excludeChildSemantics: true,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: sb.target),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.only(left: 12, right: 4),
+              height: 40,
+              decoration: BoxDecoration(
+                color: c.surfaceSunken,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: c.lineStrong, width: sb.borderWidth),
+              ),
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: sb.text.label.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
+                    ),
+                    Icon(Icons.arrow_drop_down_rounded, color: c.inkMuted),
+                  ],
+                ),
               ),
             ),
           ),
-          if (photo.blurry)
-            Positioned(
-              left: 4,
-              bottom: 4,
-              child: QaId(
-                CaptureKeys.photoBlur(index),
-                child: Icon(Icons.blur_on, color: scheme.error),
-              ),
-            ),
-          Positioned(
-            right: 0,
-            top: 0,
-            child: QaId(
-              CaptureKeys.photoRemove(index),
-              child: IconButton.filled(
-                iconSize: 18,
-                visualDensity: VisualDensity.compact,
-                tooltip: t.capture.photo_remove,
-                onPressed: onRemove,
-                icon: const Icon(Icons.close),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

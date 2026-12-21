@@ -383,6 +383,8 @@ class SbMediaStrip extends StatelessWidget {
     this.hint,
     this.photoAddQaKey,
     this.videoAddQaKey,
+    this.photoLimitQaKey,
+    this.videoLimitQaKey,
     this.thumbQaKey,
     this.removeQaKey,
   });
@@ -402,6 +404,8 @@ class SbMediaStrip extends StatelessWidget {
   final String? hint;
   final String? photoAddQaKey;
   final String? videoAddQaKey;
+  final String? photoLimitQaKey;
+  final String? videoLimitQaKey;
   final String Function(int index)? thumbQaKey;
   final String Function(int index)? removeQaKey;
 
@@ -416,16 +420,20 @@ class SbMediaStrip extends StatelessWidget {
       bool limit,
       String? limitLabel,
       String? qa,
+      String? limitQa,
     ) {
       if (limit) {
-        return Container(
-          constraints: const BoxConstraints(minHeight: 80, maxWidth: 120),
-          padding: const EdgeInsets.all(8),
-          alignment: Alignment.center,
-          child: Text(
-            limitLabel ?? '',
-            textAlign: TextAlign.center,
-            style: sb.text.caption.copyWith(color: c.inkMuted),
+        return sbQa(
+          limitQa,
+          Container(
+            constraints: const BoxConstraints(minHeight: 80, maxWidth: 120),
+            padding: const EdgeInsets.all(8),
+            alignment: Alignment.center,
+            child: Text(
+              limitLabel ?? '',
+              textAlign: TextAlign.center,
+              style: sb.text.caption.copyWith(color: c.inkMuted),
+            ),
           ),
         );
       }
@@ -601,6 +609,7 @@ class SbMediaStrip extends StatelessWidget {
                   photoLimitReached,
                   photoLimitLabel,
                   photoAddQaKey,
+                  photoLimitQaKey,
                 ),
                 const SizedBox(width: 8),
                 add(
@@ -610,6 +619,7 @@ class SbMediaStrip extends StatelessWidget {
                   videoLimitReached,
                   videoLimitLabel,
                   videoAddQaKey,
+                  videoLimitQaKey,
                 ),
                 for (var i = 0; i < items.length; i++) ...[
                   const SizedBox(width: 8),

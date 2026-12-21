@@ -440,6 +440,6 @@ class SbIndexPicker extends StatelessWidget {
         ),
       ),
     );
-    return sbQa(qaKey == null ? null : '$qaKey.option.$index', chip);
+    return sbQa(qaKey == null ? null : '$qaKey.option.${index == 0 ? 'none' : index}', chip);
   }
 }

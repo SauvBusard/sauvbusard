@@ -194,7 +194,7 @@ void main() {
     testWidgets('uses 4 chips per row from 1.5 text scale', (tester) async {
       await pumpHarness(tester, SbIndexPicker(value: 0, qaKey: 'b', onChanged: (_) {}), scale: 1.5);
       expect(tester.getTopLeft(qa('b.option.4')).dy, greaterThan(tester.getTopLeft(qa('b.option.3')).dy));
-      expect(tester.getTopLeft(qa('b.option.3')).dy, tester.getTopLeft(qa('b.option.0')).dy);
+      expect(tester.getTopLeft(qa('b.option.3')).dy, tester.getTopLeft(qa('b.option.none')).dy);
     });
   });
 

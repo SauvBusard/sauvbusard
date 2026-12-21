@@ -4,6 +4,7 @@ import 'package:sauvbusard/core/db/app_prefs.dart';
 import 'package:sauvbusard/core/db/daos.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/device/location_service.dart';
+import 'package:sauvbusard/core/device/clock.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/features/capture/capture_controller.dart';
 import 'package:sauvbusard/i18n/strings.g.dart';
@@ -51,7 +52,24 @@ void main() {
     expect(s.lon, 5.89);
     expect(s.accuracyM, 8);
     expect(s.source, LocationSource.gps);
-    expect(s.observedAt, DateTime.parse('2026-06-15T10:00:00+02:00'));
+    expect(s.observedAt.isAtSameMomentAs(DateTime.parse('2026-06-15T10:00:00+02:00')), isTrue);
+    expect(s.observedAt.isUtc, isFalse);
+    expect(s.canRepeatLast, isFalse);
+  });
+
+  test('the form starts at the local time, not at UTC', () async {
+    final container = ProviderContainer(
+      overrides: [
+        ...testOverrides(db),
+        clockProvider.overrideWithValue(FixedClock(DateTime.utc(2026, 6, 15, 8))),
+      ],
+    );
+    addTearDown(container.dispose);
+    final s = await _ready(container);
+
+    expect(s.observedAt.isUtc, isFalse);
+    expect(s.observedAt, DateTime.utc(2026, 6, 15, 8).toLocal());
+    expect(s.observedAt.hour, DateTime.utc(2026, 6, 15, 8).toLocal().hour);
   });
 
   test('saving writes the row, the outbox entry and remembers the choices',
@@ -82,9 +100,38 @@ void main() {
     final next = await _ready(second);
     expect(next.species, 'cyaneus');
     expect(next.sex, 'unknown');
-    expect(next.breedingIndex, 5);
+    expect(next.breedingIndex, 1);
     expect(next.tagStatus, 'undefined');
+    expect(next.canRepeatLast, isTrue);
+    expect(next.lastBreeding, 5);
   });
+
+  test('repeat last restores species, sex and index and resets the rest',
+      () async {
+    final first = _container(db);
+    await _ready(first);
+    final saved = first.read(captureFormProvider(null).notifier)
+      ..setSpecies('pygargus')
+      ..setSex('male')
+      ..setBreeding(4)
+      ..setTagStatus('read')
+      ..setWingTag('R1')
+      ..incrementCount();
+    await saved.save();
+
+    final second = _container(db);
+    await _ready(second);
+    final controller = second.read(captureFormProvider(null).notifier)
+      ..setTagStatus('no')
+      ..setCountText('5')
+      ..applyLastChoices();
+    final s = second.read(captureFormProvider(null));
+
+    expect((s.species, s.sex, s.breedingIndex), ('pygargus', 'male', 4));
+    expect((s.tagStatus, s.countText, s.wingTagCode), ('undefined', '1', ''));
+    expect(controller.errors, isEmpty);
+  });
+
 
   test('wing tag and ring are dropped when the tag is not read', () async {
     final container = _container(db);
@@ -110,6 +157,7 @@ void main() {
     final s = await _ready(container);
 
     expect(s.species, 'unknown');
+    expect(s.canRepeatLast, isFalse);
   });
 
   test('without GPS the form cannot locate until a map point is chosen',

@@ -1,0 +1,324 @@
+import 'package:busard_media/busard_media.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/device/photo_source.dart';
+import '../../core/device/providers.dart';
+import '../../core/ui/ui.dart';
+import '../../i18n/strings.g.dart';
+import 'capture_controller.dart';
+import 'capture_keys.dart';
+import 'media/capture_media.dart';
+import 'video_trim_screen.dart';
+
+class CaptureMediaSection extends ConsumerStatefulWidget {
+  const CaptureMediaSection({super.key, required this.editId});
+
+  final String? editId;
+
+  @override
+  ConsumerState<CaptureMediaSection> createState() =>
+      _CaptureMediaSectionState();
+}
+
+class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
+  bool _busyPhoto = false;
+
+  CaptureFormController get _controller =>
+      ref.read(captureFormProvider(widget.editId).notifier);
+
+  Future<T?> _chooseSource<T>({
+    required String cameraLabel,
+    required String galleryLabel,
+    required IconData cameraIcon,
+    required IconData galleryIcon,
+    required String cameraKey,
+    required String galleryKey,
+    required T camera,
+    required T gallery,
+  }) {
+    return showSbSheet<T>(
+      context: context,
+      builder: (sheet) {
+        Widget row(String label, IconData icon, String key, T value) => sbQa(
+          key,
+          SbListRow(
+            title: label,
+            leading: Icon(icon),
+            onTap: () => Navigator.of(sheet).pop(value),
+          ),
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            row(cameraLabel, cameraIcon, cameraKey, camera),
+            row(galleryLabel, galleryIcon, galleryKey, gallery),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _addPhoto() async {
+    final origin = await _chooseSource<PhotoOrigin>(
+      cameraLabel: t.capture.photo_camera,
+      galleryLabel: t.capture.photo_gallery,
+      cameraIcon: Icons.photo_camera_outlined,
+      galleryIcon: Icons.photo_library_outlined,
+      cameraKey: CaptureKeys.photoSourceCamera,
+      galleryKey: CaptureKeys.photoSourceGallery,
+      camera: PhotoOrigin.camera,
+      gallery: PhotoOrigin.gallery,
+    );
+    if (origin == null || !mounted) return;
+    final picked = await ref.read(photoSourceProvider).pick(origin);
+    if (picked == null || !mounted) return;
+    _controller.setPhotoError(null);
+    setState(() => _busyPhoto = true);
+    try {
+      final decoded = await decodePhoto(picked.bytes);
+      if (!mounted) return;
+      setState(() => _busyPhoto = false);
+      final edited = await context.push<DecodedPhoto>(
+        '/photo-editor',
+        extra: decoded,
+      );
+      if (edited == null || !mounted) return;
+      setState(() => _busyPhoto = true);
+      final encoded = await encodePhoto(edited);
+      if (!mounted) return;
+      await _controller.addPhoto(encoded);
+    } on PhotoTooSmallException {
+      if (mounted) _controller.setPhotoError('too_small');
+    } catch (_) {
+      if (mounted) _controller.setPhotoError('failed');
+    } finally {
+      if (mounted) setState(() => _busyPhoto = false);
+    }
+  }
+
+  Future<void> _addVideo() async {
+    final origin = await _chooseSource<VideoOrigin>(
+      cameraLabel: t.capture.video_camera,
+      galleryLabel: t.capture.video_gallery,
+      cameraIcon: Icons.videocam_outlined,
+      galleryIcon: Icons.video_library_outlined,
+      cameraKey: CaptureKeys.videoSourceCamera,
+      galleryKey: CaptureKeys.videoSourceGallery,
+      camera: VideoOrigin.camera,
+      gallery: VideoOrigin.gallery,
+    );
+    if (origin == null || !mounted) return;
+    final picked = await ref.read(captureVideoSourceProvider).pick(origin);
+    if (picked == null || !mounted) return;
+    _controller.clearVideoError();
+    try {
+      final probe = await _controller.probeVideo(picked.path);
+      if (!mounted) return;
+      var start = 0;
+      final limit = mediaSpec.videoMaxDurationMs + MediaSpec.durationToleranceMs;
+      if (probe.durationMs > limit) {
+        final chosen = await context.push<int>(
+          '/video-trim',
+          extra: VideoTrimArgs(path: picked.path, durationMs: probe.durationMs),
+        );
+        if (chosen == null || !mounted) return;
+        start = chosen;
+      }
+      await _controller.prepareVideo(picked.path, startMs: start, probe: probe);
+    } on VideoException catch (e) {
+      if (mounted) _controller.setVideoError(e.code.name);
+    } catch (_) {
+      if (mounted) _controller.setVideoError(VideoErrorCode.encoderFailed.name);
+    }
+  }
+
+  String _videoError(String code) => switch (code) {
+    'unsupportedPlatform' => t.capture.video_error.unsupportedPlatform,
+    'unsupportedInput' => t.capture.video_error.unsupportedInput,
+    'tooShort' => t.capture.video_error.tooShort,
+    'tooLong' => t.capture.video_error.tooLong,
+    'hdrUnsupported' => t.capture.video_error.hdrUnsupported,
+    'busy' => t.capture.video_error.busy,
+    'outputInvalid' => t.capture.video_error.outputInvalid,
+    _ => t.capture.video_error.encoderFailed,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = captureFormProvider(widget.editId);
+    final photos = ref.watch(provider.select((s) => s.photos));
+    final video = ref.watch(provider.select((s) => s.video));
+    final progress = ref.watch(provider.select((s) => s.videoProgress));
+    final videoError = ref.watch(provider.select((s) => s.videoError));
+    final photoError = ref.watch(provider.select((s) => s.photoError));
+    final sb = context.sb;
+    final c = sb.colors;
+
+    final items = <SbMediaItem>[
+      for (var i = 0; i < photos.length; i++)
+        SbMediaItem(
+          kind: SbMediaKind.photo,
+          semanticLabel: t.capture.photo_semantic(
+            index: i + 1,
+            total: photos.length,
+          ),
+          thumbnail: _PhotoThumb(photo: photos[i], index: i),
+        ),
+      if (_busyPhoto)
+        const SbMediaItem(kind: SbMediaKind.photo, progress: 0.3),
+      if (progress != null)
+        SbMediaItem(
+          kind: SbMediaKind.video,
+          progress: progress,
+          semanticLabel: t.capture.video_preparing(
+            percent: (progress * 100).round(),
+          ),
+          thumbnail: sbQa(CaptureKeys.videoProgress, const SizedBox.expand()),
+        )
+      else if (video != null)
+        SbMediaItem(
+          kind: SbMediaKind.video,
+          duration: SbFormat.duration((video.durationMs / 1000).round()),
+          semanticLabel: t.capture.video_semantic(
+            duration: SbFormat.duration((video.durationMs / 1000).round()),
+          ),
+          thumbnail: video.posterThumb == null
+              ? null
+              : Image.memory(
+                  video.posterThumb!,
+                  fit: BoxFit.cover,
+                  cacheWidth: 192,
+                  gaplessPlayback: true,
+                ),
+        ),
+    ];
+    final videoCount = video != null || progress != null ? 1 : 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SbMediaStrip(
+          items: items,
+          onAddPhoto: _addPhoto,
+          onAddVideo: _addVideo,
+          onRemove: (i) {
+            if (i < photos.length) {
+              _controller.removePhoto(i);
+            } else if (videoCount == 1 &&
+                i == photos.length + (_busyPhoto ? 1 : 0)) {
+              _controller.removeVideo();
+            }
+          },
+          photoLabel: t.capture.photo_add,
+          videoLabel: t.capture.video_add,
+          removeLabel: t.capture.photo_remove,
+          counts: t.capture.media_counts(
+            photos: photos.length,
+            maxPhotos: maxPhotosPerObservation,
+            videos: videoCount,
+            maxVideos: maxVideosPerObservation,
+          ),
+          photoLimitLabel: t.capture.photo_limit(max: maxPhotosPerObservation),
+          videoLimitLabel: t.capture.video_limit,
+          photoLimitReached: photos.length >= maxPhotosPerObservation,
+          videoLimitReached: videoCount >= maxVideosPerObservation,
+          photoAddQaKey: CaptureKeys.photoAdd,
+          videoAddQaKey: CaptureKeys.videoAdd,
+          photoLimitQaKey: CaptureKeys.photoLimit,
+          videoLimitQaKey: CaptureKeys.videoLimit,
+          thumbQaKey: (i) => i < photos.length
+              ? CaptureKeys.photoThumb(i)
+              : _busyPhoto && i == photos.length
+              ? CaptureKeys.photoBusy
+              : CaptureKeys.videoThumb,
+          removeQaKey: (i) => i < photos.length
+              ? CaptureKeys.photoRemove(i)
+              : _busyPhoto && i == photos.length
+              ? CaptureKeys.photoBusyRemove
+              : CaptureKeys.videoRemove,
+        ),
+        if (photos.any((p) => p.blurry))
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              t.capture.photo_blurry,
+              style: sb.text.bodySmall.copyWith(color: c.danger),
+            ),
+          ),
+        sbQa(
+          CaptureKeys.videoPrivacyHint,
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              t.capture.video_privacy_hint,
+              style: sb.text.caption.copyWith(color: c.inkMuted),
+            ),
+          ),
+        ),
+        if (photoError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: SbNotice(
+              message: photoError == 'too_small'
+                  ? t.capture.photo_too_small
+                  : t.capture.photo_failed,
+              kind: SbNoticeKind.error,
+              icon: Icons.error_outline_rounded,
+              qaKey: CaptureKeys.photoError,
+              onDismiss: () => _controller.setPhotoError(null),
+              dismissLabel: t.ui.notice.dismiss,
+            ),
+          ),
+        if (videoError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: SbNotice(
+              message: _videoError(videoError),
+              kind: SbNoticeKind.error,
+              icon: Icons.error_outline_rounded,
+              qaKey: CaptureKeys.videoError,
+              onDismiss: _controller.clearVideoError,
+              dismissLabel: t.ui.notice.dismiss,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PhotoThumb extends StatelessWidget {
+  const _PhotoThumb({required this.photo, required this.index});
+
+  final PhotoDraft photo;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sb.colors;
+    final bytes = photo.thumb ?? photo.bytes;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (bytes == null)
+          Icon(Icons.image_outlined, color: c.inkMuted)
+        else
+          Image.memory(bytes, fit: BoxFit.cover, cacheWidth: 192, gaplessPlayback: true),
+        if (photo.blurry)
+          Positioned(
+            right: 4,
+            bottom: 4,
+            child: sbQa(
+              CaptureKeys.photoBlur(index),
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle),
+                child: Icon(Icons.blur_on_rounded, size: 18, color: c.danger),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

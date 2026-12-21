@@ -8,6 +8,7 @@ import '../../core/device/location_service.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/ui/map_tiles.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'capture_keys.dart';
 
@@ -17,6 +18,57 @@ class LocationPickerArgs {
   const LocationPickerArgs({this.initial});
 
   final LatLng? initial;
+}
+
+class _PickerReticle extends CustomPainter {
+  const _PickerReticle();
+
+  static const ink = Color(0xFF0F1A21);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final ring = Paint()
+      ..color = const Color(0xFFFFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4;
+    canvas.drawCircle(center, 22, ring);
+    final white = Paint()
+      ..color = const Color(0xFFFFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4;
+    final line = Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    for (final p in [white, line]) {
+      canvas.drawLine(
+        center + const Offset(-22, 0),
+        center + const Offset(-4, 0),
+        p,
+      );
+      canvas.drawLine(
+        center + const Offset(4, 0),
+        center + const Offset(22, 0),
+        p,
+      );
+      canvas.drawLine(
+        center + const Offset(0, -22),
+        center + const Offset(0, -4),
+        p,
+      );
+      canvas.drawLine(
+        center + const Offset(0, 4),
+        center + const Offset(0, 22),
+        p,
+      );
+    }
+    canvas.drawCircle(center, 3, Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawCircle(center, 2, Paint()..color = ink);
+  }
+
+  @override
+  bool shouldRepaint(_PickerReticle old) => false;
 }
 
 class LocationPickerScreen extends ConsumerStatefulWidget {
@@ -51,17 +103,21 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final sb = context.sb;
+    final c = sb.colors;
+    final coords =
+        '${_center.latitude.toStringAsFixed(5)}, '
+        '${_center.longitude.toStringAsFixed(5)}';
     return Scaffold(
-      appBar: AppBar(
-        title: Text(t.locationPicker.title),
-        leading: QaId(
-          CaptureKeys.pickerCancel,
-          child: IconButton(
-            tooltip: t.common.cancel,
-            icon: const Icon(Icons.close),
-            onPressed: () => context.pop(),
-          ),
+      backgroundColor: c.background,
+      appBar: SbAppBar.preferred(
+        context,
+        SbAppBar(
+          title: t.locationPicker.title,
+          leading: SbLeading.close,
+          leadingLabel: t.common.cancel,
+          leadingQaKey: CaptureKeys.pickerCancel,
+          onLeading: () => context.pop(),
         ),
       ),
       body: QaId(
@@ -88,69 +144,80 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
             ),
             IgnorePointer(
               child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 36),
-                  child: Icon(
-                    Icons.location_on,
-                    size: 48,
-                    color: theme.colorScheme.error,
-                  ),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: CustomPaint(painter: const _PickerReticle()),
                 ),
               ),
             ),
             Positioned(
-              left: 16,
-              right: 16,
-              bottom: 16,
-              child: SafeArea(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        QaId(
-                          CaptureKeys.pickerCoords,
-                          child: Text(
-                            '${_center.latitude.toStringAsFixed(5)}, '
-                            '${_center.longitude.toStringAsFixed(5)}',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.titleMedium,
-                          ),
+              top: 12,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: QaId(
+                  CaptureKeys.pickerCoords,
+                  child: Semantics(
+                    label: t.locationPicker.coords_label,
+                    value: coords,
+                    excludeSemantics: true,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(SbRadius.full),
+                        border: Border.all(
+                          color: sb.isSun ? c.lineStrong : c.line,
+                          width: sb.borderWidth,
                         ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: QaId(
-                                CaptureKeys.pickerRecenter,
-                                child: OutlinedButton.icon(
-                                  onPressed: _recenter,
-                                  icon: const Icon(Icons.my_location),
-                                  label: Text(t.locationPicker.recenter),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: QaId(
-                                CaptureKeys.pickerConfirm,
-                                child: FilledButton(
-                                  onPressed: () => context.pop(_center),
-                                  child: Text(t.locationPicker.confirm),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                        boxShadow: sb.floatShadow,
+                      ),
+                      child: Text(coords, style: sb.text.mono),
                     ),
                   ),
                 ),
               ),
             ),
+            Positioned(
+              right: sb.margin,
+              bottom: 16,
+              child: QaId(
+                CaptureKeys.pickerRecenter,
+                child: SbPressable(
+                  onTap: _recenter,
+                  radius: 28,
+                  semanticLabel: t.locationPicker.recenter,
+                  excludeChildSemantics: true,
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: sb.isSun ? c.lineStrong : c.line,
+                        width: sb.borderWidth,
+                      ),
+                      boxShadow: sb.floatShadow,
+                    ),
+                    child: Icon(Icons.my_location_rounded, color: c.primary),
+                  ),
+                ),
+              ),
+            ),
           ],
+        ),
+      ),
+      bottomNavigationBar: SbStickyActionBar(
+        primary: SbButton(
+          label: t.locationPicker.confirm,
+          expanded: true,
+          qaKey: CaptureKeys.pickerConfirm,
+          onPressed: () => context.pop(_center),
         ),
       ),
     );
