@@ -17,6 +17,10 @@ info:
     Moderation (reference.md "Modération"): for a viewer who blocked an author, projections return `author_hidden = true`, `author_id` and
     `author_pseudonym` null, no photos or videos and, for observations, empty `notes`; nest tracking fields stay. Content `under_review`
     (3 open reports) hides photos, videos, observation notes and nest remarks from everyone except the author and admins.
+    Desktop web application (docs/design/web-product.md): every browser user holds a `session = web` (cookie refresh). Item GETs return
+    `ETag: "<updated_at>"`; a PUT carrying `If-Match` is applied only if the stored `updated_at` still matches (otherwise 412 `stale` with
+    `server_record`) and the server then sets `updated_at` itself. Lists accept `view = summary`, `sort` and `include_total` for dense tables;
+    `POST /batch` applies up to 200 independent operations with per-item results.
   license:
     name: MIT
     identifier: MIT
@@ -99,9 +103,10 @@ paths:
         password: `rejected` and `suspended` accounts get 403 `account_rejected` / `account_suspended`; `pending` accounts and accounts whose deletion
         is pending get a normal session (their `Me.status` / `Me.deletion_due_at` tell the client which screen to show).
         If 2FA is enabled the response is an `MfaChallenge` instead of a session; finish with POST /auth/login/mfa.
-        `session = web` (admin dashboard and other browser clients on an origin of CORS_ORIGINS): the refresh token is not returned in the body but set
-        as cookie `sb_refresh` (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, lifetime WEB_SESSION_TTL_H, no extension past that); such requests
-        must carry header `X-Requested-With: sauvbusard`. Rate limited 10/min/IP.
+        `session = web` (every browser client, all roles: the desktop web application on an origin of CORS_ORIGINS): the refresh token is not returned
+        in the body but set as cookie `sb_refresh` (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, absolute lifetime WEB_SESSION_TTL_H with no
+        extension past that; the family is revoked after WEB_SESSION_IDLE_MIN minutes without a refresh); such requests must carry header
+        `X-Requested-With: sauvbusard`. Rate limited 10/min/IP.
       requestBody:
         required: true
         content:
@@ -486,14 +491,52 @@ paths:
           in: query
           schema: { type: boolean, default: false }
         - $ref: '#/components/parameters/SectorId'
-        - $ref: '#/components/parameters/Limit'
+        - name: breeding_max
+          in: query
+          description: Inclusive upper bound on breeding_index (`breeding_min=0&breeding_max=0` = outside breeding only)
+          schema: { type: integer, minimum: 0, maximum: 9 }
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/Region'
+        - $ref: '#/components/parameters/Departement'
+        - name: sex
+          in: query
+          description: Comma-separated Sex values
+          schema: { type: string }
+        - name: tag_status
+          in: query
+          description: Comma-separated TagStatus values
+          schema: { type: string }
+        - name: tag
+          in: query
+          description: Wing tag code or ring number, case-insensitive prefix match
+          schema: { type: string, minLength: 1, maxLength: 32 }
+        - name: has_media
+          in: query
+          description: Only observations with at least one visible photo or video
+          schema: { type: boolean }
+        - name: nest_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: sort
+          in: query
+          description: Sort key, `-` prefix for descending; ties broken by id. The cursor encodes the sort key.
+          schema:
+            type: string
+            enum: [observed_at, -observed_at, updated_at, -updated_at, species, -species, breeding_index, -breeding_index, count, -count, score, -score, author, -author, departement, -departement]
+            default: -observed_at
+        - $ref: '#/components/parameters/View'
+        - $ref: '#/components/parameters/IncludeTotal'
+        - $ref: '#/components/parameters/ListLimit'
         - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          description: Page of observations
+          description: Page of observations (`ObservationSummaryPage` when `view = summary`)
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ObservationPage' }
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/ObservationPage'
+                  - $ref: '#/components/schemas/ObservationSummaryPage'
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [observations]
@@ -522,6 +565,8 @@ paths:
       responses:
         '200':
           description: Observation including `possible_duplicate_ids`
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Observation' }
@@ -529,7 +574,12 @@ paths:
     put:
       tags: [observations]
       operationId: putObservation
-      description: Full replace by its author, last-write-wins on `updated_at`. Older or equal `updated_at` returns 409 `stale` with `Problem.server_record`.
+      description: |
+        Full replace by its author, last-write-wins on `updated_at`. Older or equal `updated_at` returns 409 `stale` with `Problem.server_record`.
+        With `If-Match` (desktop web): applied only when the stored `updated_at` equals the given version, the body `updated_at` is ignored and the server
+        sets `updated_at = max(now, stored + 1 ms)`; a mismatch returns 412 `stale` with `server_record`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
@@ -544,6 +594,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Invalid' }
     delete:
       tags: [observations]
@@ -1246,14 +1297,53 @@ paths:
         - name: mine
           in: query
           schema: { type: boolean, default: false }
-        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Region'
+        - $ref: '#/components/parameters/Departement'
+        - name: author_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: habitat
+          in: query
+          description: Comma-separated Habitat codes
+          schema: { type: string }
+        - name: protection_method
+          in: query
+          description: Comma-separated ProtectionMethod codes
+          schema: { type: string }
+        - name: farmer_agreement
+          in: query
+          description: Comma-separated FarmerAgreement values
+          schema: { type: string }
+        - name: tag
+          in: query
+          description: Adult wing tag code or ring number (male or female), case-insensitive prefix match
+          schema: { type: string, minLength: 1, maxLength: 32 }
+        - name: q
+          in: query
+          description: |
+            Case-insensitive contains on national_code, local_code, lieu_dit and commune_insee, evaluated only on nests the caller may see exactly
+            (blurred nests never match), so a search cannot reveal a hidden locating field.
+          schema: { type: string, minLength: 2, maxLength: 64 }
+        - name: sort
+          in: query
+          description: Sort key, `-` prefix for descending; ties broken by id. The cursor encodes the sort key.
+          schema:
+            type: string
+            enum: [updated_at, -updated_at, national_code, -national_code, species, -species, status, -status, nest_found_on, -nest_found_on, fledging_on, -fledging_on, fledged_total, -fledged_total, departement, -departement]
+            default: -updated_at
+        - $ref: '#/components/parameters/View'
+        - $ref: '#/components/parameters/IncludeTotal'
+        - $ref: '#/components/parameters/ListLimit'
         - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          description: Page of nests
+          description: Page of nests (`NestSummaryPage` when `view = summary`)
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/NestPage' }
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/NestPage'
+                  - $ref: '#/components/schemas/NestSummaryPage'
     post:
       tags: [nests]
       operationId: createNest
@@ -1280,6 +1370,8 @@ paths:
       responses:
         '200':
           description: Nest with `status_history`, `visits`, `chicks`, `photos`
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/NestDetail' }
@@ -1290,6 +1382,9 @@ paths:
       description: |
         Full replace, last-write-wins. A `status` change is validated against `Reference.nest_status_transitions` for the author;
         coordinators of the nest's sector and admins may set any status. Invalid: 422 `invalid_transition`. Each change records a status event.
+        `If-Match`: same precondition as PUT /observations/{id} (412 `stale`).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
@@ -1303,6 +1398,7 @@ paths:
               schema: { $ref: '#/components/schemas/Nest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Invalid' }
     delete:
       tags: [nests]
@@ -1371,6 +1467,9 @@ paths:
     put:
       tags: [nests]
       operationId: putVisit
+      description: Last-write-wins; `If-Match` precondition as PUT /observations/{id} (412 `stale`).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
@@ -1384,6 +1483,7 @@ paths:
               schema: { $ref: '#/components/schemas/NestVisit' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
     delete:
       tags: [nests]
       operationId: deleteVisit
@@ -1431,6 +1531,9 @@ paths:
     put:
       tags: [nests]
       operationId: putChick
+      description: Last-write-wins; `If-Match` precondition as PUT /observations/{id} (412 `stale`).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
@@ -1444,12 +1547,149 @@ paths:
               schema: { $ref: '#/components/schemas/NestChick' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
     delete:
       tags: [nests]
       operationId: deleteChick
       responses:
         '204': { description: 'Deleted' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /batch:
+    post:
+      tags: [sync]
+      operationId: batch
+      description: |
+        Desktop web bulk and inline edits. Up to 200 operations applied in order, each in its own transaction with the same rules as the single routes
+        (ownership, coordinator rights, transitions graph, trash rights, moderation restore rule, blurring of the returned record); one failure never
+        undoes another. `create` = POST of the entity (idempotent on `id`); `update` = partial change of writable fields merged into the stored row,
+        `if_match` required (412-like `stale` result with `record` = current version on mismatch), server sets `updated_at`; `delete` = move to trash;
+        `restore` = POST /trash/{type}/{id}/restore; `purge` = DELETE /trash/{type}/{id}; `transition` = POST /nests/{id}/status. Photos and videos accept
+        only `delete`, `restore`, `purge`. `changes.farmer_contact` follows NestInput rules. 30 requests per minute per user (429 `rate_limited`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BatchRequest' }
+      responses:
+        '200':
+          description: Per-operation results, same order as the request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /search:
+    get:
+      tags: [community]
+      operationId: search
+      description: |
+        Command palette search, active accounts. Matches, case-insensitive: observations by wing tag or ring prefix and by id prefix (8+ hex chars);
+        nests by adult tag or ring prefix, id prefix, and national_code, local_code, lieu_dit, commune_insee only among nests the caller sees exactly;
+        users by pseudonym or display name prefix (active accounts; a user blocked by the caller is listed as "Utilisateur masqué"); sectors by name.
+        Trashed items excluded. Labels follow the caller's projection (blurred entities never expose a locating field). 60 requests per minute per user.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 64 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        '200':
+          description: Hits, best first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /media:
+    get:
+      tags: [photos]
+      operationId: listMedia
+      description: |
+        Media library of the desktop web application: visible photos and `ready` videos (author's own `uploading` ones included), newest first, with a short
+        summary of the parent. Same visibility as GET /photos/{id} and GET /videos/{id} (trash, blocking, under review). Video items carry a fresh signed
+        `content_url`.
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [photo, video] }
+        - name: mine
+          in: query
+          schema: { type: boolean, default: false }
+        - name: author_id
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/SpeciesList'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/SectorId'
+        - $ref: '#/components/parameters/Departement'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Page of media
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /me/views:
+    get:
+      tags: [me]
+      operationId: listMyViews
+      description: Saved views of the desktop web application (filters, sort, columns as a canonical URL query, or SQL text), most recently updated first.
+      parameters:
+        - name: kind
+          in: query
+          schema: { $ref: '#/components/schemas/SavedViewKind' }
+      responses:
+        '200':
+          description: Views
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SavedView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/views/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [me]
+      operationId: putMyView
+      description: Creates or replaces a saved view (client UUIDv7, idempotent). At most 200 views per user (422 `validation` beyond).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedViewInput' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      tags: [me]
+      operationId: deleteMyView
+      description: Idempotent.
+      responses:
+        '204': { description: 'Deleted' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /sync/pull:
     get:
@@ -1907,6 +2147,31 @@ components:
       name: sector_id
       in: query
       schema: { type: string, format: uuid }
+    View:
+      name: view
+      in: query
+      description: '`summary`: compact rows for dense tables and the map (no media arrays, no notes, remarks or farmer contact)'
+      schema: { type: string, enum: [full, summary], default: full }
+    IncludeTotal:
+      name: include_total
+      in: query
+      description: Adds `total` (count of all rows matching the filters, cursor ignored) to the page
+      schema: { type: boolean, default: false }
+    ListLimit:
+      name: limit
+      in: query
+      description: At most 500 with `view = full`, 5000 with `view = summary` (422 `validation` beyond)
+      schema: { type: integer, minimum: 1, maximum: 5000, default: 100 }
+    IfMatch:
+      name: If-Match
+      in: header
+      description: 'Version read by the client: `"<updated_at>"` as returned in ETag or the record'
+      schema: { type: string, example: '"2026-06-14T07:32:00.000Z"' }
+
+  headers:
+    ETag:
+      description: '`"<updated_at>"` of the returned record (UTC, milliseconds, `Z`)'
+      schema: { type: string }
 
   responses:
     Unauthorized:
@@ -1960,6 +2225,11 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     RangeNotSatisfiable:
       description: 'Unsatisfiable `Range`, with header `Content-Range: bytes */<size>`'
+    PreconditionFailed:
+      description: '`stale`: `If-Match` does not match the stored version; `Problem.server_record` holds the current record'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Invalid:
       description: Validation failed (`validation`, `invalid_transition`, `consent_version_mismatch`), details in `errors`
       content:
@@ -2535,6 +2805,10 @@ components:
               user_id: { type: string, format: uuid }
               created_at: { type: string, format: date-time }
         endorsements_received_count: { type: integer }
+        saved_views:
+          type: array
+          description: Saved views of the desktop web application
+          items: { $ref: '#/components/schemas/SavedView' }
 
     SyncMeta:
       type: object
@@ -2609,6 +2883,48 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Observation' }
         next_cursor: { type: [string, 'null'] }
+        total: { type: [integer, 'null'], description: 'Only with include_total=true' }
+    ObservationSummary:
+      type: object
+      description: Compact projection for dense tables and the map; same blurring and blocking rules as Observation.
+      required: [id, observed_at, species, sex, breeding_index, tag_status, wing_tag_code, ring_number, melanistic, count, lat, lon, location_precision, sensitive, departement_code, sector_id, nest_id, author_id, author_pseudonym, author_hidden, under_review, photo_count, video_count, votes_up, votes_down, score, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        observed_at: { type: string, format: date-time }
+        species: { $ref: '#/components/schemas/Species' }
+        sex: { $ref: '#/components/schemas/Sex' }
+        breeding_index: { $ref: '#/components/schemas/BreedingIndex' }
+        tag_status: { $ref: '#/components/schemas/TagStatus' }
+        wing_tag_code: { type: [string, 'null'] }
+        ring_number: { type: [string, 'null'] }
+        melanistic: { type: boolean }
+        count: { type: integer }
+        lat: { type: number }
+        lon: { type: number }
+        location_precision: { $ref: '#/components/schemas/LocationPrecision' }
+        sensitive: { type: boolean }
+        departement_code: { type: [string, 'null'] }
+        sector_id: { type: [string, 'null'], format: uuid }
+        nest_id: { type: [string, 'null'], format: uuid }
+        author_id: { type: [string, 'null'], format: uuid }
+        author_pseudonym: { type: [string, 'null'] }
+        author_hidden: { type: boolean }
+        under_review: { type: boolean }
+        photo_count: { type: integer, description: 'Photos visible to the caller' }
+        video_count: { type: integer, description: 'Videos visible to the caller' }
+        votes_up: { type: integer }
+        votes_down: { type: integer }
+        score: { type: number }
+        updated_at: { type: string, format: date-time }
+    ObservationSummaryPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ObservationSummary' }
+        next_cursor: { type: [string, 'null'] }
+        total: { type: [integer, 'null'], description: 'Only with include_total=true' }
 
     Photo:
       type: object
@@ -2794,6 +3110,56 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Nest' }
         next_cursor: { type: [string, 'null'] }
+        total: { type: [integer, 'null'], description: 'Only with include_total=true' }
+    NestSummary:
+      type: object
+      description: |
+        Compact projection for dense tables and the map; same blurring and blocking rules as Nest (locating fields null when blurred).
+        Never contains farmer_contact, remarks or failure_cause.
+      required: [id, species, season_year, sheet_type, nest_type, status, lat, lon, location_precision, national_code, local_code, commune_insee, lieu_dit, departement_code, sector_id, habitat, protection_method, farmer_agreement, eggs_count, chicks_max, fledged_total, nest_found_on, fledging_on, harvest_on, visit_count, last_visit_at, author_id, author_pseudonym, author_hidden, under_review, photo_count, video_count, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        species: { $ref: '#/components/schemas/Species' }
+        season_year: { type: integer }
+        sheet_type: { $ref: '#/components/schemas/SheetType' }
+        nest_type: { $ref: '#/components/schemas/NestType' }
+        status: { $ref: '#/components/schemas/NestStatus' }
+        lat: { type: number }
+        lon: { type: number }
+        location_precision: { $ref: '#/components/schemas/LocationPrecision' }
+        national_code: { type: [string, 'null'] }
+        local_code: { type: [string, 'null'] }
+        commune_insee: { type: [string, 'null'] }
+        lieu_dit: { type: [string, 'null'] }
+        departement_code: { type: [string, 'null'] }
+        sector_id: { type: [string, 'null'], format: uuid }
+        habitat: { oneOf: [{ $ref: '#/components/schemas/Habitat' }, { type: 'null' }] }
+        protection_method: { $ref: '#/components/schemas/ProtectionMethod' }
+        farmer_agreement: { $ref: '#/components/schemas/FarmerAgreement' }
+        eggs_count: { type: [integer, 'null'] }
+        chicks_max: { type: [integer, 'null'] }
+        fledged_total: { type: [integer, 'null'] }
+        nest_found_on: { type: [string, 'null'], format: date }
+        fledging_on: { type: [string, 'null'], format: date }
+        harvest_on: { type: [string, 'null'], format: date }
+        visit_count: { type: integer }
+        last_visit_at: { type: [string, 'null'], format: date-time }
+        author_id: { type: [string, 'null'], format: uuid }
+        author_pseudonym: { type: [string, 'null'] }
+        author_hidden: { type: boolean }
+        under_review: { type: boolean }
+        photo_count: { type: integer }
+        video_count: { type: integer }
+        updated_at: { type: string, format: date-time }
+    NestSummaryPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/NestSummary' }
+        next_cursor: { type: [string, 'null'] }
+        total: { type: [integer, 'null'], description: 'Only with include_total=true' }
     NestStatusEvent:
       type: object
       required: [id, from_status, to_status, changed_at, actor_pseudonym, note]
@@ -2851,6 +3217,101 @@ components:
             author_id: { type: [string, 'null'], format: uuid, readOnly: true }
             age_days: { type: [integer, 'null'], readOnly: true }
             birth_on: { type: [string, 'null'], format: date, readOnly: true }
+
+    BatchOperation:
+      type: object
+      required: [op, type, id]
+      properties:
+        op: { type: string, enum: [create, update, delete, restore, purge, transition] }
+        type: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video] }
+        id: { type: string, format: uuid }
+        if_match: { type: string, description: 'updated_at read by the client; required for update' }
+        changes:
+          type: object
+          description: 'create: the full write schema of the type (ObservationInput, NestInput, NestVisitInput, NestChickInput); update: subset of its writable fields'
+        to_status: { $ref: '#/components/schemas/NestStatus' }
+        note: { type: [string, 'null'], maxLength: 256, description: 'transition only' }
+    BatchRequest:
+      type: object
+      required: [operations]
+      properties:
+        operations:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { $ref: '#/components/schemas/BatchOperation' }
+    BatchResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [index, id, status]
+            properties:
+              index: { type: integer }
+              id: { type: string, format: uuid }
+              status: { type: string, enum: [applied, stale, forbidden, invalid, not_found] }
+              error: { $ref: '#/components/schemas/Problem' }
+              record: { type: object, description: 'Read schema of the entity after the operation, or the current version for stale; absent after purge' }
+    SearchResult:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [kind, id, label, sublabel]
+            properties:
+              kind: { type: string, enum: [observation, nest, user, sector] }
+              id: { type: string, format: uuid }
+              label: { type: string, description: 'e.g. "26CP54528A" or "Busard cendré · R12"' }
+              sublabel: { type: [string, 'null'], description: 'e.g. "14/06/2026 · 54"' }
+              location_precision: { oneOf: [{ $ref: '#/components/schemas/LocationPrecision' }, { type: 'null' }] }
+    MediaItem:
+      type: object
+      required: [kind, photo, video, parent_type, parent_id, parent_label, species, date, author_pseudonym, author_hidden]
+      properties:
+        kind: { type: string, enum: [photo, video] }
+        photo: { oneOf: [{ $ref: '#/components/schemas/Photo' }, { type: 'null' }] }
+        video: { oneOf: [{ $ref: '#/components/schemas/Video' }, { type: 'null' }] }
+        parent_type: { type: string, enum: [observation, nest] }
+        parent_id: { type: string, format: uuid }
+        parent_label: { type: string, description: 'Short French label, e.g. "Busard cendré, 14/06/2026"' }
+        species: { $ref: '#/components/schemas/Species' }
+        date: { type: string, format: date, description: 'observed_at date, or nest_found_on / season start for a nest' }
+        author_pseudonym: { type: [string, 'null'] }
+        author_hidden: { type: boolean }
+    MediaPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MediaItem' }
+        next_cursor: { type: [string, 'null'] }
+    SavedViewKind:
+      type: string
+      enum: [map, observations, nests, media, analysis, sql, admin_users, admin_trash, admin_events]
+    SavedViewInput:
+      type: object
+      required: [kind, name, state]
+      properties:
+        kind: { $ref: '#/components/schemas/SavedViewKind' }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        state: { type: string, maxLength: 20000, description: 'Canonical URL query string (at most 4096 characters), or the SQL text for kind sql' }
+        pinned: { type: boolean, default: false, description: 'Shown in the sidebar' }
+    SavedView:
+      allOf:
+        - $ref: '#/components/schemas/SavedViewInput'
+        - type: object
+          required: [id, created_at, updated_at]
+          properties:
+            id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
 
     SyncPullResponse:
       type: object

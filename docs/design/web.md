@@ -1,0 +1,274 @@
+# Système de design et architecture du site web
+
+Référence pour toutes les tâches web (vague 8, `docs/plan/tasks.md`). Produit, navigation, URL, session, parité et écrans : `docs/design/web-product.md`. Palette de la marque : `brand/palette.md` (source des couleurs ; ce document en dérive les jetons d'interface).
+
+Ton visuel recherché : un **instrument de terrain sérieux** pour naturalistes. Papier blé et vert profond de la marque, encre presque noire, or réservé aux signaux ; densité d'information d'un tableur, calme d'une carte topographique. Pas de dégradés, pas d'ombres portées marquées, pas d'illustrations décoratives, pas de gabarit d'administration générique (cartes arrondies colorées, icônes partout).
+
+## 1. Grille et mise en page
+
+| Élément | Valeur |
+|---|---|
+| Cible | 1440 × 900 et plus ; utilisable dès 1024 × 768 ; repli téléphone (`web-product.md` §3) |
+| Barre latérale | 232 px dépliée, 56 px en rail |
+| Barre supérieure | 48 px |
+| Barre de filtres | 44 px (une ligne ; au-delà, « + 3 filtres ») |
+| Panneau de détail | 480 px par défaut, 400 à 640 px, redimensionnable |
+| Grille de contenu | 12 colonnes fluides, gouttière 24 px, marges 24 px (16 px sous 1280) |
+| Largeur de lecture | 72 caractères pour les pages de texte (règles, confidentialité, aide) |
+| Points de rupture | `1440`, `1280`, `1024`, `768` (requêtes de conteneur pour les composants, requêtes média pour la coquille) |
+| Unités | `rem` pour le texte (respect du zoom), `px` pour les filets |
+
+Tableaux de bord : tuiles de 2 colonnes, graphes de 6 ou 12 colonnes, hauteur de graphe 280 px (480 px en pleine largeur).
+
+## 2. Espacement, rayons, élévation
+
+- Échelle d'espacement (px) : `2, 4, 8, 12, 16, 24, 32, 48, 64` (`--space-0_5` à `--space-16`). Rien en dehors de l'échelle.
+- Rayons : 4 px (contrôles, cellules en édition), 6 px (cartes, dialogues, panneaux flottants), 999 px (pastilles). Aucun rayon sur les zones de la coquille.
+- Élévation : thème clair, 3 niveaux d'ombre très douce (`0 1px 2px rgb(15 26 33 / .06)`, `0 2px 8px rgb(15 26 33 / .08)`, `0 8px 24px rgb(15 26 33 / .12)` pour dialogues et palette) ; thème sombre, pas d'ombre, filet `--border` et fond `--surface-raised`.
+
+## 3. Typographie
+
+Décision : **une seule police auto-hébergée, IBM Plex Sans Variable** (licence SIL OFL 1.1), sous-ensemble latin, graisses 100 à 700, style droit uniquement (l'italique n'est pas utilisé : l'emphase passe par la graisse ou la couleur). Paquet `@fontsource-variable/ibm-plex-sans` 5.3.1 (fichier `ibm-plex-sans-latin-wght-normal.woff2`, 44,6 Kio), copié dans le build par Vite et servi par le conteneur : **aucun CDN de polices**. Repli : `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`. Chasse fixe (SQL, identifiants, codes de marque, coordonnées) : pile système `ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace`, sans seconde police téléchargée.
+
+Pourquoi Plex plutôt que les polices système : les captures QA (Chromium sous Linux) et les écrans des utilisateurs (Windows, macOS) doivent être identiques pour que la relecture visuelle vaille ; Plex a une voix technique et lisible en petit corps, distincte de l'Inter omniprésente des gabarits d'administration ; 45 Kio, chargée avec `font-display: swap` et préchargée (`<link rel="preload">`). À vérifier par T60 : chiffres tabulaires (`font-variant-numeric: tabular-nums`) et espace fine insécable (U+202F) présents dans le sous-ensemble ; sinon ajouter le sous-ensemble `latin-ext` (30,2 Kio).
+
+| Jeton | Taille / interligne | Graisse | Usage |
+|---|---|---|---|
+| `--text-xs` | 12 / 16 | 400–500 | légendes, tableau compact, badges |
+| `--text-sm` | 13 / 18 | 400 | tableau standard, métadonnées, infobulles |
+| `--text-md` | 14 / 20 | 400 | interface par défaut, formulaires |
+| `--text-lg` | 16 / 24 | 400 | texte de lecture (règles, aide) |
+| `--title-sm` | 16 / 22 | 600 | titres de section, en-têtes de panneau |
+| `--title-md` | 20 / 28 | 600 | titre de page |
+| `--title-lg` | 28 / 34 | 600 | chiffres des tuiles (tabulaires), titres de l'accueil |
+| `--display` | 40 / 46 | 500 | accroche de l'accueil public uniquement |
+
+Règles du français : espace fine insécable avant `; : ! ?` et à l'intérieur de « » ; nombres `Intl.NumberFormat('fr-FR')` (séparateur des milliers U+202F, virgule décimale) ; dates `dd/MM/yyyy`, heures `HH:mm`, fuseau Europe/Paris affiché ; unités avec espace insécable (`5 km`, `250 g`, `312 Kio`). Libellés en casse de phrase (« Nouvelle observation », jamais « Nouvelle Observation »).
+
+## 4. Couleurs
+
+### 4.1 Jetons d'interface
+
+Ratios calculés (WCAG 2.1) sur le fond indiqué. Seuils : 4,5 pour le texte, 3 pour les composants et les éléments graphiques.
+
+| Jeton | Clair | Ratio clair | Sombre | Ratio sombre | Usage |
+|---|---|---|---|---|---|
+| `--canvas` | `#FBF6E6` papier blé | — | `#0F1A21` | — | fond de page, accueil, connexion |
+| `--surface` | `#FFFFFF` | — | `#16252E` | — | tableaux, panneaux, cartes |
+| `--surface-muted` | `#F6F1E1` | — | `#1D2F3A` | — | barre latérale, en-têtes de tableau, barre de filtres |
+| `--surface-selected` | `#E6F0EB` | — | `#1F3D35` | — | ligne sélectionnée, élément actif de navigation |
+| `--text` | `#0F1A21` | 17,65 (surface), 15,62 (muted) | `#F3EEDC` | 13,51 (surface), 10,17 (selected) | texte principal |
+| `--text-muted` | `#4C6472` ardoise | 6,23 / 5,51 / 5,34 (selected) | `#A9BAC4` | 7,85 / 5,91 (selected) | libellés, métadonnées |
+| `--text-disabled` | `#6B7F8A` | 3,86 (canvas) | `#5B7888` | 3,35 | texte désactivé seulement (exempté) |
+| `--primary` | `#14503F` vert blé | 9,34 | `#6FCFA6` | 8,33 | liens, texte d'action, icône active |
+| `--primary-fill` / `--on-primary` | `#14503F` / `#FFFFFF` | 9,34 | `#5FBF9A` / `#0F1A21` | 7,90 | bouton principal |
+| `--primary-fill-hover` | `#1B6B54` / `#FFFFFF` | 6,41 | `#6FCFA6` / `#0F1A21` | 9,37 | survol du bouton principal |
+| `--accent` / `--on-accent` | `#F2B632` or moisson / `#0F1A21` | 9,67 | `#F2B632` / `#0F1A21` | 9,67 ; or sur surface 8,60 | compteurs, sélection sur la carte, repères ; jamais texte or sur fond clair (1,82) |
+| `--danger` | `#B3261E` | 6,54 ; sur `--danger-surface` `#FBEAE8` 5,61 | `#F28B82` | 6,57 ; sur `#3B2020` 6,22 | erreurs, suppression |
+| `--warning` | `#8A5A00` (texte), surface `#FDF3DC` avec `#7A4A00` 6,78 | 5,93 | `#E8B04B`, surface `#33290F` 7,33 | 8,03 | avertissements non bloquants |
+| `--info` | `#1F4E8C`, surface `#E7EEF8` 7,12 | 8,31 | `#9CC3F5`, surface `#1A2B40` 7,88 | 8,62 | informations, statut « localisé » |
+| `--focus` | `#1F6FEB` | 4,63 (surface), 4,29 (canvas), 3,98 (selected) | `#7FB2FF` | 7,26 | anneau de focus 2 px + décalage 2 px |
+| `--control-border` | `#8F8566` | 3,67 / 3,25 (muted) | `#5B7888` | 3,35 / 3,77 (canvas) | bord des champs, cases, interrupteurs |
+| `--border` | `#E2D7B3` | décoratif | `#2B3F4B` | décoratif | filets de séparation (jamais seule limite d'un contrôle) |
+
+Règles : une information n'est jamais portée par la couleur seule (icône, forme ou libellé l'accompagnent) ; l'or est un fond (texte encre) ou un trait, jamais un texte sur fond clair ; le rouge est réservé aux erreurs et suppressions (pas aux statuts « échec » des nids, qui ont leur propre teinte, §4.3).
+
+### 4.2 Espèces (identiques à l'app et aux graphes)
+
+Les teintes de `app/lib/core/reference/` et `web/src/lib/species.ts` sont conservées (l'utilisateur reconnaît une espèce d'un support à l'autre). Variante sombre pour les graphes en thème sombre seulement là où le contraste graphique (3:1 sur `#16252E`) manque.
+
+| Espèce | Abrév. | Clair | sur blanc | Sombre | sur `#16252E` |
+|---|---|---|---|---|---|
+| Busard cendré `pygargus` | BC | `#1f77b4` | 4,82 | `#4C9BD6` | 5,21 |
+| Busard Saint-Martin `cyaneus` | BSM | `#2ca02c` | 3,40 | `#2ca02c` | 4,61 |
+| Busard des roseaux `aeruginosus` | BDR | `#d62728` | 5,02 | `#E05A5B` | 4,32 |
+| Busard pâle `macrourus` | BP | `#9467bd` | 4,26 | `#B39DDB` | 6,55 |
+| Busard de Maillard `maillardi` | BM | `#8c564b` | 5,92 | `#B07A6E` | 4,38 |
+| Indéterminé `unknown` | B? | `#7f7f7f` | 4,00 | `#9E9E9E` | 5,86 |
+
+Sur la carte, la lisibilité ne dépend pas du fond (plan clair, plan sombre, orthophoto) : chaque symbole a un contour de 1,5 px (`#FFFFFF` sur le plan clair, `#0F1A21` sur l'orthophoto et le plan sombre), et l'abréviation (BC, BSM…) apparaît dans les infobulles, la légende et les tableaux. Dans les tableaux, la pastille d'espèce est toujours suivie du nom.
+
+### 4.3 Statuts de nid
+
+Forme et libellé avec chaque couleur (pastille de statut = icône + texte ; sur la carte, losange plein, creux ou barré). Contraste graphique sur blanc : `#7A909D` 3,33, `#1F4E8C` 8,31, `#8A5A00` 5,93, `#14503F` 9,34, `#7A3B33` 8,40 ; l'or (1,82 sur blanc) est toujours bordé d'encre. Sur `#16252E` : toutes les teintes sombres ≥ 6,9.
+
+| Statut | Symbole | Clair | Sombre |
+|---|---|---|---|
+| `suspected` Nid supposé | losange creux pointillé | `#7A909D` | `#A9BAC4` |
+| `located` Nid localisé | losange creux | `#1F4E8C` | `#9CC3F5` |
+| `marked` Jalonné | losange plein + point | `#8A5A00` | `#E8B04B` |
+| `protected` Protégé | losange plein | `#14503F` | `#6FCFA6` |
+| `fledged` Jeunes à l'envol | losange plein or, contour encre | `#F2B632` | `#F2B632` |
+| `fledged_cleared` Envol, enclos retiré | losange creux or épais, bordé d'encre 1 px | `#F2B632` | `#F2B632` |
+| `failed_protected` Protégé en échec | losange barré | `#7A3B33` | `#E39A8E` |
+| `failed` Nid en échec | losange creux barré | `#7A3B33` | `#E39A8E` |
+
+Entité floutée : maille carrée de la grille `BLUR_GRID_M`, hachures à 45° de la couleur de l'espèce ou du statut, opacité 0,35, contour 1 px ; jamais de point.
+
+### 4.4 Échelles des graphes et cartes
+
+- Séquentielle (choroplèthe, densité par maille) : `#EAF2E6`, `#BFD9C3`, `#8CBBA0`, `#4F8F74`, `#14503F` (5 classes, quantiles ou seuils ronds) ; zone « effectif faible » hachurée grise.
+- Divergente (écart à la moyenne interannuelle) : `#B3261E`, `#E39A8E`, `#F4EEDB`, `#8CBBA0`, `#14503F`.
+- Densité (couche `heatmap` MapLibre) : transparent → `#F2D27A` → `#F2B632` → `#4F8F74` → `#14503F`.
+- Catégorielle hors espèces (cultures, méthodes) : une seule teinte (`--primary`) avec tri par valeur ; la catégorie est sur l'axe, pas dans la couleur.
+- Intervalles de confiance : segment `--text-muted` 1,5 px, point de 6 px de la couleur de la série, valeur et n en étiquette.
+- Thème sombre : mêmes échelles inversées en luminosité, testées à 3:1 contre `--surface`.
+
+## 5. Densité des tableaux
+
+| Densité | Hauteur de ligne | Police | Marge horizontale | En-tête | Usage |
+|---|---|---|---|---|---|
+| Compacte | 28 px | 12 px | 8 px | 32 px | admins, coordinateurs en fin de saison |
+| Standard (défaut) | 32 px | 13 px | 10 px | 36 px | |
+| Confortable | 40 px | 14 px | 12 px | 40 px | |
+
+Règles : nombres alignés à droite en chiffres tabulaires, unités dans l'en-tête ; texte aligné à gauche, tronqué avec infobulle ; dates et codes en chasse fixe dans les colonnes d'identifiants seulement ; zébrage absent (filets `--border` entre lignes) ; survol `--surface-muted` ; sélection `--surface-selected` + case cochée ; cible de clic ≥ 24 × 24 px même en compact (WCAG 2.5.8) ; au plus une action visible par ligne, les autres dans `⋯`.
+
+## 6. Inventaire des composants (`web/src/lib/ui/`)
+
+| Composant | Rôle et règles |
+|---|---|
+| `AppShell`, `Sidebar`, `TopBar`, `Breadcrumbs` | coquille ; lien d'évitement ; régions ARIA `nav`, `banner`, `main`, `complementary` |
+| `CommandPalette` | dialogue `combobox` + `listbox`, groupes, raccourcis affichés |
+| `SplitPane` | deux zones, séparateur `role="separator"` focalisable (`aria-valuenow`), flèches, double-clic 50/50, orientation horizontale ou verticale |
+| `DataTable` (dans `web/src/lib/table/`) | grille virtualisée (§7 des budgets), tri multi-colonnes, colonnes (choix, ordre, largeur), sélection, édition en ligne, export CSV, états vides |
+| `FilterBar`, `FilterChip`, popovers de filtre | choix multiple avec recherche, plage de dates (raccourcis : 30 j, saison, année), plage numérique, texte ; tout est sérialisé dans l'URL |
+| `SavedViewMenu` | liste, enregistrement, épinglage, vues par défaut |
+| `SidePanel` | panneau `complementary` ou tiroir modal sous 1280 px ; en-tête collant ; pied d'actions collant ; focus déplacé à l'ouverture sur le titre, rendu à l'élément d'origine à la fermeture |
+| `Tabs` | onglets ARIA, flèches, état dans l'URL |
+| Champs | `TextField`, `NumberField` (pas, bornes, molette désactivée), `Select` natif court, `Combobox` filtrable, `RadioGroup` segmenté, `Checkbox`, `Switch`, `DateField` et `TimeField` (`<input type="date">` / `"time"` natifs, locale fr), `CoordinateField` (formats §7.7 de web-product), `TextArea` avec compteur, `FileDrop` ; libellé visible toujours au-dessus, aide et erreur liées par `aria-describedby`, astérisque + « obligatoire » lu |
+| `Button` | principal (un seul par zone), secondaire (contour), discret, danger ; tailles 28 et 32 px ; état chargement sans changer la largeur |
+| `IconButton` | toujours `aria-label` + infobulle avec raccourci |
+| `Menu`, `Popover`, `Tooltip` | menus ARIA ; infobulle après 500 ms au survol, immédiate au focus, jamais seule porteuse d'une information indispensable |
+| `Dialog`, `ConfirmDialog` | modal avec piège de focus, `Échap` ferme sauf pendant un envoi ; confirmation tapée (pseudonyme) pour l'irréversible |
+| `Toast` | en bas à gauche, 3 au plus, 6 s (10 s s'il porte « Annuler »), pause au survol et au focus, `aria-live="polite"` (erreurs : `assertive`) |
+| `Banner` | info, avertissement, erreur, hors ligne ; en haut de la zone concernée |
+| `Badge`, `CountPill`, `StatusPill`, `SpeciesDot`, `PrecisionBadge` | statuts et compteurs avec texte |
+| `Tile` | chiffre clé, libellé, écart, intervalle, n |
+| `ChartCard` | titre, sous-titre (filtres, n, date), bascule Graphe/Tableau, exports PNG/CSV, état vide |
+| `MapView`, `MapLegend` (dans `web/src/lib/map/`) | carte MapLibre, attributions visibles, contrôles au clavier (`+`, `−`, flèches pour déplacer quand la carte a le focus) |
+| `Timeline` | frise de dates de la fiche de nid, points focalisables |
+| `Lightbox`, `MediaThumb`, `UploadItem` (dans `web/src/lib/media/`) | visionneuse, vignette avec chargement par jeton, progression d'envoi |
+| `EmptyState`, `Skeleton`, `ErrorState` | §8 de web-product |
+| `Kbd` | affichage des raccourcis |
+| `QrCode` | SVG produit localement (`uqr`) |
+| `CodeEditor` (dans `features/sql/`) | enveloppe CodeMirror, chargée à la demande |
+| `Meter`, `ProgressBar` | stockage, envois |
+
+Chaque composant interactif expose `testid` (prop) posé en `data-testid`. Pas de bibliothèque de composants tierce.
+
+## 7. Iconographie
+
+**Lucide** (licence ISC), paquet `@lucide/svelte` 1.94.0 (compatible Svelte 5), import icône par icône (seules les icônes utilisées entrent dans le build). Trait 1,75 px, 16 px dans les tableaux et boutons, 20 px dans la navigation. Une icône accompagne un libellé ; une icône seule est un `IconButton` avec `aria-label`. Symboles métier dessinés dans le dépôt (SVG en ligne) : losange de nid et ses variantes de statut, disque d'observation, maille floutée, logo SauvBusard de `brand/`. Logo partenaire `brand/partners/lpo-54-55-88.png` utilisé tel quel (pied de page, À propos), jamais modifié.
+
+## 8. Mouvement
+
+- Durées : 120 ms (survol, pression), 180 ms (panneau, popover, toast), 240 ms au plus (dialogue). Courbe `cubic-bezier(0.2, 0, 0, 1)`. Ni rebond, ni parallaxe, ni animation en boucle (les squelettes sont statiques).
+- Carte : `flyTo` limité à 600 ms et seulement sur une action explicite (« Cadrer », ouverture d'une fiche hors écran) ; jamais de déplacement automatique au survol.
+- `prefers-reduced-motion: reduce` (ou réglage du compte) : transitions à 0 ms, `jumpTo` au lieu de `flyTo`, aucune transition de graphe.
+
+## 9. Accessibilité
+
+Niveau visé : WCAG 2.2 AA.
+- Clavier : tout parcours de `docs/qa/parcours.md` est faisable au clavier seul (P46) ; ordre de focus = ordre visuel ; focus toujours visible (`--focus`, 2 px, décalage 2 px) ; aucun piège hors dialogues.
+- Gestion du focus : ouverture de panneau → titre du panneau ; fermeture → élément d'origine ; changement de route → titre `h1` de la page et annonce du titre ; suppression d'une ligne → ligne suivante.
+- Lecteurs d'écran : régions nommées, `aria-live` pour toasts, résultats de filtres (« 63 nids »), fin de chargement et erreurs ; tableaux en `grid` avec `aria-rowcount` ; graphes avec titre, résumé textuel et bascule Tableau ; carte doublée par le tableau (toute information de la carte est dans le tableau).
+- Zoom 200 % et texte agrandi sans perte de fonction (à 1440 px, le zoom 200 % équivaut à la mise en page 720 px : repli contrôlé).
+- Contrastes : §4, vérifiés par un test automatisé (`axe-core` n'est pas ajouté ; T70 utilise le contrôle d'accessibilité de Playwright `page.accessibility` et des assertions de rôle, plus un test unitaire des ratios des jetons).
+- Raccourcis à une touche désactivables (WCAG 2.1.4).
+
+## 10. Architecture du code (`web/`)
+
+```
+web/src/
+  main.ts, App.svelte
+  app/            coquille, routeur, table des routes, palette, raccourcis, panneau, erreurs     T60
+  lib/ui/         composants du §6 (sauf table, carte, médias)                                 T60
+  lib/session/    connexion web, jetons en mémoire, verrou Web Locks, BroadcastChannel          T60
+  lib/api/        types générés depuis openapi.yaml (non versionnés), client fetch, erreurs     T61
+  lib/data/       cache de requêtes, mutations, /batch, annulation, If-Match                    T61
+  lib/url/        état d'URL canonique (sérialisation, push/replace coalescés)                  T61
+  lib/export/     CSV, PNG, téléchargement (reprend csv.ts, download.ts, share.ts)              T61
+  lib/table/      DataTable virtualisée, colonnes, filtres, vues enregistrées                   T63
+  lib/map/        MapLibre, couches, mailles floutées, légende, styles                           T62
+  lib/media/      worker jpegli, pipeline photo, transcodage vidéo, envois, visionneuse          T64
+  lib/opendata/   worker DuckDB, snapshot, schéma, dictionnaire, statistiques et intervalles     T65
+  features/auth/        connexion, inscription, récupération, 2FA, attente, consentement, règles, suppression programmée   T60
+  features/public/      accueil, règles, confidentialité, à propos                              T60
+  features/workspace/   espace carte /carte, /observations, /nids (composition, sélection)      T62
+  features/observations/ colonnes, panneau, fiche pleine page                                   T63
+  features/nests/       colonnes, panneau, fiche de nid, visites, poussins                       T63
+  features/users/       profil public, recommandation                                           T63
+  features/entry/       formulaires d'observation et de nid, saisie en série                    T64
+  features/media/       photothèque                                                             T64
+  features/analysis/    pages /analyse/*                                                        T65
+  features/data/        /donnees, dictionnaire                                                  T65
+  features/sql/         atelier SQL                                                             T66
+  features/admin/       administration sauf signalements                                         T67
+  features/moderation/  dialogue de signalement, masquage, /admin/signalements                   T68
+  features/account/     /compte/*                                                               T69
+  features/trash/       /corbeille                                                              T69
+web/public/jpegli/      jpegli.wasm, jpegli.mjs (générés par T29, non versionnés)
+web/e2e/                scénarios Playwright                                                    T70
+```
+
+Contrats entre tâches (créés par T60 en premier, sous forme de types et de souches, puis chaque tâche remplace ses souches) :
+- **Routes** : chaque feature exporte `routes.ts` : `{ path, load: () => import('./Page.svelte'), title, crumbs, access: 'public' | 'user' | 'admin', nav?: { group, icon, order, count? } }[]`. `app/routes.ts` concatène ces listes ; ajouter une route ne touche que la feature.
+- **Panneau** : `openPanel({ kind: 'observation' | 'nest' | 'user' | 'media', id })` et `closePanel()` (`app/panel.ts`), état dans `fiche=` ; chaque feature enregistre son composant de panneau dans son `panel.ts`.
+- **Modération** : `features/moderation/index.ts` exporte `openReportDialog(target)` et `toggleBlock(userId)`, appelés par les panneaux, la visionneuse et les profils.
+- **Médias** : `lib/media/index.ts` exporte `MediaDropzone` (props : parent, limites restantes) et `openLightbox(items, index)`.
+- **Données** : `lib/data` exporte `useQuery(key, fetcher)`, `mutate(batchOps, { undo })`, `invalidate(collection)`.
+- **Sélection de l'espace carte** : `features/workspace/selection.ts` (ids, survol) partagé entre carte et tableau.
+- **Identifiants de test** : constantes dans `features/<f>/testids.ts` ; règles de nommage dans `docs/qa/parcours.md` §0.
+
+Routeur : écrit dans le dépôt (environ 150 lignes : correspondance de motifs `:id`, import dynamique par route, garde d'accès, titre, défilement), pas de SvelteKit. SvelteKit apporterait routage par fichiers et préchargement, mais le site est une SPA statique derrière une CSP stricte, sans rendu serveur, et le routeur existant suffit ; une convention de plus et un plugin de build en moins.
+
+## 11. Budgets de performance
+
+Mesurés par `web/scripts/size.mjs` (taille brotli des morceaux du manifeste Vite, la CI échoue au-delà) et par les scénarios P35 et P37 (traces Playwright, machine CI de référence).
+
+| Budget | Valeur |
+|---|---|
+| JS initial (coquille, routeur, session, page d'accueil publique) | ≤ 90 Kio brotli |
+| CSS initial | ≤ 20 Kio brotli ; police 45 Kio préchargée |
+| Morceau carte (MapLibre + couches) | ≤ 260 Kio brotli, chargé sur `/carte`, `/observations`, `/nids`, fiches, analyse |
+| Morceau graphes (Observable Plot) | ≤ 110 Kio brotli, chargé sur l'analyse et l'onglet graphe SQL |
+| Morceau éditeur SQL (CodeMirror) | ≤ 140 Kio brotli, chargé sur `/sql` seulement |
+| Morceau administration | ≤ 60 Kio brotli, jamais téléchargé par un non-admin |
+| DuckDB-WASM | chargé seulement par l'analyse et l'atelier SQL (inchangé) |
+| jpegli | `jpegli.wasm` ≤ 250 Kio brotli (contrat), au premier import de photo |
+| Mediabunny | ≤ 120 Kio brotli, au premier import de vidéo |
+| Accueil public interactif | ≤ 1,5 s (profil « desktop » de Lighthouse, câble) ; LCP ≤ 2 s |
+| Espace carte avec 5 000 points après connexion | interactif ≤ 2,5 s sur un portable de 2020 (4 cœurs) |
+| Tableau de bord d'analyse, première visite | premier graphe ≤ 4 s (chargement DuckDB) ; interaction de filtre croisé ≤ 300 ms à 20 000 observations |
+| Réactivité | INP ≤ 200 ms ; aucune tâche longue > 200 ms sur le fil principal en interaction (DuckDB, jpegli, Mediabunny et calculs lourds en workers) |
+| Tableaux | virtualisation dès 200 lignes ; ≤ 80 lignes dans le DOM ; 60 i/s au défilement à 50 000 lignes ; tri local ≤ 150 ms à 20 000 lignes ; mode client jusqu'à 20 000 lignes, mode serveur au-delà |
+| Carte | jusqu'à 20 000 points en couche WebGL sans regroupement au zoom ≥ 9 ; regroupement sous le zoom 9 au-delà de 2 000 points ; aucun marqueur DOM sauf la popup ; une seule source GeoJSON par couche mise à jour par `setData` |
+| Vignettes | chargées à l'entrée dans l'écran, 6 requêtes simultanées au plus, URL `blob:` révoquées hors écran |
+| Mémoire | ≤ 400 Mio par onglet avec DuckDB chargé |
+
+## 12. Dépendances
+
+Vérifiées le 2026-12-21 sur le registre npm (`npm view <paquet> version license time.modified repository.url`). Toute autre dépendance passe par le lead.
+
+| Paquet | Version | Licence | Dernière publication | Rôle | Justification |
+|---|---|---|---|---|---|
+| `svelte` | 5.x (existant) | MIT | actif | interface | existant |
+| `@duckdb/duckdb-wasm` | 1.33.1-dev57.0 (existant) | MIT | 2026-12-14 | analyse et SQL dans le navigateur | existant ; version de développement épinglée, à remplacer par une version stable dès qu'elle existe |
+| `@observablehq/plot` | 0.6.19 (existant) | ISC | 2026-11-05 | graphes | existant |
+| `maplibre-gl` | 6.23.0 (existant) | BSD-3-Clause | 2026-12-18 | carte, regroupement, densité | existant ; couches `circle`, `heatmap`, regroupement GeoJSON intégrés (pas de supercluster ni de plugin) |
+| `codemirror` + `@codemirror/lang-sql` | 6.0.2 + 6.10.0 (`@codemirror/view` 6.44.3, 2026-12-10) | MIT | actif | éditeur SQL avec complétion | une zone de texte ne donne ni complétion par schéma, ni coloration, ni soulignement d'erreur ; chargé à la demande sur `/sql` |
+| `@lucide/svelte` | 1.94.0 | ISC | 2026-12-17 | icônes | jeu ouvert cohérent, import par icône, pair `svelte ^5` |
+| `uqr` | 0.1.3 | MIT | 2026-04-03 | QR code SVG (2FA, « Envoyer au téléphone ») | sans dépendance, quelques Kio ; peu de versions mais périmètre fini (encodeur QR) ; à défaut, le vendoriser |
+| `mediabunny` | 1.66.8 | MPL-2.0 | 2026-12-15 | transcodage vidéo WebCodecs | choix du contrat (§9.2) ; MPL-2.0 au niveau du fichier, utilisé sans modification ; chargé à la demande |
+| `@fontsource-variable/ibm-plex-sans` | 5.3.1 | OFL-1.1 (police) | 2026-12-06 | police auto-hébergée | évite tout CDN ; un seul fichier utilisé |
+| `openapi-typescript` (dev) | 7.13.0 | MIT | 2026-06-15 | types TS générés depuis `docs/api/openapi.yaml` | contrat exact sur 3 000 lignes sans écrire les types à la main ; sortie non versionnée (`pnpm gen`), comme slang et drift |
+
+Écartés : SvelteKit (§10), TanStack Table et Virtual (la virtualisation à hauteur fixe tient en quelques dizaines de lignes), bibliothèques de composants et Tailwind (système propre, CSS à jetons), d3 direct (Plot suffit), bibliothèques de dates (`Intl`), terra-draw (dessin de secteurs reporté, import GeoJSON seulement), `axe-core` (contrôles Playwright suffisants pour la v1), client de requêtes tiers (cache maison de `lib/data`).
+
+## 13. Confidentialité côté navigateur
+
+- Aucun traceur, aucune mesure d'audience, aucun CDN, aucune police ou script tiers. Seuls tiers contactés : tuiles OpenFreeMap (`tiles.openfreemap.org`) et orthophotos IGN Géoplateforme (`data.geopf.fr`), déjà déclarés dans la politique (`docs/privacy.md` §6), sans cookie ni `Referer` (`Referrer-Policy: no-referrer`).
+- Stockage local (`localStorage`, préfixe `sb.`) : préférences (`sb.theme`, `sb.density`, `sb.shortcuts`, `sb.motion`), historique SQL (`sb.sql.history`, données publiques), et clés liées à l'utilisateur `sb.u.*` (récents, derniers choix de saisie, état replié de la barre latérale) effacées à la déconnexion. Jamais de jeton, de coordonnée exacte ni de contact agriculteur. Pas de bannière cookies nécessaire (stockage technique, contrat).
+- Exports CSV produits dans le navigateur : uniquement les colonnes reçues de l'API pour l'utilisateur, jamais `farmer_contact`, jamais de média ni d'URL signée.
+- Fichiers locaux chargés dans l'atelier SQL : mémoire de l'onglet seulement.

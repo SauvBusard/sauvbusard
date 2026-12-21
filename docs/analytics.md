@@ -1,6 +1,6 @@
 # Données ouvertes et analyse
 
-Le site `web/` charge le snapshot public dans DuckDB-WASM et n'appelle jamais l'API authentifiée. Le snapshot est produit par le serveur (`sauvbusard-server snapshot --out <dir>`, ou automatiquement dans `SNAPSHOT_DIR`, servi sous `/snapshot/`). Licence des données : ODbL 1.0, attribution « Contributeurs SauvBusard ».
+La partie publique du site `web/` (analyse `/analyse/*`, atelier `/sql`, téléchargements `/donnees`) charge le snapshot public dans DuckDB-WASM et n'appelle jamais l'API authentifiée, que l'utilisateur soit connecté ou non ; l'espace de travail authentifié du même site lit l'API (`docs/design/web-product.md`). Le snapshot est produit par le serveur (`sauvbusard-server snapshot --out <dir>`, ou automatiquement dans `SNAPSHOT_DIR`, servi sous `/snapshot/`). Licence des données : ODbL 1.0, attribution « Contributeurs SauvBusard ».
 
 ## 1. Règles de publication
 
@@ -174,11 +174,29 @@ WHERE a.season_year = 2026
 GROUP BY a.departement_code, a.nids, a.jeunes ORDER BY a.departement_code;
 ```
 
-## 5. Site web : pages
+## 5. Site web : pages publiques d'analyse
 
-- `/` tableau de bord : filtres année, espèce, région, département ; tuiles du bilan ; carte MapLibre (mailles et départements) ; courbes.
-- `/phenologie`, `/nids` (succès par culture et protection, fenêtre moisson), `/marques` (recherche d'une marque).
-- `/sql` : éditeur, résultats en tableau, graphe rapide Observable Plot (barres, lignes ou points sur deux colonnes choisies), exemples ci-dessus préchargés. DuckDB tourne dans un Web Worker ; 100 000 lignes affichées au plus ; bouton d'annulation ; la requête est encodée dans l'URL (`#q=`) pour être partagée.
-- `/donnees` : téléchargement des fichiers, licence, dictionnaire des colonnes (cette page).
-- Chaque tableau s'exporte en CSV, chaque graphe et la carte en PNG.
+Écrans et maquettes : `docs/design/web-product.md` §7.10 et §7.11.
+
+- `/analyse` tableau de bord croisé : filtres globaux (saison, espèces, région, département, secteur) ; tuiles du bilan (idée 1) avec écart à la moyenne des 3 saisons précédentes ; phénologie ; carte (mailles, départements, secteurs) ; succès par culture et par protection ; un clic ou une brosse sur un graphe filtre les autres.
+- `/analyse/phenologie` (idées 3, 4), `/analyse/reproduction` (5 à 8, 16, 18), `/analyse/effort` (9), `/analyse/comparaison` (12), `/analyse/marques` (10, 13, 14), `/analyse/qualite` (17). Les idées 2 (densité), 11 (âge des poussins contre ponte estimée) et 15 (accord agriculteur, délai de protection, par secteur) sont des graphes de ces pages (carte de densité au tableau de bord, 11 dans Reproduction, 15 dans Reproduction).
+- `/sql` : éditeur CodeMirror avec complétion du schéma, arbre du schéma, résultats en tableau virtualisé, graphe rapide Observable Plot, historique local, requêtes enregistrées (`/me/views` si connecté), exemples ci-dessus préchargés, chargement d'un fichier CSV local (en mémoire de l'onglet seulement), exports CSV, Parquet et PNG. DuckDB tourne dans un Web Worker ; 100 000 lignes affichées au plus ; bouton d'annulation ; la requête est encodée dans l'URL (`#q=`) pour être partagée.
+- `/donnees` : téléchargement des fichiers, licence ; `/donnees/dictionnaire` : dictionnaire des colonnes (cette page).
+- Chaque tableau s'exporte en CSV, chaque graphe et la carte en PNG (titre, filtres, n et date des données incrustés) ; chaque graphe a une vue « Tableau » équivalente.
+- Toutes les vues portent leur état dans l'URL (`docs/design/web-product.md` §2.6).
 - `VITE_SNAPSHOT_URL` (défaut `./sample-snapshot/`) indique la base des fichiers.
+
+## 6. Indicateurs et intervalles
+
+Calculés dans le navigateur (`web/src/lib/opendata/stats.ts`), testés contre `qa/seed/expected.json`.
+
+| Indicateur | Définition | Intervalle à 95 % |
+|---|---|---|
+| Taux de succès | `succès / (succès + échecs)` (définitions de `StatsSpeciesRow`) | Wilson : `(p + z²/2n ± z·sqrt(p(1−p)/n + z²/4n²)) / (1 + z²/n)`, `z = 1,96` |
+| Part (photo, mélanique, indéterminé, moisson avant envol, accord) | `k / n` | Wilson |
+| Productivité | moyenne de `fledged_total` (null = 0) par nid suivi, et par nid réussi | Student : `m ± t(0,975 ; n−1) · s / sqrt(n)`, seulement si `n ≥ 5` |
+| Effort | jours-observateur = couples distincts (`observer_pid`, `observed_on`) | — |
+| Indice corrigé de l'effort | observations (d'une espèce) pour 100 jours-observateur | Poisson approché de Byar sur le nombre d'observations `k`, divisé par l'effort : bas = `k (1 − 1/(9k) − z/(3 sqrt(k)))³`, haut = `(k+1) (1 − 1/(9(k+1)) + z/(3 sqrt(k+1)))³` |
+| Écart interannuel | valeur N contre moyenne de N−1, N−2, N−3 (saisons présentes seulement) | indication « intervalles disjoints », pas de test |
+
+En dessous de `n = 5`, la valeur est affichée en gris avec « n trop faible » et sans intervalle. Les cartes hachurent les zones de moins de 3 nids (« effectif faible »).
