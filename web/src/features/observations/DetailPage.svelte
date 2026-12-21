@@ -1,5 +1,10 @@
 <script lang="ts">
-  import PagePlaceholder from '../../lib/ui/PagePlaceholder.svelte';
+  import ObservationBody from './ObservationBody.svelte';
+  import { TID } from './testids';
+
+  let { params }: { params: Record<string, string> } = $props();
 </script>
 
-<PagePlaceholder title="Observation" owner="T63" />
+<div data-testid={TID.screen}>
+  <ObservationBody id={params.id ?? ''} layout="page" />
+</div>
