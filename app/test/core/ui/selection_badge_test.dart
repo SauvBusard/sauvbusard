@@ -1,7 +1,5 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sauvbusard/core/ui/sb_choice.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 
 import 'ui_test_support.dart';

@@ -235,6 +235,7 @@ class SbChartCard extends StatelessWidget {
     this.qaKey,
     this.exportQaKey,
     this.dataQaKey,
+    this.height,
   });
 
   final String title;
@@ -252,12 +253,13 @@ class SbChartCard extends StatelessWidget {
   final String? qaKey;
   final String? exportQaKey;
   final String? dataQaKey;
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
     final sb = context.sb;
     final c = sb.colors;
-    final height = sb.isSun ? 240.0 : 200.0;
+    final height = this.height ?? (sb.isSun ? 240.0 : 200.0);
     Widget body;
     switch (state) {
       case SbChartState.loading:
