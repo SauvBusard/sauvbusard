@@ -4,9 +4,12 @@ use crate::auth::mfa::Challenges;
 use crate::clock::Clock;
 use crate::config::Config;
 use crate::photos::PhotoStore;
+use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::SqlitePool;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+
+pub type BackupCache = Mutex<Option<(std::time::Instant, Option<DateTime<Utc>>)>>;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -18,6 +21,8 @@ pub struct AppState {
     pub clock: Arc<Clock>,
     pub keys: Option<Arc<AccountKeys>>,
     pub challenges: Arc<Challenges>,
+    pub started_at: DateTime<Utc>,
+    pub backup_cache: Arc<BackupCache>,
 }
 
 impl AppState {
@@ -37,6 +42,8 @@ impl AppState {
             clock: Arc::new(Clock::default()),
             keys,
             challenges: Arc::new(Challenges::default()),
+            started_at: Utc::now(),
+            backup_cache: Arc::new(Mutex::new(None)),
         }
     }
 

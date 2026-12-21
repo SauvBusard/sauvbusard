@@ -224,7 +224,7 @@ pub async fn observations(
     f: &ObsFilter,
 ) -> Result<Vec<Cells>, sqlx::Error> {
     let mut qb = QueryBuilder::<Sqlite>::new(
-        "SELECT o.*, (SELECT COUNT(*) FROM photos p WHERE p.observation_id = o.id) AS photo_count
+        "SELECT o.*, (SELECT COUNT(*) FROM photos p WHERE p.observation_id = o.id AND p.deleted_at IS NULL) AS photo_count
          FROM observations o WHERE o.deleted_at IS NULL",
     );
     if !f.species.is_empty() {

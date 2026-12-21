@@ -241,14 +241,16 @@ pub async fn write(
 
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let existing = sqlx::query(
-        "SELECT author_id, sector_id, status, updated_at, national_code FROM nests WHERE id = ?",
+        "SELECT author_id, sector_id, status, updated_at, national_code, deleted_at FROM nests WHERE id = ?",
     )
     .bind(&id)
     .fetch_optional(&mut *tx)
     .await?;
     let mut national_code: Option<String> = None;
     let mut old_status: Option<String> = None;
+    let mut old_deleted: Option<String> = None;
     if let Some(row) = &existing {
+        old_deleted = row.get("deleted_at");
         let author: Option<String> = row.get("author_id");
         let sector: Option<String> = row.get("sector_id");
         if !actor.can_edit(author.as_deref(), sector.as_deref()) {
@@ -340,8 +342,10 @@ pub async fn write(
         .execute(&mut *tx)
         .await?;
     }
-    if vals.get("deleted_at").is_some_and(|v| !v.is_null()) {
-        cascade_delete(&mut tx, &id, &updated_at).await?;
+    if let Some(stamp) = vals.get("deleted_at").and_then(Value::as_str) {
+        cascade_delete(&mut tx, &id, stamp).await?;
+    } else if let Some(stamp) = &old_deleted {
+        crate::trash::restore_children(&mut tx, &id, stamp, &updated_at).await?;
     }
     tx.commit().await?;
     Ok((id, Outcome::Applied))
@@ -374,6 +378,25 @@ async fn cascade_delete(
     Ok(())
 }
 
+pub async fn content_deleted(
+    conn: &mut SqliteConnection,
+    actor: &Actor,
+    target_type: &str,
+    id: &str,
+    author_id: Option<&str>,
+    at: &str,
+) -> Result<(), sqlx::Error> {
+    crate::auth::accounts::admin_event(
+        conn,
+        (&actor.id, &actor.pseudonym),
+        "content_deleted",
+        (target_type, id),
+        &json!({ "author_id": author_id }),
+        at,
+    )
+    .await
+}
+
 pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult<()> {
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let row = sqlx::query("SELECT author_id, sector_id, deleted_at FROM nests WHERE id = ?")
@@ -383,16 +406,21 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
     let Some(row) = row else {
         return Err(ApiError::not_found());
     };
+    let author = row.get::<Option<String>, _>("author_id");
     if !actor.can_edit(
-        row.get::<Option<String>, _>("author_id").as_deref(),
+        author.as_deref(),
         row.get::<Option<String>, _>("sector_id").as_deref(),
     ) {
         return Err(ApiError::forbidden("forbidden"));
     }
+    let foreign_admin = actor.guard_foreign_admin(author.as_deref())?;
     if row.get::<Option<String>, _>("deleted_at").is_some() {
         return Ok(());
     }
-    let now = time::now();
+    let now = state.clock.stamp();
+    if foreign_admin {
+        content_deleted(&mut tx, actor, "nest", id, author.as_deref(), &now).await?;
+    }
     let seq = db::next_seq(&mut tx).await?;
     sqlx::query("UPDATE nests SET deleted_at = ?1, updated_at = ?1, seq = ?2 WHERE id = ?3")
         .bind(&now)
@@ -402,6 +430,7 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
         .await?;
     cascade_delete(&mut tx, id, &now).await?;
     tx.commit().await?;
+    crate::stats::clear_cache();
     Ok(())
 }
 
@@ -585,15 +614,25 @@ pub async fn soft_delete_child(
     let Some(row) = row else {
         return Err(ApiError::not_found());
     };
-    if !actor.is_author(row.get::<Option<String>, _>("author_id").as_deref())
+    let author = row.get::<Option<String>, _>("author_id");
+    if !actor.is_author(author.as_deref())
         && !actor.privileged_on(row.get::<Option<String>, _>("sector_id").as_deref())
     {
         return Err(ApiError::forbidden("forbidden"));
     }
+    let foreign_admin = actor.guard_foreign_admin(author.as_deref())?;
     if row.get::<Option<String>, _>("deleted_at").is_some() {
         return Ok(());
     }
-    let now = time::now();
+    let now = state.clock.stamp();
+    if foreign_admin {
+        let kind = if kind == Child::Visit {
+            "nest_visit"
+        } else {
+            "nest_chick"
+        };
+        content_deleted(&mut tx, actor, kind, id, author.as_deref(), &now).await?;
+    }
     let seq = db::next_seq(&mut tx).await?;
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE {} SET deleted_at = ?1, updated_at = ?1, seq = ?2 WHERE id = ?3",
@@ -605,6 +644,7 @@ pub async fn soft_delete_child(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
+    crate::stats::clear_cache();
     Ok(())
 }
 

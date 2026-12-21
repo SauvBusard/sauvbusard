@@ -53,7 +53,7 @@ pub async fn photos_of(
     id: &str,
 ) -> Result<Vec<Value>, sqlx::Error> {
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT * FROM photos WHERE {column} = ? ORDER BY created_at, id"
+        "SELECT * FROM photos WHERE {column} = ? AND deleted_at IS NULL ORDER BY created_at, id"
     )))
     .bind(id)
     .fetch_all(conn)

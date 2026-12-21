@@ -108,6 +108,68 @@ impl TestApp {
             .expect("token")
     }
 
+    pub fn token_without_mfa(&self, user_id: &str) -> String {
+        let role = match user_id {
+            ADMIN => "admin",
+            COORD => "coordinator",
+            _ => "observer",
+        };
+        token::issue_access(SECRET.as_bytes(), user_id, role, false, "", 900).expect("token")
+    }
+
+    pub async fn count(&self, sql: &str) -> i64 {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(sql.to_string()))
+            .fetch_one(&self.state.pool)
+            .await
+            .expect("count")
+    }
+
+    pub async fn insert_photo(
+        &self,
+        id: &str,
+        observation: Option<&str>,
+        nest: Option<&str>,
+        author: &str,
+    ) {
+        use sauvbusard_server::photos::{full_key, thumb_key};
+        sqlx::query("INSERT INTO photos (id, observation_id, nest_id, author_id, width, height, bytes, created_at) VALUES (?, ?, ?, ?, 10, 10, 100, '2026-05-14T10:00:00.000Z')")
+            .bind(id)
+            .bind(observation)
+            .bind(nest)
+            .bind(author)
+            .execute(&self.state.pool)
+            .await
+            .expect("photo");
+        for key in [full_key(id), thumb_key(id)] {
+            self.state
+                .photos
+                .put(&key, bytes::Bytes::from_static(b"jpeg"))
+                .await
+                .expect("put");
+        }
+    }
+
+    pub async fn insert_video(
+        &self,
+        id: &str,
+        observation: &str,
+        author: &str,
+        bytes: i64,
+        poster: i64,
+    ) {
+        sqlx::query("INSERT INTO videos (id, observation_id, author_id, status, bytes, received_bytes, sha256, width, height, rotation, duration_ms, frame_rate, codec, poster_width, poster_height, poster_bytes, created_at, updated_at, ready_at) VALUES (?, ?, ?, 'ready', ?, ?, ?, 640, 480, 0, 5000, 25.0, 'h264', 320, 240, ?, '2026-05-14T10:00:00.000Z', '2026-05-14T10:00:00.000Z', '2026-05-14T10:00:00.000Z')")
+            .bind(id)
+            .bind(observation)
+            .bind(author)
+            .bind(bytes)
+            .bind(bytes)
+            .bind("0".repeat(64))
+            .bind(poster)
+            .execute(&self.state.pool)
+            .await
+            .expect("video");
+    }
+
     pub async fn send(
         &self,
         method: Method,

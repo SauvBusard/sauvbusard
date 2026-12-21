@@ -1,7 +1,8 @@
 use crate::app::AppState;
 use crate::auth::accounts::erase_user;
 use crate::domain::time;
-use crate::photos::{PhotoStore, full_key, thumb_key};
+use crate::photos::PhotoStore;
+use crate::trash::{Files, remove_files};
 use chrono::{DateTime, Duration, Utc};
 use sqlx::SqlitePool;
 
@@ -21,6 +22,7 @@ pub struct Report {
     pub visits: u64,
     pub chicks: u64,
     pub photos: u64,
+    pub videos: u64,
     pub refresh_tokens: u64,
     pub audit: u64,
     pub pending_accounts: u64,
@@ -28,6 +30,7 @@ pub struct Report {
     pub due_deletions: u64,
     pub reset_codes: u64,
     pub account_events: u64,
+    pub admin_events: u64,
 }
 
 pub async fn purge(pool: &SqlitePool, photos: &dyn PhotoStore) -> Result<Report, String> {
@@ -57,15 +60,19 @@ pub async fn purge_at(
         max_seq = max_seq.max(seq);
     }
 
-    let photo_ids: Vec<String> = sqlx::query_scalar(
-        "SELECT id FROM photos
-         WHERE observation_id IN (SELECT id FROM observations WHERE deleted_at IS NOT NULL AND deleted_at < ?1)
-            OR nest_id IN (SELECT id FROM nests WHERE deleted_at IS NOT NULL AND deleted_at < ?1)",
-    )
-    .bind(&soft)
-    .fetch_all(&mut *tx)
-    .await
-    .map_err(e)?;
+    let mut files = Files::default();
+    for (table, out) in [("photos", &mut files.photos), ("videos", &mut files.videos)] {
+        *out = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT id FROM {table}
+             WHERE (deleted_at IS NOT NULL AND deleted_at < ?1)
+                OR observation_id IN (SELECT id FROM observations WHERE deleted_at IS NOT NULL AND deleted_at < ?1)
+                OR nest_id IN (SELECT id FROM nests WHERE deleted_at IS NOT NULL AND deleted_at < ?1)"
+        )))
+        .bind(&soft)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(e)?;
+    }
 
     let delete_soft = |table: &'static str| {
         sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -73,6 +80,8 @@ pub async fn purge_at(
         )))
         .bind(soft.clone())
     };
+    delete_soft("photos").execute(&mut *tx).await.map_err(e)?;
+    delete_soft("videos").execute(&mut *tx).await.map_err(e)?;
     report.observations = delete_soft("observations")
         .execute(&mut *tx)
         .await
@@ -93,7 +102,8 @@ pub async fn purge_at(
         .await
         .map_err(e)?
         .rows_affected();
-    report.photos = photo_ids.len() as u64;
+    report.photos = files.photos.len() as u64;
+    report.videos = files.videos.len() as u64;
     if let Some(seq) = max_seq {
         sqlx::query(
             "UPDATE sync_purge SET purged_through_seq = MAX(purged_through_seq, ?) WHERE id = 1",
@@ -156,6 +166,12 @@ pub async fn purge_at(
         .await
         .map_err(e)?
         .rows_affected();
+    report.admin_events = sqlx::query("DELETE FROM admin_events WHERE at < ?")
+        .bind(before(AUDIT_DAYS))
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?
+        .rows_affected();
     let due: Vec<(String, String)> = sqlx::query_as(
         "SELECT id, deletion_mode FROM users WHERE deletion_due_at IS NOT NULL AND deletion_due_at <= ?",
     )
@@ -170,16 +186,18 @@ pub async fn purge_at(
         .await
         .map_err(e)?
         .rows_affected();
+    sqlx::query("INSERT OR REPLACE INTO server_state (key, value) VALUES ('last_purge_at', ?)")
+        .bind(time::fmt(now))
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?;
     tx.commit().await.map_err(e)?;
 
     for (id, mode) in due {
         erase_user(pool, photos, &id, &mode).await.map_err(e)?;
         report.due_deletions += 1;
     }
-    for id in photo_ids {
-        let _ = photos.delete(&full_key(&id)).await;
-        let _ = photos.delete(&thumb_key(&id)).await;
-    }
+    remove_files(photos, &files).await;
     tracing::info!(?report, "retention purge done");
     Ok(report)
 }

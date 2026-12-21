@@ -6,7 +6,8 @@ COPY migrations ./migrations
 COPY assets ./assets
 COPY .sqlx ./.sqlx
 COPY src ./src
-ENV SQLX_OFFLINE=true
+ARG SAUVBUSARD_GIT_SHA=unknown
+ENV SQLX_OFFLINE=true SAUVBUSARD_GIT_SHA=${SAUVBUSARD_GIT_SHA}
 RUN cargo build --release --locked && cp target/release/sauvbusard-server /sauvbusard-server && mkdir -p /data && chown 65532:65532 /data
 
 FROM gcr.io/distroless/cc-debian13:nonroot
