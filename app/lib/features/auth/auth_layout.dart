@@ -29,7 +29,11 @@ class AuthLayout extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.visibility, size: 56, color: theme.colorScheme.primary),
+                  Icon(
+                    Icons.visibility,
+                    size: 56,
+                    color: theme.colorScheme.primary,
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     t.shell.app_name,
@@ -42,8 +46,7 @@ class AuthLayout extends StatelessWidget {
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 24),
-                  if (!showBack)
-                    Text(title, style: theme.textTheme.titleLarge),
+                  if (!showBack) Text(title, style: theme.textTheme.titleLarge),
                   if (!showBack) const SizedBox(height: 16),
                   ...children,
                   const SizedBox(height: 32),

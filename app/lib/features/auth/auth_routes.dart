@@ -7,9 +7,9 @@ import 'register_screen.dart';
 import 'splash_screen.dart';
 
 List<RouteBase> authRoutes() => [
-      GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
-      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
-      GoRoute(path: '/consent', builder: (_, _) => const ConsentScreen()),
-      GoRoute(path: '/privacy', builder: (_, _) => const PrivacyScreen()),
-    ];
+  GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+  GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+  GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+  GoRoute(path: '/consent', builder: (_, _) => const ConsentScreen()),
+  GoRoute(path: '/privacy', builder: (_, _) => const PrivacyScreen()),
+];

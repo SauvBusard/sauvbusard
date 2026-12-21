@@ -14,10 +14,26 @@ const brightnessRange = 50.0;
 ColorFilter brightnessFilter(double percent) {
   final f = 1 + percent / 100;
   return ColorFilter.matrix(<double>[
-    f, 0, 0, 0, 0,
-    0, f, 0, 0, 0,
-    0, 0, f, 0, 0,
-    0, 0, 0, 1, 0,
+    f,
+    0,
+    0,
+    0,
+    0,
+    0,
+    f,
+    0,
+    0,
+    0,
+    0,
+    0,
+    f,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
   ]);
 }
 
@@ -73,9 +89,9 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
   }
 
   Future<void> _rotate() => _guarded(() async {
-        final rotated = await rotateQuarterTurns(_working!, 1);
-        if (mounted) setState(() => _working = rotated.bytes);
-      });
+    final rotated = await rotateQuarterTurns(_working!, 1);
+    if (mounted) setState(() => _working = rotated.bytes);
+  });
 
   void _toggleCrop() {
     if (_cropping) {
@@ -163,24 +179,24 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                       child: working == null
                           ? const SizedBox.shrink()
                           : _cropping
-                              ? Crop(
+                          ? Crop(
+                              key: ValueKey(working),
+                              image: working,
+                              controller: _cropController,
+                              onCropped: _onCropped,
+                              baseColor: Colors.black,
+                            )
+                          : QaId(
+                              CaptureKeys.editorPreview,
+                              child: ColorFiltered(
+                                colorFilter: brightnessFilter(_brightness),
+                                child: Image.memory(
+                                  working,
                                   key: ValueKey(working),
-                                  image: working,
-                                  controller: _cropController,
-                                  onCropped: _onCropped,
-                                  baseColor: Colors.black,
-                                )
-                              : QaId(
-                                  CaptureKeys.editorPreview,
-                                  child: ColorFiltered(
-                                    colorFilter: brightnessFilter(_brightness),
-                                    child: Image.memory(
-                                      working,
-                                      key: ValueKey(working),
-                                      fit: BoxFit.contain,
-                                    ),
-                                  ),
+                                  fit: BoxFit.contain,
                                 ),
+                              ),
+                            ),
                     ),
                   ),
                   if (_busy)
@@ -269,8 +285,9 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                         QaId(
                           CaptureKeys.editorCrop,
                           child: OutlinedButton.icon(
-                            onPressed:
-                                _busy || working == null ? null : _toggleCrop,
+                            onPressed: _busy || working == null
+                                ? null
+                                : _toggleCrop,
                             icon: const Icon(Icons.crop),
                             label: Text(
                               _cropping

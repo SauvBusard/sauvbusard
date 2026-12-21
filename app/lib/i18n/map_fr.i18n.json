@@ -1,5 +1,65 @@
 {
   "title": "Carte",
   "my_location": "Ma position",
-  "attribution": "© les contributeurs d'OpenStreetMap"
+  "attribution": "© IGN – Géoplateforme",
+  "refresh": "Actualiser",
+  "count": "Observations : $observations · Nids : $nests",
+  "cache_notice": "Données du $date",
+  "no_cache": "Carte non chargée : aucune donnée en cache",
+  "legend": {
+    "toggle": "Légende et couches",
+    "title": "Légende",
+    "species": "Espèces",
+    "nests": "Nids",
+    "nest_marker": "Nid (icône carrée, couleur du statut)",
+    "sectors": "Secteurs",
+    "blur_cells": "Mailles floutées (~$km km)",
+    "blur_hint": "Les positions sensibles sont remplacées par le centre d'une maille carrée."
+  },
+  "filter": {
+    "all": "Tout",
+    "d30": "30 jours",
+    "season": "Saison $year",
+    "date_from": "Du : $date",
+    "date_to": "Au : $date",
+    "date_unset": "—",
+    "date_from_label": "Date de début",
+    "date_to_label": "Date de fin"
+  },
+  "basemap": {
+    "plan": "Plan",
+    "ortho": "Orthophoto"
+  },
+  "popup": {
+    "by": "par $pseudonym",
+    "score": "Score $score",
+    "open": "Voir",
+    "close": "Fermer",
+    "blurred": "Position floutée (~$km km)",
+    "exact": "Position exacte",
+    "nest": "Nid",
+    "count": "Effectif : $count"
+  },
+  "join": {
+    "title": "Rejoindre",
+    "distance": "Distance : $value",
+    "bearing": "Cap : $degrees° ($direction)",
+    "locating": "Recherche de votre position…",
+    "no_position": "Position indisponible : activez la localisation pour voir la distance et le cap.",
+    "open_external": "Ouvrir dans l'app de navigation",
+    "external_opened": "Navigation externe ouverte",
+    "blurred": "Position floutée : l'itinéraire n'est pas disponible pour cette observation.",
+    "not_found": "Observation introuvable",
+    "arrow_hint": "La flèche indique le cap par rapport au nord"
+  },
+  "direction": {
+    "n": "N",
+    "ne": "NE",
+    "e": "E",
+    "se": "SE",
+    "s": "S",
+    "sw": "SO",
+    "w": "O",
+    "nw": "NO"
+  }
 }

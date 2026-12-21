@@ -4,5 +4,46 @@
   "empty": "Aucune saisie pour l'instant",
   "pending_sync": "En attente d'envoi",
   "sent": "Envoyée",
-  "join_title": "Rejoindre"
+  "join_title": "Rejoindre",
+  "sync_error": "Non envoyée : $message",
+  "fields": {
+    "species": "Espèce",
+    "sex": "Sexe",
+    "behaviour": "Comportement",
+    "tag_status": "Marquage",
+    "wing_tag": "Marque alaire",
+    "ring": "Bague",
+    "melanistic": "Mélanique",
+    "count": "Effectif",
+    "date": "Date",
+    "notes": "Notes",
+    "author": "Observateur",
+    "location": "Position",
+    "location_source": "Source de la position",
+    "yes": "Oui"
+  },
+  "precision_exact": "Position exacte",
+  "precision_exact_accuracy": "Position exacte (± $meters m)",
+  "precision_blurred": "Position floutée (~$km km)",
+  "source_gps": "GPS",
+  "source_map": "Point choisi sur la carte",
+  "author_deleted": "Utilisateur supprimé",
+  "score": "Score $value",
+  "vote_up": "Fiable ($count)",
+  "vote_down": "Douteuse ($count)",
+  "vote_title": "Cette observation vous semble-t-elle fiable ?",
+  "vote": {
+    "not_counted_hint": "Votre vote sera compté après 7 jours et 3 observations",
+    "offline": "Hors ligne : voter nécessite une connexion",
+    "own": "Vous ne pouvez pas voter sur vos propres observations",
+    "limit": "Limite de votes atteinte pour aujourd'hui",
+    "generic": "Vote impossible pour le moment"
+  },
+  "duplicate_hint": "Doublon possible : $count saisie(s) proche(s) de la même espèce",
+  "delete": {
+    "title": "Supprimer cette observation ?",
+    "body": "Elle disparaîtra de vos saisies et de la carte."
+  },
+  "photo": "Photo $n",
+  "not_found": "Observation introuvable"
 }

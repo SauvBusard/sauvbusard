@@ -1,11 +1,17 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/session.dart';
 import '../../core/db/app_prefs.dart';
+import '../../core/api/problem.dart';
 import '../../core/qa/qa_id.dart';
+import '../../core/ui/share_feedback.dart';
 import '../../i18n/strings.g.dart';
+import 'edit_profile_dialog.dart';
 import 'settings_keys.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -26,6 +32,25 @@ class SettingsScreen extends ConsumerWidget {
               title: Text(t.settings.account(pseudonym: user.pseudonym)),
             ),
           QaId(
+            SettingsKeys.publicProfile,
+            child: ListTile(
+              leading: const Icon(Icons.badge_outlined),
+              title: Text(t.settings.public_profile),
+              onTap: user == null
+                  ? null
+                  : () => context.push('/users/${user.id}'),
+            ),
+          ),
+          QaId(
+            SettingsKeys.editProfile,
+            child: ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(t.settings.edit_profile),
+              onTap: user == null ? null : () => _editProfile(context, ref),
+            ),
+          ),
+          const Divider(),
+          QaId(
             SettingsKeys.rememberLast,
             child: SwitchListTile(
               title: Text(t.settings.remember_last),
@@ -38,7 +63,10 @@ class SettingsScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t.settings.theme, style: Theme.of(context).textTheme.labelLarge),
+                Text(
+                  t.settings.theme,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
                 const SizedBox(height: 8),
                 SegmentedButton<String>(
                   showSelectedIcon: false,
@@ -82,6 +110,33 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const Divider(),
           QaId(
+            SettingsKeys.exportData,
+            child: ListTile(
+              leading: const Icon(Icons.download_outlined),
+              title: Text(t.settings.export_data),
+              subtitle: Text(t.settings.export_data_hint),
+              onTap: () => _export(context, ref),
+            ),
+          ),
+          QaId(
+            SettingsKeys.deleteAccount,
+            child: ListTile(
+              leading: const Icon(Icons.person_remove_outlined),
+              title: Text(t.settings.delete_account),
+              onTap: () => context.push('/settings/delete'),
+            ),
+          ),
+          if (user?.isAdmin ?? false)
+            QaId(
+              SettingsKeys.audit,
+              child: ListTile(
+                leading: const Icon(Icons.fact_check_outlined),
+                title: Text(t.settings.audit_open),
+                onTap: () => context.push('/settings/audit'),
+              ),
+            ),
+          const Divider(),
+          QaId(
             SettingsKeys.privacyPolicy,
             child: ListTile(
               leading: const Icon(Icons.privacy_tip_outlined),
@@ -109,5 +164,43 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _export(BuildContext context, WidgetRef ref) async {
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .get('/me/export', (d) => d);
+      final bytes = Uint8List.fromList(
+        utf8.encode(const JsonEncoder.withIndent('  ').convert(json)),
+      );
+      if (!context.mounted) return;
+      await shareFile(
+        context,
+        ref,
+        filename: 'sauvbusard-export.json',
+        bytes: bytes,
+        mimeType: 'application/json',
+      );
+    } on ApiException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.isNetwork ? t.common.error_network : t.settings.export_failed,
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _editProfile(BuildContext context, WidgetRef ref) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => const EditProfileDialog(),
+    );
+    if (saved != true || !context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(t.settings.profile.saved)));
   }
 }

@@ -1,3 +1,24 @@
 {
-  "profile_title": "Profil"
+  "profile_title": "Profil",
+  "not_found": "Profil introuvable",
+  "member_since": "Membre depuis",
+  "observations": "Observations",
+  "nests": "Nids",
+  "reputation": "Réputation",
+  "reputation_value": "$value / 100",
+  "level": "Niveau",
+  "levels(map)": {
+    "new": "Nouveau",
+    "bronze": "Bronze",
+    "silver": "Argent",
+    "gold": "Or"
+  },
+  "votes_received": "Votes reçus",
+  "votes_received_value": "$up fiables, $down douteuses",
+  "endorsements": "Recommandations",
+  "endorse": "Je recommande cet observateur",
+  "endorsed": "Recommandé",
+  "endorse_offline": "Hors ligne : recommander nécessite une connexion",
+  "endorse_limit": "Limite de recommandations atteinte pour aujourd'hui",
+  "endorse_failed": "Recommandation impossible pour le moment"
 }

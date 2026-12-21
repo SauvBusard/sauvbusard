@@ -1,0 +1,268 @@
+import 'package:flutter/foundation.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart' show Color;
+
+import '../../core/db/database.dart';
+import '../../core/reference/codes.dart' as codes;
+import '../../core/ui/map_tiles.dart';
+
+const nestStatusColors = <String, Color>{
+  'suspected': Color(0xFF9E9E9E),
+  'located': Color(0xFFF9A825),
+  'marked': Color(0xFFEF6C00),
+  'protected': Color(0xFF2E7D32),
+  'fledged': Color(0xFF1565C0),
+  'fledged_cleared': Color(0xFF00838F),
+  'failed_protected': Color(0xFFD84315),
+  'failed': Color(0xFF6D1B1B),
+};
+
+@immutable
+class MapObservation {
+  const MapObservation({
+    required this.id,
+    required this.lat,
+    required this.lon,
+    required this.species,
+    required this.observedAt,
+    required this.breedingIndex,
+    required this.count,
+    this.authorPseudonym,
+    this.score = 0,
+    this.blurred = false,
+  });
+
+  factory MapObservation.fromJson(Map<String, dynamic> json) => MapObservation(
+    id: json['id'] as String,
+    lat: (json['lat'] as num).toDouble(),
+    lon: (json['lon'] as num).toDouble(),
+    species: json['species'] as String? ?? 'unknown',
+    observedAt: DateTime.parse(json['observed_at'] as String).toUtc(),
+    breedingIndex: (json['breeding_index'] as num?)?.toInt() ?? 1,
+    count: (json['count'] as num?)?.toInt() ?? 1,
+    authorPseudonym: json['author_pseudonym'] as String?,
+    score: (json['score'] as num?)?.toDouble() ?? 0,
+    blurred: json['location_precision'] == 'blurred',
+  );
+
+  factory MapObservation.fromRow(Observation o) => MapObservation(
+    id: o.id,
+    lat: o.lat,
+    lon: o.lon,
+    species: o.species,
+    observedAt: o.observedAt.toUtc(),
+    breedingIndex: o.breedingIndex,
+    count: o.count,
+    authorPseudonym: o.authorPseudonym,
+    score: o.score,
+    blurred: o.locationPrecision == 'blurred',
+  );
+
+  final String id;
+  final double lat;
+  final double lon;
+  final String species;
+  final DateTime observedAt;
+  final int breedingIndex;
+  final int count;
+  final String? authorPseudonym;
+  final double score;
+  final bool blurred;
+}
+
+@immutable
+class MapNest {
+  const MapNest({
+    required this.id,
+    required this.lat,
+    required this.lon,
+    required this.species,
+    required this.status,
+    required this.seasonYear,
+    this.authorPseudonym,
+    this.blurred = false,
+  });
+
+  factory MapNest.fromJson(Map<String, dynamic> json) => MapNest(
+    id: json['id'] as String,
+    lat: (json['lat'] as num).toDouble(),
+    lon: (json['lon'] as num).toDouble(),
+    species: json['species'] as String? ?? 'unknown',
+    status: json['status'] as String? ?? 'suspected',
+    seasonYear: (json['season_year'] as num?)?.toInt() ?? 0,
+    authorPseudonym: json['author_pseudonym'] as String?,
+    blurred: json['location_precision'] == 'blurred',
+  );
+
+  factory MapNest.fromRow(Nest n) => MapNest(
+    id: n.id,
+    lat: n.lat,
+    lon: n.lon,
+    species: n.species,
+    status: n.status,
+    seasonYear: n.seasonYear,
+    authorPseudonym: n.authorPseudonym,
+    blurred: n.locationPrecision == 'blurred',
+  );
+
+  final String id;
+  final double lat;
+  final double lon;
+  final String species;
+  final String status;
+  final int seasonYear;
+  final String? authorPseudonym;
+  final bool blurred;
+}
+
+@immutable
+class MapSector {
+  const MapSector({required this.id, required this.name, required this.rings});
+
+  factory MapSector.fromFeature(Map<String, dynamic> feature) {
+    final geometry = feature['geometry'] as Map<String, dynamic>;
+    final coordinates = geometry['coordinates'] as List<dynamic>;
+    final polygons = geometry['type'] == 'MultiPolygon'
+        ? [for (final p in coordinates) p as List<dynamic>]
+        : [coordinates];
+    final rings = <List<LatLng>>[];
+    for (final polygon in polygons) {
+      if (polygon.isEmpty) continue;
+      rings.add([
+        for (final c in polygon.first as List<dynamic>)
+          LatLng(
+            ((c as List<dynamic>)[1] as num).toDouble(),
+            (c[0] as num).toDouble(),
+          ),
+      ]);
+    }
+    final properties =
+        feature['properties'] as Map<String, dynamic>? ?? const {};
+    return MapSector(
+      id: feature['id']?.toString() ?? '',
+      name: properties['name'] as String? ?? '',
+      rings: rings,
+    );
+  }
+
+  final String id;
+  final String name;
+  final List<List<LatLng>> rings;
+}
+
+@immutable
+class MapData {
+  const MapData({
+    this.observations = const [],
+    this.nests = const [],
+    this.sectors = const [],
+    this.fetchedAt,
+    this.fromCache = false,
+    this.blurGridM = 5000,
+  });
+
+  final List<MapObservation> observations;
+  final List<MapNest> nests;
+  final List<MapSector> sectors;
+  final DateTime? fetchedAt;
+  final bool fromCache;
+  final int blurGridM;
+}
+
+enum MapPeriod { all, d30, season, range }
+
+@immutable
+class MapFilters {
+  const MapFilters({
+    this.hiddenSpecies = const {},
+    this.nestStatuses = const {...codes.nestStatuses},
+    this.sectors = false,
+    this.blurCells = true,
+    this.period = MapPeriod.all,
+    this.from,
+    this.to,
+    this.basemap = Basemap.plan,
+  });
+
+  final Set<String> hiddenSpecies;
+  final Set<String> nestStatuses;
+  final bool sectors;
+  final bool blurCells;
+  final MapPeriod period;
+  final DateTime? from;
+  final DateTime? to;
+  final Basemap basemap;
+
+  MapFilters copyWith({
+    Set<String>? hiddenSpecies,
+    Set<String>? nestStatuses,
+    bool? sectors,
+    bool? blurCells,
+    MapPeriod? period,
+    Object? from = _keep,
+    Object? to = _keep,
+    Basemap? basemap,
+  }) {
+    return MapFilters(
+      hiddenSpecies: hiddenSpecies ?? this.hiddenSpecies,
+      nestStatuses: nestStatuses ?? this.nestStatuses,
+      sectors: sectors ?? this.sectors,
+      blurCells: blurCells ?? this.blurCells,
+      period: period ?? this.period,
+      from: identical(from, _keep) ? this.from : from as DateTime?,
+      to: identical(to, _keep) ? this.to : to as DateTime?,
+      basemap: basemap ?? this.basemap,
+    );
+  }
+
+  static const _keep = Object();
+}
+
+@immutable
+class VisibleMap {
+  const VisibleMap({required this.observations, required this.nests});
+
+  final List<MapObservation> observations;
+  final List<MapNest> nests;
+}
+
+DateTime dayStart(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+
+({DateTime? from, DateTime? to}) periodBounds(MapFilters f, DateTime now) {
+  switch (f.period) {
+    case MapPeriod.all:
+      return (from: null, to: null);
+    case MapPeriod.d30:
+      return (from: now.toUtc().subtract(const Duration(days: 30)), to: null);
+    case MapPeriod.season:
+      return (from: DateTime.utc(now.year), to: DateTime.utc(now.year + 1));
+    case MapPeriod.range:
+      return (
+        from: f.from == null ? null : dayStart(f.from!),
+        to: f.to == null ? null : dayStart(f.to!).add(const Duration(days: 1)),
+      );
+  }
+}
+
+VisibleMap applyFilters(MapData data, MapFilters filters, DateTime now) {
+  final bounds = periodBounds(filters, now);
+  final from = bounds.from;
+  final to = bounds.to;
+  final observations = [
+    for (final o in data.observations)
+      if (!filters.hiddenSpecies.contains(o.species) &&
+          (from == null || !o.observedAt.isBefore(from)) &&
+          (to == null || o.observedAt.isBefore(to)))
+        o,
+  ];
+  final nests = [
+    for (final n in data.nests)
+      if (!filters.hiddenSpecies.contains(n.species) &&
+          filters.nestStatuses.contains(n.status) &&
+          (from == null || n.seasonYear >= from.year) &&
+          (to == null ||
+              n.seasonYear <= to.subtract(const Duration(days: 1)).year))
+        n,
+  ];
+  return VisibleMap(observations: observations, nests: nests);
+}

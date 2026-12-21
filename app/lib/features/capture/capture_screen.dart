@@ -1,4 +1,3 @@
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -31,10 +30,8 @@ class CaptureScreen extends ConsumerWidget {
     final state = ref.watch(provider);
     final controller = ref.read(provider.notifier);
     final errors = controller.errors;
-    final canSave = !state.loading &&
-        !state.saving &&
-        state.hasLocation &&
-        errors.isEmpty;
+    final canSave =
+        !state.loading && !state.saving && state.hasLocation && errors.isEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -126,8 +123,9 @@ class CaptureScreen extends ConsumerWidget {
                         onChanged: controller.setWingTag,
                         textCapitalization: TextCapitalization.characters,
                         inputFormatters: const [UpperCaseFormatter()],
-                        decoration:
-                            InputDecoration(labelText: t.capture.wing_tag_code),
+                        decoration: InputDecoration(
+                          labelText: t.capture.wing_tag_code,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -137,8 +135,9 @@ class CaptureScreen extends ConsumerWidget {
                         value: state.ringNumber,
                         onChanged: controller.setRing,
                         textCapitalization: TextCapitalization.characters,
-                        decoration:
-                            InputDecoration(labelText: t.capture.ring_number),
+                        decoration: InputDecoration(
+                          labelText: t.capture.ring_number,
+                        ),
                       ),
                     ),
                   ],
@@ -208,9 +207,7 @@ class CaptureScreen extends ConsumerWidget {
     final id = await ref.read(captureFormProvider(editId).notifier).save();
     if (id == null || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: QaId(CaptureKeys.saved, child: Text(t.capture.saved)),
-      ),
+      SnackBar(content: QaId(CaptureKeys.saved, child: Text(t.capture.saved))),
     );
     if (editId != null) {
       context.go('/observations/$id');
@@ -260,7 +257,9 @@ class _LocationSection extends ConsumerWidget {
     final lat = s.lat!.toStringAsFixed(5);
     final lon = s.lon!.toStringAsFixed(5);
     final acc = s.accuracyM;
-    if (acc == null) return t.capture.location.gps_no_accuracy(lat: lat, lon: lon);
+    if (acc == null) {
+      return t.capture.location.gps_no_accuracy(lat: lat, lon: lon);
+    }
     return t.capture.location.gps(
       lat: lat,
       lon: lon,
@@ -286,7 +285,10 @@ class _LocationSection extends ConsumerWidget {
             if (state.hasLocation)
               QaId(
                 CaptureKeys.locationSummary,
-                child: Text(_summary(state), style: theme.textTheme.titleMedium),
+                child: Text(
+                  _summary(state),
+                  style: theme.textTheme.titleMedium,
+                ),
               )
             else if (state.gps == GpsStatus.locating)
               Row(
@@ -325,7 +327,10 @@ class _LocationSection extends ConsumerWidget {
                         extra: LocationPickerArgs(initial: start),
                       );
                       if (picked != null) {
-                        controller.setMapPoint(picked.latitude, picked.longitude);
+                        controller.setMapPoint(
+                          picked.latitude,
+                          picked.longitude,
+                        );
                       }
                     },
                     icon: const Icon(Icons.edit_location_alt),
@@ -423,7 +428,9 @@ class _CountField extends ConsumerWidget {
               onChanged: controller.setCountText,
               keyboardType: TextInputType.number,
               textAlign: TextAlign.center,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9-]'))],
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
+              ],
               decoration: InputDecoration(labelText: t.capture.count),
             ),
           ),
@@ -487,9 +494,8 @@ class _PhotosSection extends ConsumerWidget {
       await ref.read(captureFormProvider(editId).notifier).addPhoto(edited);
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t.capture.photo_failed)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.capture.photo_failed)));
     }
   }
 
@@ -539,7 +545,11 @@ class _PhotosSection extends ConsumerWidget {
 }
 
 class _Thumb extends StatelessWidget {
-  const _Thumb({required this.photo, required this.index, required this.onRemove});
+  const _Thumb({
+    required this.photo,
+    required this.index,
+    required this.onRemove,
+  });
 
   final PhotoDraft photo;
   final int index;
@@ -563,7 +573,11 @@ class _Thumb extends StatelessWidget {
                         color: scheme.surfaceContainerHighest,
                         child: const Icon(Icons.image),
                       )
-                    : Image.memory(photo.bytes!, fit: BoxFit.cover, cacheWidth: 192),
+                    : Image.memory(
+                        photo.bytes!,
+                        fit: BoxFit.cover,
+                        cacheWidth: 192,
+                      ),
               ),
             ),
           ),

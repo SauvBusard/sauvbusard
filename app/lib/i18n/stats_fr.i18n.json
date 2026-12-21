@@ -1,3 +1,81 @@
 {
-  "title": "Statistiques"
+  "title": "Statistiques",
+  "filters": {
+    "year": "Année",
+    "all_years": "Toutes les années",
+    "area": "Zone",
+    "all_areas": "Toutes les zones",
+    "species": "Espèce",
+    "all_species": "Toutes les espèces",
+    "summary": "$year · $area · $species"
+  },
+  "tiles": {
+    "pairs_observed": "Couples observés",
+    "nests_located": "Nids localisés",
+    "nests_with_intervention": "Nids avec intervention",
+    "nests_failed": "Nids en échec",
+    "nests_success": "Nids avec succès",
+    "fledged_total": "Jeunes à l'envol",
+    "fledged_thanks_to_protection": "Envols grâce à la protection",
+    "success_rate": "Taux de réussite",
+    "observations": "Observations",
+    "observers": "Observateurs"
+  },
+  "charts": {
+    "phenology": "Phénologie (semaines ISO)",
+    "areas": "Zones",
+    "habitats": "Cultures d'accueil",
+    "protections": "Protections",
+    "years": "Années",
+    "effort": "Effort (activité mensuelle)",
+    "empty": "Aucune donnée pour ces filtres",
+    "export_png": "Exporter en PNG",
+    "series": {
+      "observations": "Observations",
+      "breeding_observations": "Observations de reproduction",
+      "laying": "Pontes",
+      "fledging": "Envols",
+      "harvest": "Moissons",
+      "nests": "Nids",
+      "nests_success": "Succès",
+      "nests_failed": "Échecs",
+      "fledged_total": "Jeunes à l'envol",
+      "observer_days": "Jours-observateur",
+      "nest_visits": "Visites de nids",
+      "observers": "Observateurs"
+    },
+    "columns": {
+      "week": "Semaine",
+      "area": "Zone",
+      "code": "Code",
+      "label": "Libellé",
+      "year": "Année",
+      "month": "Mois",
+      "success_rate": "Réussite"
+    },
+    "not_filled": "Non renseigné"
+  },
+  "months(map)": {
+    "1": "janv.",
+    "2": "févr.",
+    "3": "mars",
+    "4": "avr.",
+    "5": "mai",
+    "6": "juin",
+    "7": "juil.",
+    "8": "août",
+    "9": "sept.",
+    "10": "oct.",
+    "11": "nov.",
+    "12": "déc."
+  },
+  "cache_notice": "Statistiques en cache, mises à jour le $date",
+  "load_error": "Statistiques indisponibles",
+  "exports": {
+    "title": "Télécharger les données",
+    "observations": "Observations (CSV)",
+    "nests": "Bordereau des nids (CSV)",
+    "hint": "Données publiques : positions floutées, observateurs pseudonymisés.",
+    "error": "Export impossible"
+  }
 }

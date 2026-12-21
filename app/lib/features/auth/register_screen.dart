@@ -70,7 +70,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _error = null;
     });
     try {
-      await ref.read(sessionProvider.notifier).register(
+      await ref
+          .read(sessionProvider.notifier)
+          .register(
             email: _email.text.trim(),
             pseudonym: _pseudonym.text,
             password: _password.text,

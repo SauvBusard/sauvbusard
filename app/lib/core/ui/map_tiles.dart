@@ -9,7 +9,10 @@ import '../device/providers.dart';
 
 enum Basemap { plan, ortho }
 
-const osmUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const planUrl =
+    'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0'
+    '&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png'
+    '&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
 const orthoUrl =
     'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0'
     '&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg'
@@ -64,13 +67,13 @@ class BusardTileLayer extends ConsumerWidget {
       return TileLayer(
         key: ValueKey(basemap),
         tileProvider: CheckerTileProvider(basemap.index),
-        urlTemplate: osmUrl,
+        urlTemplate: planUrl,
         userAgentPackageName: 'org.sauvbusard.app',
       );
     }
     return TileLayer(
       key: ValueKey(basemap),
-      urlTemplate: basemap == Basemap.plan ? osmUrl : orthoUrl,
+      urlTemplate: basemap == Basemap.plan ? planUrl : orthoUrl,
       userAgentPackageName: 'org.sauvbusard.app',
       maxNativeZoom: basemap == Basemap.plan ? 19 : 18,
     );

@@ -18,9 +18,16 @@ class SplashScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.visibility, size: 72, color: theme.colorScheme.primary),
+                    Icon(
+                      Icons.visibility,
+                      size: 72,
+                      color: theme.colorScheme.primary,
+                    ),
                     const SizedBox(height: 12),
-                    Text(t.shell.app_name, style: theme.textTheme.headlineMedium),
+                    Text(
+                      t.shell.app_name,
+                      style: theme.textTheme.headlineMedium,
+                    ),
                     const SizedBox(height: 24),
                     const CircularProgressIndicator(),
                   ],
