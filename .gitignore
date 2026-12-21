@@ -56,3 +56,4 @@ AuthKey_*.p8
 /app/android/fastlane/report.xml
 /app/ios/fastlane/report.xml
 /app/ios/fastlane/README.md
+.claude/worktrees/

@@ -1,0 +1,151 @@
+# Déploiement sur Coolify
+
+Pile complète (API, photos, sauvegarde, sites) déployée depuis `docker-compose.yml` à la racine, avec le build pack « Docker Compose » de Coolify et le déploiement automatique à chaque push sur `main`.
+
+| Service | Rôle | Public | Port interne |
+|---|---|---|---|
+| `server` | API Rust (SQLite dans le volume `data`) | `https://api.bird.bb-bbb.com` | 8787 |
+| `web` | Site d'analyse (`/`) et app Flutter web (`/app/`), Caddy sans TLS | `https://bird.bb-bbb.com` | 8080 |
+| `s3` | Garage, stockage objet S3 des photos (volume `s3-data`) | non | 3900 |
+| `s3-init` | Initialisation idempotente de Garage (layout, clé, buckets), tâche unique | non | |
+| `db-restore` | Restaure la base depuis la réplique si le volume `data` est vide, tâche unique | non | |
+| `backup` | Litestream : réplique continue de la base SQLite | non | |
+
+Le fichier compose ne publie aucun port hôte et ne gère pas le TLS : le proxy Traefik de Coolify termine HTTPS et route par domaine.
+
+Ordre de démarrage garanti par `depends_on` : `s3` (sain) puis `s3-init` (terminé) puis `db-restore` (terminé) puis `server` (sain) puis `backup`. `web` démarre indépendamment (il sert `/legal.json` en relayant `server`, sans bloquer s'il est absent).
+
+## 1. DNS
+
+Chez le registrar de `bb-bbb.com`, deux enregistrements pointant vers l'IP publique du serveur Coolify (ou un CNAME vers son nom d'hôte) :
+
+| Nom | Type | Valeur |
+|---|---|---|
+| `bird.bb-bbb.com` | A (et AAAA si IPv6) | IP du serveur Coolify |
+| `api.bird.bb-bbb.com` | A (et AAAA si IPv6) | IP du serveur Coolify |
+
+Les ports 80 et 443 du serveur doivent être joignables (Let's Encrypt par HTTP-01). Si le domaine est derrière Cloudflare, laisser les deux entrées en « DNS only » le temps de la première émission de certificat.
+
+## 2. Créer la ressource
+
+1. Coolify : **Projects** puis le projet voulu, **+ New** puis **Private Repository (with GitHub App)** (ou **Public Repository** si le dépôt est public). Pour la GitHub App : **Sources** puis **+ Add** puis **GitHub**, installer l'app sur le dépôt `busardapp`. Pour un dépôt public sans app, voir l'étape webhook plus bas.
+2. Choisir le serveur, la destination Docker, le dépôt et la branche `main`.
+3. **Build Pack** : `Docker Compose`. **Base Directory** : `/`. **Docker Compose Location** : `/docker-compose.yml`. Valider.
+4. Coolify analyse le fichier et affiche les variables d'environnement détectées.
+
+## 3. Domaines
+
+Dans la ressource, section **Domains** (un champ par service ayant un port exposé) :
+
+- service `server` : `https://api.bird.bb-bbb.com:8787`
+- service `web` : `https://bird.bb-bbb.com:8080`
+
+Le suffixe `:8787` / `:8080` est le port interne du conteneur, pas un port public. Le fichier compose déclare `SERVICE_FQDN_SERVER_8787` et `SERVICE_FQDN_WEB_8080` : Coolify pré-remplit un domaine temporaire (sslip.io) pour ces deux services, à remplacer par les domaines ci-dessus. Aucun autre service n'a de domaine.
+
+## 4. Variables d'environnement
+
+Onglet **Environment Variables**. Coolify génère et conserve entre les déploiements les variables « magiques » (valeurs apparaissant automatiquement dès la première analyse). Ne pas les régénérer : voir l'avertissement sous le tableau.
+
+| Variable | Source | Remarque |
+|---|---|---|
+| `PRIVACY_CONTACT_EMAIL` | **à saisir** (obligatoire) | Adresse de contact RGPD exposée par `GET /api/v1/reference`. Le déploiement est bloqué tant qu'elle est vide. Ne jamais la mettre dans le dépôt. |
+| `SERVICE_PASSWORD_64_JWT` | générée (64 caractères) | `JWT_SECRET` du serveur (32 octets minimum). |
+| `SERVICE_PASSWORD_64_SNAPSHOTSALT` | générée (64 caractères) | `SNAPSHOT_SALT` : sel des pseudonymes d'observateurs des données ouvertes. |
+| `SERVICE_HEX_64_GARAGERPC` | générée (64 caractères hexadécimaux) | Secret RPC de Garage (format imposé : 32 octets en hex). |
+| `SERVICE_PASSWORD_S3KEY` | générée (32 caractères) | Identifiant de clé S3 ; Garage accepte tout identifiant alphanumérique de 8 caractères ou plus et `s3-init` l'importe. |
+| `SERVICE_PASSWORD_64_S3SECRET` | générée (64 caractères) | Secret de la clé S3. |
+| `DATA_CONTROLLER` | optionnelle | Défaut : « LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO) ». |
+| `PUBLIC_SITE_URL` | optionnelle | Défaut `https://bird.bb-bbb.com` ; devient `CORS_ORIGINS`. |
+| `PUBLIC_API_URL` | optionnelle, **build** | Défaut `https://api.bird.bb-bbb.com` ; compilée dans l'app Flutter web et le site. Un changement impose un nouveau build. |
+| `PUBLIC_SNAPSHOT_URL` | optionnelle, **build** | Défaut `<PUBLIC_API_URL>/snapshot/`. |
+| `BLUR_GRID_M`, `SNAPSHOT_INTERVAL_H`, `AUTH_RATE_LIMIT_PER_MIN`, `RUST_LOG` | optionnelles | Défauts : 5000, 24, 10, `info`. |
+| `PHOTO_BUCKET`, `BACKUP_LOCAL_BUCKET` | optionnelles | Défauts `sauvbusard-photos`, `sauvbusard-backup`. |
+| `BACKUP_S3_*` | optionnelles | Voir section 7 (sauvegarde hors site). |
+
+Attention : `SERVICE_PASSWORD_64_SNAPSHOTSALT` doit rester stable (changer le sel change tous les pseudonymes `observer_pid` publiés) ; `SERVICE_PASSWORD_64_JWT` invalide les sessions s'il change (les utilisateurs se reconnectent). `SERVICE_PASSWORD_S3KEY` / `SERVICE_PASSWORD_64_S3SECRET` : si l'un change, changer les deux (Garage ne permet pas de recréer une clé supprimée avec le même identifiant, et `s3-init` échoue volontairement si le secret diffère pour un identifiant existant). Les anciennes clés restent valables dans Garage, sans conséquence.
+
+Générer à la main une valeur équivalente (si on préfère saisir soi-même) :
+
+```bash
+openssl rand -hex 32   # JWT, sel, secret RPC, secret S3
+openssl rand -hex 16   # identifiant de clé S3
+```
+
+## 5. Déploiement automatique
+
+- **GitHub App** : ressource, **Advanced** puis **Deployment**, **Auto deploy** : « Deploy on push (webhooks) ». Chaque push sur `main` reconstruit et redéploie.
+- **Dépôt public sans app / clé de déploiement** : onglet **Webhooks**, copier l'URL « GitHub » des webhooks Git manuels, saisir un secret long aléatoire (`openssl rand -hex 32`) dans « GitHub Webhook Secret », puis dans GitHub : dépôt, **Settings**, **Webhooks**, **Add webhook** (URL copiée, même secret, type `application/json`, événement « Push » uniquement). Puis activer « Deploy on push ».
+- Protéger `main` (PR obligatoires et CI verte) : un push sur `main` met en production.
+
+Le premier build compile le serveur Rust, le site Vite et l'app Flutter web : prévoir plusieurs minutes. Les builds suivants réutilisent le cache Docker par couche (dépendances Cargo, pnpm et Pub séparées du code source).
+
+## 6. Premier démarrage
+
+1. **Deploy**. Suivre les logs : `s3-init` affiche `layout applied`, `key imported`, `bucket … ready` puis se termine ; `db-restore` affiche `no matching backups found` (base neuve) ; `server` devient sain.
+2. Créer le premier compte administrateur. Le conteneur du serveur est « distroless » (aucun shell) : le terminal web de Coolify ne fonctionne pas pour lui. Se connecter en SSH à l'hôte Coolify :
+
+   ```bash
+   docker exec "$(docker ps --format '{{.Names}}' | grep '^server-')" \
+     /usr/local/bin/sauvbusard-server create-admin \
+     --email admin@example.test --pseudonym <pseudonyme> --password '<mot de passe de 10 caractères minimum>'
+   ```
+
+   Utiliser l'adresse et le mot de passe réels ; l'historique du shell les conserve (préfixer la commande par un espace si `HISTCONTROL=ignorespace`, ou purger l'historique).
+3. Vérifications :
+
+   ```bash
+   curl -fsS https://api.bird.bb-bbb.com/api/v1/health            # {"db":"ok","status":"ok",...}
+   curl -fsS https://api.bird.bb-bbb.com/snapshot/manifest.json   # snapshot public
+   curl -fsSI https://bird.bb-bbb.com/                            # 200 text/html
+   curl -fsSI https://bird.bb-bbb.com/app/                        # 200 text/html
+   curl -fsS https://bird.bb-bbb.com/legal.json                   # contact RGPD relayé depuis l'API
+   ```
+
+   Ouvrir `https://bird.bb-bbb.com/` : le site charge le snapshot depuis l'API (CORS limité à `PUBLIC_SITE_URL`). Ouvrir `https://bird.bb-bbb.com/app/`, se connecter avec le compte créé.
+4. Pointer les builds mobiles sur l'API : `API_BASE_URL=https://api.bird.bb-bbb.com` dans le workflow de release des apps.
+
+## 7. Sauvegarde et restauration
+
+**Base SQLite** : Litestream réplique en continu (toutes les 10 s) `/data/busard.db` vers le bucket `sauvbusard-backup` de Garage (chemin `busard.db`). Pour une copie hors site, renseigner dans Coolify :
+
+`BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` (et éventuellement `BACKUP_S3_PATH`). Tout champ laissé vide reprend la valeur interne par défaut. Redéployer ensuite : la restauration automatique relit alors la réplique hors site.
+
+**Photos** : elles ne sont stockées que dans le volume `s3-data` (Garage, une seule copie). À sauvegarder séparément : sauvegarde de volume Coolify vers S3, ou instantané du disque de l'hôte.
+
+**Vérifier une réplique** (sans toucher à la base en service) :
+
+```bash
+B="$(docker ps --format '{{.Names}}' | grep '^backup-')"
+docker exec "$B" /usr/local/bin/entrypoint.sh restore -o /tmp/check.db /data/busard.db
+docker exec "$B" sqlite3 /tmp/check.db 'pragma integrity_check; select count(*) from users;'
+docker exec "$B" rm /tmp/check.db
+```
+
+`restore` accepte aussi `-timestamp 2026-12-20T08:00:00Z` ou `-txid <hex>` pour un retour à un instant donné.
+
+**Reprise après sinistre** (volume `data` perdu ou base corrompue) :
+
+1. Dans Coolify, **Stop** la ressource.
+2. Vider la base : `docker run --rm -v <volume data>:/data busybox rm -f /data/busard.db /data/busard.db-wal /data/busard.db-shm` (le nom exact : `docker volume ls | grep data`).
+3. **Deploy** : `db-restore` reconstruit la base depuis la réplique avant le démarrage du serveur (`db-restore` ne doit pas afficher `no matching backups found` ; une restauration réussie est silencieuse, vérifier ensuite que les comptes et observations sont revenus).
+
+Perte maximale : la dernière dizaine de secondes de commits.
+
+## 8. Mise à jour et retour arrière
+
+- **Mise à jour** : merger sur `main` ; Coolify construit puis remplace les conteneurs. Les migrations de la base s'appliquent au démarrage du serveur : elles doivent rester rétrocompatibles (la version précédente doit pouvoir tourner sur le schéma migré).
+- **Retour arrière** : dans Coolify, **Deployments**, relancer le déploiement du commit précédent (**Redeploy** sur l'entrée voulue, ou `git revert` puis push sur `main`, voie préférée car elle laisse une trace). Les données (volumes `data`, `s3-data`) ne sont pas touchées. Si une migration non rétrocompatible a été appliquée, restaurer la base d'avant migration (`-timestamp` de la section 7) avant de redéployer l'ancienne version.
+- **Garage** : la version est figée par `GARAGE_VERSION` dans `deploy/garage/Dockerfile` (il n'existe pas de tag flottant). Lire les notes de version avant de changer de version majeure.
+- **Flutter** : le build suit la branche `stable` (`FLUTTER_REF`). Pour forcer une mise à jour du SDK, relancer un déploiement sans cache (**Force rebuild**).
+
+## 9. Limites connues de cette procédure
+
+Les points suivants dépendent de Coolify et n'ont pas pu être exécutés en local : création de la ressource, attribution des domaines par `SERVICE_FQDN_*`, génération des variables magiques, branchement du webhook GitHub, prise en compte de `service_completed_successfully` par Coolify. Tout le reste (ordre de démarrage, initialisation Garage, réplication et restauration Litestream, redéploiement idempotent) a été exécuté avec `docker compose` en local (`deploy/local.sh`).
+
+## Annexe : essai local
+
+```bash
+./deploy/local.sh up -d --build --wait server backup web   # génère deploy/.env.local (ignoré par git)
+# API http://localhost:18787, site http://localhost:18080, S3 http://localhost:13900
+./deploy/local.sh down -v
+```

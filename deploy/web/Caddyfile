@@ -1,0 +1,41 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	@hashed path /assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	header ?Cache-Control "no-cache"
+
+	respond /healthz 200
+
+	handle /legal.json {
+		rewrite * /api/v1/reference
+		reverse_proxy {$API_UPSTREAM:server:8787}
+	}
+
+	redir /app /app/ 308
+
+	handle /app/* {
+		@page not path_regexp \.[A-Za-z0-9]+$
+		rewrite @page /app/index.html
+		file_server
+	}
+
+	handle {
+		@page not path_regexp \.[A-Za-z0-9]+$
+		rewrite @page /index.html
+		file_server
+	}
+}
