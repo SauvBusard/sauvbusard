@@ -1,0 +1,15 @@
+services:
+  server:
+    environment:
+      CORS_ORIGINS: http://localhost:18080
+    ports:
+      - "127.0.0.1:18787:8787"
+  web:
+    build:
+      args:
+        PUBLIC_API_URL: http://localhost:18787
+    ports:
+      - "127.0.0.1:18080:8080"
+  s3:
+    ports:
+      - "127.0.0.1:13900:3900"
