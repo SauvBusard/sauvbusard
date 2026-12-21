@@ -4,9 +4,9 @@
   import Dialog from '../ui/Dialog.svelte';
   import NumberField from '../ui/NumberField.svelte';
   import Select from '../ui/Select.svelte';
-  import { toast } from '../ui/toasts.svelte';
   import {
     BATCH_FIELDS,
+    displayValue,
     failureMessage,
     fieldChangeOps,
     nounOf,
@@ -80,24 +80,17 @@
     failures = [];
     message = null;
     const type = typeOf(kind);
+    const snapshot = rows.map((r) => ({ ...r }));
     try {
-      const results = await runBatch(fieldChangeOps(type, rows, field.key, parsed.value));
+      const results = await runBatch(fieldChangeOps(type, snapshot, field.key, parsed.value), {
+        label: `${rows.length} ${nounOf(kind, rows.length)} modifié${rows.length > 1 ? 's' : ''}`,
+        undo: (res) => undoFieldChange(type, snapshot, field.key, res),
+        labels: { [field.key]: field.label },
+        format: (_f, v) => displayValue(field, v),
+      });
       const { ok, failures: failed } = summarise(results);
       failures = failed;
-      if (ok > 0) {
-        const undoOps = undoFieldChange(type, rows, field.key, results);
-        toast(`${ok} ${nounOf(kind, ok)} modifié${ok > 1 ? 's' : ''}`, {
-          tone: 'success',
-          undo: async () => {
-            try {
-              await runBatch(undoOps);
-            } catch {
-              toast('Impossible d’annuler la modification', { tone: 'error' });
-            }
-          },
-        });
-        onapplied?.(results);
-      }
+      if (ok > 0) onapplied?.(results);
       if (!failed.length) open = false;
     } catch (e) {
       message = e instanceof ApiError && e.status === 0 ? 'Connexion impossible au serveur.' : e instanceof Error ? e.message : 'Échec de la modification';

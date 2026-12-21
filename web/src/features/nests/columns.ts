@@ -16,7 +16,7 @@ function num(v: number | null): string {
 }
 
 export function nestColumns(getViewer: () => Viewer | null): ColumnDef<NestRow>[] {
-  const mayEdit = (row: NestRow) => row.location_precision === 'exact' && canEditNest(getViewer(), row);
+  const mayEdit = (row: NestRow) => canEditNest(getViewer(), row);
   return [
     {
       key: 'national_code',

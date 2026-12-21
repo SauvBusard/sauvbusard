@@ -55,6 +55,8 @@
       move(key, 1);
     }
   }
+
+  const isOn = (key: string) => visible.includes(key);
 </script>
 
 <Popover label="Colonnes" width={280} align="start" side="top">
@@ -64,21 +66,20 @@
   {#snippet children()}
     <ul class="list" role="list">
       {#each ordered as col (col.key)}
-        {@const on = visible.includes(col.key)}
         <li
           class={{ dragging: dragKey === col.key }}
-          draggable={on}
+          draggable={isOn(col.key)}
           ondragstart={() => (dragKey = col.key)}
-          ondragover={(e) => on && e.preventDefault()}
+          ondragover={(e) => isOn(col.key) && e.preventDefault()}
           ondrop={() => drop(col.key)}
           ondragend={() => (dragKey = null)}
         >
-          <span class="grip" class:off={!on}><GripIcon size={14} aria-hidden="true" /></span>
+          <span class={['grip', { off: !isOn(col.key) }]}><GripIcon size={14} aria-hidden="true" /></span>
           <label>
-            <input type="checkbox" checked={on} onchange={() => toggle(col.key)} data-testid={GRID.columnOption(col.key)} />
+            <input type="checkbox" checked={isOn(col.key)} onchange={() => toggle(col.key)} data-testid={GRID.columnOption(col.key)} />
             <span>{col.label}</span>
           </label>
-          {#if on}
+          {#if isOn(col.key)}
             <span class="moves">
               <button type="button" data-col-handle={col.key} aria-label={`Monter la colonne ${col.label}`} onclick={() => move(col.key, -1)} onkeydown={(e) => handleKey(e, col.key)}><ChevronUpIcon size={14} aria-hidden="true" /></button>
               <button type="button" aria-label={`Descendre la colonne ${col.label}`} onclick={() => move(col.key, 1)} onkeydown={(e) => handleKey(e, col.key)}><ChevronDownIcon size={14} aria-hidden="true" /></button>

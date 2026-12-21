@@ -1,8 +1,5 @@
-import { mutate, type BatchOperation, type BatchResult } from '../data';
-import { chunk } from './bulk';
+import { mutate, type BatchOperation, type BatchResult, type MutateOptions } from '../data';
 
-export async function runBatch(operations: BatchOperation[]): Promise<BatchResult[]> {
-  const results: BatchResult[] = [];
-  for (const part of chunk(operations)) results.push(...(await mutate(part)));
-  return results;
+export function runBatch(operations: BatchOperation[], options?: MutateOptions): Promise<BatchResult[]> {
+  return mutate(operations, options);
 }

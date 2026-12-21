@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   allowedTransitions,
   authorLabel,
+  canEditNest,
   canExportExactSheet,
   canNavigateTo,
   canSeeFarmerContact,
+  canTrashNest,
   canTrashObservation,
   selectionVerdict,
   stripSensitiveNest,
@@ -91,5 +93,16 @@ describe('permissions', () => {
     expect(authorLabel({ author_hidden: true, author_pseudonym: null, author_id: null })).toBe('Utilisateur masqué');
     expect(authorLabel({ author_hidden: false, author_pseudonym: null, author_id: null })).toBe('Compte supprimé');
     expect(authorLabel({ author_hidden: false, author_pseudonym: 'obs_alice', author_id: 'a' })).toBe('obs_alice');
+  });
+});
+
+describe('blurred nests are read-only', () => {
+  it('refuses edit, trash and transitions on a blurred nest whoever looks', () => {
+    const blurred = { ...nest({ author_id: 'a' }), location_precision: 'blurred' as const, status: 'protected' };
+    for (const v of [alice, chloe, dan]) {
+      expect(canEditNest(v, blurred)).toBe(false);
+      expect(canTrashNest(v, blurred)).toBe(false);
+      expect(allowedTransitions(v, blurred, { protected: ['fledged'] }, ['fledged'])).toEqual([]);
+    }
   });
 });

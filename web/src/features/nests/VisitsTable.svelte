@@ -1,11 +1,10 @@
 <script lang="ts">
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import { prefs } from '../../app/prefs.svelte';
-  import ConflictDialog from '../../lib/table/ConflictDialog.svelte';
   import DataTable from '../../lib/table/DataTable.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
-  import { createRecord, deleteRecord, newId, rememberUndo, restoreRecord } from './edit';
+  import { createRecord, deleteRecord, newId } from './edit';
   import { createInlineEditor } from './inline.svelte';
   import { sortedVisits } from './lifecycle';
   import { TID } from './testids';
@@ -20,7 +19,6 @@
 
   const editor = createInlineEditor<NestVisit>({
     type: 'nest_visit',
-    refresh: () => onchanged(),
     apply: () => void onchanged(),
   });
 
@@ -71,10 +69,6 @@
     }
     eggs = chicks = notes = time = '';
     await onchanged();
-    rememberUndo('Visite ajoutée.', async () => {
-      await deleteRecord('nest_visit', id);
-      await onchanged();
-    });
     dateInput?.focus();
   }
 
@@ -85,10 +79,6 @@
       return;
     }
     await onchanged();
-    rememberUndo('Visite supprimée.', async () => {
-      await restoreRecord('nest_visit', v.id);
-      await onchanged();
-    });
   }
 
   function onenter(event: KeyboardEvent) {
@@ -143,12 +133,6 @@
     {/snippet}
   </DataTable>
 </section>
-
-{#if editor.conflict}
-  {#key editor.conflict}
-    <ConflictDialog open rows={editor.conflict.rows} who={editor.conflict.who} at={editor.conflict.at} onkeep={editor.conflict.keep} ontake={editor.conflict.take} />
-  {/key}
-{/if}
 
 <style>
   .none {

@@ -1,5 +1,4 @@
 import { mutate, type BatchResult } from '../../lib/data';
-import { toast } from '../../lib/ui/toasts.svelte';
 import { ApiError } from '../../lib/api';
 
 export type EntityType = 'nest' | 'nest_visit' | 'nest_chick';
@@ -35,9 +34,32 @@ function failure(e: unknown): Outcome {
   return { ok: false, message: e instanceof ApiError ? (MESSAGES[e.code] ?? e.message) : 'Modification impossible.' };
 }
 
-export async function updateRecord(type: EntityType, id: string, ifMatch: string, changes: Record<string, unknown>): Promise<Outcome> {
+const CREATED: Record<EntityType, string> = { nest: 'Nid créé', nest_visit: 'Visite ajoutée', nest_chick: 'Poussin ajouté' };
+const DELETED: Record<EntityType, string> = { nest: 'Nid mis à la corbeille', nest_visit: 'Visite supprimée', nest_chick: 'Poussin supprimé' };
+const RESTORED: Record<EntityType, string> = { nest: 'Nid restauré', nest_visit: 'Visite restaurée', nest_chick: 'Poussin restauré' };
+
+export interface UpdateOptions {
+  label?: string;
+  previous?: Record<string, unknown>;
+  labels?: Record<string, string>;
+  format?: (field: string, value: unknown) => unknown;
+}
+
+export async function updateRecord(type: EntityType, id: string, ifMatch: string, changes: Record<string, unknown>, options: UpdateOptions = {}): Promise<Outcome> {
+  const { label, previous, labels, format } = options;
   try {
-    const [result] = await mutate([{ op: 'update', type, id, if_match: ifMatch, changes }]);
+    const [result] = await mutate([{ op: 'update', type, id, if_match: ifMatch, changes }], {
+      label,
+      labels,
+      format,
+      undo:
+        label && previous
+          ? (results) => {
+              const version = results[0]?.record?.updated_at;
+              return typeof version === 'string' ? [{ op: 'update', type, id, if_match: version, changes: inverse(previous, Object.keys(changes)) }] : [];
+            }
+          : undefined,
+    });
     return interpret(result);
   } catch (e) {
     return failure(e);
@@ -46,7 +68,7 @@ export async function updateRecord(type: EntityType, id: string, ifMatch: string
 
 export async function createRecord(type: EntityType, id: string, changes: Record<string, unknown>): Promise<Outcome> {
   try {
-    const [result] = await mutate([{ op: 'create', type, id, changes }]);
+    const [result] = await mutate([{ op: 'create', type, id, changes }], { label: CREATED[type], undo: [{ op: 'delete', type, id }] });
     return interpret(result);
   } catch (e) {
     return failure(e);
@@ -55,7 +77,7 @@ export async function createRecord(type: EntityType, id: string, changes: Record
 
 export async function deleteRecord(type: EntityType, id: string): Promise<Outcome> {
   try {
-    const [result] = await mutate([{ op: 'delete', type, id }]);
+    const [result] = await mutate([{ op: 'delete', type, id }], { label: DELETED[type], undo: [{ op: 'restore', type, id }] });
     return interpret(result);
   } catch (e) {
     return failure(e);
@@ -64,28 +86,19 @@ export async function deleteRecord(type: EntityType, id: string): Promise<Outcom
 
 export async function restoreRecord(type: EntityType, id: string): Promise<Outcome> {
   try {
-    const [result] = await mutate([{ op: 'restore', type, id }]);
+    const [result] = await mutate([{ op: 'restore', type, id }], { label: RESTORED[type], undo: [{ op: 'delete', type, id }] });
     return interpret(result);
   } catch (e) {
     return failure(e);
   }
 }
 
-interface UndoEntry {
-  run: () => Promise<void>;
+export function rememberUndo(_label: string, _run: () => Promise<void>): void {
+  // Kept so existing callers still compile: delete/create/update already push their inverse on the Ctrl+Z stack.
 }
 
-let last: UndoEntry | null = null;
-
-export function rememberUndo(label: string, run: () => Promise<void>): void {
-  last = { run };
-  toast(label, { undo: run });
-}
-
-export async function undoLast(): Promise<void> {
-  const entry = last;
-  last = null;
-  await entry?.run();
+export function undoKeydown(_event: KeyboardEvent): void {
+  // Ctrl+Z is handled once, globally, by lib/data.
 }
 
 export function inverse(before: Record<string, unknown>, fields: string[]): Record<string, unknown> {
@@ -110,12 +123,4 @@ export function changeValue<R>(editor: import('../../lib/table/types').CellEdito
   if (editor.kind === 'integer') return text === '' ? null : Number(text);
   if (editor.kind === 'boolean') return text === 'true';
   return text === '' ? null : text;
-}
-
-export function undoKeydown(event: KeyboardEvent): void {
-  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'z') return;
-  const t = event.target;
-  if (t instanceof HTMLElement && (t.isContentEditable || t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && !['checkbox', 'radio', 'button'].includes(t.type)))) return;
-  event.preventDefault();
-  void undoLast();
 }

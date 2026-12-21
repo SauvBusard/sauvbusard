@@ -1,6 +1,5 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import ConflictDialog from '../../lib/table/ConflictDialog.svelte';
   import { fullReference } from '../../lib/table/reference.svelte';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -10,8 +9,7 @@
   import Select from '../../lib/ui/Select.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
-  import { toast } from '../../lib/ui/toasts.svelte';
-  import { createInlineEditor } from './inline.svelte';
+    import { createInlineEditor } from './inline.svelte';
   import { FIELDS, HARVEST_PRECISIONS, LAYING_CODES, SECTIONS, changesFrom, fromDraft, toDraft, validate, type FieldSpec, type Raw } from './formspec';
   import { nestWarnings } from './lifecycle';
   import { TID } from './testids';
@@ -75,9 +73,8 @@
     return list.map((c) => ({ value: c.code, label: c.label_fr }));
   }
 
-  const editor = createInlineEditor<{ id: string; updated_at: string }>({
+  const editor = createInlineEditor<NestDetailRecord>({
     type: 'nest',
-    refresh: () => onchanged(),
     apply: () => void onchanged(),
   });
 
@@ -86,13 +83,16 @@
     busy = true;
     error = null;
     try {
-      await editor.save({ id: nest.id, updated_at: version }, changes, version, 'Fiche', (field, value) => {
-        const spec = FIELDS.find((f) => f.key === field);
-        if (value === null || value === undefined || value === '') return '—';
-        if (spec?.kind === 'select') return options(spec).find((o) => o.value === String(value))?.label ?? String(value);
-        return String(value);
+      await editor.save(nest, changes, version, {
+        label: 'Fiche enregistrée',
+        labels: Object.fromEntries(FIELDS.map((f) => [f.key, f.label])),
+        format: (field, value) => {
+          const spec = FIELDS.find((f) => f.key === field);
+          if (value === null || value === undefined || value === '') return '—';
+          if (spec?.kind === 'select') return options(spec).find((o) => o.value === String(value))?.label ?? String(value);
+          return value;
+        },
       });
-      if (!editor.conflict) toast('Fiche enregistrée.', { tone: 'success' });
     } catch (e) {
       error = e instanceof Error ? e.message : 'Enregistrement impossible.';
     } finally {
@@ -125,11 +125,10 @@
   {#if error}<Banner tone="error" testid={TID.error}>{error}</Banner>{/if}
 
   {#each SECTIONS as section (section.key)}
-    {@const fields = specs.filter((s) => s.section === section.key)}
     <details class="section" bind:open={open[section.key]} data-testid={TID.formSection(section.key)}>
       <summary>{section.label}</summary>
       <div class="grid">
-        {#each fields as spec (spec.key)}
+        {#each specs.filter((s) => s.section === section.key) as spec (spec.key)}
           {#if spec.kind === 'text'}
             <TextField label={spec.label} bind:value={text[spec.key]} error={errors[spec.key]} help={warningFor(spec.key)} maxlength={spec.max} testid={TID.formField(spec.key)} mono={spec.key.includes('code') || spec.key.includes('ring')} />
           {:else if spec.kind === 'moves'}
@@ -156,12 +155,6 @@
     <span class="hint muted">Ctrl+Entrée pour enregistrer</span>
   </div>
 </form>
-
-{#if editor.conflict}
-  {#key editor.conflict}
-    <ConflictDialog open rows={editor.conflict.rows} who={editor.conflict.who} at={editor.conflict.at} onkeep={editor.conflict.keep} ontake={editor.conflict.take} />
-  {/key}
-{/if}
 
 <style>
   .form {

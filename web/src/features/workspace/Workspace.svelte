@@ -9,50 +9,49 @@
   import ColumnsIcon from '@lucide/svelte/icons/columns-2';
   import RowsIcon from '@lucide/svelte/icons/rows-2';
   import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { openPanel, panel } from '../../app/panel';
-  import { prefs } from '../../app/prefs.svelte';
   import { layout } from '../../app/layout.svelte';
   import { router } from '../../app/router.svelte';
   import { isTypingTarget } from '../../lib/ui/keys';
-  import { mutate, useQuery } from '../../lib/data';
-  import { toCsv } from '../../lib/export/csv';
-  import { downloadText } from '../../lib/export/download';
-  import { MapLegend, MapView, parseView, formatView, POINT_BUDGET } from '../../lib/map';
-  import { NEST_STATUS_NAMES, SPECIES_NAMES } from '../../lib/map/labels';
+  import { queryKey, useQuery } from '../../lib/data';
+  import { MapLegend, MapView, parseView, formatView, DEFAULT_GRID_M, POINT_BUDGET, inBounds } from '../../lib/map';
   import type { Basemap, MapLayerId, MapView as View } from '../../lib/map/types';
+  import { viewerOf } from '../../lib/table/access';
+  import ActionBar from '../../lib/table/ActionBar.svelte';
+  import FilterBar from '../../lib/table/FilterBar.svelte';
+  import type { BulkRow } from '../../lib/table/bulk';
+  import { filtersToApiQuery } from '../../lib/table/filters';
+  import { filterRows } from '../../lib/table/model';
+  import { fullReference, loadFullReference } from '../../lib/table/reference.svelte';
+  import SavedViewMenu from '../../lib/table/SavedViewMenu.svelte';
   import { setParams } from '../../lib/url';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Checkbox from '../../lib/ui/Checkbox.svelte';
-  import ConfirmDialog from '../../lib/ui/ConfirmDialog.svelte';
-  import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorState from '../../lib/ui/ErrorState.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import Popover from '../../lib/ui/Popover.svelte';
   import SplitPane from '../../lib/ui/SplitPane.svelte';
   import Tabs from '../../lib/ui/Tabs.svelte';
-  import { toast } from '../../lib/ui/toasts.svelte';
   import { formatDate, formatInt } from '../../lib/ui/format';
   import { session } from '../../lib/session/index.svelte';
-  import ActionBar from './ActionBar.svelte';
-  import { columnsFor, csvName, csvRows, defaultSort, formatSort, nextSort, parseSort, sortRows } from './columns';
-  import FilterBar from './FilterBar.svelte';
-  import { applyFilters, describeFilters, filterParams, isEmpty, parseFilters, type Filters } from './filters';
-  import { loadAll, loadSectors, type Loaded } from './load';
-  import { rowLabel, toEntity, type Actor, type Kind, type WsRow } from './model';
+  import NestList from '../nests/NestList.svelte';
+  import { nestColumns } from '../nests/columns';
+  import type { NestRow } from '../nests/types';
+  import { buildObservationColumns } from '../observations/columns';
+  import ObservationList from '../observations/ObservationList.svelte';
+  import type { ObsRow } from '../observations/types';
+  import { loadNests, loadObservations, loadSectors, type Loaded } from './load';
+  import { describeFilters, listEntity, nestEntity, nestLabel, observationEntity, observationLabel, parseKey, rowKey, type Kind } from './model';
   import { clearSelection, selection, setHover, setSelection, toggleSelection } from './selection';
   import { TID } from './testids';
-  import TransitionDialog from './TransitionDialog.svelte';
-  import WorkspaceTable from './WorkspaceTable.svelte';
 
   let { mode }: { mode: 'map' | 'observations' | 'nests' } = $props();
 
   const DEFAULT_RATIO = $derived(mode === 'map' ? 0.5 : 0.4);
-  const ROW_HEIGHT = { compact: 28, standard: 32, comfortable: 40 } as const;
 
   const params = $derived(new URLSearchParams(router.search));
-  const filters = $derived(parseFilters(params));
   const kind = $derived<Kind>(mode === 'observations' ? 'observation' : mode === 'nests' ? 'nest' : params.get('liste') === 'nids' ? 'nest' : 'observation');
   const basemap = $derived<Basemap>(params.get('fond') === 'ortho' ? 'ortho' : 'plan');
   const defaultLayers = $derived<MapLayerId[]>(mode === 'observations' ? ['obs', 'mailles'] : mode === 'nests' ? ['nids', 'mailles'] : ['obs', 'nids', 'mailles']);
@@ -68,84 +67,75 @@
   const split = $derived<{ mode: 'both' | 'map' | 'table'; ratio: number }>(
     partage === 'carte' ? { mode: 'map', ratio: DEFAULT_RATIO } : partage === 'tableau' ? { mode: 'table', ratio: DEFAULT_RATIO } : { mode: 'both', ratio: Math.min(0.8, Math.max(0.2, Number(partage) || DEFAULT_RATIO)) },
   );
-  const columns = $derived(columnsFor(kind));
-  const sort = $derived.by(() => {
-    const parsed = parseSort(params.get('tri'), columns);
-    return parsed.length ? parsed : defaultSort(kind);
-  });
 
   const needObs = $derived(mode !== 'nests');
   const needNests = $derived(mode !== 'observations');
-  const obsQuery = useQuery<Loaded>(
-    () => (needObs ? 'observations:workspace' : null),
-    (signal) => loadAll('observation', signal),
+  const text = $derived(params.get('q') ?? '');
+  const viewer = $derived(viewerOf(session.me));
+  const obsColumns = buildObservationColumns(() => viewer);
+  const nestCols = nestColumns(() => viewer);
+
+  const obsQuery = useQuery<Loaded<ObsRow>>(
+    () => (needObs ? queryKey('observations', { ...filtersToApiQuery('observations', params), scope: 'map' }) : null),
+    (signal) => loadObservations(filtersToApiQuery('observations', params), signal),
+    { keepPrevious: true },
   );
-  const nestQuery = useQuery<Loaded>(
-    () => (needNests ? 'nests:workspace' : null),
-    (signal) => loadAll('nest', signal),
+  const nestQuery = useQuery<Loaded<NestRow>>(
+    () => (needNests ? queryKey('nests', { ...filtersToApiQuery('nests', params), scope: 'map' }) : null),
+    (signal) => loadNests(filtersToApiQuery('nests', params), signal),
+    { keepPrevious: true },
   );
   const sectorQuery = useQuery(
     () => 'sectors:workspace',
     (signal) => loadSectors(signal),
   );
 
-  const sectors = $derived((sectorQuery.data?.features ?? []).filter((f) => f.id && f.properties?.name).map((f) => ({ id: String(f.id), name: f.properties.name as string })));
-  const sectorName = (id: string) => sectors.find((s) => s.id === id)?.name ?? 'Secteur';
-  const me = $derived(session.me);
-  const who = $derived<Actor>({ id: me?.id ?? '', role: me?.role ?? 'observer', sectors: me?.coordinator_sector_ids ?? [] });
-
   let bounds = $state<[number, number, number, number] | null>(null);
-  const ctx = $derived({ userId: me?.id ?? null, bounds: null as [number, number, number, number] | null });
-  const obsRows = $derived(obsQuery.data?.rows ?? []);
-  const nestRows = $derived(nestQuery.data?.rows ?? []);
-  const mapRows = $derived([...applyFilters(obsRows, filters, ctx), ...applyFilters(nestRows, filters, ctx)]);
-  const entities = $derived(mapRows.map(toEntity));
-  const activeRows = $derived(kind === 'observation' ? obsRows : nestRows);
-  const filtered = $derived(applyFilters(activeRows, filters, { ...ctx, bounds: boundsFilter ? bounds : null }));
-  const tableRows = $derived(sortRows(filtered, sort, columns));
-  const rowByKey = $derived(new Map([...obsRows, ...nestRows].map((r) => [r.key, r])));
-  const seasons = $derived([...new Set(activeRows.map((r) => r.year).filter(Boolean))].sort((a, b) => b - a).map(String));
-  const activeQuery = $derived(kind === 'observation' ? obsQuery : nestQuery);
+  const obsRows = $derived(filterRows(obsQuery.data?.rows ?? [], obsColumns, obsColumns.map((c) => c.key), text));
+  const nestRows = $derived(filterRows(nestQuery.data?.rows ?? [], nestCols, nestCols.map((c) => c.key), text));
+  const entities = $derived([...obsRows.map(observationEntity), ...nestRows.map(nestEntity)]);
+  const rowByKey = $derived(new Map<string, { kind: Kind; id: string }>(entities.map((e) => [e.key, { kind: e.kind, id: e.id }])));
+  const activeCount = $derived(kind === 'observation' ? obsRows.length : nestRows.length);
   const loading = $derived((needObs && obsQuery.loading && !obsQuery.data) || (needNests && nestQuery.loading && !nestQuery.data));
   const failure = $derived((needObs && !obsQuery.data && obsQuery.error) || (needNests && !nestQuery.data && nestQuery.error) || null);
   const truncated = $derived(!!(obsQuery.data?.truncated || nestQuery.data?.truncated));
+  const settled = $derived(!loading && !obsQuery.placeholder && !nestQuery.placeholder && !obsQuery.loading && !nestQuery.loading);
   const noun = $derived(kind === 'nest' ? ['nid', 'nids'] : ['observation', 'observations']);
+  const gridM = $derived(fullReference.value?.blur_grid_m ?? DEFAULT_GRID_M);
 
   const selectedKeys = $derived(selection.ids);
-  const selectedSet = $derived(new Set(selection.ids));
-  const selectedRows = $derived(selection.ids.map((k) => rowByKey.get(k)).filter((r): r is WsRow => !!r && r.kind === kind));
+  const selectedRows = $derived(
+    kind === 'observation'
+      ? selection.ids.map((k) => (k.startsWith('o:') ? obsRows.find((r) => r.id === k.slice(2)) : undefined)).filter((r): r is ObsRow => !!r)
+      : selection.ids.map((k) => (k.startsWith('n:') ? nestRows.find((r) => r.id === k.slice(2)) : undefined)).filter((r): r is NestRow => !!r),
+  );
+  const barRows = $derived(selectedRows.map((r) => ({ ...r })) as unknown as BulkRow[]);
 
   let initialView = $state<View | null>(null);
   let fitRequest = $state<{ n: number; keys: string[] | null } | null>(null);
   let fitN = 0;
-  let scrollRequest = $state<{ key: string; n: number } | null>(null);
-  let scrollN = 0;
+  let revealRequest = $state<{ kind: Kind; id: string } | null>(null);
   let hoverSource: 'map' | 'table' = 'table';
-  let cursorKey = $state<string | null>(null);
-  let lastChecked: string | null = null;
-  let textInput = $state<HTMLInputElement>();
+  let tableRows = $state<{ id: string }[]>([]);
   let mapView = $state<ReturnType<typeof MapView>>();
+  let obsList = $state<ReturnType<typeof ObservationList>>();
+  let nestList = $state<ReturnType<typeof NestList>>();
+  let bar = $state<ReturnType<typeof ActionBar>>();
   let layersOpen = $state(false);
   let legendOpen = $state(false);
-  let trashOpen = $state(false);
-  let transitionOpen = $state(false);
-  let transitionOptions = $state<string[]>([]);
 
-  const rowHeight = $derived(ROW_HEIGHT[prefs.density]);
+  const activeList = $derived(kind === 'nest' ? nestList : obsList);
   const vertical = $derived(layout.compact);
+  const kinds = $derived(mode === 'map' ? (['observations', 'nests'] as const) : ([listEntity(kind)] as const));
 
-  function change(next: Record<string, string | null>, mode: 'push' | 'replace' = 'push') {
-    setParams(next, mode);
-  }
-
-  function setFilters(next: Filters) {
-    change(filterParams(next));
+  function change(next: Record<string, string | null>, historyMode: 'push' | 'replace' = 'push') {
+    setParams(next, historyMode);
   }
 
   function setKind(value: Kind) {
     if (value === kind || mode !== 'map') return;
-    clearSelection();
-    change({ liste: value === 'nest' ? 'nids' : null, tri: null });
+    tableRows = [];
+    change({ liste: value === 'nest' ? 'nids' : null, tri: null, cols: null });
   }
 
   function setLayer(id: MapLayerId, on: boolean) {
@@ -167,20 +157,29 @@
     setSplit({ mode: split.mode === target ? 'both' : target, ratio: split.ratio });
   }
 
-  function onsort(id: string, additive: boolean) {
-    const next = nextSort(sort, id, additive);
-    const def = formatSort(defaultSort(kind));
-    const text = formatSort(next);
-    change({ tri: text === def ? null : text ?? 'none' });
+  function tableClientFilter(row: { lat: number; lon: number }): boolean {
+    return !boundsFilter || !bounds || inBounds(row, bounds);
   }
 
-  function scrollToRow(key: string) {
-    scrollRequest = { key, n: ++scrollN };
+  function openRow(target: { kind: Kind; id: string }) {
+    openPanel({ kind: target.kind, id: target.id });
   }
 
-  function openRow(row: WsRow) {
-    openPanel({ kind: row.kind, id: row.id });
+  function reveal(key: string) {
+    const target = parseKey(key);
+    if (target) revealRequest = target;
   }
+
+  $effect(() => {
+    const request = revealRequest;
+    const list = request?.kind === 'nest' ? nestList : obsList;
+    const present = tableRows.some((r) => r.id === request?.id);
+    if (!request || !list || !present || request.kind !== kind) return;
+    untrack(() => {
+      void tick().then(() => list.reveal(request.id));
+      revealRequest = null;
+    });
+  });
 
   function pick(keys: string[], additive: boolean) {
     if (keys.length === 0) {
@@ -191,48 +190,16 @@
     if (!first) return;
     if (first.kind !== kind && mode === 'map') {
       clearSelection();
-      change({ liste: first.kind === 'nest' ? 'nids' : null, tri: null });
+      change({ liste: first.kind === 'nest' ? 'nids' : null, tri: null, cols: null });
     }
     if (additive) {
       for (const k of keys) toggleSelection(k);
-      cursorKey = keys[0]!;
-      scrollToRow(keys[0]!);
+      reveal(keys[0]!);
       return;
     }
     setSelection(keys);
-    cursorKey = keys[0]!;
-    scrollToRow(keys[0]!);
+    reveal(keys[0]!);
     if (keys.length === 1) openRow(first);
-  }
-
-  function rowClick(row: WsRow, ctrl: boolean) {
-    cursorKey = row.key;
-    if (ctrl) {
-      toggleSelection(row.key);
-      return;
-    }
-    setSelection([row.key]);
-    openRow(row);
-  }
-
-  function check(row: WsRow, shift: boolean) {
-    cursorKey = row.key;
-    if (shift && lastChecked) {
-      const a = tableRows.findIndex((r) => r.key === lastChecked);
-      const b = tableRows.findIndex((r) => r.key === row.key);
-      if (a >= 0 && b >= 0) {
-        const [from, to] = a < b ? [a, b] : [b, a];
-        setSelection([...selection.ids, ...tableRows.slice(from, to + 1).map((r) => r.key)]);
-        return;
-      }
-    }
-    toggleSelection(row.key);
-    lastChecked = row.key;
-  }
-
-  function checkAll(checked: boolean) {
-    const keys = new Set(tableRows.map((r) => r.key));
-    setSelection(checked ? [...new Set([...selection.ids, ...keys])] : selection.ids.filter((k) => !keys.has(k)));
   }
 
   function box(keys: string[], additive: boolean) {
@@ -245,7 +212,7 @@
   }
 
   function fit() {
-    fitRequest = { n: ++fitN, keys: selectedRows.length ? selectedRows.map((r) => r.key) : null };
+    fitRequest = { n: ++fitN, keys: selection.ids.length ? selection.ids : null };
   }
 
   function onview(view: View) {
@@ -253,63 +220,45 @@
   }
 
   function step(delta: number) {
-    if (tableRows.length === 0) return;
-    const index = cursorKey ? tableRows.findIndex((r) => r.key === cursorKey) : -1;
-    const next = tableRows[Math.min(tableRows.length - 1, Math.max(0, index + delta))];
+    const list = activeList;
+    if (!list || tableRows.length === 0) return;
+    const current = list.active();
+    const index = current ? tableRows.findIndex((r) => r.id === current) : -1;
+    const next = tableRows[index < 0 ? (delta > 0 ? 0 : tableRows.length - 1) : Math.min(tableRows.length - 1, Math.max(0, index + delta))];
     if (!next) return;
-    cursorKey = next.key;
-    scrollToRow(next.key);
+    list.focusRow(next.id);
     if (panel.target) {
-      setSelection([next.key]);
-      openRow(next);
+      setSelection([rowKey(kind, next.id)]);
+      openRow({ kind, id: next.id });
     }
   }
 
   function exportCsv() {
-    const rows = selectedRows.length ? tableRows.filter((r) => selectedSet.has(r.key)) : tableRows;
-    const { header, body } = csvRows(rows, columns);
-    downloadText(toCsv(header, body), csvName(kind));
-  }
-
-  async function trash() {
-    const rows = selectedRows;
-    const type = kind;
-    const ops = rows.map((r) => ({ op: 'delete' as const, type, id: r.id, if_match: r.updatedAt }));
-    try {
-      const results = await mutate(ops, { label: 'Mise à la corbeille' });
-      const done = results.filter((r) => r.status === 'applied');
-      const failed = results.length - done.length;
-      clearSelection();
-      if (failed) toast(`${failed} élément${failed > 1 ? 's' : ''} n’a pas pu être mis à la corbeille.`, { tone: 'error' });
-      if (done.length) {
-        toast(`${done.length} élément${done.length > 1 ? 's' : ''} mis à la corbeille.`, {
-          tone: 'success',
-          undo: async () => {
-            await mutate(done.map((r) => ({ op: 'restore' as const, type, id: r.id })));
-          },
-        });
-      }
-    } catch {
-      toast('La mise à la corbeille a échoué. Réessayez.', { tone: 'error' });
-    }
-  }
-
-  function editField() {
-    window.dispatchEvent(new CustomEvent('sb:batch-edit', { detail: { kind, ids: selectedRows.map((r) => r.id) } }));
+    activeList?.exportCsv();
   }
 
   async function exportPng() {
     const day = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
-    const description = describeFilters(filters, { species: SPECIES_NAMES, status: NEST_STATUS_NAMES, sector: sectorName });
     await mapView?.exportPng(
-      { title: 'SauvBusard : carte', filters: description, count: `${formatInt(mapRows.length)} éléments`, date: formatDate(new Date()) },
+      {
+        title: 'SauvBusard : carte',
+        filters: describeFilters([...kinds], params),
+        count: `${formatInt(entities.length)} éléments`,
+        date: formatDate(new Date()),
+      },
       `sauvbusard-carte-${day}.png`,
     );
   }
 
   function labelFor(key: string): string {
-    const row = rowByKey.get(key);
-    return row ? rowLabel(row) : '';
+    const target = parseKey(key);
+    if (!target) return '';
+    if (target.kind === 'observation') {
+      const row = obsRows.find((r) => r.id === target.id);
+      return row ? observationLabel(row) : '';
+    }
+    const row = nestRows.find((r) => r.id === target.id);
+    return row ? nestLabel(row) : '';
   }
 
   let escapeHadPanel = false;
@@ -335,9 +284,6 @@
       case 't':
         toggleMode('table');
         break;
-      case '/':
-        textInput?.focus();
-        break;
       case 'j':
         if (!tableVisible) return;
         step(1);
@@ -346,26 +292,15 @@
         if (!tableVisible) return;
         step(-1);
         break;
-      case '.':
-        if (!panel.target || !tableVisible) return;
-        step(1);
-        break;
-      case ',':
-        if (!panel.target || !tableVisible) return;
-        step(-1);
-        break;
       case 'Enter': {
-        const row = cursorKey ? rowByKey.get(cursorKey) : null;
-        if (!row || !tableVisible || (e.target as HTMLElement).closest('button, a, [role="menuitem"]')) return;
-        setSelection([row.key]);
-        openRow(row);
+        const id = activeList?.active();
+        if (!id || !tableVisible || (e.target as HTMLElement).closest('button, a, [role="menuitem"], [role="grid"]')) return;
+        setSelection([rowKey(kind, id)]);
+        openRow({ kind, id });
         break;
       }
-      case 'x':
-        if (cursorKey) toggleSelection(cursorKey);
-        break;
       case 'Delete':
-        if (selectedRows.length && selectedRows.every((r) => who.role === 'admin' || r.authorId === who.id || who.role === 'coordinator')) trashOpen = true;
+        if (selectedRows.length) bar?.requestTrash();
         break;
       default:
         return;
@@ -378,21 +313,18 @@
     setSelection(sel ? sel.split(',') : []);
   }
 
-  function onexportevent() {
-    exportCsv();
-  }
-
   onMount(() => {
     initialView = parseView(params.get('vue'));
     const sel = params.get('sel');
     setSelection(sel ? sel.split(',') : []);
+    void loadFullReference();
     window.addEventListener('keydown', onkeycapture, true);
     window.addEventListener('popstate', onpopstate);
-    window.addEventListener('sb:export-csv', onexportevent);
+    window.addEventListener('sb:export-csv', exportCsv);
     return () => {
       window.removeEventListener('keydown', onkeycapture, true);
       window.removeEventListener('popstate', onpopstate);
-      window.removeEventListener('sb:export-csv', onexportevent);
+      window.removeEventListener('sb:export-csv', exportCsv);
       setHover(null);
     };
   });
@@ -404,13 +336,14 @@
 
   $effect(() => {
     const key = selection.hoverId;
-    if (key && hoverSource === 'map' && split.mode !== 'map') scrollToRow(key);
+    if (key && hoverSource === 'map' && split.mode !== 'map') reveal(key);
   });
 
   $effect(() => {
-    const visible = new Set(mapRows.map((r) => r.key));
+    const visible = new Set(entities.map((e) => e.key));
+    const ready = settled;
     untrack(() => {
-      if (!obsQuery.data && !nestQuery.data) return;
+      if (!ready || (!obsQuery.data && !nestQuery.data)) return;
       const kept = selection.ids.filter((k) => visible.has(k));
       if (kept.length !== selection.ids.length) setSelection(kept);
     });
@@ -422,19 +355,18 @@
     adopted = true;
     const t = panel.target;
     if (!t) return;
-    const key = `${t.kind === 'nest' ? 'n' : 'o'}:${t.id}`;
+    const key = rowKey(t.kind === 'nest' ? 'nest' : 'observation', t.id);
     if (rowByKey.has(key)) {
       untrack(() => {
         if (selection.ids.length === 0) setSelection([key]);
-        cursorKey = key;
-        scrollToRow(key);
+        reveal(key);
       });
     }
   });
 
   const tabs = $derived([
-    { value: 'observations', label: 'Observations', count: obsQuery.data ? filtered.length && kind === 'observation' ? filtered.length : applyFilters(obsRows, filters, ctx).length : undefined },
-    { value: 'nests', label: 'Nids', count: nestQuery.data ? kind === 'nest' ? filtered.length : applyFilters(nestRows, filters, ctx).length : undefined },
+    { value: 'observations', label: 'Observations', count: obsQuery.data ? obsRows.length : undefined },
+    { value: 'nests', label: 'Nids', count: nestQuery.data ? nestRows.length : undefined },
   ]);
   let tabValue = $state('observations');
   $effect(() => {
@@ -450,29 +382,16 @@
 
 <div class="ws" data-testid="ws">
   <h1 class="sr-only">{mode === 'map' ? 'Carte' : mode === 'observations' ? 'Observations' : 'Nids'}</h1>
-  <FilterBar {filters} {seasons} {sectors} showStatus={kind === 'nest' || mode === 'map'} onchange={setFilters} bind:textInput />
+  <div class="filters">
+    <SavedViewMenu kind={listEntity(kind)} />
+    <FilterBar kind={listEntity(kind)} kinds={[...kinds]} noun={kind === 'nest' ? ['nid', 'nids'] : ['observation', 'observations']} />
+  </div>
 
   <div class="subbar">
     {#if !failure}
       <span class="count" data-testid={TID.count} aria-live="polite">
-        {#if loading}Chargement…{:else}<strong>{formatInt(tableRows.length)}</strong> {tableRows.length > 1 ? noun[1] : noun[0]}{#if tableRows.length !== activeRows.length}<span class="of">&nbsp;sur {formatInt(activeRows.length)}</span>{/if}{/if}
+        {#if loading}Chargement…{:else}<strong>{formatInt(tableRows.length)}</strong> {tableRows.length > 1 ? noun[1] : noun[0]}{#if tableRows.length !== activeCount}<span class="of">&nbsp;sur {formatInt(activeCount)}</span>{/if}{/if}
       </span>
-    {/if}
-    {#if selectedRows.length > 0}
-      <span class="sep" aria-hidden="true"></span>
-      <ActionBar
-        rows={selectedRows}
-        {kind}
-        {who}
-        onclear={clearSelection}
-        onexport={exportCsv}
-        ontrash={() => (trashOpen = true)}
-        ontransition={(options) => {
-          transitionOptions = options;
-          transitionOpen = true;
-        }}
-        onedit={editField}
-      />
     {/if}
     {#if selection.ids.length > 50}<span class="hint">Sélection trop longue pour l’adresse : elle n’est pas partagée.</span>{/if}
     <span class="grow"></span>
@@ -482,6 +401,10 @@
       <IconButton icon={ListIcon} label="Tableau seul" shortcut="t" size="sm" pressed={split.mode === 'table'} onclick={() => setSplit({ mode: 'table' }, 'push')} testid={TID.splitModeOption('table')} />
     </div>
   </div>
+
+  {#if selectedRows.length > 0}
+    <ActionBar bind:this={bar} kind={listEntity(kind)} rows={barRows} onexport={exportCsv} onclear={clearSelection} />
+  {/if}
 
   {#if failure}
     <div class="state">
@@ -498,7 +421,7 @@
         max={split.mode === 'both' ? 0.8 : 1}
         orientation={vertical ? 'vertical' : 'horizontal'}
         label="Redimensionner la carte et le tableau"
-        onchange={(r, final) => setSplit({ mode: 'both', ratio: r }, final ? 'replace' : 'replace')}
+        onchange={(r) => setSplit({ mode: 'both', ratio: r }, 'replace')}
         testid={TID.split}
       >
         {#snippet first()}
@@ -511,7 +434,7 @@
               {layers}
               {selectedKeys}
               hoverKey={selection.hoverId}
-              gridM={5000}
+              {gridM}
               pickKind={kind}
               view={initialView ?? parseView(params.get('vue'))}
               fit={fitRequest}
@@ -537,7 +460,7 @@
                   <div class="layers">
                     {#if needObs}<Checkbox label="Observations" checked={layers.has('obs')} onchange={(e) => setLayer('obs', e.currentTarget.checked)} testid={TID.layer('obs')} />{/if}
                     {#if needNests}<Checkbox label="Nids" checked={layers.has('nids')} onchange={(e) => setLayer('nids', e.currentTarget.checked)} testid={TID.layer('nids')} />{/if}
-                    <Checkbox label="Positions floutées (mailles de 5 km)" checked={layers.has('mailles')} onchange={(e) => setLayer('mailles', e.currentTarget.checked)} testid={TID.layer('mailles')} />
+                    <Checkbox label={`Positions floutées (mailles de ${formatInt(Math.round(gridM / 1000))} km)`} checked={layers.has('mailles')} onchange={(e) => setLayer('mailles', e.currentTarget.checked)} testid={TID.layer('mailles')} />
                     <Checkbox label="Secteurs" checked={layers.has('secteurs')} onchange={(e) => setLayer('secteurs', e.currentTarget.checked)} testid={TID.layer('secteurs')} />
                     <Checkbox label="Densité" checked={layers.has('densite')} onchange={(e) => setLayer('densite', e.currentTarget.checked)} testid={TID.layer('densite')} />
                     <hr />
@@ -550,7 +473,7 @@
                   <Button size="sm" icon={ScrollTextIcon} onclick={toggle} aria-expanded={expanded} aria-controls={controls} testid={TID.legendToggle}>Légende</Button>
                 {/snippet}
                 {#snippet children()}
-                  <MapLegend {layers} testid={TID.legend} />
+                  <MapLegend {layers} gridKm={Math.round(gridM / 1000)} testid={TID.legend} />
                 {/snippet}
               </Popover>
             </div>
@@ -565,39 +488,18 @@
           </div>
         {/snippet}
         {#snippet second()}
-          <section class="pane table" inert={split.mode === 'map'} aria-label="Tableau" data-testid={TID.table}>
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <section class="pane table" inert={split.mode === 'map'} aria-label="Tableau" data-testid={TID.table} onpointermove={() => (hoverSource = 'table')}>
             {#if mode === 'map'}
               <Tabs tabs={tabs} bind:value={tabValue} label="Entité" testid="ws.tab" />
             {/if}
-            {#if !loading && activeRows.length === 0 && !activeQuery.error}
-              <EmptyState title={kind === 'nest' ? 'Aucun nid enregistré' : 'Aucune observation enregistrée'} text="Les éléments saisis apparaîtront ici et sur la carte." testid={TID.empty} />
-            {:else if !loading && tableRows.length === 0}
-              <EmptyState title={kind === 'nest' ? 'Aucun nid ne correspond aux filtres' : 'Aucune observation ne correspond aux filtres'} testid={TID.empty}>
-                {#snippet action()}
-                  <Button size="sm" onclick={() => setFilters({ species: [], status: [], season: '', sector: '', q: '', mine: false })}>Effacer les filtres</Button>
-                {/snippet}
-              </EmptyState>
-            {:else}
-              <div class="grid-wrap">
-                <WorkspaceTable
-                  rows={tableRows}
-                  {columns}
-                  {sort}
-                  selected={selectedSet}
-                  {cursorKey}
-                  hoverKey={selection.hoverId}
-                  {rowHeight}
-                  scrollTo={scrollRequest}
-                  {loading}
-                  label={kind === 'nest' ? 'Nids' : 'Observations'}
-                  {onsort}
-                  onrow={rowClick}
-                  oncheck={check}
-                  oncheckall={checkAll}
-                  onhover={(k) => hover(k, 'table')}
-                />
-              </div>
-            {/if}
+            <div class="grid-wrap">
+              {#if kind === 'nest'}
+                <NestList bind:this={nestList} embedded actions={false} emptyTestid={TID.empty} clientFilter={tableClientFilter} onrows={(rows) => (tableRows = rows)} />
+              {:else}
+                <ObservationList bind:this={obsList} embedded actions={false} emptyTestid={TID.empty} clientFilter={tableClientFilter} onrows={(rows) => (tableRows = rows)} />
+              {/if}
+            </div>
           </section>
         {/snippet}
       </SplitPane>
@@ -605,24 +507,22 @@
   {/if}
 </div>
 
-<ConfirmDialog
-  bind:open={trashOpen}
-  title="Mettre à la corbeille"
-  message={`${selectedRows.length} élément${selectedRows.length > 1 ? 's' : ''} ${selectedRows.length > 1 ? 'seront déplacés' : 'sera déplacé'} dans la corbeille. Vous pourrez les restaurer.`}
-  confirmLabel="Mettre à la corbeille"
-  danger
-  onconfirm={trash}
-/>
-<TransitionDialog bind:open={transitionOpen} rows={selectedRows} options={transitionOptions} />
-
 <style>
   .ws {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - var(--topbar-height));
-    margin: calc(-1 * var(--space-6)) calc(-1 * var(--gutter)) calc(-1 * var(--space-12));
+    height: 100%;
+    min-height: 0;
     min-width: 0;
     background: var(--canvas);
+  }
+  .filters {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-muted);
   }
   .subbar {
     display: flex;
@@ -642,11 +542,6 @@
   }
   .count .of {
     color: var(--text-muted);
-  }
-  .sep {
-    width: 1px;
-    height: 16px;
-    background: var(--border);
   }
   .hint {
     color: var(--text-muted);

@@ -1,9 +1,11 @@
-import { api } from '../../lib/api';
+import { api, type Query } from '../../lib/api';
 import { POINT_BUDGET } from '../../lib/map/geo';
-import { normalizeNest, normalizeObservation, type Kind, type WsRow } from './model';
+import { normalizeNest } from '../nests/normalize';
+import type { NestRow } from '../nests/types';
+import { normalizeObservation } from '../observations/columns';
+import type { ObsRow } from '../observations/types';
 
-export const LIST_VIEW = 'full' as string;
-const PAGE_SIZE = LIST_VIEW === 'summary' ? 5000 : 500;
+const PAGE_SIZE = 5000;
 
 interface Page {
   items: Record<string, unknown>[];
@@ -11,24 +13,19 @@ interface Page {
   total?: number | null;
 }
 
-export interface Loaded {
-  rows: WsRow[];
+export interface Loaded<R> {
+  rows: R[];
   total: number | null;
   truncated: boolean;
 }
 
-export async function loadAll(kind: Kind, signal?: AbortSignal): Promise<Loaded> {
-  const path = kind === 'observation' ? '/observations' : '/nests';
-  const normalize = kind === 'observation' ? normalizeObservation : normalizeNest;
-  const rows: WsRow[] = [];
+async function loadAll<R extends { id: string }>(path: string, query: Query, normalize: (raw: Record<string, unknown>) => R, signal?: AbortSignal): Promise<Loaded<R>> {
+  const rows: R[] = [];
   const seen = new Set<string>();
   let cursor: string | null = null;
   let total: number | null = null;
   do {
-    const page: Page = await api<Page>(path, {
-      query: { view: LIST_VIEW, limit: PAGE_SIZE, include_total: cursor === null, cursor },
-      signal,
-    });
+    const page: Page = await api<Page>(path, { query: { ...query, view: 'summary', limit: PAGE_SIZE, include_total: cursor === null, cursor }, signal });
     if (page.total !== undefined && page.total !== null) total = page.total;
     for (const raw of page.items) {
       const row = normalize(raw);
@@ -41,6 +38,10 @@ export async function loadAll(kind: Kind, signal?: AbortSignal): Promise<Loaded>
   } while (cursor && rows.length < POINT_BUDGET);
   return { rows, total, truncated: cursor !== null };
 }
+
+export const loadObservations = (query: Query, signal?: AbortSignal): Promise<Loaded<ObsRow>> => loadAll('/observations', query, normalizeObservation, signal);
+
+export const loadNests = (query: Query, signal?: AbortSignal): Promise<Loaded<NestRow>> => loadAll('/nests', query, normalizeNest, signal);
 
 export interface SectorFeature {
   type: 'Feature';

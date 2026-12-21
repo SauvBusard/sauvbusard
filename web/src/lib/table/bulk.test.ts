@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BATCH_FIELDS, chunk, commonTransitions, fieldChangeOps, parseValue, previewText, summarise, transitionOps, trashOps, undoFieldChange, restoreOps, type BulkRow } from './bulk';
+import { BATCH_FIELDS, chunk, commonTransitions, fieldChangeOps, parseValue, previewText, summarise, transitionOps, trashOps, undoFieldChange, undoTransition, restoreOps, type BulkRow } from './bulk';
 
 const row = (id: string, extra: Record<string, unknown> = {}): BulkRow => ({
   id,
@@ -51,5 +51,16 @@ describe('bulk operations', () => {
   it('intersects transitions', () => {
     expect(commonTransitions([['a', 'b'], ['b', 'c']])).toEqual(['b']);
     expect(commonTransitions([])).toEqual([]);
+  });
+});
+
+describe('transition undo', () => {
+  it('goes back to the previous status of applied nests only', () => {
+    const rows = [row('1', { status: 'located' }), row('2', { status: 'marked' })];
+    const results = [
+      { index: 0, id: '1', status: 'applied' as const },
+      { index: 1, id: '2', status: 'forbidden' as const },
+    ];
+    expect(undoTransition(rows, results)).toEqual([{ op: 'transition', type: 'nest', id: '1', to_status: 'located', note: null }]);
   });
 });

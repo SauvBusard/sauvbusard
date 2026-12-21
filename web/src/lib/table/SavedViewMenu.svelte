@@ -136,6 +136,7 @@
   confirmLabel="Supprimer"
   danger
   onconfirm={confirmDelete}
+  testid="views.delete_confirm"
 />
 
 <style>

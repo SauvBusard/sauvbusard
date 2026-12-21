@@ -11,6 +11,7 @@ export const routes: RouteDef[] = [
     title: 'Carte',
     crumbs: [{ label: 'Terrain' }, { label: 'Carte' }],
     access: 'user',
+    flush: true,
     nav: { group: 'field', icon: MapIcon, order: 10, testid: TID.nav.map, goKey: 'c' },
   },
   {
@@ -19,6 +20,7 @@ export const routes: RouteDef[] = [
     title: 'Observations',
     crumbs: [{ label: 'Terrain' }, { label: 'Observations' }],
     access: 'user',
+    flush: true,
     nav: { group: 'field', icon: CircleDotIcon, order: 20, testid: TID.nav.observations, goKey: 'o' },
   },
   {
@@ -27,6 +29,7 @@ export const routes: RouteDef[] = [
     title: 'Nids',
     crumbs: [{ label: 'Terrain' }, { label: 'Nids' }],
     access: 'user',
+    flush: true,
     nav: { group: 'field', icon: DiamondIcon, order: 30, testid: TID.nav.nests, goKey: 'n' },
   },
 ];
