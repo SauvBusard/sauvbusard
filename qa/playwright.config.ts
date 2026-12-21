@@ -3,6 +3,13 @@ import { join } from 'node:path'
 
 const runDir = process.env.QA_RUN_DIR ?? join(__dirname, 'artifacts', 'local')
 
+const chromium = {
+  ...devices['Desktop Chrome'],
+  viewport: { width: 1440, height: 900 },
+  baseURL: process.env.QA_WEB_URL ?? 'http://127.0.0.1:8789',
+  launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }
+}
+
 export default defineConfig({
   testDir: '../web/e2e',
   testMatch: '**/*.spec.ts',
@@ -15,6 +22,8 @@ export default defineConfig({
   reporter: [['list'], ['json', { outputFile: process.env.QA_PW_JSON ?? join(runDir, 'playwright.json') }]],
   use: {
     acceptDownloads: true,
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
     trace: 'off',
     screenshot: 'off',
     locale: 'fr-FR',
@@ -23,13 +32,18 @@ export default defineConfig({
   projects: [
     {
       name: 'web',
-      grep: /@web/,
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 1280, height: 900 },
-        baseURL: process.env.QA_WEB_URL ?? 'http://127.0.0.1:8789',
-        launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }
-      }
+      grep: /@web(?![-\w])/,
+      use: chromium
+    },
+    {
+      name: 'web-mock',
+      grep: /@web-mock/,
+      use: chromium
+    },
+    {
+      name: 'web-chrome',
+      grep: /@web-chrome/,
+      use: { ...chromium, channel: 'chrome' }
     }
   ]
 })

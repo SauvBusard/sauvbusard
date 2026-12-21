@@ -1,0 +1,633 @@
+{
+ "sexes": [
+  {
+   "code": "male",
+   "label_fr": "Mâle"
+  },
+  {
+   "code": "female",
+   "label_fr": "Femelle"
+  },
+  {
+   "code": "pair",
+   "label_fr": "Couple"
+  },
+  {
+   "code": "immature",
+   "label_fr": "Immature"
+  },
+  {
+   "code": "female_type",
+   "label_fr": "Type femelle"
+  },
+  {
+   "code": "unknown",
+   "label_fr": "Indéterminé"
+  }
+ ],
+ "tag_statuses": [
+  {
+   "code": "no",
+   "label_fr": "Non marqué"
+  },
+  {
+   "code": "unread",
+   "label_fr": "Marque non lue"
+  },
+  {
+   "code": "read",
+   "label_fr": "Marque lue"
+  },
+  {
+   "code": "undefined",
+   "label_fr": "Indéterminé"
+  }
+ ],
+ "nest_statuses": [
+  {
+   "code": "suspected",
+   "label_fr": "Nid supposé"
+  },
+  {
+   "code": "located",
+   "label_fr": "Nid localisé"
+  },
+  {
+   "code": "marked",
+   "label_fr": "Nid localisé et jalonné"
+  },
+  {
+   "code": "protected",
+   "label_fr": "Nid jalonné et protégé"
+  },
+  {
+   "code": "fledged",
+   "label_fr": "Jeunes à l'envol"
+  },
+  {
+   "code": "fledged_cleared",
+   "label_fr": "Jeunes à l'envol, enclos retiré"
+  },
+  {
+   "code": "failed_protected",
+   "label_fr": "Nid protégé en échec"
+  },
+  {
+   "code": "failed",
+   "label_fr": "Nid en échec"
+  }
+ ],
+ "sheet_types": [
+  {
+   "code": "NID",
+   "label_fr": "Nid (œufs ou jeunes présents)"
+  },
+  {
+   "code": "CPL",
+   "label_fr": "Couple sans œufs ni jeunes"
+  }
+ ],
+ "nest_types": [
+  {
+   "code": "birth",
+   "label_fr": "Naissance"
+  },
+  {
+   "code": "host",
+   "label_fr": "Accueil"
+  },
+  {
+   "code": "care_center",
+   "label_fr": "Centre de soins"
+  },
+  {
+   "code": "hack",
+   "label_fr": "Taquet"
+  },
+  {
+   "code": "release_site",
+   "label_fr": "Site de lâcher"
+  }
+ ],
+ "habitats": [
+  {
+   "code": "AVO",
+   "label_fr": "Avoine"
+  },
+  {
+   "code": "BAB",
+   "label_fr": "Bande-abri"
+  },
+  {
+   "code": "BLE",
+   "label_fr": "Blé (non barbu)"
+  },
+  {
+   "code": "BLB",
+   "label_fr": "Blé barbu"
+  },
+  {
+   "code": "CIV",
+   "label_fr": "CIVE"
+  },
+  {
+   "code": "COL",
+   "label_fr": "Colza"
+  },
+  {
+   "code": "CF",
+   "label_fr": "Coupe forestière"
+  },
+  {
+   "code": "DAC",
+   "label_fr": "Dactyle"
+  },
+  {
+   "code": "FET",
+   "label_fr": "Fétuque"
+  },
+  {
+   "code": "FRI",
+   "label_fr": "Friche"
+  },
+  {
+   "code": "PRA",
+   "label_fr": "Graminées diverses (prairie)"
+  },
+  {
+   "code": "JAC",
+   "label_fr": "Jachère"
+  },
+  {
+   "code": "LAH",
+   "label_fr": "Lande humide (bruyères, molinie, bourdaine)"
+  },
+  {
+   "code": "LAS",
+   "label_fr": "Lande sèche (genêts, ajoncs, bruyère)"
+  },
+  {
+   "code": "LUZ",
+   "label_fr": "Luzerne"
+  },
+  {
+   "code": "MAR",
+   "label_fr": "Marais"
+  },
+  {
+   "code": "ORP",
+   "label_fr": "Orge de printemps"
+  },
+  {
+   "code": "ORH",
+   "label_fr": "Orge d'hiver"
+  },
+  {
+   "code": "PIN",
+   "label_fr": "Pinède d'âge indéterminé"
+  },
+  {
+   "code": "POI",
+   "label_fr": "Pois"
+  },
+  {
+   "code": "RAY",
+   "label_fr": "Ray-grass"
+  },
+  {
+   "code": "FEU",
+   "label_fr": "Régénération de feuillus"
+  },
+  {
+   "code": "RON",
+   "label_fr": "Roncier, soude, clématite (buisson)"
+  },
+  {
+   "code": "ROS",
+   "label_fr": "Roselière"
+  },
+  {
+   "code": "AUT",
+   "label_fr": "Autre (préciser dans les remarques)"
+  }
+ ],
+ "protection_methods": [
+  {
+   "code": "NON",
+   "label_fr": "Pas d'intervention"
+  },
+  {
+   "code": "CGT",
+   "label_fr": "Cage-traîneau"
+  },
+  {
+   "code": "CAG",
+   "label_fr": "Cage sans fond / carré grillagé avant moisson"
+  },
+  {
+   "code": "SA",
+   "label_fr": "Système anti-verse"
+  },
+  {
+   "code": "DEG",
+   "label_fr": "Déplacement + grillage"
+  },
+  {
+   "code": "DEP",
+   "label_fr": "Déplacement"
+  },
+  {
+   "code": "JAL",
+   "label_fr": "Jalons"
+  },
+  {
+   "code": "BOT",
+   "label_fr": "Bottes de paille"
+  },
+  {
+   "code": "CEL",
+   "label_fr": "Clôture électrique"
+  },
+  {
+   "code": "INJ",
+   "label_fr": "Injection dans un autre nid"
+  },
+  {
+   "code": "NTM",
+   "label_fr": "Nid trouvé à la moisson"
+  },
+  {
+   "code": "CDS",
+   "label_fr": "Centre de soins"
+  },
+  {
+   "code": "CANM",
+   "label_fr": "Carré non moissonné"
+  },
+  {
+   "code": "AUT",
+   "label_fr": "Autre"
+  }
+ ],
+ "adult_identities": [
+  {
+   "code": "ringed",
+   "label_fr": "Bagué"
+  },
+  {
+   "code": "not_ringed",
+   "label_fr": "Non bagué"
+  },
+  {
+   "code": "tagged_read",
+   "label_fr": "Marque lue"
+  },
+  {
+   "code": "tagged_unread",
+   "label_fr": "Marque non lue"
+  },
+  {
+   "code": "not_tagged",
+   "label_fr": "Non marqué"
+  },
+  {
+   "code": "unknown",
+   "label_fr": "Inconnu"
+  }
+ ],
+ "chick_sexes": [
+  {
+   "code": "?",
+   "label_fr": "Indéterminé"
+  },
+  {
+   "code": "female",
+   "label_fr": "Femelle"
+  },
+  {
+   "code": "female_probable",
+   "label_fr": "Femelle probable"
+  },
+  {
+   "code": "male",
+   "label_fr": "Mâle"
+  },
+  {
+   "code": "male_probable",
+   "label_fr": "Mâle probable"
+  }
+ ],
+ "farmer_agreements": [
+  {
+   "code": "yes",
+   "label_fr": "Oui"
+  },
+  {
+   "code": "no",
+   "label_fr": "Non"
+  },
+  {
+   "code": "pending",
+   "label_fr": "En attente"
+  }
+ ],
+ "report_reasons": [
+  {
+   "code": "inappropriate",
+   "label_fr": "Contenu choquant ou inapproprié"
+  },
+  {
+   "code": "harassment",
+   "label_fr": "Harcèlement, insulte, menace"
+  },
+  {
+   "code": "personal_data",
+   "label_fr": "Personne, plaque ou donnée personnelle visible"
+  },
+  {
+   "code": "false_data",
+   "label_fr": "Donnée fausse ou canular"
+  },
+  {
+   "code": "spam",
+   "label_fr": "Publicité, hors sujet"
+  },
+  {
+   "code": "other",
+   "label_fr": "Autre"
+  }
+ ],
+ "breeding_indices": [
+  {
+   "code": 0,
+   "label_fr": "Hors reproduction"
+  },
+  {
+   "code": 1,
+   "label_fr": "Observation pendant la période de reproduction dans un milieu favorable"
+  },
+  {
+   "code": 2,
+   "label_fr": "Comportement territorial (parade)"
+  },
+  {
+   "code": 3,
+   "label_fr": "Cris d'alarme ou autre comportement agité suggérant la présence d'un nid"
+  },
+  {
+   "code": 4,
+   "label_fr": "Transport de matériel, construction de nid"
+  },
+  {
+   "code": 5,
+   "label_fr": "Passage de proie"
+  },
+  {
+   "code": 6,
+   "label_fr": "Adulte gagnant un nid"
+  },
+  {
+   "code": 7,
+   "label_fr": "Nid avec œuf(s)"
+  },
+  {
+   "code": 8,
+   "label_fr": "Nid avec poussin(s)"
+  },
+  {
+   "code": 9,
+   "label_fr": "Juvénile volant (pour nid non visité)"
+  }
+ ],
+ "species": [
+  {
+   "code": "pygargus",
+   "national_code": "CP",
+   "taxref_cd_nom": 2887,
+   "scientific_name": "Circus pygargus",
+   "map_abbr": "BC",
+   "label_fr": "Busard cendré"
+  },
+  {
+   "code": "cyaneus",
+   "national_code": "CC",
+   "taxref_cd_nom": 2881,
+   "scientific_name": "Circus cyaneus",
+   "map_abbr": "BSM",
+   "label_fr": "Busard Saint-Martin"
+  },
+  {
+   "code": "aeruginosus",
+   "national_code": "CA",
+   "taxref_cd_nom": 2878,
+   "scientific_name": "Circus aeruginosus",
+   "map_abbr": "BDR",
+   "label_fr": "Busard des roseaux"
+  },
+  {
+   "code": "macrourus",
+   "national_code": "CM",
+   "taxref_cd_nom": 2884,
+   "scientific_name": "Circus macrourus",
+   "map_abbr": "BP",
+   "label_fr": "Busard pâle"
+  },
+  {
+   "code": "maillardi",
+   "national_code": "CI",
+   "taxref_cd_nom": null,
+   "scientific_name": "Circus maillardi",
+   "map_abbr": "BM",
+   "label_fr": "Busard de Maillard"
+  },
+  {
+   "code": "unknown",
+   "national_code": null,
+   "taxref_cd_nom": null,
+   "scientific_name": "Circus sp.",
+   "map_abbr": "B?",
+   "label_fr": "Busard indéterminé"
+  }
+ ],
+ "nest_status_transitions": {
+  "suspected": [
+   "located",
+   "failed"
+  ],
+  "located": [
+   "marked",
+   "protected",
+   "fledged",
+   "failed"
+  ],
+  "marked": [
+   "protected",
+   "fledged",
+   "failed"
+  ],
+  "protected": [
+   "fledged",
+   "failed_protected"
+  ],
+  "fledged": [
+   "fledged_cleared"
+  ],
+  "failed_protected": [
+   "failed"
+  ],
+  "fledged_cleared": [],
+  "failed": []
+ },
+ "wing_age_table": [
+  {
+   "age_days": 8,
+   "pygargus": 42,
+   "cyaneus": 47,
+   "aeruginosus": 45
+  },
+  {
+   "age_days": 9,
+   "pygargus": 51,
+   "cyaneus": 55,
+   "aeruginosus": 52
+  },
+  {
+   "age_days": 10,
+   "pygargus": 61,
+   "cyaneus": 64,
+   "aeruginosus": 57
+  },
+  {
+   "age_days": 11,
+   "pygargus": 70,
+   "cyaneus": 73,
+   "aeruginosus": 65
+  },
+  {
+   "age_days": 12,
+   "pygargus": 80,
+   "cyaneus": 81,
+   "aeruginosus": 72
+  },
+  {
+   "age_days": 13,
+   "pygargus": 89,
+   "cyaneus": 90,
+   "aeruginosus": 80
+  },
+  {
+   "age_days": 14,
+   "pygargus": 98,
+   "cyaneus": 98,
+   "aeruginosus": 89
+  },
+  {
+   "age_days": 15,
+   "pygargus": 108,
+   "cyaneus": 107,
+   "aeruginosus": 98
+  },
+  {
+   "age_days": 16,
+   "pygargus": 117,
+   "cyaneus": 116,
+   "aeruginosus": 108
+  },
+  {
+   "age_days": 17,
+   "pygargus": 127,
+   "cyaneus": 124,
+   "aeruginosus": 119
+  },
+  {
+   "age_days": 18,
+   "pygargus": 136,
+   "cyaneus": 133,
+   "aeruginosus": 129
+  },
+  {
+   "age_days": 19,
+   "pygargus": 145,
+   "cyaneus": 142,
+   "aeruginosus": 140
+  },
+  {
+   "age_days": 20,
+   "pygargus": 155,
+   "cyaneus": 150,
+   "aeruginosus": 151
+  },
+  {
+   "age_days": 21,
+   "pygargus": 164,
+   "cyaneus": 159,
+   "aeruginosus": 163
+  },
+  {
+   "age_days": 22,
+   "pygargus": 174,
+   "cyaneus": 167,
+   "aeruginosus": 174
+  },
+  {
+   "age_days": 23,
+   "pygargus": 183,
+   "cyaneus": 176,
+   "aeruginosus": 182
+  },
+  {
+   "age_days": 24,
+   "pygargus": 192,
+   "cyaneus": 185,
+   "aeruginosus": 195
+  },
+  {
+   "age_days": 25,
+   "pygargus": 202,
+   "cyaneus": 193,
+   "aeruginosus": 206
+  },
+  {
+   "age_days": 26,
+   "pygargus": 211,
+   "cyaneus": 202,
+   "aeruginosus": 212
+  },
+  {
+   "age_days": 27,
+   "pygargus": 221,
+   "cyaneus": 211,
+   "aeruginosus": 225
+  },
+  {
+   "age_days": 28,
+   "pygargus": 230,
+   "cyaneus": 219,
+   "aeruginosus": 227
+  },
+  {
+   "age_days": 29,
+   "pygargus": 239,
+   "cyaneus": 228,
+   "aeruginosus": 238
+  },
+  {
+   "age_days": 30,
+   "pygargus": 248,
+   "cyaneus": 236,
+   "aeruginosus": 248
+  },
+  {
+   "age_days": 31,
+   "pygargus": 257,
+   "cyaneus": 244,
+   "aeruginosus": 257
+  },
+  {
+   "age_days": 32,
+   "pygargus": 266,
+   "cyaneus": 252,
+   "aeruginosus": 266
+  }
+ ]
+}

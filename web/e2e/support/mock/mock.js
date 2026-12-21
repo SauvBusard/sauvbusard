@@ -1,0 +1,1321 @@
+import zlib from 'node:zlib';
+import {
+  BASE_NOW, BLUR_GRID_M, DEPARTEMENTS, FAKE_FARMER_CONTACTS, PASSWORD, SECTORS, TABLES, TOTP,
+  blur, depOf, buildAudit, buildData, buildEvents, buildReports, buildUsers, buildViews, chickAgeDays, nationalCode, sectorOf, uid,
+} from './fixtures.js';
+
+export { PASSWORD, TOTP, FAKE_FARMER_CONTACTS };
+
+const ROLE_USER = { admin: 'dan', coordinator: 'chloe', observer: 'alice' };
+
+export function buildState(opts = {}) {
+  const users = buildUsers();
+  const data = buildData(users, opts);
+  const state = {
+    users,
+    ...data,
+    reports: buildReports(users, data),
+    views: opts.empty ? [] : buildViews(users),
+    events: opts.empty ? [] : buildEvents(users, data),
+    audit: opts.empty ? [] : buildAudit(users, data),
+    votes: {},
+    uploads: {},
+    consents: [],
+    securityEvents: {},
+    clock: 0,
+    seq: 100000,
+  };
+  return state;
+}
+
+const idsOf = (state) => ({
+  obsPublic: uid(2, 1001),
+  obsSensible: uid(2, 1002),
+  nestBruno: uid(3, 1),
+  nestNord2: uid(3, 2),
+  sectors: Object.fromEntries(SECTORS.map((s, i) => [['nord', 'centre', 'sud'][i], s.id])),
+  users: Object.fromEntries(state.users.map((u) => [u.key, u.id])),
+});
+
+const fixtureState = buildState();
+export const fixtures = {
+  ids: idsOf(fixtureState),
+  users: fixtureState.users,
+  observations: fixtureState.observations,
+  nests: fixtureState.nests,
+  photos: fixtureState.photos,
+  sectors: SECTORS,
+  farmerContacts: [...new Set(fixtureState.nests.map((n) => n.farmer_contact).filter(Boolean))],
+  password: PASSWORD,
+  totp: TOTP,
+  blurGridM: BLUR_GRID_M,
+  blurredObservationIds: fixtureState.observations.filter((o) => o.sensitive).map((o) => o.id),
+  reference: TABLES,
+};
+
+const problemTitle = {
+  unauthorized: 'Authentification requise', forbidden: 'Accès refusé', not_found: 'Introuvable', stale: 'Version périmée', validation: 'Données invalides',
+  invalid_credentials: 'Identifiants invalides', refresh_invalid: 'Session expirée', mfa_invalid: 'Code invalide', internal: 'Erreur interne',
+  account_suspended: 'Compte suspendu', account_rejected: 'Compte refusé', pseudonym_taken: 'Pseudonyme déjà pris', invalid_transition: 'Transition interdite',
+  media_limit_reached: 'Nombre maximal de médias atteint', recovery_invalid: 'Code de récupération invalide',
+};
+
+const crcTable = (() => {
+  const t = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c;
+  }
+  return t;
+})();
+const crc32 = (buf) => {
+  let c = -1;
+  for (const b of buf) c = crcTable[(c ^ b) & 255] ^ (c >>> 8);
+  return (c ^ -1) >>> 0;
+};
+const chunk = (type, data) => {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length);
+  const td = Buffer.concat([Buffer.from(type), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(td));
+  return Buffer.concat([len, td, crc]);
+};
+
+const hsl = (h, s, l) => {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return [f(0), f(8), f(4)];
+};
+
+const pngCache = new Map();
+export function placeholderImage(hue, w, h) {
+  const key = `${hue}:${w}x${h}`;
+  if (pngCache.has(key)) return pngCache.get(key);
+  const sky = hsl(hue, 0.35, 0.72);
+  const field = hsl((hue + 40) % 360, 0.4, 0.38);
+  const bird = hsl((hue + 200) % 360, 0.3, 0.18);
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  const bx = Math.floor(w * 0.58);
+  const by = Math.floor(h * 0.32);
+  for (let y = 0; y < h; y++) {
+    const row = y * (w * 3 + 1);
+    raw[row] = 0;
+    for (let x = 0; x < w; x++) {
+      const horizon = y > h * 0.62 + Math.sin(x / (w / 9)) * h * 0.03;
+      const wing = Math.abs(y - by + Math.abs(x - bx) * 0.35) < h * 0.025 && Math.abs(x - bx) < w * 0.12;
+      const c = wing ? bird : horizon ? field : sky;
+      const fade = horizon ? 1 : 1 - (y / h) * 0.25;
+      raw[row + 1 + x * 3] = Math.round(c[0] * fade);
+      raw[row + 2 + x * 3] = Math.round(c[1] * fade);
+      raw[row + 3 + x * 3] = Math.round(c[2] * fade);
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))]);
+  pngCache.set(key, png);
+  return png;
+}
+
+function parseMultipart(buf, contentType) {
+  const m = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType ?? '');
+  const fields = {};
+  const files = {};
+  if (!m || !buf) return { fields, files };
+  const boundary = Buffer.from(`--${m[1] ?? m[2]}`);
+  let pos = buf.indexOf(boundary);
+  while (pos !== -1) {
+    const next = buf.indexOf(boundary, pos + boundary.length);
+    if (next === -1) break;
+    const part = buf.subarray(pos + boundary.length + 2, next - 2);
+    const headEnd = part.indexOf('\r\n\r\n');
+    if (headEnd !== -1) {
+      const head = part.subarray(0, headEnd).toString('utf8');
+      const body = part.subarray(headEnd + 4);
+      const name = /name="([^"]+)"/.exec(head)?.[1];
+      if (name) {
+        if (/filename=/.test(head)) files[name] = body;
+        else fields[name] = body.toString('utf8');
+      }
+    }
+    pos = next;
+  }
+  return { fields, files };
+}
+
+function jpegSize(buf) {
+  if (!buf || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) {
+      i += 1;
+      continue;
+    }
+    const marker = buf[i + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return null;
+}
+
+const csvEscape = (v) => {
+  if (v === null || v === undefined) return '';
+  const t = String(v);
+  return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+
+const iso = (ms) => new Date(ms).toISOString();
+const cmp = (a, b) => (a === b ? 0 : a === null || a === undefined ? 1 : b === null || b === undefined ? -1 : a < b ? -1 : 1);
+
+export async function installMock(page, { role = 'admin', mfa = true, state, as, loggedIn = true, rules = [], empty = false, blockExternal = true, quiet = false } = {}) {
+  state ??= buildState({ empty });
+  const calls = [];
+  const unhandled = new Set();
+  const external = new Set();
+  let current = loggedIn ? state.users.find((u) => (as ? u.pseudonym === as || u.key === as : u.key === ROLE_USER[role])) ?? null : null;
+
+  const now = () => new Date(BASE_NOW + ++state.clock * 1000).toISOString();
+  const newId = (kind) => uid(kind, ++state.seq);
+
+  const byId = (id) => state.users.find((u) => u.id === id);
+  const authorName = (v, authorId) => {
+    const a = byId(authorId);
+    if (!a) return { author_pseudonym: null, author_hidden: false };
+    if (v && v.blocked.includes(a.id)) return { author_pseudonym: null, author_hidden: true };
+    return { author_pseudonym: a.pseudonym, author_hidden: false };
+  };
+  const isAdmin = (v) => v?.role === 'admin';
+  const coordinates = (v, rec) => v?.role === 'coordinator' && rec.sector_id && v.coordinator_sector_ids.includes(rec.sector_id);
+  const canSeeExact = (v, rec) => !!v && (isAdmin(v) || rec.author_id === v.id || coordinates(v, rec));
+  const canEdit = canSeeExact;
+  const photosOf = (type, id) => state.photos.filter((p) => !p.deleted_at && (type === 'observation' ? p.observation_id === id : p.nest_id === id));
+  const photoJson = (p) => ({
+    id: p.id, observation_id: p.observation_id, nest_id: p.nest_id, author_id: p.author_id, width: p.width, height: p.height, bytes: p.bytes, created_at: p.created_at,
+    url_thumb: `/api/v1/photos/${p.id}?size=thumb`, url_full: `/api/v1/photos/${p.id}`, under_review: p.under_review,
+  });
+  const strip = (rec) => Object.fromEntries(Object.entries(rec).filter(([k]) => !k.startsWith('_') && k !== 'deleted_at_internal'));
+
+  const meOf = (u) => {
+    const admin = u.role === 'admin';
+    return {
+      id: u.id, pseudonym: u.pseudonym, display_name: u.display_name, role: u.role, status: u.status, status_reason: u.status_reason, locale: u.locale, created_at: u.created_at,
+      coordinator_sector_ids: u.coordinator_sector_ids, accepted_privacy_policy_version: u.accepted_privacy_policy_version, consent_required: u.accepted_privacy_policy_version !== '2026-12-01',
+      totp_enabled: u.totp_enabled, mfa_session: u.totp_enabled && u.mfaSession !== false, recovery_codes_remaining: u.recovery_codes_remaining, deletion_due_at: u.deletion_due_at,
+      pending_approvals: admin ? state.users.filter((x) => x.status === 'pending').length : null,
+      open_reports: admin ? openReportGroups().length : null,
+      accepted_terms_version: u.accepted_terms_version, terms_required: u.accepted_terms_version !== '2026-12-21', video_bytes_used: 0,
+    };
+  };
+
+  if (!mfa) state.users.find((u) => u.role === 'admin').totp_enabled = false;
+
+  const obsProject = (o, view = 'full') => {
+    const exact = !o.sensitive || canSeeExact(current, o);
+    const [blat, blon] = exact ? [o.lat, o.lon] : blur(o.lat, o.lon);
+    const photos = photosOf('observation', o.id);
+    const base = {
+      id: o.id, observed_at: o.observed_at, species: o.species, sex: o.sex, breeding_index: o.breeding_index, tag_status: o.tag_status, wing_tag_code: o.wing_tag_code,
+      ring_number: o.ring_number, melanistic: o.melanistic, count: o.count, lat: blat, lon: blon, location_precision: exact ? 'exact' : 'blurred', sensitive: o.sensitive,
+      departement_code: o.departement_code, sector_id: o.sector_id, nest_id: o.nest_id, author_id: o.author_id, ...authorName(current, o.author_id), under_review: o.under_review,
+      votes_up: o.votes_up, votes_down: o.votes_down, score: o.score, updated_at: o.updated_at,
+    };
+    if (view === 'summary') return { ...base, photo_count: photos.length, video_count: 0 };
+    return {
+      ...base, created_at: o.created_at, deleted_at: null, location_source: o.location_source, gps_accuracy_m: exact ? o.gps_accuracy_m : null, notes: exact ? o.notes : '',
+      region_code: o.region_code, photos: photos.map(photoJson), videos: [], my_vote: current ? (state.votes[`${current.id}:${o.id}`] ?? null) : null,
+      possible_duplicate_ids: o.possible_duplicate_ids ?? [],
+    };
+  };
+
+  const nestProject = (n, view = 'full') => {
+    const exact = canSeeExact(current, n);
+    const [blat, blon] = exact ? [n.lat, n.lon] : blur(n.lat, n.lon);
+    const photos = photosOf('nest', n.id);
+    const visitList = state.visits.filter((v) => v.nest_id === n.id && !v.deleted_at);
+    const hide = (v) => (exact ? v : null);
+    if (view === 'summary') {
+      return {
+        id: n.id, species: n.species, season_year: n.season_year, sheet_type: n.sheet_type, nest_type: n.nest_type, status: n.status, lat: blat, lon: blon,
+        location_precision: exact ? 'exact' : 'blurred', national_code: hide(n.national_code), local_code: hide(n.local_code), commune_insee: hide(n.commune_insee), lieu_dit: hide(n.lieu_dit),
+        departement_code: n.departement_code, sector_id: n.sector_id, habitat: n.habitat, protection_method: n.protection_method, farmer_agreement: n.farmer_agreement,
+        eggs_count: n.eggs_count, chicks_max: n.chicks_max, fledged_total: n.fledged_total, nest_found_on: n.nest_found_on, fledging_on: n.fledging_on, harvest_on: n.harvest_on,
+        visit_count: exact ? visitList.length : 0, last_visit_at: exact ? visitList.map((v) => v.visited_at).sort().at(-1) ?? null : null, author_id: n.author_id,
+        ...authorName(current, n.author_id), under_review: n.under_review, photo_count: photos.length, video_count: 0, updated_at: n.updated_at,
+      };
+    }
+    const rec = strip(n);
+    delete rec.deleted_at;
+    return {
+      ...rec, deleted_at: null, lat: blat, lon: blon, location_precision: exact ? 'exact' : 'blurred', ...authorName(current, n.author_id),
+      national_code: hide(n.national_code), local_code: hide(n.local_code), commune_insee: hide(n.commune_insee), lieu_dit: hide(n.lieu_dit), remarks: hide(n.remarks),
+      failure_cause: hide(n.failure_cause), farmer_contact: hide(n.farmer_contact), farmer_contacted_on: hide(n.farmer_contacted_on),
+    };
+  };
+
+  const visitJson = (v) => strip(v);
+  const chickJson = (c) => {
+    const nest = state.nests.find((n) => n.id === c.nest_id);
+    const age = chickAgeDays(nest?.species, c.wing_mm);
+    const birth = age != null && c.ringed_on ? new Date(Date.parse(c.ringed_on) - age * 86400000).toISOString().slice(0, 10) : null;
+    return { ...strip(c), age_days: age, birth_on: birth };
+  };
+  const nestDetail = (n) => {
+    const exact = canSeeExact(current, n);
+    return {
+      ...nestProject(n),
+      status_history: exact ? n._history : [],
+      visits: exact ? state.visits.filter((v) => v.nest_id === n.id && !v.deleted_at).map(visitJson) : [],
+      chicks: exact ? state.chicks.filter((c) => c.nest_id === n.id && !c.deleted_at).map(chickJson) : [],
+      photos: photosOf('nest', n.id).map(photoJson),
+      videos: [],
+    };
+  };
+
+  const adminUser = (u) => ({
+    id: u.id, pseudonym: u.pseudonym, display_name: u.display_name, role: u.role, status: u.status, status_reason: u.status_reason, registration_note: u.registration_note,
+    created_at: u.created_at, status_changed_at: u.status_changed_at, last_seen_at: u.last_seen_at, last_sync_at: u.last_sync_at,
+    observation_count: state.observations.filter((o) => o.author_id === u.id && !o.deleted_at).length, nest_count: state.nests.filter((n) => n.author_id === u.id && !n.deleted_at).length,
+    media_bytes: state.photos.filter((p) => p.author_id === u.id && !p.deleted_at).reduce((s, p) => s + p.bytes, 0), totp_enabled: u.totp_enabled,
+    coordinator_sector_ids: u.coordinator_sector_ids, deletion_due_at: u.deletion_due_at,
+  });
+  const publicUser = (u) => {
+    const obsN = state.observations.filter((o) => o.author_id === u.id && !o.deleted_at);
+    const up = obsN.reduce((s, o) => s + o.votes_up, 0);
+    const down = obsN.reduce((s, o) => s + o.votes_down, 0);
+    const endorsements = state.users.filter((x) => x.endorsements.includes(u.id)).length + 2;
+    return {
+      id: u.id, pseudonym: u.pseudonym, display_name: u.display_name, role: u.role, member_since: u.created_at.slice(0, 7), observation_count: obsN.length,
+      nest_count: state.nests.filter((n) => n.author_id === u.id && !n.deleted_at).length, votes_up_received: up, votes_down_received: down, endorsement_count: endorsements,
+      reputation: Math.min(95, 20 + up * 2 + endorsements * 4), reputation_level: up > 30 ? 'gold' : up > 15 ? 'silver' : up > 5 ? 'bronze' : 'new',
+      endorsed_by_me: !!current?.endorsements.includes(u.id), blocked_by_me: !!current?.blocked.includes(u.id),
+    };
+  };
+
+  const event = (action, target_type, target_id, detail = {}, actor = current) => {
+    state.events.unshift({ id: newId(8), actor_id: actor.id, actor_pseudonym: actor.pseudonym, action, target_type, target_id, detail, at: now() });
+  };
+
+  const openReportGroups = () => {
+    const groups = new Map();
+    for (const r of state.reports) {
+      const k = `${r.target_type}:${r.target_id}`;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(r);
+    }
+    return [...groups.entries()].filter(([, rs]) => rs.some((r) => r.status === 'open')).map(([, rs]) => rs);
+  };
+  const targetInfo = (type, id) => {
+    if (type === 'observation') {
+      const o = state.observations.find((x) => x.id === id);
+      return { author: o?.author_id ?? null, label: o ? `Observation du ${o.observed_at.slice(0, 10)} (${TABLES.species.find((s) => s.code === o.species)?.label_fr ?? o.species})` : 'Observation supprimée', thumb: null };
+    }
+    if (type === 'photo') {
+      const p = state.photos.find((x) => x.id === id);
+      return { author: p?.author_id ?? null, label: 'Photo', thumb: p ? `/api/v1/photos/${p.id}?size=thumb` : null };
+    }
+    if (type === 'user') {
+      const u = byId(id);
+      return { author: u?.id ?? null, label: u ? `Compte ${u.pseudonym}` : 'Compte supprimé', thumb: null };
+    }
+    const n = state.nests.find((x) => x.id === id);
+    return { author: n?.author_id ?? null, label: n ? `Nid ${n.national_code ?? ''}` : 'Nid', thumb: null };
+  };
+  const groupJson = (rs) => {
+    const first = rs[0];
+    const info = targetInfo(first.target_type, first.target_id);
+    const open = rs.filter((r) => r.status === 'open').length;
+    return {
+      target_type: first.target_type, target_id: first.target_id, target_author_id: info.author, target_author_pseudonym: byId(info.author)?.pseudonym ?? null, target_label: info.label,
+      target_url_thumb: info.thumb, under_review: open > 0, status: open ? 'open' : rs[0].status, open_count: open, first_reported_at: rs.map((r) => r.created_at).sort()[0],
+      reports: rs.map((r) => ({ id: r.id, reporter_id: r.reporter_id, reporter_pseudonym: byId(r.reporter_id)?.pseudonym ?? null, reason: r.reason, comment: r.comment, created_at: r.created_at })),
+    };
+  };
+
+  const trashItems = () => {
+    const out = [];
+    const add = (type, rec, label, extra = {}) => {
+      if (!rec.deleted_at) return;
+      out.push({
+        type, id: rec.id, author_id: rec.author_id ?? null, author_pseudonym: byId(rec.author_id)?.pseudonym ?? null, label, deleted_at: rec.deleted_at,
+        purge_at: new Date(Date.parse(rec.deleted_at) + 90 * 86400000).toISOString(), parent_type: null, parent_id: null, ...extra,
+      });
+    };
+    for (const o of state.observations) add('observation', o, `Observation du ${o.observed_at.slice(0, 10)} (${TABLES.species.find((s) => s.code === o.species)?.label_fr})`);
+    for (const n of state.nests) add('nest', n, `Nid ${n.national_code ?? n.id.slice(0, 8)}`);
+    for (const v of state.visits) add('nest_visit', v, `Visite du ${v.visited_at.slice(0, 10)}`, { parent_type: 'nest', parent_id: v.nest_id });
+    for (const c of state.chicks) add('nest_chick', c, `Poussin ${c.ring_number ?? ''}`, { parent_type: 'nest', parent_id: c.nest_id });
+    for (const p of state.photos) add('photo', p, 'Photo', { bytes: p.bytes, url_thumb: `/api/v1/photos/${p.id}?size=thumb`, parent_type: p.observation_id ? 'observation' : 'nest', parent_id: p.observation_id ?? p.nest_id });
+    return out.sort((a, b) => (a.deleted_at < b.deleted_at ? 1 : -1));
+  };
+  const trashRecord = (type, id) => {
+    const list = { observation: state.observations, nest: state.nests, nest_visit: state.visits, nest_chick: state.chicks, photo: state.photos }[type];
+    return list?.find((x) => x.id === id) ?? null;
+  };
+
+  const apply = (path, rule) => (typeof rule.match === 'string' ? path === rule.match || path.startsWith(`${rule.match}?`) : rule.match.test(path));
+
+  async function handle(route) {
+    try {
+      await handleRoute(route);
+    } catch (e) {
+      console.error(`[mock] handler error ${route.request().method()} ${route.request().url()}: ${e.stack?.split('\n').slice(0, 3).join(' | ')}`);
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ type: 'about:blank', title: 'Erreur de la doublure', status: 500, code: 'internal', detail: String(e.message) }) }).catch(() => {});
+    }
+  }
+
+  async function handleRoute(route) {
+    const req = route.request();
+    const url = new URL(req.url());
+    const p = url.pathname.replace(/^.*\/api\/v1/, '');
+    const q = url.searchParams;
+    const method = req.method();
+    const headers = req.headers();
+    const key = `${method} ${p}`;
+    const entry = { method, path: p, query: Object.fromEntries(q), headers, body: null, status: 0 };
+    calls.push(entry);
+    let responded = false;
+    const send = (status, body, extra = {}, contentType = 'application/json') => {
+      responded = true;
+      entry.status = status;
+      return route.fulfill({
+        status, contentType, headers: { 'cache-control': 'no-store', ...extra },
+        body: body === undefined ? '' : Buffer.isBuffer(body) || typeof body === 'string' ? body : JSON.stringify(body),
+      });
+    };
+    const json = (status, body, extra) => send(status, body, extra);
+    const problem = (status, code, detail, more = {}) => json(status, { type: 'about:blank', title: problemTitle[code] ?? code, status, code, ...(detail ? { detail } : {}), ...more });
+    const noContent = () => send(204, undefined);
+
+    for (const rule of rules) {
+      if (rule.times === 0) continue;
+      const ok = rule.match instanceof RegExp ? rule.match.test(key) : key === rule.match || p === rule.match || key.startsWith(rule.match);
+      if (!ok) continue;
+      if (rule.times) rule.times -= 1;
+      if (rule.delay) await new Promise((r) => setTimeout(r, rule.delay));
+      if (rule.status) return problem(rule.status, rule.code ?? 'internal', rule.detail);
+    }
+
+    let body = null;
+    const ct = headers['content-type'] ?? '';
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && req.postDataBuffer()) {
+      if (ct.includes('json')) {
+        try {
+          body = JSON.parse(req.postData() ?? 'null');
+        } catch {
+          body = null;
+        }
+        entry.body = body;
+      } else if (ct.includes('multipart')) entry.body = { multipart: true };
+    }
+    const auth = () => {
+      if (current) return true;
+      problem(401, 'unauthorized');
+      return false;
+    };
+    const admin = () => {
+      if (!auth()) return false;
+      if (!isAdmin(current)) {
+        problem(403, 'forbidden');
+        return false;
+      }
+      return true;
+    };
+    const page = (items, defaultLimit = 50) => {
+      const limit = Number(q.get('limit') ?? defaultLimit);
+      const off = Number(q.get('cursor') ?? 0);
+      const out = { items: items.slice(off, off + limit), next_cursor: off + limit < items.length ? String(off + limit) : null };
+      if (q.get('include_total') === 'true') out.total = items.length;
+      return out;
+    };
+    const sortBy = (items, def) => {
+      const parts = (q.get('sort') ?? def).split(',').filter(Boolean);
+      return [...items].sort((a, b) => {
+        for (const part of parts) {
+          const desc = part.startsWith('-');
+          const k = part.replace(/^-/, '');
+          const r = cmp(a[k], b[k]);
+          if (r) return desc ? -r : r;
+        }
+        return 0;
+      });
+    };
+    const csv = (name, header, rows) =>
+      send(200, `${[header, ...rows].map((r) => r.map(csvEscape).join(',')).join('\r\n')}\r\n`, { 'content-disposition': `attachment; filename="${name}"` }, 'text/csv; charset=utf-8');
+
+    let m;
+
+    if (p === '/health') return json(200, { status: 'ok', version: '0.9.0-qa', db: 'ok' });
+    if (p === '/reference') return json(200, referenceBody());
+    if (p === '/sectors' && method === 'GET') return send(200, sectorCollection(), {}, 'application/geo+json');
+
+    if (p === '/auth/login' && method === 'POST') {
+      const u = state.users.find((x) => x.pseudonym === body?.login);
+      if (!u || body?.password !== u.password) return problem(401, 'invalid_credentials');
+      if (u.status === 'rejected') return problem(403, 'account_rejected', u.status_reason ?? undefined);
+      if (u.status === 'suspended') return problem(403, 'account_suspended', u.status_reason ?? undefined);
+      if (u.totp_enabled) return json(200, { mfa_required: true, mfa_token: `mfa-${u.id}`, expires_in: 300 });
+      current = u;
+      u.mfaSession = false;
+      return json(200, tokenPair());
+    }
+    if (p === '/auth/login/mfa' && method === 'POST') {
+      const u = byId(String(body?.mfa_token ?? '').replace('mfa-', ''));
+      if (!u) return problem(401, 'mfa_invalid');
+      if (String(body?.code).replace(/\s/g, '') !== TOTP) return problem(401, 'mfa_invalid');
+      current = u;
+      u.mfaSession = true;
+      return json(200, tokenPair());
+    }
+    if (p === '/auth/register' && method === 'POST') {
+      if (state.users.some((x) => x.pseudonym === body?.pseudonym)) return problem(409, 'pseudonym_taken');
+      const u = { ...state.users[0], key: body.pseudonym, id: newId(1), pseudonym: body.pseudonym, display_name: body.display_name ?? null, role: 'observer', status: 'pending', registration_note: body.registration_note ?? null, created_at: now(), status_changed_at: null, last_seen_at: now(), last_sync_at: null, totp_enabled: false, coordinator_sector_ids: [], password: body.password, blocked: [], endorsements: [], accepted_privacy_policy_version: body.accepted_privacy_policy_version, accepted_terms_version: body.accepted_terms_version, status_reason: null, recovery_codes_remaining: 10, deletion_due_at: null };
+      state.users.push(u);
+      current = u;
+      return json(201, { ...tokenPair(), recovery_codes: recoveryCodes() });
+    }
+    if (p === '/auth/recover' && method === 'POST') {
+      const u = state.users.find((x) => x.pseudonym === body?.login);
+      if (!u || !/^[A-Z0-9]{5}-[A-Z0-9]{5}$/i.test(String(body?.code ?? ''))) return problem(401, 'recovery_invalid');
+      u.password = body.new_password;
+      current = u;
+      return json(200, tokenPair());
+    }
+    if (p === '/auth/refresh' && method === 'POST') {
+      if (headers['x-requested-with'] !== 'sauvbusard') return problem(403, 'forbidden');
+      if (!current) return problem(401, 'refresh_invalid');
+      return json(200, tokenPair());
+    }
+    if (p === '/auth/logout' && method === 'POST') {
+      current = null;
+      return noContent();
+    }
+
+    if (p === '/me' && method === 'GET') return auth() ? json(200, meOf(current)) : undefined;
+    if (p === '/me' && method === 'PATCH') {
+      if (!auth()) return;
+      if (body?.pseudonym && body.pseudonym !== current.pseudonym && state.users.some((x) => x.pseudonym === body.pseudonym)) return problem(409, 'pseudonym_taken');
+      for (const k of ['pseudonym', 'display_name', 'locale']) if (body && k in body) current[k] = body[k];
+      return json(200, meOf(current));
+    }
+    if (p === '/me' && method === 'DELETE') {
+      if (!auth()) return;
+      current.deletion_due_at = new Date(BASE_NOW + 28 * 86400000).toISOString();
+      return json(202, { deletion_due_at: current.deletion_due_at, mode: body?.observations ?? 'anonymise' });
+    }
+    if (p === '/me/password' && method === 'POST') {
+      if (!auth()) return;
+      if (body?.current_password !== current.password) return problem(401, 'invalid_credentials');
+      current.password = body.new_password;
+      return json(200, tokenPair());
+    }
+    if (p === '/me/consents') {
+      if (!auth()) return;
+      if (method === 'POST') {
+        current.accepted_privacy_policy_version = body.privacy_policy_version;
+        return json(201, { privacy_policy_version: body.privacy_policy_version, accepted_at: now() });
+      }
+      return json(200, [{ privacy_policy_version: '2026-12-01', accepted_at: current.created_at }]);
+    }
+    if (p === '/me/terms' && method === 'POST') {
+      if (!auth()) return;
+      current.accepted_terms_version = body.accepted_terms_version;
+      return noContent();
+    }
+    if (p === '/me/export') {
+      if (!auth()) return;
+      return json(200, {
+        generated_at: now(), user: meOf(current), consents: [{ privacy_policy_version: '2026-12-01', accepted_at: current.created_at }],
+        observations: state.observations.filter((o) => o.author_id === current.id && !o.deleted_at).map((o) => obsProject(o)), nests: state.nests.filter((n) => n.author_id === current.id && !n.deleted_at).map((n) => nestProject(n)),
+        nest_visits: [], nest_chicks: [], votes: [], endorsements_given: [], endorsements_received_count: 2,
+      });
+    }
+    if (p === '/me/deletion/cancel' && method === 'POST') {
+      if (!auth()) return;
+      current.deletion_due_at = null;
+      return json(200, meOf(current));
+    }
+    if (p === '/me/deletion/confirm' && method === 'POST') return auth() ? noContent() : undefined;
+    if (p === '/me/recovery-codes' && method === 'POST') return auth() ? json(200, { recovery_codes: recoveryCodes() }) : undefined;
+    if (p === '/me/2fa/setup' && method === 'POST') return auth() ? json(200, { secret: 'JBSWY3DPEHPK3PXP', otpauth_uri: `otpauth://totp/SauvBusard:${current.pseudonym}?secret=JBSWY3DPEHPK3PXP&issuer=SauvBusard` }) : undefined;
+    if (p === '/me/2fa/enable' && method === 'POST') {
+      if (!auth()) return;
+      if (String(body?.code) !== TOTP) return problem(401, 'mfa_invalid');
+      current.totp_enabled = true;
+      current.mfaSession = true;
+      current.recovery_codes_remaining = 10;
+      return json(200, { recovery_codes: recoveryCodes() });
+    }
+    if (p === '/me/2fa/disable' && method === 'POST') {
+      if (!auth()) return;
+      current.totp_enabled = false;
+      return noContent();
+    }
+    if (p === '/me/security-events') {
+      if (!auth()) return;
+      return json(200, [
+        { kind: 'password_changed', at: iso(BASE_NOW - 40 * 86400000), by_admin: false },
+        { kind: 'mfa_enabled', at: iso(BASE_NOW - 39 * 86400000), by_admin: false },
+        { kind: 'approved', at: current.created_at, by_admin: true },
+        { kind: 'registered', at: current.created_at, by_admin: false },
+      ]);
+    }
+    if (p === '/me/trash') {
+      if (!auth()) return;
+      if (method === 'DELETE') {
+        for (const t of trashItems().filter((x) => x.author_id === current.id)) removeRecord(t.type, t.id);
+        return noContent();
+      }
+      return json(200, page(trashItems().filter((x) => x.author_id === current.id)));
+    }
+    if (p === '/me/reports') return auth() ? json(200, page(state.reports.filter((r) => r.reporter_id === current.id).map(({ reporter_id, resolve, ...r }) => r))) : undefined;
+    if (p === '/me/blocks' && method === 'GET') return auth() ? json(200, current.blocked.map((id) => ({ user_id: id, pseudonym: byId(id)?.pseudonym ?? null, created_at: current.created_at }))) : undefined;
+    if ((m = /^\/me\/blocks\/([^/]+)$/.exec(p))) {
+      if (!auth()) return;
+      if (method === 'PUT') {
+        if (!current.blocked.includes(m[1])) current.blocked.push(m[1]);
+        return json(200, { user_id: m[1], pseudonym: byId(m[1])?.pseudonym ?? null, created_at: now() });
+      }
+      current.blocked = current.blocked.filter((x) => x !== m[1]);
+      return noContent();
+    }
+    if (p === '/me/views') {
+      if (!auth()) return;
+      if (method === 'POST') {
+        const v = { id: body.id ?? newId(10), user_id: current.id, kind: body.kind, name: body.name, state: body.state, pinned: !!body.pinned, created_at: now(), updated_at: now() };
+        state.views.push(v);
+        return json(201, viewJson(v));
+      }
+      return json(200, state.views.filter((v) => v.user_id === current.id && (!q.get('kind') || v.kind === q.get('kind'))).map(viewJson));
+    }
+    if ((m = /^\/me\/views\/([^/]+)$/.exec(p))) {
+      if (!auth()) return;
+      const v = state.views.find((x) => x.id === m[1] && x.user_id === current.id);
+      if (!v) return problem(404, 'not_found');
+      if (method === 'DELETE') {
+        state.views = state.views.filter((x) => x !== v);
+        return noContent();
+      }
+      Object.assign(v, { kind: body.kind, name: body.name, state: body.state, pinned: !!body.pinned, updated_at: now() });
+      return json(200, viewJson(v));
+    }
+
+    if (p === '/search' && method === 'GET') {
+      if (!auth()) return;
+      const term = (q.get('q') ?? '').trim().toLowerCase();
+      if (!term) return json(200, { items: [] });
+      const limit = Number(q.get('limit') ?? 8);
+      const items = [];
+      for (const n of state.nests.filter((x) => !x.deleted_at)) {
+        const exact = canSeeExact(current, n);
+        const hay = exact ? `${n.national_code} ${n.local_code} ${n.lieu_dit} ${n._place}`.toLowerCase() : '';
+        if (hay.includes(term)) items.push({ kind: 'nest', id: n.id, label: n.national_code ?? 'Nid', sublabel: `${n._place} · ${n.lieu_dit}`, location_precision: 'exact' });
+      }
+      for (const o of state.observations.filter((x) => !x.deleted_at)) {
+        const label = TABLES.species.find((s) => s.code === o.species).label_fr;
+        const hay = `${label} ${o.wing_tag_code ?? ''} ${o._commune}`.toLowerCase();
+        if (hay.includes(term)) items.push({ kind: 'observation', id: o.id, label: `${label}${o.wing_tag_code ? ` · ${o.wing_tag_code}` : ''}`, sublabel: `${o.observed_at.slice(0, 10)} · ${o._commune}`, location_precision: o.sensitive && !canSeeExact(current, o) ? 'blurred' : 'exact' });
+      }
+      for (const u of state.users.filter((x) => x.status === 'active')) if (u.pseudonym.includes(term)) items.push({ kind: 'user', id: u.id, label: u.pseudonym, sublabel: { observer: 'Observateur', coordinator: 'Coordinateur', admin: 'Administrateur' }[u.role] });
+      for (const s of SECTORS) if (s.name.toLowerCase().includes(term)) items.push({ kind: 'sector', id: s.id, label: s.name, sublabel: 'Secteur' });
+      return json(200, { items: items.slice(0, limit) });
+    }
+
+    if (p === '/observations' && method === 'GET') {
+      if (!auth()) return;
+      return json(200, page(sortBy(filterObs().map((o) => obsProject(o, q.get('view') === 'summary' ? 'summary' : 'full')), '-observed_at'), 50));
+    }
+    if (p === '/observations' && method === 'POST') {
+      if (!auth()) return;
+      const bad = validateObs(body);
+      if (bad) return bad(problem);
+      const existing = state.observations.find((o) => o.id === body.id);
+      if (existing) return json(200, obsProject(existing));
+      const o = createObs(body);
+      return json(201, obsProject(o), { ETag: `"${o.updated_at}"` });
+    }
+    if ((m = /^\/observations\/([^/]+)$/.exec(p))) {
+      const o = state.observations.find((x) => x.id === m[1] && !x.deleted_at);
+      if (!auth()) return;
+      if (!o) return problem(404, 'not_found');
+      if (method === 'GET') return json(200, obsProject(o), { ETag: `"${o.updated_at}"` });
+      if (!canEdit(current, o)) return problem(403, 'forbidden');
+      if (method === 'DELETE') {
+        o.deleted_at = now();
+        return noContent();
+      }
+      if (method === 'PUT') {
+        const inm = unquote(headers['if-match']);
+        if (inm && inm !== o.updated_at) return problem(412, 'stale', 'Cette fiche a été modifiée ailleurs.', { server_record: obsProject(o) });
+        const bad = validateObs({ ...o, ...body });
+        if (bad) return bad(problem);
+        patchObs(o, body);
+        return json(200, obsProject(o), { ETag: `"${o.updated_at}"` });
+      }
+    }
+    if ((m = /^\/observations\/([^/]+)\/vote$/.exec(p))) {
+      if (!auth()) return;
+      const o = state.observations.find((x) => x.id === m[1] && !x.deleted_at);
+      if (!o) return problem(404, 'not_found');
+      if (o.author_id === current.id) return problem(403, 'own_observation');
+      const k = `${current.id}:${o.id}`;
+      if (method === 'PUT') state.votes[k] = body.value;
+      else delete state.votes[k];
+      const mine = state.votes[k] ?? null;
+      return json(200, { observation_id: o.id, votes_up: o.votes_up + (mine === 1 ? 1 : 0), votes_down: o.votes_down + (mine === -1 ? 1 : 0), score: o.score, my_vote: mine, counted: true });
+    }
+
+    if (p === '/nests' && method === 'GET') {
+      if (!auth()) return;
+      return json(200, page(sortBy(filterNests().map((n) => nestProject(n, q.get('view') === 'summary' ? 'summary' : 'full')), '-updated_at'), 50));
+    }
+    if (p === '/nests' && method === 'POST') {
+      if (!auth()) return;
+      if (body.lat == null || body.lon == null) return problem(422, 'validation', undefined, { errors: [{ field: 'lat', message: 'Position obligatoire' }] });
+      const existing = state.nests.find((n) => n.id === body.id);
+      if (existing) return json(200, nestProject(existing));
+      const n = createNest(body);
+      return json(201, nestProject(n), { ETag: `"${n.updated_at}"` });
+    }
+    if ((m = /^\/nests\/([^/]+)$/.exec(p))) {
+      if (!auth()) return;
+      const n = state.nests.find((x) => x.id === m[1] && !x.deleted_at);
+      if (!n) return problem(404, 'not_found');
+      if (method === 'GET') return json(200, nestDetail(n), { ETag: `"${n.updated_at}"` });
+      if (!canEdit(current, n)) return problem(403, 'forbidden');
+      if (method === 'DELETE') {
+        n.deleted_at = now();
+        return noContent();
+      }
+      if (method === 'PUT') {
+        const inm = unquote(headers['if-match']);
+        if (inm && inm !== n.updated_at) return problem(412, 'stale', undefined, { server_record: nestProject(n) });
+        const err = patchNest(n, body);
+        if (err) return problem(err.status, err.code, err.detail);
+        return json(200, nestProject(n), { ETag: `"${n.updated_at}"` });
+      }
+    }
+    if ((m = /^\/nests\/([^/]+)\/status$/.exec(p)) && method === 'POST') {
+      if (!auth()) return;
+      const n = state.nests.find((x) => x.id === m[1] && !x.deleted_at);
+      if (!n) return problem(404, 'not_found');
+      const r = transition(n, body.to_status, body.note);
+      if (r) return problem(r.status, r.code, r.detail);
+      return json(200, nestProject(n), { ETag: `"${n.updated_at}"` });
+    }
+    if ((m = /^\/nests\/([^/]+)\/(visits|chicks)$/.exec(p))) {
+      if (!auth()) return;
+      const n = state.nests.find((x) => x.id === m[1] && !x.deleted_at);
+      if (!n) return problem(404, 'not_found');
+      const isVisit = m[2] === 'visits';
+      if (method === 'GET') return json(200, canSeeExact(current, n) ? (isVisit ? state.visits.filter((v) => v.nest_id === n.id && !v.deleted_at).map(visitJson) : state.chicks.filter((c) => c.nest_id === n.id && !c.deleted_at).map(chickJson)) : []);
+      if (!canEdit(current, n)) return problem(403, 'forbidden');
+      const rec = createChild(isVisit ? 'nest_visit' : 'nest_chick', { ...body, nest_id: n.id });
+      return json(201, isVisit ? visitJson(rec) : chickJson(rec), { ETag: `"${rec.updated_at}"` });
+    }
+    if ((m = /^\/nest-(visits|chicks)\/([^/]+)$/.exec(p))) {
+      if (!auth()) return;
+      const isVisit = m[1] === 'visits';
+      const list = isVisit ? state.visits : state.chicks;
+      const rec = list.find((x) => x.id === m[2] && !x.deleted_at);
+      if (!rec) return problem(404, 'not_found');
+      const nest = state.nests.find((n) => n.id === rec.nest_id);
+      if (!nest || !canEdit(current, nest)) return problem(403, 'forbidden');
+      if (method === 'DELETE') {
+        rec.deleted_at = now();
+        return noContent();
+      }
+      const inm = unquote(headers['if-match']);
+      if (inm && inm !== rec.updated_at) return problem(412, 'stale', undefined, { server_record: isVisit ? visitJson(rec) : chickJson(rec) });
+      Object.assign(rec, body, { id: rec.id, nest_id: rec.nest_id, updated_at: now() });
+      return json(200, isVisit ? visitJson(rec) : chickJson(rec), { ETag: `"${rec.updated_at}"` });
+    }
+
+    if (p === '/batch' && method === 'POST') {
+      if (!auth()) return;
+      const ops = body?.operations ?? [];
+      const results = ops.map((op, index) => runOp(op, index));
+      return json(200, { results });
+    }
+
+    if (p === '/photos' && method === 'POST') {
+      if (!auth()) return;
+      const { fields, files } = parseMultipart(req.postDataBuffer(), ct);
+      const parentObs = fields.observation_id ? state.observations.find((o) => o.id === fields.observation_id && !o.deleted_at) : null;
+      const parentNest = fields.nest_id ? state.nests.find((n) => n.id === fields.nest_id && !n.deleted_at) : null;
+      const parent = parentObs ?? parentNest;
+      if (!parent) return problem(404, 'not_found', 'Parent introuvable');
+      if (!canEdit(current, parent)) return problem(403, 'forbidden');
+      const existing = state.photos.find((x) => x.id === fields.id);
+      if (existing) return json(200, photoJson(existing));
+      const max = parentObs ? 6 : 12;
+      if (photosOf(parentObs ? 'observation' : 'nest', parent.id).length >= max) return problem(422, 'media_limit_reached');
+      const dims = jpegSize(files.file) ?? { width: 2048, height: 1365 };
+      const photo = {
+        id: fields.id ?? newId(6), observation_id: parentObs?.id ?? null, nest_id: parentNest?.id ?? null, author_id: current.id, width: dims.width, height: dims.height,
+        bytes: files.file?.length ?? 0, created_at: now(), under_review: false, deleted_at: null, _hue: 30, _full: files.file ?? null, _thumb: files.thumb ?? null,
+      };
+      state.photos.push(photo);
+      parent.updated_at = parent.updated_at;
+      return json(201, photoJson(photo));
+    }
+    if ((m = /^\/photos\/([^/]+)$/.exec(p))) {
+      const photo = state.photos.find((x) => x.id === m[1]);
+      if (!photo) return problem(404, 'not_found');
+      if (method === 'DELETE') {
+        if (!auth()) return;
+        if (photo.author_id !== current.id && !isAdmin(current)) return problem(403, 'forbidden');
+        photo.deleted_at = now();
+        return noContent();
+      }
+      const thumb = q.get('size') === 'thumb';
+      const stored = thumb ? photo._thumb : photo._full;
+      if (stored) return send(200, stored, { 'cache-control': 'max-age=60' }, 'image/jpeg');
+      const [w, h] = thumb ? [160, 107] : [640, 427];
+      return send(200, placeholderImage(photo._hue, photo.height > photo.width ? h : w, photo.height > photo.width ? w : h), { 'cache-control': 'max-age=60' }, 'image/png');
+    }
+    if (p === '/media' && method === 'GET') {
+      if (!auth()) return;
+      const species = (q.get('species') ?? '').split(',').filter(Boolean);
+      const items = [];
+      for (const ph of state.photos.filter((x) => !x.deleted_at)) {
+        const parent = ph.observation_id ? state.observations.find((o) => o.id === ph.observation_id && !o.deleted_at) : state.nests.find((n) => n.id === ph.nest_id && !n.deleted_at);
+        if (!parent) continue;
+        const date = (parent.observed_at ?? parent.nest_found_on).slice(0, 10);
+        if (species.length && !species.includes(parent.species)) continue;
+        if (q.get('from') && date < q.get('from')) continue;
+        if (q.get('to') && date > q.get('to')) continue;
+        if (q.get('type') === 'video') continue;
+        if (q.get('mine') === 'true' && ph.author_id !== current.id) continue;
+        if (q.get('author_id') && ph.author_id !== q.get('author_id')) continue;
+        const label = TABLES.species.find((s) => s.code === parent.species).label_fr;
+        const exact = ph.nest_id ? canSeeExact(current, parent) : true;
+        items.push({
+          kind: 'photo', photo: photoJson(ph), video: null, parent_type: ph.observation_id ? 'observation' : 'nest', parent_id: parent.id,
+          parent_label: ph.observation_id ? `${label} · ${date}` : `Nid ${exact ? parent.national_code ?? '' : '(position floutée)'}`, species: parent.species, date,
+          ...authorName(current, ph.author_id),
+        });
+      }
+      items.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.photo.id < b.photo.id ? 1 : -1));
+      return json(200, page(items, 60));
+    }
+
+    if ((m = /^\/users\/([^/]+)$/.exec(p)) && method === 'GET') {
+      if (!auth()) return;
+      const u = byId(m[1]);
+      return u ? json(200, publicUser(u)) : problem(404, 'not_found');
+    }
+    if ((m = /^\/users\/([^/]+)\/endorsement$/.exec(p))) {
+      if (!auth()) return;
+      const u = byId(m[1]);
+      if (!u) return problem(404, 'not_found');
+      if (u.id === current.id) return problem(403, 'self_endorsement');
+      current.endorsements = current.endorsements.filter((x) => x !== u.id);
+      if (method === 'PUT') current.endorsements.push(u.id);
+      return json(200, publicUser(u));
+    }
+
+    if (p === '/reports' && method === 'POST') {
+      if (!auth()) return;
+      const dup = state.reports.find((r) => r.target_type === body.target_type && r.target_id === body.target_id && r.reporter_id === current.id && r.status === 'open');
+      if (dup) return json(200, reportJson(dup));
+      const r = { id: body.id ?? newId(7), target_type: body.target_type, target_id: body.target_id, reporter_id: current.id, reason: body.reason, comment: body.comment ?? null, status: 'open', created_at: now(), resolved_at: null };
+      state.reports.push(r);
+      return json(201, reportJson(r));
+    }
+    if (p === '/admin/reports' && method === 'GET') {
+      if (!admin()) return;
+      const status = q.get('status') ?? 'open';
+      const groups = [...new Map(state.reports.map((r) => [`${r.target_type}:${r.target_id}`, r.target_type])).keys()].map((k) => state.reports.filter((r) => `${r.target_type}:${r.target_id}` === k));
+      const wanted = status === 'all' ? groups : groups.filter((g) => (status === 'open' ? g.some((r) => r.status === 'open') : g.every((r) => r.status === status)));
+      return json(200, page(wanted.map(groupJson).sort((a, b) => (a.first_reported_at < b.first_reported_at ? -1 : 1))));
+    }
+    if (p === '/admin/reports/resolve' && method === 'POST') {
+      if (!admin()) return;
+      const open = state.reports.filter((r) => r.target_type === body.target_type && r.target_id === body.target_id && r.status === 'open');
+      if (!open.length) return problem(404, 'not_found');
+      const dismissed = body.decision === 'dismiss';
+      for (const r of open) {
+        r.status = dismissed ? 'dismissed' : 'actioned';
+        r.resolved_at = now();
+      }
+      if (body.decision.includes('trash')) {
+        const rec = trashRecord(body.target_type, body.target_id);
+        if (rec) rec.deleted_at = now();
+      }
+      if (body.decision.includes('suspend')) {
+        const info = targetInfo(body.target_type, body.target_id);
+        const u = byId(info.author);
+        if (u) Object.assign(u, { status: 'suspended', status_reason: body.note ?? 'Modération', status_changed_at: now() });
+      }
+      event(dismissed ? 'report_dismissed' : 'report_actioned', body.target_type, body.target_id, { decision: body.decision, reason: body.reason });
+      return json(200, groupJson(state.reports.filter((r) => r.target_type === body.target_type && r.target_id === body.target_id)));
+    }
+
+    if (p === '/admin/summary' && method === 'GET') {
+      if (!admin()) return;
+      const byStatus = {};
+      for (const u of state.users) byStatus[u.status] = (byStatus[u.status] ?? 0) + 1;
+      const dead = { inactive: state.users.filter(isInactive).length, pending_stale: state.users.filter(isPendingStale).length, never_synced: state.users.filter(isNeverSynced).length };
+      return json(200, {
+        users_by_status: byStatus, pending_count: state.users.filter((u) => u.status === 'pending').length, open_reports: openReportGroups().length,
+        deletion_pending_count: state.users.filter((u) => u.deletion_due_at).length, dead_counts: dead, trash_items: trashItems().length,
+        media_bytes: state.photos.filter((x) => !x.deleted_at).reduce((s, x) => s + x.bytes, 0) + 612_000_000, media_cap_bytes: 20 * 1024 ** 3, database_bytes: 38_400_000,
+      });
+    }
+    if (p === '/admin/users' && method === 'GET') {
+      if (!admin()) return;
+      let list = state.users.filter((u) => !u._erased);
+      if (q.get('status')) list = list.filter((u) => q.get('status').split(',').includes(u.status));
+      if (q.get('role')) list = list.filter((u) => q.get('role').split(',').includes(u.role));
+      const dead = q.get('dead');
+      if (dead) list = list.filter(dead === 'inactive' ? isInactive : dead === 'pending_stale' ? isPendingStale : isNeverSynced);
+      if (q.get('q')) list = list.filter((u) => `${u.pseudonym} ${u.display_name ?? ''}`.toLowerCase().includes(q.get('q').toLowerCase()));
+      const sort = (q.get('sort') ?? 'created_at').replace(/^-/, '');
+      const desc = (q.get('sort') ?? '').startsWith('-') || sort === 'media_bytes';
+      const view = list.map(adminUser).sort((a, b) => (desc ? -1 : 1) * cmp(a[sort], b[sort]));
+      return json(200, page(view, 50));
+    }
+    if (p === '/admin/users/bulk' && method === 'POST') {
+      if (!admin()) return;
+      const map = { approve: 'active', reject: 'rejected', suspend: 'suspended', reactivate: 'active' };
+      const results = body.user_ids.map((id) => {
+        const u = byId(id);
+        if (!u) return { user_id: id, ok: false, error: { type: 'about:blank', title: 'Introuvable', status: 404, code: 'not_found' } };
+        if (map[body.action]) setStatus(u, map[body.action], body.reason);
+        else eraseUser(u, body.action === 'delete' ? 'delete' : 'anonymise');
+        return { user_id: id, ok: true };
+      });
+      return json(200, { results });
+    }
+    if ((m = /^\/admin\/users\/([^/]+)$/.exec(p))) {
+      if (!admin()) return;
+      const u = byId(m[1]);
+      if (!u) return problem(404, 'not_found');
+      if (method === 'GET') return json(200, adminUser(u));
+      if (method === 'DELETE') {
+        eraseUser(u, q.get('mode') ?? 'anonymise');
+        return noContent();
+      }
+    }
+    if ((m = /^\/admin\/users\/([^/]+)\/status$/.exec(p)) && method === 'PUT') {
+      if (!admin()) return;
+      const u = byId(m[1]);
+      if (!u) return problem(404, 'not_found');
+      setStatus(u, body.status, body.reason);
+      return json(200, adminUser(u));
+    }
+    if ((m = /^\/admin\/users\/([^/]+)\/role$/.exec(p)) && method === 'PUT') {
+      if (!admin()) return;
+      const u = byId(m[1]);
+      if (!u) return problem(404, 'not_found');
+      u.role = body.role;
+      u.coordinator_sector_ids = body.role === 'coordinator' ? (body.sector_ids ?? []) : [];
+      event('role_changed', 'user', u.id, { role: body.role, sector_ids: u.coordinator_sector_ids, pseudonym: u.pseudonym });
+      return json(200, publicUser(u));
+    }
+    if ((m = /^\/admin\/users\/([^/]+)\/reset-code$/.exec(p)) && method === 'POST') {
+      if (!admin()) return;
+      const u = byId(m[1]);
+      if (!u) return problem(404, 'not_found');
+      event('reset_code_issued', 'user', u.id, {});
+      return json(201, { code: 'K7M2Q-9XPLD', expires_at: new Date(BASE_NOW + 86400000).toISOString() });
+    }
+    if ((m = /^\/admin\/users\/([^/]+)\/2fa$/.exec(p)) && method === 'DELETE') {
+      if (!admin()) return;
+      const u = byId(m[1]);
+      if (!u) return problem(404, 'not_found');
+      u.totp_enabled = false;
+      event('mfa_reset', 'user', u.id, {});
+      return noContent();
+    }
+    if (p === '/admin/storage' && method === 'GET') {
+      if (!admin()) return;
+      const live = state.photos.filter((x) => !x.deleted_at);
+      const photosBytes = live.reduce((s, x) => s + x.bytes, 0);
+      const users = state.users
+        .map((u) => ({ user_id: u.id, pseudonym: u.pseudonym, photos_bytes: live.filter((x) => x.author_id === u.id).reduce((s, x) => s + x.bytes, 0), videos_bytes: u.key === 'bruno' ? 48_000_000 : 0, trash_bytes: state.photos.filter((x) => x.deleted_at && x.author_id === u.id).reduce((s, x) => s + x.bytes, 0) }))
+        .filter((u) => u.photos_bytes + u.videos_bytes + u.trash_bytes > 0)
+        .sort((a, b) => b.photos_bytes + b.videos_bytes - (a.photos_bytes + a.videos_bytes));
+      return json(200, { photos_bytes: photosBytes + 540_000_000, videos_bytes: 48_000_000, posters_bytes: 3_200_000, trash_bytes: state.photos.filter((x) => x.deleted_at).reduce((s, x) => s + x.bytes, 0), uploads_in_progress_bytes: 0, media_cap_bytes: 20 * 1024 ** 3, database_bytes: 38_400_000, wal_bytes: 4_100_000, video_quota_bytes_per_user: 268_435_456, users, next_cursor: null });
+    }
+    if (p === '/admin/health' && method === 'GET') {
+      if (!admin()) return;
+      return json(200, { version: '0.9.0-qa', started_at: new Date(BASE_NOW - 3 * 86400000).toISOString(), database_ok: true, store_ok: true, store_kind: 'fs', last_purge_at: new Date(BASE_NOW - 6 * 3600000).toISOString(), last_snapshot_at: new Date(BASE_NOW - 20 * 3600000).toISOString(), backup: { source: 'unknown', last_replicated_at: null } });
+    }
+    if (p === '/admin/trash' && method === 'GET') {
+      if (!admin()) return;
+      let items = trashItems();
+      if (q.get('type')) items = items.filter((x) => x.type === q.get('type'));
+      if (q.get('author_id')) items = items.filter((x) => x.author_id === q.get('author_id'));
+      return json(200, page(items, 50));
+    }
+    if (p === '/admin/events' && method === 'GET') {
+      if (!admin()) return;
+      let items = state.events;
+      if (q.get('actor_id')) items = items.filter((e) => e.actor_id === q.get('actor_id'));
+      if (q.get('target_id')) items = items.filter((e) => e.target_id === q.get('target_id'));
+      if (q.get('from')) items = items.filter((e) => e.at.slice(0, 10) >= q.get('from'));
+      if (q.get('to')) items = items.filter((e) => e.at.slice(0, 10) <= q.get('to'));
+      return json(200, page(items, 50));
+    }
+    if (p === '/admin/audit' && method === 'GET') {
+      if (!admin()) return;
+      let items = state.audit;
+      if (q.get('actor_id')) items = items.filter((e) => e.actor_id === q.get('actor_id'));
+      if (q.get('from')) items = items.filter((e) => e.day >= q.get('from'));
+      if (q.get('to')) items = items.filter((e) => e.day <= q.get('to'));
+      return json(200, page(items, 50));
+    }
+    if (p === '/admin/snapshot/refresh' && method === 'POST') return admin() ? json(202, { status: 'queued' }) : undefined;
+
+    if ((m = /^\/trash\/([^/]+)\/([^/]+)(\/restore)?$/.exec(p))) {
+      if (!auth()) return;
+      const rec = trashRecord(m[1], m[2]);
+      if (!rec || !rec.deleted_at) return problem(404, 'not_found');
+      if (!isAdmin(current) && rec.author_id !== current.id) return problem(403, 'forbidden');
+      if (m[3] && method === 'POST') {
+        rec.deleted_at = null;
+        if (isAdmin(current)) event('content_restored', m[1], rec.id, { author_id: rec.author_id });
+        return noContent();
+      }
+      if (method === 'DELETE') {
+        removeRecord(m[1], m[2]);
+        if (isAdmin(current)) event('content_purged', m[1], rec.id, { author_id: rec.author_id });
+        return noContent();
+      }
+    }
+
+    if (p === '/sectors' && method === 'POST') {
+      if (!admin()) return;
+      const s = { id: newId(9), name: body.name, geometry: body.geometry, box: bboxOf(body.geometry) };
+      SECTORS_STATE.push(s);
+      event('sector_created', 'sector', s.id, { name: s.name });
+      return send(201, sectorFeature(s), {}, 'application/geo+json');
+    }
+    if ((m = /^\/sectors\/([^/]+)$/.exec(p))) {
+      if (!admin()) return;
+      const s = SECTORS_STATE.find((x) => x.id === m[1]);
+      if (!s) return problem(404, 'not_found');
+      if (method === 'DELETE') {
+        SECTORS_STATE.splice(SECTORS_STATE.indexOf(s), 1);
+        event('sector_deleted', 'sector', s.id, { name: s.name });
+        return noContent();
+      }
+      if (method === 'PUT') {
+        Object.assign(s, { name: body.name, geometry: body.geometry, box: bboxOf(body.geometry) });
+        event('sector_updated', 'sector', s.id, { name: s.name });
+        return send(200, sectorFeature(s), {}, 'application/geo+json');
+      }
+    }
+
+    if (p === '/exports/nests.csv') {
+      if (!auth()) return;
+      let items = state.nests.filter((n) => !n.deleted_at && canSeeExact(current, n));
+      if (q.get('year')) items = items.filter((n) => n.season_year === Number(q.get('year')));
+      if (q.get('sector_id')) items = items.filter((n) => n.sector_id === q.get('sector_id'));
+      return csv('nids.csv', ['id', 'code_national', 'espece', 'annee', 'statut', 'lat', 'lon', 'commune_insee', 'lieu_dit', 'oeufs', 'poussins_max', 'envolés'], items.map((n) => [n.id, n.national_code, n.species, n.season_year, n.status, n.lat, n.lon, n.commune_insee, n.lieu_dit, n.eggs_count, n.chicks_max, n.fledged_total]));
+    }
+    if (p === '/exports/observations.csv') {
+      let items = state.observations.filter((o) => !o.deleted_at);
+      if (q.get('species')) items = items.filter((o) => q.get('species').split(',').includes(o.species));
+      return csv('observations.csv', ['id', 'observed_at', 'species', 'sex', 'breeding_index', 'count', 'lat', 'lon', 'precision'], items.map((o) => { const e = obsProject(o, 'summary'); return [o.id, o.observed_at, o.species, o.sex, o.breeding_index, o.count, e.location_precision === 'exact' ? e.lat : '', e.location_precision === 'exact' ? e.lon : '', e.location_precision]; }));
+    }
+
+    unhandled.add(key);
+    if (!quiet) console.error(`[mock] unhandled ${method} ${p}`);
+    return problem(404, 'not_found', `Route non simulée : ${method} ${p}`);
+
+    function tokenPair() {
+      return { access_token: `t-${current.id}`, refresh_token: null, token_type: 'Bearer', expires_in: 900, user: meOf(current) };
+    }
+    function filterObs() {
+      let items = state.observations.filter((o) => !o.deleted_at);
+      const list = (k) => (q.get(k) ?? '').split(',').filter(Boolean);
+      if (list('species').length) items = items.filter((o) => list('species').includes(o.species));
+      if (q.get('year')) items = items.filter((o) => o.observed_at.startsWith(q.get('year')));
+      if (q.get('from')) items = items.filter((o) => o.observed_at.slice(0, 10) >= q.get('from'));
+      if (q.get('to')) items = items.filter((o) => o.observed_at.slice(0, 10) <= q.get('to'));
+      if (q.get('mine') === 'true') items = items.filter((o) => o.author_id === current.id);
+      if (q.get('author_id')) items = items.filter((o) => o.author_id === q.get('author_id'));
+      if (q.get('sector_id')) items = items.filter((o) => o.sector_id === q.get('sector_id'));
+      if (q.get('region')) items = items.filter((o) => o.region_code === q.get('region'));
+      if (list('departement').length) items = items.filter((o) => list('departement').includes(o.departement_code));
+      if (list('sex').length) items = items.filter((o) => list('sex').includes(o.sex));
+      if (list('tag_status').length) items = items.filter((o) => list('tag_status').includes(o.tag_status));
+      if (q.get('tag')) items = items.filter((o) => `${o.wing_tag_code ?? ''} ${o.ring_number ?? ''}`.toLowerCase().includes(q.get('tag').toLowerCase()));
+      if (q.get('has_media') === 'true') items = items.filter((o) => photosOf('observation', o.id).length > 0);
+      if (q.get('nest_id')) items = items.filter((o) => o.nest_id === q.get('nest_id'));
+      if (q.get('breeding_min')) items = items.filter((o) => o.breeding_index >= Number(q.get('breeding_min')));
+      if (q.get('breeding_max')) items = items.filter((o) => o.breeding_index <= Number(q.get('breeding_max')));
+      if (q.get('bbox')) {
+        const [w, s, e, n] = q.get('bbox').split(',').map(Number);
+        items = items.filter((o) => o.lon >= w && o.lon <= e && o.lat >= s && o.lat <= n);
+      }
+      return items;
+    }
+    function filterNests() {
+      let items = state.nests.filter((n) => !n.deleted_at);
+      const list = (k) => (q.get(k) ?? '').split(',').filter(Boolean);
+      if (list('species').length) items = items.filter((n) => list('species').includes(n.species));
+      if (list('status').length) items = items.filter((n) => list('status').includes(n.status));
+      if (q.get('year')) items = items.filter((n) => n.season_year === Number(q.get('year')));
+      if (q.get('mine') === 'true') items = items.filter((n) => n.author_id === current.id);
+      if (q.get('author_id')) items = items.filter((n) => n.author_id === q.get('author_id'));
+      if (q.get('sector_id')) items = items.filter((n) => n.sector_id === q.get('sector_id'));
+      if (q.get('region')) items = items.filter((n) => n.region_code === q.get('region'));
+      if (list('departement').length) items = items.filter((n) => list('departement').includes(n.departement_code));
+      if (list('habitat').length) items = items.filter((n) => list('habitat').includes(n.habitat));
+      if (list('protection_method').length) items = items.filter((n) => list('protection_method').includes(n.protection_method));
+      if (list('farmer_agreement').length) items = items.filter((n) => list('farmer_agreement').includes(n.farmer_agreement));
+      if (q.get('q')) items = items.filter((n) => canSeeExact(current, n) && `${n.national_code} ${n.local_code} ${n.lieu_dit}`.toLowerCase().includes(q.get('q').toLowerCase()));
+      if (q.get('bbox')) {
+        const [w, s, e, n2] = q.get('bbox').split(',').map(Number);
+        items = items.filter((n) => n.lon >= w && n.lon <= e && n.lat >= s && n.lat <= n2);
+      }
+      return items;
+    }
+  }
+
+  function unquote(v) {
+    return v ? v.replace(/^W\//, '').replace(/^"(.*)"$/, '$1') : null;
+  }
+  function viewJson(v) {
+    const { user_id, ...rest } = v;
+    return rest;
+  }
+  function reportJson(r) {
+    const { reporter_id, resolve, ...rest } = r;
+    return rest;
+  }
+  function recoveryCodes() {
+    return Array.from({ length: 10 }, (_, i) => `${['A7K2M', 'Q9XLD', 'R4T8W', 'B3N6P', 'Z5C1H', 'J8V2F', 'T6Y4G', 'M2D9S', 'L7E3U', 'W1X5K'][i]}-${['9PLD2', '4HFE7', 'K2M8Q', '6TRB3', 'X9CJ1', 'N5WZ4', 'D8GV6', 'P3YA2', 'S7UH9', 'F4EL5'][i]}`);
+  }
+  function referenceBody() {
+    return {
+      privacy_policy_version: '2026-12-01', data_controller: 'Association fictive de démonstration', privacy_contact_email: 'privacy@example.test', blur_grid_m: BLUR_GRID_M,
+      media_limits: {
+        photo_max_long_side: 2048, photo_min_short_side: 64, photo_max_bytes: 1572864, thumb_max_long_side: 400, thumb_max_bytes: 102400, photo_max_per_observation: 6, photo_max_per_nest: 12,
+        video_max_long_side: 1920, video_max_short_side: 1080, video_max_fps: 30, video_min_duration_ms: 1000, video_max_duration_ms: 30000, video_target_bitrate_bps: 3000000,
+        video_max_bitrate_bps: 4000000, video_max_bytes: 16777216, video_audio: false, video_max_per_observation: 1, video_max_per_nest: 2, video_chunk_bytes: 1048576,
+        poster_max_long_side: 1280, poster_max_bytes: 307200, video_quota_bytes_per_user: 268435456,
+      },
+      registration_open: true, terms_version: '2026-12-21', support_contact: 'support@example.test', moderation_response_hours: 24, trash_days: 90, account_deletion_grace_days: 28,
+      report_reasons: TABLES.report_reasons, species: TABLES.species, sexes: TABLES.sexes, breeding_indices: TABLES.breeding_indices, tag_statuses: TABLES.tag_statuses,
+      nest_statuses: TABLES.nest_statuses, nest_status_transitions: TABLES.nest_status_transitions, sheet_types: TABLES.sheet_types, nest_types: TABLES.nest_types, habitats: TABLES.habitats,
+      protection_methods: TABLES.protection_methods, adult_identities: TABLES.adult_identities, chick_sexes: TABLES.chick_sexes, farmer_agreements: TABLES.farmer_agreements,
+      wing_age_table: TABLES.wing_age_table, departements: DEPARTEMENTS,
+    };
+  }
+
+  const SECTORS_STATE = state.sectors;
+  function bboxOf(geometry) {
+    const pts = (geometry.type === 'Polygon' ? geometry.coordinates : geometry.coordinates.flat()).flat();
+    const xs = pts.map((c) => c[0]);
+    const ys = pts.map((c) => c[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  }
+  function sectorFeature(s) {
+    return { type: 'Feature', id: s.id, geometry: s.geometry, properties: { name: s.name, coordinator_pseudonyms: state.users.filter((u) => u.coordinator_sector_ids.includes(s.id)).map((u) => u.pseudonym) } };
+  }
+  function sectorCollection() {
+    return { type: 'FeatureCollection', features: SECTORS_STATE.map(sectorFeature) };
+  }
+  const daysSince = (iso) => (BASE_NOW - Date.parse(iso)) / 86400000;
+  function isInactive(u) {
+    return u.status === 'active' && daysSince(u.last_seen_at) > 180;
+  }
+  function isPendingStale(u) {
+    return u.status === 'pending' && daysSince(u.created_at) > 14;
+  }
+  function isNeverSynced(u) {
+    return u.status === 'active' && !u.last_sync_at && daysSince(u.created_at) > 14;
+  }
+  function setStatus(u, status, reason) {
+    const wasPending = u.status === 'pending';
+    u.status = status;
+    u.status_reason = reason || null;
+    u.status_changed_at = now();
+    const action = status === 'rejected' ? 'user_rejected' : status === 'suspended' ? 'user_suspended' : wasPending ? 'user_approved' : 'user_reactivated';
+    event(action, 'user', u.id, { reason: reason || null, pseudonym: u.pseudonym });
+  }
+  function eraseUser(u, mode) {
+    for (const o of state.observations) if (o.author_id === u.id && mode === 'delete') o.deleted_at ??= now();
+    u._erased = true;
+    event('user_deleted', 'user', u.id, { mode, pseudonym: u.pseudonym });
+  }
+  function removeRecord(type, id) {
+    const list = { observation: state.observations, nest: state.nests, nest_visit: state.visits, nest_chick: state.chicks, photo: state.photos }[type];
+    const i = list?.findIndex((x) => x.id === id) ?? -1;
+    if (i >= 0) list.splice(i, 1);
+  }
+  function validateObs(b) {
+    const errors = [];
+    if (typeof b?.lat !== 'number' || typeof b?.lon !== 'number') errors.push({ field: 'lat', message: 'Position obligatoire' });
+    if (!TABLES.species.some((s) => s.code === b?.species)) errors.push({ field: 'species', message: 'Espèce inconnue' });
+    if (!b?.observed_at) errors.push({ field: 'observed_at', message: 'Date obligatoire' });
+    return errors.length ? (problem) => problem(422, 'validation', undefined, { errors }) : null;
+  }
+  const OBS_FIELDS = ['observed_at', 'lat', 'lon', 'location_source', 'gps_accuracy_m', 'species', 'sex', 'breeding_index', 'tag_status', 'wing_tag_code', 'ring_number', 'melanistic', 'count', 'notes', 'nest_id'];
+  function derive(o) {
+    o.sector_id = sectorOf(o.lat, o.lon);
+    o.sensitive = o.breeding_index >= 5;
+  }
+  function createObs(b) {
+    const t = now();
+    const o = {
+      id: b.id ?? newId(2), created_at: t, updated_at: t, deleted_at: null, author_id: current.id, under_review: false, region_code: '44', departement_code: nearestDep(b.lat, b.lon), votes_up: 0, votes_down: 0, score: 0,
+      possible_duplicate_ids: [], tag_status: 'no', melanistic: false, count: 1, notes: '', wing_tag_code: null, ring_number: null, nest_id: null, gps_accuracy_m: null, location_source: 'map', _commune: '—',
+    };
+    for (const k of OBS_FIELDS) if (k in b) o[k] = b[k];
+    derive(o);
+    state.observations.push(o);
+    return o;
+  }
+  function patchObs(o, b) {
+    for (const k of OBS_FIELDS) if (k in b) o[k] = b[k];
+    derive(o);
+    o.updated_at = now();
+  }
+  const nearestDep = depOf;
+  const NEST_DEFAULTS = { sheet_type: 'NID', nest_type: 'birth', status: 'located', harvest_precision: 'exact', drone_used: false, drone_flights: 0, protection_method: 'NON', stakes: false, protection_moves: [], male_identity: 'unknown', male_melanistic: false, female_identity: 'unknown', female_melanistic: false, farmer_agreement: 'pending', protection_moves_total_m: 0 };
+  function createNest(b) {
+    const t = now();
+    const n = { ...NEST_DEFAULTS, ...b, id: b.id ?? newId(3), created_at: t, updated_at: t, deleted_at: null, author_id: current.id, under_review: false, region_code: '44', _n: state.nests.length, _place: '—' };
+    n.sector_id = sectorOf(n.lat, n.lon);
+    n.departement_code = nearestDep(n.lat, n.lon);
+    n.national_code = nationalCode(n);
+    n._history = [{ id: newId(8), from_status: null, to_status: n.status, changed_at: t, actor_pseudonym: current.pseudonym, note: null }];
+    n.fledged_total = null;
+    state.nests.push(n);
+    return n;
+  }
+  function patchNest(n, b) {
+    const { status, id, author_id, ...rest } = b;
+    Object.assign(n, rest);
+    if (status && status !== n.status) {
+      const err = transition(n, status, null);
+      if (err) return err;
+    }
+    n.sector_id = sectorOf(n.lat, n.lon);
+    n.national_code = nationalCode(n);
+    n.updated_at = now();
+    return null;
+  }
+  function transition(n, to, note) {
+    const privileged = isAdmin(current) || coordinates(current, n);
+    if (!privileged && n.author_id !== current.id) return { status: 403, code: 'forbidden' };
+    if (!privileged && to !== n.status && !TABLES.nest_status_transitions[n.status].includes(to)) return { status: 422, code: 'invalid_transition', detail: `Transition ${n.status} vers ${to} interdite.` };
+    if (to !== n.status) {
+      n._history.push({ id: newId(8), from_status: n.status, to_status: to, changed_at: now(), actor_pseudonym: current.pseudonym, note: note ?? null });
+      n.status = to;
+      if (to === 'fledged' || to === 'fledged_cleared') n.fledged_total ??= n.chicks_max ?? 0;
+      n.updated_at = now();
+    }
+    return null;
+  }
+  function createChild(type, b) {
+    const t = now();
+    const rec = { ...b, id: b.id ?? newId(type === 'nest_visit' ? 4 : 5), created_at: t, updated_at: t, deleted_at: null, author_id: current.id };
+    (type === 'nest_visit' ? state.visits : state.chicks).push(rec);
+    const nest = state.nests.find((n) => n.id === rec.nest_id);
+    if (nest) nest.updated_at = now();
+    return rec;
+  }
+  function runOp(op, index) {
+    const fail = (status, code, extra = {}) => ({ index, id: op.id, status, error: { type: 'about:blank', title: problemTitle[code] ?? code, status: { stale: 412, forbidden: 403, invalid: 422, not_found: 404 }[status], code, ...extra } });
+    const listOf = { observation: state.observations, nest: state.nests, nest_visit: state.visits, nest_chick: state.chicks, photo: state.photos }[op.type];
+    if (!listOf) return fail('invalid', 'validation', { detail: `Type ${op.type} non pris en charge par la doublure` });
+    const rec = listOf.find((x) => x.id === op.id);
+    const project = (r) => ({ observation: () => obsProject(r), nest: () => nestProject(r), nest_visit: () => visitJson(r), nest_chick: () => chickJson(r), photo: () => photoJson(r) })[op.type]();
+    const parentNest = (r) => (op.type === 'nest' ? r : state.nests.find((n) => n.id === r.nest_id));
+    const allowed = (r) => {
+      if (op.type === 'nest_visit' || op.type === 'nest_chick') return canEdit(current, parentNest(r));
+      if (op.type === 'photo') return r.author_id === current.id || isAdmin(current);
+      return canEdit(current, r);
+    };
+    if (op.op === 'create') {
+      if (rec) return { index, id: op.id, status: 'applied', record: project(rec) };
+      const input = { ...(op.changes ?? {}), id: op.id };
+      if (op.type === 'observation') {
+        const bad = validateObs(input);
+        if (bad) return fail('invalid', 'validation');
+        return { index, id: op.id, status: 'applied', record: obsProject(createObs(input)) };
+      }
+      if (op.type === 'nest') return { index, id: op.id, status: 'applied', record: nestProject(createNest(input)) };
+      if (op.type === 'nest_visit' || op.type === 'nest_chick') {
+        const nest = state.nests.find((n) => n.id === input.nest_id);
+        if (!nest || !canEdit(current, nest)) return fail('forbidden', 'forbidden');
+        return { index, id: op.id, status: 'applied', record: project(createChild(op.type, input)) };
+      }
+      return fail('invalid', 'validation');
+    }
+    if (!rec) return fail('not_found', 'not_found');
+    if (op.op === 'restore' || op.op === 'purge') {
+      if (!isAdmin(current) && rec.author_id !== current.id && !(parentNest(rec) && canEdit(current, parentNest(rec)))) return fail('forbidden', 'forbidden');
+      if (op.op === 'restore') rec.deleted_at = null;
+      else removeRecord(op.type, op.id);
+      if (isAdmin(current)) event(op.op === 'restore' ? 'content_restored' : 'content_purged', op.type, op.id, { author_id: rec.author_id ?? null });
+      return { index, id: op.id, status: 'applied', ...(op.op === 'restore' ? { record: project(rec) } : {}) };
+    }
+    if (rec.deleted_at) return fail('not_found', 'not_found');
+    if (!allowed(rec)) return fail('forbidden', 'forbidden');
+    if (op.op === 'delete') {
+      rec.deleted_at = now();
+      return { index, id: op.id, status: 'applied' };
+    }
+    if (op.op === 'transition' && op.type === 'nest') {
+      const err = transition(rec, op.to_status, op.note);
+      if (err) return err.code === 'forbidden' ? fail('forbidden', 'forbidden') : fail('invalid', err.code, { detail: err.detail });
+      return { index, id: op.id, status: 'applied', record: nestProject(rec) };
+    }
+    if (op.op === 'update') {
+      const version = unquote(op.if_match ?? null);
+      if (version && version !== rec.updated_at) return { ...fail('stale', 'stale'), record: project(rec) };
+      const changes = op.changes ?? {};
+      if (op.type === 'observation') patchObs(rec, changes);
+      else if (op.type === 'nest') {
+        const err = patchNest(rec, { ...changes, ...(changes.status ? { status: changes.status } : {}) });
+        if (err) return fail('invalid', err.code, { detail: err.detail });
+      } else {
+        Object.assign(rec, changes, { id: rec.id, updated_at: now() });
+      }
+      return { index, id: op.id, status: 'applied', record: project(rec) };
+    }
+    return fail('invalid', 'validation', { detail: `Opération ${op.op} non gérée` });
+  }
+
+  if (blockExternal) {
+    await page.route(
+      (url) => !['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol.startsWith('http'),
+      (route) => {
+        external.add(new URL(route.request().url()).host);
+        return route.abort('blockedbyclient');
+      },
+    );
+  }
+  await page.route('**/api/v1/**', handle);
+
+  return {
+    state,
+    calls,
+    unhandled,
+    external,
+    get user() {
+      return current;
+    },
+    setUser(key) {
+      current = key ? state.users.find((u) => u.key === key || u.pseudonym === key) : null;
+    },
+    callsTo(method, pathPattern) {
+      return calls.filter((c) => c.method === method && (pathPattern instanceof RegExp ? pathPattern.test(c.path) : c.path === pathPattern));
+    },
+  };
+}
