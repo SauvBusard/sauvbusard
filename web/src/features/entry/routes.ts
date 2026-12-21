@@ -9,6 +9,13 @@ export const routes: RouteDef[] = [
     access: 'user',
   },
   {
+    path: '/observations/:id/modifier',
+    load: () => import('./ObservationEditPage.svelte'),
+    title: 'Modifier l’observation',
+    crumbs: (p) => [{ label: 'Terrain' }, { label: 'Observations', path: '/observations' }, { label: p.id?.slice(0, 8) ?? '', path: `/observations/${p.id}` }, { label: 'Modifier' }],
+    access: 'user',
+  },
+  {
     path: '/observations/serie',
     load: () => import('./SeriesPage.svelte'),
     title: 'Saisie en série',
