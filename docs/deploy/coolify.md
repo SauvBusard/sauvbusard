@@ -13,6 +13,8 @@ Pile complète (API, photos, sauvegarde, sites) déployée depuis `docker-compos
 
 Le fichier compose ne publie aucun port hôte et ne gère pas le TLS : le proxy Traefik de Coolify termine HTTPS et route par domaine.
 
+Les envois de vidéos en cours (`MEDIA_UPLOAD_DIR=/data/uploads`) sont écrits sur disque local, dans le volume `data` : ils survivent à un redémarrage du serveur et l'app reprend là où elle s'était arrêtée. Ils ne sont jamais envoyés vers S3 avant validation complète.
+
 Ordre de démarrage garanti par `depends_on` : `s3` (sain) puis `s3-init` (terminé) puis `db-restore` (terminé) puis `server` (sain) puis `backup`. `web` démarre indépendamment (il sert `/legal.json` en relayant `server`, sans bloquer s'il est absent).
 
 ## 1. DNS
@@ -64,6 +66,12 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `PUBLIC_API_URL` | optionnelle, **build** | Défaut `https://api-bird.bb-bbb.com` ; compilée dans le site. Un changement impose un nouveau build. |
 | `PUBLIC_SNAPSHOT_URL` | optionnelle, **build** | Défaut `<PUBLIC_API_URL>/snapshot/`. |
 | `BLUR_GRID_M`, `SNAPSHOT_INTERVAL_H`, `AUTH_RATE_LIMIT_PER_MIN`, `RUST_LOG` | optionnelles | Défauts : 5000, 24, 10, `info`. |
+| `WEB_SESSION_TTL_H`, `WEB_SESSION_REMEMBER_DAYS` | optionnelles | Durée absolue d'une session web sans « Rester connecté » (24 h) et durée glissante avec (30 jours). |
+| `MEDIA_UPLOAD_TTL_H`, `MEDIA_URL_TTL_S` | optionnelles | Délai avant abandon d'un envoi de vidéo en cours (24 h) ; validité des URL signées de lecture (3600 s). |
+| `VIDEO_QUOTA_BYTES_PER_USER`, `MEDIA_STORAGE_MAX_BYTES` | optionnelles | Quota vidéo par compte (512 Mio) ; plafond du stockage des médias (20 Gio, 0 = sans plafond). |
+| `REGISTRATION_OPEN`, `ACCOUNT_DELETION_GRACE_DAYS` | optionnelles | Inscriptions ouvertes (`true`) ; délai de grâce avant suppression d'un compte (28 jours, 1 à 28). |
+| `SUPPORT_CONTACT` | optionnelle | Contact d'assistance et de modération ; vide : reprend `PRIVACY_CONTACT_EMAIL`. Ne jamais le mettre dans le dépôt. |
+| `SOURCE_COMMIT` | fournie par Coolify | Commit déployé, passé en argument de build `SAUVBUSARD_GIT_SHA` du serveur (version affichée par l'administration : `<version>+<commit>`). `unknown` hors Coolify. |
 | `PHOTO_BUCKET`, `BACKUP_LOCAL_BUCKET` | optionnelles | Défauts `sauvbusard-photos`, `sauvbusard-backup`. |
 | `BACKUP_S3_*` | optionnelles | Voir section 7 (sauvegarde hors site). |
 
@@ -82,7 +90,9 @@ openssl rand -hex 16   # identifiant de clé S3
 - **Dépôt public sans app / clé de déploiement** : onglet **Webhooks**, copier l'URL « GitHub » des webhooks Git manuels, saisir un secret long aléatoire (`openssl rand -hex 32`) dans « GitHub Webhook Secret », puis dans GitHub : dépôt, **Settings**, **Webhooks**, **Add webhook** (URL copiée, même secret, type `application/json`, événement « Push » uniquement). Puis activer « Deploy on push ».
 - Protéger `main` (PR obligatoires et CI verte) : un push sur `main` met en production.
 
-Le premier build compile le serveur Rust, le site Vite : prévoir plusieurs minutes. Les builds suivants réutilisent le cache Docker par couche (dépendances Cargo, et pnpm séparées du code source).
+Le premier build compile le serveur Rust, le module jpegli WebAssembly (image `emscripten/emsdk` épinglée) et le site Vite : prévoir plusieurs minutes. Les builds suivants réutilisent le cache Docker par couche (module jpegli tant que `web/wasm/jpegli/` ne change pas, dépendances pnpm séparées du code source). Comme `SOURCE_COMMIT` change à chaque commit, l'étape `cargo build` du serveur est refaite à chaque déploiement.
+
+La CI (`ci.yml`, jobs `docker-compose` et `docker-build`) valide `docker-compose.yml` et construit les deux images quand `deploy/**`, un Dockerfile, le compose ou un fichier de verrouillage change, avant la fusion sur `main`.
 
 ## 6. Premier démarrage
 
