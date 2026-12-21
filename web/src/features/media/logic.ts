@@ -1,5 +1,6 @@
 import type { MediaItem } from '../../lib/media/types';
 import { mediaId } from '../../lib/media/types';
+import { formatLongDate } from '../../lib/ui/format';
 
 export interface Filters {
   species: string[];
@@ -92,4 +93,8 @@ export function countLabel(n: number, more: boolean): string {
   if (n === 0) return 'Aucun média';
   const base = n === 1 ? '1 média' : `${n} médias`;
   return more ? `${base} chargés` : base;
+}
+
+export function captionOf(label: string): string {
+  return label.replace(/\b(\d{4}-\d{2}-\d{2})\b/g, (iso) => formatLongDate(`${iso}T12:00:00`));
 }

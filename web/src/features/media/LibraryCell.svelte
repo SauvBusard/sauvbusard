@@ -3,6 +3,7 @@
   import { formatDuration } from '../../lib/media/lightboxState';
   import { mediaId, type MediaItem } from '../../lib/media/types';
   import Tooltip from '../../lib/ui/Tooltip.svelte';
+  import { captionOf } from './logic';
   import { TID } from './testids';
 
   let {
@@ -26,6 +27,7 @@
   } = $props();
 
   const id = $derived(mediaId(item));
+  const caption = $derived(captionOf(item.parent_label));
   const duration = $derived(item.kind === 'video' ? formatDuration(item.video?.duration_ms) : null);
 </script>
 
@@ -47,10 +49,10 @@
       width={item.kind === 'photo' ? item.photo!.width : item.video!.poster_width}
       height={item.kind === 'photo' ? item.photo!.height : item.video!.poster_height}
     />
-    <span class="caption">{item.parent_label}</span>
+    <span class="caption" title={caption}>{caption}</span>
   </button>
   {#if mine}
-    <input type="checkbox" class="pick" checked={on} onchange={ontoggle} aria-label={`Sélectionner : ${item.parent_label}`} data-testid={TID.select(id)} />
+    <input type="checkbox" class="pick" checked={on} onchange={ontoggle} aria-label={`Sélectionner : ${caption}`} data-testid={TID.select(id)} />
   {:else if selecting}
     <Tooltip text="Vous ne pouvez mettre à la corbeille que vos médias." placement="top">
       <input type="checkbox" class="pick" disabled aria-label="Sélection impossible : média d’un autre auteur" />
@@ -97,9 +99,7 @@
   .caption {
     font: var(--text-sm);
     color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .pick {
     position: absolute;

@@ -257,13 +257,13 @@
     <header class="head">
       {#if layout === 'page'}
         <div class="title">
-          <h2 class="identity">
+          <h1 class="identity">
             <SpeciesDot code={detail.species} label={speciesLabel(detail.species)} />
             <span class="muted">·</span>
             <span>{labelOf(fullReference.value?.sexes, detail.sex)}</span>
             <span class="muted tnum">×{formatInt(detail.count)}</span>
-          </h2>
-          {@render more()}
+          </h1>
+          <div class="top">{@render buttons('md')}{@render more()}</div>
         </div>
       {/if}
       <div class="meta">
@@ -289,6 +289,21 @@
         {#if view.showUnderReview}<Badge tone="danger" testid={TID.underReview}>En cours d’examen</Badge>{/if}
       </div>
     </header>
+
+    {#snippet buttons(size: 'sm' | 'md')}
+      {#if view.canEdit}
+        <Button {size} icon={PencilIcon} onclick={edit} testid={TID.edit}>Modifier <kbd class="key">e</kbd></Button>
+      {/if}
+      {#if view.canNavigate}
+        <Button {size} icon={NavigationIcon} onclick={openDirections} testid={TID.directions}>Itinéraire</Button>
+        <Button
+          {size}
+          icon={CopyIcon}
+          onclick={() => copy(coordinatesText(detail) ?? '', 'Coordonnées copiées')}
+          testid={TID.copyCoordinates}>Copier les coordonnées</Button
+        >
+      {/if}
+    {/snippet}
 
     {#snippet details()}
       <dl class="facts">
@@ -375,36 +390,29 @@
     {:else}
       <div class="columns">
         <section aria-label="Détails">{@render details()}</section>
-        <section class="side" aria-label="Médias">
-          <h3 class="section">Position</h3>
-          <LazyMiniMap
-            lat={detail.lat}
-            lon={detail.lon}
-            precision={detail.location_precision}
-            kind="observation"
-            code={detail.species}
-            gridM={fullReference.value?.blur_grid_m ?? 5000}
-          />
-          <h3 class="section">Médias</h3>
-          {@render media()}
-        </section>
+        <aside class="side" aria-label="Position et médias">
+          <section class="card">
+            <h2 class="section">Position</h2>
+            <LazyMiniMap
+              lat={detail.lat}
+              lon={detail.lon}
+              precision={detail.location_precision}
+              kind="observation"
+              code={detail.species}
+              gridM={fullReference.value?.blur_grid_m ?? 5000}
+            />
+          </section>
+          <section class="card">
+            <h2 class="section">Médias</h2>
+            {@render media()}
+          </section>
+        </aside>
       </div>
     {/if}
 
-    <footer class="actions">
-      {#if view.canEdit}
-        <Button size="sm" icon={PencilIcon} onclick={edit} testid={TID.edit}>Modifier <kbd class="key">e</kbd></Button>
-      {/if}
-      {#if view.canNavigate}
-        <Button size="sm" icon={NavigationIcon} onclick={openDirections} testid={TID.directions}>Itinéraire</Button>
-        <Button
-          size="sm"
-          icon={CopyIcon}
-          onclick={() => copy(coordinatesText(detail) ?? '', 'Coordonnées copiées')}
-          testid={TID.copyCoordinates}>Copier les coordonnées</Button
-        >
-      {/if}
-    </footer>
+    {#if layout === 'panel'}
+      <footer class="actions">{@render buttons('sm')}</footer>
+    {/if}
   </article>
 
   <Dialog bind:open={phoneOpen} title="Envoyer au téléphone" description="Scannez le code avec l’appareil photo du téléphone pour ouvrir l’itinéraire." width={360} testid={TID.phoneDialog}>
@@ -428,16 +436,16 @@
     min-height: 100%;
   }
   .body.page {
-    max-width: 1040px;
     padding: 0;
+    gap: var(--space-4);
   }
   .head {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-1);
   }
   .title {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-2);
   }
@@ -460,10 +468,25 @@
     align-content: start;
   }
   .section {
-    margin: 0;
-    font: var(--text-sm);
+    margin: 0 0 var(--space-2);
+    font: var(--text-xs);
     font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     color: var(--text-muted);
+  }
+  .card {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
   .meta {
     margin: 0;
@@ -537,8 +560,8 @@
   }
   .columns {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-8);
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: var(--space-6);
     align-items: start;
   }
   .actions {

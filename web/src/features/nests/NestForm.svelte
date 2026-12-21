@@ -88,7 +88,7 @@
         labels: Object.fromEntries(FIELDS.map((f) => [f.key, f.label])),
         format: (field, value) => {
           const spec = FIELDS.find((f) => f.key === field);
-          if (value === null || value === undefined || value === '') return '—';
+          if (value === null || value === undefined || value === '') return '–';
           if (spec?.kind === 'select') return options(spec).find((o) => o.value === String(value))?.label ?? String(value);
           return value;
         },

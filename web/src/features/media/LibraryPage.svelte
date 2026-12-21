@@ -16,6 +16,7 @@
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorState from '../../lib/ui/ErrorState.svelte';
   import { formatInt, formatLongDate } from '../../lib/ui/format';
+  import PageHeader from '../../lib/ui/PageHeader.svelte';
   import Select from '../../lib/ui/Select.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import Switch from '../../lib/ui/Switch.svelte';
@@ -228,7 +229,9 @@
 
 <section class="library" data-testid={TID.screen}>
   <div class="bar" role="search" aria-label="Filtres de la photothèque">
-    <h1 tabindex="-1">Photothèque</h1>
+    <PageHeader title="Photothèque">
+      <span aria-live="polite" data-testid={TID.count}>{status}</span>
+    </PageHeader>
     <div class="fields">
       <Select label="Espèce" value={filters.species[0] ?? ''} options={speciesOptions} onchange={(e) => setFilters({ species: e.currentTarget.value ? [e.currentTarget.value] : [] })} testid={TID.filter.species} />
       <Select label="Type" value={filters.type} options={typeOptions} onchange={(e) => setFilters({ type: e.currentTarget.value as Filters['type'] })} testid={TID.filter.type} />
@@ -237,7 +240,6 @@
       <div class="switch"><Switch label="Mes médias" checked={filters.mine} onclick={() => setFilters({ mine: !filters.mine })} testid={TID.filter.mine} /></div>
       {#if filtered}<Button variant="quiet" size="sm" onclick={clearAll} testid={TID.filter.clear}>Effacer les filtres</Button>{/if}
     </div>
-    <p class="count" aria-live="polite" data-testid={TID.count}>{status}</p>
   </div>
 
   {#if selectedCount}
@@ -263,14 +265,14 @@
       </div>
     </div>
   {:else if error && !items.length}
-    <ErrorState title="Photothèque indisponible" message={error instanceof ApiError && error.status ? 'Le serveur a répondu par une erreur.' : 'Connexion impossible au serveur.'} code={error instanceof ApiError ? error.code : undefined} onretry={() => void load(true)} testid="library.error_state" />
+    <ErrorState title="Impossible de charger la photothèque" message={error instanceof ApiError && error.status ? 'Le serveur a répondu par une erreur.' : 'Connexion impossible au serveur.'} code={error instanceof ApiError ? error.code : undefined} onretry={() => void load(true)} testid="library.error_state" />
   {:else if !items.length}
     {#if filtered}
-      <EmptyState icon={ImagesIcon} title="Aucun résultat pour ces filtres." text="Élargissez la période ou changez d’espèce." testid={TID.empty}>
+      <EmptyState icon={ImagesIcon} title="Aucun média ne correspond aux filtres" text="Élargissez la période ou changez d’espèce." testid={TID.empty}>
         {#snippet action()}<Button onclick={clearAll}>Effacer les filtres</Button>{/snippet}
       </EmptyState>
     {:else}
-      <EmptyState icon={ImagesIcon} title="Aucun média pour l’instant." text="Les photos et vidéos ajoutées aux observations et aux nids apparaissent ici." testid={TID.empty}>
+      <EmptyState icon={ImagesIcon} title="Aucun média" text="Les photos et vidéos ajoutées aux observations et aux nids apparaissent ici." testid={TID.empty}>
         {#snippet action()}<Button variant="primary" href="/observations/nouvelle">Nouvelle observation</Button>{/snippet}
       </EmptyState>
     {/if}
@@ -323,30 +325,19 @@
     background: var(--canvas);
     border-bottom: 1px solid var(--border);
   }
-  h1 {
-    margin: 0;
-    font: var(--title-md);
-  }
   .fields {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
     gap: var(--space-3) var(--space-4);
   }
-  .fields :global(select),
-  .fields :global(input[type='text']) {
-    min-width: 150px;
+  .fields > :global(.field) {
+    width: 168px;
   }
   .switch {
     display: flex;
     align-items: center;
     height: var(--control-h);
-  }
-  .count {
-    margin: 0;
-    font: var(--text-sm);
-    color: var(--text-muted);
-    min-height: 1.125rem;
   }
   .selection {
     position: sticky;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MediaItem } from '../../lib/media/types';
-import { countLabel, filtersFromSearch, filtersToParams, filtersToQuery, groupByDay, isFiltered, isSelectable, mergePage, toggleSelected } from './logic';
+import { captionOf, countLabel, filtersFromSearch, filtersToParams, filtersToQuery, groupByDay, isFiltered, isSelectable, mergePage, toggleSelected } from './logic';
 
 function item(id: string, date: string, author = 'u1'): MediaItem {
   return {
@@ -47,5 +47,12 @@ describe('library logic', () => {
     expect(countLabel(0, false)).toBe('Aucun média');
     expect(countLabel(60, true)).toBe('60 médias chargés');
     expect(countLabel(1, false)).toBe('1 média');
+  });
+});
+
+describe('captionOf', () => {
+  it('replaces ISO dates with long French dates', () => {
+    expect(captionOf('Busard cendré · 2026-08-11')).toBe('Busard cendré · 11 août 2026');
+    expect(captionOf('Sans date')).toBe('Sans date');
   });
 });
