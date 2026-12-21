@@ -611,6 +611,8 @@ Connectée `obs_alice`. Fichier `qa/fixtures/serie.tsv` (5 lignes fictives, dont
 | 12 | Ne garder que 2 de ses observations ; `Suppr`, confirmer ; puis « Annuler » dans le toast | Lignes retirées puis revenues ; (test) `deleted_at` nul | `ws.actions.trash`, `confirm.ok`, `toast.undo` |
 | 13 | `/observations/serie`, coller le contenu de `serie.tsv` | 5 lignes ; 3 valides, 2 en erreur (« Heure obligatoire », « Espèce « BSM » ») | `series.grid`, `series.row.<i>.status` |
 | 14 | Correction proposée « BSM → Busard Saint-Martin » pour toutes les lignes ; saisir l'heure manquante ; « Enregistrer » | Grille vide ; (test) 5 observations créées avec les bonnes espèces | `series.fix`, `series.cell.<i>.time`, `series.save` |
+| 15 | `/nids/nouveau` : position `48.7, 5.9`, espèce Busard cendré, statut « Nid localisé », « Enregistrer » | Toast « Nid enregistré » ; ouverture de la fiche du nid ; (test) `POST /nests` avec `lat`, `lon`, `season_year` | `entry.nest.screen`, `entry.nest.position`, `entry.nest.species`, `entry.nest.status`, `entry.nest.save` |
+| 16 | Ouvrir `/observations/<id>/modifier` d'une de ses observations, changer l'effectif, `Ctrl+Entrée` | Retour au panneau ; (test) `PUT /observations/<id>` avec `If-Match` | `entry.obs.count`, `entry.obs.save` |
 
 ### P40 Fiche de nid au bureau — web
 

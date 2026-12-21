@@ -1,5 +1,5 @@
 <script lang="ts">
-  import PagePlaceholder from '../../lib/ui/PagePlaceholder.svelte';
+  import ObservationForm from './ObservationForm.svelte';
 </script>
 
-<PagePlaceholder title="Nouvelle observation" owner="T64" testid="entry.screen" />
+<ObservationForm />
