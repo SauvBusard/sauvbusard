@@ -1,5 +1,5 @@
 <script lang="ts">
-  import PagePlaceholder from '../../lib/ui/PagePlaceholder.svelte';
+  import Workspace from './Workspace.svelte';
 </script>
 
-<PagePlaceholder title="Nids" owner="T62 et T63" testid="ws.table" />
+<Workspace mode="nests" />
