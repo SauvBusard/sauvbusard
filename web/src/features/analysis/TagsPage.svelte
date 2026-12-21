@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { query } from '../../lib/opendata/db';
+  import { query } from '../../lib/opendata/duckdb';
   import DataTable from './components/DataTable.svelte';
   import { tagSearchSql } from '../../lib/opendata/queries';
   import { codeLabel, snapshot } from '../../lib/opendata/snapshot.svelte';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeValue, readableError } from './db';
+import { normalizeValue, readableError } from './duckdb';
 
 describe('normalizeValue', () => {
   it('converts bigint to number when safe', () => {

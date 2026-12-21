@@ -4,7 +4,7 @@
   import { quickChart, type ChartKind } from '../../lib/opendata/charts';
   import { SQL_ROW_LIMIT } from '../../app/config';
   import { toCsv, type Cell } from '../../lib/export/csv';
-  import { cancelQuery, queryLimited, readableError } from '../../lib/opendata/db';
+  import { cancelQuery, queryLimited, readableError } from '../../lib/opendata/duckdb';
   import { downloadText } from '../../lib/export/download';
   import { SQL_EXAMPLES } from './examples';
   import { decodeQuery, encodeQuery } from '../../lib/export/share';

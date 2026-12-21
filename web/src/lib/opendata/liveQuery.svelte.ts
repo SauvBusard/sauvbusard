@@ -1,4 +1,4 @@
-import { queryObjects } from './db';
+import { queryObjects } from './duckdb';
 import type { Cell } from '../export/csv';
 
 export function liveQuery<T extends Record<string, Cell>>(sqlFn: () => string | null) {

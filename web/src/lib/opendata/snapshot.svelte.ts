@@ -1,5 +1,5 @@
 import type { FeatureCollection } from 'geojson';
-import { loadTables, queryObjects } from './db';
+import { loadTables, queryObjects } from './duckdb';
 import { config } from '../../app/config';
 import type { SnapshotManifest } from './schema';
 

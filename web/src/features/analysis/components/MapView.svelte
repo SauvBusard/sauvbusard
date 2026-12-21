@@ -8,7 +8,7 @@
   import { canvasToBlob, downloadBlob } from '../../../lib/export/download';
   import { filters } from '../../../lib/opendata/filters.svelte';
   import { cellPolygon, densitySql, nestPointsSql } from '../../../lib/opendata/queries';
-  import { queryObjects } from '../../../lib/opendata/db';
+  import { queryObjects } from '../../../lib/opendata/duckdb';
   import { snapshot } from '../../../lib/opendata/snapshot.svelte';
   import { speciesColor, SPECIES_COLORS } from '../../../lib/opendata/species';
   import { TID } from '../testids';
