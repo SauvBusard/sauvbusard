@@ -46,7 +46,6 @@ Types de données collectées (cocher uniquement ceux-ci) :
 
 | Catégorie Play | Type | Collectée | Partagée | Obligatoire | Finalité |
 |---|---|---|---|---|---|
-| Infos personnelles | Adresse e-mail | Oui | Non | Oui | Gestion du compte, fonctionnalités de l'app |
 | Infos personnelles | Nom (pseudonyme, nom affiché facultatif) | Oui | Non | Oui (pseudonyme) | Gestion du compte, fonctionnalités de l'app |
 | Infos personnelles | ID utilisateur | Oui | Non | Oui | Gestion du compte, fonctionnalités de l'app |
 | Position | Position précise | Oui | Non | Oui pour saisir une observation | Fonctionnalités de l'app (uniquement pendant l'utilisation, jamais en arrière-plan) |
