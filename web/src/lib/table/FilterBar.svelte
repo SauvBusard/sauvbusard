@@ -155,8 +155,7 @@
 </div>
 
 {#snippet chip(def: FilterDef)}
-  {@const value = values[def.key]}
-  <span class={['chipwrap', { draft: value === undefined }]}>
+  <span class={['chipwrap', { draft: values[def.key] === undefined }]}>
     <Popover
       label={def.label}
       bind:open={() => openKey === def.key, (v) => {
@@ -169,11 +168,11 @@
     >
       {#snippet trigger({ toggle, expanded, controls })}
         <button type="button" class="chip main" aria-expanded={expanded} aria-controls={controls} onclick={toggle} data-testid={FILTERS.chip(def.key)}>
-          {value !== undefined ? chipLabel(def, value) : `${def.label} : …`}
+          {values[def.key] !== undefined ? chipLabel(def, values[def.key]!) : `${def.label} : …`}
         </button>
       {/snippet}
       {#snippet children({ close })}
-        <FilterEditor {def} value={value ?? ''} onclose={close} />
+        <FilterEditor {def} value={values[def.key] ?? ''} onclose={close} />
       {/snippet}
     </Popover>
     <button type="button" class="x" aria-label="Retirer le filtre {def.label}" onclick={() => remove(def)} data-testid={FILTERS.chipRemove(def.key)}>

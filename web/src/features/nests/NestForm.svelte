@@ -125,11 +125,10 @@
   {#if error}<Banner tone="error" testid={TID.error}>{error}</Banner>{/if}
 
   {#each SECTIONS as section (section.key)}
-    {@const fields = specs.filter((s) => s.section === section.key)}
     <details class="section" bind:open={open[section.key]} data-testid={TID.formSection(section.key)}>
       <summary>{section.label}</summary>
       <div class="grid">
-        {#each fields as spec (spec.key)}
+        {#each specs.filter((s) => s.section === section.key) as spec (spec.key)}
           {#if spec.kind === 'text'}
             <TextField label={spec.label} bind:value={text[spec.key]} error={errors[spec.key]} help={warningFor(spec.key)} maxlength={spec.max} testid={TID.formField(spec.key)} mono={spec.key.includes('code') || spec.key.includes('ring')} />
           {:else if spec.kind === 'moves'}
