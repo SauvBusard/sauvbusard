@@ -2,6 +2,7 @@
   import { sectorName } from '../../lib/table/sectors.svelte';
   import CopyIcon from '@lucide/svelte/icons/copy';
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+  import ExpandIcon from '@lucide/svelte/icons/expand';
   import FlagIcon from '@lucide/svelte/icons/flag';
   import LinkIcon from '@lucide/svelte/icons/link';
   import NavigationIcon from '@lucide/svelte/icons/navigation';
@@ -411,7 +412,10 @@
     {/if}
 
     {#if layout === 'panel'}
-      <footer class="actions">{@render buttons('sm')}</footer>
+      <footer class="actions">
+        <Button size="sm" icon={ExpandIcon} href={href(`/observations/${id}`)} testid={TID.openFull}>Ouvrir la fiche <span class="muted">⇧⏎</span></Button>
+        {@render buttons('sm')}
+      </footer>
     {/if}
   </article>
 

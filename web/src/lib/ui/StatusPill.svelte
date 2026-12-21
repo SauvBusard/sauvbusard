@@ -72,7 +72,7 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
-    font: var(--text-sm);
+    font: inherit;
     color: var(--text);
     white-space: nowrap;
     --fill: var(--fill-l);
