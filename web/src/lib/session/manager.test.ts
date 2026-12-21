@@ -174,12 +174,18 @@ afterEach(() => {
 });
 
 describe('login', () => {
+  it('forwards the remember-me choice', async () => {
+    const r = rig({ '/auth/login': () => json(200, pair('u1', 'secret-token')) });
+    await r.manager.login('alice', 'pw', true);
+    expect(r.fetch.calls[0]!.body).toEqual({ login: 'alice', password: 'pw', session: 'web', remember: true });
+  });
+
   it('sends web session, requested-with header and credentials include, stores no token', async () => {
     const r = rig({ '/auth/login': () => json(200, pair('u1', 'secret-token')) });
     const result = await r.manager.login('alice', 'pw');
     expect(result.kind).toBe('session');
     const call = r.fetch.calls[0]!;
-    expect(call.body).toEqual({ login: 'alice', password: 'pw', session: 'web' });
+    expect(call.body).toEqual({ login: 'alice', password: 'pw', session: 'web', remember: false });
     expect((call.init.headers as Record<string, string>)['X-Requested-With']).toBe('sauvbusard');
     expect(call.init.credentials).toBe('include');
     expect(r.manager.state.status).toBe('authenticated');
@@ -539,7 +545,7 @@ describe('register', () => {
     expect(logout.body).toEqual({ refresh_token: 'rt-123' });
     expect((logout.init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     const login = r.fetch.calls.find((c) => c.path === '/auth/login')!;
-    expect(login.body).toEqual({ login: 'nouveau', password: 'motdepasse-long', session: 'web' });
+    expect(login.body).toEqual({ login: 'nouveau', password: 'motdepasse-long', session: 'web', remember: false });
     expect(r.manager.accessToken).toBe('web-token');
     expect(r.manager.state.status).toBe('authenticated');
   });

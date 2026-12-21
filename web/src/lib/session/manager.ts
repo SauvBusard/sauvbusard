@@ -85,8 +85,8 @@ export class SessionManager {
     return this.refresh();
   }
 
-  async login(login: string, password: string): Promise<LoginResult> {
-    const body = await authApi.login(this.deps.transport, login, password);
+  async login(login: string, password: string, remember = false): Promise<LoginResult> {
+    const body = await authApi.login(this.deps.transport, login, password, remember);
     if (isChallenge(body)) return { kind: 'mfa', challenge: body };
     this.adopt(body, true);
     return { kind: 'session', pair: body };
@@ -98,8 +98,8 @@ export class SessionManager {
     return pair;
   }
 
-  async recover(req: RecoverRequest): Promise<LoginResult> {
-    const body = await authApi.recover(this.deps.transport, req);
+  async recover(req: RecoverRequest, remember = false): Promise<LoginResult> {
+    const body = await authApi.recover(this.deps.transport, req, remember);
     if (isChallenge(body)) return { kind: 'mfa', challenge: body };
     this.adopt(body, true);
     return { kind: 'session', pair: body };

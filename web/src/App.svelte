@@ -1,14 +1,212 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { router, installRouter } from './app/router.svelte';
+  import { onMount, tick } from 'svelte';
+  import { documentTitle } from './app/match';
+  import { layout } from './app/layout.svelte';
+  import type { NavContext } from './app/nav';
+  import { goTargets } from './app/nav';
+  import Forbidden from './app/Forbidden.svelte';
+  import NotFound from './app/NotFound.svelte';
+  import Palette from './app/Palette.svelte';
+  import { closePanel, panel, syncPanelFromUrl } from './app/panel';
+  import { applyPrefs, prefs } from './app/prefs.svelte';
+  import { href, installRouter, navigate, router } from './app/router.svelte';
+  import { ROUTES } from './app/routes';
   import RouteView from './app/RouteView.svelte';
-  import { manager } from './lib/session/index.svelte';
+  import Shell from './app/Shell.svelte';
+  import ShortcutsDialog from './app/ShortcutsDialog.svelte';
+  import type { Crumb, RouteDef } from './app/types';
+  import ConsentGate from './features/auth/gates/ConsentGate.svelte';
+  import DeletionGate from './features/auth/gates/DeletionGate.svelte';
+  import MfaRequiredGate from './features/auth/gates/MfaRequiredGate.svelte';
+  import NarrowGate from './features/auth/gates/NarrowGate.svelte';
+  import PendingGate from './features/auth/gates/PendingGate.svelte';
+  import TermsGate from './features/auth/gates/TermsGate.svelte';
+  import { manager, session } from './lib/session/index.svelte';
+  import { isTypingTarget, matchesCombo } from './lib/ui/keys';
+  import Toaster from './lib/ui/Toaster.svelte';
+
+  applyPrefs();
+
+  let paletteOpen = $state(false);
+  let shortcutsOpen = $state(false);
+  let narrowContinue = $state(false);
+  let shell = $state<ReturnType<typeof Shell>>();
+  let announce = $state('');
+  let firstRender = true;
+
+  const match = $derived(router.match);
+  const def = $derived<RouteDef | null>(match?.def ?? null);
+  const params = $derived(match?.params ?? {});
+  const crumbs = $derived<Crumb[]>(def ? (typeof def.crumbs === 'function' ? def.crumbs(params) : def.crumbs) : []);
+  const title = $derived(def ? (typeof def.title === 'function' ? def.title(params) : def.title) : 'Introuvable');
+  const ctx = $derived<NavContext>({
+    me: session.me,
+    blocked: !!session.gate,
+    path: router.path,
+    href,
+    counts: { approvals: session.me?.pending_approvals ?? null, reports: session.me?.open_reports ?? null },
+  });
+
+  type View =
+    | { kind: 'wait' }
+    | { kind: 'redirect'; to: string }
+    | { kind: 'bare' }
+    | { kind: 'home' }
+    | { kind: 'gate'; gate: 'consent' | 'terms' | 'deletion' }
+    | { kind: 'shell'; content: 'page' | 'pending' | 'mfa' | 'forbidden' | 'narrow' | 'notfound' | 'wait' };
+
+  const view = $derived.by<View>(() => {
+    if (!def || !match) return { kind: 'shell', content: 'notfound' };
+    if (def.redirect) return { kind: 'redirect', to: typeof def.redirect === 'function' ? def.redirect(params, new URLSearchParams(router.search)) : def.redirect };
+    const authed = session.status === 'authenticated';
+    if (def.layout === 'home') {
+      if (authed && !session.gate) return { kind: 'redirect', to: '/carte' };
+      return session.status === 'unknown' ? { kind: 'wait' } : { kind: 'home' };
+    }
+    if (def.layout === 'bare') {
+      if (authed && router.path === '/connexion') {
+        const suite = new URLSearchParams(router.search).get('suite');
+        return { kind: 'redirect', to: suite && suite.startsWith('/') && !suite.startsWith('//') ? suite : '/carte' };
+      }
+      return { kind: 'bare' };
+    }
+    if (def.access !== 'public') {
+      if (session.status === 'unknown') return { kind: 'shell', content: 'wait' };
+      if (!authed) {
+        const reason = session.signedOutReason === 'expired' ? '&raison=expiree' : '';
+        return { kind: 'redirect', to: `/connexion?suite=${encodeURIComponent(`${router.path}${router.search}`)}${reason}` };
+      }
+      const gate = session.gate;
+      if (gate === 'consent' || gate === 'terms' || gate === 'deletion') return { kind: 'gate', gate };
+      if (gate === 'pending' && !def.allowWhenBlocked) return { kind: 'shell', content: 'pending' };
+      if (def.access === 'admin') {
+        if (session.me?.role !== 'admin') return { kind: 'shell', content: 'forbidden' };
+        if (!session.me.mfa_session) return { kind: 'shell', content: 'mfa' };
+      }
+    }
+    if (layout.phone && !def.narrowOk && !narrowContinue) return { kind: 'shell', content: 'narrow' };
+    return { kind: 'shell', content: 'page' };
+  });
+
+  $effect(() => {
+    if (view.kind === 'redirect') navigate(view.to, { replace: true });
+  });
+
+  $effect(() => {
+    void router.path;
+    narrowContinue = false;
+    syncPanelFromUrl();
+  });
+
+  $effect(() => {
+    void router.search;
+    syncPanelFromUrl();
+  });
+
+  $effect(() => {
+    document.title = documentTitle(title, crumbs);
+  });
+
+  async function onPageReady() {
+    if (firstRender) {
+      firstRender = false;
+      return;
+    }
+    await tick();
+    const h1 = document.querySelector<HTMLElement>('main h1, #contenu h1');
+    if (h1) {
+      if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1');
+      h1.focus({ preventScroll: true });
+    }
+    announce = title;
+  }
+
+  $effect(() => {
+    if (view.kind === 'bare' || view.kind === 'gate' || view.kind === 'home') void onPageReady();
+  });
+
+  let pendingG = false;
+  let gTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function onkeydown(e: KeyboardEvent) {
+    if (matchesCombo(e, 'Mod+K')) {
+      e.preventDefault();
+      paletteOpen = !paletteOpen;
+      return;
+    }
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape') {
+      if (panel.target) {
+        e.preventDefault();
+        closePanel();
+      }
+      return;
+    }
+    if (!prefs.shortcuts || isTypingTarget(e.target)) return;
+    if (pendingG) {
+      pendingG = false;
+      if (gTimer) clearTimeout(gTimer);
+      const target = goTargets(ROUTES, ctx).get(e.key.toLowerCase());
+      if (target) {
+        e.preventDefault();
+        navigate(target);
+      }
+      return;
+    }
+    if (e.key === 'g') {
+      pendingG = true;
+      gTimer = setTimeout(() => (pendingG = false), 1500);
+    } else if (e.key === '?') {
+      e.preventDefault();
+      shortcutsOpen = true;
+    } else if (e.key === '[' && view.kind === 'shell') {
+      e.preventDefault();
+      shell?.toggleSidebar();
+    }
+  }
 
   onMount(() => {
     const uninstall = installRouter();
     void manager.resume();
-    return uninstall;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && session.status === 'authenticated') void manager.reloadMe();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      uninstall();
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   });
 </script>
 
-<RouteView match={router.match} />
+<svelte:window {onkeydown} />
+
+{#if view.kind === 'bare' && match}
+  <RouteView {match} padded={false} />
+{:else if view.kind === 'home' && match}
+  <RouteView {match} padded={false} />
+{:else if view.kind === 'gate'}
+  {#if view.gate === 'consent'}<ConsentGate />{:else if view.gate === 'terms'}<TermsGate />{:else}<DeletionGate />{/if}
+{:else if view.kind === 'shell'}
+  <Shell bind:this={shell} {ctx} {crumbs} onpalette={() => (paletteOpen = true)} onshortcuts={() => (shortcutsOpen = true)}>
+    {#if view.content === 'page' && match}
+      <RouteView {match} onready={onPageReady} />
+    {:else if view.content === 'pending'}
+      <PendingGate />
+    {:else if view.content === 'mfa'}
+      <MfaRequiredGate />
+    {:else if view.content === 'forbidden'}
+      <Forbidden />
+    {:else if view.content === 'narrow'}
+      <NarrowGate oncontinue={() => (narrowContinue = true)} />
+    {:else if view.content === 'notfound'}
+      <NotFound />
+    {/if}
+  </Shell>
+{/if}
+
+<Palette bind:open={paletteOpen} {ctx} onshortcuts={() => (shortcutsOpen = true)} />
+<ShortcutsDialog bind:open={shortcutsOpen} />
+<Toaster />
+<div class="sr-only" role="status" aria-live="polite">{announce}</div>

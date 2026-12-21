@@ -1,0 +1,77 @@
+import type { Me } from '../lib/session/types';
+import type { SidebarGroup, SidebarItem } from '../lib/ui/Sidebar.svelte';
+import { SHELL } from './testids';
+import type { NavCount, NavGroup, RouteDef } from './types';
+
+const GROUPS: { id: NavGroup; label: string; testid?: string }[] = [
+  { id: 'field', label: 'Terrain', testid: SHELL.sidebarGroup('field') },
+  { id: 'analysis', label: 'Analyse', testid: SHELL.sidebarGroup('analysis') },
+  { id: 'admin', label: 'Administration', testid: SHELL.sidebarGroup('admin') },
+];
+
+const COUNT_LABEL: Record<NavCount, (n: number) => string> = {
+  approvals: (n) => `${n} compte${n > 1 ? 's' : ''} en attente`,
+  reports: (n) => `${n} signalement${n > 1 ? 's' : ''} ouvert${n > 1 ? 's' : ''}`,
+  trash: (n) => `${n} élément${n > 1 ? 's' : ''} dans la corbeille`,
+};
+
+export interface NavContext {
+  me: Me | null;
+  blocked: boolean;
+  path: string;
+  href: (path: string) => string;
+  counts: Partial<Record<NavCount, number | null>>;
+}
+
+export function canSee(def: RouteDef, ctx: NavContext): boolean {
+  if (def.redirect) return false;
+  if (def.access === 'public') return true;
+  if (!ctx.me) return false;
+  if (ctx.blocked && !def.allowWhenBlocked) return false;
+  if (def.access === 'admin') return ctx.me.role === 'admin';
+  return true;
+}
+
+function isActive(def: RouteDef, path: string): boolean {
+  if (def.path === path) return true;
+  if (def.path === '/analyse' || def.path === '/admin') return false;
+  return path.startsWith(`${def.path}/`);
+}
+
+function toItem(def: RouteDef, ctx: NavContext): SidebarItem {
+  const nav = def.nav!;
+  const count = nav.count ? (ctx.counts[nav.count] ?? null) : null;
+  return {
+    label: nav.label ?? (typeof def.title === 'string' ? def.title : def.path),
+    href: ctx.href(def.path),
+    icon: nav.icon,
+    testid: nav.testid,
+    active: isActive(def, ctx.path),
+    count,
+    countLabel: nav.count && count ? COUNT_LABEL[nav.count](count) : undefined,
+    countTestid: nav.count && nav.count !== 'trash' ? SHELL.sidebarCount(nav.count) : undefined,
+    shortcut: nav.goKey ? `g ${nav.goKey}` : undefined,
+  };
+}
+
+export function buildNav(routes: RouteDef[], ctx: NavContext): { groups: SidebarGroup[]; footer: SidebarItem[] } {
+  const visible = routes.filter((r) => r.nav && canSee(r, ctx));
+  const byOrder = (a: RouteDef, b: RouteDef) => a.nav!.order - b.nav!.order;
+  const groups = GROUPS.map((g) => ({
+    id: g.id,
+    label: g.label,
+    testid: g.testid,
+    items: visible.filter((r) => r.nav!.group === g.id).sort(byOrder).map((r) => toItem(r, ctx)),
+  })).filter((g) => g.items.length);
+  const footer = visible
+    .filter((r) => r.nav!.group === 'footer' || r.nav!.group === 'public')
+    .sort((a, b) => (a.nav!.group === b.nav!.group ? byOrder(a, b) : a.nav!.group === 'footer' ? -1 : 1))
+    .map((r) => toItem(r, ctx));
+  return { groups, footer };
+}
+
+export function goTargets(routes: RouteDef[], ctx: NavContext): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const r of routes) if (r.nav?.goKey && canSee(r, ctx)) map.set(r.nav.goKey, r.path);
+  return map;
+}

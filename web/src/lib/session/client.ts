@@ -44,14 +44,18 @@ export async function call<T>(
 }
 
 export const authApi = {
-  login: (t: Transport, login: string, password: string) =>
-    call<TokenPair | MfaChallenge>(t, '/auth/login', { method: 'POST', body: { login, password, session: 'web' }, cookie: true }),
+  login: (t: Transport, login: string, password: string, remember = false) =>
+    call<TokenPair | MfaChallenge>(t, '/auth/login', {
+      method: 'POST',
+      body: { login, password, session: 'web', remember },
+      cookie: true,
+    }),
   loginMfa: (t: Transport, mfaToken: string, code: string) =>
     call<TokenPair>(t, '/auth/login/mfa', { method: 'POST', body: { mfa_token: mfaToken, code }, cookie: true }),
   register: (t: Transport, req: RegisterRequest) =>
     call<TokenPair & { recovery_codes: string[] }>(t, '/auth/register', { method: 'POST', body: req }),
-  recover: (t: Transport, req: RecoverRequest) =>
-    call<TokenPair | MfaChallenge>(t, '/auth/recover', { method: 'POST', body: { ...req, session: 'web' }, cookie: true }),
+  recover: (t: Transport, req: RecoverRequest, remember = false) =>
+    call<TokenPair | MfaChallenge>(t, '/auth/recover', { method: 'POST', body: { ...req, session: 'web', remember }, cookie: true }),
   refresh: (t: Transport) => call<TokenPair>(t, '/auth/refresh', { method: 'POST', cookie: true }),
   logout: (t: Transport) => call<void>(t, '/auth/logout', { method: 'POST', cookie: true }),
   revoke: (t: Transport, refreshToken: string) =>

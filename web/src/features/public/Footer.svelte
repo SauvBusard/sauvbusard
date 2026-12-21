@@ -1,44 +1,49 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { config } from '../../app/config';
-  import { fetchLegal, type Legal } from './legal';
+  import { loadReference, reference } from '../../app/reference.svelte';
+  import { href } from '../../app/router.svelte';
   import { TID } from './testids';
 
-  let legal = $state<Legal | null>(null);
+  let { compact = false }: { compact?: boolean } = $props();
   let logoOk = $state(true);
-
-  onMount(async () => {
-    legal = await fetchLegal(config.publicUrl('legal.json'));
-  });
+  onMount(() => void loadReference());
+  const ref = $derived(reference.value);
 </script>
 
-<footer data-testid={TID.legal.footer}>
-  <div class="inner">
+<footer class={['footer', { compact }]} data-testid={TID.legal.footer}>
+  <div class="cols">
     <div class="text">
       <p>
-        Données ouvertes sous licence
-        <a href="https://opendatacommons.org/licenses/odbl/1-0/" rel="noreferrer">ODbL 1.0</a>, attribution « Contributeurs SauvBusard ».
-        Code source sous licence MIT :
-        <a href={config.codeUrl} rel="noreferrer">{config.codeUrl.replace('https://', '')}</a>.
-      </p>
-      <p class="muted">
-        Projet mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO). Fond de carte :
-        <a href="https://openfreemap.org" rel="noreferrer">OpenFreeMap</a>, données © contributeurs
+        Données ouvertes sous licence <a href="https://opendatacommons.org/licenses/odbl/1-0/" rel="noreferrer">ODbL 1.0</a>, attribution « Contributeurs
+        SauvBusard » · code source sous licence <a href={config.codeUrl} rel="noreferrer">MIT</a> · fond de carte
+        <a href="https://openfreemap.org" rel="noreferrer">OpenFreeMap</a>, © contributeurs
         <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap</a>.
       </p>
-      {#if legal}
-        <p data-testid={TID.legal.footerContact}>
-          Responsable du traitement : {legal.dataController}. Contact données personnelles :
-          <a href={`mailto:${legal.contactEmail}`}>{legal.contactEmail}</a>.
-        </p>
-      {/if}
+      <p data-testid={TID.legal.footerContact}>
+        {#if ref}
+          Responsable du traitement : {ref.data_controller} · Données personnelles :
+          <a href="mailto:{ref.privacy_contact_email}">{ref.privacy_contact_email}</a>
+          {#if ref.support_contact && ref.support_contact !== ref.privacy_contact_email}
+            · Contact : <a href="mailto:{ref.support_contact}">{ref.support_contact}</a>
+          {/if}
+        {:else}
+          Responsable du traitement et contact : voir <a href={href('/confidentialite')}>Confidentialité</a>.
+        {/if}
+      </p>
+      <p class="links">
+        <a href={href('/regles')}>Règles de la communauté</a>
+        <a href={href('/confidentialite')}>Confidentialité</a>
+        <a href={href('/a-propos')}>À propos</a>
+      </p>
     </div>
     {#if logoOk}
       <img
+        class="partner"
         src={config.publicUrl('partners/lpo-54-55-88.png')}
         alt="LPO Meurthe-et-Moselle, Meuse, Vosges"
-        width="275"
-        height="126"
+        width="183"
+        height="84"
         data-testid={TID.legal.footerPartnerLogo}
         onerror={() => (logoOk = false)}
       />
@@ -47,32 +52,48 @@
 </footer>
 
 <style>
-  footer {
+  .footer {
     border-top: 1px solid var(--border);
-    background: var(--surface);
-    margin-top: 2rem;
-    font-size: 0.9rem;
+    background: var(--surface-muted);
+    font: var(--text-sm);
+    color: var(--text-muted);
   }
-  .inner {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 1rem;
+  .cols {
     display: flex;
-    flex-wrap: wrap;
-    gap: 1rem 2rem;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-6);
+    max-width: 1392px;
+    margin: 0 auto;
+    padding: var(--space-6) var(--space-6);
+  }
+  .compact .cols {
+    padding: var(--space-4) var(--gutter);
+    max-width: none;
   }
   .text {
-    flex: 1 1 420px;
+    display: grid;
+    gap: var(--space-2);
+    max-width: 90ch;
   }
-  p {
-    margin: 0 0 0.4rem;
+  a {
+    color: var(--text);
   }
-  img {
-    max-width: 100%;
+  .links {
+    display: flex;
+    gap: var(--space-4);
+  }
+  .partner {
+    flex: none;
     height: auto;
+    padding: var(--space-1);
+    border-radius: var(--radius-control);
     background: #fff;
-    border-radius: 6px;
+  }
+  @media (max-width: 900px) {
+    .cols {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 </style>
