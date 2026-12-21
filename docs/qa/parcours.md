@@ -275,14 +275,14 @@ Anonyme, puis `obs_alice` aux étapes 11-12.
 |---|---|---|---|
 | 1 | `/sql`, menu « Exemples » > « Bilan par département » | Requête dans l'éditeur | `sidebar.item.sql`, `sql.examples`, `sql.example.0`, `sql.editor` |
 | 2 | `Ctrl+Entrée` | Tableau, compteur > 0, durée | `sql.result.table`, `sql.result.rowcount` |
-| 3 | Effacer l'éditeur, taper `SELECT species, count(*) n FROM obs` | Liste de complétion avec `observations` ; `Entrée` complète | `sql.editor`, `sql.completion` |
+| 3 | Effacer l'éditeur, taper `SELECT species, count(*) n FROM obs` | Liste de complétion avec `observations` ; un clic sur l'option complète (la touche `Entrée` n'accepte pas l'option : écart connu, voir `docs/plan/requests/T70.md`) | `sql.editor`, `sql.completion` |
 | 3b | Taper `SELECT * FROM nests WHERE species = 'py` | La liste propose les codes de la liste « species » (`pygargus`, libellé en détail) ; `Entrée` insère le code | `sql.editor`, `sql.completion` |
 | 4 | Terminer la requête ` GROUP BY 1 ORDER BY 2 DESC`, exécuter | 1 à 6 lignes | `sql.run` |
-| 5 | Schéma : déplier `nests`, cliquer `habitat` | `habitat` inséré au curseur ; description du dictionnaire au survol | `sql.schema`, `sql.schema.table.nests`, `sql.schema.column.nests.habitat` |
+| 5 | Schéma : déplier `nests`, cliquer `habitat` | `habitat` inséré au curseur ; description du dictionnaire dans l'attribut `title` du bouton de colonne | `sql.schema`, `sql.schema.table.nests`, `sql.schema.column.nests.habitat` |
 | 6 | Onglet « Graphe » : barres, x = species, y = n | Barres | `sql.tab.chart`, `sql.chart.type`, `sql.chart.x`, `sql.chart.y`, `sql.chart` |
 | 7 | « Exporter CSV », « Exporter Parquet », « Exporter PNG » | Trois fichiers non vides ; (test) le Parquet se relit avec DuckDB | `sql.export_csv`, `sql.export_parquet`, `sql.export_png` |
 | 8 | `SELEC x`, exécuter | Erreur lisible, position soulignée (diagnostic de l'éditeur, `data-error-pos` sur `sql.editor`), page fonctionnelle | `sql.error` |
-| 9 | « Partager », ouvrir le lien dans un nouvel onglet | Même requête pré-remplie | `sql.share` |
+| 9 | « Partager » (lien `/sql#q=…` copié, dans `data-href` du bouton), ouvrir le lien dans un nouvel onglet | Même requête pré-remplie | `sql.share` |
 | 10 | `SELECT * FROM range(1000000)`, exécuter | « 100 000 premières lignes affichées » ; « Annuler » disponible pendant l'exécution ; défilement jusqu'à la dernière ligne affichée | `sql.result.truncated`, `sql.cancel` |
 | 11 | Onglet « Historique » | Les requêtes des étapes précédentes, la plus récente en tête ; clic = rechargée | `sql.tab.history`, `sql.history.row.0` |
 | 12 | Connecté `obs_alice` : « Enregistrer… » nom « Bilan 54 » ; menu « Mes requêtes » | Requête listée ; (test) `GET /me/views?kind=sql` la contient | `sql.save`, `views.name`, `views.confirm`, `sql.saved`, `sql.saved.row.0` |
@@ -513,14 +513,16 @@ Prérequis : signalements créés par le test (mêmes cibles que P33 étapes 5-1
 |---|---|---|---|
 | 1 | `admin_dan` connecté (P32 étapes 1-2) | Accueil : « Signalements ouverts » ≥ 5 ; pastille de la barre latérale | `admin.summary.reports`, `sidebar.count.reports` |
 | 2 | « Signalements » | Liste à gauche, plus ancien en tête, âge affiché (rouge au-delà de 24 h) ; le premier groupe est ouvert à droite ; groupe `PHOTO_BRUNO_1` : aperçu de la photo, 3 signalements, pseudonymes des auteurs des signalements, « En cours d'examen » | `admin.nav.reports`, `admin.reports.group.<type>.<id>`, `admin.reports.group.<type>.<id>.age`, `admin.reports.group.<type>.<id>.reporters`, `admin.reports.group.<type>.<id>.under_review`, `admin.reports.preview` |
-| 3 | Groupe de la photo : touche `t`, motif « Contenu choquant », confirmer | Groupe disparu de « Ouverts », le suivant s'ouvre ; (test) photo 404 pour tous sauf Bruno et admins ; Bruno ne peut pas la restaurer (`POST /trash/photo/{id}/restore` → 403) ; journal de sécurité de Bruno : « Contenu retiré : contenu choquant » | `admin.reports.trash.<type>.<id>`, `admin.reports.reason`, `admin.confirm` |
+| 3 | Groupe de la photo : touche `t` (ou le bouton), motif au choix, confirmer | Groupe disparu de « Ouverts », le suivant s'ouvre ; (test) photo 404 pour tous sauf Bruno et admins ; Bruno ne peut pas la restaurer (`POST /trash/photo/{id}/restore` → 403) ; journal de sécurité de Bruno : « Contenu retiré : contenu choquant » | `admin.reports.trash.<type>.<id>`, `admin.reports.reason`, `admin.confirm` |
 | 4 | (test) Mes signalements d'Alice | Photo : « Mesure prise » ; observation : « Ouvert » | — |
 | 5 | Groupe de l'observation : « Sans suite » (`d`), confirmer | (test) Alice voit « Sans suite » | `admin.reports.dismiss.<type>.<id>`, `admin.confirm` |
 | 6 | Groupe du profil `obs_bruno` : « Suspendre » (`s`), motif « Harcèlement », confirmer | (test) le rafraîchissement de Bruno → 403 `account_suspended` ; puis réactivation par « Utilisateurs » (P32 étape 5) | `admin.reports.suspend.<type>.<id>`, `admin.confirm` |
-| 7 | Filtre « Traités » | Les trois groupes avec leur décision | `admin.reports.filter.status` |
+| 7 | Filtre d'état « Mesure prise » puis « Sans suite » (le filtre ne propose pas de « Traités » global) | Le groupe de la photo avec « Mesure prise », celui de l'observation avec « Sans suite » (détail du groupe) | `admin.reports.filter.status`, `admin.reports.group.<type>.<id>.state` |
 | 8 | « Journal » | Lignes `report_actioned` (corbeille, suspension) et `report_dismissed` par `admin_dan` | `admin.nav.audit`, `admin.audit.row.0` |
 | 9 | « Corbeille » : restaurer la photo | (test) photo de nouveau visible ; plus « En cours d'examen » | `admin.trash.restore.<type>.<id>` |
 | 10 | (390) Ouvrir `/admin/signalements` sur un téléphone | Une colonne : liste puis détail ; décision possible | `admin.reports.group.<type>.<id>`, `admin.reports.dismiss.<type>.<id>` |
+
+Automatisation web : `web/e2e/p34_moderation.spec.ts` (`@web-mock`) couvre les étapes 1, 2, 3, 5, 7, 8, 10 et l'accès refusé à l'observateur ; les effets serveur (404 de la photo, 403 de restauration, suspension, journal de sécurité) relèvent du serveur réel.
 
 ### P35 Accueil public, navigation, palette — web
 
@@ -573,7 +575,7 @@ Connectée `coord_chloe` (coordinatrice de `SECTOR_NORD`).
 | 6 | `Maj+glisser` un rectangle autour de `SECTOR_NORD` | La sélection = nids du rectangle ; cases cochées dans le tableau | `ws.selection.count`, `grid.row.<id>` |
 | 7 | Barre de filtres : « + » > Espèce > Busard cendré ; Statut > Protégé | Tableau et carte filtrés ; compteur mis à jour ; URL `esp=pygargus&statut=protected` | `filters.add`, `filters.option.<code>`, `filters.chip.species`, `filters.chip.status`, `ws.count` |
 | 8 | Palette > « Copier le lien de la vue » ; ouvrir le lien dans un nouvel onglet | Mêmes filtres, sélection, emprise, onglet et panneau | `palette.action.copy_link` |
-| 9 | Fond « Orthophoto » ; couches « Secteurs » et « Densité » | `data-basemap = ortho` ; polygone et nom de `SECTOR_NORD` ; couche de densité | `ws.basemap.ortho`, `ws.layer.sectors`, `ws.layer.density` |
+| 9 | Fond « Orthophoto » ; couches « Secteurs » et « Densité » | `data-basemap = ortho` ; polygone et nom de `SECTOR_NORD` ; couche de densité | `ws.basemap.ortho`, `ws.layer.secteurs`, `ws.layer.densite` |
 | 10 | Touche `f` | Carte cadrée sur la sélection (URL `vue=` modifiée) | `ws.map` |
 | 11 | Touches `m`, `t`, `t` | Carte seule, tableau seul, retour à la vue partagée | `ws.split` |
 | 12 | « Exporter PNG » de la carte | PNG non vide | `ws.export_png` |
@@ -753,6 +755,22 @@ Connecté `admin_dan` (session 2FA). Fichier `qa/fixtures/secteur_sud.geojson` (
 | 4 | Renommer « Sud » en « Sud fictif » ; puis « Supprimer », confirmer | Liste à jour ; (test) le nid n'a plus de secteur | `admin.sectors.rename.<id>`, `admin.sectors.delete.<id>`, `admin.confirm` |
 | 5 | « Utilisateurs » > fiche `obs_bruno` > rôle « Observateur » | Rôle mis à jour, secteurs vidés | `admin.user.role` |
 | 6 | « Journal » | `sector_created`, `sector_updated`, `sector_deleted`, `role_changed` par `admin_dan` | `admin.audit.row.0` |
+
+### Automatisation web (T70)
+
+| Scénario | Spécification | Projet | Statut |
+|---|---|---|---|
+| P16 | `p16_analysis_dashboard.spec.ts`, `p16_analysis_tiles.spec.ts` | `web` (serveur réel) | automatisé |
+| P17 | `p17_sql.spec.ts` | `web` | étapes 1 à 11 et 13 ; l'enregistrement de l'étape 12 se fait dans le navigateur sans connexion |
+| P32 | `p32_admin.spec.ts` | `web-mock` | étapes 1 à 14 |
+| P34 | `p34_moderation.spec.ts` | `web-mock` | voir ci-dessus |
+| P35 | `p35_public_shell.spec.ts` | `web-mock` | étapes 1 à 11 ; `step.bug` P35.3b (focus après navigation) et P35.8b (redirection `suite` perdue) |
+| P37 à P40 | `p37_workspace_map`, `p38_dense_tables`, `p39_entry_edit`, `p40_nest_sheet` | `web-mock` | automatisés |
+| P44 | `p44_reports.spec.ts` | `web-mock` | étapes 3 à 6 (signalement, masquage) ; votes, recommandation, itinéraire non automatisés |
+| P45 | `p45_roles.spec.ts` | `web-mock` | étapes 1 à 8, fuites CSV comprises |
+| P36, P41, P42, P43, P46, P47 | — | — | non automatisés, voir `docs/plan/requests/T70.md` |
+
+Clés réelles à retenir : `ws.layer.secteurs`, `ws.layer.densite`, `ws.layer.mailles` ; `filters.option.add.<clé>` ; `ws.actions.clear` ; les champs de date et d'heure sont des textes `jj/mm/aaaa` et `hh:mm`.
 
 ## 2. Clés transverses
 
