@@ -1,5 +1,5 @@
 <script lang="ts">
-  import PagePlaceholder from '../../lib/ui/PagePlaceholder.svelte';
+  import Workspace from './Workspace.svelte';
 </script>
 
-<PagePlaceholder title="Carte" owner="T62" testid="ws.map" />
+<Workspace mode="map" />
