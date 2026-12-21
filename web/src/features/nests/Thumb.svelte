@@ -2,7 +2,7 @@
   import { config } from '../../app/config';
   import { authorizedFetch } from '../../lib/session/index.svelte';
 
-  let { url, alt, size = 72, testid }: { url: string; alt: string; size?: number; testid?: string } = $props();
+  let { url, alt, size = 72, testid, onopen }: { url: string; alt: string; size?: number; testid?: string; onopen?: (event: MouseEvent) => void } = $props();
 
   let src = $state<string | null>(null);
   let failed = $state(false);
@@ -29,9 +29,15 @@
   });
 </script>
 
-<span class="thumb" style:width="{size}px" style:height="{size}px" data-testid={testid}>
-  {#if src}<img {src} {alt} />{:else if failed}<span class="miss">Indisponible</span>{/if}
-</span>
+{#snippet face()}
+  {#if src}<img {src} alt={onopen ? '' : alt} />{:else if failed}<span class="miss">Indisponible</span>{/if}
+{/snippet}
+
+{#if onopen}
+  <button type="button" class="thumb open" style:width="{size}px" style:height="{size}px" aria-label={alt} data-testid={testid} onclick={onopen}>{@render face()}</button>
+{:else}
+  <span class="thumb" style:width="{size}px" style:height="{size}px" data-testid={testid}>{@render face()}</span>
+{/if}
 
 <style>
   .thumb {
@@ -43,6 +49,15 @@
     border-radius: var(--radius-control);
     background: var(--surface-muted);
     box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .open {
+    padding: 0;
+    border: 0;
+    cursor: zoom-in;
+  }
+  .open:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
   img {
     width: 100%;

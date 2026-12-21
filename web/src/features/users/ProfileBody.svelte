@@ -3,6 +3,8 @@
   import FlagIcon from '@lucide/svelte/icons/flag';
   import UserCheckIcon from '@lucide/svelte/icons/user-check';
   import UserXIcon from '@lucide/svelte/icons/user-x';
+  import { setPageCrumb } from '../../app/pagemeta.svelte';
+  import { setPanelTitle } from '../../app/panel';
   import { href } from '../../app/router.svelte';
   import { api, ApiError } from '../../lib/api';
   import { useQuery } from '../../lib/data';
@@ -38,6 +40,12 @@
   $effect(() => {
     void query.updatedAt;
     override = null;
+  });
+
+  $effect(() => {
+    if (!user) return;
+    if (layout === 'panel') setPanelTitle({ kind: 'user', id }, user.pseudonym, ROLE_LABELS[user.role] ?? user.role);
+    else setPageCrumb(user.pseudonym);
   });
 
   async function endorse() {
@@ -81,7 +89,7 @@
   </div>
 {:else if user.blocked_by_me}
   <section class={['body', layout]}>
-    <h2 class="name">{user.pseudonym}</h2>
+    {#if layout === 'page'}<h2 class="name">{user.pseudonym}</h2>{/if}
     <div data-testid={TID.blocked}>
       <EmptyState title="Vous avez masqué cet utilisateur" text="Ses observations, ses nids et ses médias ne vous sont plus montrés." icon={UserXIcon}>
         {#snippet action()}
@@ -95,7 +103,7 @@
     <header class="head">
       <div class="title">
         <div class="who">
-          <h2 class="name">{user.pseudonym}</h2>
+          {#if layout === 'page'}<h2 class="name">{user.pseudonym}</h2>{/if}
           {#if user.display_name}<p class="display">{user.display_name}</p>{/if}
         </div>
         {#if items.length}

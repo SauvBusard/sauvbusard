@@ -241,3 +241,42 @@ export function saveLast(last: Last, storage: Pick<Storage, 'setItem'> = localSt
     return;
   }
 }
+
+export const CONFLICT_LABELS: Record<string, string> = {
+  observed_at: 'Date et heure',
+  lat: 'Latitude',
+  lon: 'Longitude',
+  species: 'Espèce',
+  sex: 'Sexe / âge',
+  breeding_index: 'Comportement',
+  tag_status: 'Marquage',
+  wing_tag_code: 'Marque alaire',
+  ring_number: 'Bague',
+  melanistic: 'Mélanique',
+  count: 'Effectif',
+  notes: 'Notes',
+};
+
+function sameTime(a: unknown, b: unknown): boolean {
+  return a === b || (typeof a === 'string' && typeof b === 'string' && new Date(a).getTime() === new Date(b).getTime());
+}
+
+function normalized(field: string, value: unknown): unknown {
+  return value === undefined ? null : field === 'observed_at' && typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : value;
+}
+
+export function changedFields(input: Record<string, unknown>, original: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const field of Object.keys(CONFLICT_LABELS)) {
+    const mine = normalized(field, input[field]);
+    const before = normalized(field, original[field]);
+    if (field === 'observed_at' ? !sameTime(mine, before) : mine !== before) out[field] = mine;
+  }
+  return out;
+}
+
+export function normalizedRecord(record: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...record };
+  for (const field of Object.keys(CONFLICT_LABELS)) out[field] = normalized(field, record[field]);
+  return out;
+}

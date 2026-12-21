@@ -8,9 +8,10 @@
   import SmartphoneIcon from '@lucide/svelte/icons/smartphone';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import UserXIcon from '@lucide/svelte/icons/user-x';
-  import { closePanel } from '../../app/panel';
+  import { closePanel, setPanelTitle } from '../../app/panel';
   import { href, navigate } from '../../app/router.svelte';
   import { api } from '../../lib/api';
+  import { lightboxItems, openLightbox } from '../../lib/media';
   import { useQuery } from '../../lib/data';
   import { session } from '../../lib/session/index.svelte';
   import { viewerOf } from '../../lib/table/access';
@@ -55,6 +56,29 @@
   $effect(() => {
     void loadFullReference();
   });
+
+  $effect(() => {
+    if (!nest) return;
+    setPanelTitle({ kind: 'nest', id }, nest.national_code ?? 'Nid sans code', `Saison ${nest.season_year} · ${labelOf(fullReference.value?.nest_types, nest.nest_type)}`);
+  });
+
+  const lightbox = $derived(
+    nest
+      ? lightboxItems(nest.photos, [], {
+          parent: { type: 'nest', id },
+          title: nest.national_code ?? 'Nid sans code',
+          subtitle: `Saison ${nest.season_year}`,
+          author: nest.author_hidden ? null : nest.author_pseudonym,
+          authorId: nest.author_id,
+          meId: session.me?.id ?? null,
+        })
+      : [],
+  );
+
+  function openMedia(index: number, event: MouseEvent) {
+    const origin = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    openLightbox(lightbox, index, { origin });
+  }
 
   const geo = $derived(nest && can?.directions ? geoUri({ ...nest, sensitive: true }) : null);
   const directions = $derived(nest && can?.directions ? directionsUrl({ ...nest, sensitive: true }) : null);
@@ -109,7 +133,6 @@
     <div class="scroll">
       <section class="head">
         <div class="line">
-          <h3 class={['code', { mono: !!nest.national_code }]}>{nest.national_code ?? 'Nid sans code'}</h3>
           <StatusPill code={nest.status} testid={TID.panelStatus} />
         </div>
         <p class="sub">
@@ -192,7 +215,7 @@
           <h4>Photos {nest.photos.length}</h4>
           <div class="thumbs">
             {#each nest.photos.slice(0, 6) as photo, i (photo.id)}
-              <Thumb url={photo.url_thumb} alt="Photo du nid {i + 1}" testid={TID.panelPhoto(i)} />
+              <Thumb url={photo.url_thumb} alt="Photo du nid {i + 1}" testid={TID.panelPhoto(i)} onopen={(e) => openMedia(i, e)} />
             {/each}
           </div>
         </section>
@@ -251,12 +274,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-  }
-  .code {
-    font: var(--title-md);
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .sub {
     display: flex;

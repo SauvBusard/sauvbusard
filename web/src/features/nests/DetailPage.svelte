@@ -8,9 +8,11 @@
   import PencilIcon from '@lucide/svelte/icons/pencil';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import UserXIcon from '@lucide/svelte/icons/user-x';
+  import { setPageCrumb } from '../../app/pagemeta.svelte';
   import { href, navigate } from '../../app/router.svelte';
   import { api, apiUrl } from '../../lib/api';
   import { useQuery } from '../../lib/data';
+  import { lightboxItems, openLightbox } from '../../lib/media';
   import { downloadBlob } from '../../lib/export/download';
   import { authorizedFetch, session } from '../../lib/session/index.svelte';
   import { allowedTransitions, viewerOf } from '../../lib/table/access';
@@ -31,6 +33,8 @@
   import Tabs from '../../lib/ui/Tabs.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import { openReportDialog, toggleBlock } from '../moderation';
+  import AddMedia from '../media/AddMedia.svelte';
+  import LazyMiniMap from '../observations/LazyMiniMap.svelte';
   import ChicksTable from './ChicksTable.svelte';
   import { deleteRecord, rememberUndo, restoreRecord, undoKeydown } from './edit';
   import { buildTimeline, nestWarnings, nextAction } from './lifecycle';
@@ -87,6 +91,28 @@
     ...(can?.edit ? [{ value: 'form', label: 'Fiche complète' }] : []),
     { value: 'history', label: 'Historique' },
   ]);
+
+  $effect(() => {
+    if (nest) setPageCrumb(nest.national_code ?? 'Nid sans code');
+  });
+
+  const lightbox = $derived(
+    nest
+      ? lightboxItems(nest.photos, [], {
+          parent: { type: 'nest', id },
+          title: nest.national_code ?? 'Nid sans code',
+          subtitle: `Saison ${nest.season_year}`,
+          author: nest.author_hidden ? null : nest.author_pseudonym,
+          authorId: nest.author_id,
+          meId: session.me?.id ?? null,
+        })
+      : [],
+  );
+
+  function openMedia(index: number, event: MouseEvent) {
+    const origin = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    openLightbox(lightbox, index, { origin, onremoved: () => void query.refresh() });
+  }
 
   async function refresh() {
     await query.refresh();
@@ -216,11 +242,14 @@
             {:else if value === 'media'}
               <div class="thumbs" data-testid={TID.media}>
                 {#each nest.photos as photo, i (photo.id)}
-                  <Thumb url={photo.url_thumb} alt="Photo du nid {i + 1}" size={132} />
+                  <Thumb url={photo.url_thumb} alt="Photo du nid {i + 1}" size={132} testid={TID.panelPhoto(i)} onopen={(e) => openMedia(i, e)} />
                 {:else}
                   <p class="muted">Aucune photo pour ce nid.</p>
                 {/each}
               </div>
+              {#if can.edit}
+                <AddMedia parent={{ type: 'nest', id }} existing={{ photos: nest.photos.length, videos: 0 }} onuploaded={refresh} />
+              {/if}
             {:else if value === 'form' && can.edit}
               <NestForm {nest} canContact={can.farmerContact} onchanged={refresh} />
             {:else if value === 'history'}
@@ -241,6 +270,18 @@
       </div>
 
       <aside class="side" aria-label="Résumé du nid">
+        <section class="card map">
+          <h2>Position</h2>
+          <LazyMiniMap
+            lat={nest.lat}
+            lon={nest.lon}
+            precision={can.exact ? 'exact' : 'blurred'}
+            kind="nest"
+            code={nest.status}
+            gridM={ref?.blur_grid_m ?? 5000}
+            label={can.exact ? 'Position exacte du nid' : undefined}
+          />
+        </section>
         {#if can.farmerContact && nest.farmer_contact}
           <section class="card" data-testid={TID.farmerContact}>
             <h2>Contact agriculteur (privé)</h2>
@@ -333,6 +374,9 @@
   .side {
     display: grid;
     gap: var(--space-3);
+  }
+  .map h2 {
+    margin-bottom: var(--space-2);
   }
   .card {
     padding: var(--space-3) var(--space-4);

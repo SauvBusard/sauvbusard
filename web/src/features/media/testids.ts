@@ -16,4 +16,5 @@ export const TID = {
   select: (id: string) => `library.select.${id}`,
   trash: 'library.trash',
   panel: 'library.panel',
+  add: { root: 'panel.add_media', send: 'panel.add_media.send' },
 } as const;
