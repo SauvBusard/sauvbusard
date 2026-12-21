@@ -17,7 +17,7 @@ export const test = base.extend<{ step: StepFn }>({
       try {
         if (fn) await fn()
       } catch (e) {
-        error = e instanceof Error ? e.message : String(e)
+        error = (e instanceof Error ? e.message : String(e)).replace(/\u001b\[[0-9;]*m/g, '')
       }
       const shot = `${target}/${id}.png`
       try {
