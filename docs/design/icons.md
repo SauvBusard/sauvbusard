@@ -12,14 +12,19 @@ Sources SVG du jeu décrit dans `docs/design/app.md` §2.8 : `app/assets/icons-s
 
 ## Écarts par rapport à §2.8
 
-- Emplacement : `app/assets/icons-src/` au lieu de `brand/icons/` (à trancher par le lead avant d'écrire le script de compilation de la police).
+- Emplacement : `app/assets/icons-src/` au lieu de `brand/icons/` ; c'est le dossier que lit le script de compilation (`brand/icons/build.mjs`, données vectorielles Dart précompilées). Le jeu complet a été passé dans ce script : 48 icônes reconnues, aucun substitut.
 - `species_pygargus` : 4 doigts comme l'emblème (au lieu de 3 pointes) ; la main noire est une réserve en biais plutôt qu'un évidé de 1 px, illisible à 24 px.
 - `species_aeruginosus` : tête claire rendue par un collier en réserve (un trou rond se lisait comme un anneau).
-- `species_maillardi` : ailes plus courtes et arrondies, croupion blanc en réserve.
+- `species_maillardi` : le plus compact (envergure réduite, 4 doigts courts), croupion blanc en large réserve.
 - `species_unknown` : contour seul, sans « ? » (l'abréviation `B?` du marqueur le porte déjà ; le « ? » dans un corps de 3 px était illisible).
-- `breeding_1` : sillons droits légèrement bombés (les ondulations se lisaient comme de l'eau).
-- `breeding_5` : pas de flèche ; le busard du bas est retourné, ailes vers le bas, comme lors d'un vrai passage de proie.
+- `breeding_1` : deux sillons droits légèrement bombés (les ondulations se lisaient comme de l'eau).
+- `breeding_5` : pas de flèche ; le busard du bas est retourné sur le dos, comme lors d'un vrai passage de proie.
 - `blur_cell` : l'opacité décroissante est remplacée par point plein, anneau fin, couronne de points (une police n'a pas d'opacité).
+- `melanistic` : silhouette en réserve dans un disque plein (lecture « forme sombre » nette à 24 px).
+- `harvest` : moissonneuse-batteuse de profil (barre de coupe à gauche) au lieu d'une faucille.
+- `wing_ruler` : aile pliée en lame pointue posée le long d'une règle à 5 graduations.
+- `wing_tag` : aile unie portant une marque rectangulaire à une barre.
+- Busard de profil des indices 1 à 6 : queue longue légèrement en éventail, au plus deux éléments par pictogramme.
 
 ## Espèces (vues de dessus)
 
@@ -27,10 +32,10 @@ Sources SVG du jeu décrit dans `docs/design/app.md` §2.8 : `app/assets/icons-s
 |---|---|---|---|
 | `species_pygargus` | Busard cendré | ailes étroites et longues, 4 doigts, main noire détachée, queue longue | 24 × 24 |
 | `species_cyaneus` | Busard Saint-Martin | ailes larges, 5 doigts, queue plus courte | 24 × 24 |
-| `species_aeruginosus` | Busard des roseaux | ailes larges relevées en V, 5 doigts, corps massif, tête claire | 24 × 24 |
+| `species_aeruginosus` | Busard des roseaux | le plus massif : ailes larges, 5 doigts, queue courte et large, tête claire | 24 × 24 |
 | `species_macrourus` | Busard pâle | ailes les plus fines, main en une seule pointe, coin sombre étroit | 24 × 24 |
-| `species_maillardi` | Busard de Maillard | ailes courtes et rondes en V, croupion blanc | 24 × 24 |
-| `species_unknown` | Busard indéterminé | silhouette générique en contour | 24 × 24 |
+| `species_maillardi` | Busard de Maillard | compact, ailes courtes et rondes, large croupion blanc | 24 × 24 |
+| `species_unknown` | Busard indéterminé | silhouette générique en contour fin | 24 × 24 |
 
 ## Sexe et âge
 
@@ -48,12 +53,12 @@ Sources SVG du jeu décrit dans `docs/design/app.md` §2.8 : `app/assets/icons-s
 | Fichier | Indice (`docs/domain/reference.md`) | Dessin | viewBox |
 |---|---|---|---|
 | `breeding_0` | hors reproduction (`none`) | cercle barré | 24 × 24 |
-| `breeding_1` | milieu favorable en période de reproduction | busard de profil au-dessus de trois sillons | 24 × 24 |
-| `breeding_2` | comportement territorial (parade) | busard au bout d'une trajectoire en festons | 24 × 24 |
+| `breeding_1` | milieu favorable en période de reproduction | busard de profil au-dessus de deux sillons | 24 × 24 |
+| `breeding_2` | comportement territorial (parade) | busard au bout d'une trajectoire en boucle | 24 × 24 |
 | `breeding_3` | cris d'alarme | busard et deux ondes sonores | 24 × 24 |
-| `breeding_4` | transport de matériel | busard tenant une brindille | 24 × 24 |
-| `breeding_5` | passage de proie | deux busards, proie entre eux | 24 × 24 |
-| `breeding_6` | adulte gagnant un nid | busard piquant vers trois épis, flèche | 24 × 24 |
+| `breeding_4` | transport de matériel | busard au-dessus d'une brindille fourchue | 24 × 24 |
+| `breeding_5` | passage de proie | deux busards, celui du bas retourné, proie entre eux | 24 × 24 |
+| `breeding_6` | adulte gagnant un nid | busard piquant vers la culture (bande en dents) | 24 × 24 |
 | `breeding_7` | nid avec œufs | coupe de nid, trois œufs | 24 × 24 |
 | `breeding_8` | nid avec poussins | coupe de nid, deux poussins | 24 × 24 |
 | `breeding_9` | juvénile volant | jeune vu de dessus suivi d'une ligne de vol pointillée | 24 × 24 |
