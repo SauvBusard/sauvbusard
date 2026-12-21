@@ -1,0 +1,33 @@
+name: busard_media
+description: "Encodage des médias de SauvBusard sur l'appareil : JPEG par jpegli, transcodage vidéo H.264."
+version: 0.1.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.14.3
+  flutter: '>=3.50.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  code_assets: ^2.2.0
+  crypto: ^3.0.7
+  hooks: ^2.2.0
+  logging: ^1.3.0
+  native_toolchain_c: ^0.19.7
+  web: ^1.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  image: ^4.13.1
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: org.sauvbusard.busard_media
+        pluginClass: BusardMediaPlugin
+      ios:
+        pluginClass: BusardMediaPlugin
