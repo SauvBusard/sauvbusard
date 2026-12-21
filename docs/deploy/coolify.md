@@ -54,6 +54,7 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 |---|---|---|
 | `PRIVACY_CONTACT_EMAIL` | **à saisir** (obligatoire) | Adresse de contact RGPD exposée par `GET /api/v1/reference`. Le déploiement est bloqué tant qu'elle est vide. Ne jamais la mettre dans le dépôt. |
 | `SERVICE_PASSWORD_64_JWT` | générée (64 caractères) | `JWT_SECRET` du serveur (32 octets minimum). |
+| `SERVICE_REALBASE64_32_ACCOUNTSECRETS` | générée (32 octets en base64) | `ACCOUNT_SECRETS_KEY` : chiffre les secrets 2FA et les codes de secours. À sauvegarder hors du serveur : si elle est perdue ou change, toutes les doubles authentifications et tous les codes de secours deviennent invalides. |
 | `SERVICE_PASSWORD_64_SNAPSHOTSALT` | générée (64 caractères) | `SNAPSHOT_SALT` : sel des pseudonymes d'observateurs des données ouvertes. |
 | `SERVICE_HEX_64_GARAGERPC` | générée (64 caractères hexadécimaux) | Secret RPC de Garage (format imposé : 32 octets en hex). |
 | `SERVICE_PASSWORD_S3KEY` | générée (32 caractères) | Identifiant de clé S3 ; Garage accepte tout identifiant alphanumérique de 8 caractères ou plus et `s3-init` l'importe. |

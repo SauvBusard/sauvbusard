@@ -135,11 +135,16 @@ async fn migrations_apply_twice_without_effect() {
         .await
         .expect("db");
     db::migrate(&pool).await.expect("first");
+    let count = "SELECT COUNT(*) FROM _sqlx_migrations WHERE success = 1";
+    let first: i64 = sqlx::query_scalar(count)
+        .fetch_one(&pool)
+        .await
+        .expect("count");
     db::migrate(&pool).await.expect("second");
-    let applied: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations WHERE success = 1")
-            .fetch_one(&pool)
-            .await
-            .expect("count");
-    assert_eq!(applied, 3);
+    let second: i64 = sqlx::query_scalar(count)
+        .fetch_one(&pool)
+        .await
+        .expect("count");
+    assert!(first >= 3);
+    assert_eq!(second, first);
 }
