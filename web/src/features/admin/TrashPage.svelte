@@ -5,7 +5,8 @@
   import { invalidate, mutate, type BatchOperation } from '../../lib/data';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import Checkbox from '../../lib/ui/Checkbox.svelte';
+  import DataTable from '../../lib/table/DataTable.svelte';
+  import type { ColumnDef } from '../../lib/table/types';
   import Combobox from '../../lib/ui/Combobox.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorState from '../../lib/ui/ErrorState.svelte';
@@ -17,6 +18,7 @@
   import { adminMessage, getTrash, getUsers, TYPE_LABEL, type TrashItem, type TrashType } from './api';
   import Confirm from './Confirm.svelte';
   import TrashThumb from './TrashThumb.svelte';
+  import { aliasChecks, col, createGrid, gridHeight, stopActivation } from './grid.svelte';
   import { TID } from './testids';
   import './admin.css';
 
@@ -36,7 +38,6 @@
   let generation = 0;
 
   const chosen = $derived(items.filter((i) => selected[key(i)]));
-  const allChecked = $derived(items.length > 0 && chosen.length === items.length);
   const typeOptions = [{ value: '', label: 'Tous les types' }, ...(Object.keys(TYPE_LABEL) as TrashType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] }))];
 
   $effect(() => {
@@ -77,9 +78,21 @@
     return Math.max(0, Math.ceil((new Date(item.purge_at).getTime() - Date.now()) / 86_400_000));
   }
 
-  function toggleAll(on: boolean) {
-    selected = on ? Object.fromEntries(items.map((i) => [key(i), true])) : {};
+  function select(next: string[]) {
+    selected = Object.fromEntries(next.map((k) => [k, true]));
   }
+
+  const columns: ColumnDef<TrashItem>[] = [
+    col('thumb', 'Aperçu', 64, () => null, { rich: true, text: () => '', exportable: false }),
+    col('type', 'Type', 120, (i) => TYPE_LABEL[i.type]),
+    col('label', 'Libellé', 280, (i) => i.label),
+    col('author', 'Auteur', 160, (i) => i.author_pseudonym ?? 'Compte supprimé', { rich: true }),
+    col('deleted', 'Supprimé le', 110, (i) => i.deleted_at, { text: (i) => formatDate(i.deleted_at) }),
+    col('purge', 'Purge dans', 110, (i) => i.purge_at, { text: (i) => `${days(i) <= 7 ? '⚠ ' : ''}${formatInt(days(i))} j` }),
+    col('bytes', 'Taille', 90, (i) => i.bytes ?? null, { align: 'end', text: (i) => (i.bytes ? formatBytes(i.bytes) : '—') }),
+    col('actions', 'Actions', 84, () => null, { rich: true, text: () => '', exportable: false }),
+  ];
+  const grid = createGrid(() => columns);
 
   async function run(op: 'restore' | 'purge', targets: TrashItem[]): Promise<boolean> {
     busy = true;
@@ -128,7 +141,7 @@
       <p class="sub">Les éléments sont supprimés définitivement 90 jours après leur mise en corbeille.</p>
     </div>
     <div class="adm-actions">
-      <Button icon={ArchiveRestoreIcon} disabled={chosen.length === 0 || busy} loading={busy} onclick={() => run('restore', chosen)} testid={TID.trash.bulkRestore}>
+      <Button variant="secondary" icon={ArchiveRestoreIcon} disabled={chosen.length === 0 || busy} loading={busy} onclick={() => run('restore', chosen)} testid={TID.trash.bulkRestore}>
         Restaurer{chosen.length ? ` (${formatInt(chosen.length)})` : ''}
       </Button>
       <Button variant="danger" icon={Trash2Icon} disabled={chosen.length === 0 || busy} onclick={() => askPurge(chosen)} testid={TID.trash.bulkPurge}>
@@ -156,49 +169,47 @@
   {:else if items.length === 0}
     <EmptyState title="La corbeille est vide" text={type || author ? 'Aucun élément ne correspond à ces filtres.' : 'Aucun utilisateur n’a d’élément en corbeille.'} />
   {:else}
-    <div class="adm-table-wrap">
-      <table class="adm-table">
-        <thead>
-          <tr>
-            <th class="check"><Checkbox checked={allChecked} indeterminate={chosen.length > 0 && !allChecked} aria-label="Tout sélectionner" onchange={(e) => toggleAll(e.currentTarget.checked)} testid={TID.trash.selectAll} /></th>
-            <th></th>
-            <th>Type</th>
-            <th>Libellé</th>
-            <th>Auteur</th>
-            <th>Supprimé le</th>
-            <th>Purge dans</th>
-            <th class="num">Taille</th>
-            <th><span class="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each items as item (key(item))}
-            <tr aria-selected={!!selected[key(item)]} data-testid={TID.trash.row(item.type, item.id)}>
-              <td class="check"><Checkbox checked={!!selected[key(item)]} onchange={(e) => (selected[key(item)] = e.currentTarget.checked)} aria-label="Sélectionner {item.label}" testid={TID.trash.select(item.type, item.id)} /></td>
-              <td><TrashThumb url={item.url_thumb} type={item.type} /></td>
-              <td>{TYPE_LABEL[item.type]}</td>
-              <td class="wide" title={item.label}>{item.label}</td>
-              <td>
-                {#if item.author_id}<a href={href(`/admin/utilisateurs/${item.author_id}`)}>{item.author_pseudonym ?? 'compte supprimé'}</a>{:else}<span class="muted">Compte supprimé</span>{/if}
-              </td>
-              <td class="tnum">{formatDate(item.deleted_at)}</td>
-              <td class={['tnum', { 'adm-warn': days(item) <= 7 }]}>{days(item) <= 7 ? '⚠ ' : ''}{formatInt(days(item))} j</td>
-              <td class="num">{item.bytes ? formatBytes(item.bytes) : '—'}</td>
-              <td class="act">
-                <span class="row-actions">
-                  <IconButton icon={ArchiveRestoreIcon} label="Restaurer {item.label}" size="sm" disabled={busy} onclick={() => run('restore', [item])} testid={TID.trash.restore(item.type, item.id)} />
-                  <IconButton icon={Trash2Icon} label="Supprimer définitivement {item.label}" size="sm" disabled={busy} onclick={() => askPurge([item])} testid={TID.trash.purge(item.type, item.id)} />
-                </span>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+    <div class="grid" {@attach aliasChecks((id) => TID.trash.select(id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)), TID.trash.selectAll)}>
+      <DataTable
+        rows={grid.sorted(items)}
+        {columns}
+        visible={grid.visible}
+        rowId={key}
+        selectable
+        selected={Object.keys(selected).filter((k) => selected[k])}
+        onselect={select}
+        density={grid.density}
+        sort={grid.sort}
+        onsort={grid.setSort}
+        ondensity={grid.setDensity}
+        onvisible={grid.setVisible}
+        defaultVisible={grid.defaults}
+        label="Corbeille de tous les utilisateurs"
+        noun={['élément', 'éléments']}
+        height={gridHeight(items.length, grid.density, 12)}
+        rowLabel={(i) => i.label}
+        testids={{ row: (id) => TID.trash.row(id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)) }}
+      >
+        {#snippet cell(item, c)}
+          {#if c.key === 'thumb'}
+            <TrashThumb url={item.url_thumb} type={item.type} />
+          {:else if c.key === 'author'}
+            {#if item.author_id}<a href={href(`/admin/utilisateurs/${item.author_id}`)}>{item.author_pseudonym ?? 'Compte supprimé'}</a>{:else}<span class="muted">Compte supprimé</span>{/if}
+          {:else}
+            <span class="row-actions" role="presentation" onkeydown={stopActivation}>
+              <IconButton icon={ArchiveRestoreIcon} label="Restaurer {item.label}" size="sm" disabled={busy} onclick={() => run('restore', [item])} testid={TID.trash.restore(item.type, item.id)} />
+              <IconButton icon={Trash2Icon} label="Supprimer définitivement {item.label}" size="sm" disabled={busy} onclick={() => askPurge([item])} testid={TID.trash.purge(item.type, item.id)} />
+            </span>
+          {/if}
+        {/snippet}
+      </DataTable>
     </div>
-    <div class="adm-foot">
-      <span>{formatInt(items.length)} élément{items.length > 1 ? 's' : ''} affiché{items.length > 1 ? 's' : ''}{cursor ? ' (la liste continue)' : ''}</span>
-      {#if cursor}<Button loading={more} onclick={() => load(false)} testid={TID.trash.more}>Charger plus</Button>{/if}
-    </div>
+    {#if cursor}
+      <div class="adm-foot">
+        <span>La liste continue.</span>
+        <Button size="sm" loading={more} onclick={() => load(false)} testid={TID.trash.more}>Charger plus</Button>
+      </div>
+    {/if}
   {/if}
 </section>
 

@@ -4,7 +4,8 @@
   import { href } from '../../app/router.svelte';
   import { invalidate, useQuery } from '../../lib/data';
   import Button from '../../lib/ui/Button.svelte';
-  import Checkbox from '../../lib/ui/Checkbox.svelte';
+  import DataTable from '../../lib/table/DataTable.svelte';
+  import type { ColumnDef } from '../../lib/table/types';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorState from '../../lib/ui/ErrorState.svelte';
   import { formatBytes, formatDate, formatInt, formatRelative } from '../../lib/ui/format';
@@ -14,6 +15,7 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import { ROLE_LABEL, STATUS_LABEL, adminMessage, bulkUsers, getSummary, getUsers, type AdminUser, type DeadKind } from './api';
   import Confirm from './Confirm.svelte';
+  import { aliasChecks, col, createGrid, gridHeight } from './grid.svelte';
   import { TID } from './testids';
   import './admin.css';
 
@@ -72,15 +74,11 @@
 
   const ready = $derived(current === kind);
   const allSelected = $derived(rows.length > 0 && selected.size === rows.length);
-  const someSelected = $derived(selected.size > 0 && !allSelected);
   const count = $derived(selected.size);
   const word = $derived(`effacer ${count}`);
 
-  function toggle(id: string) {
-    const next = new Set(selected);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    selected = next;
+  function select(next: string[]) {
+    selected = new Set(next);
   }
 
   function toggleAll() {
@@ -122,6 +120,15 @@
     return u.status_changed_at ? formatDate(u.status_changed_at) : formatDate(u.created_at);
   }
   const whenLabel = $derived(kind === 'inactive' ? 'Dernière activité' : kind === 'pending_stale' ? 'Inscrit le' : 'Actif depuis');
+  const columns = $derived<ColumnDef<AdminUser>[]>([
+    col('pseudonym', 'Pseudonyme', 170, (u) => u.pseudonym, { rich: true }),
+    col('role', 'Rôle', 130, (u) => ROLE_LABEL[u.role]),
+    col('status', 'État', 110, (u) => STATUS_LABEL[u.status]),
+    col('when', whenLabel, 150, (u) => (kind === 'inactive' ? u.last_seen_at : kind === 'pending_stale' ? u.created_at : (u.status_changed_at ?? u.created_at)), { text: when }),
+    col('observations', 'Observ.', 90, (u) => u.observation_count, { align: 'end', text: (u) => formatInt(u.observation_count) }),
+    col('storage', 'Stockage', 100, (u) => u.media_bytes, { align: 'end', text: (u) => formatBytes(u.media_bytes) }),
+  ]);
+  const grid = createGrid(() => columns);
 </script>
 
 <section class="adm-page" data-testid={TID.dead.screen}>
@@ -132,7 +139,7 @@
     </div>
     <div class="adm-actions">
       <Button size="sm" onclick={toggleAll} disabled={!rows.length} testid={TID.dead.selectAll}>{allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}</Button>
-      <Button size="sm" variant="danger" disabled={!count} onclick={ask} testid={TID.dead.bulkDelete}>Effacer{count ? ` (${formatInt(count)})` : ''}…</Button>
+      <Button size="sm" variant="danger" disabled={!count} onclick={ask} testid={TID.dead.bulkDelete}>Effacer{count ? ` (${formatInt(count)})` : ''}</Button>
     </div>
   </div>
 
@@ -152,35 +159,33 @@
   {:else if !rows.length}
     <EmptyState icon={UserXIcon} title="Aucun compte dans cette catégorie" text="Rien à nettoyer pour le moment." />
   {:else}
-    <div class="adm-table-wrap">
-      <table class="adm-table" aria-label="Comptes inactifs">
-        <thead>
-          <tr>
-            <th class="check"><Checkbox checked={allSelected} indeterminate={someSelected} label="Tout sélectionner" onchange={toggleAll}><span class="sr-only">Tout sélectionner</span></Checkbox></th>
-            <th>Pseudonyme</th>
-            <th>Rôle</th>
-            <th>État</th>
-            <th>{whenLabel}</th>
-            <th class="num">Observ.</th>
-            <th class="num">Stockage</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each rows as u (u.id)}
-            <tr aria-selected={selected.has(u.id)} data-testid={TID.dead.row(u.id)}>
-              <td class="check"><Checkbox checked={selected.has(u.id)} label="Sélectionner {u.pseudonym}" onchange={() => toggle(u.id)} testid={TID.dead.select(u.id)}><span class="sr-only">Sélectionner {u.pseudonym}</span></Checkbox></td>
-              <td><a class="name" href={href(`/admin/utilisateurs/${u.id}`)}>{u.pseudonym}</a></td>
-              <td>{ROLE_LABEL[u.role]}</td>
-              <td>{STATUS_LABEL[u.status]}</td>
-              <td class="tnum">{when(u)}</td>
-              <td class="num">{formatInt(u.observation_count)}</td>
-              <td class="num">{formatBytes(u.media_bytes)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+    <div class="grid" {@attach aliasChecks((id) => TID.dead.select(id))}>
+      <DataTable
+        {rows}
+        {columns}
+        visible={grid.visible}
+        rowId={(u) => u.id}
+        selectable
+        selected={[...selected]}
+        onselect={select}
+        density={grid.density}
+        sort={grid.sort}
+        onsort={grid.setSort}
+        ondensity={grid.setDensity}
+        onvisible={grid.setVisible}
+        defaultVisible={grid.defaults}
+        label="Comptes inactifs"
+        noun={['compte', 'comptes']}
+        height={gridHeight(rows.length, grid.density, 12)}
+        rowLabel={(u) => u.pseudonym}
+        testids={{ row: (id) => TID.dead.row(id) }}
+      >
+        {#snippet cell(u)}
+          <a class="name" href={href(`/admin/utilisateurs/${u.id}`)}>{u.pseudonym}</a>
+        {/snippet}
+      </DataTable>
     </div>
-    <div class="adm-foot"><span class="tnum">{formatInt(rows.length)} compte{rows.length > 1 ? 's' : ''}{list.data?.next_cursor ? ', premiers 200 affichés' : ''}</span></div>
+    {#if list.data?.next_cursor}<div class="adm-foot"><span>Les 200 premiers comptes sont affichés.</span></div>{/if}
   {/if}
 </section>
 

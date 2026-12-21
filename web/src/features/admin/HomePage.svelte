@@ -72,18 +72,17 @@
       {#if storage.error}
         <ErrorState title="Stockage indisponible" message={adminMessage(storage.error)} onretry={() => storage.refresh()} />
       {:else if storage.data}
-        {@const s = storage.data}
         <StackedBar
           label="Médias"
-          cap={s.media_cap_bytes}
+          cap={storage.data.media_cap_bytes}
           segments={[
-            { label: 'Photos', bytes: s.photos_bytes },
-            { label: 'Vidéos', bytes: s.videos_bytes },
-            { label: 'Affiches', bytes: s.posters_bytes },
-            { label: 'Corbeille', bytes: s.trash_bytes },
+            { label: 'Photos', bytes: storage.data.photos_bytes },
+            { label: 'Vidéos', bytes: storage.data.videos_bytes },
+            { label: 'Affiches', bytes: storage.data.posters_bytes },
+            { label: 'Corbeille', bytes: storage.data.trash_bytes },
           ]}
         />
-        <p class="line tnum">Base {formatBytes(s.database_bytes)} · journal WAL {formatBytes(s.wal_bytes)}</p>
+        <p class="line tnum">Base {formatBytes(storage.data.database_bytes)} · journal WAL {formatBytes(storage.data.wal_bytes)}</p>
       {:else}
         <Skeleton variant="rows" rows={3} />
       {/if}
@@ -94,16 +93,15 @@
       {#if health.error}
         <ErrorState title="État indisponible" message={adminMessage(health.error)} onretry={() => health.refresh()} />
       {:else if health.data}
-        {@const h = health.data}
         <ul class="checks">
-          <li>{#if h.database_ok}<CircleCheckIcon size={16} class="ok" aria-hidden="true" />{:else}<CircleXIcon size={16} class="ko" aria-hidden="true" />{/if}Base {h.database_ok ? 'OK' : 'en défaut'}</li>
-          <li>{#if h.store_ok}<CircleCheckIcon size={16} class="ok" aria-hidden="true" />{:else}<CircleXIcon size={16} class="ko" aria-hidden="true" />{/if}Stockage objet {h.store_ok ? 'OK' : 'en défaut'}</li>
+          <li>{#if health.data.database_ok}<CircleCheckIcon size={16} class="ok" aria-hidden="true" />{:else}<CircleXIcon size={16} class="ko" aria-hidden="true" />{/if}Base {health.data.database_ok ? 'OK' : 'en défaut'}</li>
+          <li>{#if health.data.store_ok}<CircleCheckIcon size={16} class="ok" aria-hidden="true" />{:else}<CircleXIcon size={16} class="ko" aria-hidden="true" />{/if}Stockage objet {health.data.store_ok ? 'OK' : 'en défaut'}</li>
           <li>
-            {#if h.backup.last_replicated_at}<CircleCheckIcon size={16} class="ok" aria-hidden="true" />Sauvegarde {formatRelative(h.backup.last_replicated_at)}{:else}<CircleHelpIcon size={16} class="unk" aria-hidden="true" />Sauvegarde inconnue{/if}
+            {#if health.data.backup.last_replicated_at}<CircleCheckIcon size={16} class="ok" aria-hidden="true" />Sauvegarde {formatRelative(health.data.backup.last_replicated_at)}{:else}<CircleHelpIcon size={16} class="unk" aria-hidden="true" />Sauvegarde inconnue{/if}
           </li>
         </ul>
-        <p class="line">Version <span class="mono">{h.version}</span> · démarré {formatRelative(h.started_at)}</p>
-        <p class="line tnum">Dernière purge {h.last_purge_at ? formatTime(h.last_purge_at) : '–'} · dernier snapshot {h.last_snapshot_at ? formatTime(h.last_snapshot_at) : '–'}</p>
+        <p class="line">Version <span class="mono">{health.data.version}</span> · démarré {formatRelative(health.data.started_at)}</p>
+        <p class="line tnum">Dernière purge {health.data.last_purge_at ? formatTime(health.data.last_purge_at) : '–'} · dernier snapshot {health.data.last_snapshot_at ? formatTime(health.data.last_snapshot_at) : '–'}</p>
       {:else}
         <Skeleton variant="rows" rows={3} />
       {/if}
