@@ -1163,6 +1163,514 @@
       }
     ]
   },
+  "intervals": {
+    "y2026": [
+      {
+        "code": "BLE",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "BLB",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "DAC",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "AVO",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "CF",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "COL",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "LUZ",
+        "finished": 1,
+        "success_rate": 1,
+        "low": 0.207,
+        "high": 1,
+        "small": true
+      },
+      {
+        "code": null,
+        "finished": 1,
+        "success_rate": 0,
+        "low": 0,
+        "high": 0.793,
+        "small": true
+      }
+    ],
+    "y2025": [
+      {
+        "code": "LUZ",
+        "finished": 3,
+        "success_rate": 0.667,
+        "low": 0.208,
+        "high": 0.939,
+        "small": true
+      },
+      {
+        "code": "AVO",
+        "finished": 2,
+        "success_rate": 1,
+        "low": 0.342,
+        "high": 1,
+        "small": true
+      },
+      {
+        "code": "BLB",
+        "finished": 2,
+        "success_rate": 0,
+        "low": 0,
+        "high": 0.658,
+        "small": true
+      },
+      {
+        "code": "BLE",
+        "finished": 2,
+        "success_rate": 0.5,
+        "low": 0.095,
+        "high": 0.905,
+        "small": true
+      },
+      {
+        "code": "PRA",
+        "finished": 2,
+        "success_rate": 1,
+        "low": 0.342,
+        "high": 1,
+        "small": true
+      },
+      {
+        "code": "CF",
+        "finished": 1,
+        "success_rate": 1,
+        "low": 0.207,
+        "high": 1,
+        "small": true
+      },
+      {
+        "code": "COL",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": null,
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      }
+    ],
+    "y2024": [
+      {
+        "code": "DAC",
+        "finished": 5,
+        "success_rate": 0.8,
+        "low": 0.376,
+        "high": 0.964,
+        "small": false
+      },
+      {
+        "code": "PRA",
+        "finished": 2,
+        "success_rate": 0.5,
+        "low": 0.095,
+        "high": 0.905,
+        "small": true
+      },
+      {
+        "code": "BLE",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "CF",
+        "finished": 1,
+        "success_rate": 1,
+        "low": 0.207,
+        "high": 1,
+        "small": true
+      },
+      {
+        "code": null,
+        "finished": 1,
+        "success_rate": 0,
+        "low": 0,
+        "high": 0.793,
+        "small": true
+      }
+    ],
+    "y2026.d54": [
+      {
+        "code": "BLE",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "LUZ",
+        "finished": 1,
+        "success_rate": 1,
+        "low": 0.207,
+        "high": 1,
+        "small": true
+      }
+    ],
+    "y2025.d88": [
+      {
+        "code": "PRA",
+        "finished": 2,
+        "success_rate": 1,
+        "low": 0.342,
+        "high": 1,
+        "small": true
+      },
+      {
+        "code": "LUZ",
+        "finished": 1,
+        "success_rate": 0,
+        "low": 0,
+        "high": 0.793,
+        "small": true
+      }
+    ],
+    "y2026.r44": [
+      {
+        "code": "BLE",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "BLB",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "DAC",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "AVO",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "CF",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "COL",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": "LUZ",
+        "finished": 1,
+        "success_rate": 1,
+        "low": 0.207,
+        "high": 1,
+        "small": true
+      },
+      {
+        "code": null,
+        "finished": 1,
+        "success_rate": 0,
+        "low": 0,
+        "high": 0.793,
+        "small": true
+      }
+    ],
+    "y2025.r44": [
+      {
+        "code": "LUZ",
+        "finished": 3,
+        "success_rate": 0.667,
+        "low": 0.208,
+        "high": 0.939,
+        "small": true
+      },
+      {
+        "code": "AVO",
+        "finished": 2,
+        "success_rate": 1,
+        "low": 0.342,
+        "high": 1,
+        "small": true
+      },
+      {
+        "code": "BLB",
+        "finished": 2,
+        "success_rate": 0,
+        "low": 0,
+        "high": 0.658,
+        "small": true
+      },
+      {
+        "code": "BLE",
+        "finished": 2,
+        "success_rate": 0.5,
+        "low": 0.095,
+        "high": 0.905,
+        "small": true
+      },
+      {
+        "code": "PRA",
+        "finished": 2,
+        "success_rate": 1,
+        "low": 0.342,
+        "high": 1,
+        "small": true
+      },
+      {
+        "code": "CF",
+        "finished": 1,
+        "success_rate": 1,
+        "low": 0.207,
+        "high": 1,
+        "small": true
+      },
+      {
+        "code": "COL",
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      },
+      {
+        "code": null,
+        "finished": 0,
+        "success_rate": null,
+        "low": null,
+        "high": null,
+        "small": true
+      }
+    ]
+  },
+  "compare": {
+    "departement.y2026": {
+      "54": {
+        "nests": {
+          "value": 3,
+          "baseline": 6
+        },
+        "rate": {
+          "value": 1,
+          "baseline": 0.756
+        },
+        "fledged": {
+          "value": 4,
+          "baseline": 11.667
+        },
+        "effort": {
+          "value": 100,
+          "baseline": 101.1
+        }
+      },
+      "55": {
+        "nests": {
+          "value": 6,
+          "baseline": 1.333
+        },
+        "rate": {
+          "value": 0,
+          "baseline": 0.5
+        },
+        "fledged": {
+          "value": 0,
+          "baseline": 0.667
+        },
+        "effort": {
+          "value": 100,
+          "baseline": 100
+        }
+      },
+      "88": {
+        "nests": {
+          "value": 3,
+          "baseline": 2.667
+        },
+        "rate": {
+          "value": null,
+          "baseline": 0.472
+        },
+        "fledged": {
+          "value": 0,
+          "baseline": 5
+        },
+        "effort": {
+          "value": 111.8,
+          "baseline": 100
+        }
+      }
+    }
+  },
+  "effort": {
+    "departement": {
+      "54": [
+        {
+          "year": 2023,
+          "k": 15,
+          "days": 15,
+          "index": 100,
+          "low": 55.93,
+          "high": 164.95
+        },
+        {
+          "year": 2024,
+          "k": 30,
+          "days": 29,
+          "index": 103.45,
+          "low": 69.78,
+          "high": 147.68
+        },
+        {
+          "year": 2025,
+          "k": 34,
+          "days": 34,
+          "index": 100,
+          "low": 69.24,
+          "high": 139.75
+        },
+        {
+          "year": 2026,
+          "k": 31,
+          "days": 31,
+          "index": 100,
+          "low": 67.93,
+          "high": 141.95
+        }
+      ],
+      "55": [
+        {
+          "year": 2023,
+          "k": 7,
+          "days": 7,
+          "index": 100,
+          "low": 40.06,
+          "high": 206.05
+        },
+        {
+          "year": 2024,
+          "k": 10,
+          "days": 10,
+          "index": 100,
+          "low": 47.87,
+          "high": 183.92
+        },
+        {
+          "year": 2025,
+          "k": 18,
+          "days": 18,
+          "index": 100,
+          "low": 59.24,
+          "high": 158.05
+        },
+        {
+          "year": 2026,
+          "k": 16,
+          "days": 16,
+          "index": 100,
+          "low": 57.12,
+          "high": 162.4
+        }
+      ],
+      "88": [
+        {
+          "year": 2023,
+          "k": 8,
+          "days": 8,
+          "index": 100,
+          "low": 43.06,
+          "high": 197.05
+        },
+        {
+          "year": 2024,
+          "k": 8,
+          "days": 8,
+          "index": 100,
+          "low": 43.06,
+          "high": 197.05
+        },
+        {
+          "year": 2025,
+          "k": 7,
+          "days": 7,
+          "index": 100,
+          "low": 40.06,
+          "high": 206.05
+        },
+        {
+          "year": 2026,
+          "k": 19,
+          "days": 17,
+          "index": 111.76,
+          "low": 67.26,
+          "high": 174.54
+        }
+      ]
+    }
+  },
   "protections": {
     "y2026": [
       {
