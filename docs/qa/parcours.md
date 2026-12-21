@@ -28,8 +28,15 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 | `obs_novice` | novice@example.test | observer | créé le jour même, 0 observation (vote non compté) |
 | `obs_ancien` | ancien@example.test | observer | a accepté la politique `2025-01-01` seulement |
 | `obs_partant`, `obs_partant2` | partant@example.test, partant2@example.test | observer | suppressions de compte ; `obs_partant` a des observations anciennes |
+| `obs_attente` | — | observer | compte `pending` avec note de présentation « Bénévole fictif du groupe local » |
+| `obs_attente2` | — | observer | compte `pending`, validé ou refusé par le tableau de bord (P32) |
+| `obs_attente_vieux` | — | observer | compte `pending` créé il y a 20 jours (compte mort « en attente ») |
+| `obs_refuse` | — | observer | compte `rejected`, motif « Compte de test refusé » |
+| `obs_suspendu` | — | observer | compte `suspended` |
 
 Mot de passe commun : `Busard-QA-2026!`. Ids fixes dans `qa/seed/ids.json`. En plus : ~200 observations et ~40 nids sur 2023-2026 dans les départements 54, 55, 88 pour les stats. Les valeurs attendues des stats sont calculées une fois et stockées dans `qa/seed/expected.json`.
+
+Comptes sans email (architecture.md §8) : la connexion se fait par pseudonyme ; la colonne « Email » ci-dessus n'est plus saisie ni stockée. Tous les comptes du seed sont `active` sauf indication contraire. `admin_dan` a la 2FA active avec un secret TOTP fixe (`qa/seed/ids.json`, QA seulement) ; `obs_alice` et `obs_bruno` ont 10 codes de secours connus du seed.
 
 ### Faux matériel (`BUSARD_FAKE_DEVICE=true` ou overrides de test)
 
@@ -40,6 +47,9 @@ Mot de passe commun : `Busard-QA-2026!`. Ids fixes dans `qa/seed/ids.json`. En p
 - Navigation externe : `RecordingExternalNavigator` enregistre l'URL ; l'app affiche le snackbar `join.external_opened` dans tous les modes.
 - Partage de fichiers (PNG, CSV, JSON) : en faux matériel, écrit dans `QA_ARTIFACTS_DIR/files/` ; l'app affiche le snackbar `share.done` dans tous les modes.
 - Tuiles : damier local (couleur différente par fond).
+- Vidéo : `FakeVideoSource` renvoie `app/assets/qa/harrier_clip.mp4` (12 s, 1280 × 720, 30 i/s, H.264 High, sans son, déjà conforme) ou `harrier_clip_45s.mp4` (45 s, pour la découpe) ; `FakeVideoTranscoder` recopie le fichier (fenêtre de découpe appliquée par recopie des seules images gardées), extrait l'affiche d'un JPEG fixe et peut simuler un résultat hors limites (`FakeVideoTranscoder.nextResult`) ; sur Linux, `FakeVideoPlayer` affiche l'affiche et un état « lecture » (pas de décodage vidéo sur Linux desktop). Fichiers de test non conformes (son, HEVC, 4K, 60 i/s, 31 s, JPEG arithmétique, CMJN, PNG, orientation EXIF 6, GPS) dans `qa/media/`, produits une fois par `qa/media/generate.sh` (outils de développement, jamais dans l'image serveur).
+- 2FA : le harnais calcule les codes TOTP à partir du secret connu (seed ou `POST /me/2fa/setup`) et de l'horloge réelle ; l'horloge factice de l'app n'est pas utilisée pour la 2FA.
+- Tableau de bord (P32) : le site `web/` servi en local et l'API sur `127.0.0.1` sont du même site, le cookie `Secure` est accepté par Chromium sur `127.0.0.1` ; les en-têtes CSP sont vérifiés sur l'image web du compose, pas sur le serveur statique de QA.
 
 ## 1. Parcours
 
@@ -313,6 +323,136 @@ La cause saisie dans la boîte de transition est écrite dans `failure_cause` du
 | 2 | (test) Échelle de texte 1,5 ; mêmes écrans | Aucune erreur de débordement | — |
 | 3 | Réglages > Mode plein soleil | Contraste renforcé, cibles ≥ 56 px | `settings.sun_mode` |
 
+### P24 Vidéo sur une observation — app
+
+Connecté `obs_alice`.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | « + Observation » > « Ajouter une vidéo » | Choix caméra ou galerie ; aide « Évitez de filmer des personnes ou des plaques ; le son n'est pas conservé » | `capture.video.add`, `capture.video.privacy_hint` |
+| 2 | « Caméra » | Progression de préparation, puis vignette de l'affiche avec la durée « 0:12 » | `capture.video.source.camera`, `capture.video.progress`, `capture.video.thumb` |
+| 3 | Regarder le bouton d'ajout | « 1 vidéo maximum », ajout impossible | `capture.video.limit` |
+| 4 | « Enregistrer » ; ouvrir « Mes saisies » | Icône « envoyée » en moins de 20 s | `capture.save`, `mine.item.<id>.sync` |
+| 5 | (test) `GET /videos/{id}` puis téléchargement du MP4 | `status = ready`, `codec` commence par `avc1.`, une seule piste vidéo, aucune piste audio, ni `udta` ni `meta` ni `edts`, dates de création à 0, `moov` avant `mdat`, côté long ≤ 1920 | — |
+| 6 | Ouvrir le détail | Affiche et durée, aucune vidéo chargée avant l'appui | `obs_detail.video.0` |
+| 7 | Appuyer « Lire » | Lecteur plein écran en lecture | `obs_detail.video.0.play`, `video_player.screen` |
+| 8 | Fermer le lecteur | Retour au détail | `video_player.close` |
+| 9 | (test) `content_url` avec `Range: bytes=0-99` ; sans `sig` ; après `exp` | 206, 100 octets, `Content-Range` ; 401 ; 401 | — |
+| 10 | Modifier > retirer la vidéo > « Enregistrer » | Plus de vidéo au détail ; (test) Bruno : `GET /videos/{id}` → 404 ; Alice : vidéo listée dans `GET /me/trash` | `obs_detail.edit`, `capture.video.remove`, `capture.save` |
+
+### P25 Vidéo : découpe, limites, reprise d'envoi — app
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | « + Observation » > vidéo > « Galerie », vidéo de 45 s | Écran de découpe, fenêtre de 30 s | `capture.video.source.gallery`, `video_trim.screen`, `video_trim.start` |
+| 2 | Glisser le début à 10 s, « Valider » | Vignette, durée « 0:30 » | `video_trim.confirm`, `capture.video.thumb` |
+| 3 | Retirer ; refaire l'ajout puis « Annuler » sur la découpe | Aucune vidéo | `capture.video.remove`, `video_trim.cancel` |
+| 4 | (test) `FakeVideoTranscoder.nextResult` = 31 s ; ajouter une vidéo | « Vidéo trop longue (30 s maximum) » ; rien n'est ajouté | `capture.video.error` |
+| 5 | Ajouter la vidéo de 12 s, enregistrer ; (test) couper le réseau après le 2e morceau envoyé | Badge de synchro conservé | `shell.sync_badge` |
+| 6 | (test) Rétablir le réseau | Badge → 0 ; (test) le serveur a reçu le morceau suivant à partir de l'octet 2 097 152, pas de 0 ; `status = ready` | `shell.sync_badge` |
+| 7 | (test) API : `POST /videos` puis contenu avec piste audio, HEVC, 4K, 60 i/s, 31 s, débit 6 Mbit/s | 422 `video_extra_tracks`, `video_codec_unsupported`, `media_dimensions_exceeded`, `video_frame_rate_exceeded`, `video_too_long`, `video_bitrate_exceeded` ; envoi supprimé | — |
+| 8 | (test) API : 2e vidéo sur la même observation ; morceau à un mauvais décalage ; SHA-256 faux ; `bytes` = 17 Mio | 409 `media_limit_reached` ; 409 `upload_offset_mismatch` avec `Upload-Offset` ; 422 `upload_checksum_mismatch` ; 413 `media_too_large` | — |
+| 9 | Onglet Nids > nouveau nid, enregistrer ; « Ajouter une vidéo » deux fois | Deux vignettes ; « 2 vidéos maximum » | `nest_detail.video.add`, `nest_detail.video.0`, `nest_detail.video.1`, `nest_detail.video.limit` |
+| 10 | (test) Quota : `VIDEO_QUOTA_BYTES_PER_USER` abaissé pour `obs_novice`, nouvel envoi | 409 `video_quota_exceeded` ; l'app affiche « Quota de vidéos atteint » | `capture.video.error` |
+
+### P26 Médias : visibilité, modération, comptes — app
+
+Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_SENSIBLE` et sur `NEST_BRUNO`, une vidéo sur `OBS_BRUNO_PUBLIC`.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | Alice ouvre `OBS_BRUNO_PUBLIC` | Vidéo visible et lisible | `obs_detail.video.0`, `obs_detail.video.0.play` |
+| 2 | Alice ouvre `OBS_BRUNO_SENSIBLE` | Position floutée, mais photo et vidéo visibles | `obs_detail.precision`, `obs_detail.photo.0`, `obs_detail.video.0` |
+| 3 | (test) `obs_attente` (compte en attente) : photo, affiche et vidéo par l'API | 403 `account_pending` partout | — |
+| 4 | `coord_chloe` ouvre `NEST_BRUNO` | Photo et vidéo visibles ; pas de suppression de la vidéo de Bruno | `nest_detail.photo.0`, `nest_detail.video.0`, `nest_detail.video.0.delete` (absent) |
+| 5 | `admin_dan` (session avec 2FA) ouvre `OBS_BRUNO_PUBLIC`, supprime la vidéo, confirme | Vidéo disparue pour Alice ; (test) présente dans `GET /admin/trash` | `obs_detail.video.0.delete`, `obs_detail.video.0.delete.confirm` |
+| 6 | (test) Snapshot et `/exports/*` | Aucune URL de média, aucune colonne vidéo | — |
+| 7 | (test) `GET /me/export` de Bruno | Ses vidéos avec métadonnées et `url_poster` | — |
+| 8 | (test) Compte jetable avec une photo et une vidéo, `DELETE /me` mode `anonymise` et `immediate = true` | Photo et vidéo conservées avec `author_id = null` | — |
+
+### P27 Photos encodées sur l'appareil — app, web-app (étapes 1-2)
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | « + Observation » > photo appareil > « Valider » ; enregistrer | Vignette ; envoyée | `capture.photo.add`, `photo_editor.done`, `capture.save` |
+| 2 | (test) Télécharger l'image et sa vignette | JPEG 8 bits, un seul segment APP0 JFIF, aucun APP1, APP2, COM ni octet après EOI ; image ≤ 2048 px et ≤ 1 536 Kio ; vignette ≤ 400 px, même rapport ; sur la cible app : progressif (jpegli) | — |
+| 3 | (test) API : JPEG avec EXIF GPS et orientation 1 | 201 ; fichier stocké sans APP1, données entropiques identiques octet pour octet à celles envoyées | — |
+| 4 | (test) API : PNG, JPEG arithmétique, CMJN, 4000 px, vignette d'un autre rapport, orientation EXIF 6 | 422 `media_unsupported_format` (×3), `media_dimensions_exceeded`, `media_thumbnail_mismatch`, `media_orientation_not_applied` | — |
+| 5 | Ajouter des photos jusqu'à 6 | « 6 photos maximum », ajout impossible ; (test) 7e par l'API → 409 `media_limit_reached` | `capture.photo.limit` |
+
+### P28 Validation de compte — app, web-app (étapes 1-4)
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | Inscription : pseudonyme `qa_attente_<run>`, mot de passe, note « Bénévole fictif », consentement, « Créer mon compte » | Écran des 10 codes de secours ; « Continuer » actif seulement après « J'ai noté mes codes » | `auth.register.note`, `auth.recovery_codes.screen`, `auth.recovery_codes.list`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue` |
+| 2 | « Continuer » | Écran d'attente « Votre compte attend la validation d'un administrateur » ; pas d'onglet Carte | `pending.screen`, `pending.status`, `shell.nav.map` (absent) |
+| 3 | « Saisir une observation », enregistrer | Saisie enregistrée sur l'appareil ; badge « 1 » | `pending.capture`, `capture.save`, `shell.sync_badge` |
+| 4 | (test) Avec ce compte : `GET /observations`, `POST /sync/push` | 403 `account_pending` | — |
+| 5 | `admin_dan` (session 2FA) ouvre l'app | Bandeau « 1 compte en attente de validation » ou plus | `shell.admin_pending_banner` |
+| 6 | (test) `admin_dan` valide le compte par l'API ; dans l'app en attente, tirer pour rafraîchir | Carte et navigation ; badge → 0 en moins de 15 s ; (test) l'observation est sur le serveur | `pending.refresh`, `shell.nav.map`, `shell.sync_badge` |
+| 7 | Se connecter avec `obs_refuse` | « Compte refusé : Compte de test refusé » | `auth.error` |
+| 8 | Se connecter avec `obs_suspendu` | « Compte suspendu » | `auth.error` |
+
+### P29 Mot de passe oublié sans email — app
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | Connexion > « Mot de passe oublié » | Écran : pseudonyme, code de secours ou code administrateur, nouveau mot de passe | `auth.login.forgot`, `recover.screen` |
+| 2 | `obs_alice`, un de ses codes de secours, nouveau mot de passe | Connectée, carte | `recover.login`, `recover.code`, `recover.new_password`, `recover.submit`, `shell.nav.map` |
+| 3 | (test) Réutiliser le même code | 401 `recovery_invalid` | — |
+| 4 | Cinq codes faux de suite | « Trop d'essais : réessayez dans une heure » | `recover.error` |
+| 5 | (test) `admin_dan` émet un code de réinitialisation pour `obs_bruno` ; Bruno l'utilise dans l'écran | Connecté ; bandeau « Votre mot de passe a été réinitialisé par un administrateur le … » | `recover.submit`, `security.banner` |
+| 6 | (test) Réutiliser ce code ; (test) l'ancienne session de Bruno rafraîchit son jeton | 401 `recovery_invalid` ; 401 `refresh_invalid` ou `refresh_reused` | — |
+| 7 | Réglages > Sécurité > « Régénérer mes codes de secours », mot de passe | Nouvelle liste de 10 codes ; (test) un ancien code est refusé | `settings.security`, `security.recovery_codes.regenerate`, `auth.recovery_codes.list` |
+
+### P30 Double authentification — app
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | `obs_alice` : Réglages > Sécurité > « Activer la double authentification », mot de passe | QR code et clé à recopier | `settings.security`, `security.mfa.enable`, `security.mfa.password`, `security.mfa.qr`, `security.mfa.secret` |
+| 2 | Saisir le code (calculé par le test), valider | Codes de secours affichés ; « Double authentification active » | `security.mfa.code`, `security.mfa.confirm`, `auth.recovery_codes.screen`, `security.mfa.status` |
+| 3 | Se déconnecter ; se reconnecter | Étape « Code de l'application d'authentification » ; code juste → carte | `auth.mfa.screen`, `auth.mfa.code`, `auth.mfa.submit`, `shell.nav.map` |
+| 4 | Se reconnecter avec un code faux | « Code incorrect » | `auth.error` |
+| 5 | Se reconnecter avec « Utiliser un code de secours » | Carte | `auth.mfa.use_recovery`, `auth.mfa.code` |
+| 6 | (test) Couper le réseau, relancer l'app | Pas de demande de code ; Mes saisies affichées ; saisie possible | `mine.list` |
+| 7 | (test) Rétablir le réseau | Synchro sans nouvelle demande de code | `shell.sync_badge` |
+| 8 | « Désactiver », mot de passe et code | « Double authentification inactive » | `security.mfa.disable`, `security.mfa.status` |
+| 9 | (test) 2FA activée pour `obs_bruno`, puis `admin_dan` la réinitialise par l'API ; Bruno se reconnecte | Connexion sans code ; bandeau « Double authentification réinitialisée par un administrateur » | `security.banner` |
+| 10 | (test) `admin_dan` connecté sans code 2FA (session sans `mfa`) : `GET /admin/summary` | 403 `mfa_enrolment_required` | — |
+
+### P31 Corbeille et suppression de compte — app
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | `obs_alice` supprime une de ses observations, confirme | Snackbar « Mise à la corbeille » avec « Annuler » | `obs_detail.delete`, `obs_detail.delete.confirm`, `trash.undo` |
+| 2 | « Annuler » | L'observation revient dans Mes saisies | `trash.undo`, `mine.item.<id>` |
+| 3 | La supprimer de nouveau ; Réglages > Corbeille | Élément listé, « Effacement définitif dans 90 jours » | `settings.trash`, `trash.screen`, `trash.item.<id>`, `trash.item.<id>.days_left` |
+| 4 | (test) `obs_bruno` : `GET /observations/{id}` ; exports et snapshot | 404 ; absente | — |
+| 5 | « Restaurer » | De retour dans Mes saisies ; (test) un pull d'un second appareil d'Alice reçoit la ligne avec `deleted_at = null` | `trash.item.<id>.restore` |
+| 6 | Supprimer une photo d'une saisie ; Corbeille > cette photo > « Supprimer définitivement », confirmer | Disparue de la corbeille ; (test) fichiers absents du stockage | `trash.item.<id>.purge`, `trash.purge.confirm` |
+| 7 | Supprimer deux saisies ; « Vider la corbeille », confirmer | Corbeille vide | `trash.empty`, `trash.empty.confirm`, `trash.empty_state` |
+| 8 | Compte jetable : Réglages > Supprimer mon compte, « Conserver mes observations anonymement », mot de passe, sans « Effacer immédiatement » | Connexion avec « Suppression prévue le <date + 28 j> » | `delete.mode.anonymise`, `delete.immediate`, `delete.password`, `delete.confirm`, `auth.account_deletion_scheduled` |
+| 9 | Se reconnecter | Écran de suppression programmée, date ; « Annuler la suppression » → carte | `deletion.screen`, `deletion.due_date`, `deletion.cancel` |
+| 10 | Redemander la suppression, se reconnecter, « Effacer immédiatement », mot de passe, confirmer | « Compte supprimé » ; reconnexion → « Pseudonyme ou mot de passe incorrect » | `deletion.erase_now`, `deletion.password`, `deletion.erase_now.confirm`, `auth.account_deleted`, `auth.error` |
+
+### P32 Tableau de bord d'administration — web
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Ouvrir `/admin` ; se connecter avec `obs_alice` | Page de connexion ; « Accès réservé aux administrateurs » | `admin.login.login`, `admin.login.password`, `admin.login.submit`, `admin.login.error` |
+| 2 | `admin_dan`, mot de passe, puis code TOTP (calculé par le test) | Accueil : comptes en attente ≥ 3, stockage, base | `admin.login.mfa_code`, `admin.login.mfa_submit`, `admin.summary.pending` |
+| 3 | « Comptes à valider » : `obs_attente2` avec sa note ; « Valider » | Ligne disparue ; (test) `GET /me` de ce compte : `status = active` | `admin.nav.approvals`, `admin.approvals.row.<id>`, `admin.approvals.approve.<id>` |
+| 4 | `obs_attente` : « Refuser », motif « Doublon », confirmer | Ligne disparue ; (test) connexion de ce compte → 403 `account_rejected` | `admin.approvals.reject.<id>`, `admin.approvals.reason`, `admin.confirm` |
+| 5 | « Utilisateurs », chercher `obs_bruno`, « Suspendre », confirmer ; puis « Réactiver » | État affiché à chaque fois ; (test) entre les deux, le rafraîchissement de Bruno → 403 `account_suspended` | `admin.nav.users`, `admin.users.search`, `admin.users.row.<id>`, `admin.user.status`, `admin.user.suspend`, `admin.user.reactivate` |
+| 6 | Fiche `obs_bruno` : « Code de réinitialisation » | Code `XXXXX-XXXXX` affiché une fois avec son heure d'expiration ; (test) utilisable par `/auth/recover` | `admin.user.reset_code`, `admin.user.reset_code.value` |
+| 7 | « Comptes morts », filtre « En attente depuis plus de 14 jours », tout sélectionner, « Effacer », confirmer | `obs_attente_vieux` disparu | `admin.nav.dead`, `admin.dead.filter.pending_stale`, `admin.dead.select_all`, `admin.dead.bulk_delete`, `admin.confirm` |
+| 8 | « Stockage » | Totaux photos et vidéos, plafond 20 Gio, ligne de `obs_bruno` | `admin.nav.storage`, `admin.storage.total`, `admin.storage.cap`, `admin.storage.user.<id>` |
+| 9 | « État du serveur » | Version, base et stockage OK, sauvegarde « inconnue » en QA | `admin.nav.health`, `admin.health.version`, `admin.health.backup` |
+| 10 | « Corbeille » : restaurer une observation d'Alice mise en corbeille par le test, supprimer définitivement une autre | Lignes disparues ; (test) la première est de nouveau visible par Bruno | `admin.nav.trash`, `admin.trash.restore.<type>.<id>`, `admin.trash.purge.<type>.<id>`, `admin.confirm` |
+| 11 | « Journal » | Première ligne = suppression définitive de l'étape 10, par `admin_dan` | `admin.nav.audit`, `admin.audit.row.0` |
+| 12 | Recharger la page | Toujours connecté | `admin.summary.pending` |
+| 13 | « Se déconnecter » | Page de connexion ; (test) `/auth/refresh` avec l'ancien cookie → 401 ; (test) `/auth/refresh` avec cookie mais sans `X-Requested-With` → refusé | `admin.logout` |
+
 ## 2. Clés transverses
 
 `shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `share.done`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile`, `settings.audit` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
@@ -356,5 +496,18 @@ La cause saisie dans la boîte de transition est écrite dans `failure_cause` du
 | Suppression de compte | P19 |
 | Rôles, audit | P20 |
 | Thème, accessibilité | P23 |
+| Vidéo : ajout caméra et galerie, découpe, lecture, retrait | P24, P25 |
+| Vidéo : limites (durée, définition, cadence, débit, pistes, codec, nombre, quota) | P25 |
+| Vidéo : envoi reprenable après coupure réseau | P25 |
+| Médias : métadonnées retirées sans réencodage (EXIF, GPS, boîtes MP4) | P24, P27 |
+| Médias : visibilité des comptes actifs, refus des comptes en attente, modération par admin | P26 |
+| Médias : export RGPD, suppression de compte, absence des données ouvertes | P26 |
+| Photos : encodage sur l'appareil (jpegli), vignette, limites | P27 |
+| Comptes : inscription sans email, codes de secours, validation, refus, suspension, saisie locale en attente | P28, P32 |
+| Récupération sans email : codes de secours, code administrateur | P29, P32 |
+| Double authentification : activation, connexion, code de secours, hors ligne, désactivation, réinitialisation admin, obligation pour l'administration | P30, P32 |
+| Corbeille : annulation, restauration, propagation aux appareils, effacement définitif, vider | P31, P32 |
+| Suppression de compte : délai de grâce, annulation, effacement immédiat | P31 |
+| Tableau de bord d'administration : session web, comptes, comptes morts, stockage, état, corbeille, journal | P32 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.

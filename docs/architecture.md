@@ -6,15 +6,15 @@ Document de référence technique. Les codes métier viennent de `docs/domain/re
 
 | Dossier | Rôle | Pile |
 |---|---|---|
-| `app/` | Saisie terrain hors-ligne, carte communautaire, nids, stats. iOS, Android, web (et Linux desktop uniquement pour les tests QA) | Flutter 3.50, Riverpod, go_router, drift (SQLite, wasm sur web), flutter_map, geolocator, image_picker + éditeur d'image, slang (i18n) |
-| `server/` | API REST, synchro, photos, floutage, stats agrégées, exports, snapshot public | Rust 1.99, axum, tokio, sqlx (SQLite, WAL), argon2, jsonwebtoken, image ; binaire unique + Dockerfile |
-| `web/` | Site statique d'analyse des données ouvertes, requêtes SQL utilisateur | Vite, TypeScript, Svelte 5, DuckDB-WASM, Observable Plot, MapLibre GL JS |
+| `app/` | Saisie terrain hors-ligne, carte communautaire, nids, stats. iOS, Android, web (et Linux desktop uniquement pour les tests QA) | Flutter 3.50, Riverpod, go_router, drift (SQLite, wasm sur web), flutter_map, geolocator, image_picker + éditeur d'image, video_player, plugin local `busard_media` (jpegli par FFI, transcodage vidéo matériel), slang (i18n) |
+| `server/` | API REST, synchro, validation et assainissement des médias (sans réencodage), floutage, stats agrégées, exports, snapshot public | Rust 1.99, axum, tokio, sqlx (SQLite, WAL), argon2, jsonwebtoken, image (décodage de contrôle seulement), img-parts, mp4-atom ; binaire unique + Dockerfile, sans ffmpeg |
+| `web/` | Site statique d'analyse des données ouvertes, requêtes SQL utilisateur ; tableau de bord d'administration authentifié (`/admin`, §16) | Vite, TypeScript, Svelte 5, DuckDB-WASM, Observable Plot, MapLibre GL JS |
 | `qa/` | Parcours QA automatisé de bout en bout, jeu de données factice, rapport | bash, Node (Playwright), Flutter `integration_test` |
 | `brand/` | Logo SVG, sources d'icônes | SVG |
 
 ```
  [app mobile/web] --HTTPS JSON--> [server axum] --sqlx--> SQLite (WAL, Litestream -> S3)
-        |  drift local (outbox)          |--> stockage photos (disque | S3)
+        |  drift local (outbox)          |--> stockage médias : photos, vidéos (disque | S3)
         |                                |--> snapshot public (CSV/GeoJSON, quotidien)
  [web analytique] <--HTTP GET statique--/   (servi par le serveur ou publié sur GitHub Pages/Releases)
         DuckDB-WASM exécute le SQL de l'utilisateur dans le navigateur
@@ -41,13 +41,13 @@ Go compile plus vite à froid et sa courbe d'apprentissage est plus douce. Rust 
 
 Modèle : chaque appareil possède une copie locale (drift) de **ses propres** entités et un cache en lecture des données publiques déjà consultées.
 
-Entités synchronisées : `observations`, `nests`, `nest_visits`, `nest_chicks`. Les photos suivent un canal séparé (fichiers).
+Entités synchronisées : `observations`, `nests`, `nest_visits`, `nest_chicks`. Les photos et les vidéos suivent un canal séparé (fichiers, §9).
 
 Côté client :
 1. Toute écriture locale met à jour la ligne (`updated_at = now()` horloge client) et ajoute l'id dans la table `outbox` (entité, id). Suppression = `deleted_at` renseigné (soft delete).
 2. Le moteur de synchro tourne : au démarrage, au retour du réseau, après chaque écriture (anti-rebond 5 s), sur « tirer pour rafraîchir ». Jamais en tâche périodique de fond (batterie).
 3. **Push** : `POST /api/v1/sync/push` par lots de 200 max, ordre : nids, puis observations, visites, poussins (les enfants après leurs parents). Chaque résultat `applied` retire l'élément de l'outbox ; `stale` remplace la ligne locale par `server_record` ; `forbidden`/`invalid` marque la ligne en erreur (visible dans l'UI, l'utilisateur corrige ou abandonne).
-4. **Photos** : après un push `applied` de l'entité parente, chaque photo locale non envoyée part via `POST /api/v1/photos` (multipart, id client, idempotent). Compression client : JPEG, côté long 2048 px, qualité 85, EXIF retiré.
+4. **Médias** : après un push `applied` de l'entité parente, chaque photo locale non envoyée part via `POST /api/v1/photos` (multipart image + vignette, id client, idempotent), puis chaque vidéo via l'envoi reprenable de §9.3. Tout l'encodage est fait sur l'appareil au moment de l'ajout (§9.1, §9.2) ; l'envoi ne fait que transmettre des octets déjà conformes.
 5. **Pull** : `GET /api/v1/sync/pull?cursor=…` jusqu'à `has_more = false`, puis mémorise `next_cursor`. Le pull renvoie toutes les entités dont l'utilisateur est auteur (y compris supprimées) modifiées depuis le curseur.
 
 Côté serveur :
@@ -56,6 +56,16 @@ Côté serveur :
 - Contrôle de propriété : seul l'auteur modifie ses entités ; coordinateur du secteur et admin peuvent modifier nids, visites et poussins de leur secteur (`author_id` inchangé). Une ligne existante avec un autre auteur et sans droit renvoie `forbidden`. Un id inconnu crée la ligne avec `author_id = utilisateur courant`.
 - `updated_at` dans le futur de plus de 5 min par rapport à l'horloge serveur : ramené à l'heure serveur.
 - Les lignes supprimées sont purgées définitivement après 90 jours. Un curseur plus ancien que la dernière purge reçoit `410 cursor_expired` : le client efface son curseur et refait un pull complet (`cursor` absent), sans perdre son outbox.
+- Comptes : push et pull d'un compte `pending` ou en délai de suppression renvoient 403 (`account_pending`, `account_deletion_pending`) ; le client garde son outbox et réessaie à la synchro suivante. Chaque push accepté met à jour `users.last_sync_at`.
+
+### 4.1 Corbeille (90 jours)
+
+Règles : `reference.md` « Corbeille ».
+- Supprimer = `deleted_at` (et `updated_at`) renseignés, nouveau `seq`, pour les quatre entités synchronisées comme pour `photos` et `videos` (qui passent du effacement immédiat au soft delete, migration `0003`). Les enfants ne sont pas modifiés : ils sont masqués tant que leur parent est en corbeille.
+- Pendant 90 jours, l'élément n'existe pour personne d'autre que son auteur et les admins : listes, détails (404), carte, stats, exports, snapshot et pull des autres l'excluent ; le pull de l'auteur renvoie la ligne avec `deleted_at` (pierre tombale), ce qui la retire de ses autres appareils.
+- Restaurer = `deleted_at = null`, `updated_at = now`, nouveau `seq` : par `POST /trash/{type}/{id}/restore` (écran Corbeille de l'app, tableau de bord) ou, hors ligne, par un push de la ligne avec `deleted_at = null` et un `updated_at` plus récent (dernière écriture gagnante). Le pull propage la restauration aux autres appareils de l'auteur. L'écran Corbeille de l'app (`GET /me/trash`) fonctionne en ligne seulement.
+- Purge quotidienne : lignes dont `deleted_at` a plus de 90 jours, enfants et fichiers compris ; met à jour `sync_purge`. « Supprimer définitivement » (`DELETE /trash/{type}/{id}`, `DELETE /me/trash`) applique la même purge tout de suite.
+- Quotas : un média en corbeille compte dans le quota vidéo et le plafond global jusqu'à sa purge ; l'utilisateur libère son quota en vidant sa corbeille.
 - Champs calculés (département, région, secteur, code national, totaux, âge des poussins, score) : ignorés en entrée, renvoyés en sortie.
 
 ## 5. Floutage et visibilité
@@ -87,9 +97,12 @@ Journal d'audit : chaque fois qu'une entité sensible est servie en exact à que
 | Transition de statut de nid hors graphe | non | non | dans son secteur | oui |
 | Voter sur une observation d'autrui, recommander un utilisateur | non | oui (si éligible, §7) | oui | oui |
 | Export bordereau exact (`?exact=true`) | non | non | son secteur | tout |
-| Gérer secteurs, rôles, lire l'audit | non | non | non | oui |
+| Supprimer une photo ou vidéo d'autrui (modération, demande d'effacement) | non | non | non | oui |
+| Valider, refuser, suspendre, réactiver des comptes ; codes de réinitialisation ; réinitialiser une 2FA | non | non | non | oui (session 2FA) |
+| Restaurer depuis la corbeille | non | le sien | le sien + nids, visites, poussins de son secteur | tout |
+| Gérer secteurs, rôles, lire l'audit | non | non | non | oui (session 2FA) |
 
-Un coordinateur est un utilisateur de rôle `coordinator` lié à un ou plusieurs secteurs (`sector_coordinators`). Hors de ses secteurs il a les droits d'un observateur.
+Un coordinateur est un utilisateur de rôle `coordinator` lié à un ou plusieurs secteurs (`sector_coordinators`). Hors de ses secteurs il a les droits d'un observateur. Les colonnes « Observateur », « Coordinateur », « Admin » supposent un compte `active` ; un compte `pending`, en délai de suppression, refusé ou suspendu n'a que les droits d'un anonyme plus ses routes `/me` (§8.1, §8.6).
 
 ## 7. Votes et réputation
 
@@ -99,33 +112,155 @@ Un coordinateur est un utilisateur de rôle `coordinator` lié à un ou plusieur
 - Recommandation d'utilisateur (« je fais confiance à cet observateur ») : une par paire, pas sur soi, retirable. Pas de note négative d'utilisateur (évite le harcèlement ; le désaccord passe par les votes sur les observations).
 - Réputation d'un utilisateur (0-100) : `round(100 × (0.7 × wilson(up_reçus, down_reçus) + 0.3 × min(recommandations_comptées, 10) / 10))`. `reputation_level` : `new` si moins de 5 votes reçus comptés, sinon `bronze` (< 40), `silver` (< 70), `gold`. Calcul à la demande (volumes faibles).
 
-## 8. Authentification
+## 8. Authentification et comptes
+
+Règles exactes, états et codes : `reference.md` « Comptes ». **Aucun email n'est envoyé ni stocké** (pas de serveur de courrier) : l'identifiant de connexion est le pseudonyme. La colonne `users.email` est supprimée par la migration `0003_accounts.sql`.
 
 - Mot de passe : 10 à 128 caractères, argon2id (m = 19 MiB, t = 2, p = 1).
-- Accès : JWT HS256, 15 min, claims `sub` (user id), `role`, `iat`, `exp`. Secret `JWT_SECRET` (32 octets min).
-- Rafraîchissement : jeton opaque 32 octets aléatoires base64url, 30 jours, stocké haché (SHA-256), avec `family_id`. Chaque `/auth/refresh` révoque le jeton présenté et en émet un nouveau dans la même famille. Présenter un jeton déjà révoqué révoque toute la famille (vol présumé).
-- `/auth/login` et `/auth/register` : 10 requêtes/min/IP en mémoire (`429`).
-- Le client stocke le jeton de rafraîchissement dans `flutter_secure_storage` (mobile) ; sur web, en `localStorage` (limite assumée, documentée).
+- Accès : JWT HS256, 15 min, claims `sub` (user id), `role`, `mfa` (booléen, session ouverte avec 2FA), `iat`, `exp`. Secret `JWT_SECRET` (32 octets min). Le rôle et l'état du compte sont relus en base à chaque requête (une suspension ou un changement de rôle prend effet immédiatement), le claim `role` n'est qu'indicatif pour le client.
+- Rafraîchissement : jeton opaque 32 octets aléatoires base64url, 30 jours glissants, stocké haché (SHA-256), avec `family_id` ; la famille porte `mfa` et `web`. Chaque `/auth/refresh` révoque le jeton présenté et en émet un nouveau dans la même famille. Présenter un jeton déjà révoqué révoque toute la famille (vol présumé).
+- `/auth/login`, `/auth/register`, `/auth/login/mfa` : `AUTH_RATE_LIMIT_PER_MIN` requêtes/min/IP en mémoire (`429`) ; `/auth/recover` : 10 / 15 min / IP.
+- Le client mobile stocke le jeton de rafraîchissement dans `flutter_secure_storage` ; l'app Flutter web en `localStorage` (limite assumée, documentée) ; le tableau de bord d'administration utilise une session web à cookie (§8.5).
+- Secrets de compte au repos : `ACCOUNT_SECRETS_KEY` (32 octets en base64, obligatoire pour `serve`) ; deux sous-clés HKDF-SHA256 : chiffrement AES-256-GCM des secrets TOTP (`v1:` + nonce + chiffré, en base64) et poivre HMAC-SHA256 des codes de secours et de réinitialisation. Perdre la clé désactive les 2FA existantes (les utilisateurs passent par un code de secours ou un admin) ; la sauvegarder dans le gestionnaire de secrets.
 
-## 9. Photos
+### 8.1 Validation des comptes
 
-- `POST /api/v1/photos` multipart : `id`, `observation_id` xor `nest_id`, `file` (JPEG, PNG, HEIC refusé côté serveur : le client convertit en JPEG). 15 Mo max.
-- Le serveur décode, applique l'orientation, ré-encode en JPEG qualité 85 (côté long ≤ 2048) et une vignette 400 px : le ré-encodage supprime EXIF/GPS. Clés de stockage : `photos/{id}.jpg`, `photos/{id}_thumb.jpg`.
-- Trait `PhotoStore { put, get, delete }` : `FsStore` (dev, `PHOTO_DIR`) et `S3Store` (prod, `S3_*`).
-- Lecture `GET /api/v1/photos/{id}?size=thumb|full` : même visibilité que l'entité parente (authentifié).
+- Inscription (`POST /auth/register`) : pseudonyme, mot de passe, nom affiché et note de présentation facultatifs, acceptation de la politique. Compte `pending` ; session ouverte ; 10 codes de secours renvoyés une seule fois. `REGISTRATION_OPEN=false` ferme les inscriptions (503 `registration_closed`).
+- Compte `pending` : toute route authentifiée hors `/me`, `/me/*`, `/auth/*` renvoie 403 `account_pending` (synchro comprise). L'app affiche l'écran d'attente : « Votre compte attend la validation d'un administrateur », profil, réglages (politique, 2FA, codes de secours, export, suppression, déconnexion) et saisie d'observations **locale** ; l'outbox est conservée et part automatiquement à la première synchro après validation. Pas de carte communautaire, pas de liste d'autrui. Rafraîchissement de l'état : au démarrage, au retour au premier plan et sur « tirer pour rafraîchir » (`GET /me`), jamais par interrogation périodique.
+- Validation, refus, suspension, réactivation : administrateurs seulement, en session 2FA, depuis le tableau de bord web (§16) ou par l'API. Les coordinateurs ne valident pas : la validation ouvre l'accès à tout le contenu (photos des nids comprises), décision réservée aux administrateurs ; une délégation aux coordinateurs pourra venir plus tard.
+- Notification des admins sans email : `Me.pending_approvals` (admins seulement) alimente un bandeau dans l'app « N comptes en attente » qui ouvre le tableau de bord ; le tableau de bord affiche le même compteur.
+- Purge : `pending` non validé après 30 jours et `rejected` 30 jours après le refus sont effacés (aucun contenu serveur à garder : la synchro leur était refusée). La note de présentation est effacée à la première décision.
+- Premier admin : `sauvbusard-server create-admin --pseudonym <p> --password <mdp>` crée un compte `active` de rôle `admin` et affiche ses 10 codes de secours ; il active ensuite la 2FA dans l'app ou le tableau de bord avant toute action d'administration.
+
+### 8.2 Récupération sans email
+
+- Codes de secours : 10 codes `xxxx-xxxx-xxxx` (base32, 60 bits) affichés à l'inscription, à l'activation de la 2FA et à chaque régénération (`POST /me/recovery-codes`, mot de passe + code 2FA si active) ; stockés en HMAC poivré ; chacun à usage unique ; `Me.recovery_codes_remaining` ; l'app propose de les régénérer sous 3 restants.
+- Code de réinitialisation : un admin, après avoir vérifié l'identité de la personne en personne ou par téléphone, émet un code `XXXXX-XXXXX` (50 bits) valable 30 min, à usage unique, un seul actif par compte (le nouveau remplace l'ancien) ; il le communique de vive voix. Un admin ne peut pas s'en émettre un : un autre admin ou la commande `sauvbusard-server reset-password --pseudonym <p>` (accès au serveur requis) le fait.
+- `POST /auth/recover` (pseudonyme, code, nouveau mot de passe choisi par l'utilisateur) : consomme le code, change le mot de passe, révoque toutes les familles, écrit un événement de sécurité (et un événement admin pour un code de réinitialisation). La 2FA reste exigée si elle est active (`MfaChallenge`). Réponse identique pour un pseudonyme inconnu et un code faux (401 `recovery_invalid`) ; 5 échecs par compte bloquent la récupération 1 h (429 `recovery_locked`), le compteur repart à zéro après un succès.
+- Journal de sécurité visible par l'utilisateur (`GET /me/security-events`, 12 mois) : l'app affiche un bandeau pour chaque événement nouveau (ex. « Votre mot de passe a été réinitialisé par un administrateur le … »).
+- Plus de changement d'email (il n'y a plus d'email). Changement de pseudonyme : `PATCH /me` (il change aussi l'identifiant de connexion).
+
+### 8.3 Double authentification TOTP
+
+- RFC 6238 (SHA-1, 6 chiffres, 30 s, ± 1 période), secret de 160 bits chiffré au repos ; un pas déjà utilisé est refusé (`totp_last_step`) ; implémentation en quelques lignes avec `hmac` + `sha1` (pas de nouvelle crate dédiée).
+- Activation : `POST /me/2fa/setup` (mot de passe) → secret base32 + URI `otpauth://` ; le client dessine le QR code localement (aucun service tiers) et affiche aussi la clé ; `POST /me/2fa/enable` (premier code) → 10 nouveaux codes de secours, autres sessions révoquées, session courante marquée `mfa`.
+- Connexion : mot de passe correct → `MfaChallenge` (jeton opaque en mémoire serveur, 5 min, 5 essais) ; `POST /auth/login/mfa` avec un code TOTP ou de secours → session `mfa`. 10 codes faux en 1 h par compte : 429 `mfa_locked` pendant 15 min.
+- Désactivation : mot de passe + code ; autres sessions révoquées. Réinitialisation par un admin (`DELETE /admin/users/{id}/2fa`) : journalisée, toutes les sessions révoquées, événement visible par l'utilisateur.
+- Hors ligne : la 2FA n'est demandée qu'à la connexion ; le rafraîchissement ne la redemande pas. Une app installée et connectée continue de fonctionner hors ligne (lecture du cache local, saisie, outbox) et se resynchronise au retour du réseau tant que sa famille de jetons (30 jours glissants) est valide.
+- Administrateurs : 2FA **obligatoire** pour toute route d'administration (`/admin/*`, rôles, secteurs, suppression du contenu d'autrui) : sans session `mfa`, 403 `mfa_enrolment_required`. Un admin sans 2FA garde l'usage normal de l'app. Facultative pour les autres rôles, recommandée aux coordinateurs.
+
+### 8.4 Rôles et état
+
+Un coordinateur ou un admin dont le compte est suspendu perd immédiatement ses droits. Un admin ne peut ni se suspendre, ni se rétrograder, ni se supprimer, ni réinitialiser sa propre 2FA par l'API : il reste au moins un admin actif (sinon 422 `validation`).
+
+### 8.5 Session web du tableau de bord
+
+- Origines : le site `https://bird.bb-bbb.com` et l'API `https://api.bird.bb-bbb.com` sont du même site (même domaine enregistrable), ce qui permet un cookie `SameSite=Strict`.
+- `POST /auth/login` avec `session: "web"` (puis `/auth/login/mfa`) : jeton d'accès dans le corps, gardé **en mémoire seulement** (jamais `localStorage`) ; jeton de rafraîchissement dans le cookie `sb_refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`), durée de vie absolue `WEB_SESSION_TTL_H` (défaut 12 h) sans prolongation au-delà ; un rechargement de page reprend la session par `/auth/refresh`.
+- CSRF : cookie `SameSite=Strict`, seules `/auth/refresh` et `/auth/logout` lisent le cookie, elles exigent l'en-tête `X-Requested-With: sauvbusard` (impose une requête CORS pré-vérifiée) et une `Origin` présente dans `CORS_ORIGINS` ; CORS avec `Access-Control-Allow-Credentials: true` pour ces origines exactes seulement ; toutes les autres routes n'acceptent que le jeton `Bearer`.
+- XSS : aucune donnée utilisateur rendue en HTML brut (pas de `{@html}` sur une donnée de l'API) ; en-têtes servis par le conteneur web : `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://api.bird.bb-bbb.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`. GitHub Pages ne permet pas ces en-têtes : le tableau de bord n'est servi que par le conteneur web auto-hébergé.
+- Une session `web` d'un compte non admin est refusée par les routes d'administration comme les autres ; la page `/admin` exige rôle `admin` et `mfa_session`.
+
+### 8.6 Suppression du compte
+
+- `DELETE /me` (mot de passe, code 2FA si active, mode `anonymise` | `delete`, `immediate`). Par défaut, délai de grâce `ACCOUNT_DELETION_GRACE_DAYS` (28 jours, plafonné à 28 pour rester sous le délai d'un mois de l'art. 12.3 RGPD) : sessions révoquées, profil public masqué, auteur affiché « Utilisateur supprimé » ; en mode `delete`, tout le contenu part immédiatement en corbeille (restauré si l'utilisateur annule).
+- Pendant le délai : la connexion ouvre seulement l'écran « Suppression prévue le … » avec « Annuler la suppression » (`POST /me/deletion/cancel`) et « Effacer immédiatement » (`POST /me/deletion/confirm`) ; toute autre route renvoie 403 `account_deletion_pending`.
+- À l'échéance (purge quotidienne) ou immédiatement : `anonymise` garde observations, nids, visites, poussins, photos et vidéos avec `author_id = null` ; `delete` les efface définitivement, fichiers compris, sans repasser par la corbeille. Votes, recommandations, consentements, codes, journal de sécurité et jetons sont toujours effacés.
+- Un admin peut effacer immédiatement un compte (`DELETE /admin/users/{id}`), journalisé : comptes morts, demande d'effacement reçue par le responsable de traitement.
+
+## 9. Médias (photos et vidéos)
+
+Règles et limites : `docs/domain/reference.md` « Médias » ; elles sont servies par `GET /reference` (`media_limits`) et l'app les lit de là.
+
+**Tout l'encodage se fait sur l'appareil. Le serveur ne réencode plus aucun média** (avant ce changement il décodait et réencodait chaque photo). Il reste la frontière de confiance : il vérifie chaque fichier octet par octet, retire les métadonnées sans perte et refuse ce qui sort des limites avec un code précis, de sorte qu'un client modifié ne peut stocker ni GPS, ni son, ni 4K, ni fichier trop lourd. Conséquences : pas de ffmpeg dans l'image, pas de file de traitement, pas d'état « en cours de traitement », CPU serveur négligeable.
+
+### 9.1 Photos sur l'appareil
+
+1. Source : `image_picker` (appareil photo ou galerie, sans `maxWidth`/`imageQuality` pour ne pas réencoder deux fois).
+2. Décodage par le moteur de la plateforme via `dart:ui` (`ImageDescriptor`, taille cible côté long 2048 px) : HEIC pris en charge sur iOS et Android, navigateur sur le web ; l'orientation EXIF est appliquée aux pixels à cette étape ; sortie RGBA sRGB.
+3. Retouche (rotation, recadrage, luminosité) sur les pixels RGBA dans un isolate, comme aujourd'hui.
+4. Encodage **jpegli** (`google/jpegli`, BSD-3-Clause, API libjpeg62) par FFI : qualité 85, progressif, quantification adaptative, sous-échantillonnage par défaut de jpegli, **sans** mode XYB (il exige un profil ICC, que le serveur retire). Seul un en-tête JFIF minimal est écrit : aucune donnée EXIF, ICC ni commentaire. Vignette : côté long 400 px, qualité 80, même encodeur.
+5. Mobile : jpegli et Highway sont compilés depuis leurs sources (commit épinglé, sous-module ou archive vérifiée) par un hook de build Dart (`hook/build.dart`, `native_toolchain_c`, C++) du plugin local `app/packages/busard_media`, pour Android (NDK), iOS et Linux desktop (QA) ; aucune bibliothèque précompilée versionnée.
+6. Web (décision du propriétaire : jpegli dès la v1) : les hooks natifs ne ciblent pas le web, jpegli y est donc compilé en WebAssembly.
+   - Construction : `app/packages/busard_media/wasm/build.sh` exécuté dans l'image `emscripten/emsdk:<version épinglée>` (Docker), sur les mêmes commits épinglés de jpegli et Highway que le mobile ; CMake (`emcmake`) avec la seule bibliothèque jpegli statique, cible Highway WASM SIMD128 statique (pas de répartition dynamique), sans threads (donc sans COOP/COEP), `-Oz`, `-flto`, `MODULARIZE`, `EXPORT_ES6`, `ALLOW_MEMORY_GROWTH`, une fonction C exportée `jpegli_encode_rgba(ptr, w, h, quality, progressive, out_len_ptr)`. Variables d'environnement fixées (`SOURCE_DATE_EPOCH`, chemins remappés) pour un résultat reproductible : deux constructions donnent le même SHA-256, vérifié en CI.
+   - Produits non versionnés (code généré) : `jpegli.wasm` et `jpegli.mjs`, écrits dans `app/web/jpegli/` avant `flutter build web`. La CI (jobs app, qa, release web) les construit avec le même script, cache indexé par (commit jpegli, commit Highway, version emsdk, empreinte du script) ; l'image web du compose les construit dans une étape Docker dédiée.
+   - Budget : `jpegli.wasm` ≤ 600 Kio brut et ≤ 250 Kio compressé brotli ; la CI échoue au-delà.
+   - Appel : un worker dédié `app/web/jpegli/jpegli_worker.js` charge le module au premier encodage (jamais au démarrage) ; Dart lui envoie les pixels RGBA par `postMessage` avec transfert de l'`ArrayBuffer` (`dart:js_interop`, `package:web`) et reçoit les octets JPEG ; une file d'un encodage à la fois. Exige `'wasm-unsafe-eval'` et `worker-src 'self'` dans la CSP (§8.5).
+   - Repli testé, seulement si le module ne se charge pas (navigateur sans WASM SIMD, CSP, échec réseau) : `canvas.toBlob('image/jpeg', 0.85)` dans le worker (`OffscreenCanvas`), JPEG conforme mais environ 20 à 40 % plus lourd ; un message discret « Compression réduite sur ce navigateur ». Forçable en QA par `--dart-define=BUSARD_FORCE_JPEG_FALLBACK=true`.
+7. Taille attendue côté long 2048 px : 200 à 400 Kio par photo (mesure indicative sur deux photos d'oiseaux : −29 % et −41 % par rapport à l'encodeur JPEG q85 utilisé jusqu'ici) ; vignette 15 à 40 Kio.
+8. Stockage local : `photos_local` garde l'image (`data`) et ajoute la vignette (`thumb`) en blob ; changement du schéma drift (gelé, via le lead).
+
+### 9.2 Vidéos sur l'appareil
+
+1. Acquisition : `image_picker.pickVideo` ; appareil photo avec `maxDuration` 30 s (respecté par l'interface native, revérifié après) ; galerie sans limite native : au-delà de 30 s, écran de découpe avec une fenêtre fixe de 30 s et un curseur de début, appliquée pendant le transcodage.
+2. Transcodage matériel dans le plugin `busard_media` (sortie H.264 MP4 sans son, cadre 1920 × 1080 dans les deux orientations, jamais agrandi, ≤ 30 i/s, 3 Mbit/s, image clé toutes les 2 s, SDR BT.709) :
+   - Android : Media3 Transformer (`androidx.media3:media3-transformer` et `media3-effect`, dernière version stable ≥ 1.9.4) : `setVideoMimeType(VIDEO_H264)`, `EditedMediaItem.setRemoveAudio(true)`, `Presentation` pour la mise à l'échelle, plafonnement de la cadence, `VideoEncoderSettings` (débit 3 Mbit/s), `ClippingConfiguration` pour la découpe, `Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL` (API 29+ ; une vidéo HDR sur un appareil plus ancien est refusée avec un message), jamais de liste d'édition MP4 (`experimentalSetMp4EditListTrimEnabled` laissé désactivé : une liste d'édition cache des images « coupées » dans le fichier).
+   - iOS : `AVAssetReader` + `AVAssetWriter` (`AVVideoCodecType.h264`, `AVVideoProfileLevelH264HighAutoLevel`, `AVVideoAverageBitRateKey` 3 000 000, intervalle d'images clés 60, composition vidéo à 30 i/s avec propriétés de couleur BT.709 pour convertir le HDR en SDR, `timeRange` pour la découpe, aucune entrée audio, `metadata = []`, `shouldOptimizeForNetworkUse = true`).
+   - Web : WebCodecs via Mediabunny (MPL-2.0, fichier JS servi par `app/web/`), seulement si `VideoEncoder.isConfigSupported` accepte `avc1.640028` en 1080p ; sinon le bouton vidéo est remplacé par « Ajout de vidéo disponible dans l'app mobile » (Firefox Android, Safari < 16.4). Pas d'enregistrement par la caméra sur le web.
+   - Code natif écrit dans le dépôt (environ 200 lignes par plateforme) plutôt qu'un paquet pub tiers : les paquets existants sont récents, à éditeur non vérifié et moins contrôlables (débit, HDR, liste d'édition) ; `video_compress_next` (MIT) peut servir de référence.
+3. Affiche : image à `min(1 s, durée / 2)` (Android `MediaMetadataRetriever.getScaledFrameAtTime`, iOS `AVAssetImageGenerator` avec `appliesPreferredTrackTransform`, web `<video>` + canvas), puis pipeline photo §9.1 : côté long 1280 px, plus vignette 400 px.
+4. Contrôle local avant mise en file : taille, durée, définition et débit moyen comparés à `media_limits` ; si l'encodeur a dépassé 4 Mbit/s, un second passage à 2 Mbit/s ; sinon message d'erreur, rien n'est envoyé. L'empreinte SHA-256 est calculée à ce moment.
+5. Stockage local : table drift `videos_local` (`id`, `observation_id`, `nest_id`, `path`, `data` (web seulement), `bytes`, `sha256`, `duration_ms`, `width`, `height`, `poster`, `poster_thumb`, `received_bytes`, `created_at`, `ready_at`, `deleted_at`, `url_poster_thumb`, `url_poster`, `sync_error`) ; mobile : fichier `videos/{id}.mp4` dans le dossier de support de l'app ; le fichier source de la galerie n'est jamais copié. Une fois la vidéo `ready` sur le serveur, le MP4 local est supprimé (l'affiche reste) : la lecture se fait ensuite en flux.
+6. Coût : encodeur matériel, de l'ordre de 10 à 30 s pour 30 s de 1080p sur un téléphone de milieu de gamme (estimation, mesure dans T24), une seule fois au moment de l'ajout, avec progression et annulation ; jamais en tâche de fond.
+
+### 9.3 Envoi reprenable des vidéos
+
+Pourquoi : derrière Coolify, Traefik coupe par défaut une requête dont la lecture dépasse 60 s (`respondingTimeouts.readTimeout`), soit environ 7 Mo à 1 Mbit/s montant. Un envoi en un seul morceau de 16 Mio échouerait en zone rurale et repartirait de zéro.
+
+1. `POST /videos` (multipart : `id`, parent, `bytes`, `sha256`, `poster`, `poster_thumb`) crée l'envoi (`uploading`, `received_bytes = 0`) après contrôle de l'affiche, du nombre par entité, du quota utilisateur et du plafond global. Idempotent : rappelé, il renvoie `received_bytes`.
+2. `PUT /videos/{id}/content` par morceaux de 1 Mio au plus (`Content-Range`), écrits à la suite dans `MEDIA_UPLOAD_DIR/{id}.part` (disque local, jamais S3). Mauvais décalage : `409 upload_offset_mismatch` + `Upload-Offset`, le client reprend de là. Un morceau déjà reçu renvoie 200.
+3. Au dernier octet : vérification SHA-256, validation et réécriture (§9.4), écriture dans le stockage, `ready`, `seq` du parent incrémenté, réponse 200 avec le `Video` final. Refus : 422 avec le code précis, envoi et fichiers supprimés.
+4. Client : une vidéo à la fois, après les photos, uniquement pendant une synchro (§4, jamais en tâche périodique) ; erreur réseau, 5xx, 401, 429 : on garde `received_bytes` et on reprend à la synchro suivante (repli exponentiel existant) ; 4xx de validation : la vidéo locale passe en erreur visible (« Vidéo refusée : … ») et n'est plus renvoyée.
+5. Envois abandonnés : supprimés (ligne et `.part`) quand `updated_at` a plus de `MEDIA_UPLOAD_TTL_H` heures, par la purge quotidienne et au démarrage.
+
+### 9.4 Serveur : validation et assainissement sans réencodage
+
+Photos et affiches (`img-parts` pour le découpage des segments, `image` pour un décodage complet de contrôle, aucun encodage) :
+1. Le flux commence par SOI ; un seul SOF, de type SOF0, SOF1 ou SOF2, précision 8, 1 composante ou 3 composantes (identifiants JFIF 1, 2, 3, ou APP14 Adobe avec transformation 1) ; tout autre SOF ou un APP14 de transformation 0 ou 2 : `media_unsupported_format`.
+2. Dimensions lues dans le SOF, comparées aux limites du rôle (image, vignette, affiche) : `media_dimensions_exceeded` ; taille en octets : `media_too_large` ; rapport de la vignette (`|w_t × h − h_t × w| ≤ max(w, h)`) : `media_thumbnail_mismatch`.
+3. Si un APP1 EXIF porte une orientation différente de 1 : `media_orientation_not_applied`. C'est la seule détection possible d'une image couchée : un serveur ne peut pas savoir si des pixels sans EXIF sont « à l'endroit ». Les clients conformes appliquent l'orientation au décodage (§9.1) et n'écrivent pas d'EXIF.
+4. Décodage complet (rejette les fichiers tronqués ou corrompus) dans `spawn_blocking`.
+5. Réécriture : SOI, APP0 JFIF minimal neuf (version 1.01, densité 1:1, sans miniature), puis les segments DQT, DHT, DRI, SOF, SOS et données entropiques tels quels, EOI ; tous les APPn d'origine (EXIF, XMP, ICC, MPF, IPTC, Adobe, constructeurs), COM et tout octet après EOI (images secondaires MPF, cartes de gain HDR) sont supprimés. Les octets de l'image sont donc ceux de l'appareil, sans aucun réencodage.
+
+Vidéos (`mp4-atom`, MIT/Apache-2.0, maintenu, lecture et écriture des boîtes ISO BMFF ; analyse du `avcC` à la main) :
+1. Boîtes de premier niveau autorisées : `ftyp`, `moov` (une), `mdat` (une ou plusieurs), `free`, `skip`, `uuid`, `meta`, `udta` ; tout fragment (`moof`, `mvex`) : `media_unsupported_format`.
+2. Exactement une piste, de type `vide` ; toute piste `soun`, `meta`, `text`, `subt`, `tmcd` ou autre : `video_extra_tracks`.
+3. `stsd` : une entrée `avc1` ; `avcC` : profil 66, 77 ou 100, niveau ≤ 42, et pour le profil 100 `chroma_format_idc = 1`, profondeur 8 ; sinon `video_codec_unsupported`.
+4. Dimensions codées (`avc1`) dans le cadre 1920 × 1080 dans une orientation : `media_dimensions_exceeded` ; matrice `tkhd` égale à une rotation de 0, 90, 180 ou 270° : sinon `media_unsupported_format`.
+5. Durée média `mdhd` (toutes les images, listes d'édition ignorées) entre 1 000 et 30 500 ms : `video_too_short` / `video_too_long` ; cadence moyenne `nombre d'images / durée` ≤ 30,5 : `video_frame_rate_exceeded` ; débit moyen `octets des échantillons × 8 / durée` ≤ 4 Mbit/s : `video_bitrate_exceeded`.
+6. Toutes les plages d'échantillons (`stco`/`co64`, `stsc`, `stsz`) tombent dans un `mdat` : sinon `media_unsupported_format`.
+7. Réécriture : `ftyp` (marque majeure `isom`, compatibles `isom`, `iso2`, `avc1`, `mp41`), puis `moov` reconstruit sans `udta`, `meta`, `uuid`, `edts`, `free`, `skip` à tous les niveaux, avec `creation_time` et `modification_time` à 0 dans `mvhd`, `tkhd`, `mdhd`, puis les `mdat` dans leur ordre d'origine. Comme la taille du `moov` change et qu'il passe en tête (lecture progressive garantie quel que soit l'agencement d'origine), chaque décalage de `stco`/`co64` est corrigé du déplacement de son `mdat`. Le résultat est relu par la même validation avant stockage.
+
+Ordre des opérations, idempotence et nombre : comme pour les photos (contrôle du parent et des droits, `INSERT` dans une transaction `BEGIN IMMEDIATE`, `seq` du parent incrémenté). Les limites de nombre comptent les envois `uploading`. Au plus 2 finalisations de vidéo simultanées (sémaphore), le reste attend.
+
+Clés de stockage : `photos/{id}.jpg`, `photos/{id}_thumb.jpg` (inchangées), `videos/{id}.mp4`, `videos/{id}_poster.jpg`, `videos/{id}_poster_thumb.jpg`. Le trait `PhotoStore` sert tous les médias et gagne `get_range(key, start, end)` et `size(key)` (lecture partielle d'object_store) pour le streaming. Les photos stockées avant ce changement sont déjà réencodées et sans EXIF : aucune migration de fichiers.
+
+Limites de corps HTTP (axum) : `POST /photos` 2 Mio, `POST /videos` 1 Mio, `PUT /videos/{id}/content` 1 Mio + 1 Kio.
+
+### 9.5 Visibilité, lecture, suppression
+
+- Visibilité : `reference.md` « Visibilité des médias » : tout compte actif voit photos, vidéos et affiches, entités sensibles comprises (décision du propriétaire : la protection repose sur la validation des comptes, §8.1) ; médias en corbeille ou d'un parent en corbeille : visibles de leur auteur et des admins seulement, 404 pour les autres.
+- Lecture : `Video.content_url` est une URL signée (`exp`, `u`, `sig` = HMAC-SHA256 avec une clé dérivée de `JWT_SECRET` sur `video:{id}:{u}:{exp}`), valable `MEDIA_URL_TTL_S` secondes pour ce seul spectateur, parce que la balise `<video>` du web ne peut pas envoyer d'en-tête `Authorization`. La visibilité est revérifiée à chaque requête ; `Range` est pris en charge (206, 416). L'app utilise `video_player` (`VideoPlayerController.networkUrl(content_url)` ; avant l'envoi : fichier local sur mobile, URL `blob:` sur le web). Les listes et la carte n'affichent que la vignette de l'affiche ; la vidéo n'est chargée qu'à l'appui sur lecture (pas de lecture automatique). URL expirée : l'app relit `GET /videos/{id}`.
+- Suppression : `DELETE /photos/{id}` et `DELETE /videos/{id}` par l'auteur ou un admin mettent le média en corbeille (`deleted_at`, §4.1) ; fichiers effacés par la purge à 90 jours ou par « supprimer définitivement ». Entité parente en corbeille : médias invisibles avec elle, restaurés avec elle. Suppression de compte : vidéos traitées comme les photos (conservées sans auteur en mode « anonymiser », effacées en mode « supprimer »).
+- Quotas : `VIDEO_QUOTA_BYTES_PER_USER` (vidéos et affiches, envois en cours comptés à leur taille annoncée) et `MEDIA_STORAGE_MAX_BYTES` (toutes les photos et vidéos ; refus `507 storage_full` à la création d'un média).
+
+### 9.6 Volumes
+
+Vidéo moyenne 15 s à 3 Mbit/s ≈ 5,6 Mo, plus affiche ≈ 0,2 Mo ; plafond 16 Mio. 500 vidéos par saison ≈ 3 Go en moyenne, 8 Gio au pire. Photo ≈ 0,3 Mo : 5 000 photos par saison ≈ 1,5 Go. Défaut `MEDIA_STORAGE_MAX_BYTES` = 20 Gio, quota vidéo 512 Mio par utilisateur (≈ 90 vidéos moyennes).
 
 ## 10. Statistiques, exports, snapshot
 
 - Les endpoints `/stats/*` calculent par requêtes SQL agrégées, cache mémoire 10 min par jeu de paramètres. Aucune coordonnée en sortie.
 - `/exports/*.csv|geojson` : public, flouté, pseudonymisé, avec les mêmes filtres que la liste. CSV UTF-8, séparateur `,`, en-tête, RFC 4180.
 - Snapshot public : généré au démarrage puis toutes les `SNAPSHOT_INTERVAL_H` (défaut 24) dans `SNAPSHOT_DIR`, servi sous `/snapshot/`, CORS `*`. Format exact : `docs/analytics.md`. Commande `sauvbusard-server snapshot --out <dir>` pour le produire hors serveur (publication GitHub Releases/Pages).
+- Aucun média (photo, vidéo, affiche, URL) dans les exports publics ni le snapshot ; seul `photo_count` y figure (pas de `video_count`, le schéma du snapshot reste en version 1).
 - Identifiant pseudonyme d'observateur dans les données ouvertes : `observer_pid = hex(HMAC-SHA256(SNAPSHOT_SALT, user_id))[0..12]`, différent de l'id applicatif.
 
 ## 11. Configuration serveur (variables d'environnement)
 
-`BIND_ADDR` (défaut `0.0.0.0:8787`), `DATABASE_URL` (`sqlite://data/busard.db`), `JWT_SECRET`, `PHOTO_STORE` (`fs`|`s3`), `PHOTO_DIR`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `SNAPSHOT_DIR`, `SNAPSHOT_INTERVAL_H`, `SNAPSHOT_SALT` (obligatoire pour le snapshot et les exports, sans valeur par défaut), `BLUR_GRID_M`, `PRIVACY_POLICY_VERSION` (défaut `2026-12-01`), `ACCESS_TOKEN_TTL_S` (défaut 900, 5 en QA), `DATA_CONTROLLER` (défaut « LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO) »), `PRIVACY_CONTACT_EMAIL` (seule source du contact RGPD, exposée par `GET /reference` et affichée par l'app et le site ; jamais dans les fixtures, seeds ou tests, qui utilisent `privacy@example.test`), `CORS_ORIGINS` (liste séparée par virgules), `AUTH_RATE_LIMIT_PER_MIN` (défaut 10), `TRUST_FORWARDED_FOR` (défaut `false`, à activer derrière un proxy de confiance), `RUST_LOG`. Sous-commandes : `serve` (défaut), `migrate`, `seed <fichier.json>`, `snapshot --out <dir>`, `create-admin --email --pseudonym --password`, `purge` (rétention, aussi exécutée quotidiennement par `serve`).
+`BIND_ADDR` (défaut `0.0.0.0:8787`), `DATABASE_URL` (`sqlite://data/busard.db`), `JWT_SECRET`, `PHOTO_STORE` (`fs`|`s3`), `PHOTO_DIR`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `SNAPSHOT_DIR`, `SNAPSHOT_INTERVAL_H`, `SNAPSHOT_SALT` (obligatoire pour le snapshot et les exports, sans valeur par défaut), `BLUR_GRID_M`, `PRIVACY_POLICY_VERSION` (défaut `2026-12-01`), `ACCESS_TOKEN_TTL_S` (défaut 900, 5 en QA), `DATA_CONTROLLER` (défaut « LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO) »), `PRIVACY_CONTACT_EMAIL` (seule source du contact RGPD, exposée par `GET /reference` et affichée par l'app et le site ; jamais dans les fixtures, seeds ou tests, qui utilisent `privacy@example.test`), `CORS_ORIGINS` (liste séparée par virgules), `AUTH_RATE_LIMIT_PER_MIN` (défaut 10), `TRUST_FORWARDED_FOR` (défaut `false`, à activer derrière un proxy de confiance), `MEDIA_UPLOAD_DIR` (défaut `data/uploads`, disque local, envois de vidéos en cours), `MEDIA_UPLOAD_TTL_H` (défaut 24), `MEDIA_URL_TTL_S` (défaut 3600, validité des URL signées de lecture), `VIDEO_QUOTA_BYTES_PER_USER` (défaut 536870912), `MEDIA_STORAGE_MAX_BYTES` (défaut 21474836480 ; 0 = sans plafond), `ACCOUNT_SECRETS_KEY` (32 octets en base64, obligatoire pour `serve`, sans valeur par défaut ; à garder dans le gestionnaire de secrets), `REGISTRATION_OPEN` (défaut `true`), `ACCOUNT_DELETION_GRACE_DAYS` (défaut 28, maximum 28), `WEB_SESSION_TTL_H` (défaut 12), `LITESTREAM_METRICS_URL` (facultatif, ex. `http://litestream:9090/metrics`), `RUST_LOG`. `PHOTO_STORE` et `PHOTO_DIR` désignent le stockage de tous les médias (noms conservés pour compatibilité). Sous-commandes : `serve` (défaut), `migrate`, `seed <fichier.json>`, `snapshot --out <dir>`, `create-admin --pseudonym --password` (affiche les codes de secours), `reset-password --pseudonym` (affiche un code de réinitialisation de 30 min), `reset-2fa --pseudonym`, `purge` (rétention, corbeille, comptes en attente ou refusés expirés, suppressions de compte échues, envois abandonnés ; aussi exécutée quotidiennement par `serve`). Les commandes d'administration écrivent un `admin_events` avec l'acteur `cli`.
 
-Format du seed (`seed`) : `{ "users": [{id, email, pseudonym, display_name?, password, role, created_at?}], "sectors": [{id, name, geometry, coordinator_ids}], "observations": [ObservationInput + author_id + created_at?], "nests": [NestInput + author_id], "nest_visits": [... + author_id], "nest_chicks": [... + author_id], "votes": [{observation_id, voter_id, value}], "endorsements": [{user_id, endorser_id}] }`. Les entrées reprennent exactement les schémas d'écriture de l'OpenAPI. Le seed accepte un `created_at` pour rendre des comptes « anciens » (éligibilité au vote).
+Format du seed (`seed`) : `{ "users": [{id, pseudonym, display_name?, password, role, status? (défaut `active`), totp_secret? (base32 en clair, QA seulement, chiffré au chargement), recovery_codes? (QA seulement), created_at?}], "sectors": [{id, name, geometry, coordinator_ids}], "observations": [ObservationInput + author_id + created_at?], "nests": [NestInput + author_id], "nest_visits": [... + author_id], "nest_chicks": [... + author_id], "votes": [{observation_id, voter_id, value}], "endorsements": [{user_id, endorser_id}] }`. Les entrées reprennent exactement les schémas d'écriture de l'OpenAPI. Le seed accepte un `created_at` pour rendre des comptes « anciens » (éligibilité au vote).
 
 ## 12. App : structure et points de couture
 
@@ -139,18 +274,19 @@ app/lib/
     auth/                      session, stockage jetons, rafraîchissement                  [gelé]
     db/                        drift : toutes les tables, DAO de base                      [gelé]
     sync/                      moteur de synchro (outbox, push, pull, photos)              [vague 2 : tâche APP-SYNC]
-    device/                    LocationService, PhotoSource, Connectivity, Clock, ExternalNavigator + Fake*  [gelé]
+    device/                    LocationService, PhotoSource, VideoSource, VideoTranscoder, VideoPlayerFactory, Connectivity, Clock, ExternalNavigator + Fake*  [gelé]
     qa/                        QaId (clé + identifiant sémantique), qaMode                 [gelé]
     reference/                 codes et libellés de reference.md, table aile pliée         [gelé]
   features/<feature>/          écrans, providers, widgets, <feature>_keys.dart, <feature>_routes.dart
+app/packages/busard_media/     plugin local (dépendance par chemin) : jpegli par FFI (hook de build), transcodage vidéo Android/iOS, implémentation web
   i18n/<feature>_fr.i18n.json  chaînes par espace de noms slang (une par feature)
 ```
 
-Features : `auth`, `capture`, `observations`, `map`, `nests`, `community`, `stats`, `settings`.
+Features : `auth`, `capture`, `observations`, `map`, `nests`, `community`, `stats`, `settings`. `auth` comprend aussi : inscription sans email avec affichage des codes de secours, écran d'attente de validation, étape 2FA, « Mot de passe oublié » (code de secours ou code administrateur), écran de suppression programmée ; `settings` : sécurité (2FA avec QR code, codes de secours, journal de sécurité), corbeille, bandeau admin « comptes en attente ».
 
 - `app/router.dart` assemble les listes `List<RouteBase>` exportées par chaque `features/<f>/<f>_routes.dart`. Après la vague 1, ajouter une route ne touche que le fichier routes de sa feature.
 - Chaque widget interactif est enveloppé par `QaId('<id>', child: …)` qui pose `ValueKey('<id>')` et `Semantics(identifier: '<id>')`. Les ids sont ceux du livre de scénarios `docs/qa/parcours.md` et sont déclarés comme constantes dans `features/<f>/<f>_keys.dart`.
-- Points de couture matériel (`core/device/`) : interfaces exposées par des providers Riverpod. `AppConfig.fakeDevice` (dart-define `BUSARD_FAKE_DEVICE=true`) ou des overrides de test remplacent par `FakeLocationService` (position et permission scriptables), `FakePhotoSource` (renvoie des JPEG de `assets/qa/`), `FakeConnectivity` + `OfflineHttpClient` (coupe le réseau à la demande), `FixedClock`, `RecordingExternalNavigator` (enregistre l'URL de navigation externe au lieu de l'ouvrir). En mode faux matériel, flutter_map utilise un fournisseur de tuiles local (damier généré) pour des captures déterministes.
+- Points de couture matériel (`core/device/`) : interfaces exposées par des providers Riverpod. `AppConfig.fakeDevice` (dart-define `BUSARD_FAKE_DEVICE=true`) ou des overrides de test remplacent par `FakeLocationService` (position et permission scriptables), `FakePhotoSource` (renvoie des JPEG de `assets/qa/`), `FakeVideoSource` (renvoie `assets/qa/harrier_clip.mp4` déjà conforme, ou `harrier_clip_45s.mp4` pour la découpe), `FakeVideoTranscoder` (Linux desktop et tests : vidéo recopiée telle quelle, affiche extraite d'un JPEG fixe ; le transcodage n'a pas d'implémentation Linux, alors que jpegli, compilé aussi pour Linux par le hook, sert tel quel aux parcours QA), `FakeVideoPlayer` (Linux : `video_player` n'y a pas d'implémentation ; affiche l'affiche et un état de lecture), `FakeConnectivity` + `OfflineHttpClient` (coupe le réseau à la demande), `FixedClock`, `RecordingExternalNavigator` (enregistre l'URL de navigation externe au lieu de l'ouvrir). En mode faux matériel, flutter_map utilise un fournisseur de tuiles local (damier généré) pour des captures déterministes.
 - `AppConfig.qaMode` (dart-define `BUSARD_QA=true`) active `SemanticsBinding.instance.ensureSemantics()` au démarrage (nécessaire pour Playwright sur Flutter web) et désactive les animations longues.
 - Logo partenaire : widget `PartnerLogo` (`core/brand/`) affiché dans l'écran À propos, en pied de l'écran de connexion et du splash ; le site `web/` l'affiche en pied de page. Source unique `brand/partners/lpo-54-55-88.png` (fichier officiel de LPO Meurthe-et-Moselle, Meuse, Vosges, 550x252, utilisé tel quel : ni recoloration, ni recadrage, ni redessin), copiée dans `app/assets/partners/` et `web/public/partners/` par `brand/sync-partners.sh`. Fichier absent : rien n'est rendu. Aucun agent ne télécharge, ne modifie ni n'imite ce logo. Le logo de l'app reste un busard original (`brand/`).
 - `AppConfig.apiBaseUrl` (dart-define `BUSARD_API_URL`, défaut `http://localhost:8787`).
@@ -165,6 +301,7 @@ Features : `auth`, `capture`, `observations`, `map`, `nests`, `community`, `stat
 - Chaque étape prend une capture PNG : côté Flutter, un helper `qaStep(tester, 'P03.04', 'description')` capture le `RepaintBoundary` racine (fonctionne en desktop) et écrit `qa/artifacts/<run>/app/P03.04.png` et une ligne JSONL de résultat ; côté Playwright, `page.screenshot()` et le reporter JSON.
 - `qa/report.mjs` fusionne en `qa/artifacts/<run>/report.md` et `report.json` : par étape id, description, statut, durée, chemin de capture, erreur. Code de sortie non nul si un échec.
 - Les tests Flutter web ciblent `flt-semantics-identifier="<id>"` ; si l'attribut n'est pas émis par la version de Flutter, repli sur `aria-label` = id en mode QA (décision de la tâche QA-HARNESS, documentée dans le runbook).
+- 2FA en QA : le harnais calcule les codes TOTP à partir du secret connu du seed (`admin_dan`) ou renvoyé par `POST /me/2fa/setup`, avec l'horloge réelle (le serveur n'utilise pas l'horloge factice de l'app).
 - Runbook agent : `docs/qa/agent-runbook.md`.
 
 ## 14. Points d'extension
@@ -180,3 +317,26 @@ Features : `auth`, `capture`, `observations`, `map`, `nests`, `community`, `stat
 - Toutes les actions tierces sont épinglées par SHA de commit complet, version en commentaire de fin de ligne.
 - Publication **manuelle** uniquement (`workflow_dispatch`, épinglés dans l'onglet Actions) : « Release — apps » (APK universel et par ABI signés, AAB, IPA signé pour TestFlight et IPA non signé pour SideStore, sommes de contrôle, GitHub Release, envoi optionnel Play interne et TestFlight ; un seul job macOS), « Release — server » (image GHCR multi-arch), « Release — web » (site d'analyse et app Flutter web sur GitHub Pages).
 - Installation hors stores : Obtainium (Android) et source SideStore/AltStore `store/sidestore/apps.json` (iOS). Détails : `docs/release/`, `docs/install/`, `docs/plan/tasks.md`.
+
+## 16. Tableau de bord d'administration (site `web/`)
+
+Le site d'analyse reste public et statique ; le tableau de bord est une section `/admin` chargée à la demande (morceau JS séparé, aucun code d'administration chargé pour un visiteur), qui appelle l'API authentifiée. Réservé au rôle `admin` en session 2FA (§8.3, §8.5). « Gérer l'infra » reste réaliste : état en lecture seule de l'infrastructure, plus l'administration des comptes et des données ; ni shell, ni contrôle des conteneurs, ni modification de configuration par l'API.
+
+| Route web | Contenu | API |
+|---|---|---|
+| `/admin/login` | pseudonyme, mot de passe, puis code 2FA ; un admin sans 2FA est invité à l'activer dans l'app | `POST /auth/login` (`session: web`), `POST /auth/login/mfa` |
+| `/admin` | compteurs : comptes en attente, par état, suppressions en cours, comptes morts, corbeille, stockage, base | `GET /admin/summary` |
+| `/admin/approvals` | comptes `pending` avec note de présentation, valider / refuser (motif) un par un ou en lot | `GET /admin/users?status=pending`, `PUT /admin/users/{id}/status`, `POST /admin/users/bulk` |
+| `/admin/users`, `/admin/users/:id` | liste filtrable (état, rôle, recherche, tri par activité ou stockage) ; fiche : état, rôle et secteurs, dernière activité et synchro, volumes, 2FA ; actions : suspendre, réactiver, changer le rôle, code de réinitialisation (affiché une fois), réinitialiser la 2FA, effacer | `GET /admin/users`, `GET /admin/users/{id}`, `PUT /admin/users/{id}/role`, `POST /admin/users/{id}/reset-code`, `DELETE /admin/users/{id}/2fa`, `DELETE /admin/users/{id}` |
+| `/admin/dead` | comptes morts (inactifs depuis 365 jours, en attente depuis plus de 14 jours, actifs depuis 30 jours sans aucune synchro), actions en lot | `GET /admin/users?dead=…`, `POST /admin/users/bulk` |
+| `/admin/sectors` | secteurs (carte, import GeoJSON) et leurs coordinateurs | `GET/POST /sectors`, `PUT/DELETE /sectors/{id}`, `PUT /admin/users/{id}/role` |
+| `/admin/storage` | photos, vidéos, affiches, corbeille, envois en cours, plafond global, quota par utilisateur, taille de la base et du WAL, classement des utilisateurs | `GET /admin/storage` |
+| `/admin/health` | version, démarrage, base, stockage objet (sonde écriture/lecture/suppression), dernière purge, dernier snapshot, dernière réplication Litestream | `GET /admin/health` |
+| `/admin/trash` | corbeille de tous les utilisateurs, filtres, restaurer, supprimer définitivement | `GET /admin/trash`, `POST /trash/{type}/{id}/restore`, `DELETE /trash/{type}/{id}` |
+| `/admin/audit` | journal des actions d'administration et journal des accès exacts | `GET /admin/events`, `GET /admin/audit` |
+
+- Modération : depuis une fiche utilisateur ou la corbeille, et dans l'app, un admin met en corbeille n'importe quelle photo ou vidéo (`DELETE /photos/{id}`, `DELETE /videos/{id}`) puis peut la supprimer définitivement.
+- Sauvegarde : si `LITESTREAM_METRICS_URL` est renseignée (point `/metrics` Prometheus du conteneur Litestream, réseau interne du compose), le serveur la lit (délai 2 s, cache 60 s) et en déduit l'heure de la dernière réplication réussie ; sinon `unknown`. Le nom exact de la métrique est vérifié dans la tâche T33.
+- Version : `CARGO_PKG_VERSION` et commit Git injecté à la compilation (`SAUVBUSARD_GIT_SHA`).
+- Chaque action d'écriture écrit un `admin_events` (1 an de rétention) et, si elle vise un compte, un événement de sécurité de ce compte. Aucun mot de passe, code ou secret n'apparaît dans les journaux.
+- Clés de test : `admin.*` (voir `docs/qa/parcours.md` P32), dans `web/src/lib/testids.ts`.

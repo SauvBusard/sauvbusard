@@ -9,6 +9,7 @@ Le site `web/` charge le snapshot public dans DuckDB-WASM et n'appelle jamais l'
 - Coordonnées : entité sensible (nid, observation `breeding_index >= 3`) → centre de maille `BLUR_GRID_M` (architecture.md §5), `location_precision = blurred` ; observation non sensible → arrondie à 2 décimales (~1 km), `location_precision = rounded`.
 - Dates seulement, pas d'heure (`observed_on`, date locale Europe/Paris), pour empêcher de reconstituer les déplacements d'un observateur.
 - Lignes supprimées (`deleted_at`) exclues.
+- Aucun média : ni photo, ni vidéo, ni affiche, ni URL de média. Seul le nombre de photos (`photo_count`) est publié ; le nombre de vidéos ne l'est pas (schema_version 1 inchangé).
 - Fichiers CSV : UTF-8 sans BOM, séparateur `,`, en-tête, guillemets RFC 4180, booléens `true`/`false`, vide = NULL, dates `YYYY-MM-DD`.
 - Les mêmes règles s'appliquent aux exports publics de l'API (`/exports/*`).
 

@@ -66,8 +66,21 @@ Projet **SauvBusard**, mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (associa
 | 3 | T16 | Premier passage e2e | `qa/BUGS.md` | T09-T12 | opus | oui |
 | 4 | T17.x | Boucle QA | un domaine par agent (`server/**`, `app/lib/features/<f>/**` + i18n, `web/**`, `qa/**` + `app/integration_test/**`) | T16 | sonnet | oui |
 | 4 | T18 | Répétition de publication | aucun fichier ; workflows de release, uploads désactivés | T17 vert, T08, T13 | opus (lead) | — |
+| 5 | T22 | Serveur médias : validation sans réencodage, vidéos | `server/**` (dégel ciblé : `photos/`, `routes/photos.rs`, nouveaux `videos/`, `routes/videos.rs`, `domain/`, `retention/`, `routes/me.rs`, `config.rs`, `migrations/0002_videos.sql`), `server/tests/media_*.rs` | contrat T21 | sonnet | oui |
+| 5 | T23 | App cœur médias (gelé, lead) | `app/pubspec.yaml`, `app/lib/core/{api,db,device}/**` (parties médias), `app/assets/qa/harrier_clip*.mp4` | contrat T21 | sonnet | oui |
+| 5 | T24 | Plugin `busard_media` : jpegli, transcodage vidéo, web | `app/packages/busard_media/**`, `app/web/vendor/mediabunny/**` | T23 (interfaces) | opus | oui |
+| 5 | T25 | App : photos jpegli, vidéos, lecture, synchro | `app/lib/core/sync/**`, `app/lib/features/{capture,observations,nests}/**`, `app/lib/i18n/{capture,observations,nests,sync}_*.i18n.json`, tests miroirs | T23, T24 | sonnet | oui |
+| 5 | T26 | Scénarios QA médias | `qa/**`, `app/integration_test/**` sauf `store/` | T21 (T22, T25 pour exécuter) | sonnet | non |
+| 5 | T27 | Image et déploiement médias | `server/Dockerfile`, `docs/release/**` (partie déploiement), compose de déploiement s'il existe | T22 | sonnet | non |
+| 6 | T28 | Serveur comptes sans email, validation, 2FA, suppression programmée | `server/**` (dégel ciblé : `auth/`, `routes/{auth,me,admin}.rs`, `config.rs`, `cli.rs`, `seed.rs`, `retention/`, `migrations/0003_accounts.sql`), `server/tests/accounts_*.rs` | T22 | sonnet | oui |
+| 6 | T29 | jpegli WebAssembly | `app/packages/busard_media/wasm/**`, `app/web/jpegli/jpegli_worker.js` ; `.github/**` et image web via le lead | T24 | opus | oui |
+| 6 | T30 | Serveur corbeille et administration | `server/**` (dégel ciblé : `domain/`, `routes/{trash,admin,photos,videos}.rs`, `retention/`, `exports/`, `snapshot/`, `stats/`), `server/tests/{trash,admin}_*.rs` | T28 | sonnet | oui |
+| 6 | T31 | App comptes, 2FA, suppression programmée | `app/lib/features/{auth,settings}/**`, `app/lib/core/sync/**`, i18n `{auth,settings,sync}` ; `app/lib/core/{api,auth}/**` et `pubspec.yaml` via le lead | T28, T25 | sonnet | oui |
+| 6 | T32 | App corbeille | `app/lib/features/{observations,nests,capture}/**` (suppressions), `app/lib/features/settings/trash/**`, i18n | T30, T31 | sonnet | oui |
+| 6 | T33 | Tableau de bord d'administration | `web/src/admin/**`, `web/src/lib/api/**`, `web/src/lib/testids.ts` ; en-têtes du conteneur web via le lead | T30 | sonnet | non |
+| 6 | T34 | Scénarios QA comptes, 2FA, corbeille, tableau de bord | `qa/**`, `app/integration_test/**` sauf `store/`, `web/e2e/**` | T21 (T28-T33 pour exécuter) | sonnet | non |
 
-Concurrence lourde : vague 1 = T01 + T02 ; vague 2 = T09 + T10 + T11 ; vague 3 = T13 + T14 puis T16. Les tâches légères tournent en parallèle.
+Concurrence lourde : vague 1 = T01 + T02 ; vague 2 = T09 + T10 + T11 ; vague 3 = T13 + T14 puis T16 ; vague 5 = T22 + T23, puis T24 + T25 ; vague 6 = T28, puis T30 + T29, puis T31 + T33, puis T32. Les tâches légères tournent en parallèle.
 
 Gelé après la vague 1 (changement via le lead uniquement) :
 - app : `pubspec.yaml`, `analysis_options.yaml`, config slang, `lib/main.dart`, `lib/bootstrap.dart`, `lib/app/**` (dont `routes.dart`), `lib/core/**` sauf `lib/core/sync/**`, plateformes `android/ ios/ linux/ web/` (sauf fastlane T08 et icônes T14), `tool/gen.sh`.
@@ -275,9 +288,149 @@ Un agent par domaine en échec (au plus 3 lourds simultanés) ; runbook §4 jusq
 
 Pousser le dépôt, appliquer `docs/release/github.md`, lancer « Release — server », « Release — web », puis « Release — apps » avec `play_track=none`, `upload_testflight=false`, `prerelease=true` ; vérifier artefacts, sommes et `apps.json` ; puis uploads réels quand les comptes stores sont prêts.
 
+### Vague 5 : médias sur l'appareil (photos jpegli, vidéos courtes)
+
+Décision du propriétaire : tout l'encodage se fait sur l'appareil, le serveur ne réencode plus et reste la frontière de confiance. Lire pour chaque tâche : reference.md « Médias », openapi.yaml (`/photos`, `/videos*`, `Video`, `MediaLimits`, codes `media_*`, `video_*`, `upload_*`, `storage_full`), architecture.md §5, §9, §11, §12, privacy.md §3-5, parcours.md §0 (faux matériel), P24-P27, `server/migrations/0002_videos.sql`. L'app n'est pas encore publiée : aucune compatibilité avec l'ancien envoi de photo sans vignette n'est requise.
+
+### T22 Serveur médias — vague 5, sonnet
+
+Livrables :
+- Photos : suppression du réencodage (`photos/process.rs`) ; module de validation JPEG (SOF0/1/2, 8 bits, 1 ou 3 composantes YCbCr, APP14 Adobe, dimensions, octets, orientation EXIF, rapport de la vignette, décodage complet de contrôle avec `image`) et réécriture sans perte (`img-parts` : APP0 JFIF neuf, segments de codage conservés, tout APPn, COM et l'après-EOI retirés) ; champ multipart `thumb` obligatoire ; 6 photos par observation, 12 par nid ; limite de corps 2 Mio.
+- Vidéos : migration `0002_videos.sql` ; routes `/videos`, `/videos/{id}`, `/videos/{id}/content` (PUT par morceaux de 1 Mio avec `Content-Range` et `Upload-Offset`, GET avec `Range` et URL signée), `/videos/{id}/poster` ; validation et réécriture MP4 en Rust pur avec `mp4-atom` (architecture §9.4 : une piste `avc1`, `avcC` analysé à la main, matrice, durée `mdhd`, cadence, débit, réécriture `ftyp` + `moov` nettoyé en tête + `mdat`, décalages `stco`/`co64` corrigés, relecture du résultat) ; fichiers partiels dans `MEDIA_UPLOAD_DIR` ; sémaphore de 2 finalisations ; trait de stockage avec `get_range` et `size`.
+- Visibilité : médias visibles de tout compte actif, entités sensibles comprises (décision du propriétaire) ; suppression par l'auteur ou un admin (la mise en corbeille arrive avec T30 ; en attendant, effacement immédiat comme aujourd'hui).
+- Quotas `VIDEO_QUOTA_BYTES_PER_USER`, `MEDIA_STORAGE_MAX_BYTES` ; `Me.video_bytes_used` ; `Reference.media_limits`.
+- Rétention et comptes : envois abandonnés après `MEDIA_UPLOAD_TTL_H` ; vidéos traitées comme les photos à la suppression de compte (conservées sans auteur en mode « anonymiser », effacées en mode « supprimer ») ; médias des entités purgées effacés ; `GET /me/export` inclut les vidéos.
+- Configuration (§11) : `MEDIA_UPLOAD_DIR`, `MEDIA_UPLOAD_TTL_H`, `MEDIA_URL_TTL_S`, `VIDEO_QUOTA_BYTES_PER_USER`, `MEDIA_STORAGE_MAX_BYTES`.
+- Tests (`tests/media_*.rs`, fichiers de `qa/media/` ou générés en Rust dans le test) : chaque code d'erreur de reference.md « Médias », retrait EXIF/XMP/ICC/MPF et de l'après-EOI avec données entropiques identiques, MP4 avec `udta`/`©xyz`/`meta`/`edts` nettoyé et toujours lisible (structure relue, décalages corrects, `moov` en tête depuis une entrée `moov` en fin), reprise après décalage, SHA-256, `Range` 206/416, signature expirée ou d'un autre utilisateur, visibilité par rôle, suppression de compte, purge.
+
+Vérifications :
+```bash
+cd server && rtk cargo fmt --check && rtk cargo clippy --all-targets -- -D warnings && rtk cargo test && rtk cargo deny check
+rtk npx @redocly/cli lint docs/api/openapi.yaml
+```
+
+### T23 App cœur médias (chemins gelés) — vague 5, sonnet, revue du lead
+
+Livrables :
+- `pubspec.yaml` : `video_player`, dépendance par chemin `busard_media`, `crypto` si absent (SHA-256) ; assets `assets/qa/harrier_clip.mp4`, `harrier_clip_45s.mp4` (copiés depuis `qa/media/` par `qa/run.sh`).
+- `core/api/` : modèles `Video`, `MediaLimits`, champ `videos` des observations et fiches de nid, `Reference.media_limits`, `Me.video_bytes_used`, codes d'erreur médias.
+- `core/db/` : colonne `thumb` de `photos_local`, table `videos_local` (architecture §9.2.5), DAO, migration drift.
+- `core/device/` : interfaces `VideoSource`, `VideoTranscoder` (transcodage, affiche, progression, annulation), `VideoPlayerFactory`, `PhotoEncoder` (jpegli) ; implémentations réelles déléguant à `busard_media` et `video_player` ; faux `FakeVideoSource`, `FakeVideoTranscoder` (`nextResult`), `FakeVideoPlayer` ; `PhotoAssistant` inchangé.
+
+Vérifications : comme T02.
+
+### T24 Plugin `busard_media` — vague 5, opus
+
+Livrables (`app/packages/busard_media`, plugin Flutter local, MIT) :
+- jpegli : sources `google/jpegli` et Highway épinglées par commit (sous-module ou archive avec somme vérifiée), compilées par `hook/build.dart` (`hooks`, `code_assets`, `native_toolchain_c`, C++17) pour Android (arm64-v8a, armeabi-v7a, x86_64), iOS (arm64, simulateur) et Linux x64 ; API Dart `encodeJpeg(rgba, width, height, quality, progressive)` dans un isolate ; pas de XYB, pas d'ICC, pas d'EXIF. Mesurer et consigner dans le README du plugin : surcoût d'APK/IPA, temps d'encodage 2048 px sur un téléphone de milieu de gamme, tailles obtenues sur `qa/images/` par rapport à l'encodeur actuel (qualité 85, objectif ≥ 25 % de gain).
+- Web : interface `encodeJpeg` commune ; l'implémentation jpegli WebAssembly est la tâche T29 (obligatoire en v1) ; en attendant T29, le repli `canvas.toBlob('image/jpeg', 0.85)`.
+- Vidéo Android : Kotlin, Media3 Transformer (dernière version stable ≥ 1.9.4), réglages d'architecture §9.2.2, affiche, progression, annulation ; vidéo HDR avant API 29 : erreur explicite.
+- Vidéo iOS : Swift, `AVAssetReader` + `AVAssetWriter`, réglages d'architecture §9.2.2, HDR vers SDR BT.709, affiche par `AVAssetImageGenerator`.
+- Vidéo web : Mediabunny (MPL-2.0, fichier JS versionné sous `app/web/vendor/mediabunny/` avec sa licence) via `dart:js_interop`, détection `VideoEncoder.isConfigSupported('avc1.640028')`, sinon `unsupported`.
+- Code natif écrit dans le dépôt ; `video_compress_next` (MIT) peut servir de référence, avec mention de licence si du code est repris.
+- Tests : Dart (contrat de l'API du plugin, tailles et en-têtes JPEG produits sur Linux) ; Android : test instrumenté facultatif ; iOS : un seul passage `gh workflow run ios-check.yml` regroupé avec T25.
+
+Vérifications :
+```bash
+cd app/packages/busard_media && rtk flutter analyze && rtk flutter test
+cd app && rtk flutter build apk --debug && rtk flutter build web && rtk flutter build linux --debug
+rtk gh workflow run ios-check.yml   # une seule fois, après T25
+```
+
+### T25 App : photos jpegli, vidéos, lecture, synchro — vague 5, sonnet
+
+Livrables :
+- `capture` : pipeline photo §9.1 (décodage `dart:ui` avec orientation appliquée, retouche, `PhotoEncoder`, vignette 400 px), limite de 6 (`capture.photo.limit`) ; ajout de vidéo (caméra 30 s, galerie, écran de découpe `video_trim.*`, progression, aide de confidentialité, erreurs locales issues de `media_limits`, `capture.video.*`) ; une vidéo au plus.
+- `observations`, `nests` : affiche et durée, lecture plein écran (`video_player.*`), suppression par l'auteur ou un admin avec confirmation (`*.video.<i>.delete`, `.confirm`), limites 12 photos et 2 vidéos par nid (`nest_detail.video.add`, `nest_detail.video.limit`) ; listes et carte : vignettes d'affiche uniquement.
+- `core/sync` : photos avec vignette ; vidéos après les photos, une à la fois, envoi reprenable (architecture §9.3), erreurs 422/409/413/507 rendues visibles et non renvoyées, MP4 local supprimé une fois `ready`, application de la liste `videos` au pull, relecture de `GET /videos/{id}` quand `content_url` a expiré.
+- i18n français de tous les messages des codes d'erreur médias.
+- Tests : moteur de synchro (reprise à `received_bytes`, `upload_offset_mismatch`, 422 sans renvoi), widgets de découpe et de limites.
+
+Vérifications : comme T02 ; puis `rtk qa/run.sh --only app --scenario 'P0[35]|P2[4-7]'`.
+
+### T26 Scénarios QA médias — vague 5, sonnet
+
+Livrables : `qa/media/generate.sh` (ffmpeg et exiftool sur le poste de développement ou le runner CI, jamais dans l'image serveur) et les fichiers produits, petits et versionnés : `harrier_clip.mp4`, `harrier_clip_45s.mp4`, MP4 avec son, HEVC, 4K (2 s), 60 i/s, 31 s, 6 Mbit/s, avec `udta`/`©xyz` et `moov` en fin ; JPEG arithmétique, CMJN, 4000 px, orientation 6, avec EXIF GPS ; PNG. Parcours `app/integration_test/p24_*` à `p27_*` (P27 étapes 1-2 aussi en web-app), préparation API de P26, contrôles « (test) » par l'API (analyse MP4 et JPEG écrite dans `qa/` ou `integration_test/support/`).
+
+Vérifications : comme T12 ; `rtk qa/run.sh --scenario 'P2[4-7]'` vert après T22 et T25.
+
+### T27 Image et déploiement médias — vague 5, sonnet
+
+Livrables : image serveur inchangée dans son principe (distroless, **sans ffmpeg**) ; volume persistant couvrant `MEDIA_UPLOAD_DIR` ; variables médias documentées dans le guide de déploiement (Coolify, compose s'il existe) avec les valeurs par défaut ; vérification que le proxy (Traefik de Coolify) laisse passer un corps de 2 Mio et des requêtes de 1 Mio sur une liaison lente (délai de lecture par défaut 60 s : suffisant avec des morceaux de 1 Mio jusqu'à environ 140 kbit/s) ; essai de bout en bout avec `curl` (création, 3 morceaux, reprise, lecture avec `Range`).
+
+Vérifications : `rtk docker build -t sauvbusard-server:dev server/` ; taille de l'image inchangée à ± 2 Mo ; essai `curl` consigné.
+
+### Vague 6 : comptes validés sans email, 2FA, corbeille, tableau de bord
+
+Décisions du propriétaire : aucun serveur d'email ; tout nouveau compte est validé par un administrateur ; 2FA TOTP facultative (obligatoire pour l'administration) ; suppressions récupérables 90 jours ; tableau de bord d'administration sur le site. Lire pour chaque tâche : reference.md « Comptes » et « Corbeille », openapi.yaml (`/auth/*`, `/me/*`, `/trash/*`, `/admin/*`, schémas associés, codes `account_*`, `mfa_*`, `recovery_*`, `registration_closed`), architecture.md §4.1, §6, §8, §11, §16, privacy.md §2-5, `server/migrations/0003_accounts.sql`, parcours.md P28-P32. Ordre côté serveur : T22, puis T28, puis T30 (mêmes fichiers).
+
+### T28 Serveur comptes et 2FA — vague 6, sonnet
+
+Livrables :
+- Migration `0003_accounts.sql` appliquée par `sqlx::migrate!` ; vérifier d'abord que la directive `-- no-transaction` de sqlx est prise en charge par la version utilisée (reconstruction de `users` avec `foreign_keys = OFF`) et que `PRAGMA foreign_key_check` ne renvoie rien sur la base QA.
+- Suppression de l'email partout (inscription, connexion, `Me`, seed, `create-admin`) ; connexion par pseudonyme.
+- États `pending`/`active`/`rejected`/`suspended` relus à chaque requête dans l'extracteur d'authentification ; 403 précis ; synchro refusée aux comptes en attente ; `last_sync_at`.
+- Codes de secours (inscription, régénération), codes de réinitialisation, `/auth/recover`, verrous et limites ; `ACCOUNT_SECRETS_KEY` (HKDF, AES-256-GCM, HMAC) ; crates `aes-gcm`, `hkdf`, `sha1` (petites, RustCrypto) ; TOTP écrit à la main (RFC 6238, vecteurs de test de l'annexe B).
+- 2FA : setup, enable, disable, `/auth/login/mfa`, jetons intermédiaires en mémoire (5 min, 5 essais), `totp_last_step`, verrou 15 min, claim `mfa` hérité par la famille de rafraîchissement, garde `mfa_enrolment_required` sur toutes les routes d'administration existantes (rôles, secteurs, audit, suppression du contenu d'autrui).
+- Session web à cookie (`session: web`, `sb_refresh`, `WEB_SESSION_TTL_H`, `X-Requested-With`, contrôle d'`Origin`, CORS avec identifiants pour `CORS_ORIGINS` seulement).
+- Suppression de compte avec délai de grâce (`ACCOUNT_DELETION_GRACE_DAYS` ≤ 28), annulation, effacement immédiat ; vidéos traitées comme les photos.
+- Journaux `account_events` et `admin_events` ; sous-commandes `create-admin --pseudonym`, `reset-password`, `reset-2fa` ; purge des comptes en attente ou refusés expirés et des suppressions échues ; `Reference.registration_open`, `account_deletion_grace_days`, `trash_days`.
+- Tests : chaque code d'erreur des comptes, TOTP (RFC 6238 annexe B, rejeu, fenêtre), verrous, récupération qui conserve la 2FA, cookie web (sans en-tête, mauvaise origine, expiration absolue), compte suspendu coupé en cours de session, délai de grâce, migration sur une base 0002 peuplée.
+
+Vérifications : comme T01, plus `rtk npx @redocly/cli lint docs/api/openapi.yaml`.
+
+### T29 jpegli WebAssembly — vague 6, opus
+
+Livrables (architecture §9.1.6) : `app/packages/busard_media/wasm/build.sh` (image `emscripten/emsdk` épinglée par empreinte, commits jpegli et Highway identiques au mobile, options de reproductibilité) ; `jpegli_worker.js` et l'interop Dart (`dart:js_interop`, transfert d'`ArrayBuffer`) ; repli `OffscreenCanvas` seulement si le module ne se charge pas, forçable par `BUSARD_FORCE_JPEG_FALLBACK` ; demande au lead (fichiers `.github/` et image web) : étape de construction avec cache dans les jobs app, qa et release web, étape Docker dans l'image web, contrôle du budget (≤ 600 Kio brut, ≤ 250 Kio brotli) et de la reproductibilité (deux constructions, même SHA-256). Mesures consignées dans le README du plugin : taille du module, temps d'encodage 2048 px dans Chromium, Firefox et Safari, écart de taille avec la version mobile (attendu : identique à quelques octets près).
+
+Vérifications :
+```bash
+rtk app/packages/busard_media/wasm/build.sh && sha256sum app/web/jpegli/jpegli.wasm
+cd app && rtk flutter build web
+rtk qa/run.sh --only web-app --scenario P27
+```
+
+### T30 Serveur corbeille et administration — vague 6, sonnet
+
+Livrables :
+- Corbeille (architecture §4.1) : soft delete de `photos` et `videos` ; masquage des enfants d'un parent en corbeille dans toutes les requêtes (listes, détails, stats, exports, snapshot, médias) ; `GET /me/trash`, `DELETE /me/trash`, `POST /trash/{type}/{id}/restore`, `DELETE /trash/{type}/{id}` avec les droits de restauration ; purge quotidienne des éléments de plus de 90 jours, fichiers compris ; quotas comptant la corbeille.
+- Administration : `/admin/summary`, `/admin/users` (filtres, comptes morts, tri), `/admin/users/{id}` (GET, DELETE), `/admin/users/{id}/status`, `/admin/users/bulk`, `/admin/users/{id}/reset-code`, `/admin/users/{id}/2fa`, `/admin/storage`, `/admin/health` (sonde de stockage, `LITESTREAM_METRICS_URL` avec délai et cache, nom de métrique vérifié dans la documentation de Litestream et consigné), `/admin/trash`, `/admin/events` ; garde-fous « pas sur soi-même », « au moins un admin actif » ; `Me.pending_approvals`.
+- Tests : restauration par auteur, coordinateur, admin ; refus pour un tiers ; enfant d'un parent en corbeille ; restauration propagée par le pull ; purge à J+90 ; absence dans exports et snapshot ; chaque route d'administration sans session `mfa` → 403 ; actions en lot avec résultats mixtes ; aucune fuite de code ou de secret dans `admin_events`.
+
+Vérifications : comme T01.
+
+### T31 App comptes, 2FA, suppression programmée — vague 6, sonnet (avec changements gelés validés par le lead)
+
+Livrables :
+- Gelé (via le lead) : `core/api` (nouveaux schémas et codes), `core/auth` (connexion en deux temps, `Me.status`, routage vers attente, suppression programmée), `pubspec.yaml` (`qr` pur Dart pour dessiner le QR code, si absent).
+- `auth` : inscription sans email avec note, écran des codes de secours, écran d'attente (saisie locale, rafraîchissement manuel), étape 2FA (code ou code de secours), « Mot de passe oublié », écrans de suppression programmée ; messages des codes `account_*`, `mfa_*`, `recovery_*`.
+- `settings` : section Sécurité (2FA avec QR code et clé, désactivation, régénération des codes, journal de sécurité et bandeau des nouveaux événements), case « Effacer immédiatement » dans la suppression de compte, bandeau admin « comptes en attente » ouvrant le tableau de bord.
+- `core/sync` : 403 `account_pending` et `account_deletion_pending` traités comme une attente (outbox conservée, aucun marquage en erreur).
+- Clés de P28-P31 ; i18n.
+
+Vérifications : comme T02 ; puis `rtk qa/run.sh --only app --scenario 'P0[0-2]|P19|P2[189]|P3[01]'`.
+
+### T32 App corbeille — vague 6, sonnet
+
+Livrables : snackbar « Annuler » après chaque suppression (observation, nid, visite, poussin, photo, vidéo) ; écran Corbeille (`settings.trash`, en ligne seulement : liste, jours restants, restaurer, supprimer définitivement, vider) ; application des restaurations reçues par le pull ; clés de P31 étapes 1 à 7.
+
+Vérifications : comme T02 ; puis `rtk qa/run.sh --only app --scenario P31`.
+
+### T33 Tableau de bord d'administration — vague 6, sonnet
+
+Livrables (`web/src/admin/**`, `web/src/lib/api/**`, `web/src/lib/testids.ts`) : section `/admin` chargée à la demande, routes et contenus d'architecture §16, session web (§8.5 : jeton d'accès en mémoire, cookie de rafraîchissement, en-tête `X-Requested-With`, reprise au rechargement, déconnexion), aucune donnée de l'API en HTML brut, confirmation pour toute action destructive, affichage unique des codes de réinitialisation ; demande au lead pour les en-têtes de sécurité du conteneur web (CSP, `Referrer-Policy`, `X-Content-Type-Options`) et la variable `VITE_API_URL` ; testids de P32 ; tests unitaires (client API, garde de route, rendu des listes).
+
+Vérifications : comme T03 ; puis `rtk qa/run.sh --only web --scenario P32`.
+
+### T34 Scénarios QA comptes, 2FA, corbeille, tableau de bord — vague 6, sonnet
+
+Livrables : seed sans email (`status`, `totp_secret` de `admin_dan`, codes de secours d'`obs_alice` et `obs_bruno`, comptes `obs_attente*`, `obs_refuse`, `obs_suspendu`) ; helper TOTP dans `app/integration_test/support/` et `web/e2e/support/` ; connexion du harnais par pseudonyme et, pour `admin_dan`, avec 2FA ; parcours P28-P32 ; mise à jour des parcours existants touchés (liste dans le compte rendu de T21 : P00, P01, P02, P18, P19, P20, P21, P26, et les étapes « (test) » qui se connectent par email) avec mise à jour de `docs/qa/parcours.md` dans le même changement.
+
+Vérifications : comme T12 ; `rtk qa/run.sh` complet vert après T28-T33.
+
 ## 5. Plus tard (hors contrat v1)
 
-- Réinitialisation du mot de passe par email (fournisseur SMTP UE) ; en v1 un admin supprime le compte et l'utilisateur se réinscrit.
+- Aucun email : la récupération d'accès passe par les codes de secours et le code de réinitialisation remis par un admin (vague 6).
 - Tuiles hors ligne par secteur (PMTiles) ; couches RPG (parcellaire) et Natura 2000.
 - Commune automatique par géocodage inverse local ; rappel « moisson proche » pour les nids non protégés ; notifications d'équipe.
 - Mode prospection avec trace GPS et effort réel (durée, distance).
@@ -285,5 +438,6 @@ Pousser le dépôt, appliquer `docs/release/github.md`, lancer « Release — se
 - Export Darwin Core / SINP, publication GBIF, codes EBBA2, Parquet dans le snapshot.
 - Import des bordereaux historiques (tableur national).
 - OCR assisté des marques alaires derrière `PhotoAssistant` ; pack de suggestion `Circus sp.`.
-- Traduction anglaise ; fiches d'identification illustrées ; floutage automatique des visages et plaques.
+- Traduction anglaise ; fiches d'identification illustrées ; floutage automatique des visages et plaques (photos et vidéos, sur l'appareil).
+- Option « vidéos en Wi-Fi seulement » ; rétention des vidéos limitée dans le temps si le stockage l'exige ; délégation de la validation des comptes aux coordinateurs ; session web à cookie pour l'app Flutter web (au lieu de `localStorage`).
 - Visibilité choisie par l'observateur (privé / équipe / public) au-delà de la règle de sensibilité.

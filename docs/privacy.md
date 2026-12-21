@@ -12,12 +12,13 @@ Document de conception, pas la politique de confidentialité publiée. SauvBusar
 
 | Finalité | Données | Base légale (proposée, à valider par le responsable) |
 |---|---|---|
-| Compte et authentification | email, pseudonyme, nom affiché facultatif, hash du mot de passe | Exécution des conditions d'utilisation (art. 6.1.b) |
-| Recensement et protection des busards | observations, nids, photos, positions, dates | Intérêt légitime / mission d'intérêt général de conservation (6.1.f) ; acceptation explicite et versionnée de la politique à l'inscription |
+| Compte et authentification | pseudonyme, nom affiché facultatif, hash du mot de passe, codes de secours et secret 2FA (chiffré ou haché) ; **aucun email** | Exécution des conditions d'utilisation (art. 6.1.b) |
+| Validation des comptes par un administrateur | note de présentation facultative (280 caractères, effacée à la décision), décision et motif | Intérêt légitime (6.1.f) : protéger les positions de nids d'une espèce protégée ; décision humaine, pas de décision automatisée (art. 22) |
+| Recensement et protection des busards | observations, nids, photos, vidéos courtes sans son, positions, dates | Intérêt légitime / mission d'intérêt général de conservation (6.1.f) ; acceptation explicite et versionnée de la politique à l'inscription |
 | Coordination avec les agriculteurs | contact agriculteur (texte libre) saisi sur un nid | Intérêt légitime (6.1.f) ; information de l'agriculteur par le bénévole qui le contacte |
 | Communauté (votes, recommandations, réputation) | votes, recommandations | Exécution des conditions d'utilisation |
 | Données ouvertes | données pseudonymisées et floutées (`docs/analytics.md`) | Intérêt légitime ; les données publiées ne sont plus des données personnelles directes |
-| Sécurité | journal d'audit des accès aux positions exactes, journaux techniques | Intérêt légitime et obligation de sécurité (art. 32) |
+| Sécurité | journal d'audit des accès aux positions exactes, journal des actions d'administration, journal de sécurité du compte, journaux techniques | Intérêt légitime et obligation de sécurité (art. 32) |
 
 Le consentement enregistré (`consents`, version de politique) prouve l'information et l'acceptation ; un changement de version bloque l'app jusqu'à nouvelle acceptation (`Me.consent_required`).
 
@@ -25,42 +26,63 @@ Le consentement enregistré (`consents`, version de politique) prouve l'informat
 
 | Donnée | Où | Qui y accède | Export public |
 |---|---|---|---|
-| Email | `users.email` | l'utilisateur, admins | jamais |
 | Pseudonyme, nom affiché | `users` | tous les connectés | jamais (remplacé par `observer_pid`) |
 | Hash argon2id | `users.password_hash` | personne | jamais |
+| État du compte, motif, note de présentation | `users` | l'utilisateur, admins | jamais |
+| Secret 2FA | `users.totp_secret`, chiffré AES-256-GCM (clé `ACCOUNT_SECRETS_KEY` hors base) | personne | jamais |
+| Codes de secours et de réinitialisation | `recovery_codes`, `reset_codes`, HMAC poivré | personne | jamais |
+| Journal de sécurité du compte | `account_events` | l'utilisateur (sans le nom de l'admin), admins | jamais |
+| Journal des actions d'administration | `admin_events` | admins | jamais |
 | Position et date des observations | `observations` | voir architecture.md §5 | arrondie ou floutée, date sans heure |
 | Nids | `nests` | floutés sauf auteur, coordinateur du secteur, admin | floutés, sans commune ni lieu-dit |
 | Contact agriculteur | `nest_farmer_contacts` | auteur du nid, coordinateurs du secteur, admins | jamais |
-| Photos | stockage objet, sans EXIF | connectés | jamais dans le snapshot |
+| Photos | stockage objet, sans EXIF, XMP, ICC ni autre métadonnée | comptes actifs (validés) | jamais |
+| Vidéos et leurs affiches | stockage objet, MP4 sans son, sans boîtes de métadonnées ni dates | comptes actifs (validés) | jamais |
 | Votes, recommandations | `votes`, `endorsements` | agrégats publics, détail jamais exposé | agrégats |
 | Jetons de rafraîchissement | `refresh_tokens` (hachés) | personne | jamais |
 | Audit | `access_audit` | admins | jamais |
 | Adresse IP | mémoire uniquement (limitation de débit) ; journaux de l'hébergeur | admins système | jamais |
 
-Minimisation : pas de date de naissance, pas de téléphone, pas de géolocalisation en arrière-plan, pas de suivi de trace GPS en v1, `member_since` publié au mois près. Les photos sont réencodées côté client et côté serveur, EXIF (dont GPS) retirés.
+Minimisation : pas d'email (aucun serveur de courrier ; connexion par pseudonyme, récupération par codes de secours ou code remis en personne par un admin ; la migration `0003` efface les emails déjà saisis), pas de date de naissance, pas de téléphone, pas de géolocalisation en arrière-plan, pas de suivi de trace GPS en v1, `member_since` publié au mois près.
+
+Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œuvre : `docs/architecture.md` §9) :
+- Encodage sur l'appareil ; le serveur ne réencode pas mais refuse tout fichier non conforme et retire sans perte toutes les métadonnées : pour les JPEG, tous les segments APPn (EXIF dont GPS, XMP, ICC, MPF, IPTC), les commentaires et ce qui suit la fin d'image ; pour les MP4, les boîtes `udta`, `meta`, `uuid` (dont les coordonnées `©xyz` et le modèle d'appareil), les listes d'édition (qui peuvent cacher des images « coupées ») et les dates de création. Un client modifié ne peut donc pas faire stocker de position GPS.
+- Vidéos **sans son**, retiré sur l'appareil et refusé par le serveur : les voix des bénévoles, d'agriculteurs ou de passants sont des données personnelles sans utilité pour le suivi des nids, et le chant des busards a peu de valeur ici.
+- Vidéos courtes (30 s), 1080p au plus, 1 par observation et 2 par nid, quota de 512 Mio par utilisateur : moins de données personnelles filmées par accident (visages, plaques, fermes), moins de stockage.
+- Une image ou une vidéo de paysage peut localiser un nid flouté. Choix du propriétaire : les médias restent visibles de tous les comptes actifs ; la protection repose sur la validation de chaque compte par un administrateur (personne de confiance connue de l'association). À réévaluer dans l'AIPD (§8).
+- L'app invite à ne filmer ni personnes ni plaques (texte d'aide à l'ajout d'une vidéo). Le floutage automatique des visages et plaques reste « plus tard ».
+- Lecture des vidéos par URL signée, valable une heure pour un seul utilisateur, sans `Referer` transmis.
 
 ## 4. Conservation
 
 | Donnée | Durée |
 |---|---|
 | Compte inactif (`last_seen_at`) | 3 ans, puis suppression avec anonymisation des observations (tâche `purge`) |
-| Lignes supprimées (soft delete) | 90 jours, puis effacement définitif |
+| Compte en attente jamais validé | 30 jours après l'inscription, puis effacement |
+| Compte refusé | 30 jours après le refus, puis effacement |
+| Note de présentation | jusqu'à la décision de l'administrateur |
+| Compte dont la suppression est demandée | délai de grâce de 28 jours (annulable), puis effacement ; immédiat sur « Effacer immédiatement » ou action d'un admin |
+| Contenu supprimé (observations, nids, visites, poussins, photos, vidéos) | corbeille de 90 jours (restauration possible), puis effacement définitif, fichiers compris ; immédiat sur « Supprimer définitivement » ou « Vider la corbeille » |
+| Envoi de vidéo inachevé | 24 h sans progrès, puis effacement |
 | Jetons de rafraîchissement | 30 jours après expiration ou révocation |
 | Audit d'accès | 1 an |
+| Journal de sécurité du compte, journal d'administration | 1 an ; journal de sécurité effacé avec le compte |
 | Contact agriculteur | jusqu'à suppression par l'auteur ou suppression du nid ; recommandation : effacer en fin de saison (rappel dans l'app, plus tard) |
-| Sauvegardes Litestream | rétention 30 jours |
+| Sauvegardes Litestream | rétention 30 jours : une donnée effacée peut subsister jusqu'à 30 jours dans les sauvegardes chiffrées, jamais restaurée sauf sinistre (à indiquer dans la politique) |
 | Données observées anonymisées | illimitée (intérêt scientifique) |
 
 ## 5. Droits des personnes
 
 | Droit | Mise en œuvre |
 |---|---|
-| Accès, portabilité (art. 15, 20) | `GET /me/export` (JSON complet), bouton dans Réglages |
+| Accès, portabilité (art. 15, 20) | `GET /me/export` (JSON complet, dont les métadonnées et adresses de ses photos et vidéos, téléchargeables tant que le compte existe), bouton dans Réglages |
 | Rectification (art. 16) | `PATCH /me`, édition de ses observations et nids |
-| Effacement (art. 17) | `DELETE /me` avec choix anonymiser ou supprimer les observations |
+| Effacement (art. 17) | `DELETE /me` avec choix anonymiser ou supprimer le contenu (photos et vidéos traitées comme les observations) ; délai de grâce de 28 jours annulable, ou « Effacer immédiatement » à tout moment ; contenu isolé : corbeille de 90 jours avec « Supprimer définitivement ». Règle de conformité : une demande explicite d'effacement est exécutée immédiatement sur demande, et dans tous les cas en moins d'un mois (art. 12.3) ; le délai de 28 jours reste sous ce plafond et la corbeille de 90 jours ne s'applique qu'aux suppressions ordinaires, jamais à une demande d'effacement, que l'utilisateur ou l'admin exécute tout de suite. Demande reçue par le responsable hors app : un admin efface le compte (`DELETE /admin/users/{id}`) ou le contenu (`DELETE /trash/...`) |
+| Récupération d'accès sans email | codes de secours ; code de réinitialisation remis par un admin après vérification d'identité en personne ou par téléphone (30 min, usage unique, journalisé, visible par l'utilisateur) |
 | Retrait de l'acceptation | suppression du compte (les données d'observation peuvent être conservées anonymisées si l'utilisateur le choisit) |
 | Opposition, limitation | par contact du responsable (adresse à fournir dans la politique) |
 | Agriculteurs (personnes non utilisatrices) | demande au responsable ; un coordinateur ou admin efface le contact du nid |
+| Personne filmée ou photographiée (non utilisatrice) | demande au responsable ; un admin met la photo ou la vidéo en corbeille puis la supprime définitivement (`DELETE /photos/{id}` ou `/videos/{id}`, puis `DELETE /trash/{type}/{id}`) |
 
 ## 6. Sous-traitants et transferts
 
@@ -72,7 +94,7 @@ Minimisation : pas de date de naissance, pas de téléphone, pas de géolocalisa
 
 ## 7. Sécurité
 
-TLS obligatoire, argon2id, jetons courts et rotation, limitation de débit, floutage côté serveur, contact agriculteur isolé, audit des accès exacts, sauvegardes chiffrées chez l'hébergeur objet, dépendances surveillées (Dependabot, OSV, cargo-deny, CodeQL, Trivy). Les jeux de données de test sont entièrement fictifs.
+TLS obligatoire, argon2id, jetons courts et rotation, 2FA TOTP facultative (obligatoire pour l'administration), validation humaine des comptes, session web d'administration à cookie `HttpOnly`/`SameSite=Strict` et CSP stricte, limitation de débit, floutage côté serveur, contact agriculteur isolé, audit des accès exacts, sauvegardes chiffrées chez l'hébergeur objet, dépendances surveillées (Dependabot, OSV, cargo-deny, CodeQL, Trivy). Les jeux de données de test sont entièrement fictifs.
 
 ## 8. Analyse d'impact (AIPD)
 
@@ -87,4 +109,7 @@ Critères CNIL potentiellement réunis : données de localisation, croisement av
 5. Inscrire le traitement au registre (art. 30).
 6. Mener l'AIPD allégée (§8).
 7. Définir la procédure de violation de données (notification CNIL sous 72 h).
-8. Remplir les questionnaires des stores (Play « Sécurité des données », App Store « Confidentialité de l'app ») à partir du §3 : voir `store/`.
+8. Valider la base légale de la validation des comptes et la conservation de 30 jours des comptes refusés ; désigner les administrateurs habilités à vérifier l'identité d'une personne pour un code de réinitialisation et définir la procédure (qui, comment, trace).
+9. Mentionner dans la politique les photos et vidéos (sans son), leurs règles de visibilité et de conservation, et la possibilité pour une personne filmée de demander la suppression.
+10. Indiquer dans la politique l'absence d'email, le délai de grâce de 28 jours, la corbeille de 90 jours, l'option d'effacement immédiat et la persistance de 30 jours dans les sauvegardes.
+11. Remplir les questionnaires des stores (Play « Sécurité des données », App Store « Confidentialité de l'app ») à partir du §3 : voir `store/`.

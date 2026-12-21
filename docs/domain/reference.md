@@ -1,6 +1,6 @@
 # Référentiel métier
 
-Source : classeur national « fiche de nid » (version 2026_V0), écrans de l'application existante et demande initiale. Aucune donnée personnelle du classeur (intervenants, agriculteurs) n'est reprise ici ni ailleurs dans le dépôt.
+Source : classeur national « fiche de nid » (version 2026_V0), écrans de l'application existante et demande initiale. Aucune donnée personnelle du classeur (intervenants, agriculteurs) n'est reprise ici ni ailleurs dans le dépôt. Les comptes, la sécurité et la corbeille sont décrits en fin de document.
 
 Les codes ci-dessous sont les valeurs stockées en base et échangées par l'API. Les libellés sont traduits côté client.
 
@@ -29,7 +29,8 @@ Tous les champs à liste sont obligatoires et ont une valeur par défaut.
 | Marquage | `no`, `unread`, `read`, `undefined` ; si `read` : code de marque alaire et/ou n° de bague | `undefined` |
 | Mélanique | oui / non | non |
 | Effectif | entier ≥ 1 | 1 |
-| Photos | 0..n, galerie ou appareil, retouche (recadrage, rotation, luminosité) | — |
+| Photos | 0..6, galerie ou appareil, retouche (recadrage, rotation, luminosité) ; règles : « Médias » ci-dessous | — |
+| Vidéo | 0..1, appareil ou galerie, 30 s maximum, sans son ; règles : « Médias » ci-dessous | — |
 | Notes | texte libre | vide |
 
 ### Indice de reproduction (comportement)
@@ -79,6 +80,7 @@ Tous les champs à liste sont obligatoires et ont une valeur par défaut.
 - Suivi des jeunes (au baguage) : n° de bague, poids (g), sexe (`?`, `female`, `female_probable`, `male`, `male_probable`), aile pliée (mm), date de baguage, âge et date de naissance calculés.
 - Accord agriculteur : oui/non/en attente, date de contact. Les coordonnées de l'agriculteur sont des données personnelles : visibles uniquement par le responsable du nid et les coordinateurs, jamais exportées.
 - Remarques : texte libre.
+- Médias : photos 0..12, vidéos 0..2 (règles : « Médias »).
 
 ### Milieu de nidification / culture d'accueil
 
@@ -162,6 +164,140 @@ Table CEBC Chizé, âge en jours de 8 à 32.
 | 32 | 266 | 252 | 266 |
 
 L'âge retenu est celui de la ligne dont la mesure est la plus proche ; date de naissance = date de mesure − âge.
+
+## Médias (photos et vidéos)
+
+Principe : l'application n'est pas un espace de stockage. Tout l'encodage se fait **sur l'appareil** ; le serveur ne réencode jamais, il vérifie, retire les métadonnées sans perte et refuse ce qui sort des limites. Les limites ci-dessous sont des constantes du contrat, exposées par `GET /reference` (`Reference.media_limits`) ; les quotas sont réglables par configuration serveur et exposés au même endroit.
+
+### Photos
+
+| Règle | Valeur |
+|---|---|
+| Format livré | JPEG standard (`.jpg`, `image/jpeg`) encodé par jpegli (encodeur JPEG du projet JPEG XL), jamais de fichier `.jxl` |
+| Codage accepté | 8 bits, 1 composante (niveaux de gris) ou 3 composantes YCbCr, Huffman séquentiel (SOF0, SOF1) ou progressif (SOF2) ; refus : arithmétique, sans perte, hiérarchique, 12 bits, CMJN/YCCK, RVB Adobe |
+| Couleurs | sRGB ; aucun profil ICC conservé |
+| Orientation | appliquée dans les pixels par l'appareil ; un fichier portant une orientation EXIF différente de 1 est refusé |
+| Image pleine | côté long ≤ 2048 px, côté court ≥ 64 px, ≤ 1 536 Kio (1 572 864 octets) |
+| Vignette | produite par l'appareil, côté long ≤ 400 px, même rapport largeur/hauteur que l'image pleine (écart ≤ 1 px), ≤ 100 Kio (102 400 octets) |
+| Qualité de l'encodeur (indicatif, appareil) | jpegli qualité 85, progressif, quantification adaptative, sans mode XYB ; vignette qualité 80 |
+| Nombre | 6 par observation, 12 par fiche de nid |
+| Métadonnées | EXIF, XMP, IPTC, commentaires, ICC, MPF, miniatures JFIF et tout octet après la fin d'image retirés par le serveur |
+
+### Vidéos
+
+| Règle | Valeur |
+|---|---|
+| Format livré | MP4 (`video/mp4`), une seule piste vidéo H.264 (`avc1`), aucune piste audio ni piste de métadonnées |
+| Profil H.264 | Constrained Baseline, Main ou High, 8 bits, 4:2:0, niveau ≤ 4.2 ; refus : HEVC, AV1, VP9, High 10, 4:2:2, 10 bits, HDR (l'appareil convertit le HDR en SDR BT.709) |
+| Définition | dans un cadre 1920 × 1080 quelle que soit l'orientation : côté long ≤ 1920 px, côté court ≤ 1080 px (« 1080p maximum », jamais de 4K), jamais agrandie |
+| Rotation | matrice de piste 0, 90, 180 ou 270° acceptée ; toute autre transformation refusée |
+| Images par seconde | ≤ 30 (moyenne mesurée sur la piste, tolérance 0,5) |
+| Durée | 1 s à 30 s (tolérance 0,5 s) |
+| Débit | cible appareil 3 Mbit/s ; moyenne mesurée ≤ 4 Mbit/s |
+| Taille | ≤ 16 Mio (16 777 216 octets) |
+| Son | aucun : retiré sur l'appareil, refusé par le serveur |
+| Affiche | JPEG produit par l'appareil (image vers 1 s ou au milieu si la vidéo est plus courte), mêmes règles qu'une photo mais côté long ≤ 1280 px et ≤ 300 Kio (307 200 octets), plus sa vignette (règles des vignettes de photos) |
+| Nombre | 1 par observation, 2 par fiche de nid |
+| Quota | 512 Mio de vidéos (fichiers et affiches) par utilisateur, réglable (`VIDEO_QUOTA_BYTES_PER_USER`) |
+| Métadonnées | boîtes `udta`, `meta`, `uuid`, `free`, `skip`, listes d'édition `edts` retirées ; dates de création et de modification mises à zéro |
+
+Sur l'appareil, une vidéo de galerie de plus de 30 s est raccourcie à une fenêtre de 30 s choisie par l'utilisateur avant l'envoi.
+
+### Visibilité des médias
+
+- Photos, vidéos et affiches sont visibles de tout utilisateur connecté dont le compte est **actif** (validé par un administrateur, voir « Comptes »), y compris sur les entités sensibles ; la protection vient de la validation des comptes. Le floutage des positions (architecture.md §5) est inchangé.
+- Elles ne figurent jamais dans le snapshot ni dans les exports publics.
+- Un média supprimé passe 90 jours en corbeille (voir « Corbeille ») et n'est visible pendant ce temps que de son auteur et des admins.
+
+### Codes d'erreur des médias
+
+| Code | HTTP | Cas |
+|---|---|---|
+| `media_unsupported_format` | 422 | fichier qui n'est pas un JPEG ou un MP4 conforme aux règles de codage ci-dessus |
+| `media_dimensions_exceeded` | 422 | définition hors limites (photo, vignette, affiche, vidéo) |
+| `media_orientation_not_applied` | 422 | JPEG avec orientation EXIF différente de 1 |
+| `media_thumbnail_mismatch` | 422 | rapport largeur/hauteur de la vignette différent de celui de l'image |
+| `media_too_large` | 413 | octets au-delà de la limite du fichier concerné |
+| `media_limit_reached` | 409 | nombre maximal de photos ou de vidéos atteint pour l'entité |
+| `video_codec_unsupported` | 422 | piste vidéo autre que H.264 8 bits 4:2:0 de profil et niveau acceptés |
+| `video_extra_tracks` | 422 | piste audio, piste de métadonnées ou plusieurs pistes vidéo |
+| `video_too_long` | 422 | durée > 30,5 s |
+| `video_too_short` | 422 | durée < 1 s |
+| `video_frame_rate_exceeded` | 422 | plus de 30,5 images par seconde en moyenne |
+| `video_bitrate_exceeded` | 422 | débit moyen > 4 Mbit/s |
+| `video_quota_exceeded` | 409 | le quota vidéo de l'utilisateur serait dépassé |
+| `storage_full` | 507 | quota global de stockage des médias atteint |
+| `upload_offset_mismatch` | 409 | morceau qui ne commence pas à l'octet attendu (en-tête `Upload-Offset`) |
+| `upload_checksum_mismatch` | 422 | empreinte SHA-256 du fichier reçu différente de celle annoncée |
+
+## Comptes
+
+Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est le pseudonyme (insensible à la casse). Tout compte créé par inscription doit être validé par un administrateur avant d'accéder aux données.
+
+### États d'un compte
+
+| Code | Signification | Connexion | Accès |
+|---|---|---|---|
+| `pending` | inscrit, en attente de validation | oui | son profil (`/me` et sous-routes), politique, 2FA, codes de secours, export et suppression de son compte, routes publiques ; tout le reste : 403 `account_pending` |
+| `active` | validé par un administrateur | oui | selon son rôle |
+| `rejected` | refusé par un administrateur (motif facultatif) | non : 403 `account_rejected` après mot de passe correct | aucun ; compte effacé 30 jours après le refus |
+| `suspended` | suspendu par un administrateur (motif facultatif) | non : 403 `account_suspended` après mot de passe correct | aucun ; jetons révoqués ; contenu conservé et visible ; réactivable |
+
+- Seuls les administrateurs valident, refusent, suspendent ou réactivent (pas les coordinateurs). La validation est une décision humaine.
+- Un compte `pending` qui n'est pas validé dans les 30 jours est effacé.
+- Un compte `pending` peut saisir des observations sur son appareil ; elles restent dans l'appareil (synchro refusée par `account_pending`) et partent automatiquement après validation. Il ne voit aucune donnée d'autrui.
+- Une note de présentation facultative (280 caractères, ex. « bénévole du groupe local, présenté par … ») aide l'administrateur ; elle est effacée dès la décision.
+- Le premier administrateur est créé par la commande `create-admin` (compte `active`).
+
+### Mot de passe et récupération sans email
+
+| Règle | Valeur |
+|---|---|
+| Mot de passe | 10 à 128 caractères |
+| Codes de secours | 10 codes à usage unique, format `xxxx-xxxx-xxxx` (12 caractères base32 minuscules, 60 bits), affichés une seule fois à l'inscription et à chaque régénération ; un code remplace le mot de passe oublié ou le code 2FA |
+| Code de réinitialisation administrateur | émis par un admin après vérification d'identité en personne ou par téléphone ; format `XXXXX-XXXXX` (10 caractères base32, 50 bits), usage unique, valable 30 min, un seul actif par compte ; un admin ne peut pas s'en émettre un (commande `reset-password` pour le dernier admin) |
+| Tentatives de récupération | 5 échecs par compte : récupération bloquée 1 h (429 `recovery_locked`) ; 10 requêtes / 15 min / IP |
+| Après récupération | l'utilisateur choisit lui-même le nouveau mot de passe ; toutes les sessions sont révoquées ; la 2FA reste exigée si elle est active ; l'événement apparaît dans son journal de sécurité |
+
+### Double authentification (2FA)
+
+| Règle | Valeur |
+|---|---|
+| Méthode | TOTP RFC 6238, application d'authentification, SHA-1, 6 chiffres, période 30 s, tolérance ± 1 période, un code n'est accepté qu'une fois |
+| Activation | facultative pour les observateurs et coordinateurs ; **obligatoire pour utiliser les fonctions d'administration** (403 `mfa_enrolment_required` sinon) |
+| Mise en place | mot de passe, puis QR code ou clé manuelle (base32, 160 bits), puis un premier code valide ; 10 nouveaux codes de secours affichés |
+| Connexion | mot de passe, puis code TOTP ou code de secours ; jeton intermédiaire valable 5 min, 5 essais |
+| Blocage | 10 codes faux par compte en 1 h : 2FA bloquée 15 min (429 `mfa_locked`) |
+| Désactivation | mot de passe et code TOTP ou de secours |
+| Perte | code de secours, ou réinitialisation de la 2FA par un admin (journalisée, sessions révoquées) |
+
+### Codes d'erreur des comptes
+
+| Code | HTTP | Cas |
+|---|---|---|
+| `account_pending` | 403 | compte en attente de validation |
+| `account_rejected` | 403 | compte refusé |
+| `account_suspended` | 403 | compte suspendu |
+| `account_deletion_pending` | 403 | suppression du compte demandée, délai de grâce en cours |
+| `mfa_invalid` | 401 | code TOTP ou de secours faux, ou jeton intermédiaire expiré |
+| `mfa_locked` | 429 | trop de codes faux |
+| `mfa_enrolment_required` | 403 | fonction d'administration sans session 2FA |
+| `recovery_invalid` | 401 | code de secours ou de réinitialisation faux, expiré ou déjà utilisé |
+| `recovery_locked` | 429 | trop d'échecs de récupération |
+| `registration_closed` | 503 | inscriptions fermées par configuration |
+
+## Corbeille
+
+| Règle | Valeur |
+|---|---|
+| Contenu concerné | observations, nids, visites, poussins, photos, vidéos supprimés par un utilisateur, un coordinateur ou un admin |
+| Durée | 90 jours, puis effacement définitif (purge quotidienne) |
+| Restauration | par qui pouvait supprimer (auteur ; coordinateur pour les nids, visites et poussins de son secteur ; admin) |
+| Pendant ces 90 jours | invisible de tous les autres utilisateurs, des exports, du snapshot et des statistiques ; visible dans la corbeille de son auteur et dans celle des admins |
+| Enfants | supprimer une observation ou un nid masque ses médias, visites et poussins ; restaurer le parent les rend visibles |
+| Effacement immédiat | « Supprimer définitivement » ou « Vider la corbeille » par l'auteur, ou par un admin (demande d'effacement) |
+| Quota | un média en corbeille compte dans le quota vidéo et le plafond global jusqu'à son effacement |
+| Compte | suppression avec délai de grâce de 28 jours (annulable), ou « Effacer immédiatement » ; voir architecture.md §8.6 |
 
 ## Synthèse annuelle par zone (bilan « Mission rapaces »)
 
