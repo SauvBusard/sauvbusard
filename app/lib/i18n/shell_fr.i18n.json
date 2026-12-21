@@ -1,0 +1,14 @@
+{
+  "app_name": "SauvBusard",
+  "nav": {
+    "map": "Carte",
+    "mine": "Mes saisies",
+    "nests": "Nids",
+    "stats": "Stats",
+    "settings": "Réglages"
+  },
+  "offline_banner": "Hors ligne – vos saisies seront envoyées plus tard",
+  "sync_now": "Synchroniser",
+  "add_observation": "Observation",
+  "splash_loading": "Démarrage…"
+}

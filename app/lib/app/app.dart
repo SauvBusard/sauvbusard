@@ -1,0 +1,33 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/db/app_prefs.dart';
+import '../i18n/strings.g.dart';
+import 'router.dart';
+import 'theme.dart';
+
+class BusardApp extends ConsumerWidget {
+  const BusardApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(appPrefsProvider);
+    final router = ref.watch(routerProvider);
+    final themeMode = switch (prefs.themeMode) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+    return MaterialApp.router(
+      title: t.shell.app_name,
+      debugShowCheckedModeBanner: false,
+      routerConfig: router,
+      themeMode: themeMode,
+      theme: buildTheme(brightness: Brightness.light, sunMode: prefs.sunMode),
+      darkTheme: buildTheme(brightness: Brightness.dark, sunMode: prefs.sunMode),
+      locale: TranslationProvider.of(context).flutterLocale,
+      supportedLocales: AppLocaleUtils.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    );
+  }
+}

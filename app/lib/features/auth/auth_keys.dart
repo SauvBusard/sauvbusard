@@ -1,0 +1,26 @@
+abstract final class AuthKeys {
+  static const loginScreen = 'auth.login.screen';
+  static const loginEmail = 'auth.login.email';
+  static const loginPassword = 'auth.login.password';
+  static const loginSubmit = 'auth.login.submit';
+  static const loginToRegister = 'auth.login.to_register';
+  static const registerScreen = 'auth.register.screen';
+  static const registerEmail = 'auth.register.email';
+  static const registerPseudonym = 'auth.register.pseudonym';
+  static const registerPassword = 'auth.register.password';
+  static const registerPolicyLink = 'auth.register.policy_link';
+  static const registerConsent = 'auth.register.consent';
+  static const registerSubmit = 'auth.register.submit';
+  static const registerToLogin = 'auth.register.to_login';
+  static const error = 'auth.error';
+  static const sessionExpired = 'auth.session_expired';
+  static const accountDeleted = 'auth.account_deleted';
+  static const consentScreen = 'consent.screen';
+  static const consentAccept = 'consent.accept';
+  static const consentReadPolicy = 'consent.read_policy';
+  static const consentLogout = 'consent.logout';
+  static const privacyScreen = 'privacy.screen';
+  static const privacyPolicyVersion = 'privacy.policy.version';
+  static const privacyController = 'privacy.controller';
+  static const privacyContact = 'privacy.contact';
+}

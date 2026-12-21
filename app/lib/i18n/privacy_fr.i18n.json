@@ -1,0 +1,33 @@
+{
+  "title": "Politique de confidentialité",
+  "version": "Version $version",
+  "controller": "Responsable de traitement",
+  "contact": "Contact pour exercer vos droits",
+  "loading_error": "Impossible de charger les informations du responsable de traitement.",
+  "sections": [
+    {
+      "title": "Pourquoi ces données",
+      "body": "SauvBusard sert à recenser et protéger les busards : observations, fiches de nids, photos. Votre compte (email, pseudonyme) permet d'attribuer vos saisies et de coordonner les bénévoles."
+    },
+    {
+      "title": "Ce qui est visible des autres",
+      "body": "Les observations sensibles (indice de reproduction 3 ou plus) et les nids sont affichés floutés (maille d'environ 5 km) pour les autres observateurs. Seuls vous, les coordinateurs de secteur et les administrateurs voient la position exacte, et ces accès sont journalisés. Les coordonnées d'un agriculteur ne sont jamais publiées."
+    },
+    {
+      "title": "Données ouvertes",
+      "body": "Un jeu de données pseudonymisé et flouté, sans email ni pseudonyme, est publié sous licence ODbL pour permettre des analyses publiques."
+    },
+    {
+      "title": "Photos",
+      "body": "Les photos sont recompressées sur votre appareil et sur le serveur : les métadonnées EXIF, dont la position GPS, sont supprimées."
+    },
+    {
+      "title": "Conservation",
+      "body": "Les comptes inactifs depuis trois ans sont supprimés et leurs observations anonymisées. Les éléments supprimés sont effacés définitivement après 90 jours."
+    },
+    {
+      "title": "Vos droits",
+      "body": "Vous pouvez à tout moment télécharger vos données, supprimer votre compte (en conservant vos observations de façon anonyme ou en les supprimant) et exercer vos droits d'accès, de rectification et d'opposition auprès du contact ci-dessous."
+    }
+  ]
+}
