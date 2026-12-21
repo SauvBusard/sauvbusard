@@ -18,6 +18,7 @@
   import { matchesCombo } from '../../lib/ui/keys';
   import NumberField from '../../lib/ui/NumberField.svelte';
   import RadioGroup from '../../lib/ui/RadioGroup.svelte';
+  import PageHeader from '../../lib/ui/PageHeader.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
@@ -319,9 +320,7 @@
 <svelte:window {onkeydown} />
 
 <form class="entry" bind:this={scope} data-testid={TID.obs.screen} novalidate onsubmit={(e) => { e.preventDefault(); void submit(false); }}>
-  <header class="top">
-    <h1 tabindex="-1">{title}</h1>
-  </header>
+  <PageHeader {title} />
 
   {#if loadError}
     <ErrorState title="Impossible de charger le référentiel" message="Vérifiez votre connexion puis réessayez." onretry={() => location.reload()} />
@@ -399,13 +398,9 @@
     gap: var(--space-4);
     max-width: 1280px;
   }
-  .top h1 {
-    margin: 0;
-    font: var(--title-md);
-  }
   .cols {
     display: grid;
-    grid-template-columns: minmax(0, 560px) minmax(320px, 1fr);
+    grid-template-columns: minmax(0, 620px) minmax(320px, 1fr);
     gap: var(--space-6);
     align-items: start;
   }
@@ -458,7 +453,7 @@
     border: 1px solid var(--danger);
     border-radius: var(--radius-card);
     font: var(--text-sm);
-    max-width: 560px;
+    max-width: 620px;
   }
   .summary ul {
     margin: var(--space-1) 0 0;
@@ -479,7 +474,7 @@
     z-index: 2;
   }
   .loading {
-    max-width: 560px;
+    max-width: 620px;
   }
   @media (max-width: 1100px) {
     .cols {
@@ -487,7 +482,8 @@
     }
     .mapcol {
       position: static;
-      height: 320px;
+      height: 260px;
+      min-height: 0;
       order: -1;
     }
   }

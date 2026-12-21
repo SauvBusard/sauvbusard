@@ -159,6 +159,7 @@
     display: grid;
     align-items: center;
     gap: 0;
+    --control-h: 26px;
     border-top: 1px solid var(--border);
     background: var(--surface-muted);
   }
@@ -166,9 +167,10 @@
     min-width: 0;
   }
   .when {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 68px;
     gap: var(--space-1);
-    padding: 0 var(--space-1);
+    margin: var(--space-1);
   }
   input {
     height: 26px;
@@ -180,10 +182,6 @@
     color: var(--text);
     font: var(--text-sm);
     min-width: 0;
-  }
-  .when > :global(*) {
-    margin: var(--space-1) 0;
-    flex: 1;
   }
   .cell-field {
     display: contents;

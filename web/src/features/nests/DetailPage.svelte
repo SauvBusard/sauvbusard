@@ -161,13 +161,13 @@
     ...(can?.trash ? [{ id: 'trash', label: 'Mettre à la corbeille', icon: Trash2Icon, danger: true, separatorBefore: true, onselect: () => (trashOpen = true) } satisfies MenuItem] : []),
   ]);
 
-  const fact = (v: number | null | undefined) => (v === null || v === undefined ? '—' : formatInt(v));
+  const fact = (v: number | null | undefined) => (v === null || v === undefined ? '–' : formatInt(v));
 </script>
 
 
 <div class="screen" data-testid={TID.screen}>
   {#if query.error && !query.data}
-    <ErrorState title="Nid indisponible" message="La fiche n’a pas pu être chargée ou n’existe pas." onretry={() => void query.refresh()} testid={TID.error} />
+    <ErrorState title="Impossible de charger le nid" message="La fiche n’a pas pu être chargée ou n’existe pas." onretry={() => void query.refresh()} testid={TID.error} />
   {:else if !nest || !can}
     <div data-testid={TID.loading}><Skeleton variant="rows" rows={8} /></div>
   {:else}
@@ -186,7 +186,7 @@
           {#if can.exact}
             {nest.lieu_dit ?? 'Lieu-dit inconnu'}{nest.commune_insee ? ` (${nest.commune_insee})` : ''} ·
           {/if}
-          Dép. {nest.departement_code ?? '—'}{nest.sector_id ? ` · ${sectorName(nest.sector_id)}` : ''} · Saison {nest.season_year} · auteur {nestAuthor(nest)}
+          Dép. {nest.departement_code ?? '–'}{nest.sector_id ? ` · ${sectorName(nest.sector_id)}` : ''} · Saison {nest.season_year} · auteur {nestAuthor(nest)}
         </p>
         <p class="next" data-testid={TID.nextAction}><span class="muted">Action conseillée</span> {nextAction(nest.status)}</p>
       </div>
@@ -289,7 +289,7 @@
           <dl class="facts">
             <dt>Accord agriculteur</dt>
             <dd>{labelOf(ref?.farmer_agreements, nest.farmer_agreement)}{nest.farmer_contacted_on ? ` · contacté le ${formatDate(nest.farmer_contacted_on)}` : ''}</dd>
-            <dt>Culture</dt><dd>{nest.habitat ? labelOf(ref?.habitats, nest.habitat) : '—'}</dd>
+            <dt>Culture</dt><dd>{nest.habitat ? labelOf(ref?.habitats, nest.habitat) : '–'}</dd>
             <dt>Ponte</dt><dd class="tnum">{fact(nest.eggs_count)} œuf(s) · non éclos {fact(nest.eggs_unhatched)}</dd>
             <dt>Jeunes</dt><dd class="tnum">max {fact(nest.chicks_max)} · envol {fact(nest.fledged_total)}</dd>
             {#if nest.fledged_before_harvest !== null || nest.fledged_after_harvest !== null}

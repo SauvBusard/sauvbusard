@@ -24,7 +24,7 @@
     <ObservationForm record={query.data} {returnTo} />
   {/key}
 {:else if query.error}
-  <ErrorState title="Observation introuvable" message="Cet élément n’existe pas ou a été supprimé." onretry={() => query.refresh()} />
+  <ErrorState title="Impossible de charger l’observation" message="Cet élément n’existe pas ou a été supprimé." onretry={() => query.refresh()} />
 {:else}
   <Skeleton variant="rows" rows={8} />
 {/if}

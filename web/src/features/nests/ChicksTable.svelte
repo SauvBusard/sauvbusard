@@ -128,7 +128,7 @@
           </select>
           <input class="num" type="text" inputmode="numeric" placeholder="g" aria-label="Poids en grammes" bind:value={weight} onkeydown={onenter} data-testid={TID.chicksField('weight_g')} />
           <input class="num" type="text" inputmode="numeric" placeholder="mm" aria-label="Aile pliée en millimètres" bind:value={wing} onkeydown={onenter} data-testid={TID.chicksField('wing_mm')} />
-          <DateField label="Date de baguage" hideLabel bind:value={ringedOn} onkeydown={onenter} testid={TID.chicksField('ringed_on')} />
+          <div class="when"><DateField label="Date de baguage" hideLabel bind:value={ringedOn} onkeydown={onenter} testid={TID.chicksField('ringed_on')} /></div>
           <span class="preview tnum" role="status" aria-live="polite" data-testid={TID.chicksAgePreview}>{preview ? `${preview.age_days} jours` : ''}</span>
           <span class="preview tnum">{preview?.birth_on ? formatDate(preview.birth_on) : ''}</span>
           <span class="state" aria-live="polite">{busy ? '…' : ''}</span>
@@ -161,6 +161,7 @@
   .add {
     display: grid;
     align-items: center;
+    --control-h: 26px;
     border-top: 1px solid var(--border);
     background: var(--surface-muted);
   }
@@ -178,6 +179,9 @@
     color: var(--text);
     font: var(--text-sm);
     min-width: 0;
+  }
+  .when {
+    margin: var(--space-1);
   }
   .num {
     text-align: right;
