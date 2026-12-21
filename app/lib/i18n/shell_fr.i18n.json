@@ -13,5 +13,10 @@
   "splash_loading": "Démarrage…",
   "observe": "Observer",
   "avatar_label": "Mon compte et réglages",
-  "sync_chip_hint": "Synchroniser maintenant"
+  "sync_chip_hint": "Synchroniser maintenant",
+  "admin_dismiss": "Fermer",
+  "admin_pending_one": "1 compte en attente",
+  "admin_pending_many": "$count comptes en attente",
+  "admin_reports_one": "1 signalement",
+  "admin_reports_many": "$count signalements"
 }

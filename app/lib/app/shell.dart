@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/api/models.dart';
 import '../core/auth/session.dart';
 import '../core/device/providers.dart';
 import '../core/sync/sync_engine.dart';
 import '../core/ui/ui.dart';
 import '../features/capture/capture_keys.dart';
+import '../features/settings/security_banner.dart';
 import '../i18n/strings.g.dart';
 
 abstract final class ShellKeys {
@@ -22,6 +24,9 @@ abstract final class ShellKeys {
   static const syncBadge = 'shell.sync_badge';
   static const syncNow = 'shell.sync_now';
   static const syncStatus = 'sync.status';
+  static const adminPendingBanner = 'shell.admin_pending_banner';
+  static const adminReportsBanner = 'admin.reports_banner';
+  static const adminBannerDismiss = 'shell.admin_banner.dismiss';
 }
 
 const _tabPaths = ['/map', '/mine', '/nests', '/stats'];
@@ -55,6 +60,7 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   Timer? _collapse;
   bool _offlineCollapsed = false;
+  bool _adminDismissed = false;
 
   bool get _onMap => widget.location == '/map';
 
@@ -120,6 +126,38 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
         ];
 
+  SbNotice? _adminNotice(Me? user) {
+    if (_adminDismissed || !_onMap || user == null || !user.isAdmin) return null;
+    final approvals = user.pendingApprovals ?? 0;
+    final reports = user.openReports ?? 0;
+    if (approvals == 0 && reports == 0) return null;
+    final origin = ref.read(appConfigProvider).origin;
+    void open(String path) =>
+        ref.read(externalNavigatorProvider).open(Uri.parse('$origin$path'));
+    return SbNotice(
+      message: '',
+      kind: SbNoticeKind.warning,
+      icon: Icons.admin_panel_settings_outlined,
+      onDismiss: () => setState(() => _adminDismissed = true),
+      dismissLabel: t.shell.admin_dismiss,
+      dismissQaKey: ShellKeys.adminBannerDismiss,
+      segments: [
+        if (approvals > 0)
+          SbNoticeAction(
+            label: approvals == 1 ? t.shell.admin_pending_one : t.shell.admin_pending_many(count: approvals),
+            onTap: () => open('/admin/validations'),
+            qaKey: ShellKeys.adminPendingBanner,
+          ),
+        if (reports > 0)
+          SbNoticeAction(
+            label: reports == 1 ? t.shell.admin_reports_one : t.shell.admin_reports_many(count: reports),
+            onTap: () => open('/admin/signalements'),
+            qaKey: ShellKeys.adminReportsBanner,
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final online = ref.watch(onlineProvider).value ?? true;
@@ -182,8 +220,9 @@ class _AppShellState extends ConsumerState<AppShell> {
         : null;
 
     final selected = tabIndexFor(widget.location);
-    final items = _items(widget.pendingAccount);
-    final paths = widget.pendingAccount ? const ['/mine', '/mine'] : _tabPaths;
+    final pendingAccount = widget.pendingAccount || (user?.isPending ?? false);
+    final items = _items(pendingAccount);
+    final paths = pendingAccount ? const ['/pending', '/mine'] : _tabPaths;
 
     return Scaffold(
       body: Column(
@@ -203,13 +242,15 @@ class _AppShellState extends ConsumerState<AppShell> {
               ),
             ],
           ),
-          SbNoticeStack(notices: [notice]),
+          SbNoticeStack(
+            notices: [securityNoticeFor(ref, context), notice, _adminNotice(user)],
+          ),
           Expanded(child: widget.child),
         ],
       ),
       bottomNavigationBar: SbNavBar(
         leading: items,
-        selectedIndex: widget.pendingAccount ? (selected == 1 ? 1 : 0) : selected,
+        selectedIndex: pendingAccount ? (selected == 1 ? 1 : 0) : selected,
         onSelected: (i) => context.go(paths[i]),
         capture: SbCaptureButton(
           label: t.shell.observe,

@@ -2,12 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/qa/qa_id.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'auth_errors.dart';
 import 'auth_keys.dart';
 import 'auth_layout.dart';
+import 'auth_widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -17,31 +20,45 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _email = TextEditingController();
+  final _login = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
+  bool _submitted = false;
   String? _error;
 
   @override
   void dispose() {
-    _email.dispose();
+    _login.dispose();
     _password.dispose();
     super.dispose();
   }
 
-  bool get _canSubmit =>
-      !_busy && _email.text.trim().isNotEmpty && _password.text.isNotEmpty;
+  String? get _loginError =>
+      _submitted && _login.text.trim().isEmpty
+      ? t.auth.login.login_required
+      : null;
+
+  String? get _passwordError =>
+      _submitted && _password.text.isEmpty
+      ? t.auth.login.password_required
+      : null;
 
   Future<void> _submit() async {
-    if (!_canSubmit) return;
+    if (_busy) return;
     setState(() {
-      _busy = true;
+      _submitted = true;
       _error = null;
     });
+    if (_login.text.trim().isEmpty || _password.text.isEmpty) return;
+    setState(() => _busy = true);
     try {
-      await ref
+      final outcome = await ref
           .read(sessionProvider.notifier)
-          .login(login: _email.text.trim(), password: _password.text);
+          .login(login: _login.text.trim(), password: _password.text);
+      if (outcome is MfaRequired && mounted) {
+        _password.clear();
+        await context.push('/login/mfa', extra: outcome.token);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = authErrorMessage(e));
@@ -52,6 +69,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sb = context.sb;
     final notice = ref.watch(authNoticeProvider);
     final noticeText = switch (notice) {
       AuthNotice.sessionExpired => (
@@ -63,7 +81,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         t.auth.account_deleted,
       ),
       AuthNotice.accountDeletionScheduled => (
-        'auth.account_deletion_scheduled',
+        AuthKeys.accountDeletionScheduled,
         t.auth.account_deletion_scheduled,
       ),
       null => null,
@@ -71,77 +89,97 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return QaId(
       AuthKeys.loginScreen,
       child: AuthLayout(
-        title: t.auth.login.title,
+        hero: true,
+        partner: true,
         children: [
           if (noticeText != null) ...[
-            QaId(
-              noticeText.$1,
-              child: MaterialBanner(
-                content: Text(noticeText.$2),
-                actions: [
-                  TextButton(
-                    onPressed: () =>
-                        ref.read(authNoticeProvider.notifier).set(null),
-                    child: Text(t.common.close),
-                  ),
-                ],
+            ClipRRect(
+              borderRadius: BorderRadius.circular(SbRadius.s),
+              child: SbNotice(
+                message: noticeText.$2,
+                icon: Icons.info_outline_rounded,
+                qaKey: noticeText.$1,
+                onDismiss: () =>
+                    ref.read(authNoticeProvider.notifier).set(null),
+                dismissLabel: t.common.close,
+                dismissQaKey: AuthKeys.noticeDismiss,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
           ],
-          QaId(
-            AuthKeys.loginEmail,
-            child: TextField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(labelText: t.auth.login.email),
-              onChanged: (_) => setState(() {}),
+          AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SbTextField(
+                  controller: _login,
+                  label: t.auth.login.email,
+                  qaKey: AuthKeys.loginEmail,
+                  errorText: _loginError,
+                  keyboardType: TextInputType.text,
+                  autofillHints: const [AutofillHints.username],
+                  textInputAction: TextInputAction.next,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                SbTextField(
+                  controller: _password,
+                  label: t.auth.login.password,
+                  qaKey: AuthKeys.loginPassword,
+                  obscure: true,
+                  showLabel: t.auth.login.show_password,
+                  hideLabel: t.auth.login.hide_password,
+                  errorText: _passwordError,
+                  autofillHints: const [AutofillHints.password],
+                  textInputAction: TextInputAction.done,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => _submit(),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          QaId(
-            AuthKeys.loginPassword,
-            child: TextField(
-              controller: _password,
-              obscureText: true,
-              autofillHints: const [AutofillHints.password],
-              decoration: InputDecoration(labelText: t.auth.login.password),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _submit(),
-            ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            AuthErrorBox(message: _error!),
+          ],
+          const SizedBox(height: 16),
+          SbButton(
+            label: t.auth.login.submit,
+            expanded: true,
+            loading: _busy,
+            onPressed: _submit,
+            qaKey: AuthKeys.loginSubmit,
           ),
-          const SizedBox(height: 12),
-          if (_error != null)
-            QaId(
-              AuthKeys.error,
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          const SizedBox(height: 12),
-          QaId(
-            AuthKeys.loginSubmit,
-            child: FilledButton(
-              onPressed: _canSubmit ? _submit : null,
-              child: _busy
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(t.auth.login.submit),
+          const SizedBox(height: 4),
+          Center(
+            child: SbButton(
+              label: t.auth.login.forgot,
+              kind: SbButtonKind.text,
+              onPressed: () => context.push('/recover'),
+              qaKey: AuthKeys.loginForgot,
             ),
           ),
           const SizedBox(height: 8),
-          QaId(
-            AuthKeys.loginToRegister,
-            child: TextButton(
-              onPressed: () => context.push('/register'),
-              child: Text(t.auth.login.to_register),
-            ),
+          Row(
+            children: [
+              Expanded(child: Divider(color: sb.colors.line, height: 1)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  t.auth.login.or,
+                  style: sb.text.caption.copyWith(color: sb.colors.inkMuted),
+                ),
+              ),
+              Expanded(child: Divider(color: sb.colors.line, height: 1)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SbButton(
+            label: t.auth.login.to_register,
+            kind: SbButtonKind.outline,
+            expanded: true,
+            onPressed: () => context.push('/register'),
+            qaKey: AuthKeys.loginToRegister,
           ),
         ],
       ),

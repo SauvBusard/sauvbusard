@@ -227,7 +227,7 @@ class ApiClient {
   Future<List<SecurityEvent>> securityEvents() => get(
         '/me/security-events',
         (d) => [
-          for (final e in d as List<dynamic>)
+          for (final e in d is List<dynamic> ? d : const <dynamic>[])
             SecurityEvent.fromJson(e as Map<String, dynamic>),
         ],
       );

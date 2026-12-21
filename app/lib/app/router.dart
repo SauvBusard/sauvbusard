@@ -69,7 +69,6 @@ String? redirectFor(
         if (_pendingAllows(location)) return null;
         return '/pending';
       }
-      if (location == '/pending') return '/map';
       return _guestOnlyPaths.contains(location) ? '/map' : null;
   }
 }
