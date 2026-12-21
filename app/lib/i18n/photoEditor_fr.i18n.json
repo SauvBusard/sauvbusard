@@ -1,0 +1,13 @@
+{
+  "title": "Retoucher la photo",
+  "rotate": "Rotation",
+  "crop": "Recadrer",
+  "crop_apply": "Appliquer le recadrage",
+  "crop_cancel": "Annuler le recadrage",
+  "brightness": "Luminosité",
+  "brightness_value": "$value %",
+  "done": "Valider",
+  "cancel": "Annuler",
+  "processing": "Traitement de la photo…",
+  "error": "La photo n'a pas pu être traitée"
+}

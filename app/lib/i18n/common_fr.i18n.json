@@ -1,0 +1,18 @@
+{
+  "save": "Enregistrer",
+  "cancel": "Annuler",
+  "ok": "OK",
+  "close": "Fermer",
+  "back": "Retour",
+  "delete": "Supprimer",
+  "confirm": "Confirmer",
+  "retry": "Réessayer",
+  "loading": "Chargement…",
+  "coming_soon": "À venir",
+  "coming_soon_hint": "Cet écran sera disponible dans une prochaine version.",
+  "error_generic": "Une erreur est survenue",
+  "error_network": "Pas de connexion réseau",
+  "share_done": "Fichier partagé : $name",
+  "partner_logo_label": "Logo de LPO Meurthe-et-Moselle, Meuse, Vosges",
+  "edit": "Modifier"
+}

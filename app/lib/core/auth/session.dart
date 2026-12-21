@@ -1,0 +1,209 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../api/api_client.dart';
+import '../api/auth_interceptor.dart';
+import '../api/models.dart';
+import '../api/problem.dart';
+import '../db/db_provider.dart';
+import '../device/providers.dart';
+import '../reference/reference_repository.dart';
+import 'token_manager.dart';
+import 'token_store.dart';
+
+sealed class SessionState {
+  const SessionState();
+}
+
+class SessionRestoring extends SessionState {
+  const SessionRestoring();
+}
+
+class SessionSignedOut extends SessionState {
+  const SessionSignedOut();
+}
+
+class SessionSignedIn extends SessionState {
+  const SessionSignedIn(this.user);
+
+  final Me user;
+
+  bool get consentRequired => user.consentRequired;
+}
+
+enum AuthNotice { sessionExpired, accountDeleted }
+
+class AuthNoticeNotifier extends Notifier<AuthNotice?> {
+  @override
+  AuthNotice? build() => null;
+
+  void set(AuthNotice? value) => state = value;
+}
+
+final authNoticeProvider =
+    NotifierProvider<AuthNoticeNotifier, AuthNotice?>(AuthNoticeNotifier.new);
+
+final tokenStoreProvider = Provider<TokenStore>((ref) {
+  if (ref.watch(appConfigProvider).fakeDevice) return MemoryTokenStore();
+  return SecureTokenStore();
+});
+
+final tokenManagerProvider = Provider<TokenManager>((ref) {
+  final config = ref.watch(appConfigProvider);
+  final refreshDio = buildDio(config.apiRoot)
+    ..interceptors.add(ref.watch(offlineHttpClientProvider));
+  final manager = TokenManager(
+    store: ref.watch(tokenStoreProvider),
+    refreshDio: refreshDio,
+  );
+  ref.onDispose(manager.dispose);
+  return manager;
+});
+
+final dioProvider = Provider<Dio>((ref) {
+  final config = ref.watch(appConfigProvider);
+  final dio = buildDio(config.apiRoot);
+  dio.interceptors
+    ..add(ref.watch(offlineHttpClientProvider))
+    ..add(AuthInterceptor(tokens: ref.watch(tokenManagerProvider), dio: dio));
+  return dio;
+});
+
+final apiClientProvider = Provider<ApiClient>(
+  (ref) => ApiClient(
+    dio: ref.watch(dioProvider),
+    tokens: ref.watch(tokenManagerProvider),
+  ),
+);
+
+const _ownerKey = 'owner_id';
+
+class SessionController extends Notifier<SessionState> {
+  StreamSubscription<void>? _lostSub;
+
+  ApiClient get _api => ref.read(apiClientProvider);
+  TokenManager get _tokens => ref.read(tokenManagerProvider);
+
+  @override
+  SessionState build() {
+    _lostSub = _tokens.sessionLost.listen((_) => _expire());
+    ref.onDispose(() => _lostSub?.cancel());
+    Future<void>.microtask(_restore);
+    return const SessionRestoring();
+  }
+
+  Future<void> _restore() async {
+    final store = ref.read(tokenStoreProvider);
+    if (!await _tokens.hasRefreshToken()) {
+      state = const SessionSignedOut();
+      return;
+    }
+    final cached = await store.readUserJson();
+    if (cached != null) {
+      try {
+        state = SessionSignedIn(
+          Me.fromJson(jsonDecode(cached) as Map<String, dynamic>),
+        );
+        unawaited(refreshMe());
+        return;
+      } catch (_) {}
+    }
+    try {
+      await _setUser(await _api.getMe());
+    } on ApiException {
+      state = const SessionSignedOut();
+    }
+  }
+
+  Future<void> _setUser(Me user) async {
+    await ref.read(tokenStoreProvider).writeUserJson(jsonEncode(user.toJson()));
+    state = SessionSignedIn(user);
+  }
+
+  Future<void> _complete(TokenPair pair) async {
+    await _tokens.setTokens(pair);
+    final user = pair.user ?? await _api.getMe();
+    final kv = ref.read(kvDaoProvider);
+    final owner = await kv.pref(_ownerKey);
+    if (owner != null && owner != user.id) {
+      await ref.read(appDatabaseProvider).wipeUserData();
+    }
+    await kv.setPref(_ownerKey, user.id);
+    ref.read(authNoticeProvider.notifier).set(null);
+    await _setUser(user);
+  }
+
+  Future<void> login({required String email, required String password}) async {
+    await _complete(await _api.login(email: email, password: password));
+  }
+
+  Future<void> register({
+    required String email,
+    required String pseudonym,
+    required String password,
+  }) async {
+    final reference = await ref.read(referenceProvider.future);
+    await _complete(
+      await _api.register(
+        email: email,
+        pseudonym: pseudonym,
+        password: password,
+        policyVersion: reference.privacyPolicyVersion,
+      ),
+    );
+  }
+
+  Future<void> refreshMe() async {
+    try {
+      await _setUser(await _api.getMe());
+    } on ApiException {
+      return;
+    }
+  }
+
+  Future<void> acceptConsent() async {
+    final reference = await ref.read(referenceProvider.future);
+    await _api.giveConsent(reference.privacyPolicyVersion);
+    await refreshMe();
+  }
+
+  Future<void> logout() async {
+    final store = ref.read(tokenStoreProvider);
+    final refreshToken = await store.readRefreshToken();
+    if (refreshToken != null) {
+      await _api.logout(refreshToken).catchError((Object _) {});
+    }
+    await _tokens.clear();
+    if (await ref.read(outboxDaoProvider).count() == 0) {
+      await ref.read(appDatabaseProvider).wipeUserData();
+      await ref.read(kvDaoProvider).removePref(_ownerKey);
+    }
+    state = const SessionSignedOut();
+  }
+
+  Future<void> accountDeleted() async {
+    await _tokens.clear();
+    await ref.read(appDatabaseProvider).wipeUserData();
+    await ref.read(kvDaoProvider).removePref(_ownerKey);
+    ref.read(authNoticeProvider.notifier).set(AuthNotice.accountDeleted);
+    state = const SessionSignedOut();
+  }
+
+  void _expire() {
+    if (state is SessionSignedIn) {
+      ref.read(authNoticeProvider.notifier).set(AuthNotice.sessionExpired);
+    }
+    state = const SessionSignedOut();
+  }
+}
+
+final sessionProvider =
+    NotifierProvider<SessionController, SessionState>(SessionController.new);
+
+final currentUserProvider = Provider<Me?>((ref) {
+  final session = ref.watch(sessionProvider);
+  return session is SessionSignedIn ? session.user : null;
+});

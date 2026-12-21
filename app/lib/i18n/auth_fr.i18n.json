@@ -1,0 +1,42 @@
+{
+  "tagline": "Recensement collaboratif des busards",
+  "login": {
+    "title": "Connexion",
+    "email": "Email",
+    "password": "Mot de passe",
+    "submit": "Se connecter",
+    "to_register": "Créer un compte",
+    "invalid_credentials": "Email ou mot de passe incorrect",
+    "field_required": "Champ obligatoire"
+  },
+  "register": {
+    "title": "Créer un compte",
+    "email": "Email",
+    "pseudonym": "Pseudonyme",
+    "password": "Mot de passe",
+    "submit": "Créer mon compte",
+    "consent": "J'ai lu et j'accepte la politique de confidentialité",
+    "policy_link": "Politique de confidentialité",
+    "password_min": "10 caractères minimum",
+    "password_max": "128 caractères maximum",
+    "pseudonym_invalid": "3 à 32 caractères : lettres, chiffres, point, tiret et tiret bas",
+    "email_invalid": "Adresse email invalide",
+    "pseudonym_taken": "Ce pseudonyme est déjà pris",
+    "email_taken": "Cet email est déjà utilisé",
+    "to_login": "J'ai déjà un compte",
+    "pseudonym_hint": "Visible des autres observateurs"
+  },
+  "consent": {
+    "title": "Nouvelle politique de confidentialité",
+    "body": "La politique de confidentialité a changé (version $version). Pour continuer à utiliser SauvBusard, vous devez en prendre connaissance et l'accepter.",
+    "read": "Lire la politique",
+    "accept": "J'accepte",
+    "logout": "Me déconnecter"
+  },
+  "session_expired": "Session expirée, veuillez vous reconnecter",
+  "account_deleted": "Compte supprimé",
+  "network": "Pas de connexion réseau",
+  "generic_error": "Une erreur est survenue, réessayez",
+  "rate_limited": "Trop de tentatives, réessayez dans une minute",
+  "reference_unavailable": "Serveur injoignable : impossible de lire la politique de confidentialité en vigueur"
+}

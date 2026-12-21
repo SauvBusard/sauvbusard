@@ -1,0 +1,6 @@
+{
+  "up_to_date": "À jour",
+  "syncing": "Synchronisation en cours…",
+  "failed": "Synchro impossible, nouvel essai plus tard",
+  "pending": "En attente d'envoi : $count"
+}

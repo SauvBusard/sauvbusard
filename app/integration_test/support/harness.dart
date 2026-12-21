@@ -1,10 +1,8 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:sauvbusard/bootstrap.dart';
@@ -113,8 +111,9 @@ class QaApi {
     final client = HttpClient();
     try {
       final request = await client.openUrl(method, Uri.parse('$baseUrl$path'));
-      if (authenticated && _token != null)
+      if (authenticated && _token != null) {
         request.headers.set('authorization', 'Bearer $_token');
+      }
       if (json != null) {
         request.headers.contentType = ContentType.json;
         request.add(utf8.encode(jsonEncode(json)));
@@ -141,8 +140,9 @@ class QaApi {
       tester,
       () => _send(method, path, json: json, authenticated: authenticated),
     );
-    if (status >= 400)
+    if (status >= 400) {
       throw TestFailure('$method $path -> $status ${utf8.decode(bytes)}');
+    }
     return bytes.isEmpty ? null : jsonDecode(utf8.decode(bytes));
   }
 

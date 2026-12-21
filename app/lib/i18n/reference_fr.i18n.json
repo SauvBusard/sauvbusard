@@ -1,0 +1,160 @@
+{
+  "species(map)": {
+    "pygargus": "Busard cendré",
+    "cyaneus": "Busard Saint-Martin",
+    "aeruginosus": "Busard des roseaux",
+    "macrourus": "Busard pâle",
+    "maillardi": "Busard de Maillard",
+    "unknown": "Busard indéterminé"
+  },
+  "sexes(map)": {
+    "male": "Mâle",
+    "female": "Femelle",
+    "pair": "Couple",
+    "immature": "Immature",
+    "female_type": "Type femelle",
+    "unknown": "Indéterminé"
+  },
+  "breeding(map)": {
+    "0": "Hors reproduction",
+    "1": "Observation pendant la période de reproduction dans un milieu favorable",
+    "2": "Comportement territorial (parade)",
+    "3": "Cris d'alarme ou autre comportement agité suggérant la présence d'un nid",
+    "4": "Transport de matériel, construction de nid",
+    "5": "Passage de proie",
+    "6": "Adulte gagnant un nid",
+    "7": "Nid avec œuf(s)",
+    "8": "Nid avec poussin(s)",
+    "9": "Juvénile volant (pour nid non visité)"
+  },
+  "breeding_short(map)": {
+    "0": "Hors reproduction",
+    "1": "Milieu favorable",
+    "2": "Parade",
+    "3": "Cris d'alarme",
+    "4": "Construction de nid",
+    "5": "Passage de proie",
+    "6": "Adulte gagnant un nid",
+    "7": "Nid avec œuf(s)",
+    "8": "Nid avec poussin(s)",
+    "9": "Juvénile volant"
+  },
+  "tag_statuses(map)": {
+    "no": "Non",
+    "unread": "Non lu",
+    "read": "Lu",
+    "undefined": "Non défini"
+  },
+  "nest_statuses(map)": {
+    "suspected": "Nid supposé",
+    "located": "Nid localisé",
+    "marked": "Nid jalonné",
+    "protected": "Protégé",
+    "fledged": "Jeunes à l'envol",
+    "fledged_cleared": "Envol, enclos retiré",
+    "failed_protected": "Protégé en échec",
+    "failed": "Nid en échec"
+  },
+  "nest_status_long(map)": {
+    "suspected": "Nid supposé",
+    "located": "Nid localisé (drone ou à pied)",
+    "marked": "Nid localisé et jalonné",
+    "protected": "Nid jalonné et protégé par un enclos",
+    "fledged": "Jeunes à l'envol",
+    "fledged_cleared": "Jeunes à l'envol, enclos retiré",
+    "failed_protected": "Nid protégé en échec",
+    "failed": "Nid en échec"
+  },
+  "next_actions(map)": {
+    "drone": "Passer au drone",
+    "stakes": "Poser un jalon, prévenir l'agriculteur",
+    "enclosure": "Poser un enclos",
+    "monitor": "Contrôler régulièrement",
+    "remove_enclosure": "Retirer l'enclos",
+    "export_ready": "Fiche prête à exporter"
+  },
+  "sheet_types(map)": {
+    "NID": "NID (œufs ou jeunes présents)",
+    "CPL": "CPL (couple sans œufs ni jeunes)"
+  },
+  "nest_types(map)": {
+    "birth": "Naissance",
+    "host": "Accueil",
+    "care_center": "CDS",
+    "hack": "Taquet",
+    "release_site": "Site de lâcher"
+  },
+  "habitats(map)": {
+    "AVO": "Avoine",
+    "BAB": "Bande-abri",
+    "BLE": "Blé (non barbu)",
+    "BLB": "Blé barbu",
+    "CIV": "CIVE",
+    "COL": "Colza",
+    "CF": "Coupe forestière",
+    "DAC": "Dactyle",
+    "FET": "Fétuque",
+    "FRI": "Friche",
+    "PRA": "Graminées diverses (prairie)",
+    "JAC": "Jachère",
+    "LAH": "Lande humide (bruyères, molinie, bourdaine)",
+    "LAS": "Lande sèche (genêts, ajoncs, bruyère)",
+    "LUZ": "Luzerne",
+    "MAR": "Marais",
+    "ORP": "Orge de printemps",
+    "ORH": "Orge d'hiver",
+    "PIN": "Pinède d'âge indéterminé",
+    "POI": "Pois",
+    "RAY": "Ray-grass",
+    "FEU": "Régénération de feuillus",
+    "RON": "Roncier, soude, clématite (buisson)",
+    "ROS": "Roselière",
+    "AUT": "Autre (préciser dans les remarques)"
+  },
+  "protection_methods(map)": {
+    "NON": "Pas d'intervention",
+    "CGT": "Cage-traîneau",
+    "CAG": "Cage sans fond",
+    "SA": "Système anti-verse",
+    "DEG": "Déplacement + grillage",
+    "DEP": "Déplacement",
+    "JAL": "Jalons",
+    "BOT": "Bottes de paille",
+    "CEL": "Clôture électrique",
+    "INJ": "Injection dans un autre nid",
+    "NTM": "Nid trouvé à la moisson",
+    "CDS": "Centre de soins",
+    "CANM": "Carré non moissonné",
+    "AUT": "Autre"
+  },
+  "adult_identities(map)": {
+    "ringed": "Bagué",
+    "not_ringed": "Non bagué",
+    "tagged_read": "Marque lue",
+    "tagged_unread": "Marque non lue",
+    "not_tagged": "Sans marque",
+    "unknown": "Inconnu"
+  },
+  "chick_sexes(map)": {
+    "?": "Indéterminé",
+    "female": "Femelle",
+    "female_probable": "Femelle probable",
+    "male": "Mâle",
+    "male_probable": "Mâle probable"
+  },
+  "farmer_agreements(map)": {
+    "yes": "Oui",
+    "no": "Non",
+    "pending": "En attente"
+  },
+  "date_precisions(map)": {
+    "exact": "Exacte",
+    "before": "Avant",
+    "after": "Après"
+  },
+  "roles(map)": {
+    "observer": "Observateur",
+    "coordinator": "Coordinateur",
+    "admin": "Administrateur"
+  }
+}
