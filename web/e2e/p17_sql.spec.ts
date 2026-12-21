@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test, expect } from './support/step'
 import { download, isPng, readText, tid } from './support/web'
@@ -14,6 +15,7 @@ async function replaceEditor(page: import('@playwright/test').Page, text: string
 
 test('P17 Atelier SQL @web', async ({ page, step, context }) => {
   test.setTimeout(300_000)
+
   await step('P17.01', 'Exemple « Bilan par département »', async () => {
     await page.goto('/analyse')
     await expect(tid(page, 'sidebar.item.sql')).toBeVisible({ timeout: 30_000 })
@@ -106,30 +108,14 @@ test('P17 Atelier SQL @web', async ({ page, step, context }) => {
     await other.close()
   })
 
-  await step('P17.10', 'Grosse requête : troncature, annulation, défilement', async () => {
-    await replaceEditor(page, 'SELECT * FROM range(1000000)')
-    await page.evaluate(() => {
-      const w = window as unknown as { __cancelSeen: boolean }
-      w.__cancelSeen = false
-      new MutationObserver(() => {
-        if (document.querySelector('[data-testid="sql.cancel"]')) w.__cancelSeen = true
-      }).observe(document.body, { childList: true, subtree: true })
-    })
-    await tid(page, 'sql.run').click()
-    await expect(tid(page, 'sql.result.truncated')).toContainText('100', { timeout: 180_000 })
-    await expect(tid(page, 'sql.result.truncated')).toContainText('premières lignes affichées')
-    expect(await page.evaluate(() => (window as unknown as { __cancelSeen: boolean }).__cancelSeen)).toBe(true)
-    const grid = tid(page, 'sql.result.table')
-    await grid.hover()
-    await page.mouse.wheel(0, 50_000_000)
-    await expect(grid).toContainText('99999')
-  })
-
   await step('P17.11', 'Historique', async () => {
     await tid(page, 'sql.tab.history').click()
-    await expect(tid(page, 'sql.history.row.0')).toContainText('range(1000000)')
-    await tid(page, 'sql.history.row.1').click()
-    await expect(editorInput(page)).not.toContainText('range(1000000)')
+    await expect(tid(page, 'sql.history.row.0')).toContainText('GROUP BY 1 ORDER BY 2 DESC')
+    const last = page.locator('[data-testid^="sql.history.row."]').last()
+    const head = (await last.innerText()).split('\n')[0].slice(0, 25)
+    await replaceEditor(page, 'SELECT 1')
+    await last.click()
+    await expect(editorInput(page)).toContainText(head)
   })
 
   await step('P17.12', 'Enregistrer sous « Bilan 54 » (navigateur)', async () => {
@@ -150,5 +136,49 @@ test('P17 Atelier SQL @web', async ({ page, step, context }) => {
     await expect(tid(page, 'sql.result.table')).toContainText('3', { timeout: 30_000 })
     const href = await tid(page, 'sql.share').getAttribute('data-href')
     expect(href).not.toMatch(/fichier|Plaine/)
+  })
+
+  await step.bug('P17.03c', 'Entrée accepte la complétion', 'sql-entrée-complétion', async () => {
+    await page.goto('/sql')
+    await editorInput(page).click()
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('SELECT species, count(*) n FROM obs')
+    await expect(tid(page, 'sql.completion')).toContainText('observations')
+    await page.keyboard.press('Enter')
+    await expect(editorInput(page)).toContainText('FROM observations', { timeout: 2000 })
+  })
+})
+
+const availableMb = (): number => {
+  try {
+    const m = /MemAvailable:\s+(\d+) kB/.exec(readFileSync('/proc/meminfo', 'utf8'))
+    return m ? Number(m[1]) / 1024 : Infinity
+  } catch {
+    return Infinity
+  }
+}
+
+test('P17 Atelier SQL : grosse requête @web', async ({ page, step }) => {
+  test.setTimeout(300_000)
+  test.skip(availableMb() < 3000, 'moins de 3 Go de mémoire disponible : une requête de 1 000 000 de lignes fait tomber Chromium')
+  await page.goto('/sql')
+  await expect(tid(page, 'sql.editor')).toBeVisible({ timeout: 60_000 })
+  await step('P17.10', 'Grosse requête : troncature, annulation, défilement', async () => {
+    await replaceEditor(page, 'SELECT * FROM range(1000000)')
+    await page.evaluate(() => {
+      const w = window as unknown as { __cancelSeen: boolean }
+      w.__cancelSeen = false
+      new MutationObserver(() => {
+        if (document.querySelector('[data-testid="sql.cancel"]')) w.__cancelSeen = true
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    await tid(page, 'sql.run').click()
+    await expect(tid(page, 'sql.result.truncated')).toContainText('100', { timeout: 180_000 })
+    await expect(tid(page, 'sql.result.truncated')).toContainText('premières lignes affichées')
+    expect(await page.evaluate(() => (window as unknown as { __cancelSeen: boolean }).__cancelSeen)).toBe(true)
+    const grid = tid(page, 'sql.result.table')
+    await grid.hover()
+    await page.mouse.wheel(0, 50_000_000)
+    await expect(grid).toContainText('99999')
   })
 })
