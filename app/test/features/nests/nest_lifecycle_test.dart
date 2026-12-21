@@ -5,7 +5,6 @@ import 'package:sauvbusard/features/nests/nest_record.dart';
 
 Me _me({String role = 'observer', List<String> sectors = const []}) => Me(
   id: 'me',
-  email: 'a@example.test',
   pseudonym: 'obs_alice',
   displayName: null,
   role: role,

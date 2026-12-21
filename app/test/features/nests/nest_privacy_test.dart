@@ -41,7 +41,6 @@ Map<String, dynamic> _nest({
 
 Me _me({String role = 'observer', List<String> sectors = const []}) => Me(
   id: testUser.id,
-  email: testUser.email,
   pseudonym: testUser.pseudonym,
   displayName: null,
   role: role,
