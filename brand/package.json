@@ -1,0 +1,9 @@
+{
+  "name": "sauvbusard-brand",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "render": "node render.mjs" },
+  "dependencies": { "@resvg/resvg-js": "2.6.2" }
+}

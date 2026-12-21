@@ -37,7 +37,8 @@ npx @redocly/cli lint docs/api/openapi.yaml
 6. Aucune donnée personnelle réelle : pseudonymes fictifs, `@example.test`. Le contact RGPD réel passe uniquement par `PRIVACY_CONTACT_EMAIL`, le responsable par `DATA_CONTROLLER`.
 7. Respect exact du contrat (champs, codes, routes, clés QA).
 8. App : widgets interactifs dans `QaId('<clé>')`, chaînes via slang.
-9. Au plus 3 compilations lourdes en parallèle : `CARGO_BUILD_JOBS=2`, pas de `--release` sans demande.
+9. Parcours QA vivant : tout changement de comportement visible (écran, champ, règle, rôle, export) met à jour dans le même commit `docs/qa/parcours.md` (étapes, clés, matrice de couverture) et le test automatisé correspondant ; une fonctionnalité sans scénario QA n'est pas terminée, un bug corrigé ajoute une étape qui l'aurait détecté.
+10. Au plus 3 compilations lourdes en parallèle : `CARGO_BUILD_JOBS=2`, pas de `--release` sans demande.
 
 ## Gelé après la vague 1 (via le lead)
 
