@@ -1,0 +1,66 @@
+export type Role = 'observer' | 'coordinator' | 'admin';
+
+export type AccountStatus = 'pending' | 'active' | 'rejected' | 'suspended';
+
+export interface Me {
+  id: string;
+  pseudonym: string;
+  display_name: string | null;
+  role: Role;
+  status: AccountStatus;
+  status_reason: string | null;
+  locale: 'fr' | 'en';
+  created_at: string;
+  coordinator_sector_ids: string[];
+  accepted_privacy_policy_version: string | null;
+  consent_required: boolean;
+  totp_enabled: boolean;
+  mfa_session: boolean;
+  recovery_codes_remaining: number;
+  deletion_due_at: string | null;
+  pending_approvals: number | null;
+  open_reports: number | null;
+  accepted_terms_version: string | null;
+  terms_required: boolean;
+}
+
+export interface TokenPair {
+  access_token: string;
+  refresh_token: string | null;
+  token_type: 'Bearer';
+  expires_in: number;
+  user: Me;
+}
+
+export interface MfaChallenge {
+  mfa_required: true;
+  mfa_token: string;
+  expires_in: number;
+}
+
+export interface RegisterRequest {
+  pseudonym: string;
+  password: string;
+  display_name?: string | null;
+  registration_note?: string | null;
+  accepted_privacy_policy_version: string;
+  accepted_terms_version: string;
+}
+
+export interface RecoverRequest {
+  login: string;
+  code: string;
+  new_password: string;
+}
+
+export interface Problem {
+  type: string;
+  title: string;
+  status: number;
+  code: string;
+  detail?: string;
+  errors?: { field: string; message: string }[];
+  server_record?: Record<string, unknown>;
+}
+
+export type Gate = 'deletion' | 'consent' | 'terms' | 'pending' | null;

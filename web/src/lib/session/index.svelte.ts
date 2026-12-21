@@ -1,0 +1,45 @@
+import { config } from '../../app/config';
+import { SessionManager, gateFor, type SessionSnapshot } from './manager';
+import type { Gate, Me } from './types';
+
+export type { Gate, Me, Role } from './types';
+export { ApiError, problemMessage } from './problem';
+export { gateFor } from './manager';
+
+export const session = $state<SessionSnapshot & { gate: Gate; signedOutReason: string | null }>({
+  status: 'unknown',
+  me: null,
+  gate: null,
+  signedOutReason: null,
+});
+
+function channel(): BroadcastChannel | null {
+  return typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('sb-session');
+}
+
+export const manager = new SessionManager({
+  transport: { apiUrl: config.apiUrl, fetch: (input, init) => fetch(input, init) },
+  locks: typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : null,
+  channel: channel(),
+  onChange: (next) => {
+    session.status = next.status;
+    session.me = next.me;
+    session.gate = gateFor(next.me);
+    if (next.status === 'authenticated') session.signedOutReason = null;
+  },
+  onSignedOut: (reason) => {
+    session.signedOutReason = reason;
+  },
+});
+
+export function getAccessToken(): string | null {
+  return manager.accessToken;
+}
+
+export function isAdmin(me: Me | null = session.me): boolean {
+  return me?.role === 'admin';
+}
+
+export function authorizedFetch(input: string, init?: RequestInit): Promise<Response> {
+  return manager.authorizedFetch(input, init);
+}

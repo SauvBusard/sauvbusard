@@ -1,0 +1,20 @@
+export const TID = {
+  nav: 'sidebar.item.sql',
+  sql: {
+    example: (i: number) => `sql.example.${i}`,
+    editor: 'sql.editor',
+    run: 'sql.run',
+    cancel: 'sql.cancel',
+    resultTable: 'sql.result.table',
+    rowcount: 'sql.result.rowcount',
+    truncated: 'sql.result.truncated',
+    error: 'sql.error',
+    chartType: 'sql.chart.type',
+    chartX: 'sql.chart.x',
+    chartY: 'sql.chart.y',
+    chart: 'sql.chart',
+    exportCsv: 'sql.export_csv',
+    exportPng: 'sql.export_png',
+    share: 'sql.share',
+  },
+} as const;

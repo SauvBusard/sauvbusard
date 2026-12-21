@@ -1,6 +1,14 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, loadEnv } from 'vite';
 
+const VENDOR_CHUNKS: [RegExp, string][] = [
+  [/node_modules\/maplibre-gl\//, 'vendor-map'],
+  [/node_modules\/(@observablehq\/plot|d3-[a-z-]+|internmap|interval-tree-1d|isoformat|binary-search-bounds)\//, 'vendor-charts'],
+  [/node_modules\/(codemirror|@codemirror\/[a-z-]+|@lezer\/[a-z-]+|style-mod|w3c-keyname|crelt)\//, 'vendor-sql-editor'],
+  [/node_modules\/mediabunny\//, 'vendor-mediabunny'],
+  [/node_modules\/@duckdb\//, 'vendor-duckdb'],
+];
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const raw = env.VITE_BASE ?? '/';
@@ -9,7 +17,17 @@ export default defineConfig(({ mode }) => {
     base,
     plugins: [svelte()],
     optimizeDeps: { exclude: ['@duckdb/duckdb-wasm'] },
-    build: { chunkSizeWarningLimit: 2500 },
+    build: {
+      manifest: true,
+      chunkSizeWarningLimit: 2500,
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            return VENDOR_CHUNKS.find(([re]) => re.test(id))?.[1];
+          },
+        },
+      },
+    },
     test: { environment: 'node', include: ['src/**/*.test.ts'] },
   };
 });
