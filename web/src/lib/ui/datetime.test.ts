@@ -47,6 +47,10 @@ describe('dates', () => {
     expect(maskDate('04062')).toBe('04/06/2');
     expect(maskDate('04/06/2026999')).toBe('04/06/2026');
     expect(maskDate('ab04')).toBe('04');
+    expect(maskDate('04/')).toBe('04/');
+    expect(maskDate('4/6/2026')).toBe('4/6/2026');
+    expect(maskDate('4/6')).toBe('4/6');
+    expect(maskDate('04/062')).toBe('04/06/2');
   });
 
   it('adds days and months with clamping', () => {
@@ -114,6 +118,9 @@ describe('times', () => {
     expect(maskTime('093')).toBe('09:3');
     expect(maskTime('09:32')).toBe('09:32');
     expect(maskTime('093299')).toBe('09:32');
+    expect(maskTime('930')).toBe('9:30');
+    expect(maskTime('9h')).toBe('9:');
+    expect(maskTime('9h30')).toBe('9:30');
   });
 
   it('validates stored values', () => {

@@ -216,6 +216,7 @@
     }}>
       <input
         {id}
+        bind:this={input}
         type="text"
         inputmode="numeric"
         autocomplete="off"

@@ -137,7 +137,6 @@
         </div>
         <p class="sub">
           <SpeciesDot code={nest.species} />
-          <span class="muted">· Saison {nest.season_year} · {labelOf(fullReference.value?.nest_types, nest.nest_type)}</span>
         </p>
         <p class="sub muted">
           {#if can.authorHidden}

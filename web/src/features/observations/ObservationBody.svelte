@@ -245,34 +245,39 @@
     <Skeleton variant="rows" rows={5} />
   </div>
 {:else}
+  {#snippet more()}
+    <Menu {items} label="Plus d’actions">
+      {#snippet trigger({ props })}
+        <IconButton icon={EllipsisIcon} label="Plus d’actions" testid={TID.more} {...props} />
+      {/snippet}
+    </Menu>
+  {/snippet}
+
   <article class={['body', layout]}>
     <header class="head">
-      <div class="title">
-        {#if layout === 'page'}
+      {#if layout === 'page'}
+        <div class="title">
           <h2 class="identity">
             <SpeciesDot code={detail.species} label={speciesLabel(detail.species)} />
             <span class="muted">·</span>
             <span>{labelOf(fullReference.value?.sexes, detail.sex)}</span>
             <span class="muted tnum">×{formatInt(detail.count)}</span>
           </h2>
-        {:else}
-          <span class="species"><SpeciesDot code={detail.species} label={speciesLabel(detail.species)} /></span>
+          {@render more()}
+        </div>
+      {/if}
+      <div class="meta">
+        {#if layout === 'page'}
+          <span class="tnum">{dateText}</span>
+          <span class="muted">·</span>
         {/if}
-        <Menu {items} label="Plus d’actions">
-          {#snippet trigger({ props })}
-            <IconButton icon={EllipsisIcon} label="Plus d’actions" testid={TID.more} {...props} />
-          {/snippet}
-        </Menu>
-      </div>
-      <p class="meta">
-        <span class="tnum">{dateText}</span>
-        <span class="muted">·</span>
         {#if view.authorLinkId}
           <a href={href(`/utilisateurs/${view.authorLinkId}`)} data-testid={TID.author}>{view.author}</a>
         {:else}
           <span data-testid={view.author === 'Utilisateur masqué' ? TID.authorHidden : undefined}>{view.author}</span>
         {/if}
-      </p>
+        {#if layout === 'panel'}<span class="grow">{@render more()}</span>{/if}
+      </div>
       <div class="badges">
         {#if detail.location_precision === 'blurred'}
           <Badge tone="warning" testid={TID.precision}>Position floutée (~{gridKm}{NBSP}km)</Badge>
@@ -444,7 +449,8 @@
     font: var(--title-sm);
     min-width: 0;
   }
-  .species {
+  .grow {
+    margin-left: auto;
     display: inline-flex;
     align-items: center;
   }
@@ -462,6 +468,7 @@
   .meta {
     margin: 0;
     display: flex;
+    align-items: center;
     gap: var(--space-2);
     font: var(--text-sm);
     flex-wrap: wrap;

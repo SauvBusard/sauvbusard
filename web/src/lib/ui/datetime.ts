@@ -47,8 +47,31 @@ export function parseDate(text: string): string | null {
 }
 
 export function maskDate(text: string): string {
-  const digits = text.replace(/\D/g, '').slice(0, 8);
-  const parts = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4, 8)].filter(Boolean);
+  const tokens = text.split(/\D+/).filter(Boolean);
+  if (!tokens.length) return '';
+  const lens = [2, 2, 4];
+  const parts = [''];
+  let index = 0;
+  let done = false;
+  tokens.forEach((token, t) => {
+    for (const ch of token) {
+      if (done) return;
+      if (parts[index]!.length >= lens[index]!) {
+        if (index === 2) {
+          done = true;
+          return;
+        }
+        index++;
+        parts[index] = '';
+      }
+      parts[index] += ch;
+    }
+    if (t < tokens.length - 1 && index < 2) {
+      index++;
+      parts[index] = '';
+    }
+  });
+  if (/\D$/.test(text) && index < 2 && parts[index]) parts.push('');
   return parts.join('/');
 }
 
@@ -140,6 +163,30 @@ export function parseTime(text: string): string | null {
 }
 
 export function maskTime(text: string): string {
-  const digits = text.replace(/\D/g, '').slice(0, 4);
-  return digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
+  const tokens = text.split(/\D+/).filter(Boolean);
+  if (!tokens.length) return '';
+  const hourLength = tokens.length === 1 && tokens[0]![0]! > '2' ? 1 : 2;
+  const parts = [''];
+  let index = 0;
+  let done = false;
+  tokens.forEach((token, t) => {
+    for (const ch of token) {
+      if (done) return;
+      if (parts[index]!.length >= (index === 0 ? hourLength : 2)) {
+        if (index === 1) {
+          done = true;
+          return;
+        }
+        index = 1;
+        parts[1] = '';
+      }
+      parts[index] += ch;
+    }
+    if (t < tokens.length - 1 && index === 0) {
+      index = 1;
+      parts[1] = '';
+    }
+  });
+  if (/\D$/.test(text) && index === 0 && parts[0]) parts.push('');
+  return parts.join(':');
 }

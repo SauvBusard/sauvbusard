@@ -87,7 +87,12 @@ describe('conflict helpers', () => {
     expect(changedFields({ wing_tag_code: null }, { wing_tag_code: undefined })).toEqual({});
   });
 
-  it('normalizes the server timestamp for comparison', () => {
-    expect(normalizedRecord({ observed_at: '2026-06-14T09:32:00Z' }).observed_at).toBe('2026-06-14T09:32:00.000Z');
+  it('ignores the rounding of coordinates by the form', () => {
+    expect(changedFields({ lat: 48.87357, lon: 6.17368 }, { lat: 48.873574800435456, lon: 6.173683018945157 })).toEqual({});
+    expect(changedFields({ lat: 48.9, lon: 6.17368 }, { lat: 48.873574800435456, lon: 6.173683018945157 })).toEqual({ lat: 48.9 });
+  });
+
+  it('shows the timestamp in French for the conflict dialog', () => {
+    expect(normalizedRecord({ observed_at: '2026-06-14T09:32:00Z' }).observed_at).toMatch(/^14\/06\/2026/);
   });
 });

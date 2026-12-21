@@ -70,7 +70,7 @@
       marker = new maplibregl.Marker({ element: markElement(), anchor: 'center' }).setLngLat([lon, lat]).addTo(m);
       m.jumpTo({ center: [lon, lat], zoom: 14 });
     } else {
-      const color = theme === 'dark' ? '#F3EEDC' : INK;
+      const color = INK;
       m.addSource('cell', { type: 'geojson', data: cellFeature() });
       m.addLayer({ id: 'cell-fill', type: 'fill', source: 'cell', paint: { 'fill-color': color, 'fill-opacity': 0.1 } });
       m.addLayer({ id: 'cell-line', type: 'line', source: 'cell', paint: { 'line-color': color, 'line-width': 2, 'line-dasharray': [3, 2] } });

@@ -59,7 +59,7 @@
       emit('');
       return;
     }
-    if (/^\d{2}:\d{2}$/.test(text)) {
+    if (/^\d{1,2}:\d{2}$/.test(text)) {
       const parsed = parseTime(text);
       if (parsed) {
         invalid = false;
