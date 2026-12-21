@@ -99,6 +99,17 @@ export function undoFieldChange(type: BulkType, rows: BulkRow[], field: string, 
   return ops;
 }
 
+export function undoTransition(rows: BulkRow[], results: BatchResult[]): BatchOperation[] {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const ops: BatchOperation[] = [];
+  for (const res of results) {
+    const previous = byId.get(res.id)?.status;
+    if (res.status !== 'applied' || !previous) continue;
+    ops.push({ op: 'transition', type: 'nest', id: res.id, to_status: previous as Schema<'NestStatus'>, note: null });
+  }
+  return ops;
+}
+
 export interface Failure {
   id: string;
   status: BatchStatus;

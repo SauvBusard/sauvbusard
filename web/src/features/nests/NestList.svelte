@@ -6,7 +6,6 @@
   import { session } from '../../lib/session/index.svelte';
   import { viewerOf } from '../../lib/table/access';
   import ActionBar from '../../lib/table/ActionBar.svelte';
-  import ConflictDialog from '../../lib/table/ConflictDialog.svelte';
   import DataTable from '../../lib/table/DataTable.svelte';
   import FilterBar from '../../lib/table/FilterBar.svelte';
   import { clearFilterParams } from '../../lib/table/filters';
@@ -25,7 +24,6 @@
   import { clearSelection, selection, setHover, setSelection } from '../workspace/selection';
   import { nestColumns } from './columns';
   import { createInlineEditor } from './inline.svelte';
-  import { undoKeydown } from './edit';
   import { normalizeNest } from './normalize';
   import type { NestRow } from './types';
 
@@ -33,11 +31,15 @@
     extra,
     clientFilter,
     embedded = false,
+    actions = true,
+    emptyTestid,
     onrows,
   }: {
     extra?: () => Record<string, string | number | boolean | null | undefined>;
     clientFilter?: (row: NestRow) => boolean;
     embedded?: boolean;
+    actions?: boolean;
+    emptyTestid?: string;
     onrows?: (rows: NestRow[]) => void;
   } = $props();
 
@@ -60,7 +62,6 @@
 
   const editor = createInlineEditor<NestRow>({
     type: 'nest',
-    refresh: () => list.refresh(),
     optimistic: (row, changes) => list.patch(row.id, changes as Partial<NestRow>),
     apply: (row, record) => {
       const patch: Partial<NestRow> = {};
@@ -91,10 +92,13 @@
   function onopen(req: { id: string; full: boolean }) {
     activeId = req.id;
     if (req.full) navigate(`/nids/${req.id}`);
-    else openPanel({ kind: 'nest', id: req.id });
+    else {
+      if (embedded) setSelection([`n:${req.id}`]);
+      openPanel({ kind: 'nest', id: req.id });
+    }
   }
 
-  function exportCsv() {
+  export function exportCsv(): void {
     const rows = selectedRows.length ? selectedRows : list.rows;
     downloadText(toCsv(rows, columns, (r) => r.id, prefs.visible), csvFileName('nids'));
   }
@@ -109,7 +113,6 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    undoKeydown(event);
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
     if (panel.target?.kind === 'nest' && (event.key === ',' || event.key === '.')) {
       event.preventDefault();
@@ -118,6 +121,20 @@
       event.preventDefault();
       actionBar?.requestTrash();
     }
+  }
+
+  export function reveal(id: string): void {
+    activeId = id;
+    grid?.scrollToId(id);
+  }
+
+  export function focusRow(id: string): void {
+    activeId = id;
+    grid?.focusRow(id);
+  }
+
+  export function active(): string | null {
+    return activeId;
   }
 
   function clearFilters() {
@@ -146,7 +163,7 @@
       <FilterBar kind="nests" count={list.loading && !list.rows.length ? null : list.total} noun={['nid', 'nids']} loading={list.loading} />
     </div>
   {/if}
-  {#if selectedRows.length}
+  {#if actions && selectedRows.length}
     <ActionBar bind:this={actionBar} kind="nests" rows={selectedRows.map((r) => ({ ...r }))} onexport={exportCsv} onclear={clearSelection} onchanged={() => void list.refresh()} />
   {/if}
   <div class="grid">
@@ -166,6 +183,7 @@
       {onopen}
       onhover={(id) => setHover(id ? `n:${id}` : null)}
       oncommit={(c) => editor.commit(c)}
+      hoverId={selection.hoverId?.startsWith('n:') ? selection.hoverId.slice(2) : null}
       onresize={(key, width) => prefs.setWidth(key, width)}
       widths={prefs.widths}
       density={prefs.density}
@@ -189,7 +207,7 @@
         {/if}
       {/snippet}
       {#snippet empty()}
-        <EmptyState title="Aucun nid ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
+        <EmptyState testid={emptyTestid} title="Aucun nid ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
           {#snippet action()}<Button size="sm" onclick={clearFilters}>Effacer les filtres</Button>{/snippet}
         </EmptyState>
       {/snippet}
@@ -200,9 +218,6 @@
   </div>
 </div>
 
-{#if editor.conflict}
-  <ConflictDialog open rows={editor.conflict.rows} who={editor.conflict.who} at={editor.conflict.at} onkeep={editor.conflict.keep} ontake={editor.conflict.take} />
-{/if}
 
 <style>
   .list {

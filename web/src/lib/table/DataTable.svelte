@@ -29,6 +29,7 @@
     activeId = $bindable(null),
     onopen,
     onhover,
+    hoverId = null,
     oncommit,
     onresize,
     widths = {},
@@ -66,6 +67,7 @@
     activeId?: string | null;
     onopen?: (req: OpenRequest) => void;
     onhover?: (id: string | null) => void;
+    hoverId?: string | null;
     oncommit?: (c: CellCommit<R>) => Promise<void>;
     onresize?: (key: string, width: number) => void;
     widths?: Record<string, number>;
@@ -495,7 +497,7 @@
                 {@const checked = selectedSet.has(id)}
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <div
-                  class={['row', 'data', { checked, active: activeId === id, disabled: rowDisabled?.(row) }]}
+                  class={['row', 'data', { checked, active: activeId === id, hovered: hoverId === id, disabled: rowDisabled?.(row) }]}
                   role="row"
                   aria-rowindex={i + 2}
                   aria-selected={selectable ? checked : undefined}
@@ -638,7 +640,8 @@
     cursor: pointer;
     outline: none;
   }
-  .data:hover {
+  .data:hover,
+  .data.hovered {
     background: var(--surface-muted);
   }
   .data.checked {

@@ -4,11 +4,10 @@
   import ConfirmDialog from '../ui/ConfirmDialog.svelte';
   import Tooltip from '../ui/Tooltip.svelte';
   import { formatInt } from '../ui/format';
-  import { toast } from '../ui/toasts.svelte';
   import { canEditNest, canEditObservation, canTrashNest, canTrashObservation, foreignReason, allowedTransitions, viewerOf } from './access';
   import BatchEditDialog from './BatchEditDialog.svelte';
   import BatchTransitionDialog from './BatchTransitionDialog.svelte';
-  import { commonTransitions, nounOf, restoreOps, summarise, trashOps, typeOf, type BulkKind, type BulkRow } from './bulk';
+  import { commonTransitions, nounOf, restoreOps, trashOps, typeOf, type BulkKind, type BulkRow } from './bulk';
   import { runBatch } from './bulkrun';
   import { fullReference, loadFullReference } from './reference.svelte';
   import { ACTIONS } from './testids';
@@ -60,27 +59,16 @@
     const type = typeOf(kind);
     const ids = rows.map((r) => r.id);
     try {
-      const results = await runBatch(trashOps(type, ids));
-      const { ok, failures } = summarise(results);
-      const done = results.filter((r) => r.status === 'applied').map((r) => r.id);
-      if (ok > 0) {
-        toast(`${formatInt(ok)} ${nounOf(kind, ok)} mis à la corbeille`, {
-          tone: 'success',
-          undo: async () => {
-            try {
-              await runBatch(restoreOps(type, done));
-              onchanged?.();
-            } catch {
-              toast('Impossible de restaurer', { tone: 'error' });
-            }
-          },
-        });
+      const results = await runBatch(trashOps(type, ids), {
+        label: `${formatInt(ids.length)} ${nounOf(kind, ids.length)} mis à la corbeille`,
+        undo: (res) => restoreOps(type, res.filter((r) => r.status === 'applied').map((r) => r.id)),
+      });
+      if (results.some((r) => r.status === 'applied')) {
         onclear();
         onchanged?.();
       }
-      if (failures.length) toast(`${failures.length} élément${failures.length > 1 ? 's' : ''} non mis à la corbeille`, { tone: 'error' });
     } catch {
-      toast('Impossible de mettre à la corbeille', { tone: 'error' });
+      return;
     } finally {
       busy = false;
     }

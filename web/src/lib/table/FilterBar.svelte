@@ -9,18 +9,20 @@
   import { formatInt } from '../ui/format';
   import { setParams } from '../url';
   import FilterEditor from './FilterEditor.svelte';
-  import { chipLabel, clearFilterParams, filterParamChanges, filtersFor, readFilterValues, type FilterDef, type ListEntity } from './filters';
+  import { chipLabel, clearFilterParams, filterParamChanges, filtersForKinds, readFilterValues, type FilterDef, type ListEntity } from './filters';
   import { FILTERS } from './testids';
   import { currentParams, param } from './urlstate.svelte';
 
   let {
     kind,
+    kinds,
     count = null,
     noun,
     loading = false,
-  }: { kind: ListEntity; count?: number | null; noun: [string, string]; loading?: boolean } = $props();
+  }: { kind: ListEntity; kinds?: ListEntity[]; count?: number | null; noun: [string, string]; loading?: boolean } = $props();
 
-  const defs = $derived(filtersFor(kind));
+  const scope = $derived(kinds ?? [kind]);
+  const defs = $derived(filtersForKinds(scope));
   const values = $derived(readFilterValues(currentParams(), defs));
   const active = $derived(defs.filter((d) => values[d.key] !== undefined));
   let adding = $state<string | null>(null);
@@ -93,7 +95,7 @@
     timer = null;
     text = '';
     adding = null;
-    setParams(clearFilterParams(kind), 'push');
+    setParams(clearFilterParams(scope), 'push');
   }
 
   const addItems = $derived<MenuItem[]>(

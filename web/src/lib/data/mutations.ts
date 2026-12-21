@@ -20,6 +20,7 @@ export interface MutateOptions {
   label?: string;
   optimistic?: () => () => void;
   labels?: Record<string, string>;
+  format?: (field: string, value: unknown) => unknown;
 }
 
 export const BATCH_LIMIT = 200;
@@ -76,10 +77,16 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
-export function conflictRows(changes: Record<string, unknown>, record: Record<string, unknown>, labels: Record<string, string> = {}): ConflictRow[] {
+export function conflictRows(
+  changes: Record<string, unknown>,
+  record: Record<string, unknown>,
+  labels: Record<string, string> = {},
+  format?: (field: string, value: unknown) => unknown,
+): ConflictRow[] {
+  const show = (field: string, value: unknown) => (format ? format(field, value) : value);
   return Object.keys(changes)
     .filter((field) => !sameValue(changes[field], record[field]))
-    .map((field) => ({ field, label: labels[field] ?? field, mine: changes[field], theirs: record[field] }));
+    .map((field) => ({ field, label: labels[field] ?? field, mine: show(field, changes[field]), theirs: show(field, record[field]) }));
 }
 
 const FAILURE: Record<Exclude<BatchStatus, 'applied' | 'stale'>, string> = {
@@ -196,10 +203,10 @@ export class Mutator {
       id: ++this.sequence,
       title: options.label ?? 'Modification',
       updatedAt: version,
-      rows: conflictRows(operation.changes ?? {}, record, options.labels),
+      rows: conflictRows(operation.changes ?? {}, record, options.labels, options.format),
       keepMine: async () => {
         this.removeConflict(conflict.id);
-        if (version) await this.mutate([{ ...operation, if_match: version }], { label: options.label, labels: options.labels });
+        if (version) await this.mutate([{ ...operation, if_match: version }], { label: options.label, labels: options.labels, format: options.format });
       },
       takeTheirs: () => {
         this.removeConflict(conflict.id);
@@ -210,13 +217,13 @@ export class Mutator {
     this.deps.onChange();
   }
 
-  reportStale(input: { title: string; mine: Record<string, unknown>; record: Record<string, unknown> | null; labels?: Record<string, string>; keepMine(version: string): Promise<void>; takeTheirs?(): void }): void {
+  reportStale(input: { title: string; mine: Record<string, unknown>; record: Record<string, unknown> | null; labels?: Record<string, string>; format?: (field: string, value: unknown) => unknown; keepMine(version: string): Promise<void>; takeTheirs?(): void }): void {
     const version = typeof input.record?.updated_at === 'string' ? input.record.updated_at : null;
     const conflict: Conflict = {
       id: ++this.sequence,
       title: input.title,
       updatedAt: version,
-      rows: conflictRows(input.mine, input.record ?? {}, input.labels),
+      rows: conflictRows(input.mine, input.record ?? {}, input.labels, input.format),
       keepMine: async () => {
         this.removeConflict(conflict.id);
         if (version) await input.keepMine(version);
