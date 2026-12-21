@@ -216,7 +216,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           label: t.shell.observe,
           qaKey: CaptureKeys.fab,
           onPressed: () => context.push('/capture'),
-          onLongPress: () => context.push('/capture'),
+          onLongPress: () => context.push('/capture?repeat=1'),
         ),
       ),
     );
