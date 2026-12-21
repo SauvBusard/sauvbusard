@@ -87,11 +87,11 @@
     try {
       const ops: BatchOperation[] = targets.map((t) => ({ op, type: t.type, id: t.id }));
       const results = await mutate(ops);
-      const okIds = new Set(results.filter((r) => r.status < 400).map((r) => r.id));
+      const okIds = new Set(results.filter((r) => r.status === 'applied').map((r) => r.id));
       const bad = targets.filter((t) => !okIds.has(t.id));
       items = items.filter((i) => !okIds.has(i.id));
       selected = Object.fromEntries(Object.entries(selected).filter(([k]) => items.some((i) => key(i) === k)));
-      failures = bad.map((t) => `${t.label} : ${adminMessage({ code: results.find((r) => r.id === t.id)?.code ?? 'internal' })}`);
+      failures = bad.map((t) => `${t.label} : ${adminMessage({ code: results.find((r) => r.id === t.id)?.error?.code ?? 'internal' })}`);
       const done = targets.length - bad.length;
       if (done) {
         toast(op === 'restore' ? `${formatInt(done)} élément${done > 1 ? 's' : ''} restauré${done > 1 ? 's' : ''}.` : `${formatInt(done)} élément${done > 1 ? 's' : ''} supprimé${done > 1 ? 's' : ''} définitivement.`, { tone: 'success' });
