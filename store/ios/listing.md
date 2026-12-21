@@ -32,7 +32,6 @@ Données collectées, toutes « liées à l'identité de l'utilisateur », final
 
 | Type Apple | Donnée | Finalités |
 |---|---|---|
-| Coordonnées | Adresse e-mail | Fonctionnalités de l'app, gestion de compte |
 | Coordonnées | Nom (pseudonyme, nom affiché facultatif) | Fonctionnalités de l'app |
 | Localisation | Localisation précise | Fonctionnalités de l'app |
 | Contenu utilisateur | Photos | Fonctionnalités de l'app |
