@@ -38,8 +38,8 @@ class SbAppBar extends StatelessWidget {
   static double heightFor(BuildContext context) {
     final sb = context.sb;
     final scale = sbTextScale(context);
-    if (scale < 1.3) return sb.sizing.appBar;
-    final style = sb.text.title.copyWith(fontSize: scale > 1.5 ? 20 : null);
+    if (scale < 1.3 && !sb.isSun) return sb.sizing.appBar;
+    final style = sb.text.title.copyWith(fontSize: scale > 1.5 ? 16 : null);
     final line = (style.fontSize ?? 20) * (style.height ?? 1.3) * scale;
     return math.max(sb.sizing.appBar, 2 * line + 16);
   }
@@ -94,9 +94,9 @@ class SbAppBar extends StatelessWidget {
                   titleWidget ??
                   Text(
                     title ?? '',
-                    maxLines: scale >= 1.3 ? 2 : 1,
+                    maxLines: scale >= 1.3 || sb.isSun ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
-                    style: sb.text.title.copyWith(fontSize: scale > 1.5 ? 20 : null),
+                    style: sb.text.title.copyWith(fontSize: scale > 1.5 ? 16 : null),
                   ),
             ),
           ),
