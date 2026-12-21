@@ -1,0 +1,61 @@
+default_platform(:ios)
+
+platform :ios do
+  lane :prepare_signing do
+    update_code_signing_settings(
+      use_automatic_signing: false,
+      path: "../Runner.xcodeproj",
+      team_id: ENV.fetch("APPLE_TEAM_ID"),
+      targets: ["Runner"],
+      build_configurations: ["Release"],
+      code_sign_identity: "Apple Distribution",
+      profile_name: ENV.fetch("PROVISIONING_PROFILE_NAME"),
+      bundle_identifier: "org.sauvbusard.app"
+    )
+
+    plist = File.expand_path("../ExportOptions.plist", Dir.pwd)
+    buddy = "/usr/libexec/PlistBuddy"
+    ["teamID", "signingStyle", "signingCertificate", "provisioningProfiles"].each do |key|
+      sh(buddy, "-c", "Delete :#{key}", plist, error_callback: ->(_) {})
+    end
+    sh(buddy, "-c", "Add :teamID string #{ENV.fetch('APPLE_TEAM_ID')}", plist)
+    sh(buddy, "-c", "Add :signingStyle string manual", plist)
+    sh(buddy, "-c", "Add :signingCertificate string 'Apple Distribution'", plist)
+    sh(buddy, "-c", "Add :provisioningProfiles dict", plist)
+    sh(buddy, "-c", "Add :provisioningProfiles:org.sauvbusard.app string '#{ENV.fetch('PROVISIONING_PROFILE_NAME')}'", plist)
+  end
+
+  lane :beta do
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ID"),
+      issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
+      key_content: ENV.fetch("APP_STORE_CONNECT_API_KEY_P8_BASE64"),
+      is_key_content_base64: true
+    )
+    upload_to_testflight(
+      api_key: api_key,
+      ipa: ENV.fetch("IPA_PATH"),
+      skip_waiting_for_build_processing: true,
+      skip_submission: true
+    )
+  end
+
+  lane :metadata do
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ID"),
+      issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
+      key_content: ENV.fetch("APP_STORE_CONNECT_API_KEY_P8_BASE64"),
+      is_key_content_base64: true
+    )
+    deliver(
+      api_key: api_key,
+      metadata_path: File.expand_path("../../../store/ios", Dir.pwd),
+      app_review_information: { email_address: ENV.fetch("PRIVACY_CONTACT_EMAIL") },
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      submit_for_review: false,
+      run_precheck_before_submit: false,
+      force: true
+    )
+  end
+end

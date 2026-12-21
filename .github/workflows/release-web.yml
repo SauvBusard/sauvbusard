@@ -1,0 +1,113 @@
+name: Release — web
+
+run-name: Release web
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: Public base URL of the API (https://...)
+        required: true
+        type: string
+      snapshot_url:
+        description: Public URL of the open-data snapshot directory
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-web
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build site and web app
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: release
+    permissions:
+      contents: read
+    env:
+      API_URL: ${{ inputs.api_url }}
+      SNAPSHOT_URL: ${{ inputs.snapshot_url }}
+    steps:
+      - name: Validate inputs
+        run: |
+          [[ "$API_URL" =~ ^https://[^[:space:]]+[^/[:space:]]$ ]] || { echo "api_url must be an https URL without trailing slash"; exit 1; }
+          [[ "$SNAPSHOT_URL" =~ ^https://[^[:space:]]+$ ]] || { echo "snapshot_url must be an https URL"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        id: pages
+
+      - name: Sync partner logo
+        run: ./brand/sync-partners.sh
+
+      - name: Fetch legal information from the API
+        run: |
+          curl -fsS --retry 3 --retry-all-errors "$API_URL/api/v1/reference" -o web/public/legal.json
+          jq -e . web/public/legal.json > /dev/null
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Build analysis site
+        working-directory: web
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_API_URL: ${{ inputs.api_url }}
+          VITE_SNAPSHOT_URL: ${{ inputs.snapshot_url }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build --base "$BASE_PATH/"
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build Flutter web app
+        working-directory: app
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          flutter pub get
+          ./tool/gen.sh
+          flutter build web --release --base-href "$BASE_PATH/app/" --dart-define=BUSARD_API_URL="$API_URL"
+
+      - name: Assemble site
+        run: |
+          mkdir -p site
+          cp -R web/dist/. site/
+          mkdir -p site/app
+          cp -R app/build/web/. site/app/
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

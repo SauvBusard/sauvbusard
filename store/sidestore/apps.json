@@ -1,0 +1,34 @@
+{
+  "name": "SauvBusard",
+  "identifier": "org.sauvbusard.source",
+  "sourceURL": "https://raw.githubusercontent.com/SauvBusard/sauvbusard/main/store/sidestore/apps.json",
+  "subtitle": "Recensement des busards",
+  "description": "Source SideStore et AltStore de SauvBusard, projet libre mené avec la LPO Meurthe-et-Moselle, Meuse, Vosges.",
+  "website": "https://github.com/SauvBusard/sauvbusard",
+  "apps": [
+    {
+      "name": "SauvBusard",
+      "bundleIdentifier": "org.sauvbusard.app",
+      "developerName": "SauvBusard",
+      "subtitle": "Recensement des busards",
+      "localizedDescription": "SauvBusard aide les bénévoles à recenser les busards et à suivre leurs nids sur le terrain, avec ou sans réseau. Projet libre mené en partenariat avec la LPO Meurthe-et-Moselle, Meuse, Vosges (association locale de la LPO).",
+      "iconURL": "https://raw.githubusercontent.com/SauvBusard/sauvbusard/main/brand/out/icon-1024.png",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "0.0.0",
+          "buildVersion": "0",
+          "date": "2026-01-01T00:00:00Z",
+          "size": 0,
+          "downloadURL": "https://github.com/SauvBusard/sauvbusard/releases/download/v0.0.0/SauvBusard-0.0.0-unsigned.ipa",
+          "minOSVersion": "15.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
