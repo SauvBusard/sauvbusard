@@ -13,24 +13,28 @@ Textes dans `fr-FR/` (format supply). Limites : titre 30, description courte 80,
 | Catégorie | Outils (proposition, à confirmer par le propriétaire parmi les choix de la console ; alternative : Éducation) |
 | Étiquettes | choisir dans la console celles liées à la nature et à l'observation si proposées |
 | Email de contact | valeur de la variable GitHub `PRIVACY_CONTACT_EMAIL` (Settings > Secrets and variables > Actions > Variables) |
-| Site web | `https://sauvbusard.github.io/sauvbusard/` |
+| Site web | `https://sauvbusard.github.io/sauvbusard/` (application de bureau pour l'analyse et l'administration : `https://bird.bb-bbb.com`, à citer dans la description, pas comme version de l'app) |
 | Politique de confidentialité | `https://sauvbusard.github.io/sauvbusard/privacy/` |
 | Suppression de compte (URL) | `https://sauvbusard.github.io/sauvbusard/privacy/#supprimer-son-compte`. La suppression est aussi disponible dans l'app : Réglages. |
 | Publicités | Non |
-| Accès à l'app | Compte requis pour saisir ; renseigner dans « Accès à l'application » des identifiants de test d'un compte fictif créé par le propriétaire (jamais un compte réel) |
+| Accès à l'app | Compte requis, **sans adresse e-mail** (connexion par pseudonyme) et **validé par un administrateur**. Renseigner dans « Accès à l'application » les instructions pour l'équipe d'examen et un compte fictif **déjà validé** (état `active`, sans 2FA), créé par le propriétaire sur le serveur de production (jamais un compte réel). Texte à saisir : « SauvBusard est réservée aux bénévoles : un nouveau compte (pseudonyme et mot de passe, sans e-mail) doit être validé par un administrateur. Utilisez le compte de démonstration fourni, déjà validé : pseudonyme et mot de passe ci-dessous. Il s'ouvre sur la carte. Pour tester le signalement et le masquage : ouvrir une observation, menu « … », « Signaler » ou « Masquer cet utilisateur ». Les règles de la communauté sont à https://sauvbusard.github.io/sauvbusard/rules/. » Les identifiants se saisissent dans la console, jamais dans le dépôt. |
+| Contenu généré par les utilisateurs | Règles de la communauté acceptées à l'inscription ; signalement et masquage dans l'app ; modération par l'équipe, premier examen sous 24 h ; contact publié (variable `PRIVACY_CONTACT_EMAIL`, aussi affiché dans À propos) ; page `https://sauvbusard.github.io/sauvbusard/rules/` |
 
 ## Classification du contenu (questionnaire IARC)
 
 Répondre honnêtement ; réponses attendues pour cette app :
 
-- Catégorie du questionnaire : « Référence, actualités ou éducation » ou « Utilitaire/Productivité » (choisir celle qui correspond le mieux dans la console).
-- Violence, contenu sexuel, langage grossier, substances contrôlées, jeux d'argent : Non.
-- Fonctionnalités : partage de la position avec d'autres utilisateurs : Oui (positions floutées pour le public, voir ci-dessous). Contenu généré par les utilisateurs : Oui (observations, photos, notes ; pas de messagerie, pas de commentaires libres entre utilisateurs). Achats numériques : Non.
+- Catégorie du questionnaire : « Tous les autres types d'applications » ; accepter les conditions IARC.
+- Contenu sensible (violence, contenu sexuel, langage grossier, substances contrôlées, jeux d'argent) : Non.
+- Partage de contenu entre utilisateurs : Oui, c'est l'essentiel du contenu (observations, photos, courtes vidéos, notes). Pas de nudité ni de violence ; pas de conversations ni de messagerie entre utilisateurs, donc rien à modérer de ce type ; pas d'interactions limitées aux amis.
+- « Un utilisateur peut-il bloquer d'autres utilisateurs ou leur contenu ? » : **Oui** (Masquer cet utilisateur, Réglages > Utilisateurs masqués).
+- « Un utilisateur peut-il signaler un utilisateur ou un contenu ? » : **Oui** (Signaler une observation, un nid, une photo, une vidéo ou un profil ; examiné sous 24 h).
+- Partage de la position avec d'autres utilisateurs : Oui (positions floutées pour le public). Achats numériques : Non.
 - Le résultat attendu est un classement tous publics ; le noter dans le journal de la console.
 
 ## Public cible
 
-Adultes (18 ans et plus) : pas de contenu destiné aux enfants. Ne pas cocher « destiné aux enfants ».
+Adultes (18 ans et plus) : pas de contenu destiné aux enfants. Ne pas cocher « destiné aux enfants ». La console exige d'abord la section « Accès à l'application » (instructions et compte de démonstration ci-dessus).
 
 ## Sécurité des données
 
@@ -42,7 +46,7 @@ Source : `docs/privacy.md` §3, §6, §7. Réponses :
 | Toutes les données sont-elles chiffrées en transit ? | Oui (TLS obligatoire) |
 | Les utilisateurs peuvent-ils demander la suppression des données ? | Oui (in-app, et URL de suppression ci-dessus) |
 
-Types de données collectées (cocher uniquement ceux-ci) :
+Types de données collectées (cocher uniquement ceux-ci ; aucune adresse e-mail, aucun numéro de téléphone) :
 
 | Catégorie Play | Type | Collectée | Partagée | Obligatoire | Finalité |
 |---|---|---|---|---|---|
@@ -50,14 +54,17 @@ Types de données collectées (cocher uniquement ceux-ci) :
 | Infos personnelles | ID utilisateur | Oui | Non | Oui | Gestion du compte, fonctionnalités de l'app |
 | Position | Position précise | Oui | Non | Oui pour saisir une observation | Fonctionnalités de l'app (uniquement pendant l'utilisation, jamais en arrière-plan) |
 | Photos et vidéos | Photos | Oui | Non | Non | Fonctionnalités de l'app |
-| Activité dans l'app | Autre contenu généré par les utilisateurs (observations, nids, notes, votes, recommandations) | Oui | Non | Non | Fonctionnalités de l'app |
+| Photos et vidéos | Vidéos (courtes, sans son) | Oui | Non | Non | Fonctionnalités de l'app |
+| Activité dans l'app | Autre contenu généré par les utilisateurs (observations, nids, notes, votes, recommandations, signalements, utilisateurs masqués) | Oui | Non | Non | Fonctionnalités de l'app, sécurité et prévention de la fraude (modération) |
+
+Non collectés : adresse e-mail, messages, contacts, historique de navigation, diagnostics, identifiants d'appareil, données financières. Le mot de passe (conservé sous forme d'empreinte), les codes de secours et le secret de double authentification facultative (chiffré) ne sont ni lisibles ni partagés ; ils servent à l'authentification et n'ont pas de type dédié dans le formulaire.
 
 Points de vigilance, à trancher par le propriétaire avant de valider :
 
 - Les positions et dates d'observation sont publiées après floutage ou arrondi et pseudonymisation (`observer_pid`). Si le propriétaire considère ces données publiées comme « partagées », cocher « Partagée » pour la position précise.
 - Les fournisseurs de tuiles de carte (OpenFreeMap, IGN Géoplateforme) reçoivent l'adresse IP et la zone affichée. Play distingue les prestataires agissant pour le compte du développeur ; à qualifier avec l'avis du responsable de traitement.
 - Aucun traceur, aucun SDK publicitaire ou de statistiques, aucun rapport de plantage tiers : ne cocher ni « Diagnostics » ni « Identifiants d'appareil ou autres ID ».
-- Les données sont chiffrées en transit ; l'app expose un export complet (JSON) et la suppression de compte.
+- Les données sont chiffrées en transit ; l'app expose un export complet (JSON), la corbeille de 90 jours et la suppression de compte (délai de grâce de 28 jours ou effacement immédiat).
 
 ## Captures et visuels
 

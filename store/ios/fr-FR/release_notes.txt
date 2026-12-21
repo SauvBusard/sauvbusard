@@ -1,1 +1,1 @@
-Première version publique de SauvBusard : saisie hors ligne, carte communautaire, fiches de nid, statistiques.
+Version 1.0 : saisie hors ligne avec photos et courtes vidéos, carte communautaire, fiches de nid, statistiques. Compte par pseudonyme validé par un administrateur, double authentification facultative, corbeille de 90 jours, signalement et masquage, règles de la communauté.

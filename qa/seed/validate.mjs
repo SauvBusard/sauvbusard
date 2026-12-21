@@ -38,7 +38,7 @@ check('SectorInput', dataset.sectors, 'sectors')
 const userIds = new Set(dataset.users.map((u) => u.id))
 const nestIds = new Set(dataset.nests.map((n) => n.id))
 const obsIds = new Set(dataset.observations.map((o) => o.id))
-const all = [...dataset.users, ...dataset.sectors, ...dataset.observations, ...dataset.nests, ...dataset.nest_visits, ...dataset.nest_chicks]
+const all = [...dataset.users, ...dataset.sectors, ...dataset.observations, ...dataset.nests, ...dataset.nest_visits, ...dataset.nest_chicks, ...dataset.photos, ...dataset.reports]
 if (new Set(all.map((r) => r.id)).size !== all.length) fail('duplicate ids')
 for (const r of all) if (!/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(r.id)) fail(`not a UUIDv7: ${r.id}`)
 for (const r of [...dataset.observations, ...dataset.nests, ...dataset.nest_visits, ...dataset.nest_chicks]) if (!userIds.has(r.author_id)) fail(`unknown author ${r.author_id}`)
@@ -46,12 +46,48 @@ for (const r of [...dataset.nest_visits, ...dataset.nest_chicks]) if (!nestIds.h
 for (const v of dataset.votes) if (!obsIds.has(v.observation_id) || !userIds.has(v.voter_id)) fail('dangling vote')
 for (const e of dataset.endorsements) if (!userIds.has(e.user_id) || !userIds.has(e.endorser_id)) fail('dangling endorsement')
 for (const s of dataset.sectors) for (const c of s.coordinator_ids) if (!userIds.has(c)) fail(`unknown coordinator ${c}`)
+const STATUSES = ['pending', 'active', 'rejected', 'suspended']
+const REASONS = ['inappropriate', 'harassment', 'personal_data', 'false_data', 'spam', 'other']
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
 for (const u of dataset.users) {
-  if (!u.email.endsWith('@example.test')) fail(`non fictitious email ${u.email}`)
+  if ('email' in u) fail(`user ${u.pseudonym} must not have an email`)
   if (u.password !== 'Busard-QA-2026!') fail(`unexpected password for ${u.pseudonym}`)
+  if (!STATUSES.includes(u.status)) fail(`invalid status for ${u.pseudonym}`)
+  if (!/^[A-Za-z0-9_]{3,32}$/.test(u.pseudonym)) fail(`invalid pseudonym ${u.pseudonym}`)
+  if (u.created_at && !ISO.test(u.created_at)) fail(`invalid created_at for ${u.pseudonym}`)
+  if ((u.status === 'rejected' || u.status === 'suspended') && !u.status_reason) fail(`status_reason missing for ${u.pseudonym}`)
+  if (u.status === 'rejected' && !u.status_changed_at) fail(`status_changed_at missing for ${u.pseudonym}`)
+  if (u.recovery_codes && (u.recovery_codes.length !== 10 || new Set(u.recovery_codes).size !== 10 || !u.recovery_codes.every((c) => /^[a-z2-7]{4}-[a-z2-7]{4}-[a-z2-7]{4}$/.test(c)))) fail(`invalid recovery codes for ${u.pseudonym}`)
+  if (u.totp_secret && !/^[A-Z2-7]{32}$/.test(u.totp_secret)) fail(`invalid totp_secret for ${u.pseudonym}`)
+}
+const photoIds = new Set(dataset.photos.map((p) => p.id))
+for (const p of dataset.photos) {
+  if (!obsIds.has(p.observation_id) || !userIds.has(p.author_id)) fail(`dangling photo ${p.id}`)
+  if (!existsSync(join(here, p.file))) fail(`photo file missing: ${p.file}`)
+}
+const reportKeys = new Set()
+for (const r of dataset.reports) {
+  if (!userIds.has(r.reporter_id) || !userIds.has(r.target_author_id)) fail(`dangling report ${r.id}`)
+  if (!REASONS.includes(r.reason) || (r.reason === 'other' && !r.comment)) fail(`invalid report reason ${r.id}`)
+  if (r.target_type === 'photo' && !photoIds.has(r.target_id)) fail(`report target missing ${r.id}`)
+  if (r.reporter_id === r.target_author_id) fail(`self report ${r.id}`)
+  const key = `${r.reporter_id}/${r.target_type}/${r.target_id}`
+  if (reportKeys.has(key)) fail(`duplicate open report ${r.id}`)
+  reportKeys.add(key)
 }
 for (const [name, value] of Object.entries(ids)) if (!all.some((r) => r.id === value)) fail(`ids.json entry without record: ${name}`)
 
+const user = (p) => dataset.users.find((u) => u.pseudonym === p)
+const statusOf = { obs_attente: 'pending', obs_attente2: 'pending', obs_attente_vieux: 'pending', obs_refuse: 'rejected', obs_suspendu: 'suspended', obs_regles: 'active', obs_temoin1: 'active', obs_temoin2: 'active' }
+for (const [p, st] of Object.entries(statusOf)) if (user(p)?.status !== st) fail(`${p} must be ${st}`)
+if (!user('admin_dan').totp_secret) fail('admin_dan needs a totp_secret')
+for (const p of ['obs_alice', 'obs_bruno']) if (user(p).recovery_codes?.length !== 10) fail(`${p} needs 10 recovery codes`)
+if (user('obs_regles').terms_version !== '2026-01-01') fail('obs_regles terms_version')
+if (user('obs_attente').registration_note !== 'Bénévole fictif du groupe local') fail('obs_attente registration_note')
+if (user('obs_refuse').status_reason !== 'Compte de test refusé') fail('obs_refuse status_reason')
+const ageDays = (p) => (Date.parse('2026-06-15T10:00:00Z') - Date.parse(user(p).created_at)) / 86400e3
+if (Math.round(ageDays('obs_attente_vieux')) !== 20) fail('obs_attente_vieux must be 20 days old at the seed clock')
+if (dataset.reports.filter((r) => r.target_id === ids.PHOTO_BRUNO_1).length !== 2) fail('PHOTO_BRUNO_1 must have 2 reports')
 const byPseudonym = (p) => dataset.users.find((u) => u.pseudonym === p).id
 const countBy = (p) => dataset.observations.filter((o) => o.author_id === byPseudonym(p)).length
 if (countBy('obs_alice') !== 6) fail('obs_alice must have 6 observations')

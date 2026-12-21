@@ -14,29 +14,47 @@ Textes dans `fr-FR/` (format deliver). Limites : nom 30, sous-titre 30, mots-cl�
 | Prix | Gratuit |
 | Copyright | `2026 SauvBusard contributors, LPO Meurthe-et-Moselle, Meuse, Vosges` (aligné sur `LICENSE`) |
 | URL d'assistance | `fr-FR/support_url.txt`  |
-| URL marketing | `fr-FR/marketing_url.txt` |
+| URL marketing | `fr-FR/marketing_url.txt` (application de bureau pour l'analyse et l'administration : `https://bird.bb-bbb.com`, à citer dans la description) |
+| Règles de la communauté | `https://sauvbusard.github.io/sauvbusard/rules/` (aussi dans l'app et dans les notes de revue) |
 | URL de la politique de confidentialité | `fr-FR/privacy_url.txt` |
 | Contact de l'équipe de revue | email : valeur de la variable GitHub `PRIVACY_CONTACT_EMAIL` ; nom et téléphone : à fournir par le propriétaire |
-| Compte de démonstration pour la revue | Compte fictif créé par le propriétaire sur le serveur de production ; identifiants saisis dans « Informations de connexion » (jamais dans le dépôt) |
+| Compte de démonstration pour la revue | Compte fictif **déjà validé** (état `active`, sans 2FA) créé par le propriétaire sur le serveur de production ; identifiants (pseudonyme et mot de passe) saisis dans « Informations de connexion » (jamais dans le dépôt) |
 | Conformité à l'export (chiffrement) | L'app n'utilise que le chiffrement HTTPS du système : répondre « exempté » après lecture des questions de la console |
+
+## Notes pour l'équipe de revue
+
+À saisir dans « Notes » :
+
+« SauvBusard est un carnet de terrain pour bénévoles de la LPO (recensement de busards, espèce protégée). Il n'y a pas d'adresse e-mail : on se connecte avec un pseudonyme. Pour protéger les nids, chaque nouveau compte est validé par un administrateur de l'association avant d'accéder aux données ; un compte de démonstration déjà validé est fourni dans « Informations de connexion » (il n'a pas de double authentification, qui est facultative). Contenu généré par les utilisateurs (guideline 1.2) : les règles de la communauté (https://sauvbusard.github.io/sauvbusard/rules/) sont acceptées à l'inscription ; chaque observation, nid, photo, vidéo ou profil peut être signalé (menu « … », « Signaler ») ; un utilisateur peut être masqué (profil, « … », « Masquer cet utilisateur ») ; les signalements sont examinés par l'équipe, premier examen sous 24 h, avec retrait du contenu et suspension du compte ; contact : variable `PRIVACY_CONTACT_EMAIL`, aussi dans l'app (À propos). La suppression du compte est dans Réglages. L'app fonctionne hors ligne et demande la position uniquement pendant l'utilisation. »
+
+Ne pas coller l'adresse de contact dans le dépôt : la saisir dans la console depuis la variable GitHub.
 
 ## Classification d'âge
 
-Questionnaire : répondre Non à toutes les rubriques de contenu (violence, sexe, nudité, horreur, jeux d'argent, alcool/drogues, langage, etc.). Fonctionnalités : contenu généré par les utilisateurs : oui (observations, photos, notes ; pas de discussion libre) ; partage de la position avec d'autres utilisateurs : oui (positions floutées). Les questions de la console évoluent : relever le résultat obtenu (attendu : 4+) dans le journal de la console.
+Questionnaire : répondre Non à toutes les rubriques de contenu (violence, sexe, nudité, horreur, jeux d'argent, alcool/drogues, langage, etc.). Décisions du contrat :
+
+- Contenu généré par les utilisateurs : **Oui** (observations, photos, courtes vidéos, notes), modéré (signalement, masquage, retrait).
+- Messagerie ou discussion entre utilisateurs : **Non** (aucune).
+- Réseaux sociaux : **Non** (pas de fil social, pas de messages ; votes et recommandations ne font pas un réseau social). Si la console juge que oui, le noter et revoir avec le propriétaire.
+- Partage de la position avec d'autres utilisateurs : oui (positions floutées).
+
+Les questions de la console évoluent : relever le résultat obtenu (attendu : 4+, ou 12+ si la console l'impose pour le contenu généré par les utilisateurs) dans le journal de la console.
 
 ## Confidentialité de l'app (étiquettes nutritionnelles)
 
 Source : `docs/privacy.md` §3, §6, §7. Suivi (tracking) : Non, aucune donnée n'est utilisée pour suivre l'utilisateur entre apps ou sites.
 
-Données collectées, toutes « liées à l'identité de l'utilisateur », finalité « Fonctionnalités de l'app », sans suivi :
+Données collectées, toutes « liées à l'identité de l'utilisateur », finalité « Fonctionnalités de l'app », sans suivi. Aucune adresse e-mail, aucun numéro de téléphone :
 
 | Type Apple | Donnée | Finalités |
 |---|---|---|
 | Coordonnées | Nom (pseudonyme, nom affiché facultatif) | Fonctionnalités de l'app |
 | Localisation | Localisation précise | Fonctionnalités de l'app |
-| Contenu utilisateur | Photos | Fonctionnalités de l'app |
-| Contenu utilisateur | Autre contenu (observations, nids, notes, votes, recommandations) | Fonctionnalités de l'app |
+| Contenu utilisateur | Photos ou vidéos (photos et courtes vidéos sans son) | Fonctionnalités de l'app |
+| Contenu utilisateur | Autre contenu (observations, nids, notes, votes, recommandations, signalements, utilisateurs masqués) | Fonctionnalités de l'app |
 | Identifiants | ID utilisateur | Fonctionnalités de l'app |
+
+Non collectés : adresse e-mail, téléphone, contacts, historique de navigation ou de recherche, données d'utilisation, diagnostics, achats, données financières, santé.
 
 Points de vigilance :
 
