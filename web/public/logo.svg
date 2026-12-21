@@ -8,7 +8,7 @@
   </defs>
   <g clip-path="url(#disc)">
   <rect width="512" height="512" fill="#14503F"/>
-  <g transform="translate(256 256) scale(0.9) translate(-256 -278)">
+  <g transform="translate(256 256) scale(0.9) translate(-256 -281)">
   <g fill="#F2B632">
     <path transform="translate(207.4 451.0) rotate(136.0)" d="M0 -15.0 C11.0 -7.5 11.0 7.5 0 15.0 C-11.0 7.5 -11.0 -7.5 0 -15.0 Z"/>
     <path transform="translate(213.7 425.8) rotate(136.0)" d="M0 -15.0 C11.0 -7.5 11.0 7.5 0 15.0 C-11.0 7.5 -11.0 -7.5 0 -15.0 Z"/>
@@ -43,7 +43,7 @@
     <path transform="translate(442.6 278.9) rotate(187.0)" d="M0 -15.0 C10 -7.5 10 7.5 0 15.0 C-10 7.5 -10 -7.5 0 -15.0 Z"/>
     <path fill="none" stroke="#F2B632" stroke-width="5" stroke-linecap="round" d="M282.2 442.2 A188 188 0 0 0 439.9 295.1"/>
   </g>
-  <g transform="translate(256 198) rotate(-14) scale(0.96) translate(-256 -256)">
+  <g transform="translate(263 198) rotate(-14) scale(0.96) translate(-256 -256)">
     <g id="half">
       <path fill="#C6D2D9" d="M268 208 C292 195 322 187 350 186 C396 185 446 195 490 215 C476 217 464 220 453 224 C467 224 481 226 492 230 C478 232 465 234 454 236 C466 238 478 241 487 246 C474 246 463 247 453 247 C461 250 469 255 475 261 C446 250 414 245 386 247 C352 250 312 255 268 262 Z"/>
       <path fill="#0F1A21" clip-path="url(#tip)" d="M268 208 C292 195 322 187 350 186 C396 185 446 195 490 215 C476 217 464 220 453 224 C467 224 481 226 492 230 C478 232 465 234 454 236 C466 238 478 241 487 246 C474 246 463 247 453 247 C461 250 469 255 475 261 C446 250 414 245 386 247 C352 250 312 255 268 262 Z"/>
