@@ -231,3 +231,58 @@ pub async fn run(state: &AppState, doc: &Value) -> Result<String, String> {
         counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6], counts[7]
     ))
 }
+
+pub async fn load_photos(
+    state: &AppState,
+    doc: &Value,
+    base: &std::path::Path,
+) -> Result<usize, String> {
+    use crate::media::jpeg::{Role, sanitize};
+    use crate::photos::{full_key, thumb_key};
+    use crate::trash::{Kind, bump_parent};
+    let mut loaded = 0;
+    for p in items(doc, "photos") {
+        let id = str_of(p, "id")?;
+        let file = str_of(p, "file")?;
+        let author = str_of(p, "author_id")?;
+        let raw = std::fs::read(base.join(file)).map_err(|e| format!("photo {id}: {file}: {e}"))?;
+        let full = sanitize(&raw, Role::Image).map_err(|e| format!("photo {id}: {}", e.detail))?;
+        let thumb = image::load_from_memory(&full.bytes)
+            .map_err(|e| e.to_string())?
+            .thumbnail(400, 400)
+            .to_rgb8();
+        let mut thumb_jpeg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut thumb_jpeg, 80)
+            .encode_image(&thumb)
+            .map_err(|e| e.to_string())?;
+        let thumb = sanitize(&thumb_jpeg, Role::Thumb).map_err(|e| e.detail)?;
+        state
+            .photos
+            .put(&full_key(id), full.bytes.clone().into())
+            .await?;
+        state.photos.put(&thumb_key(id), thumb.bytes.into()).await?;
+        let created = p
+            .get("created_at")
+            .and_then(Value::as_str)
+            .map_or_else(time::now, str::to_string);
+        let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+        sqlx::query("INSERT OR REPLACE INTO photos (id, observation_id, nest_id, author_id, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+            .bind(id)
+            .bind(p.get("observation_id").and_then(Value::as_str))
+            .bind(p.get("nest_id").and_then(Value::as_str))
+            .bind(author)
+            .bind(i64::from(full.width))
+            .bind(i64::from(full.height))
+            .bind(full.bytes.len() as i64)
+            .bind(created)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+        bump_parent(&mut tx, Kind::Photo, id)
+            .await
+            .map_err(|e| e.to_string())?;
+        tx.commit().await.map_err(|e| e.to_string())?;
+        loaded += 1;
+    }
+    Ok(loaded)
+}

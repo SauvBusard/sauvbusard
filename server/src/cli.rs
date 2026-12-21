@@ -43,6 +43,11 @@ pub async fn run(cli: Cli) -> BoxResult {
             let store = photos::from_config(&config)?;
             let state = AppState::new(pool, config, store);
             println!("{}", seed::run(&state, &doc).await?);
+            let base = file.parent().unwrap_or(std::path::Path::new("."));
+            let photos = seed::load_photos(&state, &doc, base).await?;
+            if photos > 0 {
+                println!("seeded {photos} photos");
+            }
             Ok(())
         }
         Command::Snapshot { out } => {

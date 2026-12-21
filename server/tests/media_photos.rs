@@ -288,3 +288,59 @@ async fn reference_publishes_the_media_limits() {
     assert_eq!(limits["poster_max_bytes"], 307_200);
     assert_eq!(limits["video_quota_bytes_per_user"], 12345);
 }
+
+#[tokio::test]
+async fn seed_photos_go_through_the_media_pipeline() {
+    let app = TestApp::seeded().await;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("images")).unwrap();
+    std::fs::write(
+        dir.path().join("images/dirty.jpg"),
+        with_orientation(PHOTO_420, 1),
+    )
+    .unwrap();
+    let doc = json!({"photos": [{
+        "id": pid(95),
+        "observation_id": OBS_PLAIN,
+        "author_id": ALICE,
+        "file": "images/dirty.jpg",
+        "created_at": "2026-05-14T10:00:00.000Z",
+    }]});
+    let n = sauvbusard_server::seed::load_photos(&app.state, &doc, dir.path())
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
+    let full = app
+        .plain(Method::GET, &format!("/api/v1/photos/{}", pid(95)), BOB)
+        .await;
+    assert_eq!(full.status, StatusCode::OK);
+    assert!(!contains(&full.body, b"SECRET"));
+    let thumb = app
+        .plain(
+            Method::GET,
+            &format!("/api/v1/photos/{}?size=thumb", pid(95)),
+            BOB,
+        )
+        .await;
+    assert_eq!(thumb.status, StatusCode::OK);
+    assert!(thumb.body.starts_with(&[0xFF, 0xD8, 0xFF, 0xE0]));
+    let (_, o) = app.get(&format!("/observations/{OBS_PLAIN}"), BOB).await;
+    assert_eq!(o["photos"][0]["created_at"], "2026-05-14T10:00:00.000Z");
+    let qa = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../qa/seed");
+    let repo = json!({"photos": [
+        {"id": pid(97), "observation_id": OBS_PLAIN, "author_id": ALICE, "file": "images/harrier_1.jpg"},
+        {"id": pid(98), "nest_id": NEST, "author_id": ALICE, "file": "images/harrier_2.jpg"},
+    ]});
+    assert_eq!(
+        sauvbusard_server::seed::load_photos(&app.state, &repo, &qa)
+            .await
+            .unwrap(),
+        2
+    );
+    let missing = json!({"photos": [{"id": pid(96), "observation_id": OBS_PLAIN, "author_id": ALICE, "file": "nope.jpg"}]});
+    assert!(
+        sauvbusard_server::seed::load_photos(&app.state, &missing, dir.path())
+            .await
+            .is_err()
+    );
+}
