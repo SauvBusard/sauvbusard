@@ -27,6 +27,10 @@ qa/run.sh [--only app|web-app|web] [--scenario Pxx]
 npx @redocly/cli lint docs/api/openapi.yaml
 ```
 
+## iOS
+
+Pas de Xcode en local. Pour vérifier iOS, lancer le workflow manuel `iOS check` (`gh workflow run ios-check.yml`, runner macOS, build sans signature). Les runners macOS sont rares : un seul run à la fois, seulement quand un changement touche `app/ios/**`, les plugins natifs ou avant une release ; regrouper les vérifications plutôt que relancer.
+
 ## Règles
 
 1. Ne modifier que ses chemins possédés ; besoin ailleurs : `docs/plan/requests/<id-tâche>.md`.
