@@ -1,0 +1,1438 @@
+{
+  "note": "Computed from dataset.json with the Stats* definitions of docs/api/openapi.yaml. Seed state only.",
+  "summary": {
+    "y2026": {
+      "year": 2026,
+      "species": [
+        {
+          "species": "aeruginosus",
+          "pairs_observed": 1,
+          "nests_located": 1,
+          "nests_with_intervention": 1,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 5,
+          "observers": 4
+        },
+        {
+          "species": "cyaneus",
+          "pairs_observed": 3,
+          "nests_located": 3,
+          "nests_with_intervention": 3,
+          "nests_failed": 0,
+          "nests_success": 1,
+          "success_rate": 1,
+          "fledged_total": 4,
+          "fledged_thanks_to_protection": 4,
+          "observations": 15,
+          "observers": 6
+        },
+        {
+          "species": "macrourus",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 1,
+          "observers": 1
+        },
+        {
+          "species": "pygargus",
+          "pairs_observed": 8,
+          "nests_located": 6,
+          "nests_with_intervention": 1,
+          "nests_failed": 1,
+          "nests_success": 0,
+          "success_rate": 0,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 41,
+          "observers": 6
+        },
+        {
+          "species": "unknown",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 4,
+          "observers": 3
+        }
+      ],
+      "totals": {
+        "species": null,
+        "pairs_observed": 12,
+        "nests_located": 10,
+        "nests_with_intervention": 5,
+        "nests_failed": 1,
+        "nests_success": 1,
+        "success_rate": 0.5,
+        "fledged_total": 4,
+        "fledged_thanks_to_protection": 4,
+        "observations": 66,
+        "observers": 6
+      }
+    },
+    "y2025": {
+      "year": 2025,
+      "species": [
+        {
+          "species": "aeruginosus",
+          "pairs_observed": 4,
+          "nests_located": 4,
+          "nests_with_intervention": 4,
+          "nests_failed": 1,
+          "nests_success": 3,
+          "success_rate": 0.75,
+          "fledged_total": 8,
+          "fledged_thanks_to_protection": 8,
+          "observations": 12,
+          "observers": 5
+        },
+        {
+          "species": "cyaneus",
+          "pairs_observed": 3,
+          "nests_located": 3,
+          "nests_with_intervention": 1,
+          "nests_failed": 1,
+          "nests_success": 1,
+          "success_rate": 0.5,
+          "fledged_total": 3,
+          "fledged_thanks_to_protection": 3,
+          "observations": 20,
+          "observers": 7
+        },
+        {
+          "species": "macrourus",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 3,
+          "observers": 3
+        },
+        {
+          "species": "pygargus",
+          "pairs_observed": 7,
+          "nests_located": 7,
+          "nests_with_intervention": 4,
+          "nests_failed": 2,
+          "nests_success": 4,
+          "success_rate": 0.667,
+          "fledged_total": 14,
+          "fledged_thanks_to_protection": 14,
+          "observations": 20,
+          "observers": 6
+        },
+        {
+          "species": "unknown",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 4,
+          "observers": 4
+        }
+      ],
+      "totals": {
+        "species": null,
+        "pairs_observed": 14,
+        "nests_located": 14,
+        "nests_with_intervention": 9,
+        "nests_failed": 4,
+        "nests_success": 8,
+        "success_rate": 0.667,
+        "fledged_total": 25,
+        "fledged_thanks_to_protection": 25,
+        "observations": 59,
+        "observers": 7
+      }
+    },
+    "y2024": {
+      "year": 2024,
+      "species": [
+        {
+          "species": "aeruginosus",
+          "pairs_observed": 3,
+          "nests_located": 2,
+          "nests_with_intervention": 2,
+          "nests_failed": 1,
+          "nests_success": 1,
+          "success_rate": 0.5,
+          "fledged_total": 3,
+          "fledged_thanks_to_protection": 3,
+          "observations": 7,
+          "observers": 4
+        },
+        {
+          "species": "cyaneus",
+          "pairs_observed": 2,
+          "nests_located": 2,
+          "nests_with_intervention": 2,
+          "nests_failed": 0,
+          "nests_success": 2,
+          "success_rate": 1,
+          "fledged_total": 7,
+          "fledged_thanks_to_protection": 7,
+          "observations": 14,
+          "observers": 5
+        },
+        {
+          "species": "macrourus",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 3,
+          "observers": 2
+        },
+        {
+          "species": "pygargus",
+          "pairs_observed": 5,
+          "nests_located": 5,
+          "nests_with_intervention": 3,
+          "nests_failed": 2,
+          "nests_success": 3,
+          "success_rate": 0.6,
+          "fledged_total": 9,
+          "fledged_thanks_to_protection": 5,
+          "observations": 21,
+          "observers": 6
+        },
+        {
+          "species": "unknown",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 3,
+          "observers": 3
+        }
+      ],
+      "totals": {
+        "species": null,
+        "pairs_observed": 10,
+        "nests_located": 9,
+        "nests_with_intervention": 7,
+        "nests_failed": 3,
+        "nests_success": 6,
+        "success_rate": 0.667,
+        "fledged_total": 19,
+        "fledged_thanks_to_protection": 15,
+        "observations": 48,
+        "observers": 6
+      }
+    },
+    "y2026.d54": {
+      "year": 2026,
+      "species": [
+        {
+          "species": "aeruginosus",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 2,
+          "observers": 2
+        },
+        {
+          "species": "cyaneus",
+          "pairs_observed": 1,
+          "nests_located": 1,
+          "nests_with_intervention": 1,
+          "nests_failed": 0,
+          "nests_success": 1,
+          "success_rate": 1,
+          "fledged_total": 4,
+          "fledged_thanks_to_protection": 4,
+          "observations": 4,
+          "observers": 4
+        },
+        {
+          "species": "macrourus",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 1,
+          "observers": 1
+        },
+        {
+          "species": "pygargus",
+          "pairs_observed": 2,
+          "nests_located": 2,
+          "nests_with_intervention": 1,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 23,
+          "observers": 6
+        },
+        {
+          "species": "unknown",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 1,
+          "observers": 1
+        }
+      ],
+      "totals": {
+        "species": null,
+        "pairs_observed": 3,
+        "nests_located": 3,
+        "nests_with_intervention": 2,
+        "nests_failed": 0,
+        "nests_success": 1,
+        "success_rate": 1,
+        "fledged_total": 4,
+        "fledged_thanks_to_protection": 4,
+        "observations": 31,
+        "observers": 6
+      }
+    },
+    "y2026.d54.cyaneus": {
+      "year": 2026,
+      "species": [
+        {
+          "species": "cyaneus",
+          "pairs_observed": 1,
+          "nests_located": 1,
+          "nests_with_intervention": 1,
+          "nests_failed": 0,
+          "nests_success": 1,
+          "success_rate": 1,
+          "fledged_total": 4,
+          "fledged_thanks_to_protection": 4,
+          "observations": 4,
+          "observers": 4
+        }
+      ],
+      "totals": {
+        "species": null,
+        "pairs_observed": 1,
+        "nests_located": 1,
+        "nests_with_intervention": 1,
+        "nests_failed": 0,
+        "nests_success": 1,
+        "success_rate": 1,
+        "fledged_total": 4,
+        "fledged_thanks_to_protection": 4,
+        "observations": 4,
+        "observers": 4
+      }
+    },
+    "y2025.d88": {
+      "year": 2025,
+      "species": [
+        {
+          "species": "aeruginosus",
+          "pairs_observed": 2,
+          "nests_located": 2,
+          "nests_with_intervention": 2,
+          "nests_failed": 0,
+          "nests_success": 2,
+          "success_rate": 1,
+          "fledged_total": 5,
+          "fledged_thanks_to_protection": 5,
+          "observations": 1,
+          "observers": 3
+        },
+        {
+          "species": "macrourus",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 1,
+          "observers": 1
+        },
+        {
+          "species": "pygargus",
+          "pairs_observed": 1,
+          "nests_located": 1,
+          "nests_with_intervention": 0,
+          "nests_failed": 1,
+          "nests_success": 0,
+          "success_rate": 0,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 4,
+          "observers": 3
+        },
+        {
+          "species": "unknown",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 1,
+          "observers": 1
+        }
+      ],
+      "totals": {
+        "species": null,
+        "pairs_observed": 3,
+        "nests_located": 3,
+        "nests_with_intervention": 2,
+        "nests_failed": 1,
+        "nests_success": 2,
+        "success_rate": 0.667,
+        "fledged_total": 5,
+        "fledged_thanks_to_protection": 5,
+        "observations": 7,
+        "observers": 5
+      }
+    },
+    "y2026.r44": {
+      "year": 2026,
+      "species": [
+        {
+          "species": "aeruginosus",
+          "pairs_observed": 1,
+          "nests_located": 1,
+          "nests_with_intervention": 1,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 5,
+          "observers": 4
+        },
+        {
+          "species": "cyaneus",
+          "pairs_observed": 3,
+          "nests_located": 3,
+          "nests_with_intervention": 3,
+          "nests_failed": 0,
+          "nests_success": 1,
+          "success_rate": 1,
+          "fledged_total": 4,
+          "fledged_thanks_to_protection": 4,
+          "observations": 15,
+          "observers": 6
+        },
+        {
+          "species": "macrourus",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 1,
+          "observers": 1
+        },
+        {
+          "species": "pygargus",
+          "pairs_observed": 8,
+          "nests_located": 6,
+          "nests_with_intervention": 1,
+          "nests_failed": 1,
+          "nests_success": 0,
+          "success_rate": 0,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 41,
+          "observers": 6
+        },
+        {
+          "species": "unknown",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 4,
+          "observers": 3
+        }
+      ],
+      "totals": {
+        "species": null,
+        "pairs_observed": 12,
+        "nests_located": 10,
+        "nests_with_intervention": 5,
+        "nests_failed": 1,
+        "nests_success": 1,
+        "success_rate": 0.5,
+        "fledged_total": 4,
+        "fledged_thanks_to_protection": 4,
+        "observations": 66,
+        "observers": 6
+      }
+    },
+    "y2025.r44": {
+      "year": 2025,
+      "species": [
+        {
+          "species": "aeruginosus",
+          "pairs_observed": 4,
+          "nests_located": 4,
+          "nests_with_intervention": 4,
+          "nests_failed": 1,
+          "nests_success": 3,
+          "success_rate": 0.75,
+          "fledged_total": 8,
+          "fledged_thanks_to_protection": 8,
+          "observations": 12,
+          "observers": 5
+        },
+        {
+          "species": "cyaneus",
+          "pairs_observed": 3,
+          "nests_located": 3,
+          "nests_with_intervention": 1,
+          "nests_failed": 1,
+          "nests_success": 1,
+          "success_rate": 0.5,
+          "fledged_total": 3,
+          "fledged_thanks_to_protection": 3,
+          "observations": 20,
+          "observers": 7
+        },
+        {
+          "species": "macrourus",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 3,
+          "observers": 3
+        },
+        {
+          "species": "pygargus",
+          "pairs_observed": 7,
+          "nests_located": 7,
+          "nests_with_intervention": 4,
+          "nests_failed": 2,
+          "nests_success": 4,
+          "success_rate": 0.667,
+          "fledged_total": 14,
+          "fledged_thanks_to_protection": 14,
+          "observations": 20,
+          "observers": 6
+        },
+        {
+          "species": "unknown",
+          "pairs_observed": 0,
+          "nests_located": 0,
+          "nests_with_intervention": 0,
+          "nests_failed": 0,
+          "nests_success": 0,
+          "success_rate": null,
+          "fledged_total": 0,
+          "fledged_thanks_to_protection": 0,
+          "observations": 4,
+          "observers": 4
+        }
+      ],
+      "totals": {
+        "species": null,
+        "pairs_observed": 14,
+        "nests_located": 14,
+        "nests_with_intervention": 9,
+        "nests_failed": 4,
+        "nests_success": 8,
+        "success_rate": 0.667,
+        "fledged_total": 25,
+        "fledged_thanks_to_protection": 25,
+        "observations": 59,
+        "observers": 7
+      }
+    }
+  },
+  "areas": {
+    "departement.y2026": [
+      {
+        "code": "54",
+        "observations": 31,
+        "observers": 6,
+        "nests": 3,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 4
+      },
+      {
+        "code": "55",
+        "observations": 16,
+        "observers": 5,
+        "nests": 6,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
+        "code": "88",
+        "observations": 19,
+        "observers": 5,
+        "nests": 3,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      }
+    ],
+    "departement.y2025": [
+      {
+        "code": "54",
+        "observations": 34,
+        "observers": 6,
+        "nests": 10,
+        "nests_success": 6,
+        "nests_failed": 3,
+        "success_rate": 0.667,
+        "fledged_total": 20
+      },
+      {
+        "code": "55",
+        "observations": 18,
+        "observers": 6,
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "88",
+        "observations": 7,
+        "observers": 5,
+        "nests": 3,
+        "nests_success": 2,
+        "nests_failed": 1,
+        "success_rate": 0.667,
+        "fledged_total": 5
+      }
+    ],
+    "region.y2026": [
+      {
+        "code": "44",
+        "observations": 66,
+        "observers": 6,
+        "nests": 12,
+        "nests_success": 1,
+        "nests_failed": 1,
+        "success_rate": 0.5,
+        "fledged_total": 4
+      }
+    ]
+  },
+  "years": {
+    "all": [
+      {
+        "year": 2023,
+        "observations": 30,
+        "observers": 5,
+        "nests": 6,
+        "nests_success": 3,
+        "nests_failed": 2,
+        "success_rate": 0.6,
+        "fledged_total": 8,
+        "fledged_per_success": 2.67
+      },
+      {
+        "year": 2024,
+        "observations": 48,
+        "observers": 6,
+        "nests": 10,
+        "nests_success": 6,
+        "nests_failed": 3,
+        "success_rate": 0.667,
+        "fledged_total": 19,
+        "fledged_per_success": 3.17
+      },
+      {
+        "year": 2025,
+        "observations": 59,
+        "observers": 7,
+        "nests": 14,
+        "nests_success": 8,
+        "nests_failed": 4,
+        "success_rate": 0.667,
+        "fledged_total": 25,
+        "fledged_per_success": 3.13
+      },
+      {
+        "year": 2026,
+        "observations": 66,
+        "observers": 6,
+        "nests": 12,
+        "nests_success": 1,
+        "nests_failed": 1,
+        "success_rate": 0.5,
+        "fledged_total": 4,
+        "fledged_per_success": 4
+      }
+    ],
+    "d54": [
+      {
+        "year": 2023,
+        "observations": 15,
+        "observers": 5,
+        "nests": 3,
+        "nests_success": 2,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 6,
+        "fledged_per_success": 3
+      },
+      {
+        "year": 2024,
+        "observations": 30,
+        "observers": 6,
+        "nests": 5,
+        "nests_success": 3,
+        "nests_failed": 2,
+        "success_rate": 0.6,
+        "fledged_total": 9,
+        "fledged_per_success": 3
+      },
+      {
+        "year": 2025,
+        "observations": 34,
+        "observers": 6,
+        "nests": 10,
+        "nests_success": 6,
+        "nests_failed": 3,
+        "success_rate": 0.667,
+        "fledged_total": 20,
+        "fledged_per_success": 3.33
+      },
+      {
+        "year": 2026,
+        "observations": 31,
+        "observers": 6,
+        "nests": 3,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 4,
+        "fledged_per_success": 4
+      }
+    ],
+    "cyaneus": [
+      {
+        "year": 2023,
+        "observations": 9,
+        "observers": 5,
+        "nests": 4,
+        "nests_success": 2,
+        "nests_failed": 2,
+        "success_rate": 0.5,
+        "fledged_total": 4,
+        "fledged_per_success": 2
+      },
+      {
+        "year": 2024,
+        "observations": 14,
+        "observers": 5,
+        "nests": 2,
+        "nests_success": 2,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 7,
+        "fledged_per_success": 3.5
+      },
+      {
+        "year": 2025,
+        "observations": 20,
+        "observers": 7,
+        "nests": 3,
+        "nests_success": 1,
+        "nests_failed": 1,
+        "success_rate": 0.5,
+        "fledged_total": 3,
+        "fledged_per_success": 3
+      },
+      {
+        "year": 2026,
+        "observations": 15,
+        "observers": 6,
+        "nests": 3,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 4,
+        "fledged_per_success": 4
+      }
+    ]
+  },
+  "habitats": {
+    "y2026": [
+      {
+        "code": "BLE",
+        "nests": 3,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "BLB",
+        "nests": 2,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "DAC",
+        "nests": 2,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "AVO",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "CF",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "COL",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "LUZ",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 4
+      },
+      {
+        "code": null,
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      }
+    ],
+    "y2025": [
+      {
+        "code": "LUZ",
+        "nests": 3,
+        "nests_success": 2,
+        "nests_failed": 1,
+        "success_rate": 0.667,
+        "fledged_total": 7
+      },
+      {
+        "code": "AVO",
+        "nests": 2,
+        "nests_success": 2,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 7
+      },
+      {
+        "code": "BLB",
+        "nests": 2,
+        "nests_success": 0,
+        "nests_failed": 2,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
+        "code": "BLE",
+        "nests": 2,
+        "nests_success": 1,
+        "nests_failed": 1,
+        "success_rate": 0.5,
+        "fledged_total": 3
+      },
+      {
+        "code": "PRA",
+        "nests": 2,
+        "nests_success": 2,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 5
+      },
+      {
+        "code": "CF",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 3
+      },
+      {
+        "code": "COL",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": null,
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      }
+    ],
+    "y2024": [
+      {
+        "code": "DAC",
+        "nests": 5,
+        "nests_success": 4,
+        "nests_failed": 1,
+        "success_rate": 0.8,
+        "fledged_total": 14
+      },
+      {
+        "code": "PRA",
+        "nests": 2,
+        "nests_success": 1,
+        "nests_failed": 1,
+        "success_rate": 0.5,
+        "fledged_total": 2
+      },
+      {
+        "code": "BLE",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "CF",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 3
+      },
+      {
+        "code": null,
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      }
+    ],
+    "y2026.d54": [
+      {
+        "code": "BLE",
+        "nests": 2,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "LUZ",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 4
+      }
+    ],
+    "y2025.d88": [
+      {
+        "code": "PRA",
+        "nests": 2,
+        "nests_success": 2,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 5
+      },
+      {
+        "code": "LUZ",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      }
+    ],
+    "y2026.r44": [
+      {
+        "code": "BLE",
+        "nests": 3,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "BLB",
+        "nests": 2,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "DAC",
+        "nests": 2,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "AVO",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "CF",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "COL",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "LUZ",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 4
+      },
+      {
+        "code": null,
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      }
+    ],
+    "y2025.r44": [
+      {
+        "code": "LUZ",
+        "nests": 3,
+        "nests_success": 2,
+        "nests_failed": 1,
+        "success_rate": 0.667,
+        "fledged_total": 7
+      },
+      {
+        "code": "AVO",
+        "nests": 2,
+        "nests_success": 2,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 7
+      },
+      {
+        "code": "BLB",
+        "nests": 2,
+        "nests_success": 0,
+        "nests_failed": 2,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
+        "code": "BLE",
+        "nests": 2,
+        "nests_success": 1,
+        "nests_failed": 1,
+        "success_rate": 0.5,
+        "fledged_total": 3
+      },
+      {
+        "code": "PRA",
+        "nests": 2,
+        "nests_success": 2,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 5
+      },
+      {
+        "code": "CF",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 3
+      },
+      {
+        "code": "COL",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": null,
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      }
+    ]
+  },
+  "protections": {
+    "y2026": [
+      {
+        "code": "NON",
+        "nests": 7,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
+        "code": "CEL",
+        "nests": 3,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 4
+      },
+      {
+        "code": "CAG",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "NTM",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      }
+    ],
+    "y2025": [
+      {
+        "code": "NON",
+        "nests": 5,
+        "nests_success": 0,
+        "nests_failed": 3,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
+        "code": "CAG",
+        "nests": 4,
+        "nests_success": 4,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 13
+      },
+      {
+        "code": "SA",
+        "nests": 2,
+        "nests_success": 2,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 7
+      },
+      {
+        "code": "CEL",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
+        "code": "CGT",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 2
+      },
+      {
+        "code": "DEG",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 3
+      }
+    ],
+    "y2024": [
+      {
+        "code": "NON",
+        "nests": 3,
+        "nests_success": 0,
+        "nests_failed": 2,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
+        "code": "DEG",
+        "nests": 2,
+        "nests_success": 2,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 7
+      },
+      {
+        "code": "SA",
+        "nests": 2,
+        "nests_success": 2,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 6
+      },
+      {
+        "code": "CEL",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
+        "code": "JAL",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 2
+      },
+      {
+        "code": "NTM",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 4
+      }
+    ],
+    "y2026.d54": [
+      {
+        "code": "CAG",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "CEL",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 4
+      },
+      {
+        "code": "NON",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      }
+    ],
+    "y2025.d88": [
+      {
+        "code": "CAG",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 3
+      },
+      {
+        "code": "CGT",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 2
+      },
+      {
+        "code": "NON",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      }
+    ],
+    "y2026.r44": [
+      {
+        "code": "NON",
+        "nests": 7,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
+        "code": "CEL",
+        "nests": 3,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 4
+      },
+      {
+        "code": "CAG",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      },
+      {
+        "code": "NTM",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 0,
+        "success_rate": null,
+        "fledged_total": 0
+      }
+    ],
+    "y2025.r44": [
+      {
+        "code": "NON",
+        "nests": 5,
+        "nests_success": 0,
+        "nests_failed": 3,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
+        "code": "CAG",
+        "nests": 4,
+        "nests_success": 4,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 13
+      },
+      {
+        "code": "SA",
+        "nests": 2,
+        "nests_success": 2,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 7
+      },
+      {
+        "code": "CEL",
+        "nests": 1,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
+        "code": "CGT",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 2
+      },
+      {
+        "code": "DEG",
+        "nests": 1,
+        "nests_success": 1,
+        "nests_failed": 0,
+        "success_rate": 1,
+        "fledged_total": 3
+      }
+    ]
+  }
+}

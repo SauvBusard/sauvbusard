@@ -1,0 +1,42 @@
+# Harnais QA
+
+Parcours automatisés de bout en bout (voir `docs/qa/parcours.md` et `docs/qa/agent-runbook.md`).
+
+## Commandes
+
+```bash
+rtk pnpm -C qa install && rtk pnpm -C qa exec playwright install chromium
+rtk qa/run.sh                      # app, web-app, web
+rtk qa/run.sh --only web
+rtk qa/run.sh --scenario P12
+rtk qa/run.sh --allow-missing-tests
+```
+
+Sortie : `qa/artifacts/<run>/` (`report.md`, `report.json`, captures par cible, `server.log`), lien `qa/artifacts/latest`.
+
+## Contenu
+
+- `run.sh` : orchestration (couverture, serveur, seed, snapshot, cibles, rapport).
+- `coverage.mjs` : garde-fou de cohérence entre le livre de scénarios et le code.
+- `report.mjs` : fusion des étapes en `report.json` et `report.md`.
+- `static-server.mjs` : serveur statique (build Flutter web, build du site).
+- `playwright.config.ts` : projets `web-app` (tests marqués `@web-app`) et `web` (marqués `@web`), specs dans `web/e2e/`.
+- `seed/` : jeu de données fictif, voir `seed/README.md`.
+- `BUGS.md` : registre des bugs trouvés par la boucle QA.
+
+## Le livre de scénarios reste vivant
+
+`node qa/coverage.mjs` échoue (code 1) quand :
+
+1. une clé `QaId('...')` ou déclarée dans `app/lib/**/*_keys.dart` n'est pas dans `docs/qa/parcours.md` ;
+2. une clé ou un testid du livre n'existe pas dans `app/lib/**` ou `web/src/**` ;
+3. une étape du livre (`P03.04`) n'a pas d'étape automatisée de même id (`qaStep(tester, 'P03.04', ...)` dans `app/integration_test/**`, `step('P03.04', ...)` dans `web/e2e/**`) ;
+4. une ligne de la matrice de couverture n'a aucun scénario existant.
+
+`--allow-missing-tests` transforme (3) en avertissement (période avant les scénarios complets). `run.sh` l'exécute en premier ; la CI doit aussi l'appeler (`node qa/coverage.mjs`). Toute évolution de l'app met à jour le livre, la matrice et les étapes dans la même modification.
+
+## Interfaces supposées
+
+- App : `runBusard({config, overrides})` et `AppConfig.fromEnvironment()` dans `package:sauvbusard/bootstrap.dart` ; dart-defines `BUSARD_FAKE_DEVICE`, `BUSARD_QA`, `BUSARD_API_URL` ; `QA_ARTIFACTS_DIR` passé en dart-define et en variable d'environnement.
+- Web app : sélecteur `[flt-semantics-identifier="<clé>"]`, repli `[aria-label="<clé>"]`.
+- Site : `data-testid`, `VITE_SNAPSHOT_URL=/snapshot` (snapshot copié dans le `dist` servi).
