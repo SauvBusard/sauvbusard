@@ -6,6 +6,7 @@ import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
+import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'block_dialog.dart';
@@ -33,13 +34,13 @@ class ProfileScreen extends ConsumerWidget {
         body: Column(
           children: [
             SbAppBar(
-              safeTop: false,
               title: t.community.profile_title,
               leading: SbLeading.back,
               leadingLabel: t.common.back,
               onLeading: () =>
                   context.canPop() ? context.pop() : context.go('/map'),
               actions: [
+                const SyncStatusChip(),
                 if (user != null && !isSelf && !user.blockedByMe)
                   SbOverflowMenu(
                     semanticLabel: t.community.menu_label,

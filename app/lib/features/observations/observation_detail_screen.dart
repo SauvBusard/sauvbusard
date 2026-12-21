@@ -11,6 +11,7 @@ import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
 import '../../core/reference/reference_repository.dart';
 import '../../core/ui/map_tiles.dart';
+import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../community/block_dialog.dart';
@@ -44,12 +45,12 @@ class ObservationDetailScreen extends ConsumerWidget {
         body: Column(
           children: [
             SbAppBar(
-              safeTop: false,
               title: t.observations.detail_title,
               leading: SbLeading.back,
               leadingLabel: t.common.back,
               onLeading: () => _back(context),
               actions: [
+                const SyncStatusChip(),
                 if (view != null)
                   SbOverflowMenu(
                     semanticLabel: t.observations.menu.label,
