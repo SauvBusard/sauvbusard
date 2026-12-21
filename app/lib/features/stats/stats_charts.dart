@@ -1,387 +1,467 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/reference/labels.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
-import 'stats_models.dart';
 
-const seriesColors = <Color>[
-  Color(0xFF1F77B4),
-  Color(0xFFFF7F0E),
-  Color(0xFF2CA02C),
-  Color(0xFFD62728),
-  Color(0xFF9467BD),
-];
-
-class ChartSeries {
-  const ChartSeries(this.name, this.color, this.values);
-
-  final String name;
-  final Color color;
-  final List<double> values;
-}
-
-class ChartSpec {
-  const ChartSpec({
-    required this.labels,
-    required this.series,
-    required this.headers,
-    required this.rows,
-    this.isLine = false,
-    this.xs,
+class BarItem {
+  const BarItem({
+    required this.label,
+    required this.value,
+    required this.caption,
+    this.species,
   });
 
-  final List<String> labels;
-  final List<ChartSeries> series;
-  final List<String> headers;
-  final List<List<String>> rows;
-  final bool isLine;
-  final List<double>? xs;
-
-  bool get isEmpty => rows.isEmpty;
+  final String label;
+  final int value;
+  final String caption;
+  final String? species;
 }
 
-String _rate(double? r) => r == null ? '—' : '${(r * 100).round()} %';
+class ColumnItem {
+  const ColumnItem({
+    required this.label,
+    required this.value,
+    this.highlight = false,
+  });
 
-String _habitat(String? code) =>
-    code == null ? t.stats.charts.not_filled : habitatLabel(code);
+  final String label;
+  final int value;
+  final bool highlight;
+}
 
-String _protection(String? code) =>
-    code == null ? t.stats.charts.not_filled : protectionMethodLabel(code);
+class SparkSeries {
+  const SparkSeries(this.label, this.values);
 
-ChartSpec phenologySpec(List<WeekRow> rows) {
-  final s = t.stats.charts.series;
-  return ChartSpec(
-    isLine: true,
-    labels: [for (final r in rows) '${r.week}'],
-    xs: [for (final r in rows) r.week.toDouble()],
-    series: [
-      ChartSeries(s.observations, seriesColors[0], [for (final r in rows) r.observations.toDouble()]),
-      ChartSeries(s.breeding_observations, seriesColors[1], [for (final r in rows) r.breeding.toDouble()]),
-      ChartSeries(s.laying, seriesColors[2], [for (final r in rows) r.laying.toDouble()]),
-      ChartSeries(s.fledging, seriesColors[3], [for (final r in rows) r.fledging.toDouble()]),
-      ChartSeries(s.harvest, seriesColors[4], [for (final r in rows) r.harvest.toDouble()]),
-    ],
-    headers: [
-      t.stats.charts.columns.week,
-      s.observations,
-      s.breeding_observations,
-      s.laying,
-      s.fledging,
-      s.harvest,
-    ],
-    rows: [
-      for (final r in rows)
-        ['${r.week}', '${r.observations}', '${r.breeding}', '${r.laying}', '${r.fledging}', '${r.harvest}'],
-    ],
+  final String label;
+  final List<int> values;
+}
+
+void paintPattern(
+  Canvas canvas,
+  Size size, {
+  required SbChartPattern pattern,
+  required Color color,
+  required Color mark,
+  double radius = 4,
+}) {
+  final rrect = RRect.fromRectAndRadius(
+    Offset.zero & size,
+    Radius.circular(radius),
   );
+  if (pattern == SbChartPattern.outline) {
+    canvas.drawRRect(
+      rrect.deflate(1),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    return;
+  }
+  canvas.drawRRect(rrect, Paint()..color = color);
+  if (pattern == SbChartPattern.solid) return;
+  canvas.save();
+  canvas.clipRRect(rrect);
+  final line = Paint()
+    ..color = mark
+    ..strokeWidth = 2
+    ..style = PaintingStyle.stroke;
+  const step = 7.0;
+  final h = size.height;
+  if (pattern == SbChartPattern.hatch45 || pattern == SbChartPattern.cross) {
+    for (var x = -h; x < size.width + h; x += step) {
+      canvas.drawLine(Offset(x, h), Offset(x + h, 0), line);
+    }
+  }
+  if (pattern == SbChartPattern.hatchNeg45 || pattern == SbChartPattern.cross) {
+    for (var x = -h; x < size.width + h; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x + h, h), line);
+    }
+  }
+  if (pattern == SbChartPattern.dots) {
+    final dot = Paint()..color = mark;
+    var row = 0;
+    for (var y = 3.0; y < h; y += 5) {
+      for (var x = row.isEven ? 3.0 : 6.5; x < size.width; x += 7) {
+        canvas.drawCircle(Offset(x, y), 1.4, dot);
+      }
+      row++;
+    }
+  }
+  canvas.restore();
 }
 
-ChartSpec areasSpec(List<AreaRow> rows) {
-  final s = t.stats.charts.series;
-  return ChartSpec(
-    labels: [for (final r in rows) r.code],
-    series: [
-      ChartSeries(s.observations, seriesColors[0], [for (final r in rows) r.observations.toDouble()]),
-      ChartSeries(s.nests, seriesColors[1], [for (final r in rows) r.nests.toDouble()]),
-      ChartSeries(s.nests_success, seriesColors[2], [for (final r in rows) r.nestsSuccess.toDouble()]),
-    ],
-    headers: [
-      t.stats.charts.columns.area,
-      s.observations,
-      s.nests,
-      s.nests_success,
-      s.nests_failed,
-      s.fledged_total,
-      t.stats.charts.columns.success_rate,
-    ],
-    rows: [
-      for (final r in rows)
-        [
-          '${r.code} ${r.name}',
-          '${r.observations}',
-          '${r.nests}',
-          '${r.nestsSuccess}',
-          '${r.nestsFailed}',
-          '${r.fledgedTotal}',
-          _rate(r.successRate),
-        ],
-    ],
-  );
+class _PatternPainter extends CustomPainter {
+  const _PatternPainter(this.pattern, this.color, this.mark);
+
+  final SbChartPattern pattern;
+  final Color color;
+  final Color mark;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintPattern(
+        canvas,
+        size,
+        pattern: pattern,
+        color: color,
+        mark: mark,
+      );
+
+  @override
+  bool shouldRepaint(_PatternPainter old) =>
+      old.pattern != pattern || old.color != color || old.mark != mark;
 }
 
-ChartSpec breakdownSpec(
-  List<BreakdownRow> all,
-  String Function(String?) label,
-) {
-  final rows = all.take(10).toList();
-  final s = t.stats.charts.series;
-  return ChartSpec(
-    labels: [for (final r in rows) r.code ?? '—'],
-    series: [
-      ChartSeries(s.nests, seriesColors[1], [for (final r in rows) r.nests.toDouble()]),
-      ChartSeries(s.nests_success, seriesColors[2], [for (final r in rows) r.nestsSuccess.toDouble()]),
-      ChartSeries(s.nests_failed, seriesColors[3], [for (final r in rows) r.nestsFailed.toDouble()]),
-    ],
-    headers: [
-      t.stats.charts.columns.code,
-      t.stats.charts.columns.label,
-      s.nests,
-      s.nests_success,
-      s.nests_failed,
-      s.fledged_total,
-      t.stats.charts.columns.success_rate,
-    ],
-    rows: [
-      for (final r in rows)
-        [
-          r.code ?? '—',
-          label(r.code),
-          '${r.nests}',
-          '${r.nestsSuccess}',
-          '${r.nestsFailed}',
-          '${r.fledgedTotal}',
-          _rate(r.successRate),
-        ],
-    ],
-  );
-}
+class PatternSwatch extends StatelessWidget {
+  const PatternSwatch({super.key, required this.species, this.size = 20});
 
-ChartSpec habitatsSpec(List<BreakdownRow> rows) => breakdownSpec(rows, _habitat);
-
-ChartSpec protectionsSpec(List<BreakdownRow> rows) =>
-    breakdownSpec(rows, _protection);
-
-ChartSpec yearsSpec(List<YearRow> rows) {
-  final s = t.stats.charts.series;
-  return ChartSpec(
-    labels: [for (final r in rows) '${r.year}'],
-    series: [
-      ChartSeries(s.nests, seriesColors[1], [for (final r in rows) r.nests.toDouble()]),
-      ChartSeries(s.nests_success, seriesColors[2], [for (final r in rows) r.nestsSuccess.toDouble()]),
-      ChartSeries(s.fledged_total, seriesColors[0], [for (final r in rows) r.fledgedTotal.toDouble()]),
-    ],
-    headers: [
-      t.stats.charts.columns.year,
-      s.observations,
-      s.nests,
-      s.nests_success,
-      s.nests_failed,
-      s.fledged_total,
-      t.stats.charts.columns.success_rate,
-    ],
-    rows: [
-      for (final r in rows)
-        [
-          '${r.year}',
-          '${r.observations}',
-          '${r.nests}',
-          '${r.nestsSuccess}',
-          '${r.nestsFailed}',
-          '${r.fledgedTotal}',
-          _rate(r.successRate),
-        ],
-    ],
-  );
-}
-
-ChartSpec effortSpec(List<EffortRow> rows) {
-  final s = t.stats.charts.series;
-  String month(int? m) => m == null ? '—' : (t.stats.months['$m'] ?? '$m');
-  return ChartSpec(
-    labels: [for (final r in rows) month(r.month)],
-    series: [
-      ChartSeries(s.observer_days, seriesColors[0], [for (final r in rows) r.observerDays.toDouble()]),
-      ChartSeries(s.observations, seriesColors[1], [for (final r in rows) r.observations.toDouble()]),
-      ChartSeries(s.nest_visits, seriesColors[2], [for (final r in rows) r.nestVisits.toDouble()]),
-    ],
-    headers: [
-      t.stats.charts.columns.month,
-      s.observers,
-      s.observer_days,
-      s.observations,
-      s.nest_visits,
-    ],
-    rows: [
-      for (final r in rows)
-        [month(r.month), '${r.observers}', '${r.observerDays}', '${r.observations}', '${r.nestVisits}'],
-    ],
-  );
-}
-
-FlTitlesData _titles(BuildContext context, String Function(double) bottom, double bottomInterval) {
-  final style = Theme.of(context).textTheme.labelSmall;
-  return FlTitlesData(
-    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-    leftTitles: AxisTitles(
-      sideTitles: SideTitles(
-        showTitles: true,
-        reservedSize: 34,
-        getTitlesWidget: (value, meta) => value == value.roundToDouble()
-            ? SideTitleWidget(
-                meta: meta,
-                child: Text('${value.toInt()}', style: style),
-              )
-            : const SizedBox.shrink(),
-      ),
-    ),
-    bottomTitles: AxisTitles(
-      sideTitles: SideTitles(
-        showTitles: true,
-        reservedSize: 26,
-        interval: bottomInterval,
-        getTitlesWidget: (value, meta) => SideTitleWidget(
-          meta: meta,
-          child: Text(bottom(value), style: style),
-        ),
-      ),
-    ),
-  );
-}
-
-class StatsChart extends StatelessWidget {
-  const StatsChart({super.key, required this.spec});
-
-  final ChartSpec spec;
+  final String? species;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final grid = FlGridData(
-      show: true,
-      drawVerticalLine: false,
-      getDrawingHorizontalLine: (_) => FlLine(
-        color: Theme.of(context).colorScheme.outlineVariant,
-        strokeWidth: 0.5,
-      ),
-    );
-    final border = FlBorderData(show: false);
-    if (spec.isLine) {
-      final xs = spec.xs!;
-      return LineChart(
-        duration: Duration.zero,
-        LineChartData(
-          minY: 0,
-          gridData: grid,
-          borderData: border,
-          lineTouchData: const LineTouchData(enabled: false),
-          titlesData: _titles(context, (v) => '${v.toInt()}', 4),
-          lineBarsData: [
-            for (final s in spec.series)
-              LineChartBarData(
-                spots: [
-                  for (var i = 0; i < xs.length; i++) FlSpot(xs[i], s.values[i]),
-                ],
-                color: s.color,
-                barWidth: 2,
-                dotData: const FlDotData(show: false),
-              ),
-          ],
-        ),
-      );
-    }
-    final width = spec.series.length > 2 ? 6.0 : 9.0;
-    return BarChart(
-      duration: Duration.zero,
-      BarChartData(
-        gridData: grid,
-        borderData: border,
-        barTouchData: BarTouchData(enabled: false),
-        titlesData: _titles(
-          context,
-          (v) {
-            final i = v.toInt();
-            return i >= 0 && i < spec.labels.length ? spec.labels[i] : '';
-          },
-          1,
-        ),
-        barGroups: [
-          for (var i = 0; i < spec.labels.length; i++)
-            BarChartGroupData(
-              x: i,
-              barsSpace: 1,
-              barRods: [
-                for (final s in spec.series)
-                  BarChartRodData(
-                    toY: s.values[i],
-                    color: s.color,
-                    width: width,
-                    borderRadius: BorderRadius.zero,
-                  ),
-              ],
-            ),
-        ],
+    final sb = context.sb;
+    final token = SbSpecies.of(species);
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _PatternPainter(
+        token.pattern,
+        sb.speciesColor(species),
+        sb.onSpecies(species).withValues(alpha: 0.7),
       ),
     );
   }
 }
 
-class ChartLegend extends StatelessWidget {
-  const ChartLegend({super.key, required this.series});
+Widget clampedText(BuildContext context, Widget child) =>
+    MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child);
 
-  final List<ChartSeries> series;
+class HBarsChart extends StatelessWidget {
+  const HBarsChart({super.key, required this.items});
+
+  final List<BarItem> items;
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 4,
+    final sb = context.sb;
+    final c = sb.colors;
+    final max = items.fold<int>(1, (m, i) => i.value > m ? i.value : m);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final s in series)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 12, height: 12, color: s.color),
-              const SizedBox(width: 4),
-              Flexible(child: Text(s.name, style: Theme.of(context).textTheme.labelSmall)),
-            ],
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Tooltip(
+              message: t.stats.charts.tooltip(
+                label: item.label,
+                value: SbFormat.integer(item.value),
+              ),
+              triggerMode: TooltipTriggerMode.longPress,
+              child: Semantics(
+                container: true,
+                excludeSemantics: true,
+                label: '${item.label}, ${SbFormat.integer(item.value)}, ${item.caption}',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (item.species != null) ...[
+                          PatternSwatch(species: item.species, size: 16),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(
+                          child: Text(
+                            item.label,
+                            style: sb.text.bodySmall,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 2,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          SbFormat.integer(item.value),
+                          style: sb.text.label.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final width = item.value == 0
+                            ? 0.0
+                            : (box.maxWidth * item.value / max).clamp(6.0, box.maxWidth);
+                        return Container(
+                          height: 16,
+                          alignment: Alignment.centerLeft,
+                          decoration: BoxDecoration(
+                            color: c.surfaceSunken,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: width == 0
+                              ? null
+                              : item.species != null
+                                  ? CustomPaint(
+                                      size: Size(width, 16),
+                                      painter: _PatternPainter(
+                                        SbSpecies.of(item.species).pattern,
+                                        sb.speciesColor(item.species),
+                                        sb.onSpecies(item.species).withValues(alpha: 0.7),
+                                      ),
+                                    )
+                                  : Container(
+                                      width: width,
+                                      decoration: BoxDecoration(
+                                        color: c.primary,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                    ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.caption,
+                      style: sb.text.caption.copyWith(color: c.inkMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
       ],
     );
   }
 }
 
-class ChartTable extends StatelessWidget {
-  const ChartTable({super.key, required this.headers, required this.rows});
+class ColumnsChart extends StatelessWidget {
+  const ColumnsChart({super.key, required this.items});
 
-  final List<String> headers;
-  final List<List<String>> rows;
+  final List<ColumnItem> items;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final head = theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold);
-    final cell = theme.textTheme.labelSmall;
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: Table(
-        defaultColumnWidth: const IntrinsicColumnWidth(),
-        border: TableBorder(
-          horizontalInside: BorderSide(color: theme.colorScheme.outlineVariant),
-        ),
-        children: [
-          TableRow(
+    final sb = context.sb;
+    final c = sb.colors;
+    final max = items.fold<int>(1, (m, i) => i.value > m ? i.value : m);
+    final sparse = items.length > 8;
+    return Column(
+      children: [
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final h in headers)
-                Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Text(h, style: head),
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: Tooltip(
+                    message: t.stats.charts.tooltip(
+                      label: items[i].label,
+                      value: SbFormat.integer(items[i].value),
+                    ),
+                    triggerMode: TooltipTriggerMode.longPress,
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 18,
+                          child: sparse && i.isOdd
+                              ? null
+                              : Text(
+                                  SbFormat.integer(items[i].value),
+                                  style: sb.text.caption.copyWith(
+                                    color: c.ink,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: FractionallySizedBox(
+                                heightFactor: items[i].value == 0
+                                    ? 0.02
+                                    : (items[i].value / max).clamp(0.04, 1.0),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: items[i].highlight ? c.accent : c.primary,
+                                    border: items[i].highlight
+                                        ? Border.all(color: c.ink, width: 2)
+                                        : null,
+                                    borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(4),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Container(height: 1, color: c.lineStrong),
+                        SizedBox(
+                          height: 22,
+                          child: sparse && i.isOdd
+                              ? null
+                              : Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: Text(
+                                    items[i].label,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.visible,
+                                    style: sb.text.caption.copyWith(
+                                      fontWeight: items[i].highlight
+                                          ? FontWeight.w700
+                                          : FontWeight.w400,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
             ],
           ),
-          for (final row in rows)
-            TableRow(
+        ),
+      ],
+    );
+  }
+}
+
+class SparkMultiples extends StatelessWidget {
+  const SparkMultiples({
+    super.key,
+    required this.weeks,
+    required this.series,
+  });
+
+  final List<int> weeks;
+  final List<SparkSeries> series;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final c = sb.colors;
+    const labelWidth = 112.0;
+    const maxWidth = 32.0;
+    final ticks = <int>{0, weeks.length - 1};
+    for (var i = 4; i < weeks.length - 2; i += 4) {
+      ticks.add(i);
+    }
+    final shown = ticks.toList()..sort();
+    return Column(
+      children: [
+        for (final s in series)
+          Expanded(
+            child: Row(
               children: [
-                for (final c in row)
-                  Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Text(c, style: cell),
+                SizedBox(
+                  width: labelWidth,
+                  child: Text(
+                    s.label,
+                    style: sb.text.caption.copyWith(color: c.ink),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
+                ),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < s.values.length; i++)
+                        Expanded(
+                          child: Tooltip(
+                            message: t.stats.charts.tooltip(
+                              label: '${s.label}, ${t.stats.charts.week_short(n: weeks[i])}',
+                              value: SbFormat.integer(s.values[i]),
+                            ),
+                            triggerMode: TooltipTriggerMode.longPress,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 0.5, vertical: 3),
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: FractionallySizedBox(
+                                  heightFactor: s.values[i] == 0
+                                      ? 0.04
+                                      : (s.values[i] / _max(s.values)).clamp(0.08, 1.0),
+                                  child: ColoredBox(
+                                    color: s.values[i] == 0 ? c.lineStrong : c.primary,
+                                    child: const SizedBox(width: double.infinity),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: maxWidth,
+                  child: Text(
+                    SbFormat.integer(_max(s.values)),
+                    textAlign: TextAlign.right,
+                    style: sb.text.label.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
               ],
             ),
-        ],
-      ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(left: labelWidth, right: maxWidth),
+          child: Row(
+            children: [
+              for (var k = 0; k < shown.length; k++) ...[
+                if (k > 0) const Spacer(),
+                Text(
+                  k == 0
+                      ? t.stats.charts.week_short(n: weeks[shown[k]])
+                      : '${weeks[shown[k]]}',
+                  style: sb.text.caption.copyWith(color: c.inkMuted),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static int _max(List<int> v) =>
+      v.fold<int>(1, (m, e) => e > m ? e : m);
+}
+
+class SeasonLegend extends StatelessWidget {
+  const SeasonLegend({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final c = sb.colors;
+    return Row(
+      children: [
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: c.accent,
+            border: Border.all(color: c.ink, width: 2),
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          t.stats.charts.current_season,
+          style: sb.text.caption.copyWith(color: c.inkMuted),
+        ),
+      ],
     );
   }
 }
