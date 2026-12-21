@@ -277,7 +277,7 @@
     const ops = rows.map((r) => ({ op: 'delete' as const, type, id: r.id, if_match: r.updatedAt }));
     try {
       const results = await mutate(ops, { label: 'Mise à la corbeille' });
-      const done = results.filter((r) => r.status < 400);
+      const done = results.filter((r) => r.status === 'applied');
       const failed = results.length - done.length;
       clearSelection();
       if (failed) toast(`${failed} élément${failed > 1 ? 's' : ''} n’a pas pu être mis à la corbeille.`, { tone: 'error' });

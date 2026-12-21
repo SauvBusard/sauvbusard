@@ -34,16 +34,16 @@
       type: 'nest',
       id: r.id,
       if_match: r.updatedAt,
-      to_status: target,
+      to_status: target as BatchOperation['to_status'],
       note: note.trim() || null,
     }));
     const before = rows.map((r) => ({ id: r.id, status: r.status, updatedAt: r.updatedAt }));
     try {
       const results = await mutate(ops, {
         label: 'Transition de statut',
-        undo: before.map((b) => ({ op: 'transition', type: 'nest', id: b.id, to_status: b.status ?? 'suspected', note: null })),
+        undo: before.map((b): BatchOperation => ({ op: 'transition', type: 'nest', id: b.id, to_status: (b.status ?? 'suspected') as BatchOperation['to_status'], note: null })),
       });
-      const failed = results.filter((r) => r.status >= 400).length;
+      const failed = results.filter((r) => r.status !== 'applied').length;
       const done = results.length - failed;
       if (failed) toast(`${done} nid${done > 1 ? 's' : ''} mis à jour, ${failed} refusé${failed > 1 ? 's' : ''}.`, { tone: 'error' });
       else toast(`${done} nid${done > 1 ? 's' : ''} passé${done > 1 ? 's' : ''} à « ${NEST_STATUS_NAMES[target]} ».`, { tone: 'success' });
