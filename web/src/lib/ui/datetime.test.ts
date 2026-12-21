@@ -51,6 +51,8 @@ describe('dates', () => {
     expect(maskDate('4/6/2026')).toBe('4/6/2026');
     expect(maskDate('4/6')).toBe('4/6');
     expect(maskDate('04/062')).toBe('04/06/2');
+    expect(maskDate('2026-12-21')).toBe('21/12/2026');
+    expect(maskDate('2026-12')).toBe('2026-12');
   });
 
   it('adds days and months with clamping', () => {

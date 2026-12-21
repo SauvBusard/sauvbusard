@@ -47,6 +47,11 @@ export function parseDate(text: string): string | null {
 }
 
 export function maskDate(text: string): string {
+  const trimmed = text.trim();
+  if (/^\d{4}-/.test(trimmed)) {
+    const iso = fromIso(trimmed);
+    return iso ? formatDate(toIso(iso)) : trimmed.slice(0, 10);
+  }
   const tokens = text.split(/\D+/).filter(Boolean);
   if (!tokens.length) return '';
   const lens = [2, 2, 4];
