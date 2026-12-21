@@ -89,6 +89,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  assets:
+    - assets/brand/
+    - assets/partners/
+    - assets/qa/
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
@@ -119,3 +124,24 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+flutter_launcher_icons:
+  image_path: ../brand/out/icon-1024.png
+  android: true
+  adaptive_icon_background: "#14503F"
+  adaptive_icon_foreground: ../brand/out/adaptive-foreground-432.png
+  remove_alpha_ios: true
+  ios: true
+  web:
+    generate: true
+    image_path: ../brand/out/icon-1024.png
+    background_color: "#14503F"
+    theme_color: "#14503F"
+
+flutter_native_splash:
+  color: "#14503F"
+  image: ../brand/out/adaptive-foreground-432.png
+  android_12:
+    color: "#14503F"
+    image: ../brand/out/adaptive-foreground-432.png
+  web: false
