@@ -9,6 +9,8 @@ export interface DetailLine {
 
 export interface DetailContext {
   sectors?: Record<string, string>;
+  reasons?: Record<string, string>;
+  users?: Record<string, string>;
 }
 
 const SECRET = /password|secret|token/i;
@@ -60,6 +62,8 @@ function scalar(key: string, value: string | number | boolean, ctx: DetailContex
   if (/role$/.test(key) && value in ROLE_LABEL) return ROLE_LABEL[value as keyof typeof ROLE_LABEL];
   if (/status$/.test(key) && value in STATUS_LABEL) return STATUS_LABEL[value as keyof typeof STATUS_LABEL];
   if (/sector_ids?$/.test(key) && ctx.sectors?.[value]) return ctx.sectors[value]!;
+  if (key === 'reason' && ctx.reasons?.[value]) return ctx.reasons[value]!;
+  if (/(author|user|actor)_id$/.test(key) && ctx.users?.[value]) return ctx.users[value]!;
   if (ISO.test(value)) return formatDateTime(value);
   if (UUID.test(value) || /_ids?$/.test(key)) return shortId(value);
   return value;

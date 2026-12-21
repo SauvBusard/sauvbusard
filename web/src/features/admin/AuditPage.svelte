@@ -18,6 +18,7 @@
   import { formatDate, formatDateTime } from '../../lib/ui/format';
   import { adminMessage, ENTITY_LABEL, EVENT_SHORT, getAudit, getEvents, getSectors, getUsers, TARGET_LABEL, type AdminEvent, type AuditEntry } from './api';
   import { auditDetail, detailSummary } from './auditDetail';
+  import { fullReference, loadFullReference } from '../../lib/table/reference.svelte';
   import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import PageHead from '../../lib/ui/PageHeader.svelte';
@@ -50,7 +51,10 @@
   const rows = $derived(tab === 'events' ? events : access);
   const sectorsQuery = useQuery(() => 'admin/sectors', (s) => getSectors(s));
   const sectorNames = $derived(Object.fromEntries((sectorsQuery.data?.features ?? []).map((f) => [f.id, f.properties.name])));
-  const linesOf = (e: AdminEvent) => auditDetail(e.detail, { sectors: sectorNames });
+  void loadFullReference();
+  const reasons = $derived(Object.fromEntries((fullReference.value?.report_reasons ?? []).map((r) => [r.code, r.label_fr])));
+  const userNames = $derived(Object.fromEntries((admins.data?.items ?? []).map((u) => [u.id, u.pseudonym])));
+  const linesOf = (e: AdminEvent) => auditDetail(e.detail, { sectors: sectorNames, reasons, users: userNames });
 
   const eventColumns: ColumnDef<AdminEvent>[] = [
     col('at', 'Date', 150, (e) => e.at, { text: (e) => formatDateTime(e.at) }),

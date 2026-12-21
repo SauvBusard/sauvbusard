@@ -40,4 +40,10 @@ describe('auditDetail', () => {
   it('summarises on one line', () => {
     expect(detailSummary(auditDetail({ decision: 'trash_and_suspend', trashed: true }))).toBe('Décision : Corbeille et suspension · Mis en corbeille : Oui');
   });
+
+  it('names report reasons and known accounts', () => {
+    const lines = auditDetail({ reason: 'false_data', author_id: 'u1' }, { reasons: { false_data: 'Données fausses' }, users: { u1: 'obs_alice' } });
+    expect(lines.map((l) => l.value)).toEqual(['Données fausses', 'obs_alice']);
+    expect(auditDetail({ reason: 'Doublon' }, { reasons: { false_data: 'Données fausses' } })[0]!.value).toBe('Doublon');
+  });
 });
