@@ -14,7 +14,7 @@ export function col<R>(key: string, label: string, width: number, value: (r: R) 
     value,
     text: (r) => {
       const v = value(r);
-      return v === null || v === '' ? '—' : String(v);
+      return v === null || v === '' ? '–' : String(v);
     },
     ...o,
   };

@@ -57,7 +57,7 @@
     col('actor', 'Acteur', 140, (e) => e.actor_pseudonym),
     col('action', 'Action', 190, (e) => EVENT_SHORT[e.action] ?? e.action),
     col('target', 'Cible', 190, (e) => `${TARGET_LABEL[e.target_type] ?? e.target_type} ${e.target_id.slice(-8)}`, { rich: true }),
-    col('detail', 'Détail', 460, (e) => detailSummary(linesOf(e)), { text: (e) => detailSummary(linesOf(e)) || '—' }),
+    col('detail', 'Détail', 460, (e) => detailSummary(linesOf(e)), { text: (e) => detailSummary(linesOf(e)) || '–' }),
   ];
   const accessColumns: ColumnDef<AuditEntry>[] = [
     col('day', 'Jour', 110, (a) => a.day, { text: (a) => formatDate(a.day) }),
@@ -242,6 +242,7 @@
 <style>
   .target {
     display: inline-flex;
+    align-items: baseline;
     gap: var(--space-2);
   }
   .idl {

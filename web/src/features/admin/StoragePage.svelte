@@ -48,12 +48,12 @@
   const quota = $derived(first.data?.video_quota_bytes_per_user ?? 0);
   const percent = (u: AdminStorage['users'][number]) => (quota ? Math.round((u.videos_bytes / quota) * 100) : 0);
   const columns = $derived<ColumnDef<AdminStorage['users'][number]>[]>([
-    col('pseudonym', 'Pseudonyme', 260, (u) => u.pseudonym, { rich: true }),
-    col('photos', 'Photos', 140, (u) => u.photos_bytes, { align: 'end', text: (u) => formatBytes(u.photos_bytes) }),
-    col('videos', 'Vidéos', 140, (u) => u.videos_bytes, { align: 'end', text: (u) => formatBytes(u.videos_bytes) }),
-    col('total', 'Total', 140, (u) => u.photos_bytes + u.videos_bytes, { align: 'end', text: (u) => formatBytes(u.photos_bytes + u.videos_bytes) }),
-    col('trash', 'Corbeille', 140, (u) => u.trash_bytes, { align: 'end', text: (u) => (u.trash_bytes ? formatBytes(u.trash_bytes) : '–') }),
-    col('quota', 'Quota vidéo', 140, percent, { align: 'end', rich: true, text: (u) => `${percent(u)} %` }),
+    col('pseudonym', 'Pseudonyme', 200, (u) => u.pseudonym, { rich: true }),
+    col('photos', 'Photos', 120, (u) => u.photos_bytes, { align: 'end', text: (u) => formatBytes(u.photos_bytes) }),
+    col('videos', 'Vidéos', 120, (u) => u.videos_bytes, { align: 'end', text: (u) => formatBytes(u.videos_bytes) }),
+    col('total', 'Total', 120, (u) => u.photos_bytes + u.videos_bytes, { align: 'end', text: (u) => formatBytes(u.photos_bytes + u.videos_bytes) }),
+    col('trash', 'Corbeille', 120, (u) => u.trash_bytes, { align: 'end', text: (u) => (u.trash_bytes ? formatBytes(u.trash_bytes) : '–') }),
+    col('quota', 'Quota vidéo', 120, percent, { align: 'end', rich: true, text: (u) => `${percent(u)} %` }),
   ]);
   const grid = createGrid(() => columns, [{ key: 'total', desc: true }]);
 

@@ -56,3 +56,7 @@ export function restoreErrorMessage(status: number, code: string): string {
   if (status === 404) return 'Cet élément n’existe plus : il a peut-être été effacé.';
   return code === 'network' ? 'Connexion impossible au serveur.' : 'La restauration a échoué.';
 }
+
+export function frenchLabel(label: string): string {
+  return label.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
+}

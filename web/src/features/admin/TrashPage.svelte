@@ -18,7 +18,7 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import { adminMessage, getTrash, getUsers, TYPE_LABEL, type TrashItem, type TrashType } from './api';
   import Confirm from './Confirm.svelte';
-  import { daysLeft, daysLeftLabel, urgency } from '../trash/trash';
+  import { daysLeft, daysLeftLabel, frenchLabel, urgency } from '../trash/trash';
   import TrashThumb from './TrashThumb.svelte';
   import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
@@ -84,11 +84,11 @@
   const columns: ColumnDef<TrashItem>[] = [
     col('thumb', 'Aperçu', 64, () => null, { rich: true, text: () => '', exportable: false }),
     col('type', 'Type', 120, (i) => TYPE_LABEL[i.type]),
-    col('label', 'Libellé', 280, (i) => i.label),
+    col('label', 'Libellé', 280, (i) => frenchLabel(i.label)),
     col('author', 'Auteur', 160, (i) => i.author_pseudonym ?? 'Compte supprimé', { rich: true }),
     col('deleted', 'Supprimé le', 110, (i) => i.deleted_at, { text: (i) => formatDate(i.deleted_at) }),
     col('purge', 'Purge dans', 110, (i) => i.purge_at, { rich: true, text: (i) => daysLeftLabel(daysLeft(i.purge_at)) }),
-    col('bytes', 'Taille', 90, (i) => i.bytes ?? null, { align: 'end', text: (i) => (i.bytes ? formatBytes(i.bytes) : '—') }),
+    col('bytes', 'Taille', 90, (i) => i.bytes ?? null, { align: 'end', text: (i) => (i.bytes ? formatBytes(i.bytes) : '–') }),
     col('actions', 'Actions', 84, () => null, { rich: true, text: () => '', exportable: false }),
   ];
   const grid = createGrid(() => columns);
@@ -109,7 +109,7 @@
       const bad = targets.filter((t) => !okIds.has(t.id));
       items = items.filter((i) => !okIds.has(i.id));
       selected = Object.fromEntries(Object.entries(selected).filter(([k]) => items.some((i) => key(i) === k)));
-      failures = bad.map((t) => `${t.label} : ${adminMessage({ code: results.find((r) => r.id === t.id)?.error?.code ?? 'internal' })}`);
+      failures = bad.map((t) => `${frenchLabel(t.label)} : ${adminMessage({ code: results.find((r) => r.id === t.id)?.error?.code ?? 'internal' })}`);
       const done = targets.length - bad.length;
       if (done) {
         toast(op === 'restore' ? `${formatInt(done)} élément${done > 1 ? 's' : ''} restauré${done > 1 ? 's' : ''}.` : `${formatInt(done)} élément${done > 1 ? 's' : ''} supprimé${done > 1 ? 's' : ''} définitivement.`, { tone: 'success' });
@@ -189,7 +189,7 @@
         label="Corbeille de tous les utilisateurs"
         noun={['élément', 'éléments']}
         height={gridHeight(items.length, grid.density, 12)}
-        rowLabel={(i) => i.label}
+        rowLabel={(i) => frenchLabel(i.label)}
         testids={{
           row: (id) => TID.trash.row(id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)),
           check: (id) => TID.trash.select(id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)),
@@ -205,8 +205,8 @@
             {#if item.author_id}<a href={href(`/admin/utilisateurs/${item.author_id}`)}>{item.author_pseudonym ?? 'Compte supprimé'}</a>{:else}<span class="muted">Compte supprimé</span>{/if}
           {:else}
             <span class="row-actions">
-              <IconButton icon={RotateCcwIcon} label="Restaurer {item.label}" size="sm" disabled={busy} onclick={() => run('restore', [item])} testid={TID.trash.restore(item.type, item.id)} />
-              <IconButton icon={Trash2Icon} label="Supprimer définitivement {item.label}" size="sm" disabled={busy} onclick={() => askPurge([item])} testid={TID.trash.purge(item.type, item.id)} />
+              <IconButton icon={RotateCcwIcon} label="Restaurer {frenchLabel(item.label)}" size="sm" disabled={busy} onclick={() => run('restore', [item])} testid={TID.trash.restore(item.type, item.id)} />
+              <IconButton icon={Trash2Icon} label="Supprimer définitivement {frenchLabel(item.label)}" size="sm" disabled={busy} onclick={() => askPurge([item])} testid={TID.trash.purge(item.type, item.id)} />
             </span>
           {/if}
         {/snippet}

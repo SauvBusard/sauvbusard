@@ -7,6 +7,7 @@
     text,
     icon = InboxIcon,
     align = 'start',
+    heading = false,
     action,
     testid,
   }: {
@@ -14,6 +15,7 @@
     text?: string;
     icon?: Component;
     align?: 'start' | 'center';
+    heading?: boolean;
     action?: Snippet;
     testid?: string;
   } = $props();
@@ -23,7 +25,7 @@
 
 <div class={['empty', align]} data-testid={testid}>
   <span class="icon"><Icon size={24} strokeWidth={1.5} aria-hidden="true" /></span>
-  <p class="title">{title}</p>
+  {#if heading}<h1 class="title" tabindex="-1">{title}</h1>{:else}<p class="title">{title}</p>{/if}
   {#if text}<p class="text">{text}</p>{/if}
   {#if action}<div class="action">{@render action()}</div>{/if}
 </div>
@@ -39,7 +41,8 @@
     justify-items: center;
     text-align: center;
   }
-  p {
+  p,
+  h1 {
     margin: 0;
   }
   .icon {
