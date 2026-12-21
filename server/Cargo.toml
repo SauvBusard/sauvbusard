@@ -15,7 +15,7 @@ name = "sauvbusard-server"
 path = "src/main.rs"
 
 [dependencies]
-argon2 = "0.6"
+argon2 = "0.5"
 axum = { version = "0.8", features = ["multipart"] }
 base64 = "0.22"
 bytes = "1"
