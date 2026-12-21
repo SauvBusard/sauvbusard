@@ -2,3 +2,4 @@ node_modules
 dist
 public/legal.json
 .env.local
+public/jpegli/
