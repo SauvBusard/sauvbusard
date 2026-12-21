@@ -13,6 +13,8 @@ info:
     `/me/*` and `/auth/*` returns 403 `account_pending` for a pending account and 403 `account_deletion_pending` during an account deletion grace period;
     status and role are re-read from the database on every request. Every `/admin/*` route, `PUT /admin/users/{id}/role`, sector writes and admin
     deletions of others' content require an admin whose session was opened with 2FA (JWT claim `mfa`), otherwise 403 `mfa_enrolment_required`.
+    An admin without such a session has no exact access and no edit right on others' content: positions are blurred and farmer contacts hidden as for an observer.
+    An access token dies with its session: once the refresh family is revoked (logout, password change or recovery, 2FA change, suspension), the token returns 401.
     Deletions (observations, nests, visits, chicks, photos, videos) move the item to a 90-day trash (`deleted_at`); see the /trash routes.
     Moderation (reference.md "Modération"): for a viewer who blocked an author, projections return `author_hidden = true`, `author_id` and
     `author_pseudonym` null, no photos or videos and, for observations, empty `notes`; nest tracking fields stay. Content `under_review`
@@ -109,7 +111,8 @@ paths:
         `session = web` (every browser client, all roles: the desktop web application on an origin of CORS_ORIGINS): the refresh token is not returned
         in the body but set as cookie `sb_refresh` (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, absolute lifetime WEB_SESSION_TTL_H, 24 h by default, with no
         extension past that and no idle cut-off; with `remember = true` the session instead lasts WEB_SESSION_REMEMBER_DAYS, 30 by default, rolling:
-        every refresh extends it); such requests must carry header `X-Requested-With: sauvbusard`. Admin routes always need a 2FA session. Rate limited 10/min/IP.
+        every refresh extends it); such requests must carry header `X-Requested-With: sauvbusard`. Admin routes always need a 2FA session. Rate limited 10/min/IP;
+        after 20 failed attempts on one pseudonym within 15 min, that pseudonym gets 429 `rate_limited` with `Retry-After` until the window slides.
       requestBody:
         required: true
         content:
@@ -478,7 +481,7 @@ paths:
     get:
       tags: [observations]
       operationId: listObservations
-      description: Non-deleted observations matching filters, newest `observed_at` first. Coordinates and fields follow the blurring rules (architecture.md §5). `bbox` filters on the stored exact position.
+      description: Non-deleted observations matching filters, newest `observed_at` first. Coordinates and fields follow the blurring rules (architecture.md §5). Every spatial filter (`bbox`) is evaluated on the position the caller receives (the exact position for rows the caller sees exact, the blur cell centre otherwise), so a filter never locates an item more finely than its cell. `author_id` never matches an author the caller blocked.
       parameters:
         - $ref: '#/components/parameters/Bbox'
         - $ref: '#/components/parameters/SpeciesList'
@@ -1287,7 +1290,7 @@ paths:
     get:
       tags: [nests]
       operationId: listNests
-      description: Non-deleted nests, newest `updated_at` first. Nests are always sensitive; blurred unless the caller has exact access (architecture.md §5).
+      description: Non-deleted nests, newest `updated_at` first. Nests are always sensitive; blurred unless the caller has exact access (architecture.md §5). `bbox` is evaluated on the returned position (blur cell centre for blurred nests).
       parameters:
         - $ref: '#/components/parameters/Bbox'
         - $ref: '#/components/parameters/SpeciesList'
@@ -2009,7 +2012,7 @@ paths:
       tags: [exports]
       security: []
       operationId: exportObservationsCsv
-      description: Public, blurred, pseudonymous. Columns exactly as `observations.csv` in docs/analytics.md. `Content-Disposition` attachment.
+      description: Public, blurred, pseudonymous. Columns exactly as `observations.csv` in docs/analytics.md. `from` and `to` are compared with `observed_on` (Europe/Paris date, both inclusive); a date-time is reduced to its Paris date so the export never reveals an observation time. `Content-Disposition` attachment.
       parameters:
         - $ref: '#/components/parameters/SpeciesList'
         - $ref: '#/components/parameters/From'
@@ -2133,7 +2136,7 @@ components:
     Bbox:
       name: bbox
       in: query
-      description: min_lon,min_lat,max_lon,max_lat
+      description: min_lon,min_lat,max_lon,max_lat, inclusive, compared with the coordinates returned to the caller (blur cell centre for a blurred row)
       schema: { type: string, example: '5.5,48.4,6.6,49.1' }
     SpeciesList:
       name: species
@@ -2899,7 +2902,7 @@ components:
             possible_duplicate_ids:
               type: array
               readOnly: true
-              description: Only filled on GET /observations/{id}; same species, < 500 m, ± 2 h
+              description: Only filled on GET /observations/{id}; same species, < 500 m, ± 2 h. Empty when the caller sees the observation blurred; never lists an observation the caller would see blurred
               items: { type: string, format: uuid }
     ObservationPage:
       type: object

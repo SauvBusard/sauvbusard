@@ -324,6 +324,9 @@ async fn finish_login(
         .respond(StatusCode::OK))
 }
 
+const LOGIN_FAILURES: u32 = 20;
+const LOGIN_FAILURE_WINDOW: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
 pub async fn login(
     State(state): State<AppState>,
     ClientIp(ip): ClientIp,
@@ -335,6 +338,13 @@ pub async fn login(
         check_web_request(&state, &headers)?;
     }
     let login = req.login.trim();
+    let account_key = format!("login-fail:{}", login.to_lowercase());
+    if let Some(wait) = state
+        .limiter
+        .blocked(&account_key, LOGIN_FAILURES, LOGIN_FAILURE_WINDOW)
+    {
+        return Err(ApiError::rate_limited(wait));
+    }
     let user = sqlx::query!(
         r#"SELECT id AS "id!", password_hash, role, status, totp_enabled_at IS NOT NULL AS "totp!: i64" FROM users WHERE pseudonym = ?"#,
         login
@@ -343,9 +353,15 @@ pub async fn login(
     .await?;
     let Some(user) = user else {
         let _ = password::hash(req.password).await;
+        let _ = state
+            .limiter
+            .check(&account_key, LOGIN_FAILURES, LOGIN_FAILURE_WINDOW);
         return Err(ApiError::unauthorized("invalid_credentials"));
     };
     if !password::verify(req.password, user.password_hash.clone()).await {
+        let _ = state
+            .limiter
+            .check(&account_key, LOGIN_FAILURES, LOGIN_FAILURE_WINDOW);
         return Err(ApiError::unauthorized("invalid_credentials"));
     }
     if let Some(err) =

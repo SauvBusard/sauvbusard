@@ -1,8 +1,8 @@
-use super::{Target, is_blocked, under_review};
+use super::Target;
 use crate::domain::actor::Actor;
+use crate::domain::lookups::Lookups;
 use crate::domain::spec::Obj;
 use serde_json::Value;
-use sqlx::SqliteConnection;
 
 fn author_of(m: &Obj) -> Option<String> {
     m.get("author_id")
@@ -10,12 +10,7 @@ fn author_of(m: &Obj) -> Option<String> {
         .map(str::to_owned)
 }
 
-async fn shape_media(
-    conn: &mut SqliteConnection,
-    viewer: &Actor,
-    m: &mut Obj,
-    parent_hidden: bool,
-) -> Result<(), sqlx::Error> {
+fn shape_media(lk: &Lookups, viewer: &Actor, m: &mut Obj, parent_hidden: bool) {
     for (key, target) in [("photos", Target::Photo), ("videos", Target::Video)] {
         let Some(Value::Array(items)) = m.remove(key) else {
             continue;
@@ -25,10 +20,10 @@ async fn shape_media(
             for mut item in items {
                 let id = item["id"].as_str().unwrap_or_default().to_string();
                 let author = item["author_id"].as_str().map(str::to_owned);
-                if is_blocked(conn, &viewer.id, author.as_deref()).await? {
+                if lk.is_blocked(author.as_deref()) {
                     continue;
                 }
-                let review = under_review(conn, target, &id).await?;
+                let review = lk.under_review(target, &id);
                 if review && !viewer.is_admin() && !viewer.is_author(author.as_deref()) {
                     continue;
                 }
@@ -38,7 +33,6 @@ async fn shape_media(
         }
         m.insert(key.into(), Value::Array(kept));
     }
-    Ok(())
 }
 
 fn hide_author(m: &mut Obj) {
@@ -46,47 +40,37 @@ fn hide_author(m: &mut Obj) {
     m.insert("author_pseudonym".into(), Value::Null);
 }
 
-pub async fn observation(
-    conn: &mut SqliteConnection,
-    viewer: &Actor,
-    m: &mut Obj,
-) -> Result<(), sqlx::Error> {
+pub fn observation(lk: &Lookups, viewer: &Actor, m: &mut Obj) {
     let id = m["id"].as_str().unwrap_or_default().to_string();
     let author = author_of(m);
-    let hidden = is_blocked(conn, &viewer.id, author.as_deref()).await?;
-    let review = under_review(conn, Target::Observation, &id).await?;
+    let hidden = lk.is_blocked(author.as_deref());
+    let review = lk.under_review(Target::Observation, &id);
     m.insert("author_hidden".into(), Value::Bool(hidden));
     m.insert("under_review".into(), Value::Bool(review));
     if hidden || (review && !viewer.is_admin() && !viewer.is_author(author.as_deref())) {
         m.insert("notes".into(), Value::String(String::new()));
     }
-    shape_media(conn, viewer, m, hidden).await?;
+    shape_media(lk, viewer, m, hidden);
     if hidden {
         hide_author(m);
     }
-    Ok(())
 }
 
-pub async fn nest(
-    conn: &mut SqliteConnection,
-    viewer: &Actor,
-    m: &mut Obj,
-) -> Result<(), sqlx::Error> {
+pub fn nest(lk: &Lookups, viewer: &Actor, m: &mut Obj) {
     let id = m["id"].as_str().unwrap_or_default().to_string();
     let author = author_of(m);
     let hidden = match m.get("author_hidden") {
         Some(Value::Bool(b)) => *b,
-        _ => is_blocked(conn, &viewer.id, author.as_deref()).await?,
+        _ => lk.is_blocked(author.as_deref()),
     };
-    let review = under_review(conn, Target::Nest, &id).await?;
+    let review = lk.under_review(Target::Nest, &id);
     m.insert("author_hidden".into(), Value::Bool(hidden));
     m.insert("under_review".into(), Value::Bool(review));
     if review && !viewer.is_admin() && !viewer.is_author(author.as_deref()) {
         m.insert("remarks".into(), Value::Null);
     }
-    shape_media(conn, viewer, m, hidden).await?;
+    shape_media(lk, viewer, m, hidden);
     if hidden {
         hide_author(m);
     }
-    Ok(())
 }

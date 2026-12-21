@@ -48,20 +48,6 @@ pub fn photo_json(row: &sqlx::sqlite::SqliteRow) -> Value {
     })
 }
 
-pub async fn photos_of(
-    conn: &mut SqliteConnection,
-    column: &str,
-    id: &str,
-) -> Result<Vec<Value>, sqlx::Error> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT * FROM photos WHERE {column} = ? AND deleted_at IS NULL ORDER BY created_at, id"
-    )))
-    .bind(id)
-    .fetch_all(conn)
-    .await?;
-    Ok(rows.iter().map(photo_json).collect())
-}
-
 pub fn video_json(
     row: &sqlx::sqlite::SqliteRow,
     viewer: &Actor,
@@ -94,23 +80,6 @@ pub fn video_json(
         "content_url_expires_at": signed.map(|s| s.expires_at),
         "under_review": false,
     })
-}
-
-pub async fn videos_of(
-    conn: &mut SqliteConnection,
-    column: &str,
-    id: &str,
-    viewer: &Actor,
-    signer: &crate::media::sign::UrlSigner,
-) -> Result<Vec<Value>, sqlx::Error> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT * FROM videos WHERE {column} = ? AND deleted_at IS NULL AND (status = 'ready' OR author_id = ?) ORDER BY created_at, id"
-    )))
-    .bind(id)
-    .bind(&viewer.id)
-    .fetch_all(conn)
-    .await?;
-    Ok(rows.iter().map(|r| video_json(r, viewer, signer)).collect())
 }
 
 pub async fn counted_votes(

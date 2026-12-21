@@ -87,6 +87,8 @@ Pour une entité sensible, accès exact (`location_precision = "exact"`) : l'aut
 
 Journal d'audit : chaque fois qu'une entité sensible est servie en exact à quelqu'un qui n'en est pas l'auteur (coordinateur, admin), une ligne `access_audit (actor_id, entity_type, entity_id, day)` est insérée (`INSERT OR IGNORE`, une par jour). Idem pour l'export bordereau exact.
 
+Filtres spatiaux : pour une ligne que l'appelant ne voit pas en exact, `bbox` (et tout futur filtre ou tri spatial) porte sur le centre de la maille floutée, stocké dans `blur_lat`/`blur_lon` (recalculés au démarrage si `BLUR_GRID_M` change) ; une recherche par dichotomie ne localise donc rien plus finement que la maille.
+
 « Rejoindre » une observation (itinéraire) n'est proposé que si le spectateur a l'accès exact ou si l'observation n'est pas sensible. L'app ouvre l'application de navigation externe via `geo:`/`https://maps.apple.com`/`https://www.openstreetmap.org/directions` et affiche dans l'app la distance et le cap depuis la position courante. Aucun calcul d'itinéraire côté serveur.
 
 ## 6. Rôles et permissions
@@ -95,7 +97,7 @@ Journal d'audit : chaque fois qu'une entité sensible est servie en exact à que
 |---|---|---|---|---|
 | `GET /health`, `/reference`, `/stats/*`, `/exports/*` publics, `/snapshot/*`, `/sectors` | oui | oui | oui | oui |
 | Lire observations et nids (floutés selon §5) | non | oui | oui | oui |
-| Coordonnées exactes | non | les siennes | siennes + son secteur (audité) | toutes (audité) |
+| Coordonnées exactes | non | les siennes | siennes + son secteur (audité) | toutes avec une session 2FA (audité), sinon comme un observateur |
 | Créer / modifier / supprimer ses observations, nids, visites, poussins | non | oui | oui | oui |
 | Modifier nids, visites, poussins d'autrui | non | non | dans son secteur | oui |
 | Transition de statut de nid hors graphe | non | non | dans son secteur | oui |
@@ -318,7 +320,7 @@ Features : `auth`, `capture`, `observations`, `map`, `nests`, `community`, `stat
 ## 14. Points d'extension
 
 - **IA embarquée** : interface `PhotoAssistant` dans `core/device/` avec une implémentation v1 purement règles (`RuleBasedAssistant` : flou par variance du laplacien sur l'image réduite à 512 px, seuil configurable ; indice de doublon fourni par le serveur). Un futur pack (OCR de marques, suggestion `Circus sp.`) implémentera la même interface, téléchargé à la demande, jamais pré-remplissage silencieux. Voir `docs/research/offline-ai.md`.
-- **Doublons** : `GET /observations/{id}` renvoie `possible_duplicate_ids` (même espèce, < 500 m, ± 2 h, autre auteur ou même auteur).
+- **Doublons** : `GET /observations/{id}` renvoie `possible_duplicate_ids` (même espèce, < 500 m, ± 2 h, autre auteur ou même auteur), seulement si l'appelant voit l'observation en exact et en ne listant que des observations qu'il voit en exact.
 - **Commune automatique** (géocodage inverse), **effort de prospection** (sessions GPS), **Parquet** dans le snapshot, **export Darwin Core** vers GBIF : voir « Plus tard » dans `docs/plan/tasks.md`.
 - Nouvelles espèces ou cultures : ajout dans `reference.md`, puis les enums de l'OpenAPI, les `CHECK` SQL (nouvelle migration), `core/reference/` et `web/`.
 

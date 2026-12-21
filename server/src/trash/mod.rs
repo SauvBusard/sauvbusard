@@ -82,6 +82,24 @@ pub struct Located {
     pub moderated: bool,
 }
 
+pub async fn moderated(
+    conn: &mut SqliteConnection,
+    kind: &str,
+    id: &str,
+    deleted_at: &str,
+) -> Result<bool, sqlx::Error> {
+    let n: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM reports WHERE target_type = ? AND target_id = ? AND status = 'actioned'
+         AND resolution IN ('trash', 'trash_and_suspend') AND resolved_at >= ?",
+    )
+    .bind(kind)
+    .bind(id)
+    .bind(deleted_at)
+    .fetch_one(conn)
+    .await?;
+    Ok(n > 0)
+}
+
 pub async fn locate(
     conn: &mut SqliteConnection,
     kind: Kind,
@@ -106,18 +124,7 @@ pub async fn locate(
     let Some(r) = row else { return Ok(None) };
     let deleted_at: Option<String> = r.get("deleted_at");
     let moderated = match &deleted_at {
-        Some(at) => {
-            sqlx::query_scalar::<_, i64>(
-                "SELECT COUNT(*) FROM reports WHERE target_type = ? AND target_id = ? AND status = 'actioned'
-                 AND resolution IN ('trash', 'trash_and_suspend') AND resolved_at >= ?",
-            )
-            .bind(kind.as_str())
-            .bind(id)
-            .bind(at)
-            .fetch_one(conn)
-            .await?
-                > 0
-        }
+        Some(at) => moderated(conn, kind.as_str(), id, at).await?,
         None => false,
     };
     Ok(Some(Located {
