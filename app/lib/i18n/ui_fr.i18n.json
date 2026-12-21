@@ -1,0 +1,26 @@
+{
+  "sync": {
+    "up_to_date": "À jour",
+    "pending": "À envoyer",
+    "sending": "Envoi…",
+    "offline": "Hors ligne",
+    "failed": "Échec de l'envoi",
+    "pending_count": "À envoyer : $count"
+  },
+  "notice": {
+    "dismiss": "Fermer",
+    "offline_chip": "Hors ligne – vos saisies seront envoyées plus tard"
+  },
+  "picker": {
+    "empty": "Non renseignée",
+    "clear": "Effacer"
+  },
+  "field": {
+    "show_password": "Afficher le mot de passe",
+    "hide_password": "Masquer le mot de passe"
+  },
+  "stepper": {
+    "increase": "Augmenter",
+    "decrease": "Diminuer"
+  }
+}

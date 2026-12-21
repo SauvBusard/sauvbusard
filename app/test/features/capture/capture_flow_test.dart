@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart' show ButtonStyleButton, Icons;
+import 'package:material_ui/material_ui.dart' show ButtonStyleButton;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/auth/session.dart';
@@ -84,7 +84,7 @@ void main() {
     expect(rows.single.count, 3);
     expect(rows.single.wingTagCode, 'R12');
     expect(_qa('map.marker.${rows.single.id}'), findsOneWidget);
-    expect(find.byIcon(Icons.cloud_sync_outlined), findsOneWidget);
+    expect(_qa('shell.sync_now'), findsOneWidget);
     expect(find.text('1'), findsWidgets);
 
     await tester.tap(_qa('shell.nav.mine'));

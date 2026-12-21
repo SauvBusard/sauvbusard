@@ -176,10 +176,9 @@ class _Line extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.labelLarge),
-          ),
-          Text(value),
+          Text(label, style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(width: 12),
+          Expanded(child: Text(value, textAlign: TextAlign.end)),
         ],
       ),
     );

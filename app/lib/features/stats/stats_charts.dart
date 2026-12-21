@@ -333,7 +333,7 @@ class ChartLegend extends StatelessWidget {
             children: [
               Container(width: 12, height: 12, color: s.color),
               const SizedBox(width: 4),
-              Text(s.name, style: Theme.of(context).textTheme.labelSmall),
+              Flexible(child: Text(s.name, style: Theme.of(context).textTheme.labelSmall)),
             ],
           ),
       ],
