@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
+import '../../core/db/db_provider.dart';
 import '../../core/device/providers.dart';
+import '../../core/sync/sync_engine.dart' show SyncPhase, syncPhaseProvider;
 
 enum ReportTarget { observation, nest, photo, video, user }
 
@@ -21,6 +24,10 @@ const defaultReportReasons = [
   'spam',
   'other',
 ];
+
+const pendingModerationPref = 'pending_moderation';
+const _maxPendingReports = 50;
+const _maxPendingBlocks = 200;
 
 class _PendingReport {
   const _PendingReport(this.body);
@@ -47,8 +54,83 @@ class BlocksNotifier extends Notifier<BlocksState> {
     ref.listen(onlineProvider, (previous, next) {
       if (next.value == true) unawaited(flush());
     });
-    Future<void>.microtask(refresh);
+    ref.listen(syncPhaseProvider, (previous, next) {
+      if (next == SyncPhase.syncing) unawaited(flush());
+    });
+    Future<void>.microtask(_start);
     return const BlocksState();
+  }
+
+  Future<void> _start() async {
+    await _restore();
+    await refresh();
+    if (ref.read(onlineProvider).value != false) await flush();
+  }
+
+  Future<void> _restore() async {
+    try {
+      final raw = await ref.read(kvDaoProvider).pref(pendingModerationPref);
+      if (raw == null) return;
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      final me = ref.read(currentUserProvider)?.id;
+      if (json['user'] != me) {
+        if (me != null) await ref.read(kvDaoProvider).removePref(pendingModerationPref);
+        return;
+      }
+      final restoredReports = [
+        for (final r in (json['reports'] as List<dynamic>? ?? const []))
+          _PendingReport(Map<String, Object?>.from(r as Map)),
+      ];
+      final restoredBlocks = Map<String, String?>.from(
+        json['blocks'] as Map? ?? const {},
+      );
+      final restoredUnblocks = [
+        for (final id in (json['unblocks'] as List<dynamic>? ?? const []))
+          id as String,
+      ];
+      final known = {for (final r in _pendingReports) r.body['id']};
+      _pendingReports.insertAll(0, [
+        for (final r in restoredReports)
+          if (!known.contains(r.body['id'])) r,
+      ]);
+      _pendingUnblocks.addAll(restoredUnblocks);
+      state = BlocksState(
+        users: {...restoredBlocks, ...state.users},
+        pendingBlocks: {...restoredBlocks.keys, ...state.pendingBlocks},
+      );
+    } on Object {
+      await ref.read(kvDaoProvider).removePref(pendingModerationPref);
+    }
+  }
+
+  void _persist() {
+    while (_pendingReports.length > _maxPendingReports) {
+      _pendingReports.removeAt(0);
+    }
+    final kv = ref.read(kvDaoProvider);
+    final blocks = state.pendingBlocks.toList();
+    final keptBlocks = blocks.length > _maxPendingBlocks
+        ? blocks.sublist(blocks.length - _maxPendingBlocks)
+        : blocks;
+    final unblocks = _pendingUnblocks.toList();
+    final keptUnblocks = unblocks.length > _maxPendingBlocks
+        ? unblocks.sublist(unblocks.length - _maxPendingBlocks)
+        : unblocks;
+    if (_pendingReports.isEmpty && keptBlocks.isEmpty && keptUnblocks.isEmpty) {
+      unawaited(kv.removePref(pendingModerationPref));
+      return;
+    }
+    unawaited(
+      kv.setPref(
+        pendingModerationPref,
+        jsonEncode({
+          'user': ref.read(currentUserProvider)?.id,
+          'reports': [for (final r in _pendingReports) r.body],
+          'blocks': {for (final id in keptBlocks) id: state.users[id]},
+          'unblocks': keptUnblocks,
+        }),
+      ),
+    );
   }
 
   Future<void> refresh() async {
@@ -89,6 +171,7 @@ class BlocksNotifier extends Notifier<BlocksState> {
           users: state.users,
           pendingBlocks: {...state.pendingBlocks, userId},
         );
+        _persist();
         return BlockOutcome.queued;
       }
       _drop(userId);
@@ -106,6 +189,7 @@ class BlocksNotifier extends Notifier<BlocksState> {
     } on ApiException catch (e) {
       if (e.isNetwork) {
         _pendingUnblocks.add(userId);
+        _persist();
         return BlockOutcome.queued;
       }
       await refresh();
@@ -118,6 +202,7 @@ class BlocksNotifier extends Notifier<BlocksState> {
       users: {...state.users}..remove(userId),
       pendingBlocks: {...state.pendingBlocks}..remove(userId),
     );
+    _persist();
   }
 
   Future<ReportOutcome> report({
@@ -140,6 +225,7 @@ class BlocksNotifier extends Notifier<BlocksState> {
     } on ApiException catch (e) {
       if (e.isNetwork) {
         _pendingReports.add(_PendingReport(body));
+        _persist();
         return ReportOutcome.queued;
       }
       return switch (e.status) {
@@ -162,6 +248,7 @@ class BlocksNotifier extends Notifier<BlocksState> {
             users: state.users,
             pendingBlocks: {...state.pendingBlocks}..remove(id),
           );
+          _persist();
         } on ApiException catch (e) {
           if (e.isNetwork) return;
           _drop(id);
@@ -171,18 +258,22 @@ class BlocksNotifier extends Notifier<BlocksState> {
         try {
           await api.delete('/me/blocks/$id', (d) => d);
           _pendingUnblocks.remove(id);
+          _persist();
         } on ApiException catch (e) {
           if (e.isNetwork) return;
           _pendingUnblocks.remove(id);
+          _persist();
         }
       }
       for (final pending in [..._pendingReports]) {
         try {
           await api.post('/reports', (d) => d, body: pending.body);
           _pendingReports.remove(pending);
+          _persist();
         } on ApiException catch (e) {
           if (e.isNetwork) return;
           _pendingReports.remove(pending);
+          _persist();
         }
       }
     } finally {
