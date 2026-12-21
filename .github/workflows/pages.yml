@@ -1,0 +1,51 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'brand/logo.svg'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Assemble site
+        env:
+          PRIVACY_CONTACT_EMAIL: ${{ vars.PRIVACY_CONTACT_EMAIL }}
+        run: |
+          [[ "$PRIVACY_CONTACT_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]] || { echo "PRIVACY_CONTACT_EMAIL variable is missing"; exit 1; }
+          mkdir _site
+          cp -R site/. _site/
+          cp brand/logo.svg _site/logo.svg
+          cp web/public/favicon-32.png _site/favicon.png
+          cp brand/partners/lpo-54-55-88.png _site/lpo-54-55-88.png
+          grep -rl '__PRIVACY_CONTACT_EMAIL__' _site | xargs sed -i "s|__PRIVACY_CONTACT_EMAIL__|$PRIVACY_CONTACT_EMAIL|g"
+          ! grep -r '__[A-Z_]*__' _site
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment

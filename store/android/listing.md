@@ -13,9 +13,9 @@ Textes dans `fr-FR/` (format supply). Limites : titre 30, description courte 80,
 | Catégorie | Outils (proposition, à confirmer par le propriétaire parmi les choix de la console ; alternative : Éducation) |
 | Étiquettes | choisir dans la console celles liées à la nature et à l'observation si proposées |
 | Email de contact | valeur de la variable GitHub `PRIVACY_CONTACT_EMAIL` (Settings > Secrets and variables > Actions > Variables) |
-| Site web | `https://sauvbusard.github.io/sauvbusard/` (placeholder, à remplacer par l'URL publiée) |
-| Politique de confidentialité | `https://sauvbusard.github.io/sauvbusard/privacy` (placeholder : la politique doit être rédigée et publiée avant la soumission, voir `docs/privacy.md` §9) |
-| Suppression de compte (URL) | Même page que la politique, rubrique « Supprimer son compte » (placeholder, à publier). La suppression est aussi disponible dans l'app : Réglages. |
+| Site web | `https://sauvbusard.github.io/sauvbusard/` |
+| Politique de confidentialité | `https://sauvbusard.github.io/sauvbusard/privacy/` |
+| Suppression de compte (URL) | `https://sauvbusard.github.io/sauvbusard/privacy/#supprimer-son-compte`. La suppression est aussi disponible dans l'app : Réglages. |
 | Publicités | Non |
 | Accès à l'app | Compte requis pour saisir ; renseigner dans « Accès à l'application » des identifiants de test d'un compte fictif créé par le propriétaire (jamais un compte réel) |
 
@@ -46,7 +46,6 @@ Types de données collectées (cocher uniquement ceux-ci) :
 
 | Catégorie Play | Type | Collectée | Partagée | Obligatoire | Finalité |
 |---|---|---|---|---|---|
-| Infos personnelles | Adresse e-mail | Oui | Non | Oui | Gestion du compte, fonctionnalités de l'app |
 | Infos personnelles | Nom (pseudonyme, nom affiché facultatif) | Oui | Non | Oui (pseudonyme) | Gestion du compte, fonctionnalités de l'app |
 | Infos personnelles | ID utilisateur | Oui | Non | Oui | Gestion du compte, fonctionnalités de l'app |
 | Position | Position précise | Oui | Non | Oui pour saisir une observation | Fonctionnalités de l'app (uniquement pendant l'utilisation, jamais en arrière-plan) |

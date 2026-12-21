@@ -13,9 +13,9 @@ Textes dans `fr-FR/` (format deliver). Limites : nom 30, sous-titre 30, mots-cl�
 | Catégorie principale | Référence (proposition) ; catégorie secondaire : Utilitaires (proposition, à confirmer) |
 | Prix | Gratuit |
 | Copyright | `2026 SauvBusard contributors, LPO Meurthe-et-Moselle, Meuse, Vosges` (aligné sur `LICENSE`) |
-| URL d'assistance | `fr-FR/support_url.txt` (placeholder à remplacer par l'URL publiée) |
+| URL d'assistance | `fr-FR/support_url.txt`  |
 | URL marketing | `fr-FR/marketing_url.txt` |
-| URL de la politique de confidentialité | `fr-FR/privacy_url.txt` (la politique doit être publiée avant la soumission, voir `docs/privacy.md` §9) |
+| URL de la politique de confidentialité | `fr-FR/privacy_url.txt` |
 | Contact de l'équipe de revue | email : valeur de la variable GitHub `PRIVACY_CONTACT_EMAIL` ; nom et téléphone : à fournir par le propriétaire |
 | Compte de démonstration pour la revue | Compte fictif créé par le propriétaire sur le serveur de production ; identifiants saisis dans « Informations de connexion » (jamais dans le dépôt) |
 | Conformité à l'export (chiffrement) | L'app n'utilise que le chiffrement HTTPS du système : répondre « exempté » après lecture des questions de la console |
@@ -32,7 +32,6 @@ Données collectées, toutes « liées à l'identité de l'utilisateur », final
 
 | Type Apple | Donnée | Finalités |
 |---|---|---|
-| Coordonnées | Adresse e-mail | Fonctionnalités de l'app, gestion de compte |
 | Coordonnées | Nom (pseudonyme, nom affiché facultatif) | Fonctionnalités de l'app |
 | Localisation | Localisation précise | Fonctionnalités de l'app |
 | Contenu utilisateur | Photos | Fonctionnalités de l'app |

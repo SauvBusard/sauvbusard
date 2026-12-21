@@ -318,7 +318,7 @@ Features : `auth`, `capture`, `observations`, `map`, `nests`, `community`, `stat
 
 - CI GitHub Actions, Linux uniquement, filtrée par chemins : `server`, `app`, `web`, `qa` (parcours complet, captures en artefacts), sécurité (CodeQL, OSV-Scanner, cargo-deny, Trivy). Dependabot pour cargo, pub, npm, github-actions, docker, avec fusion automatique des mises à jour mineures et correctifs une fois la CI verte.
 - Toutes les actions tierces sont épinglées par SHA de commit complet, version en commentaire de fin de ligne.
-- Publication **manuelle** uniquement (`workflow_dispatch`, épinglés dans l'onglet Actions) : « Release — apps » (APK universel et par ABI signés, AAB, IPA signé pour TestFlight et IPA non signé pour SideStore, sommes de contrôle, GitHub Release, envoi optionnel Play interne et TestFlight ; un seul job macOS), « Release — server » (image GHCR multi-arch), « Release — web » (site d'analyse et app Flutter web sur GitHub Pages).
+- Publication **manuelle** uniquement (`workflow_dispatch`, épinglés dans l'onglet Actions) : « Release — apps » (APK universel et par ABI signés, AAB, IPA signé pour TestFlight et IPA non signé pour SideStore, sommes de contrôle, GitHub Release, envoi optionnel Play interne et TestFlight ; un seul job macOS), « Release — server » (image GHCR multi-arch). Le site d'analyse et l'app web sont construits par le conteneur `web` de la pile Coolify ; le site public `site/` est publié sur GitHub Pages par le workflow « Pages ».
 - Installation hors stores : Obtainium (Android) et source SideStore/AltStore `store/sidestore/apps.json` (iOS). Détails : `docs/release/`, `docs/install/`, `docs/plan/tasks.md`.
 
 ## 16. Tableau de bord d'administration (site `web/`)

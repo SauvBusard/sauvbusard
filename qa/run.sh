@@ -3,10 +3,15 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 QA="$ROOT/qa"
-API_PORT=8787
-WEB_APP_PORT=8788
-WEB_PORT=8789
+free_port() {
+  node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'
+}
+API_PORT="${QA_API_PORT:-$(free_port)}"
+WEB_APP_PORT="${QA_WEB_APP_PORT:-$(free_port)}"
+WEB_PORT="${QA_WEB_PORT:-$(free_port)}"
 API_URL="http://127.0.0.1:$API_PORT"
+profile="${QA_SERVER_PROFILE:-release}"
+export TZ="${QA_TZ:-Europe/Paris}"
 
 only=""
 scenario=""
@@ -34,7 +39,9 @@ esac
 targets=(app web-app web)
 [[ -n "$only" ]] && targets=("$only")
 
-node "$QA/coverage.mjs" "${allow_missing[@]}"
+if [[ -z "${QA_SKIP_COVERAGE:-}" ]]; then
+  node "$QA/coverage.mjs" "${allow_missing[@]}"
+fi
 
 run_id="$(date -u +%Y%m%d-%H%M%S)"
 run_dir="$QA/artifacts/$run_id"
@@ -79,8 +86,14 @@ if [[ ! -d "$QA/node_modules" ]]; then
 fi
 
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
-cargo build --release --manifest-path "$ROOT/server/Cargo.toml"
-server_bin="${CARGO_TARGET_DIR:-$ROOT/server/target}/release/sauvbusard-server"
+if [[ -n "${QA_SERVER_BIN:-}" ]]; then
+  server_bin="$QA_SERVER_BIN"
+else
+  profile_flag=()
+  [[ "$profile" == "release" ]] && profile_flag=(--release)
+  cargo build "${profile_flag[@]}" --manifest-path "$ROOT/server/Cargo.toml"
+  server_bin="${CARGO_TARGET_DIR:-$ROOT/server/target}/$profile/sauvbusard-server"
+fi
 
 mkdir -p "$ROOT/app/assets/qa"
 cp "$QA"/seed/images/*.jpg "$ROOT/app/assets/qa/"
@@ -146,51 +159,88 @@ dart_defines=(
   --dart-define="QA_ARTIFACTS_DIR=$run_dir"
 )
 
+merge_playwright_json() {
+  local part="$1" merged="$2"
+  node -e '
+    const fs = require("fs");
+    const [part, merged] = process.argv.slice(1);
+    if (!fs.existsSync(part)) process.exit(0);
+    const p = JSON.parse(fs.readFileSync(part, "utf8"));
+    const m = fs.existsSync(merged) ? JSON.parse(fs.readFileSync(merged, "utf8")) : { suites: [] };
+    m.suites.push(...(p.suites ?? []));
+    fs.writeFileSync(merged, JSON.stringify(m));
+    fs.rmSync(part);
+  ' "$part" "$merged"
+}
+
 playwright_run() {
-  local project="$1"
+  local project="$1" tag="$2" status=0
   local grep_args=()
   [[ -n "$scenario" ]] && grep_args=(--grep "$scenario")
-  QA_RUN_DIR="$run_dir" \
-    QA_PW_JSON="$run_dir/$project/playwright.json" \
-    QA_API_URL="$API_URL" \
-    QA_SEED_DIR="$QA/seed" \
-    QA_WEB_APP_URL="http://127.0.0.1:$WEB_APP_PORT" \
-    QA_WEB_URL="http://127.0.0.1:$WEB_PORT" \
-    pnpm -C "$QA" exec playwright test --project="$project" --pass-with-no-tests "${grep_args[@]}"
+  local spec name part
+  for spec in "$ROOT"/web/e2e/*.spec.ts; do
+    grep -qE "$tag" "$spec" || continue
+    if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$spec"; then continue; fi
+    name="$(basename "$spec" .spec.ts)"
+    part="$run_dir/$project/part-$name.json"
+    if [[ "$project" == "web-app" ]]; then fresh_server "$project-$name"; fi
+    QA_RUN_DIR="$run_dir" \
+      QA_PW_JSON="$part" \
+      QA_API_URL="$API_URL" \
+      QA_SEED_DIR="$QA/seed" \
+      QA_WEB_APP_URL="http://127.0.0.1:$WEB_APP_PORT" \
+      QA_WEB_URL="http://127.0.0.1:$WEB_PORT" \
+      pnpm -C "$QA" exec playwright test "$spec" --project="$project" --pass-with-no-tests "${grep_args[@]}" || status=$?
+    merge_playwright_json "$part" "$run_dir/$project/playwright.json"
+  done
+  return "$status"
 }
 
 target_app() {
-  fresh_server app
   [[ -x "$ROOT/app/tool/gen.sh" ]] && "$ROOT/app/tool/gen.sh"
   local name_args=()
   [[ -n "$scenario" ]] && name_args=(--name "$scenario")
-  (
-    cd "$ROOT/app"
-    QA_ARTIFACTS_DIR="$run_dir" xvfb-run -a flutter test integration_test -d linux "${dart_defines[@]}" "${name_args[@]}"
-  )
+  local mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+  if [[ -z "${__EGL_VENDOR_LIBRARY_FILENAMES:-}" && -f "$mesa" ]]; then
+    export __EGL_VENDOR_LIBRARY_FILENAMES="$mesa"
+  fi
+  local status=0 file
+  for file in "$ROOT"/app/integration_test/p*_test.dart; do
+    if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$file"; then continue; fi
+    fresh_server "app-$(basename "$file" _test.dart)"
+    (
+      cd "$ROOT/app"
+      QA_ARTIFACTS_DIR="$run_dir" xvfb-run -a -s "-screen 0 1280x1024x24" \
+        flutter test "integration_test/$(basename "$file")" -d linux "${dart_defines[@]}" "${name_args[@]}"
+    ) || status=$?
+  done
+  return "$status"
 }
 
 target_web_app() {
   [[ -x "$ROOT/app/tool/gen.sh" ]] && "$ROOT/app/tool/gen.sh"
   (cd "$ROOT/app" && flutter build web "${dart_defines[@]}")
-  fresh_server web-app
   serve_static "$ROOT/app/build/web" "$WEB_APP_PORT"
-  playwright_run web-app
+  playwright_run web-app @web-app
 }
 
 target_web() {
   fresh_server web
-  (
-    server_env "$tmp/db-web"
-    "$server_bin" snapshot --out "$tmp/snapshot"
-  ) >>"$run_dir/server.log" 2>&1
+  if [[ -n "${QA_SNAPSHOT_DIR:-}" ]]; then
+    cp -r "$QA_SNAPSHOT_DIR" "$tmp/snapshot"
+  else
+    (
+      server_env "$tmp/db-web"
+      "$server_bin" snapshot --out "$tmp/snapshot"
+    ) >>"$run_dir/server.log" 2>&1
+  fi
   pnpm -C "$ROOT/web" install --frozen-lockfile
   VITE_SNAPSHOT_URL=/snapshot pnpm -C "$ROOT/web" build
   rm -rf "$tmp/web-dist"
   cp -r "$ROOT/web/dist" "$tmp/web-dist"
   cp -r "$tmp/snapshot" "$tmp/web-dist/snapshot"
   serve_static "$tmp/web-dist" "$WEB_PORT"
-  playwright_run web
+  playwright_run web '@web([^-]|$)'
 }
 
 ran=()

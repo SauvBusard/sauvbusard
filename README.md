@@ -77,7 +77,7 @@ Busard cendré, busard Saint-Martin, busard des roseaux, busard pâle, et « bus
 | Android | APK des releases GitHub, mises à jour par [Obtainium](docs/install/obtainium.md) | à la première release |
 | iOS | App Store | à venir |
 | iOS | IPA des releases GitHub, installée par [SideStore](docs/install/sidestore.md) | à la première release |
-| Web | app et site d'analyse sur GitHub Pages | à la première release |
+| Web | app sur `bird.bb-bbb.com/app/`, site d'analyse sur `bird.bb-bbb.com` | au déploiement |
 
 ## Données ouvertes
 
@@ -164,7 +164,7 @@ cd web && pnpm check && pnpm test
 - **Parcours QA vivant** : chaque fonctionnalité visible a son scénario dans [`docs/qa/parcours.md`](docs/qa/parcours.md), rejoué comme le ferait un humain par `qa/run.sh`. Une fonctionnalité sans scénario n'est pas terminée.
 - **CI ciblée** : seuls les composants touchés sont construits et testés.
 - **Sécurité** : CodeQL, OSV-Scanner et Trivy à chaque changement ; dépendances suivies par Dependabot ; actions épinglées par SHA.
-- **Releases manuelles** : trois workflows lancés à la main publient les apps, le serveur et le site. Voir [`docs/release/release-process.md`](docs/release/release-process.md).
+- **Releases manuelles** : deux workflows lancés à la main publient les apps et le serveur ; le site et l'app web se déploient seuls. Voir [`docs/release/release-process.md`](docs/release/release-process.md).
 
 ## Documentation
 

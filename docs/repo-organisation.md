@@ -72,6 +72,6 @@ Publication manuelle uniquement (`workflow_dispatch`, workflows épinglés dans 
 
 - « Release — apps » : APK signés (universel et par ABI), AAB, IPA signé (TestFlight) et non signé (SideStore), sommes SHA-256, GitHub Release, envoi optionnel Play interne et TestFlight.
 - « Release — server » : image multi-arch `ghcr.io/sauvbusard/sauvbusard-server`.
-- « Release — web » : site d'analyse et app web sur GitHub Pages.
+- « Pages » (automatique) : site public `site/` sur GitHub Pages ; le site d'analyse et l'app web sont servis par la pile Coolify (`docker-compose.yml`).
 
 Procédure : [`release/release-process.md`](release/release-process.md).
