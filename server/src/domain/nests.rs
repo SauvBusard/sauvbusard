@@ -1,5 +1,5 @@
 use super::actor::Actor;
-use super::observations::{Outcome, parse_object};
+use super::observations::{Outcome, Precondition, next_version, parse_object, with_current_stamp};
 use super::project;
 use super::reference::{chick_age_days, national_species_code, transition_allowed};
 use super::spec::{self, Obj, row_json, upsert, validate};
@@ -15,9 +15,21 @@ use chrono::{Duration, NaiveDate};
 use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection};
 
-pub const SELECT: &str =
-    "SELECT n.*, CASE WHEN u.deletion_due_at IS NULL THEN u.pseudonym END AS author_pseudonym, c.contact AS farmer_contact FROM nests n
-    LEFT JOIN users u ON u.id = n.author_id LEFT JOIN nest_farmer_contacts c ON c.nest_id = n.id";
+macro_rules! columns {
+    () => {
+        "SELECT n.*, CASE WHEN u.deletion_due_at IS NULL THEN u.pseudonym END AS author_pseudonym, c.contact AS farmer_contact"
+    };
+}
+
+macro_rules! from {
+    () => {
+        " FROM nests n LEFT JOIN users u ON u.id = n.author_id LEFT JOIN nest_farmer_contacts c ON c.nest_id = n.id"
+    };
+}
+
+pub const COLUMNS: &str = columns!();
+pub const FROM: &str = from!();
+pub const SELECT: &str = concat!(columns!(), from!());
 
 pub async fn view_row(
     conn: &mut SqliteConnection,
@@ -213,7 +225,24 @@ pub async fn write(
     raw: &Value,
     note: Option<String>,
 ) -> ApiResult<(String, Outcome)> {
-    let obj = parse_object(raw)?;
+    write_with(state, actor, raw, note, None).await
+}
+
+pub async fn write_with(
+    state: &AppState,
+    actor: &Actor,
+    raw: &Value,
+    note: Option<String>,
+    pre: Option<&Precondition>,
+) -> ApiResult<(String, Outcome)> {
+    let parsed = parse_object(raw)?;
+    let stamped;
+    let obj = if pre.is_some() {
+        stamped = with_current_stamp(parsed);
+        &stamped
+    } else {
+        parsed
+    };
     let sp = spec::nest();
     let mut errors: Vec<FieldError> = Vec::new();
     let mut vals = validate(&sp.fields, obj, &mut errors);
@@ -266,8 +295,15 @@ pub async fn write(
             return Err(ApiError::forbidden("forbidden"));
         }
         let stored: String = row.get("updated_at");
-        if vals["updated_at"].as_str().unwrap_or_default() <= stored.as_str() {
-            return Ok((id, Outcome::Stale));
+        match pre {
+            Some(p) if !p.matches(&stored) => return Ok((id, Outcome::Stale)),
+            Some(_) => {
+                vals.insert("updated_at".into(), Value::String(next_version(&stored)));
+            }
+            None if vals["updated_at"].as_str().unwrap_or_default() <= stored.as_str() => {
+                return Ok((id, Outcome::Stale));
+            }
+            None => {}
         }
         let from: String = row.get("status");
         if !actor.privileged_on(sector.as_deref()) && !transition_allowed(&from, &new_status) {
@@ -449,7 +485,8 @@ pub async fn transition(
     id: &str,
     to: &str,
     note: Option<String>,
-) -> ApiResult<()> {
+    pre: Option<&Precondition>,
+) -> ApiResult<Outcome> {
     let row = {
         let mut conn = state.pool.acquire().await?;
         sqlx::query("SELECT * FROM nests WHERE id = ?")
@@ -476,10 +513,10 @@ pub async fn transition(
             time::bump(&stored)
         }),
     );
-    let (_, outcome) = write(state, actor, &Value::Object(m), note).await?;
-    match outcome {
-        Outcome::Applied => Ok(()),
-        Outcome::Stale => Err(ApiError::conflict("stale")),
+    let (_, outcome) = write_with(state, actor, &Value::Object(m), note, pre).await?;
+    match (outcome, pre) {
+        (Outcome::Stale, None) => Err(ApiError::conflict("stale")),
+        (outcome, _) => Ok(outcome),
     }
 }
 
@@ -504,7 +541,24 @@ pub async fn write_child(
     kind: Child,
     raw: &Value,
 ) -> ApiResult<(String, Outcome)> {
-    let obj = parse_object(raw)?;
+    write_child_with(state, actor, kind, raw, None).await
+}
+
+pub async fn write_child_with(
+    state: &AppState,
+    actor: &Actor,
+    kind: Child,
+    raw: &Value,
+    pre: Option<&Precondition>,
+) -> ApiResult<(String, Outcome)> {
+    let parsed = parse_object(raw)?;
+    let stamped;
+    let obj = if pre.is_some() {
+        stamped = with_current_stamp(parsed);
+        &stamped
+    } else {
+        parsed
+    };
     let sp = kind.spec();
     let mut errors: Vec<FieldError> = Vec::new();
     let mut vals: Obj = validate(&sp.fields, obj, &mut errors);
@@ -545,8 +599,15 @@ pub async fn write_child(
             return Err(ApiError::forbidden("forbidden"));
         }
         let stored: String = row.get("updated_at");
-        if vals["updated_at"].as_str().unwrap_or_default() <= stored.as_str() {
-            return Ok((id, Outcome::Stale));
+        match pre {
+            Some(p) if !p.matches(&stored) => return Ok((id, Outcome::Stale)),
+            Some(_) => {
+                vals.insert("updated_at".into(), Value::String(next_version(&stored)));
+            }
+            None if vals["updated_at"].as_str().unwrap_or_default() <= stored.as_str() => {
+                return Ok((id, Outcome::Stale));
+            }
+            None => {}
         }
     } else if !actor.can_edit(p_author.as_deref(), p_sector.as_deref()) {
         return Err(ApiError::forbidden("forbidden"));
@@ -655,75 +716,4 @@ pub async fn soft_delete_child(
     tx.commit().await?;
     crate::stats::clear_cache();
     Ok(())
-}
-
-pub struct ListFilter {
-    pub bbox: Option<(f64, f64, f64, f64)>,
-    pub species: Vec<String>,
-    pub statuses: Vec<String>,
-    pub year: Option<i64>,
-    pub sector_id: Option<String>,
-    pub mine: bool,
-    pub limit: i64,
-    pub cursor: Option<(String, String)>,
-}
-
-pub async fn list(
-    state: &AppState,
-    viewer: &Actor,
-    f: ListFilter,
-) -> ApiResult<(Vec<Value>, Option<(String, String)>)> {
-    let mut qb =
-        sqlx::QueryBuilder::<sqlx::Sqlite>::new(format!("{SELECT} WHERE n.deleted_at IS NULL"));
-    if let Some((a, b, c, d)) = f.bbox {
-        qb.push(" AND n.lon >= ")
-            .push_bind(a)
-            .push(" AND n.lat >= ")
-            .push_bind(b);
-        qb.push(" AND n.lon <= ")
-            .push_bind(c)
-            .push(" AND n.lat <= ")
-            .push_bind(d);
-    }
-    for (col, list) in [("species", &f.species), ("status", &f.statuses)] {
-        if !list.is_empty() {
-            qb.push(format!(" AND n.{col} IN ("));
-            let mut sep = qb.separated(", ");
-            for s in list {
-                sep.push_bind(s.clone());
-            }
-            qb.push(")");
-        }
-    }
-    if let Some(y) = f.year {
-        qb.push(" AND n.season_year = ").push_bind(y);
-    }
-    if let Some(s) = &f.sector_id {
-        qb.push(" AND n.sector_id = ").push_bind(s.clone());
-    }
-    if f.mine {
-        qb.push(" AND n.author_id = ").push_bind(viewer.id.clone());
-    }
-    if let Some((at, id)) = &f.cursor {
-        qb.push(" AND (n.updated_at, n.id) < (")
-            .push_bind(at.clone())
-            .push(", ")
-            .push_bind(id.clone())
-            .push(")");
-    }
-    qb.push(" ORDER BY n.updated_at DESC, n.id DESC LIMIT ")
-        .push_bind(f.limit + 1);
-    let mut conn = state.pool.acquire().await?;
-    let rows = qb.build().fetch_all(&mut *conn).await?;
-    let more = rows.len() as i64 > f.limit;
-    let mut items = Vec::new();
-    let mut last = None;
-    for row in rows.iter().take(f.limit as usize) {
-        items.push(view_row(&mut conn, row, viewer, state.blur_grid()).await?.0);
-        last = Some((
-            row.get::<String, _>("updated_at"),
-            row.get::<String, _>("id"),
-        ));
-    }
-    Ok((items, if more { last } else { None }))
 }

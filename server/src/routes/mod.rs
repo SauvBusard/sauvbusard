@@ -2,18 +2,22 @@ pub mod admin;
 pub mod admin_reports;
 pub mod admin_system;
 pub mod admin_users;
+pub mod batch;
 pub mod community;
 pub mod me;
+pub mod media;
 pub mod media_common;
 pub mod nests;
 pub mod observations;
 pub mod photos;
 pub mod reports;
+pub mod search;
 pub mod security;
 pub mod system;
 pub mod trash;
 pub mod util;
 pub mod videos;
+pub mod views;
 
 use crate::app::AppState;
 use crate::moderation::guard::{guard_photo, guard_video, terms_gate};
@@ -62,6 +66,10 @@ pub fn api(state: &AppState) -> Router<AppState> {
         .route("/admin/trash", get(trash::admin_trash))
         .route("/admin/summary", get(admin_system::summary))
         .route("/admin/storage", get(admin_system::storage))
+        .route(
+            "/admin/snapshot/refresh",
+            post(admin_system::refresh_snapshot),
+        )
         .route("/admin/health", get(admin_system::health))
         .route("/admin/events", get(admin_system::events))
         .route("/admin/users", get(admin_users::list))
@@ -168,6 +176,11 @@ pub fn api(state: &AppState) -> Router<AppState> {
             "/sync/push",
             post(crate::sync::push).route_layer(gate.clone()),
         )
+        .route("/batch", post(batch::batch).route_layer(gate.clone()))
+        .route("/search", get(search::search))
+        .route("/media", get(media::list))
+        .route("/me/views", get(views::list))
+        .route("/me/views/{id}", put(views::put).delete(views::delete))
         .route("/reports", post(reports::create).route_layer(gate))
         .route("/me/reports", get(reports::list_mine))
         .route("/me/blocks", get(reports::list_blocks))
@@ -216,6 +229,7 @@ pub fn app(state: AppState) -> Router {
         axum::http::header::CONTENT_DISPOSITION,
         axum::http::header::CONTENT_RANGE,
         axum::http::header::ACCEPT_RANGES,
+        axum::http::header::ETAG,
         header::HeaderName::from_static("upload-offset"),
     ];
     if origins.iter().any(|o| o == "*") {
@@ -242,6 +256,7 @@ pub fn app(state: AppState) -> Router {
                     header::CONTENT_TYPE,
                     header::CONTENT_RANGE,
                     header::RANGE,
+                    header::IF_MATCH,
                     header::HeaderName::from_static("x-requested-with"),
                 ])
                 .allow_origin(

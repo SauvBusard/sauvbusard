@@ -34,6 +34,28 @@ pub fn blocked(status: &str) -> Option<ApiError> {
     }
 }
 
+pub async fn blocked_for(
+    conn: &mut SqliteConnection,
+    user_id: &str,
+    status: &str,
+) -> Result<Option<ApiError>, sqlx::Error> {
+    let Some(err) = blocked(status) else {
+        return Ok(None);
+    };
+    if status != "rejected" {
+        return Ok(Some(err));
+    }
+    let reason: Option<String> = sqlx::query_scalar("SELECT status_reason FROM users WHERE id = ?")
+        .bind(user_id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .flatten();
+    Ok(Some(match reason.filter(|r| !r.trim().is_empty()) {
+        Some(r) => err.detail(r),
+        None => err,
+    }))
+}
+
 pub async fn event(
     conn: &mut SqliteConnection,
     user_id: &str,

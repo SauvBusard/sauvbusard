@@ -1,4 +1,4 @@
-use super::accounts::{blocked, revoke_all_families};
+use super::accounts::{blocked_for, revoke_all_families};
 use super::{me_json, token};
 use crate::app::AppState;
 use crate::domain::time;
@@ -239,7 +239,7 @@ pub async fn refresh(
     let Some(user) = user else {
         return Err(ApiError::unauthorized("refresh_invalid"));
     };
-    if let Some(err) = blocked(&user.get::<String, _>("status")) {
+    if let Some(err) = blocked_for(&mut tx, &user_id, &user.get::<String, _>("status")).await? {
         revoke_all_families(&mut tx, &user_id, &at).await?;
         tx.commit().await?;
         return Err(err);
