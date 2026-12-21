@@ -27,7 +27,10 @@ jobs:
       server: ${{ steps.filter.outputs.server }}
       app: ${{ steps.filter.outputs.app }}
       android: ${{ steps.filter.outputs.android }}
+      media: ${{ steps.filter.outputs.media }}
       web: ${{ steps.filter.outputs.web }}
+      duckdb: ${{ steps.filter.outputs.duckdb }}
+      docker: ${{ steps.filter.outputs.docker }}
       openapi: ${{ steps.filter.outputs.openapi }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,13 +47,40 @@ jobs:
             app:
               - 'app/**'
               - 'docs/api/openapi.yaml'
+              - '.github/actions/media-hook-cache/**'
               - '.github/workflows/ci.yml'
             android:
               - 'app/android/**'
+              - 'app/packages/**'
               - 'app/pubspec.*'
+              - '.github/workflows/ci.yml'
+            media:
+              - 'app/packages/busard_media/**'
+              - '.github/actions/media-hook-cache/**'
               - '.github/workflows/ci.yml'
             web:
               - 'web/**'
+              - 'docs/api/openapi.yaml'
+              - 'deploy/web/Dockerfile'
+              - '.github/actions/jpegli-wasm/**'
+              - '.github/workflows/ci.yml'
+            duckdb:
+              - 'web/src/lib/opendata/**'
+              - 'web/public/sample-snapshot/**'
+              - 'qa/seed/expected.json'
+              - 'web/package.json'
+              - '.github/workflows/ci.yml'
+            docker:
+              - 'deploy/**'
+              - 'docker-compose.yml'
+              - '**/Dockerfile'
+              - '.dockerignore'
+              - 'server/.dockerignore'
+              - 'server/Cargo.lock'
+              - 'web/pnpm-lock.yaml'
+              - 'web/wasm/jpegli/**'
+              - 'docs/api/openapi.yaml'
+              - 'brand/partners/**'
               - '.github/workflows/ci.yml'
             openapi:
               - 'docs/api/**'
@@ -109,13 +139,39 @@ jobs:
           channel: stable
           flutter-version: 3.50.x
           cache: true
+      - uses: ./.github/actions/media-hook-cache
+        with:
+          scope: app
       - run: tool/gen.sh
       - run: flutter analyze
       - run: flutter test
 
+  app-media:
+    needs: changes
+    if: needs.changes.outputs.media == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app/packages/busard_media
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.x
+          cache: true
+      - uses: ./.github/actions/media-hook-cache
+        with:
+          scope: plugin
+      - run: flutter pub get
+      - run: flutter test
+
   app-android:
     needs: changes
-    if: github.event_name == 'push' || needs.changes.outputs.android == 'true'
+    if: needs.changes.outputs.android == 'true' || (github.event_name == 'push' && needs.changes.outputs.app == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     defaults:
@@ -161,10 +217,36 @@ jobs:
           node-version: "24"
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
+      - uses: ./.github/actions/jpegli-wasm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
       - run: pnpm run test
       - run: pnpm run build
+      - run: node scripts/size.mjs
+
+  web-duckdb:
+    needs: changes
+    if: needs.changes.outputs.duckdb == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run gen
+      - run: pnpm run test:duckdb
 
   openapi:
     needs: changes
@@ -177,9 +259,50 @@ jobs:
           persist-credentials: false
       - run: npx --yes @redocly/cli lint --config .github/redocly.yaml docs/api/openapi.yaml
 
+  docker-compose:
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker compose -f docker-compose.yml config -q
+        env:
+          PRIVACY_CONTACT_EMAIL: privacy@example.test
+
+  docker-build:
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: server
+            context: server
+            file: server/Dockerfile
+          - name: web
+            context: .
+            file: deploy/web/Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          cache-from: type=gha,scope=smoke-${{ matrix.name }}
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope=smoke-{0}', matrix.name) || '' }}
+
   ci-ok:
     if: always()
-    needs: [changes, server, server-deny, app, app-android, web, openapi]
+    needs: [changes, server, server-deny, app, app-media, app-android, web, web-duckdb, docker-compose, docker-build, openapi]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
