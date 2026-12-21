@@ -7,7 +7,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 COPY web/ ./
 COPY brand/partners/lpo-54-55-88.png ./public/partners/lpo-54-55-88.png
-ARG PUBLIC_API_URL=https://api.bird.bb-bbb.com
+ARG PUBLIC_API_URL=https://api-bird.bb-bbb.com
 ARG PUBLIC_SNAPSHOT_URL=
 RUN VITE_BASE=/ VITE_SNAPSHOT_URL="${PUBLIC_SNAPSHOT_URL:-$PUBLIC_API_URL/snapshot/}" pnpm build
 
@@ -30,7 +30,7 @@ COPY --chown=flutter app/pubspec.yaml app/pubspec.lock ./
 RUN --mount=type=cache,target=/pub-cache,uid=1000 flutter pub get
 COPY --chown=flutter app/ ./
 COPY --chown=flutter brand/partners/lpo-54-55-88.png ./assets/partners/lpo-54-55-88.png
-ARG PUBLIC_API_URL=https://api.bird.bb-bbb.com
+ARG PUBLIC_API_URL=https://api-bird.bb-bbb.com
 RUN --mount=type=cache,target=/pub-cache,uid=1000 \
     ./tool/gen.sh \
  && flutter build web --release --base-href /app/ --dart-define=BUSARD_API_URL="$PUBLIC_API_URL"
