@@ -34,6 +34,7 @@
   const agreeDep = liveQuery<AgreeRow>(() => agreementSql('departement_code', filters, ['departement']));
   const agreeSector = liveQuery<AgreeRow>(() => agreementSql('sector_id', filters));
 
+  const short = (text: string) => (text.length > 30 ? `${text.split(' / ')[0]!.slice(0, 29).trimEnd()}…` : text);
   const sectorName = (code: string) => cat?.sectors.find((s) => s.value === code)?.label ?? code;
   const total = (rows: RateRow[]) => [{ label: 'nids terminés', value: rows.reduce((s, r) => s + r.finished, 0) }];
 
@@ -53,8 +54,8 @@
 
   const movesLabel = (k: string) => (k === '0' ? 'Aucun déplacement' : k === '1' ? '1 déplacement' : '2 déplacements ou plus');
   const droneLabel = (k: string) => (k === 'yes' ? 'Drone utilisé' : 'Drone non utilisé');
-  const methodLabel = (k: string) => codeLabel('protection_method', k);
-  const habitatLabel = (k: string) => codeLabel('habitat', k);
+  const methodLabel = (k: string) => short(codeLabel('protection_method', k));
+  const habitatLabel = (k: string) => short(codeLabel('habitat', k));
 
   const habitatSpec = $derived(successSpec('Succès par culture', 'Culture', habitats.rows, habitatLabel, scope.cross.habitat ?? null));
   const methodSpec = $derived(successSpec('Succès par méthode de protection', 'Méthode', methods.rows, methodLabel));
@@ -103,7 +104,7 @@
     return barsChartSpec({
       title: 'Causes de pertes rapportées au maximum de poussins',
       subtitle: subtitleOf(filters, cat, [{ label: 'nids terminés', value: l?.nests ?? 0 }, { label: 'poussins au maximum', value: max }], generated),
-      items: max > 0 ? entries.map(([label, v]) => ({ label, value: (v ?? 0) / max, count: v ?? 0 })) : [],
+      items: max > 0 && entries.some(([, v]) => (v ?? 0) > 0) ? entries.map(([label, v]) => ({ label, value: (v ?? 0) / max, count: v ?? 0 })) : [],
       horizontal: true,
       percent: true,
       valueLabel: 'Part du maximum de poussins',
@@ -154,7 +155,7 @@
       onhit={(key) => setCross('departement', scope.cross.departement === key ? null : key)}
     />
     <StatChart spec={sectorSpec} testid="analysis.chart.success_sector" filename="sauvbusard-succes-par-secteur" loading={sectors.loading} error={sectors.error} emptyText="Aucun nid terminé n’est rattaché à un secteur pour ces filtres." />
-    <StatChart spec={lossesSpec} testid="analysis.chart.losses" filename="sauvbusard-causes-de-pertes" loading={losses.loading} error={losses.error} />
+    <StatChart spec={lossesSpec} testid="analysis.chart.losses" filename="sauvbusard-causes-de-pertes" loading={losses.loading} error={losses.error} emptyText="Aucune perte n’est renseignée pour ces filtres." />
     <StatChart spec={movesSpec} testid="analysis.chart.moves" filename="sauvbusard-deplacements" loading={moves.loading} error={moves.error} />
     <StatChart spec={droneSpec} testid="analysis.chart.drone" filename="sauvbusard-drone" loading={drone.loading} error={drone.error} />
     <StatChart spec={agreeDepSpec} testid="analysis.chart.agreement_departement" filename="sauvbusard-accord-departement" loading={agreeDep.loading} error={agreeDep.error} />

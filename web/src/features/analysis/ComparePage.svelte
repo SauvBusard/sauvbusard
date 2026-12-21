@@ -27,7 +27,7 @@
 
   const sectorName = (code: string) => snapshot.catalog?.sectors.find((s) => s.value === code)?.label ?? code;
 
-  const COLUMNS = ['Nids', 'Écart', 'Taux de succès', 'Écart', 'Jeunes par nid terminé', 'Écart', 'Jeunes à l’envol', 'Écart', 'Observations pour 100 jours-observateur', 'Écart'];
+  const COLUMNS = ['Nids', 'Écart', 'Taux de succès', 'Écart', 'Jeunes par nid', 'Écart', 'Jeunes à l’envol', 'Écart', 'Indice d’effort', 'Écart'];
 
   function show(ind: Indicator, kind: 'int' | 'pct' | 'num' | 'idx'): string {
     if (ind.value === null) return '–';
@@ -89,7 +89,7 @@
   {/if}
 {/snippet}
 
-<AnalysisPage title="Comparaison" lead={`Saison ${year} contre la ${baselineText}. Les écarts sont des indications : « intervalles disjoints » signale des intervalles à 95 % qui ne se recouvrent pas, ce n’est pas un test.`}>
+<AnalysisPage title="Comparaison" lead={`Saison ${year} contre la ${baselineText}. L’indice d’effort est le nombre d’observations pour 100 jours-observateur. Les écarts sont des indications : « intervalles disjoints » signale des intervalles à 95 % qui ne se recouvrent pas, ce n’est pas un test.`}>
   <p class="context">{context} · Données du {formatDate(snapshot.manifest?.generated_at ?? null)}</p>
 
   <section class="card">
@@ -132,6 +132,9 @@
   .context {
     color: var(--text-muted);
     font: var(--text-sm);
+  }
+  .delta :global(svg) {
+    flex: none;
   }
   .delta {
     display: inline-flex;

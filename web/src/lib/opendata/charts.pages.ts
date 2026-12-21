@@ -111,7 +111,7 @@ export function monthlyChartSpec(rows: LineRow[], args: { title: string; subtitl
   const lo = Math.min(3, ...months);
   const hi = Math.max(9, ...months);
   const height = 280;
-  const margins = { top: 12, right: 60, bottom: 40, left: 48 };
+  const margins = { top: 30, right: 60, bottom: 40, left: 48 };
   const SYMBOLS = ['circle', 'square', 'triangle', 'diamond', 'cross'] as const;
   return {
     title: args.title,
@@ -153,15 +153,15 @@ export function effortIndexSpec(rows: EffortRow[], args: { title: string; subtit
   const data = rows.map((r) => ({ ...r, e: effortIndex(r.k, r.days), x: String(r.year), small: r.k < MIN_N }));
   const years = [...new Set(rows.map((r) => String(r.year)))].sort();
   const deps = [...new Set(rows.map((r) => r.label))];
-  const height = 300;
-  const margins = { top: 28, right: 16, bottom: 40, left: 56 };
+  const height = 320;
+  const margins = { top: 48, right: 16, bottom: 40, left: 56 };
   const solid = data.filter((d) => !d.small && d.e.value !== null);
   const weak = data.filter((d) => d.small && d.e.value !== null);
   return {
     title: args.title,
     subtitle: args.subtitle,
     columns: ['Département', 'Saison', 'Observations', 'Jours-observateur', 'Observations pour 100 jours-observateur', 'Borne basse', 'Borne haute', 'Remarque'],
-    rows: data.map((d) => [d.label, d.year, d.k, d.days, d.e.value === null ? null : Math.round(d.e.value * 100) / 100, d.e.low === null ? null : Math.round(d.e.low * 100) / 100, d.e.high === null ? null : Math.round(d.e.high * 100) / 100, d.small ? 'n trop faible' : '']),
+    rows: data.map((d) => [d.label, String(d.year), d.k, d.days, d.e.value === null ? null : Math.round(d.e.value * 100) / 100, d.e.low === null ? null : Math.round(d.e.low * 100) / 100, d.e.high === null ? null : Math.round(d.e.high * 100) / 100, d.small ? 'n trop faible' : '']),
     height,
     margins,
     summary: `${deps.length} départements, ${years.length} saisons, observations pour 100 jours-observateur.`,
@@ -194,13 +194,13 @@ export function speciesTrendSpec(rows: TrendRow[], args: { title: string; subtit
   const species = [...new Set(rows.map((r) => r.species))];
   const years = [...new Set(rows.map((r) => String(r.year)))].sort();
   const height = 300;
-  const margins = { top: 12, right: 150, bottom: 40, left: 56 };
+  const margins = { top: 30, right: 150, bottom: 40, left: 56 };
   const SYMBOLS = ['circle', 'square', 'triangle', 'diamond', 'cross', 'star'] as const;
   return {
     title: args.title,
     subtitle: args.subtitle,
     columns: ['Espèce', 'Saison', 'Observations', 'Jours-observateur', 'Observations pour 100 jours-observateur', 'Borne basse', 'Borne haute'],
-    rows: data.map((d) => [d.label, d.year, d.k, d.days, d.e.value === null ? null : Math.round(d.e.value * 100) / 100, d.e.low === null ? null : Math.round(d.e.low * 100) / 100, d.e.high === null ? null : Math.round(d.e.high * 100) / 100]),
+    rows: data.map((d) => [d.label, String(d.year), d.k, d.days, d.e.value === null ? null : Math.round(d.e.value * 100) / 100, d.e.low === null ? null : Math.round(d.e.low * 100) / 100, d.e.high === null ? null : Math.round(d.e.high * 100) / 100]),
     height,
     margins,
     summary: `${species.length} espèces, indice d’abondance corrigé de l’effort par saison.`,

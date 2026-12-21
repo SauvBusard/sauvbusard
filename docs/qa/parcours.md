@@ -261,7 +261,7 @@ Anonyme. Toutes les valeurs attendues viennent de `qa/seed/expected.json`.
 | 4 | « Exporter PNG » sur la phénologie | PNG téléchargé non vide | `analysis.chart.phenology.export_png` |
 | 5 | Barre latérale « Reproduction » : bascule « Tableau » du succès par culture, « Exporter CSV » | CSV téléchargé, lignes = tableau | `sidebar.item.reproduction`, `analysis.chart.success_habitat.toggle`, `analysis.chart.success_habitat.export_csv` |
 | 6 | « Marques » : chercher `R12` | Historique chronologique | `sidebar.item.tags`, `analysis.tags.search`, `analysis.tags.result` |
-| 7 | « Données ouvertes » : chaque lien | Répond 200 ; « Dictionnaire » liste les colonnes de `observations.csv` | `sidebar.item.data`, `data.download.<fichier>`, `data.dictionary` |
+| 7 | « Données ouvertes » : chaque lien | Répond 200 ; date du snapshot visible ; « Dictionnaire des colonnes » (`/donnees/dictionnaire`) liste les colonnes de `observations.csv`, la recherche « date » filtre les colonnes | `sidebar.item.data`, `data.screen`, `data.snapshot_date`, `data.download.<fichier>`, `data.dictionary_link`, `data.dictionary`, `data.dictionary.search` |
 
 ### P17 Atelier SQL — web
 
@@ -656,7 +656,7 @@ Anonyme. Valeurs attendues dans `qa/seed/expected.json` (taux, bornes de Wilson,
 | 2 | Bascule « Tableau » | Tableau taux, borne basse, borne haute, n = `expected.json` | `analysis.chart.success_habitat.toggle`, `analysis.chart.success_habitat.table` |
 | 3 | Clic sur la barre « BLE » | Puce « Culture : Blé (non barbu) » ; les autres graphes de la page changent ; URL `x=culture:BLE` | `analysis.crossfilter.chip.culture` |
 | 4 | `/analyse` : brosse sur la phénologie, semaines 20 à 26 | Puce « Semaines 20-26 » ; tuiles et carte recalculées en moins de 300 ms | `analysis.chart.phenology`, `analysis.crossfilter.chip.semaine` |
-| 5 | `/analyse/comparaison` | Tableau saison N contre moyenne des 3 précédentes par département = `expected.json` ; écarts colorés en divergente avec signe | `analysis.compare.table` |
+| 5 | `/analyse/comparaison` | Tableau saison N contre moyenne des 3 précédentes par département = `expected.json` ; écarts colorés en divergente avec signe, flèche et texte « intervalles disjoints » ; second tableau par secteur | `analysis.compare.table`, `analysis.compare.table.sector` |
 | 6 | `/analyse/effort` | Observations pour 100 jours-observateur par année et département avec intervalles de Poisson = `expected.json` | `analysis.chart.effort_index` |
 | 7 | Carte du tableau de bord : mode « Secteurs » | Choroplèthe des secteurs ; secteur à moins de 3 nids hachuré « effectif faible » | `analysis.map`, `analysis.map.mode.sectors` |
 | 8 | « Exporter PNG » et « Exporter CSV » d'un graphe | Deux fichiers non vides ; (test) le PNG est plus large que 800 px | `analysis.chart.effort_index.export_png`, `analysis.chart.effort_index.export_csv` |

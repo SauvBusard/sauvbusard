@@ -52,11 +52,11 @@
             {#each manifest?.files ?? [] as f (f.name)}
               <tr>
                 <td><a data-testid={TID.data.download(f.name)} href={url(f.name)} download><DownloadIcon size={14} strokeWidth={1.75} aria-hidden="true" />{f.name}</a></td>
-                <td class="muted">{describe(f.name)}</td>
+                <td class="muted desc">{describe(f.name)}</td>
                 <td class="num">{formatInt(f.rows)}</td>
                 <td class="num">{formatBytes(f.bytes)}</td>
                 <td class="hash">
-                  <code title={f.sha256}>{f.sha256.slice(0, 12)}…</code>
+                  <code title={f.sha256}>{f.sha256.slice(0, 8)}…</code>
                   <IconButton size="sm" icon={CopyIcon} label={`Copier l’empreinte de ${f.name}`} onclick={() => copy(f.sha256)} />
                 </td>
               </tr>
@@ -107,7 +107,7 @@
   }
   .cols {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-columns: minmax(0, 1fr) 300px;
     gap: var(--space-4);
     align-items: start;
   }
@@ -175,6 +175,13 @@
     gap: var(--space-2);
     font-family: var(--font-mono);
     font-size: 0.92em;
+  }
+  .desc {
+    white-space: normal;
+    min-width: 200px;
+  }
+  td a :global(svg) {
+    flex: none;
   }
   .hash {
     display: flex;

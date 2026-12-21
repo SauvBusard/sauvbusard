@@ -47,7 +47,7 @@
           <tbody>
             {#each d.columns as [name, type, desc] (name)}
               <tr>
-                <td class="name"><code>{name}</code><IconButton size="sm" icon={CopyIcon} label={`Copier le nom ${name}`} onclick={() => copy(name)} /></td>
+                <td class="name"><span class="nm"><code>{name}</code><IconButton size="sm" icon={CopyIcon} label={`Copier le nom ${name}`} onclick={() => copy(name)} /></span></td>
                 <td class="type">{type}</td>
                 <td>{desc}</td>
               </tr>
@@ -119,12 +119,16 @@
   tbody tr:last-child td {
     border-bottom: 0;
   }
+  table {
+    table-layout: fixed;
+  }
   .name {
+    width: 280px;
+  }
+  .nm {
     display: flex;
     align-items: center;
     gap: var(--space-1);
-    white-space: nowrap;
-    width: 260px;
   }
   .type {
     width: 110px;

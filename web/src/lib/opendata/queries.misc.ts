@@ -10,7 +10,7 @@ GROUP BY ALL HAVING n > 0 ORDER BY species, year`;
 
 export function melanisticSql(f: Filters): string {
   return `SELECT region_code AS key, (count(*) FILTER (WHERE melanistic))::BIGINT AS k, count(*)::BIGINT AS n
-FROM observations ${where({ ...f, species: [] }, 'obs', { extra: ["species = 'pygargus'", 'melanistic IS NOT NULL', 'region_code IS NOT NULL'] })}
+FROM observations ${where({ ...f, species: [] }, 'obs', { allYears: true, extra: ["species = 'pygargus'", 'melanistic IS NOT NULL', 'region_code IS NOT NULL'] })}
 GROUP BY 1 ORDER BY n DESC, key`;
 }
 

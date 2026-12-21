@@ -77,7 +77,7 @@
   const melSpec = $derived(
     rateChartSpec({
       title: 'Part des busards cendrés mélaniques, par région',
-      subtitle: subtitleOf(filters, cat, [{ label: 'observations de busards cendrés', value: mel.rows.reduce((s, r) => s + r.n, 0) }], generated),
+      subtitle: subtitleOf(filters, cat, [{ label: 'observations de busards cendrés', value: mel.rows.reduce((s, r) => s + r.n, 0) }], generated, { year: false }),
       firstColumn: 'Région',
       items: rateItems(mel.rows.map((r) => ({ key: r.key, label: cat?.regions.find((o) => o.value === r.key)?.label ?? r.key, k: r.k, n: r.n }))),
       names: { k: 'Mélaniques', n: 'Observations (n)', rate: 'Part de mélaniques' },
@@ -105,7 +105,7 @@
           <p class="summary">
             <Badge tone="info">{formatInt(rows.length)} contact{rows.length > 1 ? 's' : ''}</Badge>
             Du {formatDate(dates[0])} au {formatDate(dates[dates.length - 1])} · {allDeps.join(', ')}
-            {#if years.length > 1}· <strong>{faithful ? 'Fidélité au site : même département chaque saison' : 'Départements différents selon les saisons'}</strong>{/if}
+            {#if years.length > 1}· <strong>{faithful ? 'Fidélité au site : département commun à toutes les saisons' : 'Départements différents selon les saisons'}</strong>{/if}
           </p>
           <ul class="seasons">
             {#each byYear as [y, d] (y)}<li><span class="tnum">{y}</span> {[...d].join(', ')}</li>{/each}
