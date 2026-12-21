@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT sector_id FROM sector_coordinators WHERE user_id = ? ORDER BY sector_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "sector_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sector_coordinators",
+            "name": "sector_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "078da42c00c07e47db8b6a603b82929ef9845bc0059a4ce1a6ab063dcda6151d"
+}

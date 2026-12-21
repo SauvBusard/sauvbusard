@@ -1,0 +1,51 @@
+[package]
+name = "sauvbusard-server"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "SauvBusard API server"
+publish = false
+
+[lib]
+name = "sauvbusard_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sauvbusard-server"
+path = "src/main.rs"
+
+[dependencies]
+argon2 = "0.5"
+axum = { version = "0.8", features = ["multipart"] }
+base64 = "0.22"
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4", features = ["derive", "env"] }
+csv = "1"
+hmac = "0.12"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+jsonwebtoken = "9"
+object_store = { version = "0.14", default-features = false, features = ["aws", "fs"] }
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "fs", "io-util"] }
+tower-http = { version = "0.6", features = ["cors", "trace", "limit", "compression-gzip"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v7"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+strip = true
+codegen-units = 4

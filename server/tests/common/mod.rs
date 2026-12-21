@@ -1,0 +1,265 @@
+#![allow(dead_code)]
+
+use axum::Router;
+use axum::body::Body;
+use axum::extract::connect_info::MockConnectInfo;
+use axum::http::{HeaderMap, Method, Request, StatusCode, header};
+use clap::Parser;
+use http_body_util::BodyExt;
+use sauvbusard_server::app::AppState;
+use sauvbusard_server::auth::token;
+use sauvbusard_server::config::Cli;
+use sauvbusard_server::{db, photos, routes, seed};
+use serde_json::{Value, json};
+use std::net::SocketAddr;
+use tower::ServiceExt;
+
+pub const ADMIN: &str = "01900000-0000-7000-8000-000000000001";
+pub const COORD: &str = "01900000-0000-7000-8000-000000000002";
+pub const ALICE: &str = "01900000-0000-7000-8000-000000000003";
+pub const BOB: &str = "01900000-0000-7000-8000-000000000004";
+pub const SECTOR: &str = "01900000-0000-7000-8000-000000000101";
+pub const NEST: &str = "01900000-0000-7000-8000-000000000301";
+pub const OBS_SENSITIVE: &str = "01900000-0000-7000-8000-000000000201";
+pub const OBS_PLAIN: &str = "01900000-0000-7000-8000-000000000202";
+pub const OBS_BOB: &str = "01900000-0000-7000-8000-000000000211";
+pub const PASSWORD: &str = "fixture-password-1";
+pub const SECRET: &str = "test-secret-test-secret-test-secret-0000";
+
+pub struct TestApp {
+    pub state: AppState,
+    pub router: Router,
+    pub dir: tempfile::TempDir,
+}
+
+pub fn config_args(dir: &std::path::Path, extra: &[&str]) -> Cli {
+    let db = format!("sqlite://{}/test.db", dir.display());
+    let photos = format!("{}/photos", dir.display());
+    let defaults = [
+        ("--database-url", db),
+        ("--photo-dir", photos),
+        ("--jwt-secret", SECRET.to_string()),
+        ("--auth-rate-limit-per-min", "10000".to_string()),
+        (
+            "--privacy-contact-email",
+            "privacy@example.test".to_string(),
+        ),
+    ];
+    let mut args = vec!["sauvbusard-server".to_string()];
+    for (flag, value) in defaults {
+        if !extra.contains(&flag) {
+            args.push(flag.to_string());
+            args.push(value);
+        }
+    }
+    args.extend(extra.iter().map(|s| s.to_string()));
+    Cli::try_parse_from(args).expect("config")
+}
+
+impl TestApp {
+    pub async fn new() -> Self {
+        Self::with_args(&[]).await
+    }
+
+    pub async fn with_args(extra: &[&str]) -> Self {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let cli = config_args(dir.path(), extra);
+        let pool = db::connect(&cli.config.database_url).await.expect("db");
+        db::migrate(&pool).await.expect("migrate");
+        let store = photos::from_config(&cli.config).expect("photos");
+        let state = AppState::new(pool, cli.config, store);
+        let router = routes::app(state.clone())
+            .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 4000))));
+        Self { state, router, dir }
+    }
+
+    pub async fn seeded() -> Self {
+        let app = Self::new().await;
+        app.seed().await;
+        app
+    }
+
+    pub async fn seed(&self) {
+        let doc: Value =
+            serde_json::from_str(include_str!("../fixtures/seed_min.json")).expect("fixture");
+        seed::run(&self.state, &doc).await.expect("seed");
+    }
+
+    pub fn reconfigured(&self, extra: &[&str]) -> TestApp {
+        let cli = config_args(self.dir.path(), extra);
+        let store = photos::from_config(&cli.config).expect("photos");
+        let state = AppState::new(self.state.pool.clone(), cli.config, store);
+        let router = routes::app(state.clone())
+            .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 4000))));
+        let dir = tempfile::tempdir().expect("tempdir");
+        TestApp { state, router, dir }
+    }
+
+    pub fn token(&self, user_id: &str) -> String {
+        let role = match user_id {
+            ADMIN => "admin",
+            COORD => "coordinator",
+            _ => "observer",
+        };
+        token::issue_access(SECRET.as_bytes(), user_id, role, 900).expect("token")
+    }
+
+    pub async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        token: Option<&str>,
+        body: Option<Value>,
+    ) -> (StatusCode, HeaderMap, Value) {
+        let (status, headers, bytes) = self
+            .send_raw(
+                method,
+                path,
+                token,
+                body.map(|b| ("application/json".to_string(), b.to_string().into_bytes())),
+            )
+            .await;
+        let value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, headers, value)
+    }
+
+    pub async fn send_raw(
+        &self,
+        method: Method,
+        path: &str,
+        token: Option<&str>,
+        body: Option<(String, Vec<u8>)>,
+    ) -> (StatusCode, HeaderMap, Vec<u8>) {
+        let mut req = Request::builder().method(method).uri(path);
+        if let Some(t) = token {
+            req = req.header(header::AUTHORIZATION, format!("Bearer {t}"));
+        }
+        let req = match body {
+            Some((ct, bytes)) => req.header(header::CONTENT_TYPE, ct).body(Body::from(bytes)),
+            None => req.body(Body::empty()),
+        }
+        .expect("request");
+        let res = self.router.clone().oneshot(req).await.expect("response");
+        let status = res.status();
+        let headers = res.headers().clone();
+        let bytes = res
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes()
+            .to_vec();
+        (status, headers, bytes)
+    }
+
+    pub async fn get(&self, path: &str, user: &str) -> (StatusCode, Value) {
+        let t = self.token(user);
+        let (s, _, v) = self
+            .send(Method::GET, &format!("/api/v1{path}"), Some(&t), None)
+            .await;
+        (s, v)
+    }
+
+    pub async fn post(&self, path: &str, user: &str, body: Value) -> (StatusCode, Value) {
+        let t = self.token(user);
+        let (s, _, v) = self
+            .send(
+                Method::POST,
+                &format!("/api/v1{path}"),
+                Some(&t),
+                Some(body),
+            )
+            .await;
+        (s, v)
+    }
+
+    pub async fn put(&self, path: &str, user: &str, body: Value) -> (StatusCode, Value) {
+        let t = self.token(user);
+        let (s, _, v) = self
+            .send(Method::PUT, &format!("/api/v1{path}"), Some(&t), Some(body))
+            .await;
+        (s, v)
+    }
+
+    pub async fn delete(&self, path: &str, user: &str) -> StatusCode {
+        let t = self.token(user);
+        self.send(Method::DELETE, &format!("/api/v1{path}"), Some(&t), None)
+            .await
+            .0
+    }
+
+    pub async fn anon(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, HeaderMap, Value) {
+        self.send(method, &format!("/api/v1{path}"), None, body)
+            .await
+    }
+
+    pub async fn register(&self, email: &str, pseudonym: &str) -> (StatusCode, Value) {
+        let (s, _, v) = self
+            .anon(
+                Method::POST,
+                "/auth/register",
+                Some(json!({
+                    "email": email,
+                    "pseudonym": pseudonym,
+                    "password": PASSWORD,
+                    "accepted_privacy_policy_version": self.state.config.privacy_policy_version,
+                })),
+            )
+            .await;
+        (s, v)
+    }
+}
+
+pub fn obs(id: &str, updated_at: &str) -> Value {
+    json!({
+        "id": id,
+        "created_at": updated_at,
+        "updated_at": updated_at,
+        "observed_at": "2026-05-14T09:32:00+02:00",
+        "lat": 48.69012,
+        "lon": 6.18234,
+        "location_source": "gps",
+        "species": "pygargus",
+        "sex": "male",
+        "breeding_index": 1,
+        "tag_status": "undefined",
+        "melanistic": false,
+        "count": 1,
+        "notes": "",
+    })
+}
+
+pub fn nest(id: &str, updated_at: &str) -> Value {
+    json!({
+        "id": id,
+        "created_at": updated_at,
+        "updated_at": updated_at,
+        "species": "pygargus",
+        "season_year": 2026,
+        "sheet_type": "NID",
+        "nest_type": "birth",
+        "status": "suspected",
+        "lat": 48.69012,
+        "lon": 6.18234,
+        "harvest_precision": "exact",
+        "drone_used": false,
+        "drone_flights": 0,
+        "protection_method": "NON",
+        "stakes": false,
+        "protection_moves": [],
+        "male_identity": "unknown",
+        "male_melanistic": false,
+        "female_identity": "unknown",
+        "female_melanistic": false,
+        "farmer_agreement": "pending",
+    })
+}
+
+pub fn uid(n: u32) -> String {
+    format!("01900000-0000-7000-8000-{n:012}")
+}

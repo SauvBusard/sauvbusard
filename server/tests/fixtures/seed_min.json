@@ -1,0 +1,66 @@
+{
+  "users": [
+    {"id": "01900000-0000-7000-8000-000000000001", "email": "admin@example.test", "pseudonym": "admin_test", "password": "fixture-password-1", "role": "admin", "created_at": "2026-01-01T00:00:00Z"},
+    {"id": "01900000-0000-7000-8000-000000000002", "email": "coord@example.test", "pseudonym": "coord_test", "password": "fixture-password-1", "role": "coordinator", "created_at": "2026-01-01T00:00:00Z"},
+    {"id": "01900000-0000-7000-8000-000000000003", "email": "alice@example.test", "pseudonym": "alice_test", "display_name": "Alice Fictive", "password": "fixture-password-1", "role": "observer", "created_at": "2026-01-01T00:00:00Z"},
+    {"id": "01900000-0000-7000-8000-000000000004", "email": "bob@example.test", "pseudonym": "bob_test", "password": "fixture-password-1", "role": "observer", "created_at": "2026-01-01T00:00:00Z"}
+  ],
+  "sectors": [
+    {
+      "id": "01900000-0000-7000-8000-000000000101",
+      "name": "Secteur fictif Nancy",
+      "geometry": {"type": "Polygon", "coordinates": [[[5.9, 48.5], [6.5, 48.5], [6.5, 48.9], [5.9, 48.9], [5.9, 48.5]]]},
+      "coordinator_ids": ["01900000-0000-7000-8000-000000000002"]
+    }
+  ],
+  "nests": [
+    {
+      "id": "01900000-0000-7000-8000-000000000301",
+      "author_id": "01900000-0000-7000-8000-000000000003",
+      "created_at": "2026-05-15T08:00:00Z",
+      "updated_at": "2026-05-15T08:00:00Z",
+      "species": "pygargus",
+      "season_year": 2026,
+      "sheet_type": "NID",
+      "nest_type": "birth",
+      "status": "located",
+      "lat": 48.69012,
+      "lon": 6.18234,
+      "commune_insee": "54395",
+      "lieu_dit": "Lieu-dit fictif",
+      "harvest_precision": "exact",
+      "drone_used": false,
+      "drone_flights": 0,
+      "protection_method": "NON",
+      "stakes": false,
+      "protection_moves": [],
+      "male_identity": "unknown",
+      "male_melanistic": false,
+      "female_identity": "unknown",
+      "female_melanistic": false,
+      "farmer_agreement": "pending",
+      "farmer_contact": "agriculteur-fictif@example.test 00 00 00 00 00",
+      "remarks": "Remarque fictive"
+    }
+  ],
+  "observations": [
+    {"id": "01900000-0000-7000-8000-000000000201", "author_id": "01900000-0000-7000-8000-000000000003", "created_at": "2026-05-14T07:40:00Z", "updated_at": "2026-05-14T07:40:00Z", "observed_at": "2026-05-14T09:32:00+02:00", "lat": 48.69012, "lon": 6.18234, "location_source": "gps", "gps_accuracy_m": 5, "species": "pygargus", "sex": "pair", "breeding_index": 7, "tag_status": "undefined", "melanistic": false, "count": 2, "notes": "Note fictive localisante"},
+    {"id": "01900000-0000-7000-8000-000000000202", "author_id": "01900000-0000-7000-8000-000000000003", "created_at": "2026-05-14T07:50:00Z", "updated_at": "2026-05-14T07:50:00Z", "observed_at": "2026-05-14T09:50:00+02:00", "lat": 48.70123, "lon": 6.20456, "location_source": "gps", "species": "cyaneus", "sex": "male", "breeding_index": 1, "tag_status": "no", "melanistic": false, "count": 1, "notes": ""},
+    {"id": "01900000-0000-7000-8000-000000000203", "author_id": "01900000-0000-7000-8000-000000000003", "created_at": "2026-05-14T08:10:00Z", "updated_at": "2026-05-14T08:10:00Z", "observed_at": "2026-05-14T10:10:00+02:00", "lat": 48.68123, "lon": 6.15456, "location_source": "map", "species": "pygargus", "sex": "female", "breeding_index": 4, "tag_status": "read", "wing_tag_code": "A12", "ring_number": "FICTIF-1", "melanistic": false, "count": 1, "notes": "Autre note fictive"},
+    {"id": "01900000-0000-7000-8000-000000000211", "author_id": "01900000-0000-7000-8000-000000000004", "created_at": "2026-05-16T07:00:00Z", "updated_at": "2026-05-16T07:00:00Z", "observed_at": "2026-05-16T09:00:00+02:00", "lat": 48.17234, "lon": 6.45123, "location_source": "gps", "species": "aeruginosus", "sex": "female", "breeding_index": 1, "tag_status": "undefined", "melanistic": false, "count": 1, "notes": ""},
+    {"id": "01900000-0000-7000-8000-000000000212", "author_id": "01900000-0000-7000-8000-000000000004", "created_at": "2026-05-16T07:10:00Z", "updated_at": "2026-05-16T07:10:00Z", "observed_at": "2026-05-16T09:10:00+02:00", "lat": 48.17345, "lon": 6.45234, "location_source": "gps", "species": "aeruginosus", "sex": "male", "breeding_index": 2, "tag_status": "undefined", "melanistic": false, "count": 1, "notes": ""},
+    {"id": "01900000-0000-7000-8000-000000000213", "author_id": "01900000-0000-7000-8000-000000000004", "created_at": "2026-05-16T07:20:00Z", "updated_at": "2026-05-16T07:20:00Z", "observed_at": "2026-05-16T09:20:00+02:00", "lat": 48.17456, "lon": 6.45345, "location_source": "gps", "species": "cyaneus", "sex": "female", "breeding_index": 1, "tag_status": "undefined", "melanistic": false, "count": 1, "notes": ""}
+  ],
+  "nest_visits": [
+    {"id": "01900000-0000-7000-8000-000000000401", "author_id": "01900000-0000-7000-8000-000000000003", "nest_id": "01900000-0000-7000-8000-000000000301", "created_at": "2026-05-20T08:00:00Z", "updated_at": "2026-05-20T08:00:00Z", "visited_at": "2026-05-20T10:00:00+02:00", "eggs_seen": 4, "chicks_seen": 0, "notes": "Visite fictive"}
+  ],
+  "nest_chicks": [
+    {"id": "01900000-0000-7000-8000-000000000501", "author_id": "01900000-0000-7000-8000-000000000003", "nest_id": "01900000-0000-7000-8000-000000000301", "created_at": "2026-06-20T08:00:00Z", "updated_at": "2026-06-20T08:00:00Z", "sex": "?", "wing_mm": 98, "weight_g": 120, "ringed_on": "2026-06-20"}
+  ],
+  "votes": [
+    {"observation_id": "01900000-0000-7000-8000-000000000201", "voter_id": "01900000-0000-7000-8000-000000000004", "value": 1}
+  ],
+  "endorsements": [
+    {"user_id": "01900000-0000-7000-8000-000000000003", "endorser_id": "01900000-0000-7000-8000-000000000004"}
+  ]
+}
