@@ -10,7 +10,7 @@
   import { formatDateTime, formatRelative } from '../../lib/ui/format';
   import { adminMessage, getHealth } from './api';
   import { TID } from './testids';
-  import PageHead from '../account/kit/PageHead.svelte';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
   const health = useQuery(() => 'admin/health', (s) => getHealth(s));

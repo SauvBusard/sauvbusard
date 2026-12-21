@@ -11,7 +11,7 @@
   import { adminMessage, EVENT_LABEL, getEvents, getHealth, getStorage, getSummary, TARGET_LABEL } from './api';
   import StackedBar from './StackedBar.svelte';
   import { TID } from './testids';
-  import PageHead from '../account/kit/PageHead.svelte';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
   const summary = useQuery(() => 'admin/summary', (s) => getSummary(s));

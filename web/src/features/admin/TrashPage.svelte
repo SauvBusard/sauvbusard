@@ -22,7 +22,7 @@
   import TrashThumb from './TrashThumb.svelte';
   import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
-  import PageHead from '../account/kit/PageHead.svelte';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
   const key = (t: { type: string; id: string }) => `${t.type}:${t.id}`;

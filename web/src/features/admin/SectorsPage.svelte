@@ -25,7 +25,7 @@
   import { GeoJsonError, MAX_NAME, nameFor, parseGeoJson, type Candidate, type ParsedGeoJson } from './geojson';
   import SectorMap from './SectorMap.svelte';
   import { TID } from './testids';
-  import PageHead from '../account/kit/PageHead.svelte';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
   const sectors = useQuery(

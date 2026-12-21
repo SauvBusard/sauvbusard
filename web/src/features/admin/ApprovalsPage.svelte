@@ -21,7 +21,7 @@
   import Confirm from './Confirm.svelte';
   import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
-  import PageHead from '../account/kit/PageHead.svelte';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
   const STALE_DAYS = 14;

@@ -17,7 +17,7 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import { createPaged } from '../account/paged.svelte';
   import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
-  import PageHead from '../account/kit/PageHead.svelte';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import { TID } from './testids';
   import TypeIcon from './TypeIcon.svelte';
   import { daysLeft, daysLeftLabel, itemKey, restoreErrorMessage, restoreOrder, TYPE_LABELS, urgency, type TrashItem, type TrashType } from './trash';

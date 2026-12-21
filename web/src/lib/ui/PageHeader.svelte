@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { formatInt } from '../../../lib/ui/format';
+  import { formatInt } from './format';
 
   let { title, count = null, lead, actions, children }: { title: string; count?: number | null; lead?: string; actions?: Snippet; children?: Snippet } = $props();
 </script>

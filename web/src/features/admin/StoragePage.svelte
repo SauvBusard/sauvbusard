@@ -12,7 +12,7 @@
   import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
   import StackedBar from './StackedBar.svelte';
   import { TID } from './testids';
-  import PageHead from '../account/kit/PageHead.svelte';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
   let extra = $state<AdminStorage['users']>([]);

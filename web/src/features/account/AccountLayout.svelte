@@ -8,7 +8,7 @@
   import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal';
   import UserIcon from '@lucide/svelte/icons/user';
   import { href, router } from '../../app/router.svelte';
-  import PageHead from './kit/PageHead.svelte';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import { TID } from './testids';
 
   let { title, lead, wide = false, testid = TID.screen, children }: { title: string; lead?: string; wide?: boolean; testid?: string; children: Snippet } = $props();
