@@ -39,7 +39,9 @@ targets=(app web)
 [[ -n "$only" ]] && targets=("$only")
 
 if [[ -z "${QA_SKIP_COVERAGE:-}" ]]; then
-  node "$QA/coverage.mjs" "${allow_missing[@]}"
+  coverage_scope=()
+  [[ "$only" == web || "$only" == web-mock ]] && coverage_scope=(--only web)
+  node "$QA/coverage.mjs" "${coverage_scope[@]}" "${allow_missing[@]}"
 fi
 
 run_id="$(date -u +%Y%m%d-%H%M%S)"
