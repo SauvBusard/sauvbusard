@@ -1,12 +1,128 @@
-use crate::app::AppState;
-use crate::error::ApiError;
-use axum::Router;
-use axum::routing::get;
+pub mod public;
 
-async fn not_implemented() -> ApiError {
-    ApiError::not_implemented()
+use crate::app::AppState;
+use crate::auth::extract::MaybeAuth;
+use crate::domain::actor::{Actor, Role};
+use crate::domain::store;
+use crate::error::{ApiError, ApiResult};
+use crate::routes::util::{Params, flag, int, species, time_bound};
+use axum::Router;
+use axum::extract::{Query, RawQuery, State};
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use public::{NestFilter, ObsFilter};
+
+pub fn salt(state: &AppState) -> ApiResult<&str> {
+    state
+        .config
+        .snapshot_salt
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| {
+            ApiError::code(StatusCode::SERVICE_UNAVAILABLE, "unavailable")
+                .detail("SNAPSHOT_SALT is not configured")
+        })
+}
+
+fn attachment(content_type: &'static str, filename: &str, body: Vec<u8>) -> Response {
+    let mut res = (StatusCode::OK, body).into_response();
+    let headers = res.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+    if let Ok(v) = HeaderValue::from_str(&format!("attachment; filename=\"{filename}\"")) {
+        headers.insert(header::CONTENT_DISPOSITION, v);
+    }
+    res
+}
+
+fn obs_filter(p: &Params) -> ApiResult<ObsFilter> {
+    Ok(ObsFilter {
+        species: species(p)?,
+        from: time_bound(p, "from", false)?,
+        to: time_bound(p, "to", true)?,
+        region: p.get("region").cloned(),
+        departement: p.get("departement").cloned(),
+    })
+}
+
+async fn observations_csv(
+    State(state): State<AppState>,
+    Query(p): Query<Params>,
+) -> ApiResult<Response> {
+    let filter = obs_filter(&p)?;
+    let salt = salt(&state)?;
+    let rows = public::observations(&state.pool, state.blur_grid(), salt, &filter).await?;
+    Ok(attachment(
+        "text/csv; charset=utf-8",
+        "observations.csv",
+        public::csv_bytes(&public::OBS_COLUMNS, &rows),
+    ))
+}
+
+async fn observations_geojson(
+    State(state): State<AppState>,
+    Query(p): Query<Params>,
+) -> ApiResult<Response> {
+    let filter = obs_filter(&p)?;
+    let salt = salt(&state)?;
+    let rows = public::observations(&state.pool, state.blur_grid(), salt, &filter).await?;
+    Ok(attachment(
+        "application/geo+json",
+        "observations.geojson",
+        public::observations_geojson(&rows),
+    ))
+}
+
+async fn nests_csv(
+    State(state): State<AppState>,
+    MaybeAuth(actor): MaybeAuth,
+    RawQuery(raw): RawQuery,
+    Query(p): Query<Params>,
+) -> ApiResult<Response> {
+    let exact = flag(&p, "exact")?;
+    let mut filter = NestFilter {
+        year: int(&p, "year")?,
+        species: species(&p)?,
+        region: p.get("region").cloned(),
+        departement: p.get("departement").cloned(),
+        sector_id: p.get("sector_id").cloned(),
+        sectors: None,
+    };
+    let viewer = if exact {
+        let actor = actor.ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
+        match actor.role {
+            Role::Observer => return Err(ApiError::forbidden("forbidden")),
+            Role::Coordinator => filter.sectors = Some(actor.sectors.clone()),
+            Role::Admin => {}
+        }
+        actor
+    } else {
+        Actor::anonymous()
+    };
+    let salt = salt(&state)?;
+    let rows = public::nests(
+        &state.pool,
+        &viewer,
+        state.blur_grid(),
+        salt,
+        &filter,
+        exact,
+    )
+    .await?;
+    if exact {
+        let mut conn = state.pool.acquire().await?;
+        store::audit(&mut conn, &viewer, "export", &raw.unwrap_or_default()).await?;
+    }
+    Ok(attachment(
+        "text/csv; charset=utf-8",
+        "nests.csv",
+        public::csv_bytes(&public::nest_columns(exact), &rows),
+    ))
 }
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/exports/{*path}", get(not_implemented))
+    Router::new()
+        .route("/exports/observations.csv", get(observations_csv))
+        .route("/exports/observations.geojson", get(observations_geojson))
+        .route("/exports/nests.csv", get(nests_csv))
 }

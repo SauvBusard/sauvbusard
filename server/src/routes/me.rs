@@ -165,6 +165,12 @@ pub async fn delete(
             .execute(&mut *tx)
             .await?;
     }
+    sqlx::query(
+        "DELETE FROM nest_farmer_contacts WHERE nest_id IN (SELECT id FROM nests WHERE author_id = ?)",
+    )
+    .bind(&actor.id)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query("DELETE FROM users WHERE id = ?")
         .bind(&actor.id)
         .execute(&mut *tx)
