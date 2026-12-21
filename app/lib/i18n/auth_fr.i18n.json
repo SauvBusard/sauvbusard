@@ -38,5 +38,6 @@
   "network": "Pas de connexion réseau",
   "generic_error": "Une erreur est survenue, réessayez",
   "rate_limited": "Trop de tentatives, réessayez dans une minute",
-  "reference_unavailable": "Serveur injoignable : impossible de lire la politique de confidentialité en vigueur"
+  "reference_unavailable": "Serveur injoignable : impossible de lire la politique de confidentialité en vigueur",
+  "account_deletion_scheduled": "Suppression programmée : vous pouvez annuler en vous reconnectant pendant 28 jours"
 }

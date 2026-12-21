@@ -9,7 +9,6 @@ import 'auth_errors.dart';
 import 'auth_keys.dart';
 import 'auth_layout.dart';
 
-final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 final _pseudonymPattern = RegExp(r'^[A-Za-z0-9_.-]{3,32}$');
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -20,7 +19,6 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
-  final _email = TextEditingController();
   final _pseudonym = TextEditingController();
   final _password = TextEditingController();
   bool _consent = false;
@@ -29,16 +27,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   void dispose() {
-    _email.dispose();
     _pseudonym.dispose();
     _password.dispose();
     super.dispose();
-  }
-
-  String? get _emailError {
-    final value = _email.text.trim();
-    if (value.isEmpty || _emailPattern.hasMatch(value)) return null;
-    return t.auth.register.email_invalid;
   }
 
   String? get _pseudonymError {
@@ -56,7 +47,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   bool get _valid =>
-      _emailPattern.hasMatch(_email.text.trim()) &&
       _pseudonymPattern.hasMatch(_pseudonym.text) &&
       _password.text.length >= 10 &&
       _password.text.length <= 128;
@@ -73,7 +63,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       await ref
           .read(sessionProvider.notifier)
           .register(
-            email: _email.text.trim(),
             pseudonym: _pseudonym.text,
             password: _password.text,
           );
@@ -93,21 +82,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         title: t.auth.register.title,
         showBack: true,
         children: [
-          QaId(
-            AuthKeys.registerEmail,
-            child: TextField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: t.auth.register.email,
-                errorText: _emailError,
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-          ),
-          const SizedBox(height: 12),
           QaId(
             AuthKeys.registerPseudonym,
             child: TextField(

@@ -14,7 +14,6 @@ import 'package:sauvbusard/i18n/strings.g.dart';
 
 const testUser = Me(
   id: '018f0000-0000-7000-8000-000000000001',
-  email: 'alice@example.test',
   pseudonym: 'obs_alice',
   displayName: null,
   role: 'observer',

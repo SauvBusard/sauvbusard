@@ -12,7 +12,6 @@ import '../../support/test_app.dart';
 
 const _admin = Me(
   id: '018f0000-0000-7000-8000-0000000000ad',
-  email: 'dan@example.test',
   pseudonym: 'admin_dan',
   displayName: null,
   role: 'admin',

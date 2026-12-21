@@ -41,7 +41,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       await ref
           .read(sessionProvider.notifier)
-          .login(email: _email.text.trim(), password: _password.text);
+          .login(login: _email.text.trim(), password: _password.text);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = authErrorMessage(e));
@@ -61,6 +61,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       AuthNotice.accountDeleted => (
         AuthKeys.accountDeleted,
         t.auth.account_deleted,
+      ),
+      AuthNotice.accountDeletionScheduled => (
+        'auth.account_deletion_scheduled',
+        t.auth.account_deletion_scheduled,
       ),
       null => null,
     };

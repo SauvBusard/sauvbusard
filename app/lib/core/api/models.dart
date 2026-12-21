@@ -1,7 +1,18 @@
+enum AccountStatus {
+  pending,
+  active,
+  rejected,
+  suspended;
+
+  static AccountStatus parse(String? value) => AccountStatus.values.firstWhere(
+        (s) => s.name == value,
+        orElse: () => AccountStatus.active,
+      );
+}
+
 class Me {
   const Me({
     required this.id,
-    required this.email,
     required this.pseudonym,
     required this.displayName,
     required this.role,
@@ -10,11 +21,20 @@ class Me {
     required this.coordinatorSectorIds,
     required this.acceptedPrivacyPolicyVersion,
     required this.consentRequired,
+    this.status = AccountStatus.active,
+    this.statusReason,
+    this.totpEnabled = false,
+    this.mfaSession = false,
+    this.recoveryCodesRemaining = 0,
+    this.deletionDueAt,
+    this.pendingApprovals,
+    this.openReports,
+    this.acceptedTermsVersion,
+    this.termsRequired = false,
   });
 
   factory Me.fromJson(Map<String, dynamic> json) => Me(
         id: json['id'] as String,
-        email: json['email'] as String? ?? '',
         pseudonym: json['pseudonym'] as String? ?? '',
         displayName: json['display_name'] as String?,
         role: json['role'] as String? ?? 'observer',
@@ -27,10 +47,20 @@ class Me {
         acceptedPrivacyPolicyVersion:
             json['accepted_privacy_policy_version'] as String?,
         consentRequired: json['consent_required'] as bool? ?? false,
+        status: AccountStatus.parse(json['status'] as String?),
+        statusReason: json['status_reason'] as String?,
+        totpEnabled: json['totp_enabled'] as bool? ?? false,
+        mfaSession: json['mfa_session'] as bool? ?? false,
+        recoveryCodesRemaining:
+            (json['recovery_codes_remaining'] as num?)?.toInt() ?? 0,
+        deletionDueAt: DateTime.tryParse(json['deletion_due_at'] as String? ?? ''),
+        pendingApprovals: (json['pending_approvals'] as num?)?.toInt(),
+        openReports: (json['open_reports'] as num?)?.toInt(),
+        acceptedTermsVersion: json['accepted_terms_version'] as String?,
+        termsRequired: json['terms_required'] as bool? ?? false,
       );
 
   final String id;
-  final String email;
   final String pseudonym;
   final String? displayName;
   final String role;
@@ -39,13 +69,34 @@ class Me {
   final List<String> coordinatorSectorIds;
   final String? acceptedPrivacyPolicyVersion;
   final bool consentRequired;
+  final AccountStatus status;
+  final String? statusReason;
+  final bool totpEnabled;
+  final bool mfaSession;
+  final int recoveryCodesRemaining;
+  final DateTime? deletionDueAt;
+  final int? pendingApprovals;
+  final int? openReports;
+  final String? acceptedTermsVersion;
+  final bool termsRequired;
 
   bool get isCoordinator => role == 'coordinator' || role == 'admin';
   bool get isAdmin => role == 'admin';
+  bool get isPending => status == AccountStatus.pending;
+  bool get deletionPending => deletionDueAt != null;
 
-  Me copyWith({bool? consentRequired, String? acceptedPrivacyPolicyVersion}) => Me(
+  Me copyWith({
+    bool? consentRequired,
+    String? acceptedPrivacyPolicyVersion,
+    bool? termsRequired,
+    String? acceptedTermsVersion,
+    bool? totpEnabled,
+    int? recoveryCodesRemaining,
+    DateTime? deletionDueAt,
+    bool clearDeletion = false,
+  }) =>
+      Me(
         id: id,
-        email: email,
         pseudonym: pseudonym,
         displayName: displayName,
         role: role,
@@ -55,11 +106,21 @@ class Me {
         acceptedPrivacyPolicyVersion:
             acceptedPrivacyPolicyVersion ?? this.acceptedPrivacyPolicyVersion,
         consentRequired: consentRequired ?? this.consentRequired,
+        status: status,
+        statusReason: statusReason,
+        totpEnabled: totpEnabled ?? this.totpEnabled,
+        mfaSession: mfaSession,
+        recoveryCodesRemaining:
+            recoveryCodesRemaining ?? this.recoveryCodesRemaining,
+        deletionDueAt: clearDeletion ? null : (deletionDueAt ?? this.deletionDueAt),
+        pendingApprovals: pendingApprovals,
+        openReports: openReports,
+        acceptedTermsVersion: acceptedTermsVersion ?? this.acceptedTermsVersion,
+        termsRequired: termsRequired ?? this.termsRequired,
       );
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'email': email,
         'pseudonym': pseudonym,
         'display_name': displayName,
         'role': role,
@@ -68,6 +129,16 @@ class Me {
         'coordinator_sector_ids': coordinatorSectorIds,
         'accepted_privacy_policy_version': acceptedPrivacyPolicyVersion,
         'consent_required': consentRequired,
+        'status': status.name,
+        'status_reason': statusReason,
+        'totp_enabled': totpEnabled,
+        'mfa_session': mfaSession,
+        'recovery_codes_remaining': recoveryCodesRemaining,
+        'deletion_due_at': deletionDueAt?.toUtc().toIso8601String(),
+        'pending_approvals': pendingApprovals,
+        'open_reports': openReports,
+        'accepted_terms_version': acceptedTermsVersion,
+        'terms_required': termsRequired,
       };
 }
 
@@ -94,9 +165,78 @@ class TokenPair {
   final Me? user;
 }
 
+sealed class LoginOutcome {
+  const LoginOutcome();
+
+  factory LoginOutcome.fromJson(Map<String, dynamic> json) =>
+      json['mfa_required'] == true
+          ? MfaRequired(json['mfa_token'] as String)
+          : LoggedIn(TokenPair.fromJson(json));
+}
+
+class LoggedIn extends LoginOutcome {
+  const LoggedIn(this.pair);
+
+  final TokenPair pair;
+}
+
+class MfaRequired extends LoginOutcome {
+  const MfaRequired(this.token);
+
+  final String token;
+}
+
+class TotpSetup {
+  const TotpSetup({required this.secret, required this.otpauthUri});
+
+  factory TotpSetup.fromJson(Map<String, dynamic> json) => TotpSetup(
+        secret: json['secret'] as String,
+        otpauthUri: json['otpauth_uri'] as String,
+      );
+
+  final String secret;
+  final String otpauthUri;
+}
+
+class SecurityEvent {
+  const SecurityEvent({
+    required this.kind,
+    required this.at,
+    required this.byAdmin,
+    this.reason,
+  });
+
+  factory SecurityEvent.fromJson(Map<String, dynamic> json) => SecurityEvent(
+        kind: json['kind'] as String? ?? '',
+        at: DateTime.tryParse(json['at'] as String? ?? '') ?? DateTime.now(),
+        byAdmin: json['by_admin'] as bool? ?? false,
+        reason: json['reason'] as String?,
+      );
+
+  final String kind;
+  final DateTime at;
+  final bool byAdmin;
+  final String? reason;
+}
+
+class BlockedUser {
+  const BlockedUser({required this.userId, required this.pseudonym});
+
+  factory BlockedUser.fromJson(Map<String, dynamic> json) => BlockedUser(
+        userId: json['user_id'] as String,
+        pseudonym: json['pseudonym'] as String?,
+      );
+
+  final String userId;
+  final String? pseudonym;
+}
+
 class Reference {
   const Reference({
     required this.privacyPolicyVersion,
+    required this.termsVersion,
+    required this.registrationOpen,
+    required this.accountDeletionGraceDays,
     required this.dataController,
     required this.privacyContactEmail,
     required this.blurGridM,
@@ -115,6 +255,10 @@ class Reference {
     }
     return Reference(
       privacyPolicyVersion: json['privacy_policy_version'] as String? ?? '',
+      termsVersion: json['terms_version'] as String? ?? '',
+      registrationOpen: json['registration_open'] as bool? ?? true,
+      accountDeletionGraceDays:
+          (json['account_deletion_grace_days'] as num?)?.toInt() ?? 28,
       dataController: json['data_controller'] as String? ?? '',
       privacyContactEmail: json['privacy_contact_email'] as String? ?? '',
       blurGridM: (json['blur_grid_m'] as num?)?.toInt() ?? 5000,
@@ -128,6 +272,9 @@ class Reference {
   }
 
   final String privacyPolicyVersion;
+  final String termsVersion;
+  final bool registrationOpen;
+  final int accountDeletionGraceDays;
   final String dataController;
   final String privacyContactEmail;
   final int blurGridM;
