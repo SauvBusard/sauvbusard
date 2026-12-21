@@ -1,5 +1,5 @@
 import type { FeatureCollection } from 'geojson';
-import { loadTables, queryObjects } from './db';
+import { loadTables, queryObjects } from './duckdb';
 import { config } from '../../app/config';
 import type { SnapshotManifest } from './schema';
 
@@ -13,6 +13,7 @@ export interface Catalog {
   species: Option[];
   regions: Option[];
   departements: (Option & { region: string })[];
+  sectors: Option[];
   codes: Record<string, Record<string, string>>;
 }
 
@@ -23,23 +24,27 @@ export const snapshot = $state({
   baseUrl: '',
   catalog: null as Catalog | null,
   departementsGeo: null as FeatureCollection | null,
+  sectorsGeo: null as FeatureCollection | null,
 });
 
 let started: Promise<void> | null = null;
 
-async function load(): Promise<void> {
+async function load(fresh = false): Promise<void> {
   snapshot.status = 'loading';
   const baseUrl = config.snapshotUrl();
   snapshot.baseUrl = baseUrl;
+  const init: RequestInit = fresh ? { cache: 'reload' } : {};
   try {
-    const [manifestRes, geoRes] = await Promise.all([
-      fetch(new URL('manifest.json', baseUrl)),
-      fetch(new URL('departements.geojson', baseUrl)),
+    const [manifestRes, geoRes, sectorsRes] = await Promise.all([
+      fetch(new URL('manifest.json', baseUrl), init),
+      fetch(new URL('departements.geojson', baseUrl), init),
+      fetch(new URL('sectors.geojson', baseUrl), init),
     ]);
     if (!manifestRes.ok) throw new Error(`manifest.json : HTTP ${manifestRes.status}`);
     snapshot.manifest = (await manifestRes.json()) as SnapshotManifest;
     if (geoRes.ok) snapshot.departementsGeo = (await geoRes.json()) as FeatureCollection;
-    await loadTables(baseUrl);
+    snapshot.sectorsGeo = sectorsRes.ok ? ((await sectorsRes.json()) as FeatureCollection) : null;
+    await loadTables(baseUrl, fresh);
     snapshot.catalog = await loadCatalog();
     snapshot.status = 'ready';
   } catch (e) {
@@ -50,6 +55,11 @@ async function load(): Promise<void> {
 
 export function ensureSnapshot(): Promise<void> {
   started ??= load();
+  return started;
+}
+
+export function reloadSnapshot(): Promise<void> {
+  started = load(true);
   return started;
 }
 
@@ -77,8 +87,17 @@ async function loadCatalog(): Promise<Catalog> {
     species: species.map((s) => ({ value: s.code, label: s.label_fr })),
     regions: [...regions].map(([value, label]) => ({ value, label })),
     departements: listed.map((d) => ({ value: d.code, label: `${d.code} ${d.name}`, region: d.region_code })),
+    sectors: (snapshot.sectorsGeo?.features ?? [])
+      .map((f) => ({ value: String(f.properties?.id ?? ''), label: String(f.properties?.name ?? f.properties?.id ?? '') }))
+      .filter((o) => o.value)
+      .sort((a, b) => a.label.localeCompare(b.label, 'fr')),
     codes,
   };
+}
+
+export function departementLabel(code: string | null): string {
+  if (code === null) return '-';
+  return snapshot.catalog?.departements.find((d) => d.value === code)?.label ?? code;
 }
 
 export function codeLabel(list: string, code: string | null): string {

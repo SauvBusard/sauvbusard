@@ -1,27 +1,59 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
-  import '../../styles/legacy.css';
-  import { initFilters } from './filters.svelte';
-  import { ensureSnapshot, snapshot } from './snapshot.svelte';
+  import ErrorState from '../ui/ErrorState.svelte';
+  import Skeleton from '../ui/Skeleton.svelte';
+  import { reloadSnapshot, ensureSnapshot, snapshot } from './snapshot.svelte';
+  import { initScope } from './scope.svelte';
 
   let { children }: { children: Snippet } = $props();
 
   onMount(() => {
-    ensureSnapshot().then(initFilters);
+    ensureSnapshot().then(initScope);
   });
+
+  function retry() {
+    void reloadSnapshot().then(initScope);
+  }
 </script>
 
-<div class="legacy">
-  {#if snapshot.status === 'error'}
-    <div class="card" role="alert" data-testid="app.error">
-      <h1>Données indisponibles</h1>
-      <p class="error">{snapshot.error}</p>
-      <p class="muted">Le snapshot public n'a pas pu être chargé depuis {snapshot.baseUrl}.</p>
+{#if snapshot.status === 'error'}
+  <ErrorState
+    title="Données indisponibles"
+    message={`Le snapshot public n'a pas pu être chargé depuis ${snapshot.baseUrl}. ${snapshot.error}`}
+    onretry={retry}
+    testid="app.error"
+  />
+{:else if snapshot.status !== 'ready'}
+  <div class="loading" role="status" aria-live="polite" data-testid="app.loading">
+    <span class="sr-only">Chargement des données…</span>
+    <Skeleton variant="line" width="260px" />
+    <div class="tiles">
+      {#each Array(6) as _, i (i)}<Skeleton variant="block" height="92px" />{/each}
     </div>
-  {:else if snapshot.status !== 'ready'}
-    <p class="muted" role="status" data-testid="app.loading">Chargement des données…</p>
-  {:else}
-    {@render children()}
-  {/if}
-</div>
+    <div class="charts">
+      <Skeleton variant="block" height="280px" />
+      <Skeleton variant="block" height="280px" />
+    </div>
+    <p class="muted">Chargement de DuckDB et du snapshot public…</p>
+  </div>
+{:else}
+  {@render children()}
+{/if}
+
+<style>
+  .loading {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .charts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+</style>

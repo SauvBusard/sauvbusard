@@ -50,14 +50,14 @@
             { value: 'chart', label: 'Graphe' },
             { value: 'table', label: 'Tableau' },
           ]}
-          testid={testid ? `${testid}.view` : undefined}
+          testid={testid ? `${testid}.toggle` : undefined}
         />
       {/if}
       {#if onexportpng}
-        <IconButton size="sm" icon={ImageIcon} label="Exporter en PNG" onclick={onexportpng} disabled={empty} testid={testid ? `${testid}.png` : undefined} />
+        <IconButton size="sm" icon={ImageIcon} label="Exporter en PNG" onclick={onexportpng} disabled={empty} testid={testid ? `${testid}.export_png` : undefined} />
       {/if}
       {#if onexportcsv}
-        <IconButton size="sm" icon={DownloadIcon} label="Exporter en CSV" onclick={onexportcsv} disabled={empty} testid={testid ? `${testid}.csv` : undefined} />
+        <IconButton size="sm" icon={DownloadIcon} label="Exporter en CSV" onclick={onexportcsv} disabled={empty} testid={testid ? `${testid}.export_csv` : undefined} />
       {/if}
     </div>
   </header>
