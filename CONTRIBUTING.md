@@ -43,3 +43,7 @@ Chaque widget interactif de l'app porte une clé `QaId` du livre. Un défaut vis
 ## Licences
 
 En contribuant, vous acceptez que votre code soit publié sous [licence MIT](LICENSE).
+
+## Parcours QA vivant
+
+Le parcours QA (`docs/qa/parcours.md`) évolue avec l'app. Toute PR qui change un comportement visible met à jour les étapes, les clés et la matrice de couverture, ainsi que le test automatisé correspondant (`app/integration_test/`, `web/e2e/`). Un bug corrigé ajoute l'étape qui l'aurait détecté. La CI refuse une clé `QaId` absente du parcours ou une étape du parcours sans test.

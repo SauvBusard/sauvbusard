@@ -6,6 +6,7 @@
 - [ ] app : `tool/gen.sh`, `flutter analyze`, `flutter test`
 - [ ] web : `pnpm run check`, `pnpm run test`, `pnpm run build`
 - [ ] parcours QA : `qa/run.sh` (si l'app, le serveur ou le site changent)
+- [ ] parcours QA mis à jour : `docs/qa/parcours.md` (étapes, clés, matrice) et test automatisé pour tout comportement visible ajouté ou modifié
 
 ## Captures QA
 

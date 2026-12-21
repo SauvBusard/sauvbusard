@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="tipn"><path d="M120 0 L330 0 L250 150 L150 190 Z"/></clipPath>
+    <clipPath id="tipf"><path d="M340 0 L460 0 L440 170 L352 128 Z"/></clipPath>
+    <path id="far" d="M292 262 C306 204 340 124 412 58 C408 96 398 140 382 180 C368 216 350 248 334 270 Z"/>
+    <path id="near" d="M344 258 C334 200 290 108 170 44 C178 84 196 132 216 176 C232 212 248 248 262 276 Z"/>
+    </defs>
+  <g transform="translate(256 256) scale(0.86) translate(-256 -226)">
+  <circle cx="256" cy="226" r="182" fill="#F7E8BE"/>
+  <use href="#far" fill="#5F7684"/>
+  <use href="#far" fill="#0F1A21" clip-path="url(#tipf)"/>
+  <path fill="#8FA3AF" d="M70 338 L84 318 C150 296 250 264 340 248 C362 244 386 246 398 257 C406 264 407 275 400 283 C388 297 362 310 330 314 C280 320 220 318 160 328 L90 350 Z"/>
+  <path fill="#0F1A21" d="M70 338 L84 318 L104 312 L116 342 L90 350 Z"/>
+  <path fill="#F2B632" d="M398 262 L412 268 C416 272 414 280 408 286 C408 280 404 276 398 276 Z"/>
+  <use href="#near" fill="#C9D5DC"/>
+  <path fill="#5F7684" d="M344 258 C320 262 290 268 262 276 L256 264 C286 256 318 250 342 246 Z"/>
+  <use href="#near" fill="#0F1A21" clip-path="url(#tipn)"/>
+  <circle cx="384" cy="264" r="4.5" fill="#0F1A21"/>
+  </g>
+</svg>
