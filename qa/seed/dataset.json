@@ -2,91 +2,187 @@
   "users": [
     {
       "id": "019b0000-0000-7f72-a503-b860182bb459",
-      "email": "alice@example.test",
       "pseudonym": "obs_alice",
       "password": "Busard-QA-2026!",
       "role": "observer",
-      "created_at": "2026-04-16T08:00:00Z"
+      "status": "active",
+      "created_at": "2026-04-16T08:00:00Z",
+      "recovery_codes": [
+        "toru-6i3z-ujad",
+        "3wvf-jvdn-rwvz",
+        "de3z-xdfu-3gkj",
+        "2xxp-5vr7-qutb",
+        "ycej-lolz-xtmu",
+        "faym-v4vs-eq7u",
+        "7i4g-km4y-naur",
+        "tf7u-n6xh-s2am",
+        "ck7m-zqwz-2snk",
+        "7lti-mixu-t5dm"
+      ]
     },
     {
       "id": "019b0000-0001-79f2-93e4-49390e742a42",
-      "email": "bruno@example.test",
       "pseudonym": "obs_bruno",
       "password": "Busard-QA-2026!",
       "role": "observer",
-      "created_at": "2026-01-10T08:00:00Z"
+      "status": "active",
+      "created_at": "2026-01-10T08:00:00Z",
+      "recovery_codes": [
+        "l5or-5ckq-3ivy",
+        "jhqu-m7sy-gwzf",
+        "m67v-6hjn-mmws",
+        "ub6u-2qx7-zvqq",
+        "rnl3-x6ac-f2lv",
+        "djpw-zdwo-2nsf",
+        "4g67-cl4v-nr3h",
+        "qvgg-dbl6-2y2t",
+        "ynpw-u33f-vy2e",
+        "nvka-cqkq-ovbw"
+      ]
     },
     {
       "id": "019b0000-0002-753a-b034-e7ca3ef32834",
-      "email": "chloe@example.test",
       "pseudonym": "coord_chloe",
       "password": "Busard-QA-2026!",
       "role": "coordinator",
+      "status": "active",
       "created_at": "2026-01-05T08:00:00Z"
     },
     {
       "id": "019b0000-0003-71b1-81bd-22ce04c2228b",
-      "email": "dan@example.test",
       "pseudonym": "admin_dan",
       "password": "Busard-QA-2026!",
       "role": "admin",
-      "created_at": "2026-01-05T08:00:00Z"
+      "status": "active",
+      "created_at": "2026-01-05T08:00:00Z",
+      "totp_secret": "QABUSARDQAFAKE2FAQABUSARDQAFAKE2"
     },
     {
       "id": "019b0000-0004-7e4b-bc89-b4264d0c6b95",
-      "email": "novice@example.test",
       "pseudonym": "obs_novice",
       "password": "Busard-QA-2026!",
-      "role": "observer"
+      "role": "observer",
+      "status": "active"
     },
     {
       "id": "019b0000-0005-7ecf-912e-adf87251f28d",
-      "email": "ancien@example.test",
       "pseudonym": "obs_ancien",
       "password": "Busard-QA-2026!",
       "role": "observer",
+      "status": "active",
       "created_at": "2025-02-01T08:00:00Z",
       "consent_version": "2025-01-01"
     },
     {
       "id": "019b0000-0006-7a5f-a195-3c0896e97abe",
-      "email": "partant@example.test",
       "pseudonym": "obs_partant",
       "password": "Busard-QA-2026!",
       "role": "observer",
+      "status": "active",
       "created_at": "2025-12-01T08:00:00Z"
     },
     {
       "id": "019b0000-0007-79d4-a7b9-edfec8bf7d47",
-      "email": "partant2@example.test",
       "pseudonym": "obs_partant2",
       "password": "Busard-QA-2026!",
       "role": "observer",
+      "status": "active",
       "created_at": "2025-12-01T08:00:00Z"
     },
     {
       "id": "019b0000-0008-7d98-ab12-46c6f7a23fe4",
-      "email": "extra1@example.test",
       "pseudonym": "obs_extra_1",
       "password": "Busard-QA-2026!",
       "role": "observer",
+      "status": "active",
       "created_at": "2025-03-01T08:00:00Z"
     },
     {
       "id": "019b0000-0009-7187-b18d-5a747bb04399",
-      "email": "extra2@example.test",
       "pseudonym": "obs_extra_2",
       "password": "Busard-QA-2026!",
       "role": "observer",
+      "status": "active",
       "created_at": "2025-03-01T08:00:00Z"
     },
     {
       "id": "019b0000-000a-74e4-a528-2dfe366a3855",
-      "email": "extra3@example.test",
       "pseudonym": "obs_extra_3",
       "password": "Busard-QA-2026!",
       "role": "observer",
+      "status": "active",
       "created_at": "2025-03-01T08:00:00Z"
+    },
+    {
+      "id": "019b0000-0111-7ad0-a9b8-93ed6e1afaad",
+      "pseudonym": "obs_attente",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "pending",
+      "registration_note": "Bénévole fictif du groupe local",
+      "created_at": "2026-06-14T10:00:00Z"
+    },
+    {
+      "id": "019b0000-0112-75e5-9f87-3eb187eaf8df",
+      "pseudonym": "obs_attente2",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "pending",
+      "registration_note": "Bénévole fictif, présenté par le groupe local",
+      "created_at": "2026-06-13T10:00:00Z"
+    },
+    {
+      "id": "019b0000-0113-7bc3-bdc5-6c80c4c8f309",
+      "pseudonym": "obs_attente_vieux",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "pending",
+      "created_at": "2026-05-26T10:00:00Z"
+    },
+    {
+      "id": "019b0000-0114-7069-b9c9-c3f04b0f077f",
+      "pseudonym": "obs_refuse",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "rejected",
+      "status_reason": "Compte de test refusé",
+      "status_changed_at": "2026-06-12T10:00:00Z",
+      "created_at": "2026-06-10T10:00:00Z"
+    },
+    {
+      "id": "019b0000-0115-782c-b4be-0220e894f07b",
+      "pseudonym": "obs_suspendu",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "suspended",
+      "status_reason": "Compte de test suspendu",
+      "status_changed_at": "2026-06-05T10:00:00Z",
+      "created_at": "2026-03-01T08:00:00Z"
+    },
+    {
+      "id": "019b0000-0116-70af-bc36-0c4e589853f6",
+      "pseudonym": "obs_temoin1",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "active",
+      "created_at": "2026-03-02T08:00:00Z"
+    },
+    {
+      "id": "019b0000-0117-79c5-95d5-9c10cc7f131f",
+      "pseudonym": "obs_temoin2",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "active",
+      "created_at": "2026-03-02T08:00:00Z"
+    },
+    {
+      "id": "019b0000-0118-773c-8274-da057aab9e76",
+      "pseudonym": "obs_regles",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "active",
+      "created_at": "2026-03-03T08:00:00Z",
+      "terms_version": "2026-01-01"
     }
   ],
   "sectors": [
@@ -6768,6 +6864,37 @@
     {
       "user_id": "019b0000-0000-7f72-a503-b860182bb459",
       "endorser_id": "019b0000-0001-79f2-93e4-49390e742a42"
+    }
+  ],
+  "photos": [
+    {
+      "id": "019b0000-0119-739c-8616-1490e4e0587d",
+      "observation_id": "019b0000-0012-7c1d-a638-090b083fb995",
+      "author_id": "019b0000-0001-79f2-93e4-49390e742a42",
+      "width": 1600,
+      "height": 1200,
+      "file": "images/harrier_1.jpg",
+      "created_at": "2026-06-01T09:00:00Z"
+    }
+  ],
+  "reports": [
+    {
+      "id": "019b0000-011a-7abe-b498-98511be6aec7",
+      "reporter_id": "019b0000-0116-70af-bc36-0c4e589853f6",
+      "target_type": "photo",
+      "target_id": "019b0000-0119-739c-8616-1490e4e0587d",
+      "target_author_id": "019b0000-0001-79f2-93e4-49390e742a42",
+      "reason": "inappropriate",
+      "created_at": "2026-06-13T10:00:00Z"
+    },
+    {
+      "id": "019b0000-011b-77b8-a2ff-3dd6e8475283",
+      "reporter_id": "019b0000-0117-79c5-95d5-9c10cc7f131f",
+      "target_type": "photo",
+      "target_id": "019b0000-0119-739c-8616-1490e4e0587d",
+      "target_author_id": "019b0000-0001-79f2-93e4-49390e742a42",
+      "reason": "inappropriate",
+      "created_at": "2026-06-14T10:00:00Z"
     }
   ]
 }
