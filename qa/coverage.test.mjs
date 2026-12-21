@@ -102,3 +102,20 @@ test('missing source trees are skipped with a warning', () => {
   assert.deepEqual(r.errors, [])
   assert.ok(r.warnings.length >= 2)
 })
+
+test('--only web ignores app steps and keys', () => {
+  const root = tree({ ...good, 'app/integration_test/p01_test.dart': "qaStep(t, 'P01.01', 'a');", 'app/lib/features/auth/auth_keys.dart': "const a = 'other.key';" })
+  const all = checkCoverage({ parcoursText: doc, root })
+  assert.ok(all.errors.some((e) => e.includes('P01.02')))
+  const web = checkCoverage({ parcoursText: doc, root, only: 'web' })
+  assert.deepEqual(web.errors, [])
+})
+
+test('a step declared « Non automatisé » is exempt and others are still required', () => {
+  const text = doc.replace('| 1 | Ouvrir | Tuiles | `dash.tile.pairs_observed` |', '| 1 | Ouvrir | Tuiles | `dash.tile.pairs_observed` |\n| 2 | Fermer | Rien | `dash.tile.pairs_observed` |\n\nNon automatisé : 2 (raison).')
+  const root = tree(good)
+  const r = checkCoverage({ parcoursText: text, root, only: 'web' })
+  assert.deepEqual(r.errors, [])
+  const strict = checkCoverage({ parcoursText: text.replace('Non automatisé : 2 (raison).', ''), root, only: 'web' })
+  assert.ok(strict.errors.some((e) => e.includes('P02.02')))
+})

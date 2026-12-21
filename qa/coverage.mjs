@@ -47,10 +47,12 @@ export function parseParcours(text) {
     }
     const h3 = /^### (P\d+) (.*?)(?: — (.*))?$/.exec(line)
     if (h3) {
-      current = { id: h3[1], title: h3[2], targets: (h3[3] ?? '').split(',').map((s) => s.trim()).filter(Boolean), steps: [] }
+      current = { id: h3[1], title: h3[2], targets: (h3[3] ?? '').split(',').map((s) => s.trim()).filter(Boolean), steps: [], exempt: new Set() }
       scenarios.push(current)
       continue
     }
+    const exempt = /^Non automatisé : (\d+[a-z]?(?:, ?\d+[a-z]?)*)(?: \(.+\))?\.?$/.exec(line)
+    if (current && exempt) current.exempt = new Set(exempt[1].split(',').map((n) => `${current.id}.${n.trim().padStart(2, '0')}`))
     const backticked = [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((t) => KEY_SHAPE.test(t))
     for (const k of backticked) docKeys.add(k)
     if (section.startsWith('2.')) for (const k of backticked) appKeys.add(k)
@@ -112,13 +114,14 @@ export function collectAutomatedSteps(root) {
   }
 }
 
-export function checkCoverage({ parcoursText, root, allowMissingTests = false }) {
+export function checkCoverage({ parcoursText, root, allowMissingTests = false, only = null }) {
   const errors = []
   const warnings = []
   const parcours = parseParcours(parcoursText)
   const code = collectCodeKeys(root)
 
-  if (code.hasApp) {
+  if (only === 'web') warnings.push('--only web : contrôles côté app ignorés')
+  else if (code.hasApp) {
     for (const k of code.declared) {
       if (![...parcours.docKeys].some((d) => keyMatches(k, d))) errors.push(`(1) clé ${k} utilisée dans app/lib absente de docs/qa/parcours.md`)
     }
@@ -136,9 +139,10 @@ export function checkCoverage({ parcoursText, root, allowMissingTests = false })
   const steps = collectAutomatedSteps(root)
   const missing = []
   for (const s of parcours.scenarios) {
-    const wantsApp = s.targets.includes('app')
-    const wantsWeb = s.targets.includes('web')
+    const wantsApp = s.targets.includes('app') && only !== 'web'
+    const wantsWeb = s.targets.includes('web') && only !== 'app'
     for (const step of s.steps) {
+      if (s.exempt.has(step.id)) continue
       if (wantsApp && !steps.app.has(step.id)) missing.push(`(3) étape ${step.id} sans qaStep dans app/integration_test`)
       if (wantsWeb && !steps.web.has(step.id)) missing.push(`(3) étape ${step.id} sans step dans web/e2e`)
     }
@@ -161,7 +165,7 @@ function main() {
   const rootArg = args.indexOf('--root')
   const root = resolve(rootArg >= 0 ? args[rootArg + 1] : join(dirname(fileURLToPath(import.meta.url)), '..'))
   const parcoursText = readFileSync(join(root, 'docs', 'qa', 'parcours.md'), 'utf8')
-  const result = checkCoverage({ parcoursText, root, allowMissingTests: args.includes('--allow-missing-tests') })
+  const result = checkCoverage({ parcoursText, root, allowMissingTests: args.includes('--allow-missing-tests'), only: args.includes('--only') ? args[args.indexOf('--only') + 1] : null })
   for (const w of result.warnings) console.warn(`warn: ${w}`)
   if (result.errors.length) {
     for (const e of result.errors.slice(0, 200)) console.error(e)
