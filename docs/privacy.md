@@ -43,7 +43,9 @@ Le consentement enregistré (`consents`, version de politique) prouve l'informat
 | Signalements (auteur du signalement, personne visée, motif, commentaire, décision) | `reports` | auteur du signalement (les siens, état seulement), admins (tout) ; la personne visée ne voit ni l'auteur ni le commentaire, seulement le motif d'une mesure prise | jamais |
 | Utilisateurs masqués | `user_blocks` | l'utilisateur qui masque seulement ; jamais notifié | jamais |
 | Votes, recommandations | `votes`, `endorsements` | agrégats publics, détail jamais exposé | agrégats |
-| Jetons de rafraîchissement | `refresh_tokens` (hachés) | personne | jamais |
+| Jetons de rafraîchissement | `refresh_tokens` (hachés) ; sur le web, cookie `sb_refresh` `HttpOnly` | personne | jamais |
+| Vues enregistrées du site (filtres, tri, colonnes, requêtes SQL) | `saved_views` | l'utilisateur | jamais (incluses dans son export RGPD) |
+| Préférences et historique dans le navigateur | `localStorage` du poste (thème, densité, historique SQL sur données publiques, éléments récents et derniers choix de saisie effacés à la déconnexion) | l'utilisateur sur ce poste | jamais ; aucun jeton, aucune position exacte, aucun contact agriculteur |
 | Audit | `access_audit` | admins | jamais |
 | Adresse IP | mémoire uniquement (limitation de débit) ; journaux de l'hébergeur | admins système | jamais |
 
@@ -73,6 +75,8 @@ Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œu
 | Signalement | ouvert jusqu'à la décision, puis 1 an après la décision (preuve de la modération, récidive), puis effacement ; auteur du signalement remplacé par « compte effacé » si son compte est supprimé |
 | Masquages | jusqu'à « Ne plus masquer » ou suppression de l'un des deux comptes |
 | Acceptation des règles | durée du compte |
+| Vues enregistrées | jusqu'à leur suppression par l'utilisateur ou la suppression du compte |
+| Session web | 12 h au plus, révoquée après 2 h sans activité ou à la déconnexion |
 | Journal de sécurité du compte, journal d'administration | 1 an ; journal de sécurité effacé avec le compte |
 | Contact agriculteur | jusqu'à suppression par l'auteur ou suppression du nid ; recommandation : effacer en fin de saison (rappel dans l'app, plus tard) |
 | Sauvegardes Litestream | rétention 30 jours : une donnée effacée peut subsister jusqu'à 30 jours dans les sauvegardes chiffrées, jamais restaurée sauf sinistre (à indiquer dans la politique) |
@@ -97,14 +101,14 @@ Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œu
 - Hébergement de l'API et des photos : dans l'UE (voir `docs/research/hosting.md` ; option souveraine Scaleway/OVH/Clever Cloud recommandée pour la production). Un contrat de sous-traitance (art. 28) avec l'hébergeur est requis.
 - Tuiles de carte : OpenFreeMap et IGN Géoplateforme reçoivent l'adresse IP et la zone affichée (pas de compte, pas de cookie). À mentionner dans la politique.
 - Navigation externe (« rejoindre ») : ouverte dans l'app de navigation choisie par l'utilisateur, hors du traitement.
-- Aucun traceur, aucune mesure d'audience, aucun SDK publicitaire ou de crash tiers. Pas de bannière cookies nécessaire (seul stockage local technique).
+- Aucun traceur, aucune mesure d'audience, aucun SDK publicitaire ou de crash tiers. Pas de bannière cookies nécessaire (seuls le cookie de session et un stockage local techniques). L'application web de bureau est servie par le conteneur auto-hébergé, sans CDN ni police ou script tiers, avec `Referrer-Policy: no-referrer`.
 - GitHub (code, site statique, releases) : contient uniquement des données publiques pseudonymisées.
 
 Politique et fiches des stores : indiquer le signalement dans l'app, le masquage, le délai de premier examen (24 h), les mesures possibles (retrait, suspension), le contact `SUPPORT_CONTACT`.
 
 ## 7. Sécurité
 
-TLS obligatoire, argon2id, jetons courts et rotation, 2FA TOTP facultative (obligatoire pour l'administration), validation humaine des comptes, session web d'administration à cookie `HttpOnly`/`SameSite=Strict` et CSP stricte, limitation de débit, floutage côté serveur, contact agriculteur isolé, audit des accès exacts, sauvegardes chiffrées chez l'hébergeur objet, dépendances surveillées (Dependabot, OSV, cargo-deny, CodeQL, Trivy). Les jeux de données de test sont entièrement fictifs.
+TLS obligatoire, argon2id, jetons courts et rotation, 2FA TOTP facultative (obligatoire pour l'administration), validation humaine des comptes, session web à cookie `HttpOnly`/`SameSite=Strict` pour tous les utilisateurs du site (12 h au plus, 2 h d'inactivité, jeton d'accès en mémoire seulement) et CSP stricte, exports CSV du site sans contact agriculteur, limitation de débit, floutage côté serveur, contact agriculteur isolé, audit des accès exacts, sauvegardes chiffrées chez l'hébergeur objet, dépendances surveillées (Dependabot, OSV, cargo-deny, CodeQL, Trivy). Les jeux de données de test sont entièrement fictifs.
 
 ## 8. Analyse d'impact (AIPD)
 

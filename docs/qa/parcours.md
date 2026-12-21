@@ -1,21 +1,28 @@
 # Livre de scénarios QA
 
-Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), automatisés par `qa/run.sh` (voir `docs/architecture.md` §13 et `docs/qa/agent-runbook.md`). Chaque étape produit une capture `qa/artifacts/<run>/<cible>/<id étape>.png` (ex. `P03.12.png`).
+Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), automatisés par `qa/run.sh` (voir `docs/architecture.md` §13 et `docs/qa/agent-runbook.md`). Chaque étape produit une capture `qa/artifacts/<run>/<cible>/<id étape>.png` (ex. `P03.12.png`) ; sur la cible web, la capture est prise à la taille de fenêtre de l'étape (1440 × 900 par défaut).
 
 ## 0. Conventions
 
 ### Cibles
 
 - **app** : Flutter `integration_test` sur Linux desktop (`xvfb-run`), faux matériel, serveur local réel.
-- **web-app** : build Flutter web piloté par Playwright (sémantique activée).
-- **web** : site d'analyse `web/` piloté par Playwright.
+- **web** : application web de bureau `web/` (build statique, `VITE_API_URL` du serveur QA, `VITE_QA=true`, snapshot produit depuis la même base seedée) pilotée par Playwright dans Chromium, fenêtre **1440 × 900**, souris et clavier réels (`click`, `dblclick`, `hover`, `mouse.move`/`down`/`up` pour les glissers, `keyboard.press`, `pressSequentially` ; `fill` n'est permis que pour coller un texte long). Les étapes marquées « (1024) » ou « (390) » changent la fenêtre en 1024 × 768 ou 390 × 844. Les étapes vidéo (P41) tournent dans le projet `web-chrome` (Google Chrome stable : H.264 dans WebCodecs et `<video>`). Les scénarios web s'exécutent dans l'ordre numérique sur une seule base seedée : une étape qui dépend d'une précédente le dit.
+- La cible **web-app** (app Flutter compilée pour le navigateur) est retirée avec la publication web de l'app : les étapes qu'elle couvrait sont reprises sur le bureau (P01, P02, P28, P33 → P36 et P44 ; P08 → P37 ; P27 → P41 ; fumée P00 → P35 étape 1).
 
 ### Clés
 
-- App : chaque widget interactif est enveloppé par `QaId('<clé>')` (pose `ValueKey('<clé>')` et `Semantics(identifier: '<clé>')`). Les tests app utilisent `find.byKey(ValueKey('<clé>'))` ; Playwright sur web-app utilise `[flt-semantics-identifier="<clé>"]`.
-- Web : attribut `data-testid="<clé>"`.
+- App : chaque widget interactif est enveloppé par `QaId('<clé>')` (pose `ValueKey('<clé>')` et `Semantics(identifier: '<clé>')`). Les tests app utilisent `find.byKey(ValueKey('<clé>'))`.
+- Web : attribut `data-testid="<clé>"`, posé par la prop `testid` des composants de `web/src/lib/ui/`. Règles de nommage :
+  1. `<zone>.<élément>[.<sous-élément>][.<paramètre>]`, segments en anglais, minuscules et `_` (identifiants de code en anglais, textes en français).
+  2. Premier segment = préfixe réservé à un dossier (donc à une tâche, `docs/design/web.md` §10) : coquille `web/src/app/` → `sidebar`, `topbar`, `palette`, `shortcuts`, `toast`, `confirm`, `banner`, `conflict` ; `lib/table/` → `grid`, `filters`, `views`, `batch_edit` ; `features/public/` → `home`, `legal` ; `features/auth/` → `auth`, `gate` ; `features/workspace/` → `ws`, `batch_transition` ; `features/observations/` et `features/nests/` → `panel`, `obs`, `nest` ; `features/users/` → `user` ; `features/entry/` → `entry`, `series` ; `lib/media/` et `features/media/` → `upload`, `editor`, `lightbox`, `library` ; `features/moderation/` → `mod` et `admin.reports.*` ; `features/admin/` → `admin` ; `features/account/` → `account` ; `features/trash/` → `trash` ; `features/analysis/` → `analysis` ; `features/data/` → `data` ; `features/sql/` → `sql`. Le même identifiant complet désigne le même rôle dans l'app et sur le web (ex. `auth.login.submit`).
+  3. Paramètres en dernier : `<id>` (id d'entité), `<code>` (code de `reference.md`), `<i>` (index à partir de 0), `<key>` (nom de colonne ou de filtre de l'API : `species`, `observed_at`…), `<type>` (`observation`, `nest`, `photo`, `video`, `user`).
+  4. Suffixes réservés : `.screen` (page ou écran), `.dialog`, `.row.<id>`, `.cell.<id>.<key>`, `.option.<code>`, `.toggle`, `.export_csv`, `.export_png`, `.error`, `.empty`, `.count`.
+  5. Déclaration : constantes dans `web/src/features/<feature>/testids.ts` (ou `web/src/app/testids.ts` pour la coquille). Une clé de ce livre absente de `web/src` est un bug (contrôle `qa/coverage.mjs`).
+- La carte WebGL n'a pas d'éléments DOM par entité : le conteneur `ws.map` (et `analysis.map`, `home.map`) porte `data-feature-count`, `data-selected-ids`, `data-hover-id`, `data-blurred-count`, `data-basemap` ; en build QA, `window.__sbQa.map.project(id)` renvoie les coordonnées écran d'une entité pour que le test clique à la souris au bon endroit.
+- Clés transverses du web (coquille, toutes les pages ; tenues hors du §2, dont les clés sont vérifiées dans `app/lib`) : `sidebar`, `sidebar.rail`, `sidebar.toggle`, `sidebar.group.<field|analysis|admin>`, `sidebar.item.<map|observations|nests|media|trash|analysis|phenology|reproduction|effort|compare|tags|quality|sql|data|rules|admin>`, `sidebar.view.<id>`, `sidebar.count.<approvals|reports>`, `sidebar.login`, `topbar.breadcrumbs`, `topbar.search`, `topbar.account`, `topbar.skip_link`, `palette.dialog`, `palette.input`, `palette.item.<i>`, `palette.result.<i>`, `palette.action.<nom>`, `palette.empty`, `shortcuts.dialog`, `toast`, `toast.undo`, `confirm.dialog`, `confirm.ok`, `confirm.cancel`, `conflict.dialog`, `conflict.take_theirs`, `conflict.keep_mine`, `banner.mobile_apps`, `banner.offline`, `account.logout`, `legal.footer.contact`.
 - Clés paramétrées : `<code>` = code de `reference.md` (ex. `capture.species.option.pygargus`), `<id>` = id d'entité, `<i>` = index à partir de 0.
-- Les clés sont déclarées dans `app/lib/features/<feature>/<feature>_keys.dart` (constantes, fonctions pour les clés paramétrées) et `web/src/lib/testids.ts`. Une clé de ce livre absente du code est un bug. « (absent) » signifie que l'étape vérifie que le widget n'existe pas.
+- Les clés sont déclarées dans `app/lib/features/<feature>/<feature>_keys.dart` (constantes, fonctions pour les clés paramétrées) et `web/src/features/<feature>/testids.ts`. Une clé de ce livre absente du code est un bug. « (absent) » signifie que l'étape vérifie que le widget n'existe pas.
 
 ### Jeu de données (`qa/seed/dataset.json`, entièrement fictif)
 
@@ -35,6 +42,9 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 | `obs_suspendu` | — | observer | compte `suspended` |
 | `obs_temoin1`, `obs_temoin2` | — | observer | comptes actifs ; chacun a déjà signalé la photo `PHOTO_BRUNO_1` (photo du seed, auteur `obs_bruno`, sur `OBS_BRUNO_PUBLIC`), motif `inappropriate` |
 | `obs_regles` | — | observer | compte actif, a accepté les règles `2026-01-01` seulement (antérieures à `TERMS_VERSION`) |
+| `admin_sans2fa` | — | admin | compte actif sans 2FA (P45 : l'administration exige l'activation) |
+
+Fichiers ajoutés pour le web : `qa/fixtures/serie.tsv` (5 lignes de saisie en série, dont une espèce « BSM » et une heure vide), `qa/fixtures/local.csv` (3 lignes fictives), `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid d'`obs_alice`), `qa/images/blurry.jpg`, `qa/media/harrier.heic`.
 
 Mot de passe commun : `Busard-QA-2026!`. Ids fixes dans `qa/seed/ids.json`. En plus : ~200 observations et ~40 nids sur 2023-2026 dans les départements 54, 55, 88 pour les stats. Les valeurs attendues des stats sont calculées une fois et stockées dans `qa/seed/expected.json`.
 
@@ -51,13 +61,13 @@ Comptes sans email (architecture.md §8) : la connexion se fait par pseudonyme ;
 - Tuiles : damier local (couleur différente par fond).
 - Vidéo : `FakeVideoSource` renvoie `app/assets/qa/harrier_clip.mp4` (12 s, 1280 × 720, 30 i/s, H.264 High, sans son, déjà conforme) ou `harrier_clip_45s.mp4` (45 s, pour la découpe) ; `FakeVideoTranscoder` recopie le fichier (fenêtre de découpe appliquée par recopie des seules images gardées), extrait l'affiche d'un JPEG fixe et peut simuler un résultat hors limites (`FakeVideoTranscoder.nextResult`) ; sur Linux, `FakeVideoPlayer` affiche l'affiche et un état « lecture » (pas de décodage vidéo sur Linux desktop). Fichiers de test non conformes (son, HEVC, 4K, 60 i/s, 31 s, JPEG arithmétique, CMJN, PNG, orientation EXIF 6, GPS) dans `qa/media/`, produits une fois par `qa/media/generate.sh` (outils de développement, jamais dans l'image serveur).
 - 2FA : le harnais calcule les codes TOTP à partir du secret connu (seed ou `POST /me/2fa/setup`) et de l'horloge réelle ; l'horloge factice de l'app n'est pas utilisée pour la 2FA.
-- Tableau de bord (P32) : le site `web/` servi en local et l'API sur `127.0.0.1` sont du même site, le cookie `Secure` est accepté par Chromium sur `127.0.0.1` ; les en-têtes CSP sont vérifiés sur l'image web du compose, pas sur le serveur statique de QA.
+- Site web (cible web) : le site `web/` servi en local et l'API sur `127.0.0.1` sont du même site, le cookie `Secure` est accepté par Chromium sur `127.0.0.1` ; les en-têtes CSP sont vérifiés sur l'image web du compose, pas sur le serveur statique de QA. Le build QA (`VITE_QA=true`) remplace les tuiles par le damier local, expose `window.__sbQa` (projection carte, horloge non utilisée), fixe la date affichée par défaut au 2026-06-15 ; aucune autre différence de comportement. Le serveur QA tourne avec `ACCESS_TOKEN_TTL_S=5`, `WEB_SESSION_IDLE_MIN=120`.
 
 ## 1. Parcours
 
 Format : n° | action humaine | résultat visible attendu | clé(s). « (test) » = action du harnais, pas de l'utilisateur.
 
-### P01 Inscription et consentement — app, web-app
+### P01 Inscription et consentement — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
@@ -70,7 +80,7 @@ Format : n° | action humaine | résultat visible attendu | clé(s). « (test) �
 | 7 | Appuyer « Créer mon compte » | Carte affichée, barre de navigation | `auth.register.submit`, `shell.nav.map` |
 | 8 | Réglages > Se déconnecter ; réinscrire le même pseudonyme | « Ce pseudonyme est déjà pris » | `settings.logout`, `auth.error` |
 
-### P02 Connexion, erreurs, re-consentement — app, web-app
+### P02 Connexion, erreurs, re-consentement — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
@@ -145,7 +155,7 @@ Connecté `obs_alice`.
 | 4 | Supprimer, confirmer | Absente de Mes saisies et de la carte | `obs_detail.delete.confirm` |
 | 5 | Ouvrir `OBS_BRUNO_PUBLIC` | Ni Modifier ni Supprimer | `obs_detail.edit` (absent), `obs_detail.delete` (absent) |
 
-### P08 Carte communautaire, légende, filtres — app, web-app
+### P08 Carte communautaire, légende, filtres — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
@@ -239,30 +249,39 @@ La cause saisie dans la boîte de transition est écrite dans `failure_cause` du
 | 2 | (test) Lire le fichier | En-tête exact de `docs/analytics.md` ; aucun email ni pseudonyme ; sensibles floutées ; pas d'heure | — |
 | 3 | « Bordereau des nids (CSV) » | `share.done` `nests.csv` ; aucune colonne agriculteur | `stats.export_csv.nests` |
 
-### P16 Site d'analyse : tableau de bord — web
+### P16 Données ouvertes : tableau de bord — web
+
+Anonyme. Toutes les valeurs attendues viennent de `qa/seed/expected.json`.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Ouvrir `/` | Tuiles, carte, phénologie ; « Données du <date> » | `dash.tile.pairs_observed`, `dash.map`, `dash.chart.phenology`, `dash.snapshot_date` |
-| 2 | Année 2025 | Tuiles = `expected.json` 2025 | `dash.filter.year` |
-| 3 | Région Grand Est puis département 88 | Valeurs mises à jour, carte zoomée | `dash.filter.region`, `dash.filter.departement` |
-| 4 | « Exporter PNG » sur la phénologie | PNG téléchargé non vide | `dash.chart.phenology.export_png` |
-| 5 | Page Nids : « Exporter CSV » du tableau par culture | CSV téléchargé, lignes = tableau | `nav.nids`, `nids.table.habitats.export_csv` |
-| 6 | Page Marques : chercher `R12` | Historique chronologique | `nav.marques`, `tags.search`, `tags.result` |
-| 7 | Page Données : chaque lien | Répond 200 | `nav.donnees`, `data.download.<fichier>` |
+| 1 | Ouvrir `/analyse` | Coquille avec barre latérale (groupe Analyse) ; tuiles du bilan 2026 ; carte ; phénologie ; « Données du <date> » | `analysis.screen`, `analysis.tile.pairs_observed`, `analysis.map`, `analysis.chart.phenology`, `analysis.snapshot_date` |
+| 2 | Saison 2025 dans la barre de filtres | Tuiles = `expected.json` 2025 ; URL `annee=2025` | `filters.year` |
+| 3 | Région Grand Est puis département 88 | Valeurs mises à jour, carte cadrée sur le 88 | `filters.region`, `filters.departement` |
+| 4 | « Exporter PNG » sur la phénologie | PNG téléchargé non vide | `analysis.chart.phenology.export_png` |
+| 5 | Barre latérale « Reproduction » : bascule « Tableau » du succès par culture, « Exporter CSV » | CSV téléchargé, lignes = tableau | `sidebar.item.reproduction`, `analysis.chart.success_habitat.toggle`, `analysis.chart.success_habitat.export_csv` |
+| 6 | « Marques » : chercher `R12` | Historique chronologique | `sidebar.item.tags`, `analysis.tags.search`, `analysis.tags.result` |
+| 7 | « Données ouvertes » : chaque lien | Répond 200 ; « Dictionnaire » liste les colonnes de `observations.csv` | `sidebar.item.data`, `data.download.<fichier>`, `data.dictionary` |
 
-### P17 Requêtes SQL personnalisées — web
+### P17 Atelier SQL — web
+
+Anonyme, puis `obs_alice` aux étapes 11-12.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | `/sql`, exemple « Bilan par département » | Requête dans l'éditeur | `nav.sql`, `sql.example.0`, `sql.editor` |
-| 2 | « Exécuter » | Tableau, compteur > 0 | `sql.run`, `sql.result.table`, `sql.result.rowcount` |
-| 3 | Taper `SELECT species, count(*) n FROM observations GROUP BY 1 ORDER BY 2 DESC`, exécuter | 1 à 6 lignes | `sql.editor`, `sql.run` |
-| 4 | Graphe barres, x = species, y = n | Barres | `sql.chart.type`, `sql.chart.x`, `sql.chart.y`, `sql.chart` |
-| 5 | « Exporter CSV », « Exporter PNG » | Deux fichiers non vides | `sql.export_csv`, `sql.export_png` |
-| 6 | `SELEC x`, exécuter | Erreur lisible, page fonctionnelle | `sql.error` |
-| 7 | Ouvrir le lien de partage dans un nouvel onglet | Même requête pré-remplie | `sql.share` |
-| 8 | `SELECT * FROM range(1000000)`, exécuter | « 100 000 premières lignes affichées » ; « Annuler » disponible pendant l'exécution | `sql.result.truncated`, `sql.cancel` |
+| 1 | `/sql`, menu « Exemples » > « Bilan par département » | Requête dans l'éditeur | `sidebar.item.sql`, `sql.examples`, `sql.example.0`, `sql.editor` |
+| 2 | `Ctrl+Entrée` | Tableau, compteur > 0, durée | `sql.result.table`, `sql.result.rowcount` |
+| 3 | Effacer l'éditeur, taper `SELECT species, count(*) n FROM obs` | Liste de complétion avec `observations` ; `Entrée` complète | `sql.editor`, `sql.completion` |
+| 4 | Terminer la requête ` GROUP BY 1 ORDER BY 2 DESC`, exécuter | 1 à 6 lignes | `sql.run` |
+| 5 | Schéma : déplier `nests`, cliquer `habitat` | `habitat` inséré au curseur ; description du dictionnaire au survol | `sql.schema`, `sql.schema.table.nests`, `sql.schema.column.nests.habitat` |
+| 6 | Onglet « Graphe » : barres, x = species, y = n | Barres | `sql.tab.chart`, `sql.chart.type`, `sql.chart.x`, `sql.chart.y`, `sql.chart` |
+| 7 | « Exporter CSV », « Exporter Parquet », « Exporter PNG » | Trois fichiers non vides ; (test) le Parquet se relit avec DuckDB | `sql.export_csv`, `sql.export_parquet`, `sql.export_png` |
+| 8 | `SELEC x`, exécuter | Erreur lisible, position soulignée dans l'éditeur, page fonctionnelle | `sql.error` |
+| 9 | « Partager », ouvrir le lien dans un nouvel onglet | Même requête pré-remplie | `sql.share` |
+| 10 | `SELECT * FROM range(1000000)`, exécuter | « 100 000 premières lignes affichées » ; « Annuler » disponible pendant l'exécution ; défilement jusqu'à la dernière ligne affichée | `sql.result.truncated`, `sql.cancel` |
+| 11 | Onglet « Historique » | Les requêtes des étapes précédentes, la plus récente en tête ; clic = rechargée | `sql.tab.history`, `sql.history.row.0` |
+| 12 | Connecté `obs_alice` : « Enregistrer… » nom « Bilan 54 » ; menu « Mes requêtes » | Requête listée ; (test) `GET /me/views?kind=sql` la contient | `sql.save`, `views.name`, `views.confirm`, `sql.saved`, `sql.saved.row.0` |
+| 13 | « Charger un fichier CSV » : `qa/fixtures/local.csv` | Table `fichier_local` dans le schéma, bandeau « Données privées chargées dans cet onglet » ; `SELECT count(*) FROM fichier_local` = 3 ; le lien de partage ne contient pas le fichier | `sql.load_file`, `sql.local_banner`, `sql.schema.table.fichier_local` |
 
 ### P18 Export RGPD — app
 
@@ -372,17 +391,17 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 7 | (test) `GET /me/export` de Bruno | Ses vidéos avec métadonnées et `url_poster` | — |
 | 8 | (test) Compte jetable avec une photo et une vidéo, `DELETE /me` mode `anonymise` et `immediate = true` | Photo et vidéo conservées avec `author_id = null` | — |
 
-### P27 Photos encodées sur l'appareil — app, web-app (étapes 1-2)
+### P27 Photos encodées sur l'appareil — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | « + Observation » > photo appareil > « Valider » ; enregistrer | Vignette ; envoyée | `capture.photo.add`, `photo_editor.done`, `capture.save` |
-| 2 | (test) Télécharger l'image et sa vignette | JPEG 8 bits, un seul segment APP0 JFIF, aucun APP1, APP2, COM ni octet après EOI ; image ≤ 2048 px et ≤ 1 536 Kio ; vignette ≤ 400 px, même rapport ; sur la cible app : progressif (jpegli) | — |
+| 2 | (test) Télécharger l'image et sa vignette | JPEG 8 bits, un seul segment APP0 JFIF, aucun APP1, APP2, COM ni octet après EOI ; image ≤ 2048 px et ≤ 1 536 Kio ; vignette ≤ 400 px, même rapport ; progressif (jpegli) | — |
 | 3 | (test) API : JPEG avec EXIF GPS et orientation 1 | 201 ; fichier stocké sans APP1, données entropiques identiques octet pour octet à celles envoyées | — |
 | 4 | (test) API : PNG, JPEG arithmétique, CMJN, 4000 px, vignette d'un autre rapport, orientation EXIF 6 | 422 `media_unsupported_format` (×3), `media_dimensions_exceeded`, `media_thumbnail_mismatch`, `media_orientation_not_applied` | — |
 | 5 | Ajouter des photos jusqu'à 6 | « 6 photos maximum », ajout impossible ; (test) 7e par l'API → 409 `media_limit_reached` | `capture.photo.limit` |
 
-### P28 Validation de compte — app, web-app (étapes 1-4)
+### P28 Validation de compte — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
@@ -437,25 +456,26 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 9 | Se reconnecter | Écran de suppression programmée, date ; « Annuler la suppression » → carte | `deletion.screen`, `deletion.due_date`, `deletion.cancel` |
 | 10 | Redemander la suppression, se reconnecter, « Effacer immédiatement », mot de passe, confirmer | « Compte supprimé » ; reconnexion → « Pseudonyme ou mot de passe incorrect » | `deletion.erase_now`, `deletion.password`, `deletion.erase_now.confirm`, `auth.account_deleted`, `auth.error` |
 
-### P32 Tableau de bord d'administration — web
+### P32 Administration — web
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Ouvrir `/admin` ; se connecter avec `obs_alice` | Page de connexion ; « Accès réservé aux administrateurs » | `admin.login.login`, `admin.login.password`, `admin.login.submit`, `admin.login.error` |
-| 2 | `admin_dan`, mot de passe, puis code TOTP (calculé par le test) | Accueil : comptes en attente ≥ 3, stockage, base | `admin.login.mfa_code`, `admin.login.mfa_submit`, `admin.summary.pending` |
-| 3 | « Comptes à valider » : `obs_attente2` avec sa note ; « Valider » | Ligne disparue ; (test) `GET /me` de ce compte : `status = active` | `admin.nav.approvals`, `admin.approvals.row.<id>`, `admin.approvals.approve.<id>` |
-| 4 | `obs_attente` : « Refuser », motif « Doublon », confirmer | Ligne disparue ; (test) connexion de ce compte → 403 `account_rejected` | `admin.approvals.reject.<id>`, `admin.approvals.reason`, `admin.confirm` |
-| 5 | « Utilisateurs », chercher `obs_bruno`, « Suspendre », confirmer ; puis « Réactiver » | État affiché à chaque fois ; (test) entre les deux, le rafraîchissement de Bruno → 403 `account_suspended` | `admin.nav.users`, `admin.users.search`, `admin.users.row.<id>`, `admin.user.status`, `admin.user.suspend`, `admin.user.reactivate` |
-| 6 | Fiche `obs_bruno` : « Code de réinitialisation » | Code `XXXXX-XXXXX` affiché une fois avec son heure d'expiration ; (test) utilisable par `/auth/recover` | `admin.user.reset_code`, `admin.user.reset_code.value` |
-| 7 | « Comptes morts », filtre « En attente depuis plus de 14 jours », tout sélectionner, « Effacer », confirmer | `obs_attente_vieux` disparu | `admin.nav.dead`, `admin.dead.filter.pending_stale`, `admin.dead.select_all`, `admin.dead.bulk_delete`, `admin.confirm` |
+| 1 | Ouvrir `/admin` sans session | Redirection vers `/connexion?suite=%2Fadmin` ; se connecter avec `obs_alice` : page « Accès réservé aux administrateurs », pas de groupe Administration dans la barre latérale | `auth.login.login`, `auth.login.password`, `auth.login.submit`, `admin.forbidden`, `sidebar.group.admin` (absent) |
+| 2 | Se déconnecter ; `admin_dan`, mot de passe, puis code TOTP (calculé par le test) | Accueil admin : comptes en attente ≥ 3, signalements, stockage, état, dernières actions ; pastilles de la barre latérale | `account.logout`, `auth.mfa.code`, `auth.mfa.submit`, `admin.summary.pending`, `admin.summary.storage`, `admin.summary.health`, `sidebar.count.approvals` |
+| 3 | « Validations » : ligne `obs_attente2` avec sa note ; flèches jusqu'à elle, `a` | Ligne disparue, focus sur la suivante ; (test) `GET /me` de ce compte : `status = active` | `admin.nav.approvals`, `admin.approvals.row.<id>`, `admin.approvals.approve.<id>` |
+| 4 | `obs_attente` : `r`, motif « Doublon », confirmer | Ligne disparue ; (test) connexion de ce compte → 403 `account_rejected` | `admin.approvals.reject.<id>`, `admin.approvals.reason`, `admin.confirm` |
+| 5 | « Utilisateurs », chercher `obs_bruno`, ouvrir la fiche (panneau), « Suspendre », confirmer ; puis « Réactiver » | État affiché à chaque fois ; (test) entre les deux, le rafraîchissement de Bruno → 403 `account_suspended` | `admin.nav.users`, `admin.users.search`, `admin.users.row.<id>`, `admin.user.status`, `admin.user.suspend`, `admin.user.reactivate` |
+| 6 | Fiche `obs_bruno` : « Code de réinitialisation » | Dialogue : code `XXXXX-XXXXX` affiché une fois avec son heure d'expiration et « Copier » ; fermé, il n'apparaît plus nulle part (ni URL ni historique) ; (test) utilisable par `/auth/recover` | `admin.user.reset_code`, `admin.user.reset_code.value` |
+| 7 | « Inactifs », onglet « En attente depuis plus de 14 jours », tout sélectionner, « Effacer », confirmer | `obs_attente_vieux` disparu | `admin.nav.dead`, `admin.dead.filter.pending_stale`, `admin.dead.select_all`, `admin.dead.bulk_delete`, `admin.confirm` |
 | 8 | « Stockage » | Totaux photos et vidéos, plafond 20 Gio, ligne de `obs_bruno` | `admin.nav.storage`, `admin.storage.total`, `admin.storage.cap`, `admin.storage.user.<id>` |
 | 9 | « État du serveur » | Version, base et stockage OK, sauvegarde « inconnue » en QA | `admin.nav.health`, `admin.health.version`, `admin.health.backup` |
-| 10 | « Corbeille » : restaurer une observation d'Alice mise en corbeille par le test, supprimer définitivement une autre | Lignes disparues ; (test) la première est de nouveau visible par Bruno | `admin.nav.trash`, `admin.trash.restore.<type>.<id>`, `admin.trash.purge.<type>.<id>`, `admin.confirm` |
-| 11 | « Journal » | Première ligne = suppression définitive de l'étape 10, par `admin_dan` | `admin.nav.audit`, `admin.audit.row.0` |
+| 10 | « Corbeille » : restaurer une observation d'Alice mise en corbeille par le test, supprimer définitivement une autre ; puis sélectionner deux éléments et « Restaurer » en lot | Lignes disparues ; (test) la première est de nouveau visible par Bruno ; (test) un seul `POST /batch` pour le lot | `admin.nav.trash`, `admin.trash.restore.<type>.<id>`, `admin.trash.purge.<type>.<id>`, `admin.trash.select.<type>.<id>`, `admin.trash.bulk_restore`, `admin.confirm` |
+| 11 | « Journal », onglet « Actions » | Première ligne = restauration en lot de l'étape 10, par `admin_dan` ; « Exporter CSV » | `admin.nav.audit`, `admin.audit.tab.events`, `admin.audit.row.0`, `admin.audit.export_csv` |
 | 12 | Recharger la page | Toujours connecté | `admin.summary.pending` |
-| 13 | « Se déconnecter » | Page de connexion ; (test) `/auth/refresh` avec l'ancien cookie → 401 ; (test) `/auth/refresh` avec cookie mais sans `X-Requested-With` → refusé | `admin.logout` |
+| 13 | « Se déconnecter » | Page de connexion ; (test) `/auth/refresh` avec l'ancien cookie → 401 ; (test) `/auth/refresh` avec cookie mais sans `X-Requested-With` → refusé | `account.logout`, `auth.login.screen` |
+| 14 | (test) Ouvrir `/admin/approvals` | Redirection vers `/admin/validations` | — |
 
-### P33 Règles, signalement, masquage — app, web-app (étapes 1-6)
+### P33 Règles, signalement, masquage — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
@@ -480,21 +500,245 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 19 | `admin_dan` dans l'app | Bandeau « N signalements à examiner » avec N ≥ 5 | `admin.reports_banner` |
 | 20 | À propos | Contact publié (`support@example.test` en QA) | `settings.about`, `about.support_contact` |
 
-### P34 Modération dans le tableau de bord — web
+### P34 Modération dans l'administration — web
 
-Prérequis : P33 étapes 5-11 (ou signalements créés par le test). Le groupe de la vidéo et celui du nid restent ouverts.
+Prérequis : signalements créés par le test (mêmes cibles que P33 étapes 5-11 : observation `OBS_BRUNO_PUBLIC`, photo `PHOTO_BRUNO_1` avec ses deux signalements du seed, vidéo de `OBS_BRUNO_PUBLIC`, `NEST_BRUNO`, profil `obs_bruno`). Le groupe de la vidéo et celui du nid restent ouverts.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | `admin_dan` connecté (P32 étapes 1-2) | Accueil : « Signalements ouverts » ≥ 5 | `admin.summary.reports` |
-| 2 | « Signalements » | Groupes par cible, le plus ancien en tête, âge affiché ; groupe `PHOTO_BRUNO_1` : 3 signalements, pseudonymes des auteurs des signalements, « En cours d'examen » | `admin.nav.reports`, `admin.reports.group.<type>.<id>`, `admin.reports.group.<type>.<id>.age`, `admin.reports.group.<type>.<id>.reporters`, `admin.reports.group.<type>.<id>.under_review` |
-| 3 | Groupe de la photo : « Corbeille », motif « Contenu choquant », confirmer | Groupe disparu de « Ouverts » ; (test) photo 404 pour tous sauf Bruno et admins ; Bruno ne peut pas la restaurer (`POST /trash/photo/{id}/restore` → 403) ; journal de sécurité de Bruno : « Contenu retiré : contenu choquant » | `admin.reports.trash.<type>.<id>`, `admin.reports.reason`, `admin.confirm` |
-| 4 | (test) Mes signalements d'Alice | Photo : « Mesure prise » ; observation (P33 étape 6) : « Ouvert » | — |
-| 5 | Groupe de l'observation : « Sans suite », confirmer | (test) Alice voit « Sans suite » | `admin.reports.dismiss.<type>.<id>`, `admin.confirm` |
-| 6 | Groupe du profil `obs_bruno` : « Suspendre », motif « Harcèlement », confirmer | (test) le rafraîchissement de Bruno → 403 `account_suspended` ; puis réactivation par « Utilisateurs » (P32 étape 5) | `admin.reports.suspend.<type>.<id>`, `admin.confirm` |
+| 1 | `admin_dan` connecté (P32 étapes 1-2) | Accueil : « Signalements ouverts » ≥ 5 ; pastille de la barre latérale | `admin.summary.reports`, `sidebar.count.reports` |
+| 2 | « Signalements » | Liste à gauche, plus ancien en tête, âge affiché (rouge au-delà de 24 h) ; le premier groupe est ouvert à droite ; groupe `PHOTO_BRUNO_1` : aperçu de la photo, 3 signalements, pseudonymes des auteurs des signalements, « En cours d'examen » | `admin.nav.reports`, `admin.reports.group.<type>.<id>`, `admin.reports.group.<type>.<id>.age`, `admin.reports.group.<type>.<id>.reporters`, `admin.reports.group.<type>.<id>.under_review`, `admin.reports.preview` |
+| 3 | Groupe de la photo : touche `t`, motif « Contenu choquant », confirmer | Groupe disparu de « Ouverts », le suivant s'ouvre ; (test) photo 404 pour tous sauf Bruno et admins ; Bruno ne peut pas la restaurer (`POST /trash/photo/{id}/restore` → 403) ; journal de sécurité de Bruno : « Contenu retiré : contenu choquant » | `admin.reports.trash.<type>.<id>`, `admin.reports.reason`, `admin.confirm` |
+| 4 | (test) Mes signalements d'Alice | Photo : « Mesure prise » ; observation : « Ouvert » | — |
+| 5 | Groupe de l'observation : « Sans suite » (`d`), confirmer | (test) Alice voit « Sans suite » | `admin.reports.dismiss.<type>.<id>`, `admin.confirm` |
+| 6 | Groupe du profil `obs_bruno` : « Suspendre » (`s`), motif « Harcèlement », confirmer | (test) le rafraîchissement de Bruno → 403 `account_suspended` ; puis réactivation par « Utilisateurs » (P32 étape 5) | `admin.reports.suspend.<type>.<id>`, `admin.confirm` |
 | 7 | Filtre « Traités » | Les trois groupes avec leur décision | `admin.reports.filter.status` |
 | 8 | « Journal » | Lignes `report_actioned` (corbeille, suspension) et `report_dismissed` par `admin_dan` | `admin.nav.audit`, `admin.audit.row.0` |
 | 9 | « Corbeille » : restaurer la photo | (test) photo de nouveau visible ; plus « En cours d'examen » | `admin.trash.restore.<type>.<id>` |
+| 10 | (390) Ouvrir `/admin/signalements` sur un téléphone | Une colonne : liste puis détail ; décision possible | `admin.reports.group.<type>.<id>`, `admin.reports.dismiss.<type>.<id>` |
+
+### P35 Accueil public, navigation, palette — web
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Ouvrir `/` (anonyme) | Accueil plein largeur sans barre latérale : accroche, 4 tuiles de la saison = `expected.json`, carte des mailles, « Données du <date> », pied de page avec responsable et contact (`privacy@example.test`, `support@example.test`) et logo partenaire s'il est présent | `home.screen`, `home.tile.observations`, `home.tile.nests_followed`, `home.tile.nests_success`, `home.tile.fledged_total`, `home.map`, `home.snapshot_date`, `legal.footer.contact` |
+| 2 | « Explorer les données » | `/analyse` dans la coquille ; barre latérale : groupe Analyse, « Données ouvertes », « Règles », « Se connecter » ; pas de groupe Terrain | `home.explore`, `sidebar`, `sidebar.group.analysis`, `sidebar.group.field` (absent), `sidebar.login` |
+| 3 | `Ctrl+K`, taper `sql`, `Entrée` | Palette ouverte, « Atelier SQL » en tête ; `/sql` ; focus sur le titre de la page | `palette.dialog`, `palette.input`, `palette.item.0`, `sql.editor` |
+| 4 | Touches `g` puis `d` | `/donnees` ; fil d'Ariane « Analyse › Données ouvertes » | `topbar.breadcrumbs`, `data.screen` |
+| 5 | Barre latérale « Règles » | Les 5 règles et leur version | `sidebar.item.rules`, `legal.rules.list`, `legal.rules.version` |
+| 6 | Touche `[` ; recharger | Barre latérale en rail de 56 px, conservée au rechargement | `sidebar.toggle`, `sidebar.rail` |
+| 7 | Touche `?` ; `Échap` | Dialogue des raccourcis (au moins 20 lignes) ; fermé, le focus revient où il était | `shortcuts.dialog` |
+| 8 | Ouvrir `/carte` | Redirection vers `/connexion?suite=%2Fcarte` | `auth.login.screen` |
+| 9 | Se connecter `obs_alice` | Retour sur `/carte` ; groupe Terrain présent, pas de groupe Administration ; (test) aucun morceau JS d'administration téléchargé | `auth.login.login`, `auth.login.password`, `auth.login.submit`, `ws.map`, `sidebar.group.field`, `sidebar.group.admin` (absent) |
+| 10 | `Ctrl+K`, taper `R12`, `Entrée` sur le premier résultat | Résultat « Observation · … · R12 » ; panneau de l'observation ouvert sur la carte, URL `fiche=` | `palette.result.0`, `panel.obs` |
+| 11 | Ouvrir `/` | Redirection vers `/carte` | `ws.map` |
+
+### P36 Session web, double authentification, états du compte — web
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `/connexion`, `obs_alice` / `mauvais-mdp-123`, `Entrée` | « Pseudonyme ou mot de passe incorrect » ; focus sur le mot de passe | `auth.login.login`, `auth.login.password`, `auth.error` |
+| 2 | `admin_dan`, bon mot de passe | Étape « Code de l'application d'authentification » ; code faux → « Code incorrect » ; code juste → `/carte`, groupe Administration avec pastilles | `auth.mfa.screen`, `auth.mfa.code`, `auth.mfa.submit`, `auth.error`, `sidebar.group.admin` |
+| 3 | (test) Lire cookies et stockage du navigateur | `sb_refresh` `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth` ; aucun jeton dans `localStorage` ni `sessionStorage` ; aucune clé `sb.u.*` contenant une coordonnée | — |
+| 4 | Recharger la page | Toujours connecté, même vue | `topbar.account` |
+| 5 | Ouvrir un second onglet sur `/nids` ; (test) pendant 30 s (`ACCESS_TOKEN_TTL_S=5`) les deux onglets font des requêtes | Les deux restent connectés ; (test) aucun `refresh_reused` dans `server.log`, une seule famille | `ws.table` |
+| 6 | Onglet 1 : menu du compte > « Se déconnecter » | Onglet 2 affiche la connexion en moins de 2 s | `topbar.account`, `account.logout`, `auth.login.screen` |
+| 7 | (test) `/auth/refresh` avec l'ancien cookie ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
+| 8 | Se connecter `obs_ancien` | Écran bloquant « Nouvelle politique de confidentialité », aucune navigation ; « J'accepte » → `/carte` | `gate.consent`, `gate.consent.accept`, `ws.map` |
+| 9 | Se connecter `obs_regles` | Écran des nouvelles règles ; « J'accepte » → `/carte` | `gate.terms`, `gate.terms.accept` |
+| 10 | Se connecter `obs_refuse` puis `obs_suspendu` | « Compte refusé : Compte de test refusé » ; « Compte suspendu » | `auth.error` |
+| 11 | « Créer un compte » : pseudonyme `qa_web_<run>`, mot de passe `court` puis `Busard-QA-2026!`, note « Bénévole fictif », cocher la politique seulement | « 10 caractères minimum » puis disparu ; bouton désactivé tant que les règles ne sont pas cochées | `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.note`, `auth.register.consent`, `auth.register.rules`, `auth.register.submit` |
+| 12 | Cocher les règles, « Créer mon compte » | 10 codes de secours ; « Continuer » actif après « J'ai noté mes codes » ; puis écran d'attente : pas de groupe Terrain, Compte accessible | `auth.recovery_codes.screen`, `auth.recovery_codes.list`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `gate.pending`, `sidebar.group.field` (absent) |
+| 13 | Se déconnecter ; « Mot de passe oublié » : `obs_bruno`, un de ses codes de secours, nouveau mot de passe | Connecté, `/carte` | `auth.login.forgot`, `auth.recover.login`, `auth.recover.code`, `auth.recover.new_password`, `auth.recover.submit`, `ws.map` |
+
+### P37 Espace carte : carte et tableau synchronisés — web
+
+Connectée `coord_chloe` (coordinatrice de `SECTOR_NORD`).
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Ouvrir `/carte` | Carte (disques d'observations colorés par espèce, losanges de nids), tableau à onglets Observations / Nids, compteurs | `ws.map`, `ws.table`, `ws.tab.observations`, `ws.tab.nests`, `ws.count` |
+| 2 | Glisser le séparateur de 200 px vers la gauche ; recharger | Carte plus étroite, URL `partage=` modifiée, rapport conservé au rechargement | `ws.split` |
+| 3 | Onglet Nids ; survoler la ligne `NEST_BRUNO` | Halo sur le losange (`data-hover-id` du conteneur de carte = `NEST_BRUNO`) | `ws.tab.nests`, `grid.row.<id>`, `ws.map` |
+| 4 | Cliquer à la souris le losange d'un autre nid du secteur (position donnée par `__sbQa.map.project`) | Ligne sélectionnée et amenée dans la zone visible ; panneau du nid : position exacte, contact agriculteur ; URL `fiche=` | `ws.map`, `grid.row.<id>`, `panel.nest`, `panel.precision`, `panel.farmer_contact` |
+| 5 | `Ctrl+clic` sur `NEST_BRUNO` | 2 éléments sélectionnés, barre d'actions « 2 sélectionnés » | `ws.selection.count`, `ws.actions` |
+| 6 | `Maj+glisser` un rectangle autour de `SECTOR_NORD` | La sélection = nids du rectangle ; cases cochées dans le tableau | `ws.selection.count`, `grid.row.<id>` |
+| 7 | Barre de filtres : « + » > Espèce > Busard cendré ; Statut > Protégé | Tableau et carte filtrés ; compteur mis à jour ; URL `esp=pygargus&statut=protected` | `filters.add`, `filters.option.<code>`, `filters.chip.species`, `filters.chip.status`, `ws.count` |
+| 8 | Palette > « Copier le lien de la vue » ; ouvrir le lien dans un nouvel onglet | Mêmes filtres, sélection, emprise, onglet et panneau | `palette.action.copy_link` |
+| 9 | Fond « Orthophoto » ; couches « Secteurs » et « Densité » | `data-basemap = ortho` ; polygone et nom de `SECTOR_NORD` ; couche de densité | `ws.basemap.ortho`, `ws.layer.sectors`, `ws.layer.density` |
+| 10 | Touche `f` | Carte cadrée sur la sélection (URL `vue=` modifiée) | `ws.map` |
+| 11 | Touches `m`, `t`, `t` | Carte seule, tableau seul, retour à la vue partagée | `ws.split` |
+| 12 | « Exporter PNG » de la carte | PNG non vide | `ws.export_png` |
+| 13 | Se connecter `obs_alice` dans une autre session, ouvrir le panneau de `NEST_BRUNO` | Maille floutée (`data-blurred-count` ≥ 1), badge « Position floutée (~5 km) », pas de contact, ni modifier ni transition | `panel.precision`, `panel.farmer_contact` (absent), `panel.edit` (absent) |
+
+### P38 Tableaux denses et vues enregistrées — web
+
+Connectée `obs_alice`.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `/observations?mes=1` | Ses observations, nombre de lignes | `grid`, `grid.rowcount` |
+| 2 | Clic sur l'en-tête « Espèce », `Maj+clic` sur « Date » | Tri espèce puis date ; URL `tri=species,-date` ; `aria-sort` sur les en-têtes | `grid.header.species`, `grid.header.observed_at` |
+| 3 | « Colonnes » : décocher « Score », cocher « Bague », glisser « Bague » avant « Marque » | Colonnes dans cet ordre ; URL `cols=` | `grid.columns`, `grid.columns.option.score`, `grid.columns.option.ring_number` |
+| 4 | « Densité » > « Compacte » | Lignes de 28 px | `grid.density.compact` |
+| 5 | `/`, taper `R12` | Filtre texte appliqué, compteur réduit | `filters.text` |
+| 6 | « ☆ Enregistrer la vue… », nom « Mes marques », épingler, valider | Vue dans la barre latérale ; (test) `GET /me/views` la contient | `views.save`, `views.name`, `views.pinned`, `views.confirm`, `sidebar.view.<id>` |
+| 7 | « Effacer les filtres » ; ouvrir « Mes marques » depuis la barre latérale | Même tri, colonnes, filtre | `filters.clear`, `sidebar.view.<id>` |
+| 8 | « Exporter CSV » | Fichier : `id` puis colonnes visibles, en-têtes en français, lignes = tableau filtré | `grid.export_csv` |
+| 9 | Clavier : `j`, `j`, `k`, `Entrée`, `.`, `,`, `Échap` | Ligne active déplacée ; panneau ouvert ; élément suivant puis précédent ; panneau fermé, focus sur la ligne | `grid.row.<id>`, `panel.obs` |
+| 10 | (test) 2 500 observations créées pour Alice par `POST /batch` ; recharger, défiler jusqu'en bas | Mode client (toutes chargées en résumé) ; au plus 80 lignes dans le DOM ; dernière ligne atteinte ; `aria-rowcount` = total | `grid`, `grid.rowcount` |
+
+### P39 Saisie au bureau, modification en ligne, lots, annulation, conflit — web
+
+Connectée `obs_alice`. Fichier `qa/fixtures/serie.tsv` (5 lignes fictives, dont une avec l'espèce « BSM » et une sans heure).
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Sur `/observations`, touche `n` | `/observations/nouvelle`, focus sur la position | `entry.obs.screen`, `entry.obs.position` |
+| 2 | Cliquer sur la carte du formulaire | Coordonnées remplies à 5 décimales, marqueur posé | `entry.obs.map`, `entry.obs.position` |
+| 3 | Coller `48°40'48"N 5°53'24"E` dans la position | `48.68000, 5.89000`, marqueur déplacé | `entry.obs.position` |
+| 4 | Date du jour, heure vide, `Ctrl+Entrée` | Résumé d'erreurs « Heure obligatoire » avec lien ; focus sur l'heure | `entry.obs.errors`, `entry.obs.time` |
+| 5 | Heure `09:32` ; espèce : taper « cend », `Entrée` ; comportement 5 ; marquage « Lu », marque `r12` ; `Ctrl+Maj+Entrée` | Bandeau de sensibilité au comportement 5 ; marque affichée `R12` ; toast « Observation enregistrée » ; nouveau formulaire qui garde date et espèce | `entry.obs.species`, `entry.obs.behaviour`, `entry.obs.sensitive_hint`, `entry.obs.tag_status.option.read`, `entry.obs.wing_tag_code`, `entry.obs.save_new`, `toast` |
+| 6 | « Annuler » ; retour à la liste | Nouvelle ligne en tête | `entry.obs.cancel`, `grid.row.<id>` |
+| 7 | Double-clic sur la cellule Effectif de cette ligne, taper `4`, `Entrée` | Cellule à 4 ; toast avec « Annuler » ; (test) l'API renvoie `count = 4` | `grid.cell.<id>.count`, `toast.undo` |
+| 8 | `Ctrl+Z` | Effectif de nouveau à 1 ; (test) API à 1 | `grid.cell.<id>.count` |
+| 9 | (test) « Appareil B » : `PUT` API Effectif 7 ; puis dans le tableau Effectif 5 | Dialogue « Cette fiche a été modifiée sur un autre appareil », ma valeur 5, valeur actuelle 7 ; « Prendre l'actuelle » → 7 | `conflict.dialog`, `conflict.take_theirs` |
+| 10 | Cocher 3 de ses observations, « Modifier un champ » > Sexe > Femelle, aperçu, appliquer | « 3 observations passeront de … à Femelle » ; 3 lignes mises à jour ; (test) un seul `POST /batch` | `ws.actions.edit_field`, `batch_edit.field`, `batch_edit.value`, `batch_edit.preview`, `batch_edit.apply` |
+| 11 | Ajouter à la sélection une observation de Bruno | « Mettre à la corbeille » désactivé, infobulle « 1 élément ne vous appartient pas » | `ws.actions.trash` |
+| 12 | Ne garder que 2 de ses observations ; `Suppr`, confirmer ; puis « Annuler » dans le toast | Lignes retirées puis revenues ; (test) `deleted_at` nul | `ws.actions.trash`, `confirm.ok`, `toast.undo` |
+| 13 | `/observations/serie`, coller le contenu de `serie.tsv` | 5 lignes ; 3 valides, 2 en erreur (« Heure obligatoire », « Espèce « BSM » ») | `series.grid`, `series.row.<i>.status` |
+| 14 | Correction proposée « BSM → Busard Saint-Martin » pour toutes les lignes ; saisir l'heure manquante ; « Enregistrer » | Grille vide ; (test) 5 observations créées avec les bonnes espèces | `series.fix`, `series.cell.<i>.time`, `series.save` |
+
+### P40 Fiche de nid au bureau — web
+
+Connectée `coord_chloe`, puis `obs_alice` à l'étape 9.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Ouvrir `/nids/NEST_BRUNO` (fil d'Ariane depuis `/nids`) | En-tête : code national, espèce, statut, action conseillée ; chronologie ; visites ; poussins ; contact agriculteur | `nest.screen`, `nest.status`, `nest.next_action`, `nest.timeline`, `nest.visits`, `nest.chicks`, `nest.farmer_contact` |
+| 2 | « Transition » | Toutes les transitions permises à une coordinatrice | `nest.transition`, `nest.transition.option.<code>` |
+| 3 | Ligne vide des visites : date, 3 œufs, 1 poussin, `Entrée` | Visite ajoutée ; point ajouté sur la chronologie | `nest.visits.new`, `nest.visits.row.<i>`, `nest.timeline` |
+| 4 | Ligne vide des poussins : bague `FRP-0200`, sexe « Mâle probable », aile `98`, baguage du jour | Aperçu « 14 jours » avant l'enregistrement ; ligne avec âge et date de naissance | `nest.chicks.new`, `nest.chicks.age_preview`, `nest.chicks.row.<i>` |
+| 5 | Modifier en ligne le poids du poussin, puis « Annuler » | Valeur revenue | `nest.chicks.cell.<id>.weight_g`, `toast.undo` |
+| 6 | Onglet « Fiche complète » : culture « Orge d'hiver », œufs `12` | Enregistré ; avertissement non bloquant « Valeur inhabituelle » | `nest.tab.form`, `nest.form.habitat`, `nest.form.eggs_count`, `nest.form.warning` |
+| 7 | « Bordereau exact (CSV) » | CSV téléchargé ; (test) colonnes exactes de `docs/analytics.md`, aucune colonne agriculteur ; ligne d'audit `export` | `nest.export_exact` |
+| 8 | `/nids`, cocher deux nids protégés du secteur, « Transition » > « Jeunes à l'envol », appliquer | Deux statuts changés ; (test) historique enregistré pour chacun | `ws.actions.transition`, `batch_transition.option.fledged`, `batch_transition.apply` |
+| 9 | `obs_alice` ouvre `/nids/NEST_BRUNO` | Bandeau « Position floutée (~5 km) » ; ni lieu-dit, ni codes, ni contact ; ni modification ni transition | `nest.precision`, `nest.farmer_contact` (absent), `nest.transition` (absent) |
+
+### P41 Médias au bureau — web
+
+Connectée `obs_alice`. Étapes 6 à 8 dans le projet `web-chrome`. Fichiers : `qa/images/harrier_1.jpg`, `qa/images/blurry.jpg`, `qa/media/harrier.heic`, `qa/media/harrier_clip_45s.mp4`.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Panneau d'une de ses observations > « Modifier » ; déposer `harrier_1.jpg` sur la zone de dépôt | Vignette avec progression d'encodage puis taille « … Kio ✓ » | `panel.edit`, `upload.dropzone`, `upload.item.0`, `upload.item.0.status` |
+| 2 | « Retoucher » : rotation, recadrage aux flèches, luminosité +20 %, « Valider » | Aperçu tourné, recadré, plus clair | `editor.screen`, `editor.rotate`, `editor.crop`, `editor.brightness`, `editor.done` |
+| 3 | « Enregistrer » | Photo dans le panneau ; (test) JPEG progressif (jpegli), un seul APP0 JFIF, aucun APP1/APP2/COM, côté long ≤ 2048, vignette ≤ 400 px au même rapport | `entry.obs.save`, `panel.photo.0` |
+| 4 | Déposer `blurry.jpg` | Avertissement « Photo floue ? » non bloquant | `upload.item.1.blur_warning` |
+| 5 | Déposer `harrier.heic` | « Format HEIC non pris en charge par ce navigateur : exportez la photo en JPEG » ; rien n'est ajouté | `upload.item.2.error` |
+| 6 | (web-chrome) Déposer `harrier_clip_45s.mp4` | Frise de découpe avec une fenêtre de 30 s | `upload.video.trim` |
+| 7 | Glisser le début à 10 s, « Transcoder » ; « Enregistrer » | Progression ; vignette d'affiche avec « 0:30 » ; envoi par morceaux ; (test) `status = ready`, `avc1.`, une seule piste vidéo, aucune piste audio, côté long ≤ 1920 | `upload.video.start`, `upload.video.transcode`, `upload.item.3.duration`, `entry.obs.save` |
+| 8 | Onglet Médias du panneau, cliquer la vignette vidéo, `Espace` ; `→` ; `Échap` | Visionneuse : lecture ; média suivant ; fermée, focus sur la vignette d'origine | `panel.tab.media`, `lightbox`, `lightbox.video`, `lightbox.next`, `lightbox.close` |
+| 9 | Pendant un nouvel envoi de photo, cliquer « Carte » dans la barre latérale | Confirmation du navigateur avant de quitter (`beforeunload`) ; « Rester » garde l'envoi | `sidebar.item.map` |
+| 10 | Déposer 7 images d'un coup | « 6 photos maximum » ; seules les places restantes sont prises | `upload.limit` |
+| 11 | `/medias`, filtre « Mes médias » ; cocher une photo, « Corbeille », puis « Annuler » | Grille groupée par jour ; photo retirée puis revenue | `library.grid`, `library.filter.mine`, `library.item.<id>`, `library.trash`, `toast.undo` |
+
+### P42 Analyse avancée — web
+
+Anonyme. Valeurs attendues dans `qa/seed/expected.json` (taux, bornes de Wilson, moyennes interannuelles, indice d'effort).
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `/analyse/reproduction?annee=2026` | Succès par culture avec intervalles de Wilson et n ; cultures à n < 5 en gris « n trop faible » | `analysis.chart.success_habitat`, `analysis.chart.success_habitat.row.<code>` |
+| 2 | Bascule « Tableau » | Tableau taux, borne basse, borne haute, n = `expected.json` | `analysis.chart.success_habitat.toggle`, `analysis.chart.success_habitat.table` |
+| 3 | Clic sur la barre « BLE » | Puce « Culture : Blé (non barbu) » ; les autres graphes de la page changent ; URL `x=culture:BLE` | `analysis.crossfilter.chip.culture` |
+| 4 | `/analyse` : brosse sur la phénologie, semaines 20 à 26 | Puce « Semaines 20-26 » ; tuiles et carte recalculées en moins de 300 ms | `analysis.chart.phenology`, `analysis.crossfilter.chip.semaine` |
+| 5 | `/analyse/comparaison` | Tableau saison N contre moyenne des 3 précédentes par département = `expected.json` ; écarts colorés en divergente avec signe | `analysis.compare.table` |
+| 6 | `/analyse/effort` | Observations pour 100 jours-observateur par année et département avec intervalles de Poisson = `expected.json` | `analysis.chart.effort_index` |
+| 7 | Carte du tableau de bord : mode « Secteurs » | Choroplèthe des secteurs ; secteur à moins de 3 nids hachuré « effectif faible » | `analysis.map`, `analysis.map.mode.sectors` |
+| 8 | « Exporter PNG » et « Exporter CSV » d'un graphe | Deux fichiers non vides ; (test) le PNG est plus large que 800 px | `analysis.chart.effort_index.export_png`, `analysis.chart.effort_index.export_csv` |
+| 9 | `/analyse/phenologie`, « Superposer les saisons » | Une courbe par saison, légende des années ; URL `comparer=1` | `analysis.compare_years`, `analysis.chart.phenology` |
+| 10 | Recharger la page | Même état | `analysis.chart.phenology` |
+
+### P43 Compte et corbeille dans le navigateur — web
+
+Connectée `obs_alice` (après P39, qui a mis des éléments en corbeille).
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `/compte` : nom affiché « Alice Fictive », enregistrer | Nom affiché dans le menu du compte | `account.display_name`, `account.save` |
+| 2 | `/compte/securite` > « Activer la double authentification », mot de passe | QR code (SVG local) et clé | `account.mfa.enable`, `account.mfa.password`, `account.mfa.qr`, `account.mfa.secret` |
+| 3 | Code calculé par le test, valider | 10 codes de secours avec « Copier » et « Télécharger » ; « Double authentification active » | `account.mfa.code`, `account.mfa.confirm`, `auth.recovery_codes.list`, `auth.recovery_codes.download`, `account.mfa.status` |
+| 4 | Se déconnecter, se reconnecter | Étape du code ; code juste → dernière vue | `auth.mfa.code`, `auth.mfa.submit` |
+| 5 | « Régénérer mes codes de secours » (mot de passe et code) ; journal de sécurité | Nouvelle liste ; événements récents en tête | `account.recovery.regenerate`, `account.security_events.row.0` |
+| 6 | « Désactiver » (mot de passe et code) | « Double authentification inactive » | `account.mfa.disable`, `account.mfa.status` |
+| 7 | `/corbeille` | Éléments supprimés, jours restants ; « Restaurer » une observation → revenue dans `/observations` | `trash.screen`, `trash.row.<id>`, `trash.row.<id>.days_left`, `trash.restore.<id>` |
+| 8 | « Supprimer définitivement » une photo, confirmer ; puis « Vider la corbeille », confirmer | Corbeille vide ; (test) fichiers absents du stockage | `trash.purge.<id>`, `trash.empty`, `confirm.ok`, `trash.empty_state` |
+| 9 | `/compte/donnees` > « Télécharger mes données » | JSON téléchargé ; (test) contient `saved_views` (P38) et rien d'un autre utilisateur | `account.export` |
+| 10 | `/compte/preferences` : thème sombre, densité confortable, raccourcis à une touche désactivés ; taper `g` puis `o` | Thème appliqué ; aucune navigation | `account.prefs.theme.dark`, `account.prefs.density.comfortable`, `account.prefs.shortcuts` |
+| 11 | Compte jetable (créé par le test) : `/compte/donnees` > « Supprimer mon compte », « Conserver mes observations anonymement », mot de passe ; se reconnecter | Écran « Suppression prévue le <date + 28 j> » ; « Annuler la suppression » → `/carte` | `account.delete`, `account.delete.mode.anonymise`, `account.delete.password`, `account.delete.confirm`, `gate.deletion`, `gate.deletion.cancel` |
+
+### P44 Communauté, signalement et masquage au bureau — web
+
+Connectée `obs_alice`.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Panneau de `OBS_BRUNO_PUBLIC` : « Fiable », puis « Douteuse », puis de nouveau « Douteuse » | Compteurs et score mis à jour ; vote retiré à la fin | `panel.vote_up`, `panel.vote_down`, `panel.score` |
+| 2 | Clic sur l'auteur | `/utilisateurs/<id>` : membre depuis, réputation, niveau ; « Je recommande » puis retrait | `panel.author`, `user.screen`, `user.reputation`, `user.endorse`, `user.endorse_count` |
+| 3 | Panneau `⋯` > « Signaler » : motif « Autre » sans commentaire ; coller 501 caractères ; puis « Texte fictif de test », « Envoyer » | « Précisez le motif » ; saisie bloquée à 500 et « 500/500 » ; « Signalement envoyé. Un administrateur l'examinera sous 24 h. » et « Masquer aussi cet utilisateur » | `panel.more`, `panel.report`, `mod.report.dialog`, `mod.report.reason.<code>`, `mod.report.comment`, `mod.report.comment.error`, `mod.report.comment.counter`, `mod.report.submit`, `mod.report.done`, `mod.report.block_too` |
+| 4 | Signaler de nouveau la même observation | Même message ; (test) un seul signalement ouvert d'Alice sur la cible | `panel.report`, `mod.report.done` |
+| 5 | Visionneuse de `PHOTO_BRUNO_1` > `⋯` > « Signaler », « Contenu choquant » | Message d'envoi ; (test) 3 signalements distincts : `obs_novice` reçoit 404 sur la photo, Bruno et `admin_dan` la voient « En cours d'examen » | `lightbox.more`, `lightbox.report`, `mod.report.reason.inappropriate`, `mod.report.submit` |
+| 6 | Profil de Bruno > `⋯` > « Masquer cet utilisateur », confirmer | Écran « Vous avez masqué cet utilisateur » avec « Ne plus masquer » | `user.more`, `user.block`, `mod.block.confirm`, `user.blocked`, `user.unblock` |
+| 7 | `/observations` puis `/carte` | Lignes de Bruno : « Utilisateur masqué », sans notes ni médias ; `NEST_BRUNO` toujours sur la carte avec statut et protection | `grid.row.<id>`, `panel.author_hidden`, `ws.map`, `panel.status` |
+| 8 | `/compte/signalements` | Les signalements et leur état | `account.reports.row.<id>`, `account.reports.row.<id>.status` |
+| 9 | `/compte/masques` > « Ne plus masquer » | Liste vide ; pseudonyme et médias de retour | `account.blocked.row.<id>`, `account.blocked.row.<id>.unblock`, `account.blocked.empty` |
+| 10 | Son propre profil > `⋯` | Ni « Signaler » ni « Masquer » | `user.more`, `user.report` (absent) |
+| 11 | Panneau de `OBS_BRUNO_PUBLIC` : « Itinéraire » ; « Envoyer au téléphone » | (test) nouvel onglet vers `https://www.openstreetmap.org/directions` avec les coordonnées exactes (intercepté, non chargé) ; QR code d'une URI `geo:` | `panel.directions`, `panel.send_to_phone`, `panel.qr` |
+| 12 | Panneau de `OBS_BRUNO_SENSIBLE` | Badge flouté ; ni « Itinéraire » ni notes | `panel.precision`, `panel.directions` (absent), `panel.notes` (absent) |
+
+### P45 Rôles, floutage et accès au bureau — web
+
+Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou ailleurs.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Anonyme : `/analyse`, `/sql`, `/donnees` ; puis `/nids/NEST_BRUNO` et `/admin` | Les trois premières s'ouvrent ; les deux autres redirigent vers la connexion | `analysis.screen`, `auth.login.screen` |
+| 2 | `obs_alice` : `/admin` | « Accès réservé aux administrateurs » ; (test) aucun morceau JS d'administration téléchargé | `admin.forbidden` |
+| 3 | `obs_alice` : palette, taper le lieu-dit de `NEST_BRUNO` (`qa/seed/dataset.json`) | Aucun résultat de nid | `palette.input`, `palette.empty` |
+| 4 | `coord_chloe` : même recherche | `NEST_BRUNO` trouvé | `palette.result.0` |
+| 5 | `coord_chloe` : un nid hors de son secteur | Flouté, ni contact ni bordereau exact | `nest.precision`, `nest.export_exact` (absent) |
+| 6 | `coord_chloe` : `/nids`, exporter le tableau en CSV | (test) aucune colonne `farmer_contact`, remarques absentes | `grid.export_csv` |
+| 7 | `admin_sans2fa` : connexion, `/admin` | Groupe Administration visible ; page « Double authentification requise » avec « Activer maintenant » ; (test) `GET /admin/summary` → 403 `mfa_enrolment_required` | `admin.mfa_required`, `admin.mfa_required.enable` |
+| 8 | `admin_dan` : « Journal » > « Accès exacts » | Lignes `coord_chloe` / `NEST_BRUNO` du jour et `export` (P40 étape 7) | `admin.audit.tab.access`, `admin.audit.row.0` |
+
+### P46 Clavier seul, accessibilité, largeurs, thème — web
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `/connexion` au clavier seul (`Tab`, saisie, `Entrée`) : `obs_alice` | Connectée ; premier `Tab` de chaque page = « Aller au contenu » ; focus visible à chaque étape (captures) | `topbar.skip_link`, `auth.login.submit` |
+| 2 | `g` `o`, `j`, `Entrée`, `e`, changer l'effectif, `Ctrl+Entrée`, `Échap` | Observation modifiée sans souris ; à la fermeture du panneau, focus sur la ligne d'origine | `grid.row.<id>`, `panel.obs`, `panel.edit` |
+| 3 | Ouvrir un dialogue de confirmation ; `Tab` répété | Le focus reste dans le dialogue ; `Échap` le ferme et rend le focus au bouton d'origine | `confirm.dialog` |
+| 4 | (test) Émulation `prefers-reduced-motion: reduce`, ouvrir un panneau | `transition-duration` calculée = 0 s ; carte sans `flyTo` | `panel.obs` |
+| 5 | Thème sombre : captures de `/carte`, `/nids/NEST_BRUNO`, `/analyse`, `/admin` (`admin_dan`) | Contrastes lisibles, aucun texte coupé ; (test) test unitaire des ratios des jetons ≥ seuils de `docs/design/web.md` | — |
+| 6 | (1024) `/carte` | Barre latérale en rail ; bascule Carte / Tableau / Les deux ; panneau en tiroir au-dessus du tableau | `sidebar.rail`, `ws.split.mode`, `panel.obs` |
+| 7 | (390) `/carte` | Bandeau « Pour le terrain, utilisez l'application mobile » ; « Écran trop étroit » avec « Continuer quand même » | `banner.mobile_apps`, `gate.narrow`, `gate.narrow.continue` |
+| 8 | (390) `admin_dan` : `/admin/validations` | Une colonne, valider possible | `admin.approvals.row.<id>` |
+| 9 | Zoom du navigateur 200 % sur `/connexion` et `/compte` | Aucun défilement horizontal, rien de masqué | — |
+| 10 | (test) `ariaSnapshot()` de `/observations` | Chaque contrôle a un nom accessible ; `grid` avec `aria-rowcount` ; régions `navigation`, `banner`, `main` | `grid` |
+
+### P47 Secteurs et coordinateurs — web
+
+Connecté `admin_dan` (session 2FA). Fichier `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid du seed d'`obs_alice`).
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | « Secteurs » | Carte avec `SECTOR_NORD`, liste : nom, coordinateurs (`coord_chloe`), nids de la saison | `admin.nav.sectors`, `admin.sectors.map`, `admin.sectors.row.<id>` |
+| 2 | « Importer un GeoJSON » : déposer `secteur_sud.geojson`, propriété du nom `nom`, « Enregistrer » | Aperçu sur la carte, puis secteur « Sud » listé | `admin.sectors.import`, `admin.sectors.import.name_property`, `admin.sectors.import.save` |
+| 3 | Coordinateurs du secteur Sud : ajouter `obs_bruno` | (test) Bruno a le rôle `coordinator` avec ce secteur ; (test) le nid d'Alice du secteur Sud est exact pour Bruno | `admin.sectors.coordinators.<id>` |
+| 4 | Renommer « Sud » en « Sud fictif » ; puis « Supprimer », confirmer | Liste à jour ; (test) le nid n'a plus de secteur | `admin.sectors.rename.<id>`, `admin.sectors.delete.<id>`, `admin.confirm` |
+| 5 | « Utilisateurs » > fiche `obs_bruno` > rôle « Observateur » | Rôle mis à jour, secteurs vidés | `admin.user.role` |
+| 6 | « Journal » | `sector_created`, `sector_updated`, `sector_deleted`, `role_changed` par `admin_dan` | `admin.audit.row.0` |
 
 ## 2. Clés transverses
 
@@ -504,8 +748,8 @@ Prérequis : P33 étapes 5-11 (ou signalements créés par le test). Le groupe d
 
 | Fonctionnalité | Scénarios |
 |---|---|
-| Inscription, consentement, politique versionnée | P01, P02 |
-| Connexion, déconnexion, erreurs d'auth | P01, P02, P21 |
+| Inscription, consentement, politique versionnée | P01, P02, P36 |
+| Connexion, déconnexion, erreurs d'auth | P01, P02, P21, P36 |
 | Rafraîchissement et expiration de session | P21 |
 | Point GPS | P03, P09 |
 | Point choisi ou déplacé sur la carte | P05, P21 |
@@ -533,8 +777,8 @@ Prérequis : P33 étapes 5-11 (ou signalements créés par le test). Le groupe d
 | Export PNG (app) | P14 |
 | Export CSV (app) | P15 |
 | Cache hors ligne carte et stats | P06, P14 |
-| Site d'analyse : tableau de bord, filtres, carte, exports | P16 |
-| Site d'analyse : SQL, graphe, exports, partage, limites | P17 |
+| Données ouvertes : tableau de bord, filtres, carte, exports | P16, P42 |
+| Atelier SQL : complétion, schéma, graphe, exports, partage, limites, historique, requêtes enregistrées, fichier local | P17 |
 | Export RGPD | P18 |
 | Suppression de compte | P19 |
 | Rôles, audit | P20 |
@@ -551,13 +795,42 @@ Prérequis : P33 étapes 5-11 (ou signalements créés par le test). Le groupe d
 | Double authentification : activation, connexion, code de secours, hors ligne, désactivation, réinitialisation admin, obligation pour l'administration | P30, P32 |
 | Corbeille : annulation, restauration, propagation aux appareils, effacement définitif, vider | P31, P32 |
 | Suppression de compte : délai de grâce, annulation, effacement immédiat | P31 |
-| Tableau de bord d'administration : session web, comptes, comptes morts, stockage, état, corbeille, journal | P32 |
-
+| Administration web : comptes, validations au clavier, comptes morts, stockage, état, corbeille en lot, journal, anciennes routes | P32 |
+| Secteurs et coordinateurs (import GeoJSON) | P47 |
 | Règles de la communauté : acceptation à l'inscription, nouvelle version | P33 |
 | Signalement : observation, nid, photo, vidéo, profil ; motifs, commentaire, unicité, limite, hors ligne, Mes signalements | P33 |
 | Mise en retrait automatique à 3 signalements | P33, P34 |
 | Masquage : effets, discrétion, autres appareils, hors ligne, levée | P33 |
-| Modération : file, compteurs, sans suite, corbeille, suspension, journal, restauration admin | P33, P34 |
+| Modération : file, compteurs, sans suite, corbeille, suspension, journal, restauration admin, téléphone | P33, P34 |
+| Web : accueil public, navigation, barre latérale, fil d'Ariane, palette, raccourcis | P35 |
+| Web : session à cookie de tous les rôles, 2FA, rechargement, plusieurs onglets, CSRF, écrans bloquants, inscription, récupération | P36 |
+| Web : carte et tableau synchronisés, sélection multiple, rectangle, filtres, fonds et couches, lien de vue | P37 |
+| Web : tableaux denses, tri multiple, colonnes, densité, vues enregistrées, export CSV, clavier, virtualisation | P38 |
+| Web : saisie au bureau, formats de coordonnées, enregistrer et nouvelle, édition en ligne, annulation, conflit 412, modification en lot, saisie en série | P39 |
+| Web : fiche de nid, chronologie, visites et poussins en ligne, transitions en lot, bordereau exact | P40 |
+| Web : import de photos par glisser-déposer (jpegli WASM), retouche, HEIC refusé, vidéo WebCodecs, visionneuse, photothèque | P41 |
+| Web : analyse avancée, intervalles, filtre croisé, comparaison interannuelle, effort | P42 |
+| Web : compte, 2FA, codes de secours, corbeille, export RGPD, préférences, suppression du compte | P43 |
+| Web : votes, profils, signalement, masquage, itinéraire, envoi au téléphone | P44 |
+| Web : rôles, floutage, recherche limitée, export sans contact, obligation 2FA, audit des accès exacts | P45 |
+| Web : clavier seul, focus, mouvement réduit, thème sombre, 1024 et 390 px, zoom 200 %, noms accessibles | P46 |
 | Contact publié | P33 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.
+
+## 4. Matrice des rôles (web)
+
+Chaque case renvoie à l'étape qui la vérifie. « exact » = position et champs localisants exacts ; « flouté » = maille de `BLUR_GRID_M` sans champ localisant.
+
+| Capacité | Anonyme | Observateur | Coordinateur (son secteur) | Coordinateur (hors secteur) | Admin sans 2FA | Admin avec 2FA |
+|---|---|---|---|---|---|---|
+| Analyse, SQL, données ouvertes | oui (P45.1) | oui | oui | oui | oui | oui |
+| Espace carte, tableaux | non → connexion (P35.8) | oui (P37.13) | oui (P37.1) | oui | oui | oui |
+| Nid d'autrui sensible | — | flouté (P40.9) | exact + contact (P40.1) | flouté (P45.5) | exact | exact |
+| Observation sensible d'autrui | — | flouté, sans notes (P44.12) | exact dans le secteur | flouté | exact | exact |
+| Recherche par champ localisant | — | ses nids seulement (P45.3) | son secteur (P45.4) | non | oui | oui |
+| Modifier, supprimer | — | ses éléments (P39.11) | ses éléments + transitions du secteur (P40.8) | ses éléments | tout | tout |
+| Bordereau exact | — | ses nids | oui, audité (P40.7) | non (P45.5) | oui | oui |
+| Export CSV d'un tableau | — | sans contact | sans contact (P45.6) | sans contact | sans contact | sans contact |
+| Administration | non → connexion (P45.1) | refusé (P45.2) | refusé | refusé | activation 2FA requise (P45.7) | oui (P32.2) |
+| Journal des accès exacts | — | non | non | non | non | oui (P45.8) |
