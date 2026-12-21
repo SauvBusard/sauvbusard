@@ -29,8 +29,12 @@ pub async fn run(cli: Cli) -> BoxResult {
             Ok(())
         }
         Command::Snapshot { out } => {
-            let _ = db::connect(&config.database_url).await?;
-            snapshot::generate(&out).await?;
+            let pool = db::connect(&config.database_url).await?;
+            let manifest = snapshot::generate(&pool, &config, &out).await?;
+            println!(
+                "snapshot written: {} files",
+                manifest["files"].as_array().map_or(0, Vec::len)
+            );
             Ok(())
         }
         Command::CreateAdmin {
@@ -65,7 +69,9 @@ pub async fn run(cli: Cli) -> BoxResult {
         }
         Command::Purge => {
             let pool = db::connect(&config.database_url).await?;
-            retention::purge(&pool).await?;
+            let store = photos::from_config(&config)?;
+            let report = retention::purge(&pool, store.as_ref()).await?;
+            println!("purge done: {report:?}");
             Ok(())
         }
         Command::Healthcheck => healthcheck(&config).await,
@@ -82,6 +88,8 @@ async fn serve(config: Config) -> BoxResult {
     let store = photos::from_config(&config)?;
     let addr = config.bind_addr.clone();
     let state = AppState::new(pool, config, store);
+    snapshot::spawn_scheduler(state.clone());
+    retention::spawn_daily(state.clone());
     let app = routes::app(state);
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     tracing::info!(%addr, "listening");

@@ -216,6 +216,13 @@ async fn photo_upload_validates_input_and_permissions() {
 #[tokio::test]
 async fn delete_account_anonymises_data() {
     let app = TestApp::seeded().await;
+    sqlx::query(
+        "INSERT OR REPLACE INTO nest_farmer_contacts (nest_id, contact, updated_at) VALUES (?, 'Ferme fictive, 00 00 00 00 00', '2026-01-01T00:00:00Z')",
+    )
+    .bind(NEST)
+    .execute(&app.state.pool)
+    .await
+    .unwrap();
     let (s, _, v) = app
         .send(
             Method::DELETE,
@@ -272,6 +279,13 @@ async fn delete_account_anonymises_data() {
         .await
         .unwrap();
     assert_eq!(consents, 0);
+    let contacts: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM nest_farmer_contacts WHERE nest_id = ?")
+            .bind(NEST)
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(contacts, 0);
 }
 
 #[tokio::test]

@@ -394,17 +394,3 @@ async fn reference_and_health_are_public() {
     assert_eq!(r["species"][0]["taxref_cd_nom"], 2887);
     assert_eq!(r["departements"].as_array().unwrap().len(), 96);
 }
-
-#[tokio::test]
-async fn unfinished_modules_answer_501() {
-    let app = TestApp::new().await;
-    for p in ["/stats/summary", "/exports/nests.csv"] {
-        let (s, _, v) = app.anon(Method::GET, p, None).await;
-        assert_eq!(s, StatusCode::NOT_IMPLEMENTED);
-        assert_eq!(v["code"], "not_implemented");
-    }
-    let (s, _, _) = app
-        .send(Method::GET, "/snapshot/manifest.json", None, None)
-        .await;
-    assert_eq!(s, StatusCode::NOT_IMPLEMENTED);
-}

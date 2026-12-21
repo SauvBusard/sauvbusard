@@ -1,5 +1,143 @@
+use crate::app::AppState;
+use crate::domain::time;
+use crate::photos::{PhotoStore, full_key, thumb_key};
+use chrono::{Duration, Utc};
 use sqlx::SqlitePool;
 
-pub async fn purge(_pool: &SqlitePool) -> Result<(), String> {
-    Err("retention purge is not implemented yet".into())
+const INACTIVE_ACCOUNT_DAYS: i64 = 3 * 365;
+const SOFT_DELETED_DAYS: i64 = 90;
+const TOKEN_DAYS: i64 = 30;
+const AUDIT_DAYS: i64 = 365;
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Report {
+    pub accounts: u64,
+    pub observations: u64,
+    pub nests: u64,
+    pub visits: u64,
+    pub chicks: u64,
+    pub photos: u64,
+    pub refresh_tokens: u64,
+    pub audit: u64,
+}
+
+pub async fn purge(pool: &SqlitePool, photos: &dyn PhotoStore) -> Result<Report, String> {
+    let e = |x: sqlx::Error| x.to_string();
+    let now = Utc::now();
+    let before = |days: i64| time::fmt(now - Duration::days(days));
+    let soft = before(SOFT_DELETED_DAYS);
+    let mut report = Report::default();
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(e)?;
+
+    let mut max_seq: Option<i64> = None;
+    for table in ["observations", "nests", "nest_visits", "nest_chicks"] {
+        let seq: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT MAX(seq) FROM {table} WHERE deleted_at IS NOT NULL AND deleted_at < ?"
+        )))
+        .bind(&soft)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(e)?;
+        max_seq = max_seq.max(seq);
+    }
+
+    let photo_ids: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM photos
+         WHERE observation_id IN (SELECT id FROM observations WHERE deleted_at IS NOT NULL AND deleted_at < ?1)
+            OR nest_id IN (SELECT id FROM nests WHERE deleted_at IS NOT NULL AND deleted_at < ?1)",
+    )
+    .bind(&soft)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(e)?;
+
+    let delete_soft = |table: &'static str| {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "DELETE FROM {table} WHERE deleted_at IS NOT NULL AND deleted_at < ?"
+        )))
+        .bind(soft.clone())
+    };
+    report.observations = delete_soft("observations")
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?
+        .rows_affected();
+    report.nests = delete_soft("nests")
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?
+        .rows_affected();
+    report.visits = delete_soft("nest_visits")
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?
+        .rows_affected();
+    report.chicks = delete_soft("nest_chicks")
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?
+        .rows_affected();
+    report.photos = photo_ids.len() as u64;
+    if let Some(seq) = max_seq {
+        sqlx::query(
+            "UPDATE sync_purge SET purged_through_seq = MAX(purged_through_seq, ?) WHERE id = 1",
+        )
+        .bind(seq)
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?;
+    }
+
+    sqlx::query(
+        "DELETE FROM nest_farmer_contacts WHERE nest_id IN
+         (SELECT n.id FROM nests n JOIN users u ON u.id = n.author_id WHERE u.last_seen_at < ?)",
+    )
+    .bind(before(INACTIVE_ACCOUNT_DAYS))
+    .execute(&mut *tx)
+    .await
+    .map_err(e)?;
+
+    report.accounts = sqlx::query("DELETE FROM users WHERE last_seen_at < ?")
+        .bind(before(INACTIVE_ACCOUNT_DAYS))
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?
+        .rows_affected();
+
+    let tokens = before(TOKEN_DAYS);
+    report.refresh_tokens = sqlx::query(
+        "DELETE FROM refresh_tokens WHERE expires_at < ?1 OR (revoked_at IS NOT NULL AND revoked_at < ?1)",
+    )
+    .bind(&tokens)
+    .execute(&mut *tx)
+    .await
+    .map_err(e)?
+    .rows_affected();
+
+    report.audit = sqlx::query("DELETE FROM access_audit WHERE day < ?")
+        .bind(before(AUDIT_DAYS)[..10].to_string())
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?
+        .rows_affected();
+    tx.commit().await.map_err(e)?;
+
+    for id in photo_ids {
+        let _ = photos.delete(&full_key(&id)).await;
+        let _ = photos.delete(&thumb_key(&id)).await;
+    }
+    tracing::info!(?report, "retention purge done");
+    Ok(report)
+}
+
+pub fn spawn_daily(state: AppState) {
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(24 * 3600));
+        loop {
+            tick.tick().await;
+            if let Err(e) = purge(&state.pool, state.photos.as_ref()).await {
+                tracing::error!(error = %e, "retention purge failed");
+            }
+        }
+    });
 }
