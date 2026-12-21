@@ -24,6 +24,7 @@
   import { layout } from './layout.svelte';
   import type { NavContext } from './nav';
   import { buildNav } from './nav';
+  import ConflictDialog from '../lib/data/ConflictDialog.svelte';
   import PanelHost from './PanelHost.svelte';
   import { prefs, resolvedTheme, setSidebarCollapsed, toggleTheme } from './prefs.svelte';
   import { href, navigate } from './router.svelte';
@@ -154,6 +155,8 @@
 {#snippet panelSnippet()}
   <PanelHost modal={layout.compact || layout.phone} />
 {/snippet}
+
+<ConflictDialog />
 
 <AppShell sidebar={layout.phone && !overlayOpen ? undefined : sidebar} {topbar} {banners} panel={panelSnippet}>
   {@render children()}

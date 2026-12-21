@@ -1,4 +1,5 @@
 import { config } from './config';
+import { normalizeUrl } from '../lib/url';
 import { compile, matchPath, normalizePath, type Match } from './match';
 import { ROUTES } from './routes';
 
@@ -49,11 +50,14 @@ export function installRouter(): () => void {
     event.preventDefault();
     navigate(`${normalizePath(url.pathname, config.base)}${url.search}${url.hash}`);
   };
+  normalizeUrl();
   window.addEventListener('popstate', onPop);
+  window.addEventListener('popstate', normalizeUrl);
   window.addEventListener('sb:urlchange', onUrl);
   document.addEventListener('click', onClick);
   return () => {
     window.removeEventListener('popstate', onPop);
+    window.removeEventListener('popstate', normalizeUrl);
     window.removeEventListener('sb:urlchange', onUrl);
     document.removeEventListener('click', onClick);
   };

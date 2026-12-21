@@ -5,6 +5,11 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
+    "gen": "node scripts/gen-api.mjs",
+    "predev": "node scripts/gen-api.mjs",
+    "prebuild": "node scripts/gen-api.mjs",
+    "precheck": "node scripts/gen-api.mjs",
+    "pretest": "node scripts/gen-api.mjs",
     "dev": "vite",
     "build": "vite build && node scripts/spa-fallback.mjs",
     "preview": "vite preview",
