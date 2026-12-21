@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../lib/ui/format';
 import type { Coordinates } from '../../lib/ui/coordinates';
 
 export interface ObservationDraft {
@@ -240,4 +241,49 @@ export function saveLast(last: Last, storage: Pick<Storage, 'setItem'> = localSt
   } catch {
     return;
   }
+}
+
+export const CONFLICT_LABELS: Record<string, string> = {
+  observed_at: 'Date et heure',
+  lat: 'Latitude',
+  lon: 'Longitude',
+  species: 'Espèce',
+  sex: 'Sexe / âge',
+  breeding_index: 'Comportement',
+  tag_status: 'Marquage',
+  wing_tag_code: 'Marque alaire',
+  ring_number: 'Bague',
+  melanistic: 'Mélanique',
+  count: 'Effectif',
+  notes: 'Notes',
+};
+
+function sameTime(a: unknown, b: unknown): boolean {
+  return a === b || (typeof a === 'string' && typeof b === 'string' && new Date(a).getTime() === new Date(b).getTime());
+}
+
+function same(field: string, a: unknown, b: unknown): boolean {
+  if (field === 'observed_at') return sameTime(a, b);
+  if ((field === 'lat' || field === 'lon') && typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-5;
+  return a === b;
+}
+
+function shown(field: string, value: unknown): unknown {
+  if (value === undefined) return null;
+  return field === 'observed_at' && typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? formatDateTime(value) : value;
+}
+
+export function changedFields(input: Record<string, unknown>, original: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const field of Object.keys(CONFLICT_LABELS)) {
+    const mine = input[field] ?? null;
+    if (!same(field, mine, original[field] ?? null)) out[field] = shown(field, mine);
+  }
+  return out;
+}
+
+export function normalizedRecord(record: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...record };
+  for (const field of Object.keys(CONFLICT_LABELS)) out[field] = shown(field, record[field]);
+  return out;
 }

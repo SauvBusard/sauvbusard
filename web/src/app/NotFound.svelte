@@ -1,26 +1,19 @@
 <script lang="ts">
+  import FileQuestionIcon from '@lucide/svelte/icons/file-question';
+  import EmptyState from '../lib/ui/EmptyState.svelte';
   import Button from '../lib/ui/Button.svelte';
   import { href } from './router.svelte';
   import { SHELL } from './testids';
 </script>
 
-<section class="state" data-testid={SHELL.notFound}>
-  <p class="code tnum">404</p>
-  <h1 tabindex="-1">Cet élément n’existe pas ou a été supprimé.</h1>
-  <p class="muted">Vérifiez l’adresse, ou repartez d’une liste.</p>
-  <Button href={href('/')}>Retour à l’accueil</Button>
-</section>
+<div class="state">
+  <EmptyState heading icon={FileQuestionIcon} title="Cet élément n’existe pas ou a été supprimé." text="Vérifiez l’adresse, ou repartez d’une liste." testid={SHELL.notFound}>
+    {#snippet action()}<Button href={href('/')}>Retour à l’accueil</Button>{/snippet}
+  </EmptyState>
+</div>
 
 <style>
   .state {
-    display: grid;
-    justify-items: start;
-    gap: var(--space-3);
-    max-width: 560px;
-    padding: var(--space-12) var(--gutter);
-  }
-  .code {
-    font: var(--title-lg);
-    color: var(--text-muted);
+    padding-inline: calc(var(--gutter) - var(--space-4));
   }
 </style>

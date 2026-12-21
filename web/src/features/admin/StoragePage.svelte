@@ -1,14 +1,18 @@
 <script lang="ts">
   import { useQuery } from '../../lib/data';
   import { href } from '../../app/router.svelte';
+  import DataTable from '../../lib/table/DataTable.svelte';
+  import type { ColumnDef } from '../../lib/table/types';
   import Button from '../../lib/ui/Button.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorState from '../../lib/ui/ErrorState.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { formatBytes } from '../../lib/ui/format';
   import { adminMessage, getStorage, type AdminStorage } from './api';
+  import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
   import StackedBar from './StackedBar.svelte';
   import { TID } from './testids';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
   let extra = $state<AdminStorage['users']>([]);
@@ -41,65 +45,77 @@
     }
   }
 
+  const quota = $derived(first.data?.video_quota_bytes_per_user ?? 0);
+  const percent = (u: AdminStorage['users'][number]) => (quota ? Math.round((u.videos_bytes / quota) * 100) : 0);
+  const columns = $derived<ColumnDef<AdminStorage['users'][number]>[]>([
+    col('pseudonym', 'Pseudonyme', 200, (u) => u.pseudonym, { rich: true }),
+    col('photos', 'Photos', 120, (u) => u.photos_bytes, { align: 'end', text: (u) => formatBytes(u.photos_bytes) }),
+    col('videos', 'Vidéos', 120, (u) => u.videos_bytes, { align: 'end', text: (u) => formatBytes(u.videos_bytes) }),
+    col('total', 'Total', 120, (u) => u.photos_bytes + u.videos_bytes, { align: 'end', text: (u) => formatBytes(u.photos_bytes + u.videos_bytes) }),
+    col('trash', 'Corbeille', 120, (u) => u.trash_bytes, { align: 'end', text: (u) => (u.trash_bytes ? formatBytes(u.trash_bytes) : '–') }),
+    col('quota', 'Quota vidéo', 120, percent, { align: 'end', rich: true, text: (u) => `${percent(u)} %` }),
+  ]);
+  const grid = createGrid(() => columns, [{ key: 'total', desc: true }]);
+
   const total = $derived(first.data ? first.data.photos_bytes + first.data.videos_bytes + first.data.posters_bytes : 0);
 </script>
 
 <section class="adm-page" data-testid={TID.storage.screen}>
-  <header class="adm-head">
-    <div>
-      <h1 tabindex="-1">Stockage</h1>
-      <p class="sub">Médias et base de données</p>
-    </div>
-  </header>
+  <PageHead title="Stockage" lead="Médias et base de données" />
 
   {#if first.error}
     <ErrorState title="Stockage indisponible" message={adminMessage(first.error)} onretry={() => first.refresh()} />
   {:else if first.data}
-    {@const s = first.data}
     <div class="adm-card top">
       <StackedBar
         testid={TID.storage.bar}
         label="Médias"
-        cap={s.media_cap_bytes}
+        cap={first.data.media_cap_bytes}
         segments={[
-          { label: 'Photos', bytes: s.photos_bytes },
-          { label: 'Vidéos', bytes: s.videos_bytes },
-          { label: 'Affiches', bytes: s.posters_bytes },
-          { label: 'Corbeille', bytes: s.trash_bytes },
+          { label: 'Photos', bytes: first.data.photos_bytes },
+          { label: 'Vidéos', bytes: first.data.videos_bytes },
+          { label: 'Affiches', bytes: first.data.posters_bytes },
+          { label: 'Corbeille', bytes: first.data.trash_bytes },
         ]}
       />
     </div>
     <dl class="figures">
       <div><dt>Total des médias</dt><dd class="tnum" data-testid={TID.storage.total}>{formatBytes(total)}</dd></div>
-      <div><dt>Plafond global</dt><dd class="tnum" data-testid={TID.storage.cap}>{s.media_cap_bytes ? formatBytes(s.media_cap_bytes) : 'Aucun'}</dd></div>
-      <div><dt>Envois en cours</dt><dd class="tnum">{formatBytes(s.uploads_in_progress_bytes)}</dd></div>
-      <div><dt>Quota vidéo par utilisateur</dt><dd class="tnum" data-testid={TID.storage.quota}>{formatBytes(s.video_quota_bytes_per_user)}</dd></div>
-      <div><dt>Base de données</dt><dd class="tnum" data-testid={TID.storage.database}>{formatBytes(s.database_bytes)}<span class="muted"> + WAL {formatBytes(s.wal_bytes)}</span></dd></div>
+      <div><dt>Plafond global</dt><dd class="tnum" data-testid={TID.storage.cap}>{first.data.media_cap_bytes ? formatBytes(first.data.media_cap_bytes) : 'Aucun'}</dd></div>
+      <div><dt>Envois en cours</dt><dd class="tnum">{formatBytes(first.data.uploads_in_progress_bytes)}</dd></div>
+      <div><dt>Quota vidéo par utilisateur</dt><dd class="tnum" data-testid={TID.storage.quota}>{formatBytes(first.data.video_quota_bytes_per_user)}</dd></div>
+      <div><dt>Base de données</dt><dd class="tnum" data-testid={TID.storage.database}>{formatBytes(first.data.database_bytes)}<span class="muted"> + WAL {formatBytes(first.data.wal_bytes)}</span></dd></div>
     </dl>
 
     <h2 class="sub-h">Utilisateurs par volume</h2>
     {#if rows.length}
-      <div class="adm-table-wrap">
-        <table class="adm-table">
-          <thead>
-            <tr><th>Pseudonyme</th><th class="num">Photos</th><th class="num">Vidéos</th><th class="num">Total</th><th class="num">Corbeille</th><th class="num">Quota vidéo</th></tr>
-          </thead>
-          <tbody>
-            {#each rows as u (u.user_id)}
-              <tr data-testid={TID.storage.user(u.user_id)}>
-                <td><a class="rowa" href={href(`/admin/utilisateurs/${u.user_id}`)}>{u.pseudonym}</a></td>
-                <td class="num">{formatBytes(u.photos_bytes)}</td>
-                <td class="num">{formatBytes(u.videos_bytes)}</td>
-                <td class="num"><b>{formatBytes(u.photos_bytes + u.videos_bytes)}</b></td>
-                <td class="num">{u.trash_bytes ? formatBytes(u.trash_bytes) : '–'}</td>
-                <td class={["num", { "adm-warn": u.videos_bytes > s.video_quota_bytes_per_user * 0.9 }]}>{s.video_quota_bytes_per_user ? Math.round((u.videos_bytes / s.video_quota_bytes_per_user) * 100) : 0}&#8239;%</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        rows={grid.sorted(rows)}
+        {columns}
+        visible={grid.visible}
+        rowId={(u) => u.user_id}
+        density={grid.density}
+        sort={grid.sort}
+        onsort={grid.setSort}
+        ondensity={grid.setDensity}
+        onvisible={grid.setVisible}
+        defaultVisible={grid.defaults}
+        label="Utilisateurs par volume"
+        noun={['utilisateur', 'utilisateurs']}
+        height={gridHeight(rows.length, grid.density, 12)}
+        rowLabel={(u) => u.pseudonym}
+        testids={{ row: (id) => TID.storage.user(id) }}
+      >
+        {#snippet cell(u, c)}
+          {#if c.key === 'pseudonym'}
+            <a class="rowa" href={href(`/admin/utilisateurs/${u.user_id}`)}>{u.pseudonym}</a>
+          {:else}
+            <span class={{ 'adm-warn': quota > 0 && u.videos_bytes > quota * 0.9 }}>{percent(u)}&#8239;%</span>
+          {/if}
+        {/snippet}
+      </DataTable>
       <div class="adm-foot">
-        <span class="tnum">{rows.length} utilisateur{rows.length > 1 ? 's' : ''} affiché{rows.length > 1 ? 's' : ''}</span>
+        <span>{nextCursor ? 'La liste continue.' : ''}</span>
         {#if moreError}<span class="adm-danger" role="alert">{moreError}</span>{/if}
         {#if nextCursor}<Button size="sm" loading={loadingMore} onclick={more} testid={TID.storage.more}>Charger plus</Button>{/if}
       </div>
@@ -150,5 +166,9 @@
   .rowa {
     font-weight: 600;
     color: var(--text);
+    text-decoration: none;
+  }
+  .rowa:hover {
+    text-decoration: underline;
   }
 </style>

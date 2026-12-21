@@ -2,10 +2,10 @@
   import DownloadIcon from '@lucide/svelte/icons/download';
   import { closePanel, openPanel, panel } from '../../app/panel';
   import { navigate } from '../../app/router.svelte';
-  import { mutate } from '../../lib/data';
+  import { inverseOf, mutate, type BatchOperation } from '../../lib/data';
   import { problemMessage, session } from '../../lib/session/index.svelte';
   import ActionBar from '../../lib/table/ActionBar.svelte';
-  import ConflictDialog from '../../lib/table/ConflictDialog.svelte';
+  import { conflictFormat, conflictLabels } from '../../lib/table/conflict';
   import DataTable from '../../lib/table/DataTable.svelte';
   import FilterBar from '../../lib/table/FilterBar.svelte';
   import { createListController } from '../../lib/table/list.svelte';
@@ -19,12 +19,11 @@
   import Button from '../../lib/ui/Button.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import { setParams } from '../../lib/url';
-  import { clearFilterParams } from '../../lib/table/filters';
-  import { formatTime } from '../../lib/ui/format';
+  import { activeFilterCount, clearFilterParams } from '../../lib/table/filters';
+  import { currentParams, param } from '../../lib/table/urlstate.svelte';
   import { isTypingTarget } from '../../lib/ui/keys';
   import SpeciesDot from '../../lib/ui/SpeciesDot.svelte';
   import { downloadText } from '../../lib/export/download';
-  import { toast } from '../../lib/ui/toasts.svelte';
   import { selection, selectionKey, setHover, setSelection } from '../workspace/selection';
   import { buildObservationColumns, normalizeObservation } from './columns';
   import type { ObsRow } from './types';
@@ -33,11 +32,15 @@
     extra,
     clientFilter,
     embedded = false,
+    actions = true,
+    emptyTestid,
     onrows,
   }: {
     extra?: () => Record<string, string | number | boolean | null | undefined>;
     clientFilter?: (row: ObsRow) => boolean;
     embedded?: boolean;
+    actions?: boolean;
+    emptyTestid?: string;
     onrows?: (rows: ObsRow[]) => void;
   } = $props();
 
@@ -58,23 +61,6 @@
   let bar = $state<ReturnType<typeof ActionBar>>();
   let activeId = $state<string | null>(null);
 
-  interface Edit {
-    id: string;
-    field: string;
-    previous: unknown;
-    version: string;
-  }
-  const edits: Edit[] = [];
-
-  let conflict = $state<{
-    row: ObsRow;
-    column: ColumnDef<ObsRow>;
-    value: unknown;
-    record: Record<string, unknown> | null;
-  } | null>(null);
-  let conflictOpen = $state(false);
-  let conflictBusy = $state(false);
-
   $effect(() => {
     void loadFullReference();
   });
@@ -93,10 +79,13 @@
   function onopen(req: OpenRequest) {
     activeId = req.id;
     if (req.full) navigate(`/observations/${req.id}`);
-    else openPanel({ kind: 'observation', id: req.id });
+    else {
+      if (embedded) setSelection([selectionKey({ kind: 'observation', id: req.id })]);
+      openPanel({ kind: 'observation', id: req.id });
+    }
   }
 
-  function exportCsv() {
+  export function exportCsv(): void {
     const rows = selectedRows.length ? selectedRows : list.rows;
     downloadText(toCsv(rows, columns, (r) => r.id, prefs.visible), csvFileName('observations'));
   }
@@ -105,99 +94,29 @@
     onselect([]);
   }
 
-  function field(row: ObsRow, key: string): unknown {
-    return (row as Record<string, unknown>)[key];
-  }
-
-  async function applyEdit(row: ObsRow, column: ColumnDef<ObsRow>, value: unknown, ifMatch: string): Promise<void> {
+  async function commit(c: CellCommit<ObsRow>): Promise<void> {
+    const column = c.column;
     const editor = column.editor!;
-    const previous = field(row, editor.field);
-    const results = await mutate([{ op: 'update', type: 'observation', id: row.id, if_match: ifMatch, changes: { [editor.field]: value } }], {
-      optimistic: () => list.patch(row.id, { [editor.field]: value } as Partial<ObsRow>),
+    const value = editor.toChange ? editor.toChange(c.raw, c.row) : c.raw;
+    const operation: BatchOperation = { op: 'update', type: 'observation', id: c.row.id, if_match: c.row.updated_at, changes: { [editor.field]: value } };
+    const results = await mutate([operation], {
+      label: `${column.label} modifié`,
+      optimistic: () => list.patch(c.row.id, { [editor.field]: value } as Partial<ObsRow>),
+      undo: (res) => {
+        const inverse = inverseOf(operation, c.row as unknown as Record<string, unknown>, res[0]);
+        return inverse ? [inverse] : [];
+      },
+      labels: conflictLabels([column]),
+      format: conflictFormat([column]),
     });
     const result = results[0];
-    if (result && result.status >= 400) {
-      list.patch(row.id, { [editor.field]: previous } as Partial<ObsRow>);
-      if (result.status === 412 || result.code === 'stale') {
-        conflict = { row, column, value, record: (result.record as Record<string, unknown> | undefined) ?? null };
-        conflictOpen = true;
-        return;
-      }
-      throw new Error(result.code === 'forbidden' ? 'Modification non permise' : 'Valeur refusée');
-    }
-    const version = typeof result?.record?.updated_at === 'string' ? result.record.updated_at : null;
-    if (version) {
-      list.patch(row.id, { updated_at: version });
-      const entry: Edit = { id: row.id, field: editor.field, previous, version };
-      edits.push(entry);
-      toast('Observation modifiée', { undo: () => undoEdit(entry) });
-    }
-  }
-
-  async function commit(c: CellCommit<ObsRow>): Promise<void> {
-    const editor = c.column.editor!;
-    const value = editor.toChange ? editor.toChange(c.raw, c.row) : c.raw;
-    await applyEdit(c.row, c.column, value, c.row.updated_at);
-  }
-
-  async function undoEdit(entry: Edit): Promise<void> {
-    const at = edits.indexOf(entry);
-    if (at >= 0) edits.splice(at, 1);
-    const rollback = list.patch(entry.id, { [entry.field]: entry.previous } as Partial<ObsRow>);
-    try {
-      const results = await mutate([
-        { op: 'update', type: 'observation', id: entry.id, if_match: entry.version, changes: { [entry.field]: entry.previous } },
-      ]);
-      const result = results[0];
-      if (result && result.status >= 400) throw new Error(result.code ?? 'failed');
-      if (typeof result?.record?.updated_at === 'string') list.patch(entry.id, { updated_at: result.record.updated_at });
-    } catch (e) {
-      rollback();
-      toast(e instanceof Error && e.message === 'stale' ? 'Annulation impossible : la fiche a changé' : problemMessage(e), { tone: 'error' });
-    }
-  }
-
-  function conflictRows() {
-    if (!conflict) return [];
-    const { row, column, value, record } = conflict;
-    const mine = column.text({ ...row, [column.editor!.field]: value } as ObsRow);
-    const theirs = record ? column.text({ ...row, ...(record as Partial<ObsRow>) } as ObsRow) : '–';
-    return [{ label: column.label, mine, theirs }];
-  }
-
-  const conflictAt = $derived(typeof conflict?.record?.updated_at === 'string' ? formatTime(conflict.record.updated_at) : null);
-
-  async function keepMine() {
-    if (!conflict) return;
-    const current = conflict;
-    const version = typeof current.record?.updated_at === 'string' ? current.record.updated_at : null;
-    if (!version) return;
-    conflictBusy = true;
-    try {
-      await applyEdit(current.row, current.column, current.value, version);
-      conflictOpen = false;
-    } catch (e) {
-      toast(problemMessage(e), { tone: 'error' });
-      conflictOpen = false;
-    } finally {
-      conflictBusy = false;
-    }
-  }
-
-  function takeTheirs() {
-    conflictOpen = false;
-    void list.refresh();
+    if (!result || result.status === 'applied' || result.status === 'stale') return;
+    throw new Error(result.status === 'forbidden' ? 'Modification non permise' : 'Valeur refusée');
   }
 
   function onkeydown(event: KeyboardEvent) {
     if (event.defaultPrevented) return;
     const typing = isTypingTarget(event.target);
-    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
-      if (typing || !edits.length || document.querySelector('dialog[open]')) return;
-      event.preventDefault();
-      void undoEdit(edits[edits.length - 1]!);
-      return;
-    }
     if (typing || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
     if (event.key === 'Delete' && selectedRows.length && (event.target as HTMLElement | null)?.closest('[role="grid"]')) {
       event.preventDefault();
@@ -221,12 +140,19 @@
   }
 
   export function focusRow(id: string): void {
+    activeId = id;
     grid?.focusRow(id);
+  }
+
+  export function active(): string | null {
+    return activeId;
   }
 
   export function close(): void {
     closePanel();
   }
+
+  const filtered = $derived(activeFilterCount('observations', currentParams()) > 0 || !!param('q'));
 
   function clearFilters() {
     setParams({ ...clearFilterParams('observations'), q: null }, 'push');
@@ -252,7 +178,7 @@
       <FilterBar kind="observations" count={list.loading && !list.rows.length ? null : list.total} noun={['observation', 'observations']} loading={list.loading} />
     </div>
   {/if}
-  {#if selectedRows.length}
+  {#if actions && selectedRows.length}
     <ActionBar bind:this={bar} kind="observations" rows={selectedRows} onexport={exportCsv} onclear={clear} onchanged={() => void list.refresh()} />
   {/if}
   <div class="grid">
@@ -272,6 +198,7 @@
       {onopen}
       onhover={(id) => setHover(id ? selectionKey({ kind: 'observation', id }) : null)}
       oncommit={commit}
+      hoverId={selection.hoverId?.startsWith('o:') ? selection.hoverId.slice(2) : null}
       widths={prefs.widths}
       onresize={prefs.setWidth}
       density={prefs.density}
@@ -285,6 +212,7 @@
       defaultVisible={prefs.defaults}
       onvisible={prefs.setVisible}
       ondensity={prefs.setDensity}
+      hideCount={embedded}
       rowLabel={(r) => `${r.species} ${r.observed_at}`}
     >
       {#snippet cell(row, col)}
@@ -295,18 +223,20 @@
         {/if}
       {/snippet}
       {#snippet empty()}
-        <EmptyState title="Aucune observation ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
-          {#snippet action()}<Button size="sm" onclick={clearFilters}>Effacer les filtres</Button>{/snippet}
-        </EmptyState>
+        {#if filtered}
+          <EmptyState testid={emptyTestid} title="Aucune observation ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
+            {#snippet action()}<Button size="sm" onclick={clearFilters}>Effacer les filtres</Button>{/snippet}
+          </EmptyState>
+        {:else}
+          <EmptyState testid={emptyTestid} title="Aucune observation" text="Les observations enregistrées apparaîtront ici." />
+        {/if}
       {/snippet}
       {#snippet toolbarEnd()}
-        <Button size="sm" variant="quiet" icon={DownloadIcon} onclick={exportCsv} testid={GRID.exportCsv}>Exporter CSV</Button>
+        <Button size="sm" variant="quiet" icon={DownloadIcon} disabled={list.total === 0} onclick={exportCsv} testid={GRID.exportCsv}>Exporter CSV</Button>
       {/snippet}
     </DataTable>
   </div>
 </div>
-
-<ConflictDialog bind:open={conflictOpen} rows={conflictRows()} at={conflictAt} busy={conflictBusy} onkeep={keepMine} ontake={takeTheirs} />
 
 <style>
   .list {

@@ -1,14 +1,17 @@
 <script lang="ts">
+  import DownloadIcon from '@lucide/svelte/icons/download';
+  import PencilIcon from '@lucide/svelte/icons/pencil';
+  import RepeatIcon from '@lucide/svelte/icons/arrow-right-left';
+  import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import { session } from '../session/index.svelte';
   import Button from '../ui/Button.svelte';
   import ConfirmDialog from '../ui/ConfirmDialog.svelte';
   import Tooltip from '../ui/Tooltip.svelte';
   import { formatInt } from '../ui/format';
-  import { toast } from '../ui/toasts.svelte';
   import { canEditNest, canEditObservation, canTrashNest, canTrashObservation, foreignReason, allowedTransitions, viewerOf } from './access';
   import BatchEditDialog from './BatchEditDialog.svelte';
   import BatchTransitionDialog from './BatchTransitionDialog.svelte';
-  import { commonTransitions, nounOf, restoreOps, summarise, trashOps, typeOf, type BulkKind, type BulkRow } from './bulk';
+  import { commonTransitions, nounOf, restoreOps, trashOps, typeOf, type BulkKind, type BulkRow } from './bulk';
   import { runBatch } from './bulkrun';
   import { fullReference, loadFullReference } from './reference.svelte';
   import { ACTIONS } from './testids';
@@ -60,27 +63,16 @@
     const type = typeOf(kind);
     const ids = rows.map((r) => r.id);
     try {
-      const results = await runBatch(trashOps(type, ids));
-      const { ok, failures } = summarise(results);
-      const done = results.filter((r) => r.status >= 200 && r.status < 300).map((r) => r.id);
-      if (ok > 0) {
-        toast(`${formatInt(ok)} ${nounOf(kind, ok)} mis à la corbeille`, {
-          tone: 'success',
-          undo: async () => {
-            try {
-              await runBatch(restoreOps(type, done));
-              onchanged?.();
-            } catch {
-              toast('Impossible de restaurer', { tone: 'error' });
-            }
-          },
-        });
+      const results = await runBatch(trashOps(type, ids), {
+        label: `${formatInt(ids.length)} ${nounOf(kind, ids.length)} mis à la corbeille`,
+        undo: (res) => restoreOps(type, res.filter((r) => r.status === 'applied').map((r) => r.id)),
+      });
+      if (results.some((r) => r.status === 'applied')) {
         onclear();
         onchanged?.();
       }
-      if (failures.length) toast(`${failures.length} élément${failures.length > 1 ? 's' : ''} non mis à la corbeille`, { tone: 'error' });
     } catch {
-      toast('Impossible de mettre à la corbeille', { tone: 'error' });
+      return;
     } finally {
       busy = false;
     }
@@ -92,29 +84,29 @@
     {formatInt(count)} sélectionné{count > 1 ? 's' : ''}
   </span>
   <div class="actions">
-    <Button size="sm" variant="secondary" onclick={onexport} testid={ACTIONS.exportCsv}>Exporter CSV</Button>
+    <Button size="sm" variant="secondary" icon={DownloadIcon} onclick={onexport} testid={ACTIONS.exportCsv}>Exporter CSV</Button>
     {#if editForeign}
       <Tooltip text={foreignReason(editForeign)} placement="bottom">
-        <Button size="sm" variant="secondary" disabled testid={ACTIONS.editField}>Modifier un champ</Button>
+        <Button size="sm" variant="secondary" icon={PencilIcon} disabled testid={ACTIONS.editField}>Modifier un champ</Button>
       </Tooltip>
     {:else}
-      <Button size="sm" variant="secondary" onclick={() => (editOpen = true)} testid={ACTIONS.editField}>Modifier un champ</Button>
+      <Button size="sm" variant="secondary" icon={PencilIcon} onclick={() => (editOpen = true)} testid={ACTIONS.editField}>Modifier un champ</Button>
     {/if}
     {#if kind === 'nests'}
       {#if transitionReason}
         <Tooltip text={transitionReason} placement="bottom">
-          <Button size="sm" variant="secondary" disabled testid={ACTIONS.transition}>Transition</Button>
+          <Button size="sm" variant="secondary" icon={RepeatIcon} disabled testid={ACTIONS.transition}>Transition</Button>
         </Tooltip>
       {:else}
-        <Button size="sm" variant="secondary" onclick={() => (transitionOpen = true)} testid={ACTIONS.transition}>Transition</Button>
+        <Button size="sm" variant="secondary" icon={RepeatIcon} onclick={() => (transitionOpen = true)} testid={ACTIONS.transition}>Transition</Button>
       {/if}
     {/if}
     {#if trashForeign}
       <Tooltip text={foreignReason(trashForeign)} placement="bottom">
-        <Button size="sm" variant="secondary" disabled testid={ACTIONS.trash}>Mettre à la corbeille</Button>
+        <Button size="sm" variant="secondary" icon={Trash2Icon} disabled testid={ACTIONS.trash}>Mettre à la corbeille</Button>
       </Tooltip>
     {:else}
-      <Button size="sm" variant="secondary" onclick={() => (trashOpen = true)} testid={ACTIONS.trash}>Mettre à la corbeille</Button>
+      <Button size="sm" variant="secondary" icon={Trash2Icon} onclick={() => (trashOpen = true)} testid={ACTIONS.trash}>Mettre à la corbeille</Button>
     {/if}
   </div>
   <Button size="sm" variant="quiet" onclick={onclear} testid={ACTIONS.clear}>Effacer la sélection</Button>

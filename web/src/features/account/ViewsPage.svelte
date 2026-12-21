@@ -7,6 +7,8 @@
   import { api } from '../../lib/api';
   import { invalidate, useQuery } from '../../lib/data/index.svelte';
   import { problemMessage } from '../../lib/session/index.svelte';
+  import DataTable from '../../lib/table/DataTable.svelte';
+  import type { ColumnDef } from '../../lib/table/types';
   import Button from '../../lib/ui/Button.svelte';
   import ConfirmDialog from '../../lib/ui/ConfirmDialog.svelte';
   import Dialog from '../../lib/ui/Dialog.svelte';
@@ -17,6 +19,7 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import { col, createGrid, gridHeight } from './kit/grid.svelte';
   import AccountLayout from './AccountLayout.svelte';
   import FormError from './FormError.svelte';
   import { VIEW_KIND_LABELS, viewHref } from './labels';
@@ -37,6 +40,14 @@
     (signal) => api<SavedView[]>('/me/views', { signal }),
   );
   const views = $derived(query.data ?? []);
+
+  const columns: ColumnDef<SavedView>[] = [
+    col('name', 'Nom', 260, (v) => v.name, { rich: true }),
+    col('kind', 'Écran', 130, (v) => VIEW_KIND_LABELS[v.kind] ?? v.kind),
+    col('updated', 'Modifiée', 110, (v) => v.updated_at, { text: (v) => formatDate(v.updated_at) }),
+    col('actions', 'Actions', 130, () => null, { rich: true, text: () => '', exportable: false }),
+  ];
+  const grid = createGrid(() => columns);
 
   let renaming = $state<SavedView | null>(null);
   let renameOpen = $state(false);
@@ -113,29 +124,35 @@
   {:else if views.length === 0}
     <EmptyState title="Aucune vue enregistrée" text="Depuis une carte, un tableau ou l’atelier SQL, utilisez l’étoile pour enregistrer l’état courant." icon={BookmarkIcon} testid={TID.views.empty} />
   {:else}
-    <div class="table">
-      <table>
-        <thead>
-          <tr><th>Nom</th><th>Écran</th><th class="date">Modifiée</th><th class="actions"><span class="sr-only">Actions</span></th></tr>
-        </thead>
-        <tbody>
-          {#each views as view (view.id)}
-            <tr data-testid={TID.views.row(view.id)}>
-              <td class="name">
-                {#if viewHref(view.kind, view.state)}<a href={href(viewHref(view.kind, view.state) ?? '/')} data-testid={TID.views.open(view.id)}>{view.name}</a>{:else}{view.name}{/if}
-              </td>
-              <td class="muted">{VIEW_KIND_LABELS[view.kind] ?? view.kind}</td>
-              <td class="date tnum">{formatDate(view.updated_at)}</td>
-              <td class="actions">
-                <IconButton icon={PinIcon} label={view.pinned ? 'Désépingler' : 'Épingler à la barre latérale'} size="sm" pressed={!!view.pinned} onclick={() => togglePin(view)} testid={TID.views.pin(view.id)} />
-                <IconButton icon={PencilIcon} label="Renommer" size="sm" onclick={() => startRename(view)} testid={TID.views.rename(view.id)} />
-                <IconButton icon={Trash2Icon} label="Supprimer" size="sm" onclick={() => { removing = view; removeOpen = true; }} testid={TID.views.remove(view.id)} />
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      rows={grid.sorted(views)}
+      {columns}
+      visible={grid.visible}
+      rowId={(v) => v.id}
+      density={grid.density}
+      sort={grid.sort}
+      onsort={grid.setSort}
+      ondensity={grid.setDensity}
+      onvisible={grid.setVisible}
+      defaultVisible={grid.defaults}
+      label="Vues enregistrées"
+      noun={['vue', 'vues']}
+      height={gridHeight(views.length, grid.density, 12)}
+      rowLabel={(v) => v.name}
+      testids={{ row: (id) => TID.views.row(id) }}
+    >
+      {#snippet cell(view, c)}
+        {#if c.key === 'name'}
+          {#if viewHref(view.kind, view.state)}<a class="name" href={href(viewHref(view.kind, view.state) ?? '/')} data-testid={TID.views.open(view.id)}>{view.name}</a>{:else}<span class="name">{view.name}</span>{/if}
+        {:else}
+          <span class="actions">
+            <IconButton icon={PinIcon} label={view.pinned ? 'Désépingler' : 'Épingler à la barre latérale'} size="sm" pressed={!!view.pinned} onclick={() => togglePin(view)} testid={TID.views.pin(view.id)} />
+            <IconButton icon={PencilIcon} label="Renommer" size="sm" onclick={() => startRename(view)} testid={TID.views.rename(view.id)} />
+            <IconButton icon={Trash2Icon} label="Supprimer" size="sm" onclick={() => { removing = view; removeOpen = true; }} testid={TID.views.remove(view.id)} />
+          </span>
+        {/if}
+      {/snippet}
+    </DataTable>
   {/if}
 </AccountLayout>
 
@@ -157,54 +174,13 @@
     display: grid;
     gap: var(--space-3);
   }
-  .table {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-    background: var(--surface);
-    overflow: hidden;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  th {
-    height: var(--head-h);
-    padding: 0 var(--row-pad);
-    border-bottom: 1px solid var(--border);
-    background: var(--surface-muted);
-    color: var(--text-muted);
-    font: var(--text-xs);
-    letter-spacing: 0.04em;
-    text-align: left;
-    text-transform: uppercase;
-  }
-  td {
-    height: var(--row-h);
-    padding: 0 var(--row-pad);
-    border-bottom: 1px solid var(--border);
-    font-size: var(--row-font);
-  }
-  tbody tr:last-child td {
-    border-bottom: 0;
-  }
-  tbody tr:hover {
-    background: var(--hover);
-  }
   .name {
-    max-width: 0;
-    width: 50%;
-    overflow: hidden;
     font-weight: 500;
+    overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .date {
-    width: 1%;
-    white-space: nowrap;
   }
   .actions {
-    width: 1%;
-    white-space: nowrap;
-    text-align: right;
+    display: inline-flex;
+    gap: var(--space-1);
   }
 </style>

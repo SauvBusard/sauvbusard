@@ -20,12 +20,18 @@ export function param(key: string): string | null {
   return currentParams().get(key);
 }
 
+const LEGACY_SORT: Record<string, string> = { departement: 'departement_code', date: 'observed_at', maj: 'updated_at' };
+
 export function parseSort(value: string | null): SortKey[] {
   if (!value) return [];
   return value
     .split(',')
     .filter(Boolean)
-    .map((part) => (part.startsWith('-') ? { key: part.slice(1), desc: true } : { key: part, desc: false }));
+    .map((part) => {
+      const desc = part.startsWith('-');
+      const key = desc ? part.slice(1) : part;
+      return { key: LEGACY_SORT[key] ?? key, desc };
+    });
 }
 
 export function serializeSort(sort: SortKey[]): string | null {

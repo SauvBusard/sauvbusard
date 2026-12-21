@@ -89,6 +89,8 @@
     transition: border-color var(--dur-fast) var(--ease);
   }
   input::placeholder {
+    font-family: var(--font-sans);
+    letter-spacing: normal;
     color: var(--text-muted);
     opacity: 0.8;
   }

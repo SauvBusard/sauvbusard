@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ExpandIcon from '@lucide/svelte/icons/maximize-2';
   import { sectorName } from '../../lib/table/sectors.svelte';
   import CopyIcon from '@lucide/svelte/icons/copy';
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
@@ -8,9 +9,10 @@
   import SmartphoneIcon from '@lucide/svelte/icons/smartphone';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import UserXIcon from '@lucide/svelte/icons/user-x';
-  import { closePanel } from '../../app/panel';
+  import { closePanel, setPanelTitle } from '../../app/panel';
   import { href, navigate } from '../../app/router.svelte';
   import { api } from '../../lib/api';
+  import { lightboxItems, openLightbox } from '../../lib/media';
   import { useQuery } from '../../lib/data';
   import { session } from '../../lib/session/index.svelte';
   import { viewerOf } from '../../lib/table/access';
@@ -31,7 +33,7 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import { openReportDialog, toggleBlock } from '../moderation';
   import { directionsUrl, geoUri } from '../observations/geo';
-  import { deleteRecord, rememberUndo, restoreRecord } from './edit';
+  import { deleteRecord } from './edit';
   import { nextAction, sortedVisits } from './lifecycle';
   import { nestAuthor, nestPermissions, nestView } from './privacy';
   import { TID } from './testids';
@@ -56,6 +58,29 @@
     void loadFullReference();
   });
 
+  $effect(() => {
+    if (!nest) return;
+    setPanelTitle({ kind: 'nest', id }, nest.national_code ?? 'Nid sans code', `Saison ${nest.season_year} · ${labelOf(fullReference.value?.nest_types, nest.nest_type)}`);
+  });
+
+  const lightbox = $derived(
+    nest
+      ? lightboxItems(nest.photos, [], {
+          parent: { type: 'nest', id },
+          title: nest.national_code ?? 'Nid sans code',
+          subtitle: `Saison ${nest.season_year}`,
+          author: nest.author_hidden ? null : nest.author_pseudonym,
+          authorId: nest.author_id,
+          meId: session.me?.id ?? null,
+        })
+      : [],
+  );
+
+  function openMedia(index: number, event: MouseEvent) {
+    const origin = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    openLightbox(lightbox, index, { origin });
+  }
+
   const geo = $derived(nest && can?.directions ? geoUri({ ...nest, sensitive: true }) : null);
   const directions = $derived(nest && can?.directions ? directionsUrl({ ...nest, sensitive: true }) : null);
   const blurKm = $derived(Math.round((fullReference.value?.blur_grid_m ?? 5000) / 1000));
@@ -72,9 +97,6 @@
       toast(outcome.message ?? 'Suppression impossible.', { tone: 'error' });
       return;
     }
-    rememberUndo('Nid mis à la corbeille.', async () => {
-      await restoreRecord('nest', id);
-    });
     closePanel();
   }
 
@@ -109,12 +131,10 @@
     <div class="scroll">
       <section class="head">
         <div class="line">
-          <h3 class={['code', { mono: !!nest.national_code }]}>{nest.national_code ?? 'Nid sans code'}</h3>
           <StatusPill code={nest.status} testid={TID.panelStatus} />
         </div>
         <p class="sub">
           <SpeciesDot code={nest.species} />
-          <span class="muted">· Saison {nest.season_year} · {labelOf(fullReference.value?.nest_types, nest.nest_type)}</span>
         </p>
         <p class="sub muted">
           {#if can.authorHidden}
@@ -139,17 +159,17 @@
         <section>
           <h4>Lieu</h4>
           <dl>
-            <dt>Lieu-dit</dt><dd>{nest.lieu_dit ?? '—'}</dd>
-            <dt>Commune (INSEE)</dt><dd class="mono">{nest.commune_insee ?? '—'}</dd>
-            <dt>Département</dt><dd>{nest.departement_code ?? '—'}</dd>
+            <dt>Lieu-dit</dt><dd>{nest.lieu_dit ?? '–'}</dd>
+            <dt>Commune (INSEE)</dt><dd>{nest.commune_insee ?? '–'}</dd>
+            <dt>Département</dt><dd>{nest.departement_code ?? '–'}</dd>
             <dt>Secteur</dt><dd>{sectorName(nest.sector_id)}</dd>
-            {#if nest.local_code}<dt>Code local</dt><dd class="mono">{nest.local_code}</dd>{/if}
+            {#if nest.local_code}<dt>Code local</dt><dd>{nest.local_code}</dd>{/if}
           </dl>
         </section>
       {:else}
         <section>
           <h4>Lieu</h4>
-          <dl><dt>Département</dt><dd>{nest.departement_code ?? '—'}</dd></dl>
+          <dl><dt>Département</dt><dd>{nest.departement_code ?? '–'}</dd></dl>
         </section>
       {/if}
 
@@ -167,12 +187,12 @@
           <dt>Nid localisé</dt><dd class="tnum">{formatDate(nest.nest_found_on)}</dd>
           <dt>Envol prévu</dt><dd class="tnum">{formatDate(nest.fledging_on)}</dd>
           <dt>Moisson</dt><dd class="tnum">{formatDate(nest.harvest_on)}</dd>
-          <dt>Culture</dt><dd>{nest.habitat ? labelOf(fullReference.value?.habitats, nest.habitat) : '—'}</dd>
+          <dt>Culture</dt><dd>{nest.habitat ? labelOf(fullReference.value?.habitats, nest.habitat) : '–'}</dd>
           <dt>Protection</dt><dd>{labelOf(fullReference.value?.protection_methods, nest.protection_method)}</dd>
           <dt>Accord agriculteur</dt><dd>{labelOf(fullReference.value?.farmer_agreements, nest.farmer_agreement)}</dd>
-          <dt>Œufs</dt><dd class="tnum">{nest.eggs_count === null ? '—' : formatInt(nest.eggs_count)}</dd>
-          <dt>Poussins (max)</dt><dd class="tnum">{nest.chicks_max === null ? '—' : formatInt(nest.chicks_max)}</dd>
-          <dt>Jeunes à l’envol</dt><dd class="tnum">{nest.fledged_total === null ? '—' : formatInt(nest.fledged_total)}</dd>
+          <dt>Œufs</dt><dd class="tnum">{nest.eggs_count === null ? '–' : formatInt(nest.eggs_count)}</dd>
+          <dt>Poussins (max)</dt><dd class="tnum">{nest.chicks_max === null ? '–' : formatInt(nest.chicks_max)}</dd>
+          <dt>Jeunes à l’envol</dt><dd class="tnum">{nest.fledged_total === null ? '–' : formatInt(nest.fledged_total)}</dd>
         </dl>
       </section>
 
@@ -192,7 +212,7 @@
           <h4>Photos {nest.photos.length}</h4>
           <div class="thumbs">
             {#each nest.photos.slice(0, 6) as photo, i (photo.id)}
-              <Thumb url={photo.url_thumb} alt="Photo du nid {i + 1}" testid={TID.panelPhoto(i)} />
+              <Thumb url={photo.url_thumb} alt="Photo du nid {i + 1}" testid={TID.panelPhoto(i)} onopen={(e) => openMedia(i, e)} />
             {/each}
           </div>
         </section>
@@ -200,7 +220,7 @@
     </div>
 
     <footer>
-      <Button size="sm" href={href(fullPath)} testid={TID.panelOpen}>Ouvrir la fiche <span class="muted">⇧⏎</span></Button>
+      <Button size="sm" icon={ExpandIcon} href={href(fullPath)} testid={TID.panelOpen}>Ouvrir la fiche <span class="muted">⇧⏎</span></Button>
       {#if can.edit}
         <Button size="sm" icon={PencilIcon} href={href(`${fullPath}?onglet=form`)} testid={TID.panelEdit}>Modifier</Button>
       {/if}
@@ -251,12 +271,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-  }
-  .code {
-    font: var(--title-md);
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .sub {
     display: flex;

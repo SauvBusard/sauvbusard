@@ -7,8 +7,6 @@
   import { api, ApiError } from '../../lib/api';
   import { MEDIA_CHANGED, trashMedia } from '../../lib/media/trash';
   import { openLightbox } from '../../lib/media/lightbox.svelte';
-  import { formatDuration } from '../../lib/media/lightboxState';
-  import MediaThumb from '../../lib/media/MediaThumb.svelte';
   import { mediaId, toLightboxItem, type MediaItem, type MediaPage } from '../../lib/media/types';
   import { isAdmin, session } from '../../lib/session/index.svelte';
   import { getParam, setParams } from '../../lib/url';
@@ -18,12 +16,13 @@
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorState from '../../lib/ui/ErrorState.svelte';
   import { formatInt, formatLongDate } from '../../lib/ui/format';
+  import PageHeader from '../../lib/ui/PageHeader.svelte';
   import Select from '../../lib/ui/Select.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import Switch from '../../lib/ui/Switch.svelte';
-  import Tooltip from '../../lib/ui/Tooltip.svelte';
   import { loadFullReference, toOptions, type FullReference } from '../entry/refdata';
   import { countLabel, EMPTY_FILTERS, filtersFromSearch, filtersToParams, filtersToQuery, groupByDay, isFiltered, isSelectable, mergePage, toggleSelected, type Filters } from './logic';
+  import LibraryCell from './LibraryCell.svelte';
   import { registerMedia } from './registry';
   import { TID } from './testids';
 
@@ -230,7 +229,9 @@
 
 <section class="library" data-testid={TID.screen}>
   <div class="bar" role="search" aria-label="Filtres de la photothèque">
-    <h1 tabindex="-1">Photothèque</h1>
+    <PageHeader title="Photothèque">
+      <span aria-live="polite" data-testid={TID.count}>{status}</span>
+    </PageHeader>
     <div class="fields">
       <Select label="Espèce" value={filters.species[0] ?? ''} options={speciesOptions} onchange={(e) => setFilters({ species: e.currentTarget.value ? [e.currentTarget.value] : [] })} testid={TID.filter.species} />
       <Select label="Type" value={filters.type} options={typeOptions} onchange={(e) => setFilters({ type: e.currentTarget.value as Filters['type'] })} testid={TID.filter.type} />
@@ -239,7 +240,6 @@
       <div class="switch"><Switch label="Mes médias" checked={filters.mine} onclick={() => setFilters({ mine: !filters.mine })} testid={TID.filter.mine} /></div>
       {#if filtered}<Button variant="quiet" size="sm" onclick={clearAll} testid={TID.filter.clear}>Effacer les filtres</Button>{/if}
     </div>
-    <p class="count" aria-live="polite" data-testid={TID.count}>{status}</p>
   </div>
 
   {#if selectedCount}
@@ -265,14 +265,14 @@
       </div>
     </div>
   {:else if error && !items.length}
-    <ErrorState title="Photothèque indisponible" message={error instanceof ApiError && error.status ? 'Le serveur a répondu par une erreur.' : 'Connexion impossible au serveur.'} code={error instanceof ApiError ? error.code : undefined} onretry={() => void load(true)} testid="library.error_state" />
+    <ErrorState title="Impossible de charger la photothèque" message={error instanceof ApiError && error.status ? 'Le serveur a répondu par une erreur.' : 'Connexion impossible au serveur.'} code={error instanceof ApiError ? error.code : undefined} onretry={() => void load(true)} testid="library.error_state" />
   {:else if !items.length}
     {#if filtered}
-      <EmptyState icon={ImagesIcon} title="Aucun résultat pour ces filtres." text="Élargissez la période ou changez d’espèce." testid={TID.empty}>
+      <EmptyState icon={ImagesIcon} title="Aucun média ne correspond aux filtres" text="Élargissez la période ou changez d’espèce." testid={TID.empty}>
         {#snippet action()}<Button onclick={clearAll}>Effacer les filtres</Button>{/snippet}
       </EmptyState>
     {:else}
-      <EmptyState icon={ImagesIcon} title="Aucun média pour l’instant." text="Les photos et vidéos ajoutées aux observations et aux nids apparaissent ici." testid={TID.empty}>
+      <EmptyState icon={ImagesIcon} title="Aucun média" text="Les photos et vidéos ajoutées aux observations et aux nids apparaissent ici." testid={TID.empty}>
         {#snippet action()}<Button variant="primary" href="/observations/nouvelle">Nouvelle observation</Button>{/snippet}
       </EmptyState>
     {/if}
@@ -287,38 +287,16 @@
           </h2>
           <div class="cells">
             {#each group.items as item (mediaId(item))}
-              {@const id = mediaId(item)}
-              {@const mine = isSelectable(item, meId)}
-              {@const duration = item.kind === 'video' ? formatDuration(item.video?.duration_ms) : null}
-              {@const on = selected.has(id)}
-              <div class="cell" class:on>
-                <button
-                  type="button"
-                  class="open"
-                  data-media-id={id}
-                  tabindex={tabStop === id ? 0 : -1}
-                  aria-label={`${item.kind === 'video' ? 'Vidéo' : 'Photo'} : ${item.parent_label}${item.author_pseudonym && !item.author_hidden ? `, ${item.author_pseudonym}` : ''}`}
-                  onclick={(e) => open(item, e)}
-                  onfocus={() => (focusId = id)}
-                  data-testid={TID.item(id)}
-                >
-                  <MediaThumb
-                    src={item.kind === 'photo' ? item.photo!.url_thumb : item.video!.url_poster_thumb}
-                    alt=""
-                    {duration}
-                    width={item.kind === 'photo' ? item.photo!.width : item.video!.poster_width}
-                    height={item.kind === 'photo' ? item.photo!.height : item.video!.poster_height}
-                  />
-                  <span class="caption">{item.parent_label}</span>
-                </button>
-                {#if mine}
-                  <input type="checkbox" class="pick" checked={on} onchange={() => toggle(id)} aria-label={`Sélectionner : ${item.parent_label}`} data-testid={TID.select(id)} />
-                {:else if selectedCount || false}
-                  <Tooltip text="Vous ne pouvez mettre à la corbeille que vos médias." placement="top">
-                    <input type="checkbox" class="pick" disabled aria-label="Sélection impossible : média d’un autre auteur" />
-                  </Tooltip>
-                {/if}
-              </div>
+              <LibraryCell
+                {item}
+                mine={isSelectable(item, meId)}
+                on={selected.has(mediaId(item))}
+                tabbable={tabStop === mediaId(item)}
+                selecting={selectedCount > 0}
+                onopen={(e) => open(item, e)}
+                onfocus={() => (focusId = mediaId(item))}
+                ontoggle={() => toggle(mediaId(item))}
+              />
             {/each}
           </div>
         </section>
@@ -347,30 +325,19 @@
     background: var(--canvas);
     border-bottom: 1px solid var(--border);
   }
-  h1 {
-    margin: 0;
-    font: var(--title-md);
-  }
   .fields {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
     gap: var(--space-3) var(--space-4);
   }
-  .fields :global(select),
-  .fields :global(input[type='date']) {
-    min-width: 150px;
+  .fields > :global(.field) {
+    width: 168px;
   }
   .switch {
     display: flex;
     align-items: center;
     height: var(--control-h);
-  }
-  .count {
-    margin: 0;
-    font: var(--text-sm);
-    color: var(--text-muted);
-    min-height: 1.125rem;
   }
   .selection {
     position: sticky;
@@ -415,67 +382,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
     gap: var(--space-3);
-  }
-  .cell {
-    position: relative;
-    min-width: 0;
-  }
-  .open {
-    display: grid;
-    gap: var(--space-1);
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    text-align: start;
-    cursor: pointer;
-  }
-  .open :global(.thumb) {
-    aspect-ratio: 4 / 3 !important;
-    border-radius: var(--radius-control);
-    border: 1px solid var(--border);
-  }
-  .open :global(img) {
-    object-fit: cover;
-  }
-  .open:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-    border-radius: var(--radius-control);
-  }
-  .open:hover :global(.thumb) {
-    border-color: var(--control-border);
-  }
-  .on .open :global(.thumb) {
-    outline: 3px solid var(--primary);
-    outline-offset: -3px;
-  }
-  .caption {
-    font: var(--text-sm);
-    color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pick {
-    position: absolute;
-    inset-block-start: var(--space-2);
-    inset-inline-start: var(--space-2);
-    width: 18px;
-    height: 18px;
-    margin: 0;
-    accent-color: var(--primary-fill);
-    opacity: 0;
-    cursor: pointer;
-  }
-  .pick:disabled {
-    cursor: not-allowed;
-  }
-  .cell:hover .pick,
-  .cell:focus-within .pick,
-  .cell.on .pick {
-    opacity: 1;
   }
   .skeletons {
     display: grid;

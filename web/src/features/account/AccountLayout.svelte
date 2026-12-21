@@ -8,6 +8,7 @@
   import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal';
   import UserIcon from '@lucide/svelte/icons/user';
   import { href, router } from '../../app/router.svelte';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import { TID } from './testids';
 
   let { title, lead, wide = false, testid = TID.screen, children }: { title: string; lead?: string; wide?: boolean; testid?: string; children: Snippet } = $props();
@@ -38,10 +39,7 @@
     </ul>
   </nav>
   <div class={['main', { wide }]}>
-    <header>
-      <h1 tabindex="-1">{title}</h1>
-      {#if lead}<p class="lead">{lead}</p>{/if}
-    </header>
+    <PageHead {title} {lead} />
     {@render children()}
   </div>
 </div>
@@ -100,13 +98,6 @@
   }
   .main.wide {
     max-width: none;
-  }
-  header {
-    display: grid;
-    gap: var(--space-1);
-  }
-  .lead {
-    color: var(--text-muted);
   }
   @media (max-width: 900px) {
     .account {

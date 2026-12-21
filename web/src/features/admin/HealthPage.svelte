@@ -10,22 +10,19 @@
   import { formatDateTime, formatRelative } from '../../lib/ui/format';
   import { adminMessage, getHealth } from './api';
   import { TID } from './testids';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
   const health = useQuery(() => 'admin/health', (s) => getHealth(s));
 </script>
 
 <section class="adm-page" data-testid={TID.health.screen}>
-  <header class="adm-head">
-    <div>
-      <h1 tabindex="-1">État du serveur</h1>
-      <p class="sub">Lecture seule : aucune commande n’est disponible depuis le site.</p>
-    </div>
-    <div class="adm-actions">
+  <PageHead title="État du serveur" lead="Lecture seule : aucune commande n’est disponible depuis le site.">
+    {#snippet actions()}
       {#if health.updatedAt}<span class="muted tnum">Relevé à {formatDateTime(health.updatedAt)}</span>{/if}
       <Button icon={RotateCwIcon} loading={health.loading} onclick={() => health.refresh()} testid={TID.health.refresh}>Rafraîchir</Button>
-    </div>
-  </header>
+    {/snippet}
+  </PageHead>
 
   {#if health.error && !health.data}
     <ErrorState title="État indisponible" message={adminMessage(health.error)} onretry={() => health.refresh()} />

@@ -24,6 +24,11 @@
   import { manager, session } from './lib/session/index.svelte';
   import { isTypingTarget, matchesCombo } from './lib/ui/keys';
   import Toaster from './lib/ui/Toaster.svelte';
+  import BookmarkIcon from '@lucide/svelte/icons/bookmark';
+  import { api } from './lib/api';
+  import { useQuery } from './lib/data';
+  import { loadViews, pinnedViews, viewHref } from './lib/table/views.svelte';
+  import { crumbFor } from './app/pagemeta.svelte';
 
   applyPrefs();
 
@@ -37,14 +42,33 @@
   const match = $derived(router.match);
   const def = $derived<RouteDef | null>(match?.def ?? null);
   const params = $derived(match?.params ?? {});
-  const crumbs = $derived<Crumb[]>(def ? (typeof def.crumbs === 'function' ? def.crumbs(params) : def.crumbs) : []);
+  const baseCrumbs = $derived<Crumb[]>(def ? (typeof def.crumbs === 'function' ? def.crumbs(params) : def.crumbs) : []);
+  const crumbs = $derived.by<Crumb[]>(() => {
+    const tail = crumbFor(router.path);
+    if (!tail || baseCrumbs.length === 0) return baseCrumbs;
+    return [...baseCrumbs.slice(0, -1), { ...baseCrumbs[baseCrumbs.length - 1]!, label: tail }];
+  });
+  const member = $derived(session.status === 'authenticated' && !session.gate);
+  const trash = useQuery(
+    () => (member ? 'trash:me' : null),
+    (signal) => api<{ items: unknown[]; next_cursor?: string | null }>('/me/trash', { query: { limit: 100 }, signal }),
+  );
+  $effect(() => {
+    if (member && session.me?.id) void loadViews();
+  });
   const title = $derived(def ? (typeof def.title === 'function' ? def.title(params) : def.title) : 'Introuvable');
   const ctx = $derived<NavContext>({
     me: session.me,
     blocked: !!session.gate,
     path: router.path,
+    search: router.search,
     href,
-    counts: { approvals: session.me?.pending_approvals ?? null, reports: session.me?.open_reports ?? null },
+    counts: {
+      approvals: session.me?.pending_approvals ?? null,
+      reports: session.me?.open_reports ?? null,
+      trash: trash.data ? trash.data.items.length : null,
+    },
+    views: pinnedViews().map((v) => ({ id: v.id, label: v.name, target: viewHref(v), icon: BookmarkIcon })),
   });
 
   type View =
@@ -125,6 +149,8 @@
     if (view.kind === 'bare' || view.kind === 'gate' || view.kind === 'home') void onPageReady();
   });
 
+  const NEW_FROM: Record<string, string> = { '/carte': '/observations/nouvelle', '/observations': '/observations/nouvelle', '/nids': '/nids/nouveau' };
+
   let pendingG = false;
   let gTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -163,6 +189,9 @@
     } else if (e.key === '[' && view.kind === 'shell') {
       e.preventDefault();
       shell?.toggleSidebar();
+    } else if (e.key === 'n' && member && view.kind === 'shell' && NEW_FROM[router.path]) {
+      e.preventDefault();
+      navigate(NEW_FROM[router.path]!);
     }
   }
 

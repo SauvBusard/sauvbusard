@@ -169,9 +169,15 @@
   }
   .scroll {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     padding: var(--space-2) 0;
+    background:
+      linear-gradient(var(--surface-muted), var(--surface-muted)) 0 0 / 100% 12px local no-repeat,
+      linear-gradient(var(--surface-muted), var(--surface-muted)) 0 100% / 100% 12px local no-repeat,
+      radial-gradient(farthest-side at 50% 0, color-mix(in srgb, var(--text) 22%, transparent), transparent) 0 0 / 100% 8px scroll no-repeat,
+      radial-gradient(farthest-side at 50% 100%, color-mix(in srgb, var(--text) 22%, transparent), transparent) 0 100% / 100% 8px scroll no-repeat;
   }
   .group + .group {
     margin-top: var(--space-3);

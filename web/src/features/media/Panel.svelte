@@ -4,6 +4,7 @@
   import { config } from '../../app/config';
   import { refreshVideo } from '../../lib/media/transport';
   import type { MediaItem, VideoRecord } from '../../lib/media/types';
+  import { setPanelTitle } from '../../app/panel';
   import { href } from '../../app/router.svelte';
   import { formatLongDate } from '../../lib/ui/format';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
@@ -55,6 +56,10 @@
       live = false;
       release?.();
     };
+  });
+
+  $effect(() => {
+    if (item) setPanelTitle({ kind: 'media', id }, item.parent_label, formatLongDate(item.date));
   });
 
   const parentHref = $derived(item ? href(item.parent_type === 'observation' ? `/observations?fiche=o:${item.parent_id}` : `/nids/${item.parent_id}`) : null);

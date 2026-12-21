@@ -4,6 +4,8 @@
   import { navigate, router } from '../../app/router.svelte';
   import { useQuery } from '../../lib/data';
   import { setParams } from '../../lib/url';
+  import DataTable from '../../lib/table/DataTable.svelte';
+  import type { ColumnDef } from '../../lib/table/types';
   import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
@@ -13,24 +15,42 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { ROLE_LABEL, STATUS_LABEL, STATUS_TONE, adminMessage, getUsers, type AdminUser, type UserSort } from './api';
+  import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import UserFiche from './UserFiche.svelte';
+  import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
   let { params }: { params: { id?: string } } = $props();
 
-  const SORTS: { value: UserSort; label: string }[] = [
-    { value: 'created_at', label: 'Inscription (récents d’abord)' },
-    { value: 'last_seen_at', label: 'Dernière activité' },
-    { value: 'media_bytes', label: 'Stockage (volumineux d’abord)' },
-    { value: 'pseudonym', label: 'Pseudonyme (A à Z)' },
+  const NATURAL_DESC: Record<UserSort, boolean> = { created_at: true, last_seen_at: true, media_bytes: true, pseudonym: false };
+  const OPTIONAL = new Set(['display_name', 'role', 'created', 'synced', 'nests', 'totp']);
+
+  const columns: ColumnDef<AdminUser>[] = [
+    col('pseudonym', 'Pseudonyme', 140, (u) => u.pseudonym, { serverSort: 'pseudonym' }),
+    col('display_name', 'Nom affiché', 130, (u) => u.display_name),
+    col('role', 'Rôle', 110, (u) => ROLE_LABEL[u.role]),
+    col('status', 'État', 95, (u) => STATUS_LABEL[u.status], { rich: true }),
+    col('created', 'Créé', 95, (u) => u.created_at, { serverSort: 'created_at', text: (u) => formatDate(u.created_at) }),
+    col('seen', 'Vu', 115, (u) => u.last_seen_at, { serverSort: 'last_seen_at', text: (u) => formatRelative(u.last_seen_at) }),
+    col('synced', 'Synchro', 115, (u) => u.last_sync_at, { text: (u) => (u.last_sync_at ? formatRelative(u.last_sync_at) : '–') }),
+    col('observations', 'Observ.', 70, (u) => u.observation_count, { align: 'end', text: (u) => formatInt(u.observation_count) }),
+    col('nests', 'Nids', 55, (u) => u.nest_count, { align: 'end', text: (u) => formatInt(u.nest_count) }),
+    col('storage', 'Stockage', 90, (u) => u.media_bytes, { align: 'end', serverSort: 'media_bytes', text: (u) => formatBytes(u.media_bytes) }),
+    col('totp', '2FA', 50, (u) => (u.totp_enabled ? 1 : 0), { text: (u) => (u.totp_enabled ? 'Oui' : '–') }),
   ];
+  const grid = createGrid(() => columns, [{ key: 'created', desc: true }]);
+  const serverSort = $derived.by<UserSort>(() => {
+    const first = grid.sort[0];
+    const column = columns.find((c) => c.key === first?.key);
+    const wanted = column?.serverSort as UserSort | undefined;
+    return wanted && NATURAL_DESC[wanted] === first!.desc ? wanted : 'created_at';
+  });
 
   const search = $derived(new URLSearchParams(router.search));
   const q = $derived(search.get('q') ?? '');
   const status = $derived(search.get('statut') ?? '');
   const role = $derived(search.get('role') ?? '');
-  const sort = $derived((search.get('tri') as UserSort | null) ?? 'created_at');
   const selectedId = $derived(params.id ?? null);
 
   let text = $state(new URLSearchParams(window.location.search).get('q') ?? '');
@@ -41,7 +61,7 @@
   let items = $state<AdminUser[]>([]);
   let width = $state(window.innerWidth);
 
-  const filters = $derived({ status: status || undefined, role: role || undefined, q: q || undefined, sort });
+  const filters = $derived({ status: status || undefined, role: role || undefined, q: q || undefined, sort: serverSort });
   const key = $derived(`admin/users?${new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]).toString()}`);
   const query = useQuery(
     () => key,
@@ -70,8 +90,19 @@
     return () => clearTimeout(t);
   });
 
-  const rows = $derived([...items, ...extra]);
+  const rows = $derived(grid.sorted([...items, ...extra]));
+  const shown = $derived(selectedId ? grid.visible.filter((k) => !OPTIONAL.has(k)) : grid.visible);
   const inline = $derived(width >= 1280);
+  let active = $state<string | null>(null);
+
+  defaultActive(
+    () => rows.map((u) => u.id),
+    () => active,
+    (id) => (active = id),
+  );
+  $effect(() => {
+    if (selectedId) active = selectedId;
+  });
 
   async function more() {
     if (!nextCursor) return;
@@ -114,12 +145,7 @@
 
 <div class={['layout', { inline: inline && selectedId, narrow: selectedId }]}>
   <section class="adm-page" data-testid={TID.users.screen}>
-    <div class="adm-head">
-      <div>
-        <h1>Utilisateurs</h1>
-        <p class="sub">Comptes, rôles et volumes. Ouvrez une fiche pour agir sur un compte.</p>
-      </div>
-    </div>
+    <PageHead title="Utilisateurs" lead="Comptes, rôles et volumes. Ouvrez une fiche pour agir sur un compte." />
 
     <div class="adm-toolbar">
       <div class="grow">
@@ -143,15 +169,6 @@
           testid={TID.users.filterRole}
         />
       </div>
-      <div class="sel wide">
-        <Select
-          label="Tri"
-          value={sort}
-          onchange={(e) => setParams({ tri: e.currentTarget.value === 'created_at' ? null : e.currentTarget.value }, 'replace')}
-          options={SORTS}
-          testid={TID.users.sort}
-        />
-      </div>
     </div>
 
     {#if query.error && !rows.length}
@@ -165,44 +182,31 @@
         text={filtered ? 'Modifiez la recherche ou les filtres.' : undefined}
       />
     {:else}
-      <div class="adm-table-wrap">
-        <table class="adm-table" aria-label="Utilisateurs">
-          <thead>
-            <tr>
-              <th>Pseudonyme</th>
-              <th class="opt">Nom affiché</th>
-              <th>Rôle</th>
-              <th>État</th>
-              <th class="opt">Créé</th>
-              <th>Vu</th>
-              <th class="opt">Synchro</th>
-              <th class="num">Observ.</th>
-              <th class="num">Nids</th>
-              <th class="num">Stockage</th>
-              <th class="opt">2FA</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each rows as u (u.id)}
-              <tr class="link" data-active={selectedId === u.id} data-testid={TID.users.row(u.id)} onclick={() => open(u.id)}>
-                <td><button type="button" class="rowlink" onclick={(e) => { e.stopPropagation(); open(u.id); }}>{u.pseudonym}</button></td>
-                <td class="opt" title={u.display_name ?? ''}>{u.display_name ?? '—'}</td>
-                <td>{ROLE_LABEL[u.role]}</td>
-                <td><Badge tone={STATUS_TONE[u.status]}>{STATUS_LABEL[u.status]}</Badge></td>
-                <td class="tnum opt">{formatDate(u.created_at)}</td>
-                <td class="tnum" title={u.last_seen_at}>{formatRelative(u.last_seen_at)}</td>
-                <td class="tnum opt">{u.last_sync_at ? formatRelative(u.last_sync_at) : '—'}</td>
-                <td class="num">{formatInt(u.observation_count)}</td>
-                <td class="num">{formatInt(u.nest_count)}</td>
-                <td class="num">{formatBytes(u.media_bytes)}</td>
-                <td class="opt">{u.totp_enabled ? 'Oui' : '—'}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        {rows}
+        {columns}
+        visible={shown}
+        rowId={(u) => u.id}
+        bind:activeId={active}
+        density={grid.density}
+        sort={grid.sort}
+        onsort={grid.setSort}
+        ondensity={grid.setDensity}
+        onvisible={grid.setVisible}
+        defaultVisible={grid.defaults}
+        onopen={(r) => open(r.id)}
+        label="Utilisateurs"
+        noun={['utilisateur', 'utilisateurs']}
+        height={gridHeight(rows.length, grid.density, 14)}
+        rowLabel={(u) => u.pseudonym}
+        testids={{ row: (id) => TID.users.row(id) }}
+      >
+        {#snippet cell(u)}
+          <Badge tone={STATUS_TONE[u.status]}>{STATUS_LABEL[u.status]}</Badge>
+        {/snippet}
+      </DataTable>
       <div class="adm-foot">
-        <span class="tnum">{formatInt(rows.length)} utilisateur{rows.length > 1 ? 's' : ''} affiché{rows.length > 1 ? 's' : ''}{nextCursor ? ' (suite disponible)' : ''}</span>
+        {#if nextCursor}<span>La liste continue.</span>{/if}
         {#if moreError}<span class="adm-danger" role="alert">{moreError}</span>{/if}
         {#if nextCursor}<Button size="sm" loading={loadingMore} onclick={more} testid={TID.users.more}>Charger plus</Button>{/if}
       </div>
@@ -231,9 +235,6 @@
   .layout :global(.adm-page) {
     max-width: none;
   }
-  .layout.narrow :global(.opt) {
-    display: none;
-  }
   .fiche.inline {
     position: sticky;
     top: calc(var(--topbar-height) + var(--space-4));
@@ -241,8 +242,5 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     overflow: hidden;
-  }
-  .adm-toolbar :global(.sel.wide) {
-    min-width: 230px;
   }
 </style>

@@ -26,8 +26,8 @@
 
 {#if panel.target}
   <SidePanel
-    title={`${TITLES[panel.target.kind]} ${panel.target.id.slice(0, 8)}`}
-    subtitle={panel.target.kind === 'nest' ? 'Fiche dans le panneau' : undefined}
+    title={panel.title ?? TITLES[panel.target.kind]}
+    subtitle={panel.title ? (panel.subtitle ?? undefined) : undefined}
     bind:width
     {modal}
     testid={SHELL.panel}

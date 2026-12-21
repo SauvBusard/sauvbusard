@@ -6,6 +6,7 @@
   import { SHELL } from './testids';
 
   let { match, padded = true, onready }: { match: Match; padded?: boolean; onready?: () => void } = $props();
+  const flush = $derived(!!match.def.flush);
   let Page = $state<Component<any> | null>(null);
   let Gate = $state<Component<any> | null>(null);
   let failed = $state(false);
@@ -31,7 +32,7 @@
   });
 </script>
 
-<div class={{ page: padded }}>
+<div class={{ page: padded && !flush, flush }}>
   {#if failed}
     <ErrorState title="Impossible de charger cette page" message="Vérifiez votre connexion puis réessayez." onretry={() => location.reload()} testid={SHELL.error} />
   {:else if Page}
@@ -52,5 +53,9 @@
 <style>
   .page {
     padding: var(--space-6) var(--gutter) var(--space-12);
+  }
+  .flush {
+    height: 100%;
+    min-height: 0;
   }
 </style>

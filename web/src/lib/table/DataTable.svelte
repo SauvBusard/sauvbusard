@@ -11,7 +11,7 @@
   import DensityMenu from './DensityMenu.svelte';
   import { orderedColumns, rangeIds } from './model';
   import { GRID } from './testids';
-  import { DENSITY_METRICS, type CellCommit, type ColumnDef, type Density, type OpenRequest, type SortKey } from './types';
+  import { DENSITY_METRICS, type CellCommit, type CellEditor, type ColumnDef, type Density, type OpenRequest, type SortKey } from './types';
   import { cycleSort } from './urlstate.svelte';
   import { scrollTopToReveal, windowFor } from './virtual';
 
@@ -29,6 +29,7 @@
     activeId = $bindable(null),
     onopen,
     onhover,
+    hoverId = null,
     oncommit,
     onresize,
     widths = {},
@@ -48,6 +49,7 @@
     rowDisabled,
     toolbar = true,
     toolbarEnd,
+    hideCount = false,
     noun = ['ligne', 'lignes'],
     defaultVisible = [],
     onvisible,
@@ -66,6 +68,7 @@
     activeId?: string | null;
     onopen?: (req: OpenRequest) => void;
     onhover?: (id: string | null) => void;
+    hoverId?: string | null;
     oncommit?: (c: CellCommit<R>) => Promise<void>;
     onresize?: (key: string, width: number) => void;
     widths?: Record<string, number>;
@@ -85,12 +88,15 @@
       header: (key: string) => string;
       row: (id: string, index: number) => string;
       cell: (id: string, index: number, key: string) => string;
+      check: (id: string) => string;
+      selectAll: string;
     }>;
     height?: 'fill' | number;
     rowLabel?: (r: R) => string;
     rowDisabled?: (r: R) => boolean;
     toolbar?: boolean;
     toolbarEnd?: Snippet;
+    hideCount?: boolean;
     noun?: [string, string];
     defaultVisible?: string[];
     onvisible?: (next: string[]) => void;
@@ -136,6 +142,15 @@
 
   function sortOf(key: string): SortKey | undefined {
     return sort.find((s) => s.key === key);
+  }
+
+  const isEditing = (id: string, c: ColumnDef<R>) => editing?.id === id && editing.key === c.key;
+  const isFailed = (id: string, c: ColumnDef<R>) => cellError?.id === id && cellError.key === c.key;
+  const isEditable = (row: R, c: ColumnDef<R>) => !!c.editor && !!oncommit && c.editor.canEdit(row);
+
+  function sortAria(key: string): 'ascending' | 'descending' | 'none' {
+    const s = sortOf(key);
+    return s ? (s.desc ? 'descending' : 'ascending') : 'none';
   }
 
   function onheader(e: MouseEvent, c: ColumnDef<R>) {
@@ -213,7 +228,10 @@
   function keydown(e: KeyboardEvent) {
     if (editing) return;
     if (isTypingTarget(e.target)) return;
-    const inCheckbox = (e.target as HTMLElement).closest('[data-check]');
+    const target = e.target as HTMLElement;
+    const inCheckbox = target.closest('[data-check]');
+    const inControl = !inCheckbox && target.closest('button, a[href], [role="button"], [role="menuitem"], select') !== null;
+    const current = activeId ?? (target.closest<HTMLElement>('[data-row-id]')?.dataset.rowId ?? null);
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key;
     if (mod && !e.altKey && key.toLowerCase() === 'a' && selectable) {
@@ -250,16 +268,18 @@
         move(rows.length, false);
         break;
       case 'Enter':
-        if (activeId && !inCheckbox) {
+        if (current && !inCheckbox && !inControl) {
           e.preventDefault();
-          onopen?.({ id: activeId, full: e.shiftKey });
+          activeId = current;
+          onopen?.({ id: current, full: e.shiftKey });
         }
         break;
       case 'x':
       case ' ':
-        if (activeId && !(key === ' ' && inCheckbox)) {
+        if (current && !(key === ' ' && (inCheckbox || inControl))) {
           e.preventDefault();
-          toggleCheck(activeId);
+          activeId = current;
+          toggleCheck(current);
         }
         break;
       case 'F2':
@@ -422,7 +442,7 @@
   }
 </script>
 
-<div class="table" style:height={height === 'fill' ? undefined : `${height}px`} class:fill={height === 'fill'} style:--row-h="{metrics.row}px" style:--head-h="{metrics.header}px" style:--fs="{metrics.font}px" style:--pad="{metrics.pad}px">
+<div class={['table', { fill: height === 'fill' }]} style:height={height === 'fill' ? undefined : `${height}px`} style:--row-h="{metrics.row}px" style:--head-h="{metrics.header}px" style:--fs="{metrics.font}px" style:--pad="{metrics.pad}px">
   <div class="sr-only" aria-live="polite" role="status">{announce}</div>
   {#if error && rows.length === 0}
     <div class="state" data-testid={GRID.error}><ErrorState message={error} {onretry} /></div>
@@ -451,17 +471,16 @@
                 checked={allChecked}
                 indeterminate={someChecked}
                 onchange={() => onselect?.(allChecked ? [] : rows.map(rowId))}
-                data-testid={GRID.selectAll}
+                data-testid={testids.selectAll ?? GRID.selectAll}
               />
             </div>
           {/if}
           {#each cols as c (c.key)}
-            {@const s = sortOf(c.key)}
-            <div class={['cell', 'hcell', { end: c.align === 'end', sorted: !!s }]} role="columnheader" aria-sort={s ? (s.desc ? 'descending' : 'ascending') : 'none'} data-testid={testids.header ? testids.header(c.key) : GRID.header(c.key)}>
+            <div class={['cell', 'hcell', { end: c.align === 'end', sorted: !!sortOf(c.key) }]} role="columnheader" aria-sort={sortAria(c.key)} data-testid={testids.header ? testids.header(c.key) : GRID.header(c.key)}>
               <button type="button" class="hbtn" onclick={(e) => onheader(e, c)} title={`Trier par ${c.label}${c.unit ? ` (${c.unit})` : ''}`}>
                 <span class="hlabel">{c.label}{#if c.unit}<span class="unit"> ({c.unit})</span>{/if}</span>
-                {#if s}
-                  {#if s.desc}<ArrowDownIcon size={12} aria-hidden="true" />{:else}<ArrowUpIcon size={12} aria-hidden="true" />{/if}
+                {#if sortOf(c.key)}
+                  {#if sortOf(c.key)?.desc}<ArrowDownIcon size={12} aria-hidden="true" />{:else}<ArrowUpIcon size={12} aria-hidden="true" />{/if}
                   {#if sort.length > 1}<span class="rank" aria-hidden="true">{sort.findIndex((x) => x.key === c.key) + 1}</span>{/if}
                 {/if}
               </button>
@@ -490,83 +509,7 @@
           <div class="body" role="rowgroup" style:height="{win.total}px">
             <div class="window" style:transform="translateY({win.offset}px)">
               {#each shown as row, k (rowId(row))}
-                {@const id = rowId(row)}
-                {@const i = win.start + k}
-                {@const checked = selectedSet.has(id)}
-                <!-- svelte-ignore a11y_click_events_have_key_events -->
-                <div
-                  class={['row', 'data', { checked, active: activeId === id, disabled: rowDisabled?.(row) }]}
-                  role="row"
-                  aria-rowindex={i + 2}
-                  aria-selected={selectable ? checked : undefined}
-                  aria-label={rowLabel?.(row)}
-                  tabindex={tabId === id ? 0 : -1}
-                  data-row-id={id}
-                  data-active={activeId === id ? '' : undefined}
-                  style:grid-template-columns={template}
-                  onclick={(e) => rowClick(e, row)}
-                  onpointerenter={() => onhover?.(id)}
-                  data-testid={testids.row ? testids.row(id, i) : GRID.row(id)}
-                >
-                  {#if selectable}
-                    <div class="cell check sticky" role="gridcell">
-                      <input type="checkbox" data-check aria-label="Sélectionner la ligne" {checked} onchange={() => toggleCheck(id)} data-testid={GRID.check(id)} />
-                    </div>
-                  {/if}
-                  {#each cols as c (c.key)}
-                    {@const isEditing = editing?.id === id && editing.key === c.key}
-                    {@const editable = !!c.editor && !!oncommit && c.editor.canEdit(row)}
-                    {@const failed = cellError?.id === id && cellError.key === c.key}
-                    <!-- svelte-ignore a11y_no_static_element_interactions -->
-                    <div
-                      class={['cell', { end: c.align === 'end', mono: c.mono, num: c.align === 'end', editing: isEditing, pending: pending?.id === id && pending.key === c.key, failed }]}
-                      role="gridcell"
-                      aria-invalid={failed || undefined}
-                      ondblclick={editable ? () => startEdit(row, c) : undefined}
-                      tabindex={editable ? -1 : undefined}
-                      data-col={c.key}
-                      data-testid={cellTestid(id, i, c.key)}
-                    >
-                      {#if isEditing && editing && c.editor}
-                        {@const ed = c.editor}
-                        {#if ed.kind === 'select' || ed.kind === 'boolean'}
-                          <select data-editor aria-label={c.label} bind:value={editing.raw} onkeydown={editorKey} onblur={editorBlur} onchange={() => void commitEdit()} data-testid={GRID.editor}>
-                            {#if ed.kind === 'boolean'}
-                              <option value="true">Oui</option>
-                              <option value="false">Non</option>
-                            {:else}
-                              {#if ed.nullable}<option value="">–</option>{/if}
-                              {#each ed.options?.() ?? [] as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
-                            {/if}
-                          </select>
-                        {:else}
-                          <input
-                            data-editor
-                            aria-label={c.label}
-                            aria-invalid={editing.error ? true : undefined}
-                            type={ed.kind === 'date' ? 'date' : 'text'}
-                            inputmode={ed.kind === 'integer' ? 'numeric' : undefined}
-                            min={ed.min}
-                            max={ed.max}
-                            maxlength={ed.maxLength}
-                            bind:value={editing.raw}
-                            oninput={() => editing && (editing.error = validate(editing.raw, row, c))}
-                            onkeydown={editorKey}
-                            onblur={editorBlur}
-                            onwheel={(e) => e.preventDefault()}
-                            data-testid={GRID.editor}
-                          />
-                        {/if}
-                        {#if editing.error}<span class="err" role="alert" data-testid={GRID.editorError}>{editing.error}</span>{/if}
-                      {:else if c.rich && cell}
-                        {@render cell(row, c)}
-                      {:else}
-                        <span class="txt" title={c.text(row)}>{c.text(row)}</span>
-                      {/if}
-                      {#if failed && cellError}<span class="err" role="status" data-testid={GRID.editorError}>{cellError.message}</span>{/if}
-                    </div>
-                  {/each}
-                </div>
+                {@render dataRow(row, rowId(row), win.start + k)}
               {/each}
             </div>
           </div>
@@ -583,10 +526,87 @@
       {#if onvisible}<ColumnMenu {columns} {visible} {defaultVisible} {onvisible} />{/if}
       {#if ondensity}<DensityMenu {density} {ondensity} />{/if}
       {@render toolbarEnd?.()}
-      <span class="count" data-testid={testids.rowcount ?? GRID.rowcount}>{countText}</span>
+      <span class={['count', { 'sr-only': hideCount }]} data-testid={testids.rowcount ?? GRID.rowcount}>{countText}</span>
     </div>
   {/if}
 </div>
+
+{#snippet dataRow(row: R, id: string, i: number)}
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <div
+                  class={['row', 'data', { checked: selectedSet.has(id), active: activeId === id, hovered: hoverId === id, disabled: rowDisabled?.(row) }]}
+                  role="row"
+                  aria-rowindex={i + 2}
+                  aria-selected={selectable ? selectedSet.has(id) : undefined}
+                  aria-label={rowLabel?.(row)}
+                  tabindex={tabId === id ? 0 : -1}
+                  data-row-id={id}
+                  data-active={activeId === id ? '' : undefined}
+                  style:grid-template-columns={template}
+                  onclick={(e) => rowClick(e, row)}
+                  onpointerenter={() => onhover?.(id)}
+                  data-testid={testids.row ? testids.row(id, i) : GRID.row(id)}
+                >
+                  {#if selectable}
+                    <div class="cell check sticky" role="gridcell">
+                      <input type="checkbox" data-check aria-label="Sélectionner la ligne" checked={selectedSet.has(id)} onchange={() => toggleCheck(id)} data-testid={testids.check ? testids.check(id) : GRID.check(id)} />
+                    </div>
+                  {/if}
+                  {#each cols as c (c.key)}
+                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    <div
+                      class={['cell', { end: c.align === 'end', mono: c.mono, num: c.align === 'end', editing: isEditing(id, c), pending: pending?.id === id && pending.key === c.key, failed: isFailed(id, c) }]}
+                      role="gridcell"
+                      aria-invalid={isFailed(id, c) || undefined}
+                      ondblclick={isEditable(row, c) ? () => startEdit(row, c) : undefined}
+                      tabindex={isEditable(row, c) ? -1 : undefined}
+                      data-col={c.key}
+                      data-testid={cellTestid(id, i, c.key)}
+                    >
+                      {#if isEditing(id, c) && editing && c.editor}
+                        {@render editor(row, c, c.editor, editing)}
+                      {:else if c.rich && cell}
+                        {@render cell(row, c)}
+                      {:else}
+                        <span class="txt" title={c.text(row)}>{c.text(row)}</span>
+                      {/if}
+                      {#if isFailed(id, c) && cellError}<span class="err" role="status" data-testid={GRID.editorError}>{cellError.message}</span>{/if}
+                    </div>
+                  {/each}
+                </div>
+{/snippet}
+
+{#snippet editor(row: R, c: ColumnDef<R>, ed: CellEditor<R>, st: { id: string; key: string; raw: string; error: string | null })}
+                        {#if ed.kind === 'select' || ed.kind === 'boolean'}
+                          <select data-editor aria-label={c.label} bind:value={st.raw} onkeydown={editorKey} onblur={editorBlur} onchange={() => void commitEdit()} data-testid={GRID.editor}>
+                            {#if ed.kind === 'boolean'}
+                              <option value="true">Oui</option>
+                              <option value="false">Non</option>
+                            {:else}
+                              {#if ed.nullable}<option value="">–</option>{/if}
+                              {#each ed.options?.() ?? [] as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+                            {/if}
+                          </select>
+                        {:else}
+                          <input
+                            data-editor
+                            aria-label={c.label}
+                            aria-invalid={st.error ? true : undefined}
+                            type={ed.kind === 'date' ? 'date' : 'text'}
+                            inputmode={ed.kind === 'integer' ? 'numeric' : undefined}
+                            min={ed.min}
+                            max={ed.max}
+                            maxlength={ed.maxLength}
+                            bind:value={st.raw}
+                            oninput={() => (st.error = validate(st.raw, row, c))}
+                            onkeydown={editorKey}
+                            onblur={editorBlur}
+                            onwheel={(e) => e.preventDefault()}
+                            data-testid={GRID.editor}
+                          />
+  {/if}
+  {#if st.error}<span class="err" role="alert" data-testid={GRID.editorError}>{st.error}</span>{/if}
+{/snippet}
 
 <style>
   .table {
@@ -638,7 +658,8 @@
     cursor: pointer;
     outline: none;
   }
-  .data:hover {
+  .data:hover,
+  .data.hovered {
     background: var(--surface-muted);
   }
   .data.checked {
@@ -670,7 +691,9 @@
   }
   .cell.mono {
     font-family: var(--font-mono);
+    font-size: 0.93em;
   }
+
   .txt {
     overflow: hidden;
     text-overflow: ellipsis;

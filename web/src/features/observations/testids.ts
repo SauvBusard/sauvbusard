@@ -26,6 +26,7 @@ export const TID = {
   voteDown: 'panel.vote_down',
   score: 'panel.score',
   edit: 'panel.edit',
+  openFull: 'panel.open_full',
   directions: 'panel.directions',
   copyCoordinates: 'panel.copy_coordinates',
 } as const;

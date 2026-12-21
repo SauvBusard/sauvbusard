@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BATCH_FIELDS, chunk, commonTransitions, fieldChangeOps, parseValue, previewText, summarise, transitionOps, trashOps, undoFieldChange, restoreOps, type BulkRow } from './bulk';
+import { BATCH_FIELDS, chunk, commonTransitions, fieldChangeOps, parseValue, previewText, summarise, transitionOps, trashOps, undoFieldChange, undoTransition, restoreOps, type BulkRow } from './bulk';
 
 const row = (id: string, extra: Record<string, unknown> = {}): BulkRow => ({
   id,
@@ -29,13 +29,13 @@ describe('bulk operations', () => {
   it('undoes a field change with the new version and the old value', () => {
     const rows = [row('1', { sex: 'male' }), row('2', { sex: 'male' })];
     const undo = undoFieldChange('observation', rows, 'sex', [
-      { id: '1', status: 200, record: { updated_at: 'N1' } },
-      { id: '2', status: 412, code: 'stale' },
+      { index: 0, id: '1', status: 'applied', record: { updated_at: 'N1' } },
+      { index: 1, id: '2', status: 'stale' },
     ]);
     expect(undo).toEqual([{ op: 'update', type: 'observation', id: '1', if_match: 'N1', changes: { sex: 'male' } }]);
   });
   it('summarises failures', () => {
-    expect(summarise([{ id: '1', status: 200 }, { id: '2', status: 412, code: 'stale' }])).toEqual({ ok: 1, failures: [{ id: '2', status: 412, code: 'stale' }] });
+    expect(summarise([{ index: 0, id: '1', status: 'applied' }, { index: 1, id: '2', status: 'stale' }])).toEqual({ ok: 1, failures: [{ id: '2', status: 'stale', code: 'stale' }] });
   });
   it('previews with one or several origin values', () => {
     const sex = BATCH_FIELDS.observations.find((f) => f.key === 'melanistic')!;
@@ -51,5 +51,16 @@ describe('bulk operations', () => {
   it('intersects transitions', () => {
     expect(commonTransitions([['a', 'b'], ['b', 'c']])).toEqual(['b']);
     expect(commonTransitions([])).toEqual([]);
+  });
+});
+
+describe('transition undo', () => {
+  it('goes back to the previous status of applied nests only', () => {
+    const rows = [row('1', { status: 'located' }), row('2', { status: 'marked' })];
+    const results = [
+      { index: 0, id: '1', status: 'applied' as const },
+      { index: 1, id: '2', status: 'forbidden' as const },
+    ];
+    expect(undoTransition(rows, results)).toEqual([{ op: 'transition', type: 'nest', id: '1', to_status: 'located', note: null }]);
   });
 });

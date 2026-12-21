@@ -58,11 +58,18 @@ describe('filterRows', () => {
 describe('toCsv', () => {
   it('starts with id then visible columns with French headers and never exports the farmer contact', () => {
     const csv = toCsv(rows, columns, (r) => r.id, ['species', 'farmer_contact', 'notes']);
-    const lines = csv.trim().split('\n');
+    expect(csv.endsWith('\r\n')).toBe(true);
+    const lines = csv.trim().split('\r\n');
     expect(lines[0]).toBe('id,Espèce,notes');
     expect(lines[1]).toBe('1,Élan,"chasse, colza"');
     expect(csv).not.toContain('Fictif');
     expect(csv).not.toContain('farmer_contact');
+  });
+  it('drops the farmer contact by column key whatever its French label', () => {
+    const cols = [col('species'), col('farmer_contact', { label: 'Contact exploitant', exportable: true })];
+    const csv = toCsv(rows, cols, (r) => r.id, ['species', 'farmer_contact']);
+    expect(csv).not.toContain('Contact exploitant');
+    expect(csv).not.toContain('Fictif');
   });
   it('skips columns flagged not exportable', () => {
     const cols = [col('species'), col('notes', { exportable: false })];

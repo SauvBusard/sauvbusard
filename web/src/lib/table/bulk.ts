@@ -1,4 +1,5 @@
-import type { BatchOperation, BatchResult } from '../data';
+import type { BatchOperation, BatchResult, BatchStatus } from '../data';
+import type { Schema } from '../api/types';
 import { fullReference } from './reference.svelte';
 
 export interface BulkRow {
@@ -78,7 +79,7 @@ export function fieldChangeOps(type: BulkType, rows: BulkRow[], field: string, v
   return rows.map((r) => ({ op: 'update', type, id: r.id, if_match: r.updated_at, changes: { [field]: value } }));
 }
 
-export function transitionOps(ids: string[], toStatus: string, note: string | null): BatchOperation[] {
+export function transitionOps(ids: string[], toStatus: Schema<'NestStatus'>, note: string | null): BatchOperation[] {
   return ids.map((id) => ({ op: 'transition', type: 'nest', id, to_status: toStatus, note: note || null }));
 }
 
@@ -92,15 +93,26 @@ export function undoFieldChange(type: BulkType, rows: BulkRow[], field: string, 
   for (const res of results) {
     const row = byId.get(res.id);
     const version = res.record?.updated_at;
-    if (!row || res.status >= 300 || typeof version !== 'string') continue;
+    if (!row || res.status !== 'applied' || typeof version !== 'string') continue;
     ops.push({ op: 'update', type, id: row.id, if_match: version, changes: { [field]: row[field] ?? null } });
+  }
+  return ops;
+}
+
+export function undoTransition(rows: BulkRow[], results: BatchResult[]): BatchOperation[] {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const ops: BatchOperation[] = [];
+  for (const res of results) {
+    const previous = byId.get(res.id)?.status;
+    if (res.status !== 'applied' || !previous) continue;
+    ops.push({ op: 'transition', type: 'nest', id: res.id, to_status: previous as Schema<'NestStatus'>, note: null });
   }
   return ops;
 }
 
 export interface Failure {
   id: string;
-  status: number;
+  status: BatchStatus;
   code: string;
 }
 
@@ -108,8 +120,8 @@ export function summarise(results: BatchResult[]): { ok: number; failures: Failu
   const failures: Failure[] = [];
   let ok = 0;
   for (const r of results) {
-    if (r.status >= 200 && r.status < 300) ok++;
-    else failures.push({ id: r.id, status: r.status, code: r.code ?? 'internal' });
+    if (r.status === 'applied') ok++;
+    else failures.push({ id: r.id, status: r.status, code: r.status === 'invalid' ? (r.error?.code ?? 'validation') : r.status });
   }
   return { ok, failures };
 }

@@ -5,7 +5,7 @@ import type { ColumnDef } from '../../lib/table/types';
 import { formatDate, formatDateTime, formatInt } from '../../lib/ui/format';
 import type { NestRow } from './types';
 
-const DASH = '—';
+const DASH = '–';
 
 function options(pick: (r: NonNullable<typeof fullReference.value>) => { code: string; label_fr: string }[]) {
   return () => (fullReference.value ? pick(fullReference.value) : []).map((c) => ({ value: c.code, label: c.label_fr }));
@@ -16,7 +16,7 @@ function num(v: number | null): string {
 }
 
 export function nestColumns(getViewer: () => Viewer | null): ColumnDef<NestRow>[] {
-  const mayEdit = (row: NestRow) => row.location_precision === 'exact' && canEditNest(getViewer(), row);
+  const mayEdit = (row: NestRow) => canEditNest(getViewer(), row);
   return [
     {
       key: 'national_code',

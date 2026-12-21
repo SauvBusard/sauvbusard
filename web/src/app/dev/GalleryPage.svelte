@@ -86,7 +86,7 @@
         <TextField label="Mot de passe" type="password" value="court" error="10 caractères minimum." />
         <TextField label="Identifiant" value="019b0000-0027" mono readonly />
         <TextField label="Désactivé" value="Valeur" disabled />
-        <Checkbox bind:checked label="Rester connecté" help="30 jours sur cet ordinateur." />
+        <Checkbox bind:checked label="Rester connecté" help="30&nbsp;jours sur cet ordinateur ; sinon 24&nbsp;h." />
         <Checkbox label="Indéterminé" indeterminate />
         <Checkbox label="Obligatoire" required error="Cochez pour continuer." />
         <Checkbox label="Désactivé" disabled />

@@ -5,9 +5,9 @@
   import Dialog from '../ui/Dialog.svelte';
   import RadioGroup from '../ui/RadioGroup.svelte';
   import TextArea from '../ui/TextArea.svelte';
-  import { toast } from '../ui/toasts.svelte';
   import { allowedTransitions, viewerOf } from './access';
-  import { commonTransitions, failureMessage, summarise, transitionOps, type BulkRow, type Failure } from './bulk';
+  import type { Schema } from '../api/types';
+  import { commonTransitions, failureMessage, summarise, transitionOps, undoTransition, type BulkRow, type Failure } from './bulk';
   import { runBatch } from './bulkrun';
   import { fullReference, labelOf, loadFullReference } from './reference.svelte';
   import { BATCH_TRANSITION } from './testids';
@@ -56,19 +56,22 @@
     failures = [];
     message = null;
     try {
+      const snapshot = nests.map((n) => ({ ...n }));
+      const status = labelOf(fullReference.value?.nest_statuses, target);
       const results = await runBatch(
         transitionOps(
           nests.map((n) => n.id),
-          target,
+          target as Schema<'NestStatus'>,
           needsNote ? note.trim() : null,
         ),
+        {
+          label: `${nests.length} nid${nests.length > 1 ? 's' : ''} passé${nests.length > 1 ? 's' : ''} à « ${status} »`,
+          undo: (res) => undoTransition(snapshot, res),
+        },
       );
       const { ok, failures: failed } = summarise(results);
       failures = failed;
-      if (ok > 0) {
-        toast(`${ok} nid${ok > 1 ? 's' : ''} passé${ok > 1 ? 's' : ''} à « ${labelOf(fullReference.value?.nest_statuses, target)} »`, { tone: 'success' });
-        onapplied?.(results);
-      }
+      if (ok > 0) onapplied?.(results);
       if (!failed.length) open = false;
     } catch (e) {
       message = e instanceof ApiError && e.status === 0 ? 'Connexion impossible au serveur.' : e instanceof Error ? e.message : 'Échec de la transition';

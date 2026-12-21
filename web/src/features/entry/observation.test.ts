@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LAST, emptyDraft, fromRecord, isSensitive, lastOf, loadLast, nextAfterSave, orderedErrors, saveLast, toInput, validate } from './observation';
+import { changedFields, DEFAULT_LAST, emptyDraft, fromRecord, isSensitive, lastOf, loadLast, nextAfterSave, normalizedRecord, orderedErrors, saveLast, toInput, validate } from './observation';
 
 const now = new Date('2026-06-15T10:00:00');
 
@@ -72,5 +72,27 @@ describe('sensitivity and carry-over', () => {
     expect(JSON.stringify([...store])).not.toMatch(/48\.68/);
     expect(loadLast({ getItem: (k) => store.get(k) ?? null }).species).toBe('pygargus');
     expect(loadLast({ getItem: () => 'nope' })).toEqual(DEFAULT_LAST);
+  });
+});
+
+describe('conflict helpers', () => {
+  const original = { observed_at: '2026-06-14T09:32:00Z', lat: 48.6, lon: 5.9, species: 'hen_harrier', count: 2, notes: '', wing_tag_code: null };
+
+  it('keeps only the fields the user changed and ignores equivalent timestamps', () => {
+    const input = { observed_at: '2026-06-14T09:32:00.000Z', lat: 48.6, lon: 5.9, species: 'hen_harrier', count: 3, notes: 'x', wing_tag_code: null };
+    expect(changedFields(input, original)).toEqual({ count: 3, notes: 'x' });
+  });
+
+  it('treats a missing optional field as null', () => {
+    expect(changedFields({ wing_tag_code: null }, { wing_tag_code: undefined })).toEqual({});
+  });
+
+  it('ignores the rounding of coordinates by the form', () => {
+    expect(changedFields({ lat: 48.87357, lon: 6.17368 }, { lat: 48.873574800435456, lon: 6.173683018945157 })).toEqual({});
+    expect(changedFields({ lat: 48.9, lon: 6.17368 }, { lat: 48.873574800435456, lon: 6.173683018945157 })).toEqual({ lat: 48.9 });
+  });
+
+  it('shows the timestamp in French for the conflict dialog', () => {
+    expect(normalizedRecord({ observed_at: '2026-06-14T09:32:00Z' }).observed_at).toMatch(/^14\/06\/2026/);
   });
 });

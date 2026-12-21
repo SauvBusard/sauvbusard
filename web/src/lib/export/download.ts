@@ -9,8 +9,12 @@ export function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+export function withBom(text: string, type: string): string {
+  return type.startsWith('text/csv') && !text.startsWith('\uFEFF') ? `\uFEFF${text}` : text;
+}
+
 export function downloadText(text: string, filename: string, type = 'text/csv;charset=utf-8'): void {
-  downloadBlob(new Blob([text], { type }), filename);
+  downloadBlob(new Blob([withBom(text, type)], { type }), filename);
 }
 
 import { layoutCaption, type PngMeta } from './caption';

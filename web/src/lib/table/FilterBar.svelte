@@ -9,18 +9,20 @@
   import { formatInt } from '../ui/format';
   import { setParams } from '../url';
   import FilterEditor from './FilterEditor.svelte';
-  import { chipLabel, clearFilterParams, filterParamChanges, filtersFor, readFilterValues, type FilterDef, type ListEntity } from './filters';
+  import { chipLabel, clearFilterParams, filterParamChanges, filtersForKinds, readFilterValues, type FilterDef, type ListEntity } from './filters';
   import { FILTERS } from './testids';
   import { currentParams, param } from './urlstate.svelte';
 
   let {
     kind,
+    kinds,
     count = null,
     noun,
     loading = false,
-  }: { kind: ListEntity; count?: number | null; noun: [string, string]; loading?: boolean } = $props();
+  }: { kind: ListEntity; kinds?: ListEntity[]; count?: number | null; noun: [string, string]; loading?: boolean } = $props();
 
-  const defs = $derived(filtersFor(kind));
+  const scope = $derived(kinds ?? [kind]);
+  const defs = $derived(filtersForKinds(scope));
   const values = $derived(readFilterValues(currentParams(), defs));
   const active = $derived(defs.filter((d) => values[d.key] !== undefined));
   let adding = $state<string | null>(null);
@@ -93,7 +95,7 @@
     timer = null;
     text = '';
     adding = null;
-    setParams(clearFilterParams(kind), 'push');
+    setParams(clearFilterParams(scope), 'push');
   }
 
   const addItems = $derived<MenuItem[]>(
@@ -140,21 +142,22 @@
   </div>
 
   <div class="tail">
+    {#if hasAny}
+      <Button variant="quiet" size="sm" onclick={clearAll} testid={FILTERS.clear}>Effacer les filtres</Button>
+    {/if}
     <label class="text">
       <SearchIcon size={14} strokeWidth={1.75} aria-hidden="true" />
       <span class="sr-only">Filtre texte</span>
       <input bind:this={input} type="search" placeholder="Filtrer (/)" value={text} oninput={onText} autocomplete="off" data-testid={FILTERS.text} />
     </label>
-    {#if hasAny}
-      <Button variant="quiet" size="sm" onclick={clearAll} testid={FILTERS.clear}>Effacer les filtres</Button>
+    {#if count !== null}
+      <span class={['count', { loading }]} role="status" aria-live="polite" data-testid={FILTERS.count}>{countText}</span>
     {/if}
-    <span class={['count', { loading }]} role="status" aria-live="polite" data-testid={FILTERS.count}>{countText}</span>
   </div>
 </div>
 
 {#snippet chip(def: FilterDef)}
-  {@const value = values[def.key]}
-  <span class={['chipwrap', { draft: value === undefined }]}>
+  <span class={['chipwrap', { draft: values[def.key] === undefined }]}>
     <Popover
       label={def.label}
       bind:open={() => openKey === def.key, (v) => {
@@ -167,11 +170,11 @@
     >
       {#snippet trigger({ toggle, expanded, controls })}
         <button type="button" class="chip main" aria-expanded={expanded} aria-controls={controls} onclick={toggle} data-testid={FILTERS.chip(def.key)}>
-          {value !== undefined ? chipLabel(def, value) : `${def.label} : …`}
+          {values[def.key] !== undefined ? chipLabel(def, values[def.key]!) : `${def.label} : …`}
         </button>
       {/snippet}
       {#snippet children({ close })}
-        <FilterEditor {def} value={value ?? ''} onclose={close} />
+        <FilterEditor {def} value={values[def.key] ?? ''} onclose={close} />
       {/snippet}
     </Popover>
     <button type="button" class="x" aria-label="Retirer le filtre {def.label}" onclick={() => remove(def)} data-testid={FILTERS.chipRemove(def.key)}>
@@ -260,6 +263,7 @@
     gap: var(--space-3);
     flex-shrink: 0;
     margin-left: auto;
+    justify-content: flex-end;
   }
   .text {
     display: flex;

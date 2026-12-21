@@ -114,7 +114,7 @@
         testid={TID.login.password}
       />
       <div class="row">
-        <Checkbox bind:checked={remember} label="Rester connecté" help="30 jours sur cet ordinateur ; sinon 24 h." testid="auth.login.remember" />
+        <Checkbox bind:checked={remember} label="Rester connecté" help="30 jours sur cet ordinateur ; sinon 24 h." testid="auth.login.remember" />
         <a class="forgot" href={href('/mot-de-passe-oublie')} data-testid={TID.login.forgot}>Mot de passe oublié ?</a>
       </div>
       <Button type="submit" variant="primary" loading={busy} full testid={TID.login.submit}>Se connecter</Button>

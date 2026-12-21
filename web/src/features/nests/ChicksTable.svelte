@@ -1,16 +1,16 @@
 <script lang="ts">
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import { prefs } from '../../app/prefs.svelte';
-  import ConflictDialog from '../../lib/table/ConflictDialog.svelte';
   import DataTable from '../../lib/table/DataTable.svelte';
   import { fullReference } from '../../lib/table/reference.svelte';
   import { formatDate } from '../../lib/ui/format';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
-  import { createRecord, deleteRecord, newId, rememberUndo, restoreRecord } from './edit';
+  import { createRecord, deleteRecord, newId } from './edit';
   import { createInlineEditor } from './inline.svelte';
   import { chickAge, sortedChicks } from './lifecycle';
   import { chickColumns, tableHeight } from './subtables';
+  import DateField from '../../lib/ui/DateField.svelte';
   import { TID } from './testids';
   import type { NestChick } from './types';
 
@@ -22,7 +22,6 @@
 
   const editor = createInlineEditor<NestChick>({
     type: 'nest_chick',
-    refresh: () => onchanged(),
     apply: () => void onchanged(),
   });
 
@@ -73,10 +72,6 @@
     }
     ring = weight = wing = '';
     await onchanged();
-    rememberUndo('Poussin ajouté.', async () => {
-      await deleteRecord('nest_chick', id);
-      await onchanged();
-    });
     ringInput?.focus();
   }
 
@@ -87,10 +82,6 @@
       return;
     }
     await onchanged();
-    rememberUndo('Poussin supprimé.', async () => {
-      await restoreRecord('nest_chick', c.id);
-      await onchanged();
-    });
   }
 
   function onenter(event: KeyboardEvent) {
@@ -137,7 +128,7 @@
           </select>
           <input class="num" type="text" inputmode="numeric" placeholder="g" aria-label="Poids en grammes" bind:value={weight} onkeydown={onenter} data-testid={TID.chicksField('weight_g')} />
           <input class="num" type="text" inputmode="numeric" placeholder="mm" aria-label="Aile pliée en millimètres" bind:value={wing} onkeydown={onenter} data-testid={TID.chicksField('wing_mm')} />
-          <input type="date" aria-label="Date de baguage" bind:value={ringedOn} onkeydown={onenter} data-testid={TID.chicksField('ringed_on')} />
+          <div class="when"><DateField label="Date de baguage" hideLabel bind:value={ringedOn} onkeydown={onenter} testid={TID.chicksField('ringed_on')} /></div>
           <span class="preview tnum" role="status" aria-live="polite" data-testid={TID.chicksAgePreview}>{preview ? `${preview.age_days} jours` : ''}</span>
           <span class="preview tnum">{preview?.birth_on ? formatDate(preview.birth_on) : ''}</span>
           <span class="state" aria-live="polite">{busy ? '…' : ''}</span>
@@ -147,12 +138,6 @@
     {/snippet}
   </DataTable>
 </section>
-
-{#if editor.conflict}
-  {#key editor.conflict}
-    <ConflictDialog open rows={editor.conflict.rows} who={editor.conflict.who} at={editor.conflict.at} onkeep={editor.conflict.keep} ontake={editor.conflict.take} />
-  {/key}
-{/if}
 
 <style>
   .none {
@@ -176,6 +161,7 @@
   .add {
     display: grid;
     align-items: center;
+    --control-h: 26px;
     border-top: 1px solid var(--border);
     background: var(--surface-muted);
   }
@@ -193,6 +179,9 @@
     color: var(--text);
     font: var(--text-sm);
     min-width: 0;
+  }
+  .when {
+    margin: var(--space-1);
   }
   .num {
     text-align: right;

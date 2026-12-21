@@ -33,6 +33,7 @@ export interface FullReference {
   adult_identities: CodeLabel[];
   chick_sexes: CodeLabel[];
   farmer_agreements: CodeLabel[];
+  report_reasons?: CodeLabel[];
   wing_age_table: WingRow[];
   departements: { code: string; name?: string; label_fr?: string }[];
 }

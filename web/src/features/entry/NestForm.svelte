@@ -17,6 +17,7 @@
   import NumberField from '../../lib/ui/NumberField.svelte';
   import RadioGroup from '../../lib/ui/RadioGroup.svelte';
   import Select from '../../lib/ui/Select.svelte';
+  import PageHeader from '../../lib/ui/PageHeader.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import Switch from '../../lib/ui/Switch.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
@@ -31,8 +32,9 @@
 
   let ref = $state<FullReference | null>(null);
   let loadError = $state<Error | null>(null);
-  let draft = $state<NestDraft>(emptyNest());
-  let baseline = $state(JSON.stringify(draft));
+  const initialDraft = emptyNest();
+  let draft = $state<NestDraft>(initialDraft);
+  let baseline = $state(JSON.stringify(initialDraft));
   let errors = $state<NestErrors>({});
   let showErrors = $state(false);
   let saving = $state(false);
@@ -146,6 +148,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
+    if (!scope?.contains(event.target as Node)) return;
     if (matchesCombo(event, 'Mod+Shift+Enter')) {
       event.preventDefault();
       void submit(true);
@@ -165,8 +168,10 @@
   ];
 </script>
 
-<form class="entry" bind:this={scope} data-testid={TID.nest.screen} novalidate onsubmit={(e) => { e.preventDefault(); void submit(false); }} {onkeydown}>
-  <header class="top"><h1 tabindex="-1">Nouveau nid</h1></header>
+<svelte:window {onkeydown} />
+
+<form class="entry" bind:this={scope} data-testid={TID.nest.screen} novalidate onsubmit={(e) => { e.preventDefault(); void submit(false); }}>
+  <PageHeader title="Nouveau nid" />
 
   {#if loadError}
     <ErrorState title="Impossible de charger le référentiel" message="Vérifiez votre connexion puis réessayez." onretry={() => location.reload()} />
@@ -305,10 +310,6 @@
     display: grid;
     gap: var(--space-4);
     max-width: 1280px;
-  }
-  .top h1 {
-    margin: 0;
-    font: var(--title-md);
   }
   .cols {
     display: grid;

@@ -26,10 +26,10 @@
     busy = true;
     error = null;
     try {
-      await security.changePassword(current, next);
+      const pair = await security.changePassword(current, next);
       current = next = confirm = '';
       touched = false;
-      await manager.refresh();
+      manager.adopt(pair);
       void invalidate('me');
       toast('Mot de passe modifié. Vos autres sessions ont été fermées.', { tone: 'success' });
     } catch (e) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
   import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
   import DownloadIcon from '@lucide/svelte/icons/download';
@@ -38,8 +39,8 @@
     onremoved?: (id: string) => void;
   } = $props();
 
-  let items = $state<LightboxItem[]>(initial);
-  let index = $state(Math.min(Math.max(0, start), Math.max(0, initial.length - 1)));
+  let items = $state<LightboxItem[]>(untrack(() => initial));
+  let index = $state(untrack(() => Math.min(Math.max(0, start), Math.max(0, initial.length - 1))));
   let zoom = $state(1);
   let panX = $state(0);
   let panY = $state(0);
@@ -341,9 +342,7 @@
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="stage"
-    class:grab={zoom > 1}
-    class:dragging
+    class={['stage', { grab: zoom > 1, dragging }]}
     bind:this={stage}
     onpointerdown={pointerdown}
     onpointermove={pointermove}
@@ -364,7 +363,7 @@
         <img
           src={fullUrl ?? thumbUrl}
           alt={item.title ?? 'Photo'}
-          class:soft={!fullUrl}
+          class={{ soft: !fullUrl }}
           style:transform={`translate(${panX}px, ${panY}px) scale(${zoom})`}
           draggable="false"
           data-testid={LB.image}

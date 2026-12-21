@@ -258,12 +258,18 @@ const habitat = multi('habitat', 'culture', 'Culture', 'habitat', fromRef((r) =>
 const protection = multi('protection', 'protection', 'Protection', 'protection_method', fromRef((r) => r.protection_methods, []), null);
 const agreement = multi('agreement', 'accord', 'Accord agriculteur', 'farmer_agreement', fromRef((r) => r.farmer_agreements, AGREEMENTS), AGREEMENTS);
 
-export const OBSERVATION_FILTERS: FilterDef[] = [species, dates, indice, tagStatus, sex, departement, region, sector, tag, author, mine, medias];
+export const OBSERVATION_FILTERS: FilterDef[] = [species, year, dates, indice, tagStatus, sex, departement, region, sector, tag, author, mine, medias];
 
 export const NEST_FILTERS: FilterDef[] = [year, species, status, sector, departement, region, habitat, protection, agreement, tag, author, mine];
 
 export function filtersFor(kind: ListEntity): FilterDef[] {
   return kind === 'observations' ? OBSERVATION_FILTERS : NEST_FILTERS;
+}
+
+export function filtersForKinds(kinds: ListEntity[]): FilterDef[] {
+  const out: FilterDef[] = [];
+  for (const kind of kinds) for (const def of filtersFor(kind)) if (!out.some((d) => d.key === def.key)) out.push(def);
+  return out;
 }
 
 export function readFilterValues(params: URLSearchParams, defs: FilterDef[]): Record<string, string> {
@@ -310,9 +316,9 @@ export function activeFilterCount(kind: ListEntity, params: URLSearchParams): nu
   return Object.keys(readFilterValues(params, filtersFor(kind))).length;
 }
 
-export function clearFilterParams(kind: ListEntity): Record<string, null> {
+export function clearFilterParams(kind: ListEntity | ListEntity[]): Record<string, null> {
   const out: Record<string, null> = { q: null };
-  for (const def of filtersFor(kind)) for (const p of def.params ?? [def.param]) out[p] = null;
+  for (const def of filtersForKinds(Array.isArray(kind) ? kind : [kind])) for (const p of def.params ?? [def.param]) out[p] = null;
   return out;
 }
 

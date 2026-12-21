@@ -1,3 +1,4 @@
+import type { Component } from 'svelte';
 import type { Me } from '../lib/session/types';
 import type { SidebarGroup, SidebarItem } from '../lib/ui/Sidebar.svelte';
 import { SHELL } from './testids';
@@ -19,8 +20,17 @@ export interface NavContext {
   me: Me | null;
   blocked: boolean;
   path: string;
+  search?: string;
   href: (path: string) => string;
   counts: Partial<Record<NavCount, number | null>>;
+  views?: PinnedView[];
+}
+
+export interface PinnedView {
+  id: string;
+  label: string;
+  target: string;
+  icon: Component;
 }
 
 export function canSee(def: RouteDef, ctx: NavContext): boolean {
@@ -49,7 +59,7 @@ function toItem(def: RouteDef, ctx: NavContext): SidebarItem {
     active: isActive(def, ctx.path),
     count,
     countLabel: nav.count && count ? COUNT_LABEL[nav.count](count) : undefined,
-    countTestid: nav.count && nav.count !== 'trash' ? SHELL.sidebarCount(nav.count) : undefined,
+    countTestid: nav.count ? SHELL.sidebarCount(nav.count) : undefined,
     shortcut: nav.goKey ? `g ${nav.goKey}` : undefined,
   };
 }
@@ -57,12 +67,28 @@ function toItem(def: RouteDef, ctx: NavContext): SidebarItem {
 export function buildNav(routes: RouteDef[], ctx: NavContext): { groups: SidebarGroup[]; footer: SidebarItem[] } {
   const visible = routes.filter((r) => r.nav && canSee(r, ctx));
   const byOrder = (a: RouteDef, b: RouteDef) => a.nav!.order - b.nav!.order;
-  const groups = GROUPS.map((g) => ({
+  const groups: SidebarGroup[] = GROUPS.map((g) => ({
     id: g.id,
     label: g.label,
     testid: g.testid,
     items: visible.filter((r) => r.nav!.group === g.id).sort(byOrder).map((r) => toItem(r, ctx)),
   })).filter((g) => g.items.length);
+  const views = ctx.me && !ctx.blocked ? (ctx.views ?? []) : [];
+  if (views.length) {
+    const at = groups.findIndex((g) => g.id === 'field') + 1;
+    groups.splice(at, 0, {
+      id: 'views',
+      label: 'Vues épinglées',
+      testid: undefined,
+      items: views.map((v) => ({
+        label: v.label,
+        href: ctx.href(v.target),
+        icon: v.icon,
+        testid: SHELL.sidebarView(v.id),
+        active: `${ctx.path}${ctx.search ?? ''}` === v.target,
+      })),
+    });
+  }
   const footer = visible
     .filter((r) => r.nav!.group === 'footer' || r.nav!.group === 'public')
     .sort((a, b) => (a.nav!.group === b.nav!.group ? byOrder(a, b) : a.nav!.group === 'footer' ? -1 : 1))

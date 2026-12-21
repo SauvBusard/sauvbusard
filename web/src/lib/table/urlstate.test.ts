@@ -30,3 +30,13 @@ describe('columns url state', () => {
     expect(serializeColumns(['b', 'a'], ['a', 'b'])).toBe('b,a');
   });
 });
+
+describe('legacy sort ids', () => {
+  it('maps the former workspace ids onto column keys', () => {
+    expect(parseSort('-departement,maj,species')).toEqual([
+      { key: 'departement_code', desc: true },
+      { key: 'updated_at', desc: false },
+      { key: 'species', desc: false },
+    ]);
+  });
+});

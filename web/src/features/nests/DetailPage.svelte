@@ -8,9 +8,11 @@
   import PencilIcon from '@lucide/svelte/icons/pencil';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import UserXIcon from '@lucide/svelte/icons/user-x';
+  import { setPageCrumb } from '../../app/pagemeta.svelte';
   import { href, navigate } from '../../app/router.svelte';
   import { api, apiUrl } from '../../lib/api';
   import { useQuery } from '../../lib/data';
+  import { lightboxItems, openLightbox } from '../../lib/media';
   import { downloadBlob } from '../../lib/export/download';
   import { authorizedFetch, session } from '../../lib/session/index.svelte';
   import { allowedTransitions, viewerOf } from '../../lib/table/access';
@@ -31,8 +33,10 @@
   import Tabs from '../../lib/ui/Tabs.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import { openReportDialog, toggleBlock } from '../moderation';
+  import AddMedia from '../media/AddMedia.svelte';
+  import LazyMiniMap from '../observations/LazyMiniMap.svelte';
   import ChicksTable from './ChicksTable.svelte';
-  import { deleteRecord, rememberUndo, restoreRecord, undoKeydown } from './edit';
+  import { deleteRecord } from './edit';
   import { buildTimeline, nestWarnings, nextAction } from './lifecycle';
   import NestForm from './NestForm.svelte';
   import { nestAuthor, nestPermissions, nestView } from './privacy';
@@ -88,6 +92,28 @@
     { value: 'history', label: 'Historique' },
   ]);
 
+  $effect(() => {
+    if (nest) setPageCrumb(nest.national_code ?? 'Nid sans code');
+  });
+
+  const lightbox = $derived(
+    nest
+      ? lightboxItems(nest.photos, [], {
+          parent: { type: 'nest', id },
+          title: nest.national_code ?? 'Nid sans code',
+          subtitle: `Saison ${nest.season_year}`,
+          author: nest.author_hidden ? null : nest.author_pseudonym,
+          authorId: nest.author_id,
+          meId: session.me?.id ?? null,
+        })
+      : [],
+  );
+
+  function openMedia(index: number, event: MouseEvent) {
+    const origin = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    openLightbox(lightbox, index, { origin, onremoved: () => void query.refresh() });
+  }
+
   async function refresh() {
     await query.refresh();
   }
@@ -102,9 +128,6 @@
       toast(outcome.message ?? 'Suppression impossible.', { tone: 'error' });
       return;
     }
-    rememberUndo('Nid mis à la corbeille.', async () => {
-      await restoreRecord('nest', id);
-    });
     navigate('/nids');
   }
 
@@ -138,14 +161,13 @@
     ...(can?.trash ? [{ id: 'trash', label: 'Mettre à la corbeille', icon: Trash2Icon, danger: true, separatorBefore: true, onselect: () => (trashOpen = true) } satisfies MenuItem] : []),
   ]);
 
-  const fact = (v: number | null | undefined) => (v === null || v === undefined ? '—' : formatInt(v));
+  const fact = (v: number | null | undefined) => (v === null || v === undefined ? '–' : formatInt(v));
 </script>
 
-<svelte:window onkeydown={undoKeydown} />
 
 <div class="screen" data-testid={TID.screen}>
   {#if query.error && !query.data}
-    <ErrorState title="Nid indisponible" message="La fiche n’a pas pu être chargée ou n’existe pas." onretry={() => void query.refresh()} testid={TID.error} />
+    <ErrorState title="Impossible de charger le nid" message="La fiche n’a pas pu être chargée ou n’existe pas." onretry={() => void query.refresh()} testid={TID.error} />
   {:else if !nest || !can}
     <div data-testid={TID.loading}><Skeleton variant="rows" rows={8} /></div>
   {:else}
@@ -164,7 +186,7 @@
           {#if can.exact}
             {nest.lieu_dit ?? 'Lieu-dit inconnu'}{nest.commune_insee ? ` (${nest.commune_insee})` : ''} ·
           {/if}
-          Dép. {nest.departement_code ?? '—'}{nest.sector_id ? ` · ${sectorName(nest.sector_id)}` : ''} · Saison {nest.season_year} · auteur {nestAuthor(nest)}
+          Dép. {nest.departement_code ?? '–'}{nest.sector_id ? ` · ${sectorName(nest.sector_id)}` : ''} · Saison {nest.season_year} · auteur {nestAuthor(nest)}
         </p>
         <p class="next" data-testid={TID.nextAction}><span class="muted">Action conseillée</span> {nextAction(nest.status)}</p>
       </div>
@@ -216,11 +238,14 @@
             {:else if value === 'media'}
               <div class="thumbs" data-testid={TID.media}>
                 {#each nest.photos as photo, i (photo.id)}
-                  <Thumb url={photo.url_thumb} alt="Photo du nid {i + 1}" size={132} />
+                  <Thumb url={photo.url_thumb} alt="Photo du nid {i + 1}" size={132} testid={TID.panelPhoto(i)} onopen={(e) => openMedia(i, e)} />
                 {:else}
                   <p class="muted">Aucune photo pour ce nid.</p>
                 {/each}
               </div>
+              {#if can.edit}
+                <AddMedia parent={{ type: 'nest', id }} existing={{ photos: nest.photos.length, videos: 0 }} onuploaded={refresh} />
+              {/if}
             {:else if value === 'form' && can.edit}
               <NestForm {nest} canContact={can.farmerContact} onchanged={refresh} />
             {:else if value === 'history'}
@@ -241,6 +266,18 @@
       </div>
 
       <aside class="side" aria-label="Résumé du nid">
+        <section class="card map">
+          <h2>Position</h2>
+          <LazyMiniMap
+            lat={nest.lat}
+            lon={nest.lon}
+            precision={can.exact ? 'exact' : 'blurred'}
+            kind="nest"
+            code={nest.status}
+            gridM={ref?.blur_grid_m ?? 5000}
+            label={can.exact ? 'Position exacte du nid' : undefined}
+          />
+        </section>
         {#if can.farmerContact && nest.farmer_contact}
           <section class="card" data-testid={TID.farmerContact}>
             <h2>Contact agriculteur (privé)</h2>
@@ -252,7 +289,7 @@
           <dl class="facts">
             <dt>Accord agriculteur</dt>
             <dd>{labelOf(ref?.farmer_agreements, nest.farmer_agreement)}{nest.farmer_contacted_on ? ` · contacté le ${formatDate(nest.farmer_contacted_on)}` : ''}</dd>
-            <dt>Culture</dt><dd>{nest.habitat ? labelOf(ref?.habitats, nest.habitat) : '—'}</dd>
+            <dt>Culture</dt><dd>{nest.habitat ? labelOf(ref?.habitats, nest.habitat) : '–'}</dd>
             <dt>Ponte</dt><dd class="tnum">{fact(nest.eggs_count)} œuf(s) · non éclos {fact(nest.eggs_unhatched)}</dd>
             <dt>Jeunes</dt><dd class="tnum">max {fact(nest.chicks_max)} · envol {fact(nest.fledged_total)}</dd>
             {#if nest.fledged_before_harvest !== null || nest.fledged_after_harvest !== null}
@@ -333,6 +370,9 @@
   .side {
     display: grid;
     gap: var(--space-3);
+  }
+  .map h2 {
+    margin-bottom: var(--space-2);
   }
   .card {
     padding: var(--space-3) var(--space-4);

@@ -39,7 +39,6 @@ export const TID = {
     search: 'admin.users.search',
     filterStatus: 'admin.users.filter.status',
     filterRole: 'admin.users.filter.role',
-    sort: 'admin.users.sort',
     more: 'admin.users.more',
     row: (id: string) => `admin.users.row.${id}`,
   },

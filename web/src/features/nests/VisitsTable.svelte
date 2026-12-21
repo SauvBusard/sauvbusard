@@ -1,13 +1,14 @@
 <script lang="ts">
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import { prefs } from '../../app/prefs.svelte';
-  import ConflictDialog from '../../lib/table/ConflictDialog.svelte';
   import DataTable from '../../lib/table/DataTable.svelte';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
-  import { createRecord, deleteRecord, newId, rememberUndo, restoreRecord } from './edit';
+  import { createRecord, deleteRecord, newId } from './edit';
   import { createInlineEditor } from './inline.svelte';
   import { sortedVisits } from './lifecycle';
+  import DateField from '../../lib/ui/DateField.svelte';
+  import TimeField from '../../lib/ui/TimeField.svelte';
   import { TID } from './testids';
   import { tableHeight, visitColumns } from './subtables';
   import type { NestVisit } from './types';
@@ -20,7 +21,6 @@
 
   const editor = createInlineEditor<NestVisit>({
     type: 'nest_visit',
-    refresh: () => onchanged(),
     apply: () => void onchanged(),
   });
 
@@ -32,7 +32,7 @@
   let notes = $state('');
   let busy = $state(false);
   let error = $state<string | null>(null);
-  let dateInput = $state<HTMLInputElement>();
+  let dateBox = $state<HTMLElement>();
 
   function toInt(v: string): number | null {
     return v.trim() === '' ? null : Number(v);
@@ -71,11 +71,7 @@
     }
     eggs = chicks = notes = time = '';
     await onchanged();
-    rememberUndo('Visite ajoutée.', async () => {
-      await deleteRecord('nest_visit', id);
-      await onchanged();
-    });
-    dateInput?.focus();
+    dateBox?.querySelector('input')?.focus();
   }
 
   async function remove(v: NestVisit) {
@@ -85,10 +81,6 @@
       return;
     }
     await onchanged();
-    rememberUndo('Visite supprimée.', async () => {
-      await restoreRecord('nest_visit', v.id);
-      await onchanged();
-    });
   }
 
   function onenter(event: KeyboardEvent) {
@@ -130,8 +122,8 @@
       {#if canEdit}
         <div class="add" style:grid-template-columns={template} data-testid={TID.visitsNew}>
           <div class="when">
-            <input bind:this={dateInput} type="date" aria-label="Date de la visite" bind:value={date} onkeydown={onenter} data-testid={TID.visitsField('date')} />
-            <input type="time" aria-label="Heure de la visite" bind:value={time} onkeydown={onenter} data-testid={TID.visitsField('time')} />
+            <span bind:this={dateBox} class="cell-field"><DateField label="Date de la visite" hideLabel bind:value={date} onkeydown={onenter} testid={TID.visitsField('date')} /></span>
+            <TimeField label="Heure de la visite" hideLabel bind:value={time} onkeydown={onenter} testid={TID.visitsField('time')} />
           </div>
           <input class="num" type="text" inputmode="numeric" placeholder="Œufs" aria-label="Œufs vus" bind:value={eggs} onkeydown={onenter} data-testid={TID.visitsField('eggs_seen')} />
           <input class="num" type="text" inputmode="numeric" placeholder="Poussins" aria-label="Poussins vus" bind:value={chicks} onkeydown={onenter} data-testid={TID.visitsField('chicks_seen')} />
@@ -143,12 +135,6 @@
     {/snippet}
   </DataTable>
 </section>
-
-{#if editor.conflict}
-  {#key editor.conflict}
-    <ConflictDialog open rows={editor.conflict.rows} who={editor.conflict.who} at={editor.conflict.at} onkeep={editor.conflict.keep} ontake={editor.conflict.take} />
-  {/key}
-{/if}
 
 <style>
   .none {
@@ -173,6 +159,7 @@
     display: grid;
     align-items: center;
     gap: 0;
+    --control-h: 26px;
     border-top: 1px solid var(--border);
     background: var(--surface-muted);
   }
@@ -180,9 +167,10 @@
     min-width: 0;
   }
   .when {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 68px;
     gap: var(--space-1);
-    padding: 0 var(--space-1);
+    margin: var(--space-1);
   }
   input {
     height: 26px;
@@ -195,9 +183,8 @@
     font: var(--text-sm);
     min-width: 0;
   }
-  .when input {
-    margin: var(--space-1) 0;
-    flex: 1;
+  .cell-field {
+    display: contents;
   }
   .num {
     text-align: right;

@@ -11,6 +11,7 @@
   import { downloadText } from '../../lib/export/download';
   import { problemMessage } from '../../lib/session/problem';
   import Banner from '../../lib/ui/Banner.svelte';
+  import PageHeader from '../../lib/ui/PageHeader.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import ConfirmDialog from '../../lib/ui/ConfirmDialog.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
@@ -184,14 +185,13 @@
 </script>
 
 <div class="page" data-testid={TID.series.screen}>
-  <div class="head">
-    <h1>Saisie en série</h1>
-    <div class="actions">
+  <PageHeader title="Saisie en série">
+    {#snippet actions()}
       <Button icon={ClipboardPasteIcon} onclick={() => (pasteOpen = true)} disabled={!reference} testid={TID.series.pasteOpen}>Coller depuis un tableur</Button>
       <Button icon={DownloadIcon} onclick={() => downloadText(templateCsv(), 'modele-saisie-serie.csv')} testid={TID.series.template}>Modèle CSV</Button>
       <Button variant="quiet" icon={CircleHelpIcon} onclick={() => (helpOpen = true)} testid={TID.series.help}>Aide</Button>
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   {#if loadError}
     <ErrorState title="Référentiel indisponible" message={loadError} onretry={load} />
@@ -263,22 +263,9 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-4) var(--gutter);
+    gap: var(--space-4);
     min-width: 0;
   }
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
-  }
-  h1 {
-    margin: 0;
-    font: var(--title-md);
-  }
-  .actions,
   .buttons {
     display: flex;
     align-items: center;

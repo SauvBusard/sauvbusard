@@ -3,13 +3,13 @@ import { interpret, inverse, pickChanged } from './edit';
 
 describe('batch outcome', () => {
   it('reads a success with the stored record', () => {
-    expect(interpret({ id: 'a', status: 200, record: { updated_at: 'x' } })).toEqual({ ok: true, record: { updated_at: 'x' } });
+    expect(interpret({ index: 0, id: 'a', status: 'applied', record: { updated_at: 'x' } })).toEqual({ ok: true, record: { updated_at: 'x' } });
   });
   it('reads a stale result with the current version', () => {
-    expect(interpret({ id: 'a', status: 412, code: 'stale', record: { count: 7 } })).toEqual({ ok: false, stale: { count: 7 } });
+    expect(interpret({ index: 0, id: 'a', status: 'stale', record: { count: 7 } })).toEqual({ ok: false, stale: { count: 7 } });
   });
   it('maps refusals to a French message', () => {
-    expect(interpret({ id: 'a', status: 403, code: 'forbidden' }).message).toContain('droit');
+    expect(interpret({ index: 0, id: 'a', status: 'forbidden', error: { code: 'forbidden' } }).message).toContain('droit');
   });
 });
 

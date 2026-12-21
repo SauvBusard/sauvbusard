@@ -1,4 +1,5 @@
 import type { ApiInit } from '../../lib/api';
+import type { TokenPair } from '../../lib/session/types';
 
 export type Call = <T>(path: string, init?: ApiInit) => Promise<T>;
 
@@ -23,7 +24,7 @@ export function securityApi(call: Call) {
     regenerate: async (c: Confirmation) =>
       (await call<{ recovery_codes: string[] }>('/me/recovery-codes', { method: 'POST', body: withCode(c) })).recovery_codes,
     changePassword: (current: string, next: string) =>
-      call<unknown>('/me/password', { method: 'POST', body: { current_password: current, new_password: next } }),
+      call<TokenPair>('/me/password', { method: 'POST', body: { current_password: current, new_password: next } }),
   };
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MediaItem } from '../../lib/media/types';
-import { countLabel, filtersFromSearch, filtersToParams, filtersToQuery, groupByDay, isFiltered, isSelectable, mergePage, toggleSelected } from './logic';
+import { captionOf, countLabel, filtersFromSearch, filtersToParams, filtersToQuery, groupByDay, isFiltered, isSelectable, mergePage, toggleSelected } from './logic';
 
 function item(id: string, date: string, author = 'u1'): MediaItem {
   return {
@@ -19,9 +19,9 @@ function item(id: string, date: string, author = 'u1'): MediaItem {
 
 describe('library logic', () => {
   it('round-trips filters through the URL', () => {
-    const f = filtersFromSearch('?espece=pygargus,cyaneus&du=2026-06-01&au=bad&type=video&mine=1');
+    const f = filtersFromSearch('?esp=pygargus,cyaneus&du=2026-06-01&au=bad&type=video&mes=1');
     expect(f).toEqual({ species: ['pygargus', 'cyaneus'], from: '2026-06-01', to: '', type: 'video', mine: true });
-    expect(filtersToParams(f)).toEqual({ espece: 'pygargus,cyaneus', du: '2026-06-01', au: null, type: 'video', mine: '1' });
+    expect(filtersToParams(f)).toEqual({ esp: 'pygargus,cyaneus', du: '2026-06-01', au: null, type: 'video', mes: '1' });
     expect(filtersToQuery(f, 'c1')).toMatchObject({ species: 'pygargus,cyaneus', type: 'video', mine: true, cursor: 'c1', limit: 60 });
     expect(isFiltered(filtersFromSearch(''))).toBe(false);
   });
@@ -47,5 +47,12 @@ describe('library logic', () => {
     expect(countLabel(0, false)).toBe('Aucun média');
     expect(countLabel(60, true)).toBe('60 médias chargés');
     expect(countLabel(1, false)).toBe('1 média');
+  });
+});
+
+describe('captionOf', () => {
+  it('replaces ISO dates with long French dates', () => {
+    expect(captionOf('Busard cendré · 2026-08-11')).toBe('Busard cendré · 11 août 2026');
+    expect(captionOf('Sans date')).toBe('Sans date');
   });
 });

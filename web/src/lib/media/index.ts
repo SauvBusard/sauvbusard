@@ -7,3 +7,4 @@ export { DEFAULT_LIMITS, remainingFor, type MediaLimits, type Remaining } from '
 export { installLeaveGuard } from './leaveGuard';
 export { mediaErrorMessage } from './errors';
 export type { LightboxItem, MediaItem, MediaParent, PhotoRecord, VideoRecord } from './types';
+export { lightboxItems, type PhotoLike, type VideoLike } from './refs';

@@ -42,13 +42,24 @@ export interface QueryState<T> {
   readonly refreshing: boolean;
   readonly stale: boolean;
   readonly updatedAt: number | null;
+  readonly placeholder: boolean;
   refresh(): Promise<void>;
+}
+
+export interface QueryOptions {
+  keepPrevious?: boolean;
 }
 
 export const cache = new QueryCache({ now: () => Date.now() });
 
-export function useQuery<T>(key: () => string | null, fetcher: Fetcher<T>): QueryState<T> {
+export function useQuery<T>(key: () => string | null, fetcher: Fetcher<T>, options: QueryOptions = {}): QueryState<T> {
   const tick = $state({ n: 0 });
+  let previous: T | undefined;
+  const current = () => {
+    const data = snapshot()?.data;
+    if (data !== undefined) previous = data;
+    return data;
+  };
   const snapshot = () => {
     void tick.n;
     const k = key();
@@ -65,7 +76,11 @@ export function useQuery<T>(key: () => string | null, fetcher: Fetcher<T>): Quer
 
   return {
     get data() {
-      return snapshot()?.data;
+      const data = current();
+      return data !== undefined || !options.keepPrevious ? data : previous;
+    },
+    get placeholder() {
+      return current() === undefined && !!options.keepPrevious && previous !== undefined;
     },
     get error() {
       return snapshot()?.error ?? null;
@@ -75,7 +90,7 @@ export function useQuery<T>(key: () => string | null, fetcher: Fetcher<T>): Quer
     },
     get refreshing() {
       const s = snapshot();
-      return !!s && s.fetching && s.data !== undefined;
+      return !!s && s.fetching && (s.data !== undefined || (!!options.keepPrevious && previous !== undefined));
     },
     get stale() {
       return snapshot()?.stale ?? false;
