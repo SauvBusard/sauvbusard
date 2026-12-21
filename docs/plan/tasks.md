@@ -77,34 +77,34 @@ Projet **SauvBusard**, mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (associa
 | 6 | T30 | Serveur corbeille et administration | `server/**` (dégel ciblé : `domain/`, `routes/{trash,admin,photos,videos}.rs`, `retention/`, `exports/`, `snapshot/`, `stats/`), `server/tests/{trash,admin}_*.rs` | T28 | sonnet | oui |
 | 6 | T31 | App comptes, 2FA, suppression programmée | `app/lib/features/{auth,settings}/**`, `app/lib/core/sync/**`, i18n `{auth,settings,sync}` ; `app/lib/core/{api,auth}/**` et `pubspec.yaml` via le lead | T28, T25 | sonnet | oui |
 | 6 | T32 | App corbeille | `app/lib/features/{observations,nests,capture}/**` (suppressions), `app/lib/features/settings/trash/**`, i18n | T30, T31 | sonnet | oui |
-| 6 | ~~T33~~ | Tableau de bord d'administration : absorbée par T47 (vague 8) | — | — | — | — |
+| 6 | ~~T33~~ | Tableau de bord d'administration : absorbée par T67 (vague 8) | — | — | — | — |
 | 6 | T34 | Scénarios QA comptes, 2FA, corbeille, tableau de bord | `qa/**`, `app/integration_test/**` sauf `store/`, `web/e2e/**` | T21 (T28-T33 pour exécuter) | sonnet | non |
 | 7 | T35 | Serveur règles, signalement, masquage, modération | `server/**` (dégel ciblé : nouveau `moderation/`, `routes/{reports,blocks,admin,me,auth,observations,nests,photos,videos,users,trash,sync}.rs`, `config.rs`, `seed.rs`, `retention/`, `migrations/0004_moderation.sql`), `server/tests/moderation_*.rs` | T28, T30 | sonnet | oui |
 | 7 | T36 | App règles, signalement, masquage | `app/lib/features/{auth,settings,observations,nests,community}/**` (menus, feuilles, écrans), nouveau `app/lib/features/moderation/**`, `app/lib/core/sync/**` (`pending_actions`), i18n ; `app/lib/core/{api,db}/**` via le lead | T35, T31 | sonnet | oui |
-| 7 | ~~T37~~ | Tableau de bord : signalements : absorbée par T48 (vague 8) | — | — | — | — |
-| 7 | T38 | Scénarios QA modération, fiches des stores | `qa/**`, `app/integration_test/**` sauf `store/`, `web/e2e/**` ; `store/**` (textes des fiches : signalement, masquage, 24 h, contact) | T21 (T35, T36 pour exécuter ; P34 par T50), T34 | sonnet | non |
+| 7 | ~~T37~~ | Tableau de bord : signalements : absorbée par T68 (vague 8) | — | — | — | — |
+| 7 | T38 | Scénarios QA modération, fiches des stores | `qa/**`, `app/integration_test/**` sauf `store/`, `web/e2e/**` ; `store/**` (textes des fiches : signalement, masquage, 24 h, contact) | T21 (T35, T36 pour exécuter ; P34 par T70), T34 | sonnet | non |
 | 8 | T39 | Contrat du web de bureau (fait) | `docs/design/**`, `docs/api/openapi.yaml`, `docs/architecture.md`, `docs/analytics.md`, `docs/privacy.md`, `docs/qa/parcours.md`, ce plan | — | opus | non |
-| 8 | T40 | Coquille, système de design, session, auth, pages publiques | `web/{package.json,pnpm-lock.yaml,vite.config.ts,tsconfig*.json,index.html}`, `web/src/main.ts`, `web/src/{app,styles}/**`, `web/src/lib/{ui,session}/**`, `web/src/features/{auth,public}/**`, `web/scripts/size.mjs` | T39, T28 | opus | non |
-| 8 | T41 | Couche de données, URL, exports | `web/src/lib/{api,data,url,export}/**`, `web/scripts/gen-api.mjs` | T40 (souches) ; T52 pour les routes nouvelles | sonnet | non |
-| 8 | T42 | Carte et espace de travail | `web/src/lib/map/**`, `web/src/features/workspace/**` | T40 (souches) ; T52 pour `view=summary` | sonnet | non |
-| 8 | T43 | Tableaux, panneaux, fiches, profils | `web/src/lib/table/**`, `web/src/features/{observations,nests,users}/**` | T40 (souches) ; T52 pour l'édition | sonnet | non |
-| 8 | T44 | Saisie, médias, photothèque | `web/src/lib/media/**`, `web/src/features/{entry,media}/**` | T40 (souches) ; T29 ; T52 pour `/media` et la série | sonnet | non |
-| 8 | T45 | Analyse et données ouvertes | `web/src/lib/opendata/**`, `web/src/features/{analysis,data}/**` | T40 (souches) | sonnet | non |
-| 8 | T46 | Atelier SQL | `web/src/features/sql/**` | T40 (souches), T45 (worker DuckDB) | sonnet | non |
-| 8 | T47 | Administration (absorbe T33) | `web/src/features/admin/**` sauf `admin/reports/` | T40, T30 | sonnet | non |
-| 8 | T48 | Modération (absorbe T37) | `web/src/features/moderation/**` | T40, T35 | sonnet | non |
-| 8 | T49 | Compte et corbeille | `web/src/features/{account,trash}/**` | T40 ; T30 pour la corbeille | sonnet | non |
-| 8 | T50 | QA web | `qa/**`, `web/e2e/**` | T39 (T40-T49 pour exécuter) | sonnet | non |
-| 8 | T51 | Conséquences dans le dépôt | `.github/workflows/{ci,qa}.yml`, `docker-compose.yml`, `deploy/web/**`, `deploy/compose.local.yml`, `README.md`, `CLAUDE.md`, `docs/repo-organisation.md`, `docs/deploy/**`, `docs/release/**`, `docs/install/**`, `docs/qa/agent-runbook.md`, `site/**` (sur `main`) | T39 ; T53 pour la CI | sonnet | non |
-| 8 | T52 | Serveur : API de bureau | `server/**` (dégel ciblé : `routes/{observations,nests,batch,search,media,me}.rs`, `domain/`, `auth/`, `config.rs`, `migrations/0005_web.sql`), `server/tests/web_*.rs` | T30, T35 | sonnet | oui |
-| 8 | T53 | Retrait de la plateforme web de l'app Flutter | `app/web/**`, `app/lib/core/**` (parties web), `app/lib/bootstrap.dart`, `app/packages/busard_media/` (partie web), `app/pubspec.yaml` | T39 | lead | oui |
+| 8 | T60 | Coquille, système de design, session, auth, pages publiques | `web/{package.json,pnpm-lock.yaml,vite.config.ts,tsconfig*.json,index.html}`, `web/src/main.ts`, `web/src/{app,styles}/**`, `web/src/lib/{ui,session}/**`, `web/src/features/{auth,public}/**`, `web/scripts/size.mjs` | T39, T28 | opus | non |
+| 8 | T61 | Couche de données, URL, exports | `web/src/lib/{api,data,url,export}/**`, `web/scripts/gen-api.mjs` | T60 (souches) ; T72 pour les routes nouvelles | sonnet | non |
+| 8 | T62 | Carte et espace de travail | `web/src/lib/map/**`, `web/src/features/workspace/**` | T60 (souches) ; T72 pour `view=summary` | sonnet | non |
+| 8 | T63 | Tableaux, panneaux, fiches, profils | `web/src/lib/table/**`, `web/src/features/{observations,nests,users}/**` | T60 (souches) ; T72 pour l'édition | sonnet | non |
+| 8 | T64 | Saisie, médias, photothèque | `web/src/lib/media/**`, `web/src/features/{entry,media}/**` | T60 (souches) ; T29 ; T72 pour `/media` et la série | sonnet | non |
+| 8 | T65 | Analyse et données ouvertes | `web/src/lib/opendata/**`, `web/src/features/{analysis,data}/**` | T60 (souches) | sonnet | non |
+| 8 | T66 | Atelier SQL | `web/src/features/sql/**` | T60 (souches), T65 (worker DuckDB) | sonnet | non |
+| 8 | T67 | Administration (absorbe T33) | `web/src/features/admin/**` sauf `admin/reports/` | T60, T30 | sonnet | non |
+| 8 | T68 | Modération (absorbe T37) | `web/src/features/moderation/**` | T60, T35 | sonnet | non |
+| 8 | T69 | Compte et corbeille | `web/src/features/{account,trash}/**` | T60 ; T30 pour la corbeille | sonnet | non |
+| 8 | T70 | QA web | `qa/**`, `web/e2e/**` | T39 (T60-T69 pour exécuter) | sonnet | non |
+| 8 | T71 | Conséquences dans le dépôt | `.github/workflows/{ci,qa}.yml`, `docker-compose.yml`, `deploy/web/**`, `deploy/compose.local.yml`, `README.md`, `CLAUDE.md`, `docs/repo-organisation.md`, `docs/deploy/**`, `docs/release/**`, `docs/install/**`, `docs/qa/agent-runbook.md`, `site/**` (sur `main`) | T39 ; T73 pour la CI | sonnet | non |
+| 8 | T72 | Serveur : API de bureau | `server/**` (dégel ciblé : `routes/{observations,nests,batch,search,media,me}.rs`, `domain/`, `auth/`, `config.rs`, `migrations/0005_web.sql`), `server/tests/web_*.rs` | T30, T35 | sonnet | oui |
+| 8 | T73 | Retrait de la plateforme web de l'app Flutter | `app/web/**`, `app/lib/core/**` (parties web), `app/lib/bootstrap.dart`, `app/packages/busard_media/` (partie web), `app/pubspec.yaml` | T39 | lead | oui |
 
-Concurrence lourde : vague 1 = T01 + T02 ; vague 2 = T09 + T10 + T11 ; vague 3 = T13 + T14 puis T16 ; vague 5 = T22 + T23, puis T24 + T25 ; vague 6 = T28, puis T30 + T29, puis T31 + T33, puis T32 ; vague 7 = T35, puis T36 ; vague 8 = T52 (après T35) et T53 lourds, T40 à T51 légers (`pnpm build` seulement) en parallèle. Les tâches légères tournent en parallèle.
+Concurrence lourde : vague 1 = T01 + T02 ; vague 2 = T09 + T10 + T11 ; vague 3 = T13 + T14 puis T16 ; vague 5 = T22 + T23, puis T24 + T25 ; vague 6 = T28, puis T30 + T29, puis T31 + T33, puis T32 ; vague 7 = T35, puis T36 ; vague 8 = T72 (après T35) et T73 lourds, T60 à T71 légers (`pnpm build` seulement) en parallèle. Les tâches légères tournent en parallèle.
 
-Peut démarrer tout de suite (vague 8) : T40 (souches des contrats livrées en premier, puis le reste), T50 étapes 1 à 3, T51, T53 ; dès les souches de T40 : T41, T42, T43 (lecture), T44, T45, T46, T49 (sans corbeille). Attendent : T47 (T30), T48 (T35), T52 (T30 puis T35), et dans T42, T43, T44 les parties qui utilisent les routes de T52 (développées contre des doublures, branchées à la livraison de T52).
+Peut démarrer tout de suite (vague 8) : T60 (souches des contrats livrées en premier, puis le reste), T70 étapes 1 à 3, T71, T73 ; dès les souches de T60 : T61, T62, T63 (lecture), T64, T65, T66, T69 (sans corbeille). Attendent : T67 (T30), T68 (T35), T72 (T30 puis T35), et dans T62, T63, T64 les parties qui utilisent les routes de T72 (développées contre des doublures, branchées à la livraison de T72).
 
 Gelé après la vague 1 (changement via le lead uniquement) :
-- app : `pubspec.yaml`, `analysis_options.yaml`, config slang, `lib/main.dart`, `lib/bootstrap.dart`, `lib/app/**` (dont `routes.dart`), `lib/core/**` sauf `lib/core/sync/**`, plateformes `android/ ios/ linux/` (sauf fastlane T08 et icônes T14 ; `web/` supprimée par T53), `tool/gen.sh`.
+- app : `pubspec.yaml`, `analysis_options.yaml`, config slang, `lib/main.dart`, `lib/bootstrap.dart`, `lib/app/**` (dont `routes.dart`), `lib/core/**` sauf `lib/core/sync/**`, plateformes `android/ ios/ linux/` (sauf fastlane T08 et icônes T14 ; `web/` supprimée par T73), `tool/gen.sh`.
 - server : tout sauf les dossiers de T09 ; T01 crée ces modules en souches (routes enregistrées, réponse `501`).
 
 ## 4. Tâches
@@ -402,7 +402,7 @@ Vérifications : comme T01, plus `rtk npx @redocly/cli lint docs/api/openapi.yam
 
 ### T29 jpegli WebAssembly — vague 6, opus
 
-Redirigée par la vague 8 : le module sert le site web de bureau, plus l'app Flutter. Livrables (architecture §9.1.6) : `app/packages/busard_media/wasm/build.sh` (image `emscripten/emsdk` épinglée par empreinte, commits jpegli et Highway identiques au mobile, options de reproductibilité, option `--out`) qui écrit `jpegli.wasm` et `jpegli.mjs` dans `web/public/jpegli/` (non versionnés) ; interface du module documentée pour le worker de T44 (`web/src/lib/media/jpegli.worker.ts`) ; demande au lead (fichiers `.github/` et image web) : étape de construction avec cache dans les jobs web et qa, étape Docker dans l'image web, contrôle du budget (≤ 600 Kio brut, ≤ 250 Kio brotli) et de la reproductibilité (deux constructions, même SHA-256). Mesures consignées dans le README du plugin : taille du module, temps d'encodage 2048 px dans Chromium, Firefox et Safari, écart de taille avec la version mobile (attendu : identique à quelques octets près).
+Redirigée par la vague 8 : le module sert le site web de bureau, plus l'app Flutter. Livrables (architecture §9.1.6) : `app/packages/busard_media/wasm/build.sh` (image `emscripten/emsdk` épinglée par empreinte, commits jpegli et Highway identiques au mobile, options de reproductibilité, option `--out`) qui écrit `jpegli.wasm` et `jpegli.mjs` dans `web/public/jpegli/` (non versionnés) ; interface du module documentée pour le worker de T64 (`web/src/lib/media/jpegli.worker.ts`) ; demande au lead (fichiers `.github/` et image web) : étape de construction avec cache dans les jobs web et qa, étape Docker dans l'image web, contrôle du budget (≤ 600 Kio brut, ≤ 250 Kio brotli) et de la reproductibilité (deux constructions, même SHA-256). Mesures consignées dans le README du plugin : taille du module, temps d'encodage 2048 px dans Chromium, Firefox et Safari, écart de taille avec la version mobile (attendu : identique à quelques octets près).
 
 Vérifications :
 ```bash
@@ -437,9 +437,9 @@ Livrables : snackbar « Annuler » après chaque suppression (observation, nid, 
 
 Vérifications : comme T02 ; puis `rtk qa/run.sh --only app --scenario P31`.
 
-### T33 Tableau de bord d'administration — absorbée par T47
+### T33 Tableau de bord d'administration — absorbée par T67
 
-Remplacée par la vague 8 (application web de bureau). Ce qui a été écrit est repris par T47 s'il respecte `docs/design/web-product.md`.
+Remplacée par la vague 8 (application web de bureau). Ce qui a été écrit est repris par T67 s'il respecte `docs/design/web-product.md`.
 
 ### T34 Scénarios QA comptes, 2FA, corbeille, tableau de bord — vague 6, sonnet
 
@@ -469,25 +469,25 @@ Livrables : deux cases à l'inscription et écran des règles (`rules.*`), écra
 
 Vérifications : comme T10 ; puis `rtk qa/run.sh --only app --scenario P33`.
 
-### T37 Tableau de bord : signalements — absorbée par T48
+### T37 Tableau de bord : signalements — absorbée par T68
 
-Remplacée par la vague 8 : file des signalements par T48, page `/regles` par T40.
+Remplacée par la vague 8 : file des signalements par T68, page `/regles` par T60.
 
 ### T38 Scénarios QA modération, fiches des stores — vague 7, sonnet
 
 Livrables : P33 et P34 automatisés ; mise à jour de P01 (case des règles) dans le même changement que `docs/qa/parcours.md` ; dans `store/`, textes des fiches Play et App Store et notes à l'équipe d'examen : signalement dans l'app, masquage, premier examen sous 24 h, retrait et suspension, contact (`SUPPORT_CONTACT`, jamais en dur), règles publiées sur `/regles` (alias `/rules`).
 
-Vérifications : comme T12 ; `rtk qa/run.sh --only app` vert après T35-T36 ; P34 par T50.
+Vérifications : comme T12 ; `rtk qa/run.sh --only app` vert après T35-T36 ; P34 par T70.
 
 ### Vague 8 : application web de bureau
 
-Décision du propriétaire (2026-12-21) : un seul site de bureau en Svelte, application complète (terrain au bureau, analyse, administration) ; l'app Flutter n'est plus publiée sur le web. Contrat : `docs/design/web-product.md` (produit, maquettes W1 à W22), `docs/design/web.md` (système de design, arborescence et propriétaires §10, budgets §11, dépendances §12), `docs/architecture.md` §8.5 et §16, `docs/api/openapi.yaml` (vues résumées, `If-Match`, `/batch`, `/search`, `/media`, `/me/views`), `docs/qa/parcours.md` P16, P17, P32, P34 à P47 et matrice des rôles §4. T33 et T37 sont absorbées par T47 et T48 ; le code déjà écrit pour elles (`web/src/admin/**`) est repris tel quel s'il respecte le contrat, déplacé sous `web/src/features/admin/`.
+Décision du propriétaire (2026-12-21) : un seul site de bureau en Svelte, application complète (terrain au bureau, analyse, administration) ; l'app Flutter n'est plus publiée sur le web. Contrat : `docs/design/web-product.md` (produit, maquettes W1 à W22), `docs/design/web.md` (système de design, arborescence et propriétaires §10, budgets §11, dépendances §12), `docs/architecture.md` §8.5 et §16, `docs/api/openapi.yaml` (vues résumées, `If-Match`, `/batch`, `/search`, `/media`, `/me/views`), `docs/qa/parcours.md` P16, P17, P32, P34 à P47 et matrice des rôles §4. T33 et T37 sont absorbées par T67 et T68 ; le code déjà écrit pour elles (`web/src/admin/**`) est repris tel quel s'il respecte le contrat, déplacé sous `web/src/features/admin/`.
 
 Règles communes de la vague :
-- Chaque tâche ne touche que ses dossiers de `docs/design/web.md` §10 ; les contrats entre tâches (§10, fin) sont créés en souches par T40 dans sa première livraison (un jour au plus), puis chacun remplace ses souches. Besoin dans le dossier d'un autre : `docs/plan/requests/<id>.md`.
-- `web/package.json` et `pnpm-lock.yaml` appartiennent à T40, qui ajoute d'emblée toutes les dépendances de `docs/design/web.md` §12 ; aucune autre dépendance sans demande.
+- Chaque tâche ne touche que ses dossiers de `docs/design/web.md` §10 ; les contrats entre tâches (§10, fin) sont créés en souches par T60 dans sa première livraison (un jour au plus), puis chacun remplace ses souches. Besoin dans le dossier d'un autre : `docs/plan/requests/<id>.md`.
+- `web/package.json` et `pnpm-lock.yaml` appartiennent à T60, qui ajoute d'emblée toutes les dépendances de `docs/design/web.md` §12 ; aucune autre dépendance sans demande.
 - Interface en français, aucune ressource tierce hors tuiles (§8.5), aucun `{@html}` sur une donnée de l'API, testids de `docs/qa/parcours.md` déclarés dans `features/<f>/testids.ts`.
-- Captures de relecture : chaque tâche joint à son compte rendu les captures de ses écrans à 1440 × 900 et 1024 × 768, thème clair et sombre, produites par `node qa/shots.mjs --role <rôle> --path <url> [--size 1024x768] [--theme dark]` (livré par T50 en premier ; en attendant, `npx playwright screenshot --viewport-size=1440,900 <url> <fichier>` sur les pages publiques). Le lead les relit contre les maquettes avant d'accepter.
+- Captures de relecture : chaque tâche joint à son compte rendu les captures de ses écrans à 1440 × 900 et 1024 × 768, thème clair et sombre, produites par `node qa/shots.mjs --role <rôle> --path <url> [--size 1024x768] [--theme dark]` (livré par T70 en premier ; en attendant, `npx playwright screenshot --viewport-size=1440,900 <url> <fichier>` sur les pages publiques). Le lead les relit contre les maquettes avant d'accepter.
 - Vérifications communes (préfixées par `rtk`) :
 ```bash
 cd web && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build && node scripts/size.mjs
@@ -495,69 +495,69 @@ cd qa && pnpm install --frozen-lockfile && node --test
 qa/run.sh --only web --scenario '<scénarios de la tâche>'
 ```
 
-### T40 Coquille, système de design, session — vague 8, opus
+### T60 Coquille, système de design, session — vague 8, opus
 
 Chemins : `web/package.json`, `web/pnpm-lock.yaml`, `web/vite.config.ts`, `web/tsconfig*.json`, `web/index.html`, `web/src/main.ts`, `web/src/app/**`, `web/src/lib/ui/**`, `web/src/lib/session/**`, `web/src/styles/**`, `web/src/features/{auth,public}/**`, `web/scripts/size.mjs`, souches des contrats de §10.
 
 Livrables :
 - Échafaudage : arborescence de `docs/design/web.md` §10, déplacement de l'existant (routes d'analyse vers `features/analysis/`, SQL vers `features/sql/`, `src/admin/` vers `features/admin/`) sans changer leur comportement ; souches typées des contrats (`routes.ts` par feature, `openPanel`, `useQuery`/`mutate`, `selection.ts`, `lib/media/index.ts`, `features/moderation/index.ts`) ; à livrer en premier pour débloquer les autres tâches.
 - Jetons (§2 à §5, clair et sombre) et test unitaire des contrastes ; police Plex auto-hébergée (vérifier `tnum` et U+202F, §3) ; composants du §6 sauf table, carte et médias ; icônes Lucide.
-- Coquille W1 : barre latérale repliable, barre supérieure, fil d'Ariane, panneau latéral redimensionnable, palette W20 (commandes, navigation, `GET /search` via T41), raccourcis de web-product §2.5 et dialogue `?`, toasts avec annulation, dialogue de confirmation, états communs §8, largeurs W21 et W22.
+- Coquille W1 : barre latérale repliable, barre supérieure, fil d'Ariane, panneau latéral redimensionnable, palette W20 (commandes, navigation, `GET /search` via T61), raccourcis de web-product §2.5 et dialogue `?`, toasts avec annulation, dialogue de confirmation, états communs §8, largeurs W21 et W22.
 - Session §5 : connexion `session: web`, jeton en mémoire, rafraîchissement sérialisé par Web Locks, `BroadcastChannel`, reprise au rechargement, écrans W19 et bloquants (attente, consentement, règles, suppression programmée, 2FA requise), inscription, codes de secours, récupération ; test qui refuse `{@html` dans `web/src`.
 - Pages publiques : accueil W2 anonyme, règles, confidentialité et à propos (contenu de `GET /reference`, liens vers le site Pages pour les textes canoniques).
 - `scripts/size.mjs` : tailles brotli par morceau contre les budgets du §11, échec au-delà.
 
 Démarre maintenant (dépend de T28, fait). Scénarios : P35, P36, P46 (étapes 1, 3, 4, 6, 7, 9).
 
-### T41 Couche de données, URL, exports — vague 8, sonnet
+### T61 Couche de données, URL, exports — vague 8, sonnet
 
 Chemins : `web/src/lib/{api,data,url,export}/**`, `web/scripts/gen-api.mjs`.
 
 Livrables : types générés depuis `docs/api/openapi.yaml` par `openapi-typescript` au `pnpm install` (non versionnés) ; client fetch (jeton de `lib/session`, `Problem` typé, 401 → rafraîchissement unique puis rejeu) ; cache stale-while-revalidate de 30 s, revalidation au retour sur l'onglet et après écriture, jamais d'interrogation périodique ; `mutate` optimiste avec annulation (pile par onglet, `Ctrl+Z`), `If-Match` et dialogue de conflit 412 (W5), regroupement en `POST /batch` ; état d'URL canonique (§2.6 : sérialisation, ordre des clés, push/replace coalescés sur 600 ms) ; exports CSV (RFC 4180, colonnes visibles, jamais `farmer_contact`) et PNG (titre, filtres, n, date incrustés) ; tests unitaires (sérialisation aller-retour, coalescence, annulation, rejeu après 401, CSV).
 
-Démarre maintenant ; `If-Match`, `/batch`, `/search`, `/me/views` contre des doublures tant que T52 n'est pas livré.
+Démarre maintenant ; `If-Match`, `/batch`, `/search`, `/me/views` contre des doublures tant que T72 n'est pas livré.
 
-### T42 Carte et espace de travail — vague 8, sonnet
+### T62 Carte et espace de travail — vague 8, sonnet
 
 Chemins : `web/src/lib/map/**`, `web/src/features/workspace/**`.
 
-Livrables : W3 : carte MapLibre (fonds OpenFreeMap et IGN orthophoto, couches observations, nids, mailles floutées, secteurs, densité, légende, échelle, damier en build QA), vue partagée redimensionnable avec le tableau de T43, sélection synchronisée (clic, `Ctrl+clic`, `Maj+glisser`, survol croisé), barre d'actions de la sélection, cadrage `f`, modes `m`/`t`, lien de vue, export PNG ; `data-*` et `window.__sbQa.map.project` de `docs/qa/parcours.md` §0 ; regroupement au-delà de 2 000 points sous le zoom 9 ; budget 20 000 points.
+Livrables : W3 : carte MapLibre (fonds OpenFreeMap et IGN orthophoto, couches observations, nids, mailles floutées, secteurs, densité, légende, échelle, damier en build QA), vue partagée redimensionnable avec le tableau de T63, sélection synchronisée (clic, `Ctrl+clic`, `Maj+glisser`, survol croisé), barre d'actions de la sélection, cadrage `f`, modes `m`/`t`, lien de vue, export PNG ; `data-*` et `window.__sbQa.map.project` de `docs/qa/parcours.md` §0 ; regroupement au-delà de 2 000 points sous le zoom 9 ; budget 20 000 points.
 
-Démarre maintenant avec `view=full` paginé ; passe à `view=summary` après T52. Scénarios : P37, P46 étape 6.
+Démarre maintenant avec `view=full` paginé ; passe à `view=summary` après T72. Scénarios : P37, P46 étape 6.
 
-### T43 Tableaux, panneaux, fiches, profils — vague 8, sonnet
+### T63 Tableaux, panneaux, fiches, profils — vague 8, sonnet
 
 Chemins : `web/src/lib/table/**`, `web/src/features/{observations,nests,users}/**`.
 
 Livrables : DataTable virtualisée (W4 : tri multiple, choix et ordre des colonnes, densités, filtres en puces, recherche, vues enregistrées `/me/views`, mode client jusqu'à 20 000 lignes, sélection, clavier `j`/`k`/`Entrée`/`.`/`,`, `aria-rowcount`, édition en ligne avec annulation, modification en lot) ; panneaux d'observation et de nid (W5 : badge de floutage, votes, itinéraire, envoi au téléphone par QR `uqr`, menu `⋯` branché sur `features/moderation`) ; fiche de nid W6 (chronologie, visites et poussins éditables en ligne, transitions, bordereau exact) ; profil public.
 
-Démarre maintenant en lecture ; édition (`If-Match`, `/batch`) après T52. Scénarios : P38, P40, P44 (étapes 1, 2, 7, 11, 12), P46 étapes 2, 10.
+Démarre maintenant en lecture ; édition (`If-Match`, `/batch`) après T72. Scénarios : P38, P40, P44 (étapes 1, 2, 7, 11, 12), P46 étapes 2, 10.
 
-### T44 Saisie, médias, photothèque — vague 8, sonnet
+### T64 Saisie, médias, photothèque — vague 8, sonnet
 
 Chemins : `web/src/lib/media/**`, `web/src/features/{entry,media}/**`.
 
-Livrables : formulaires d'observation et de nid W7 (formats de coordonnées, carte de pointage, résumé d'erreurs, « Enregistrer et nouvelle », derniers choix en `sb.u.*`) ; saisie en série W8 (collage TSV, correspondances, 200 lignes par `/batch`) ; import W9 par glisser-déposer : worker jpegli (module de T29) avec repli `OffscreenCanvas`, retouche (rotation, recadrage, luminosité), détection de flou, HEIC refusé avec message, vidéo par Mediabunny (découpe 30 s, transcodage, affiche, envoi par morceaux de 1 Mio, `beforeunload`), visionneuse W10, photothèque `/medias` (`GET /media` après T52, en attendant par parent).
+Livrables : formulaires d'observation et de nid W7 (formats de coordonnées, carte de pointage, résumé d'erreurs, « Enregistrer et nouvelle », derniers choix en `sb.u.*`) ; saisie en série W8 (collage TSV, correspondances, 200 lignes par `/batch`) ; import W9 par glisser-déposer : worker jpegli (module de T29) avec repli `OffscreenCanvas`, retouche (rotation, recadrage, luminosité), détection de flou, HEIC refusé avec message, vidéo par Mediabunny (découpe 30 s, transcodage, affiche, envoi par morceaux de 1 Mio, `beforeunload`), visionneuse W10, photothèque `/medias` (`GET /media` après T72, en attendant par parent).
 
 Démarre maintenant (jpegli en repli tant que T29 n'est pas livré). Scénarios : P39 étapes 1 à 6, 13, 14 ; P41.
 
-### T45 Analyse et données ouvertes — vague 8, sonnet
+### T65 Analyse et données ouvertes — vague 8, sonnet
 
 Chemins : `web/src/lib/opendata/**`, `web/src/features/{analysis,data}/**`.
 
-Livrables : pages `/analyse/*` W11 et W12 (`docs/analytics.md` §5) : tableau de bord croisé, filtre croisé en moins de 300 ms, intervalles de §6 (`stats.ts` testé contre `qa/seed/expected.json`), vues « Tableau », exports, carte (mailles, départements, secteurs, hachures d'effectif faible), superposition des saisons ; `/donnees` et dictionnaire ; worker DuckDB partagé avec T46 (`lib/opendata/duckdb.ts`).
+Livrables : pages `/analyse/*` W11 et W12 (`docs/analytics.md` §5) : tableau de bord croisé, filtre croisé en moins de 300 ms, intervalles de §6 (`stats.ts` testé contre `qa/seed/expected.json`), vues « Tableau », exports, carte (mailles, départements, secteurs, hachures d'effectif faible), superposition des saisons ; `/donnees` et dictionnaire ; worker DuckDB partagé avec T66 (`lib/opendata/duckdb.ts`).
 
-Démarre maintenant. Scénarios : P16, P42 ; accueil public de T40 alimenté par `lib/opendata`.
+Démarre maintenant. Scénarios : P16, P42 ; accueil public de T60 alimenté par `lib/opendata`.
 
-### T46 Atelier SQL — vague 8, sonnet
+### T66 Atelier SQL — vague 8, sonnet
 
 Chemins : `web/src/features/sql/**`.
 
-Livrables : W13 : CodeMirror 6 (`@codemirror/lang-sql`, complétion depuis le schéma DuckDB), arbre du schéma avec descriptions du dictionnaire, exécution annulable dans le worker de T45, résultats virtualisés (`lib/table`, 100 000 lignes), graphe rapide Plot, historique local, requêtes enregistrées (`/me/views?kind=sql`), exemples, chargement d'un CSV local, exports CSV, Parquet, PNG, partage par `#q=`.
+Livrables : W13 : CodeMirror 6 (`@codemirror/lang-sql`, complétion depuis le schéma DuckDB), arbre du schéma avec descriptions du dictionnaire, exécution annulable dans le worker de T65, résultats virtualisés (`lib/table`, 100 000 lignes), graphe rapide Plot, historique local, requêtes enregistrées (`/me/views?kind=sql`), exemples, chargement d'un CSV local, exports CSV, Parquet, PNG, partage par `#q=`.
 
 Démarre maintenant. Scénario : P17.
 
-### T47 Administration — vague 8, sonnet (absorbe T33)
+### T67 Administration — vague 8, sonnet (absorbe T33)
 
 Chemins : `web/src/features/admin/**` sauf `admin/reports/`.
 
@@ -565,23 +565,23 @@ Livrables : W14 à W17 et architecture §16.2 : accueil, validations au clavier 
 
 Après T30 (fait ou en cours : contre doublures sinon). Scénarios : P32, P45 étapes 2, 7, 8, P46 étape 8, P47.
 
-### T48 Modération — vague 8, sonnet (absorbe T37)
+### T68 Modération — vague 8, sonnet (absorbe T37)
 
 Chemins : `web/src/features/moderation/**` (dont la page `/admin/signalements` et `admin.reports.*`).
 
-Livrables : dialogue de signalement (motifs de `GET /reference`, commentaire 500, obligatoire pour `other`, message et « Masquer aussi »), masquage et levée, projection « Utilisateur masqué » (contrat `features/moderation/index.ts` utilisé par T43 et T44), file des signalements en maître-détail (W17 : âge, aperçu, auteurs des signalements, décisions au clavier `d`/`t`/`s`, filtre ouverts/traités, une colonne sous 768 px), compteurs de la barre latérale.
+Livrables : dialogue de signalement (motifs de `GET /reference`, commentaire 500, obligatoire pour `other`, message et « Masquer aussi »), masquage et levée, projection « Utilisateur masqué » (contrat `features/moderation/index.ts` utilisé par T63 et T64), file des signalements en maître-détail (W17 : âge, aperçu, auteurs des signalements, décisions au clavier `d`/`t`/`s`, filtre ouverts/traités, une colonne sous 768 px), compteurs de la barre latérale.
 
 Après T35. Scénarios : P34, P44 étapes 3 à 6, 8 à 10.
 
-### T49 Compte et corbeille — vague 8, sonnet
+### T69 Compte et corbeille — vague 8, sonnet
 
 Chemins : `web/src/features/{account,trash}/**`.
 
-Livrables : W18 : profil, sécurité (2FA avec QR `uqr`, codes de secours avec copie et téléchargement, journal de sécurité), préférences (thème, densité, raccourcis), mes signalements et utilisateurs masqués (composants de T48), données (export RGPD, suppression du compte avec délai et mode) ; corbeille `/corbeille` (jours restants, restaurer, supprimer définitivement, vider, actions en lot).
+Livrables : W18 : profil, sécurité (2FA avec QR `uqr`, codes de secours avec copie et téléchargement, journal de sécurité), préférences (thème, densité, raccourcis), mes signalements et utilisateurs masqués (composants de T68), données (export RGPD, suppression du compte avec délai et mode) ; corbeille `/corbeille` (jours restants, restaurer, supprimer définitivement, vider, actions en lot).
 
 Démarre maintenant ; corbeille après T30. Scénario : P43.
 
-### T50 QA web — vague 8, sonnet
+### T70 QA web — vague 8, sonnet
 
 Chemins : `qa/**`, `web/e2e/**`.
 
@@ -591,9 +591,9 @@ Livrables, dans cet ordre :
 3. Seed et fichiers : `admin_sans2fa`, `qa/fixtures/{serie.tsv,local.csv,secteur_sud.geojson}`, `qa/images/blurry.jpg`, `qa/media/harrier.heic` (générés, fictifs) ; valeurs attendues ajoutées à `qa/seed/expected.json` (intervalles, comparaison, effort).
 4. Scénarios web P16, P17, P32, P34 à P47 automatisés au fur et à mesure des livraisons ; suppression de `web/e2e/support/flutter.ts` et des tests web-app P01, P02, P08 ; matrice des rôles §4 jouée.
 
-Démarre maintenant (étapes 1 à 3 ; les scénarios suivent les tâches). Vérifications : `rtk qa/run.sh --only web` vert après T40 à T49.
+Démarre maintenant (étapes 1 à 3 ; les scénarios suivent les tâches). Vérifications : `rtk qa/run.sh --only web` vert après T60 à T69.
 
-### T51 Conséquences dans le dépôt — vague 8, sonnet
+### T71 Conséquences dans le dépôt — vague 8, sonnet
 
 Chemins : `.github/workflows/{ci,qa}.yml` (et tout workflow qui lance `flutter build web`), `docker-compose.yml`, `deploy/web/**`, `deploy/compose.local.yml`, `README.md`, `CLAUDE.md` (carte du dépôt et commandes), `docs/repo-organisation.md`, `docs/deploy/**` (`coolify.md`), `docs/release/**` (`release-process.md`, `github.md`), `docs/install/**`, `docs/qa/agent-runbook.md`, `site/**` (présent sur `main`, qui a aussi supprimé `release-web.yml` : rebaser d'abord).
 
@@ -606,7 +606,7 @@ Livrables :
 
 Démarre maintenant. Vérifications : `docker compose build web`, `curl -sI` sur l'image locale (en-têtes), `actionlint` si présent, liens de `site/` vérifiés.
 
-### T52 Serveur : API de bureau — vague 8, sonnet
+### T72 Serveur : API de bureau — vague 8, sonnet
 
 Chemins : `server/**` (dégel ciblé : `routes/{observations,nests,batch,search,media,me}.rs`, `domain/`, `auth/` (inactivité web), `config.rs`, `migrations/0005_web.sql`), `server/tests/web_*.rs`.
 
@@ -615,13 +615,13 @@ Tests : chaque filtre et tri, `limit` 5 000 en résumé et 422 au-delà, `farmer
 
 Après T30 puis T35 (mêmes fichiers). Vérifications : comme T01 ; `npx --yes @redocly/cli lint --config .github/redocly.yaml docs/api/openapi.yaml`.
 
-### T53 Retrait de la plateforme web de l'app Flutter — vague 8, lead
+### T73 Retrait de la plateforme web de l'app Flutter — vague 8, lead
 
 Chemins (gelés) : `app/web/**`, `app/lib/core/**` (stockage du jeton en `localStorage`, base drift wasm, branches `kIsWeb`), `app/lib/bootstrap.dart` (`ensureSemantics`), `app/packages/busard_media/` (implémentation web, `app/web/vendor/mediabunny/**`), `app/pubspec.yaml` si des dépendances web seules disparaissent.
 
 Livrables : suppression de la plateforme web et de son code ; `flutter build web` n'est plus une vérification ; app Android, iOS et Linux inchangées. Vérifications : comme T02 sans `flutter build web` ; `rtk qa/run.sh --only app`.
 
-Démarre maintenant ; à fusionner avec T51 (la CI ne doit plus construire le web).
+Démarre maintenant ; à fusionner avec T71 (la CI ne doit plus construire le web).
 
 ## 5. Plus tard (hors contrat v1)
 

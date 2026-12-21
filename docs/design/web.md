@@ -30,7 +30,7 @@ Tableaux de bord : tuiles de 2 colonnes, graphes de 6 ou 12 colonnes, hauteur de
 
 Décision : **une seule police auto-hébergée, IBM Plex Sans Variable** (licence SIL OFL 1.1), sous-ensemble latin, graisses 100 à 700, style droit uniquement (l'italique n'est pas utilisé : l'emphase passe par la graisse ou la couleur). Paquet `@fontsource-variable/ibm-plex-sans` 5.3.1 (fichier `ibm-plex-sans-latin-wght-normal.woff2`, 44,6 Kio), copié dans le build par Vite et servi par le conteneur : **aucun CDN de polices**. Repli : `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`. Chasse fixe (SQL, identifiants, codes de marque, coordonnées) : pile système `ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace`, sans seconde police téléchargée.
 
-Pourquoi Plex plutôt que les polices système : les captures QA (Chromium sous Linux) et les écrans des utilisateurs (Windows, macOS) doivent être identiques pour que la relecture visuelle vaille ; Plex a une voix technique et lisible en petit corps, distincte de l'Inter omniprésente des gabarits d'administration ; 45 Kio, chargée avec `font-display: swap` et préchargée (`<link rel="preload">`). À vérifier par T40 : chiffres tabulaires (`font-variant-numeric: tabular-nums`) et espace fine insécable (U+202F) présents dans le sous-ensemble ; sinon ajouter le sous-ensemble `latin-ext` (30,2 Kio).
+Pourquoi Plex plutôt que les polices système : les captures QA (Chromium sous Linux) et les écrans des utilisateurs (Windows, macOS) doivent être identiques pour que la relecture visuelle vaille ; Plex a une voix technique et lisible en petit corps, distincte de l'Inter omniprésente des gabarits d'administration ; 45 Kio, chargée avec `font-display: swap` et préchargée (`<link rel="preload">`). À vérifier par T60 : chiffres tabulaires (`font-variant-numeric: tabular-nums`) et espace fine insécable (U+202F) présents dans le sous-ensemble ; sinon ajouter le sous-ensemble `latin-ext` (30,2 Kio).
 
 | Jeton | Taille / interligne | Graisse | Usage |
 |---|---|---|---|
@@ -174,7 +174,7 @@ Niveau visé : WCAG 2.2 AA.
 - Gestion du focus : ouverture de panneau → titre du panneau ; fermeture → élément d'origine ; changement de route → titre `h1` de la page et annonce du titre ; suppression d'une ligne → ligne suivante.
 - Lecteurs d'écran : régions nommées, `aria-live` pour toasts, résultats de filtres (« 63 nids »), fin de chargement et erreurs ; tableaux en `grid` avec `aria-rowcount` ; graphes avec titre, résumé textuel et bascule Tableau ; carte doublée par le tableau (toute information de la carte est dans le tableau).
 - Zoom 200 % et texte agrandi sans perte de fonction (à 1440 px, le zoom 200 % équivaut à la mise en page 720 px : repli contrôlé).
-- Contrastes : §4, vérifiés par un test automatisé (`axe-core` n'est pas ajouté ; T50 utilise le contrôle d'accessibilité de Playwright `page.accessibility` et des assertions de rôle, plus un test unitaire des ratios des jetons).
+- Contrastes : §4, vérifiés par un test automatisé (`axe-core` n'est pas ajouté ; T70 utilise le contrôle d'accessibilité de Playwright `page.accessibility` et des assertions de rôle, plus un test unitaire des ratios des jetons).
 - Raccourcis à une touche désactivables (WCAG 2.1.4).
 
 ## 10. Architecture du code (`web/`)
@@ -182,37 +182,37 @@ Niveau visé : WCAG 2.2 AA.
 ```
 web/src/
   main.ts, App.svelte
-  app/            coquille, routeur, table des routes, palette, raccourcis, panneau, erreurs     T40
-  lib/ui/         composants du §6 (sauf table, carte, médias)                                 T40
-  lib/session/    connexion web, jetons en mémoire, verrou Web Locks, BroadcastChannel          T40
-  lib/api/        types générés depuis openapi.yaml (non versionnés), client fetch, erreurs     T41
-  lib/data/       cache de requêtes, mutations, /batch, annulation, If-Match                    T41
-  lib/url/        état d'URL canonique (sérialisation, push/replace coalescés)                  T41
-  lib/export/     CSV, PNG, téléchargement (reprend csv.ts, download.ts, share.ts)              T41
-  lib/table/      DataTable virtualisée, colonnes, filtres, vues enregistrées                   T43
-  lib/map/        MapLibre, couches, mailles floutées, légende, styles                           T42
-  lib/media/      worker jpegli, pipeline photo, transcodage vidéo, envois, visionneuse          T44
-  lib/opendata/   worker DuckDB, snapshot, schéma, dictionnaire, statistiques et intervalles     T45
-  features/auth/        connexion, inscription, récupération, 2FA, attente, consentement, règles, suppression programmée   T40
-  features/public/      accueil, règles, confidentialité, à propos                              T40
-  features/workspace/   espace carte /carte, /observations, /nids (composition, sélection)      T42
-  features/observations/ colonnes, panneau, fiche pleine page                                   T43
-  features/nests/       colonnes, panneau, fiche de nid, visites, poussins                       T43
-  features/users/       profil public, recommandation                                           T43
-  features/entry/       formulaires d'observation et de nid, saisie en série                    T44
-  features/media/       photothèque                                                             T44
-  features/analysis/    pages /analyse/*                                                        T45
-  features/data/        /donnees, dictionnaire                                                  T45
-  features/sql/         atelier SQL                                                             T46
-  features/admin/       administration sauf signalements                                         T47
-  features/moderation/  dialogue de signalement, masquage, /admin/signalements                   T48
-  features/account/     /compte/*                                                               T49
-  features/trash/       /corbeille                                                              T49
+  app/            coquille, routeur, table des routes, palette, raccourcis, panneau, erreurs     T60
+  lib/ui/         composants du §6 (sauf table, carte, médias)                                 T60
+  lib/session/    connexion web, jetons en mémoire, verrou Web Locks, BroadcastChannel          T60
+  lib/api/        types générés depuis openapi.yaml (non versionnés), client fetch, erreurs     T61
+  lib/data/       cache de requêtes, mutations, /batch, annulation, If-Match                    T61
+  lib/url/        état d'URL canonique (sérialisation, push/replace coalescés)                  T61
+  lib/export/     CSV, PNG, téléchargement (reprend csv.ts, download.ts, share.ts)              T61
+  lib/table/      DataTable virtualisée, colonnes, filtres, vues enregistrées                   T63
+  lib/map/        MapLibre, couches, mailles floutées, légende, styles                           T62
+  lib/media/      worker jpegli, pipeline photo, transcodage vidéo, envois, visionneuse          T64
+  lib/opendata/   worker DuckDB, snapshot, schéma, dictionnaire, statistiques et intervalles     T65
+  features/auth/        connexion, inscription, récupération, 2FA, attente, consentement, règles, suppression programmée   T60
+  features/public/      accueil, règles, confidentialité, à propos                              T60
+  features/workspace/   espace carte /carte, /observations, /nids (composition, sélection)      T62
+  features/observations/ colonnes, panneau, fiche pleine page                                   T63
+  features/nests/       colonnes, panneau, fiche de nid, visites, poussins                       T63
+  features/users/       profil public, recommandation                                           T63
+  features/entry/       formulaires d'observation et de nid, saisie en série                    T64
+  features/media/       photothèque                                                             T64
+  features/analysis/    pages /analyse/*                                                        T65
+  features/data/        /donnees, dictionnaire                                                  T65
+  features/sql/         atelier SQL                                                             T66
+  features/admin/       administration sauf signalements                                         T67
+  features/moderation/  dialogue de signalement, masquage, /admin/signalements                   T68
+  features/account/     /compte/*                                                               T69
+  features/trash/       /corbeille                                                              T69
 web/public/jpegli/      jpegli.wasm, jpegli.mjs (générés par T29, non versionnés)
-web/e2e/                scénarios Playwright                                                    T50
+web/e2e/                scénarios Playwright                                                    T70
 ```
 
-Contrats entre tâches (créés par T40 en premier, sous forme de types et de souches, puis chaque tâche remplace ses souches) :
+Contrats entre tâches (créés par T60 en premier, sous forme de types et de souches, puis chaque tâche remplace ses souches) :
 - **Routes** : chaque feature exporte `routes.ts` : `{ path, load: () => import('./Page.svelte'), title, crumbs, access: 'public' | 'user' | 'admin', nav?: { group, icon, order, count? } }[]`. `app/routes.ts` concatène ces listes ; ajouter une route ne touche que la feature.
 - **Panneau** : `openPanel({ kind: 'observation' | 'nest' | 'user' | 'media', id })` et `closePanel()` (`app/panel.ts`), état dans `fiche=` ; chaque feature enregistre son composant de panneau dans son `panel.ts`.
 - **Modération** : `features/moderation/index.ts` exporte `openReportDialog(target)` et `toggleBlock(userId)`, appelés par les panneaux, la visionneuse et les profils.
