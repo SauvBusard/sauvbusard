@@ -54,3 +54,9 @@ th { color: var(--muted); font-weight: 600; }
 .partner { text-align: center; margin: 32px 0 0; }
 .partner img { height: 84px; background: #fff; border-radius: 8px; }
 footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; padding: 20px 0 40px; }
+a:focus-visible, .btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+header.bar a:focus-visible { outline-color: #fff; }
+header.bar nav a[aria-current="page"] { text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; }
+.rules { padding-left: 1.4em; }
+.rules li { margin: 10px 0; }
+td, th, li, p { overflow-wrap: anywhere; }
