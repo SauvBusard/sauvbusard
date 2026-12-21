@@ -42,10 +42,10 @@
   const views = $derived(query.data ?? []);
 
   const columns: ColumnDef<SavedView>[] = [
-    col('name', 'Nom', 340, (v) => v.name, { rich: true }),
-    col('kind', 'Écran', 180, (v) => VIEW_KIND_LABELS[v.kind] ?? v.kind),
-    col('updated', 'Modifiée', 120, (v) => v.updated_at, { text: (v) => formatDate(v.updated_at) }),
-    col('actions', 'Actions', 120, () => null, { rich: true, text: () => '', exportable: false }),
+    col('name', 'Nom', 260, (v) => v.name, { rich: true }),
+    col('kind', 'Écran', 130, (v) => VIEW_KIND_LABELS[v.kind] ?? v.kind),
+    col('updated', 'Modifiée', 110, (v) => v.updated_at, { text: (v) => formatDate(v.updated_at) }),
+    col('actions', 'Actions', 130, () => null, { rich: true, text: () => '', exportable: false }),
   ];
   const grid = createGrid(() => columns);
 
