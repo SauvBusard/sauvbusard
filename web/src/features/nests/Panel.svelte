@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ExpandIcon from '@lucide/svelte/icons/maximize-2';
   import { sectorName } from '../../lib/table/sectors.svelte';
   import CopyIcon from '@lucide/svelte/icons/copy';
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
@@ -158,17 +159,17 @@
         <section>
           <h4>Lieu</h4>
           <dl>
-            <dt>Lieu-dit</dt><dd>{nest.lieu_dit ?? '—'}</dd>
-            <dt>Commune (INSEE)</dt><dd class="mono">{nest.commune_insee ?? '—'}</dd>
-            <dt>Département</dt><dd>{nest.departement_code ?? '—'}</dd>
+            <dt>Lieu-dit</dt><dd>{nest.lieu_dit ?? '–'}</dd>
+            <dt>Commune (INSEE)</dt><dd>{nest.commune_insee ?? '–'}</dd>
+            <dt>Département</dt><dd>{nest.departement_code ?? '–'}</dd>
             <dt>Secteur</dt><dd>{sectorName(nest.sector_id)}</dd>
-            {#if nest.local_code}<dt>Code local</dt><dd class="mono">{nest.local_code}</dd>{/if}
+            {#if nest.local_code}<dt>Code local</dt><dd>{nest.local_code}</dd>{/if}
           </dl>
         </section>
       {:else}
         <section>
           <h4>Lieu</h4>
-          <dl><dt>Département</dt><dd>{nest.departement_code ?? '—'}</dd></dl>
+          <dl><dt>Département</dt><dd>{nest.departement_code ?? '–'}</dd></dl>
         </section>
       {/if}
 
@@ -186,12 +187,12 @@
           <dt>Nid localisé</dt><dd class="tnum">{formatDate(nest.nest_found_on)}</dd>
           <dt>Envol prévu</dt><dd class="tnum">{formatDate(nest.fledging_on)}</dd>
           <dt>Moisson</dt><dd class="tnum">{formatDate(nest.harvest_on)}</dd>
-          <dt>Culture</dt><dd>{nest.habitat ? labelOf(fullReference.value?.habitats, nest.habitat) : '—'}</dd>
+          <dt>Culture</dt><dd>{nest.habitat ? labelOf(fullReference.value?.habitats, nest.habitat) : '–'}</dd>
           <dt>Protection</dt><dd>{labelOf(fullReference.value?.protection_methods, nest.protection_method)}</dd>
           <dt>Accord agriculteur</dt><dd>{labelOf(fullReference.value?.farmer_agreements, nest.farmer_agreement)}</dd>
-          <dt>Œufs</dt><dd class="tnum">{nest.eggs_count === null ? '—' : formatInt(nest.eggs_count)}</dd>
-          <dt>Poussins (max)</dt><dd class="tnum">{nest.chicks_max === null ? '—' : formatInt(nest.chicks_max)}</dd>
-          <dt>Jeunes à l’envol</dt><dd class="tnum">{nest.fledged_total === null ? '—' : formatInt(nest.fledged_total)}</dd>
+          <dt>Œufs</dt><dd class="tnum">{nest.eggs_count === null ? '–' : formatInt(nest.eggs_count)}</dd>
+          <dt>Poussins (max)</dt><dd class="tnum">{nest.chicks_max === null ? '–' : formatInt(nest.chicks_max)}</dd>
+          <dt>Jeunes à l’envol</dt><dd class="tnum">{nest.fledged_total === null ? '–' : formatInt(nest.fledged_total)}</dd>
         </dl>
       </section>
 
@@ -219,7 +220,7 @@
     </div>
 
     <footer>
-      <Button size="sm" href={href(fullPath)} testid={TID.panelOpen}>Ouvrir la fiche <span class="muted">⇧⏎</span></Button>
+      <Button size="sm" icon={ExpandIcon} href={href(fullPath)} testid={TID.panelOpen}>Ouvrir la fiche <span class="muted">⇧⏎</span></Button>
       {#if can.edit}
         <Button size="sm" icon={PencilIcon} href={href(`${fullPath}?onglet=form`)} testid={TID.panelEdit}>Modifier</Button>
       {/if}

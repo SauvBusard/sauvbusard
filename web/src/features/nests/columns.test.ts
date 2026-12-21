@@ -34,7 +34,7 @@ describe('nest columns', () => {
     expect(cols.filter((c) => c.defaultVisible).map((c) => c.key)).toEqual(NEST_DEFAULT_COLUMNS);
   });
   it('never invents a code for a blurred nest', () => {
-    expect(by('national_code').text(row({ national_code: null, location_precision: 'blurred' }))).toBe('—');
+    expect(by('national_code').text(row({ national_code: null, location_precision: 'blurred' }))).toBe('–');
     expect(by('national_code').text(row())).toBe('26CP54528A');
   });
   it('only maps API sort keys of the nest enum', () => {

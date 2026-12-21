@@ -364,10 +364,14 @@
     }
   });
 
-  const tabs = $derived([
-    { value: 'observations', label: 'Observations', count: obsQuery.data ? obsRows.length : undefined },
-    { value: 'nests', label: 'Nids', count: nestQuery.data ? nestRows.length : undefined },
-  ]);
+  const other = $derived.by(() => {
+    if (kind === 'nest') return obsQuery.data ? { count: obsRows.length, noun: ['observation', 'observations'] } : null;
+    return nestQuery.data ? { count: nestRows.length, noun: ['nid', 'nids'] } : null;
+  });
+  const tabs = [
+    { value: 'observations', label: 'Observations' },
+    { value: 'nests', label: 'Nids' },
+  ];
   let tabValue = $state('observations');
   $effect(() => {
     tabValue = kind === 'nest' ? 'nests' : 'observations';
@@ -390,7 +394,7 @@
   <div class="subbar">
     {#if !failure}
       <span class="count" data-testid={TID.count} aria-live="polite">
-        {#if loading}Chargement…{:else}<strong>{formatInt(tableRows.length)}</strong> {tableRows.length > 1 ? noun[1] : noun[0]}{#if tableRows.length !== activeCount}<span class="of">&nbsp;sur {formatInt(activeCount)}</span>{/if}{/if}
+        {#if loading}Chargement…{:else}<strong>{formatInt(tableRows.length)}</strong> {tableRows.length > 1 ? noun[1] : noun[0]}{#if tableRows.length !== activeCount}<span class="of">&nbsp;sur {formatInt(activeCount)}</span>{/if}{#if mode === 'map' && other !== null}<span class="of">&nbsp;·&nbsp;{formatInt(other.count)} {other.count > 1 ? other.noun[1] : other.noun[0]}</span>{/if}{/if}
       </span>
     {/if}
     {#if selection.ids.length > 50}<span class="hint">Sélection trop longue pour l’adresse : elle n’est pas partagée.</span>{/if}

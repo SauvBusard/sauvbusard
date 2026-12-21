@@ -49,6 +49,7 @@
     rowDisabled,
     toolbar = true,
     toolbarEnd,
+    hideCount = false,
     noun = ['ligne', 'lignes'],
     defaultVisible = [],
     onvisible,
@@ -95,6 +96,7 @@
     rowDisabled?: (r: R) => boolean;
     toolbar?: boolean;
     toolbarEnd?: Snippet;
+    hideCount?: boolean;
     noun?: [string, string];
     defaultVisible?: string[];
     onvisible?: (next: string[]) => void;
@@ -524,7 +526,7 @@
       {#if onvisible}<ColumnMenu {columns} {visible} {defaultVisible} {onvisible} />{/if}
       {#if ondensity}<DensityMenu {density} {ondensity} />{/if}
       {@render toolbarEnd?.()}
-      <span class="count" data-testid={testids.rowcount ?? GRID.rowcount}>{countText}</span>
+      <span class={['count', { 'sr-only': hideCount }]} data-testid={testids.rowcount ?? GRID.rowcount}>{countText}</span>
     </div>
   {/if}
 </div>
@@ -689,7 +691,9 @@
   }
   .cell.mono {
     font-family: var(--font-mono);
+    font-size: 0.93em;
   }
+
   .txt {
     overflow: hidden;
     text-overflow: ellipsis;

@@ -142,15 +142,17 @@
   </div>
 
   <div class="tail">
+    {#if hasAny}
+      <Button variant="quiet" size="sm" onclick={clearAll} testid={FILTERS.clear}>Effacer les filtres</Button>
+    {/if}
     <label class="text">
       <SearchIcon size={14} strokeWidth={1.75} aria-hidden="true" />
       <span class="sr-only">Filtre texte</span>
       <input bind:this={input} type="search" placeholder="Filtrer (/)" value={text} oninput={onText} autocomplete="off" data-testid={FILTERS.text} />
     </label>
-    {#if hasAny}
-      <Button variant="quiet" size="sm" onclick={clearAll} testid={FILTERS.clear}>Effacer les filtres</Button>
+    {#if count !== null}
+      <span class={['count', { loading }]} role="status" aria-live="polite" data-testid={FILTERS.count}>{countText}</span>
     {/if}
-    <span class={['count', { loading }]} role="status" aria-live="polite" data-testid={FILTERS.count}>{countText}</span>
   </div>
 </div>
 
@@ -261,6 +263,7 @@
     gap: var(--space-3);
     flex-shrink: 0;
     margin-left: auto;
+    justify-content: flex-end;
   }
   .text {
     display: flex;

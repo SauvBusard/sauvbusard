@@ -16,6 +16,7 @@
   import { formatInt } from '../../lib/ui/format';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
+  import PageHeader from '../../lib/ui/PageHeader.svelte';
   import Meter from '../../lib/ui/Meter.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
@@ -78,6 +79,16 @@
   });
 </script>
 
+{#snippet more()}
+  {#if items.length}
+    <Menu {items} label="Plus d’actions">
+      {#snippet trigger({ props })}
+        <IconButton icon={EllipsisIcon} label="Plus d’actions" testid={TID.more} {...props} />
+      {/snippet}
+    </Menu>
+  {/if}
+{/snippet}
+
 {#if notFound}
   <EmptyState title="Utilisateur introuvable" text="Ce compte n’existe pas ou n’est plus actif." testid={TID.notFound} />
 {:else if query.error && !user}
@@ -89,7 +100,7 @@
   </div>
 {:else if user.blocked_by_me}
   <section class={['body', layout]}>
-    {#if layout === 'page'}<h2 class="name">{user.pseudonym}</h2>{/if}
+    {#if layout === 'page'}<PageHeader title={user.pseudonym} />{/if}
     <div data-testid={TID.blocked}>
       <EmptyState title="Vous avez masqué cet utilisateur" text="Ses observations, ses nids et ses médias ne vous sont plus montrés." icon={UserXIcon}>
         {#snippet action()}
@@ -100,20 +111,20 @@
   </section>
 {:else}
   <section class={['body', layout]}>
+    {#if layout === 'page'}
+      <PageHeader title={user.pseudonym} lead={user.display_name ?? undefined}>
+        {#snippet actions()}{@render more()}{/snippet}
+      </PageHeader>
+    {/if}
     <header class="head">
-      <div class="title">
-        <div class="who">
-          {#if layout === 'page'}<h2 class="name">{user.pseudonym}</h2>{/if}
-          {#if user.display_name}<p class="display">{user.display_name}</p>{/if}
+      {#if layout === 'panel'}
+        <div class="title">
+          <div class="who">
+            {#if user.display_name}<p class="display">{user.display_name}</p>{/if}
+          </div>
+          {@render more()}
         </div>
-        {#if items.length}
-          <Menu {items} label="Plus d’actions">
-            {#snippet trigger({ props })}
-              <IconButton icon={EllipsisIcon} label="Plus d’actions" testid={TID.more} {...props} />
-            {/snippet}
-          </Menu>
-        {/if}
-      </div>
+      {/if}
       <div class="badges">
         <Badge tone={user.role === 'observer' ? 'neutral' : 'info'}>{ROLE_LABELS[user.role] ?? user.role}</Badge>
         <span class="since">Membre depuis {memberSince(user.member_since)}</span>
@@ -160,7 +171,8 @@
     align-content: start;
   }
   .body.page {
-    max-width: 640px;
+    max-width: 720px;
+    gap: var(--space-4);
     padding: 0;
   }
   .title {
@@ -168,11 +180,6 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-2);
-  }
-  .name {
-    margin: 0;
-    font: var(--title-md);
-    overflow-wrap: anywhere;
   }
   .display {
     margin: 0;
@@ -183,7 +190,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    margin-top: var(--space-2);
+    margin-top: 0;
   }
   .since {
     color: var(--text-muted);

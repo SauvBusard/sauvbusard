@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatDate } from '../lib/ui/format';
   import type { Component } from 'svelte';
   import CircleDotIcon from '@lucide/svelte/icons/circle-dot';
   import CopyIcon from '@lucide/svelte/icons/copy';
@@ -36,6 +37,8 @@
 
   const canSearch = $derived(session.status === 'authenticated' && !session.gate);
   const KIND_ICON: Record<SearchHit['kind'], Component> = { observation: CircleDotIcon, nest: DiamondIcon, user: UserIcon, sector: HexagonIcon };
+  const humanDates = (text: string) => text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => formatDate(d));
+
   const KIND_LABEL: Record<SearchHit['kind'], string> = { observation: 'Observation', nest: 'Nid', user: 'Utilisateur', sector: 'Secteur' };
 
   $effect(() => {
@@ -140,7 +143,7 @@
     const results: PaletteItem[] = hits.map((hit, i) => ({
       id: `hit:${hit.kind}:${hit.id}`,
       label: `${KIND_LABEL[hit.kind]} · ${hit.label}`,
-      hint: hit.sublabel ?? undefined,
+      hint: hit.sublabel ? humanDates(hit.sublabel) : undefined,
       icon: KIND_ICON[hit.kind],
       testid: SHELL.paletteResult(i),
       onselect: (mode) => openHit(hit, mode),
