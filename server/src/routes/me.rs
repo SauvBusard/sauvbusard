@@ -31,7 +31,10 @@ pub async fn get(
         me_json(
             &mut conn,
             &actor.id,
-            &state.config.privacy_policy_version,
+            (
+                &state.config.privacy_policy_version,
+                &state.config.terms_version,
+            ),
             actor.mfa,
         )
         .await?,
@@ -110,7 +113,10 @@ pub async fn patch(
     let me = me_json(
         &mut tx,
         &actor.id,
-        &state.config.privacy_policy_version,
+        (
+            &state.config.privacy_policy_version,
+            &state.config.terms_version,
+        ),
         actor.mfa,
     )
     .await?;
@@ -221,7 +227,7 @@ pub async fn change_password(
     .await?;
     revoke_all_families(&mut tx, &actor.id, &at).await?;
     event(&mut tx, &actor.id, "password_changed", None, &at).await?;
-    let mut spec = FamilySpec::new(&state, actor.mfa, false);
+    let mut spec = FamilySpec::new(&state, actor.mfa, false, false);
     if let Some((_, web, expires)) = flags
         && web
     {
@@ -345,10 +351,39 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
         .iter()
         .map(consent_json)
         .collect();
+    let reports: Vec<Value> =
+        sqlx::query("SELECT * FROM reports WHERE reporter_id = ? ORDER BY created_at, id")
+            .bind(&actor.id)
+            .fetch_all(&mut *conn)
+            .await?
+            .iter()
+            .map(crate::routes::reports::report_json)
+            .collect();
+    let blocks: Vec<Value> = sqlx::query(
+        "SELECT blocked_id, created_at FROM user_blocks WHERE blocker_id = ? ORDER BY created_at",
+    )
+    .bind(&actor.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .iter()
+    .map(|r| json!({"user_id": r.get::<String, _>("blocked_id"), "created_at": r.get::<String, _>("created_at")}))
+    .collect();
+    let terms: Vec<Value> = sqlx::query(
+        "SELECT terms_version, accepted_at FROM terms_acceptances WHERE user_id = ? ORDER BY accepted_at",
+    )
+    .bind(&actor.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .iter()
+    .map(|r| json!({"terms_version": r.get::<String, _>("terms_version"), "accepted_at": r.get::<String, _>("accepted_at")}))
+    .collect();
     let user = me_json(
         &mut conn,
         &actor.id,
-        &state.config.privacy_policy_version,
+        (
+            &state.config.privacy_policy_version,
+            &state.config.terms_version,
+        ),
         actor.mfa,
     )
     .await?;
@@ -356,6 +391,9 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
         "generated_at": time::now(),
         "user": user,
         "consents": consents,
+        "terms_acceptances": terms,
+        "reports": reports,
+        "blocks": blocks,
         "observations": obs,
         "nests": nest_list,
         "nest_visits": visits,

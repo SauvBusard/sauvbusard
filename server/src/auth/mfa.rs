@@ -9,6 +9,7 @@ pub const CHALLENGE_ATTEMPTS: u8 = 5;
 struct Challenge {
     user_id: String,
     web: bool,
+    remember: bool,
     attempts: u8,
     expires: DateTime<Utc>,
 }
@@ -19,7 +20,7 @@ pub struct Challenges {
 }
 
 impl Challenges {
-    pub fn create(&self, user_id: &str, web: bool, now: DateTime<Utc>) -> String {
+    pub fn create(&self, user_id: &str, web: bool, remember: bool, now: DateTime<Utc>) -> String {
         let token = crypto::hex(&rand_bytes());
         let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
         if map.len() > 10_000 {
@@ -30,6 +31,7 @@ impl Challenges {
             Challenge {
                 user_id: user_id.to_string(),
                 web,
+                remember,
                 attempts: 0,
                 expires: now + Duration::seconds(CHALLENGE_TTL_S),
             },
@@ -37,10 +39,10 @@ impl Challenges {
         token
     }
 
-    pub fn peek(&self, token: &str, now: DateTime<Utc>) -> Option<(String, bool)> {
+    pub fn peek(&self, token: &str, now: DateTime<Utc>) -> Option<(String, bool, bool)> {
         let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
         match map.get(token) {
-            Some(c) if c.expires > now => Some((c.user_id.clone(), c.web)),
+            Some(c) if c.expires > now => Some((c.user_id.clone(), c.web, c.remember)),
             Some(_) => {
                 map.remove(token);
                 None

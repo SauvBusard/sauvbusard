@@ -106,8 +106,14 @@ pub struct Config {
     pub registration_open: bool,
     #[arg(long, env = "ACCOUNT_DELETION_GRACE_DAYS", default_value_t = 28)]
     pub account_deletion_grace_days: u32,
-    #[arg(long, env = "WEB_SESSION_TTL_H", default_value_t = 12)]
+    #[arg(long, env = "WEB_SESSION_TTL_H", default_value_t = 24)]
     pub web_session_ttl_h: u64,
+    #[arg(long, env = "WEB_SESSION_REMEMBER_DAYS", default_value_t = 30)]
+    pub web_session_remember_days: u64,
+    #[arg(long, env = "TERMS_VERSION", default_value = "2026-12-21")]
+    pub terms_version: String,
+    #[arg(long, env = "SUPPORT_CONTACT")]
+    pub support_contact: Option<String>,
     #[arg(
         long,
         env = "VIDEO_QUOTA_BYTES_PER_USER",
@@ -158,7 +164,17 @@ impl Config {
         if self.web_session_ttl_h == 0 {
             return Err("WEB_SESSION_TTL_H must be positive".into());
         }
+        if self.web_session_remember_days == 0 {
+            return Err("WEB_SESSION_REMEMBER_DAYS must be positive".into());
+        }
         Ok(())
+    }
+
+    pub fn support_contact(&self) -> &str {
+        self.support_contact
+            .as_deref()
+            .filter(|c| !c.is_empty())
+            .unwrap_or(&self.privacy_contact_email)
     }
 
     pub fn jwt_secret_bytes(&self) -> &[u8] {

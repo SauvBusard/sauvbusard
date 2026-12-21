@@ -195,10 +195,9 @@ Tout utilisateur du site se connecte avec `session: "web"` : jeton d'accès (15 
 
 | Paramètre | Valeur | Pourquoi |
 |---|---|---|
-| Durée absolue (`WEB_SESSION_TTL_H`) | 12 h pour tous les rôles | une journée de travail ; un poste partagé d'association ne reste pas ouvert indéfiniment |
-| Inactivité (`WEB_SESSION_IDLE_MIN`, nouveau) | 120 min sans rafraîchissement : famille révoquée | un onglet ouvert rafraîchit toutes les ~12 min ; 2 h sans aucun onglet ouvert ou ordinateur en veille = reconnexion |
+| Durée absolue (`WEB_SESSION_TTL_H`) | 24 h pour tous les rôles, sans coupure d'inactivité | décision du propriétaire du 2026-12-21 ; un poste partagé d'association ne reste pas ouvert indéfiniment |
 | Jeton d'accès | 15 min (`ACCESS_TOKEN_TTL_S`) | inchangé |
-| « Rester connecté » | non proposé | 2FA à chaque connexion d'un admin ; les bénévoles se connectent une fois par jour |
+| « Rester connecté » | case à la connexion (`remember: true`) : 30 jours glissants (`WEB_SESSION_REMEMBER_DAYS`) | décision du propriétaire du 2026-12-21 ; les actions d'administration exigent toujours une session 2FA |
 
 ### 5.3 Plusieurs onglets
 

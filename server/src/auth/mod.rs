@@ -41,9 +41,10 @@ pub fn valid_password(s: &str) -> bool {
 pub async fn me_json(
     conn: &mut SqliteConnection,
     id: &str,
-    current_version: &str,
+    versions: (&str, &str),
     mfa_session: bool,
 ) -> Result<Value, sqlx::Error> {
+    let (current_version, terms_version) = versions;
     let u = sqlx::query(
         "SELECT id, pseudonym, display_name, role, status, status_reason, locale, created_at,
                 totp_enabled_at IS NOT NULL AS totp_enabled, deletion_due_at
@@ -92,6 +93,19 @@ pub async fn me_json(
     } else {
         None
     };
+    let open_reports: Option<i64> = if role == "admin" {
+        Some(crate::moderation::open_report_targets(&mut *conn).await?)
+    } else {
+        None
+    };
+    let accepted_terms: Option<String> = sqlx::query_scalar(
+        "SELECT terms_version FROM terms_acceptances WHERE user_id = ? ORDER BY accepted_at DESC, terms_version DESC LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let terms_current =
+        crate::moderation::guard::terms_accepted(&mut *conn, id, terms_version).await?;
     let video_bytes: i64 = sqlx::query_scalar(
         "SELECT COALESCE(SUM(bytes + poster_bytes), 0) FROM videos WHERE author_id = ?",
     )
@@ -115,6 +129,9 @@ pub async fn me_json(
         "recovery_codes_remaining": remaining,
         "deletion_due_at": u.get::<Option<String>, _>("deletion_due_at"),
         "pending_approvals": pending_approvals,
+        "open_reports": open_reports,
+        "accepted_terms_version": accepted_terms,
+        "terms_required": !terms_current,
         "video_bytes_used": video_bytes,
     }))
 }
@@ -137,6 +154,7 @@ pub struct RegisterReq {
     display_name: Option<String>,
     registration_note: Option<String>,
     accepted_privacy_policy_version: String,
+    accepted_terms_version: String,
 }
 
 pub async fn register(
@@ -188,6 +206,12 @@ pub async fn register(
             ),
         );
     }
+    if req.accepted_terms_version != state.config.terms_version {
+        return Err(
+            ApiError::code(StatusCode::UNPROCESSABLE_ENTITY, "consent_version_mismatch")
+                .detail(format!("current version is {}", state.config.terms_version)),
+        );
+    }
     state.keys()?;
     let hash = password::hash(req.password.clone())
         .await
@@ -215,9 +239,10 @@ pub async fn register(
     )
     .await?;
     record_consent(&mut tx, &id, &state.config.privacy_policy_version).await?;
+    crate::routes::reports::record_terms(&mut tx, &id, &state.config.terms_version, &now).await?;
     event(&mut tx, &id, "registered", None, &now).await?;
     let codes = new_recovery_codes(&state, &mut tx, &id, &now).await?;
-    let spec = FamilySpec::new(&state, false, false);
+    let spec = FamilySpec::new(&state, false, false, false);
     let out = issue_pair(&state, &mut tx, &id, "observer", &spec).await?;
     tx.commit().await?;
     Ok(out
@@ -258,6 +283,8 @@ pub struct LoginReq {
     password: String,
     #[serde(default)]
     session: SessionKind,
+    #[serde(default)]
+    remember: bool,
 }
 
 async fn finish_login(
@@ -266,11 +293,15 @@ async fn finish_login(
     user_id: &str,
     role: &str,
     kind: SessionKind,
+    remember: bool,
     mfa_enabled: bool,
 ) -> ApiResult<Response> {
     let web = kind == SessionKind::Web;
+    let remember = web && remember;
     if mfa_enabled {
-        let token = state.challenges.create(user_id, web, state.clock.now());
+        let token = state
+            .challenges
+            .create(user_id, web, remember, state.clock.now());
         return Ok(Json(json!({
             "mfa_required": true,
             "mfa_token": token,
@@ -278,7 +309,7 @@ async fn finish_login(
         }))
         .into_response());
     }
-    let spec = FamilySpec::new(state, false, web);
+    let spec = FamilySpec::new(state, false, web, remember);
     Ok(issue_pair(state, conn, user_id, role, &spec)
         .await?
         .respond(StatusCode::OK))
@@ -334,6 +365,7 @@ pub async fn login(
         &id,
         &user.role,
         req.session,
+        req.remember,
         user.totp == 1,
     )
     .await?;
@@ -353,7 +385,8 @@ pub async fn login_mfa(
     ApiJson(req): ApiJson<MfaReq>,
 ) -> ApiResult<Response> {
     throttle(&state, &ip, "auth")?;
-    let Some((user_id, web)) = state.challenges.peek(&req.mfa_token, state.clock.now()) else {
+    let Some((user_id, web, remember)) = state.challenges.peek(&req.mfa_token, state.clock.now())
+    else {
         return Err(ApiError::unauthorized("mfa_invalid"));
     };
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -382,7 +415,7 @@ pub async fn login_mfa(
         return Err(ApiError::unauthorized("mfa_invalid"));
     }
     state.challenges.finish(&req.mfa_token);
-    let spec = FamilySpec::new(&state, true, web);
+    let spec = FamilySpec::new(&state, true, web, remember);
     let out = issue_pair(
         &state,
         &mut tx,
@@ -519,6 +552,7 @@ pub async fn recover(
         &user_id,
         &user.get::<String, _>("role"),
         req.session,
+        false,
         user.get::<i64, _>("totp") == 1,
     )
     .await?;
