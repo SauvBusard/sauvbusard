@@ -144,6 +144,7 @@
       <DateField label="Date" bind:value={date} />
       <DateField label="Date obligatoire" value="" required help="Format jj/mm/aaaa" />
       <DateField label="Date" value="2027-01-01" error="Date dans le futur" />
+      <DateField label="Date (max aujourd’hui)" bind:value={date} max="2026-12-31" help="Flèches, PageHaut et PageBas dans le calendrier" />
       <DateField label="Date" value="2026-06-14" disabled />
     </div>
   </section>

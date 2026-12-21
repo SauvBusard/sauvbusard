@@ -358,7 +358,7 @@
     gap: var(--space-3) var(--space-4);
   }
   .fields :global(select),
-  .fields :global(input[type='date']) {
+  .fields :global(input[type='text']) {
     min-width: 150px;
   }
   .switch {
