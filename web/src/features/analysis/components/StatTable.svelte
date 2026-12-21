@@ -16,6 +16,7 @@
     selectedRow = null,
     empty = 'Aucune donnée pour ces filtres.',
     maxHeight,
+    stacked = false,
   }: {
     columns: string[];
     rows: TableCell[][];
@@ -26,6 +27,7 @@
     selectedRow?: number | null;
     empty?: string;
     maxHeight?: string;
+    stacked?: boolean;
   } = $props();
 
   function format(value: TableCell): string {
@@ -39,7 +41,7 @@
 </script>
 
 <div class="scroll" style:max-height={maxHeight} tabindex="-1">
-  <table data-testid={testid}>
+  <table data-testid={testid} class={{ stacked }}>
     {#if caption}<caption class="sr-only">{caption}</caption>{/if}
     <thead>
       <tr>{#each columns as c, i (i)}<th scope="col" class={{ num: numeric[i] }}>{c}</th>{/each}</tr>
@@ -65,6 +67,11 @@
     overflow: auto;
     border: 1px solid var(--border);
     border-radius: var(--radius-control);
+    background:
+      linear-gradient(to right, var(--surface), var(--surface)) left center / 24px 100% no-repeat local,
+      linear-gradient(to left, var(--surface), var(--surface)) right center / 24px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--text) 28%, transparent), transparent) left center / 12px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--text) 28%, transparent), transparent) right center / 12px 100% no-repeat scroll;
   }
   table {
     width: 100%;
@@ -89,9 +96,25 @@
     background: var(--surface-muted);
     color: var(--text-muted);
     font-weight: 600;
+    white-space: normal;
+    vertical-align: bottom;
+    line-height: 1.25;
+    padding-block: var(--space-1);
   }
   .num {
     text-align: right;
+  }
+  .stacked td {
+    height: auto;
+    padding-block: var(--space-1);
+    vertical-align: middle;
+    white-space: normal;
+  }
+  .stacked td.num {
+    text-align: left;
+  }
+  .stacked th.num {
+    text-align: left;
   }
   tbody tr:last-child td {
     border-bottom: 0;

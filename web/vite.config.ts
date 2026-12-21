@@ -28,6 +28,12 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    test: { environment: 'node', include: ['src/**/*.test.ts'] },
+    test: {
+      environment: 'node',
+      projects: [
+        { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts'], exclude: ['src/**/*.duckdb.test.ts', 'node_modules/**'] } },
+        { extends: true, test: { name: 'duckdb', include: ['src/**/*.duckdb.test.ts'], testTimeout: 180_000, hookTimeout: 180_000 } },
+      ],
+    },
   };
 });

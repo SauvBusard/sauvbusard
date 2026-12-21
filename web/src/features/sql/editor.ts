@@ -1,12 +1,18 @@
 import { basicSetup, EditorView } from 'codemirror';
 import { PostgreSQL, sql, type SQLNamespace } from '@codemirror/lang-sql';
+import { toggleComment } from '@codemirror/commands';
+import { setDiagnostics } from '@codemirror/lint';
+import { Compartment, EditorState, Prec } from '@codemirror/state';
+import { keymap } from '@codemirror/view';
 import type { CompletionNode } from '../../lib/opendata/sqlTools';
+import { codeSource, type CodeLists } from './codes';
 
 export interface EditorOptions {
   parent: HTMLElement;
   doc: string;
   schema: Record<string, CompletionNode>;
   dark: boolean;
+  codes: () => CodeLists | undefined;
   onChange: (doc: string) => void;
   onRun: (selectionOnly: boolean) => void;
 }
@@ -16,7 +22,9 @@ export interface EditorHandle {
   setValue(text: string): void;
   selection(): string;
   insert(text: string): void;
-  markError(from: number, to: number): void;
+  markError(from: number, to: number, message?: string): void;
+  setSchema(schema: Record<string, CompletionNode>): void;
+  setDark(dark: boolean): void;
   clearError(): void;
   focus(): void;
   destroy(): void;
@@ -37,80 +45,46 @@ const theme = EditorView.theme({
   '.cm-completionDetail': { color: 'var(--text-muted)', fontStyle: 'normal', marginLeft: '12px' },
   '.cm-completionInfo': { fontFamily: 'var(--font-sans)', fontSize: '12px', maxWidth: '280px' },
   '.cm-panels': { backgroundColor: 'var(--surface-muted)', color: 'var(--text)' },
+  '.cm-lintRange-error': { backgroundImage: 'none', textDecoration: 'underline wavy var(--danger)', textDecorationThickness: '2px', backgroundColor: 'color-mix(in srgb, var(--danger) 14%, transparent)' },
   '.cm-searchMatch': { backgroundColor: 'color-mix(in srgb, var(--accent) 40%, transparent)' },
 });
 
-const HIGHLIGHT_CSS = '::highlight(sql-error){text-decoration:underline wavy var(--danger);text-decoration-thickness:2px;background:color-mix(in srgb,var(--danger) 14%,transparent)}';
-
-function ensureHighlightStyle(): void {
-  if (document.getElementById('sql-error-highlight')) return;
-  const style = document.createElement('style');
-  style.id = 'sql-error-highlight';
-  style.textContent = HIGHLIGHT_CSS;
-  document.head.appendChild(style);
-}
-
-function toggleComment(view: EditorView): void {
-  const { state } = view;
-  const lines = new Set<number>();
-  for (const range of state.selection.ranges) {
-    const first = state.doc.lineAt(range.from).number;
-    const last = state.doc.lineAt(range.to).number;
-    for (let n = first; n <= last; n++) lines.add(n);
-  }
-  const all = [...lines].map((n) => state.doc.line(n)).filter((l) => l.text.trim() !== '');
-  const commented = all.length > 0 && all.every((l) => /^\s*--/.test(l.text));
-  const changes = all.map((l) => {
-    if (commented) {
-      const m = /^(\s*)-- ?/.exec(l.text)!;
-      return { from: l.from + m[1]!.length, to: l.from + m[0].length, insert: '' };
-    }
-    return { from: l.from, insert: '-- ' };
-  });
-  view.dispatch({ changes });
+function sqlSupport(schema: Record<string, CompletionNode>) {
+  return sql({ dialect: PostgreSQL, schema: schema as unknown as SQLNamespace, upperCaseKeywords: true });
 }
 
 export function createEditor(options: EditorOptions): EditorHandle {
-  ensureHighlightStyle();
-  const namespace = options.schema as unknown as SQLNamespace;
-  const view = new EditorView({
+  const language = new Compartment();
+  const flag = (options.parent.closest('[data-testid]') as HTMLElement | null) ?? options.parent;
+  const codes = [{ autocomplete: codeSource(options.codes) }];
+  const darkness = new Compartment();
+  const view: EditorView = new EditorView({
     parent: options.parent,
     doc: options.doc,
     extensions: [
+      Prec.highest(
+        keymap.of([
+          { key: 'Mod-Enter', run: () => (options.onRun(false), true) },
+          { key: 'Shift-Mod-Enter', run: () => (options.onRun(true), true) },
+          { key: 'Mod-/', run: toggleComment },
+        ]),
+      ),
       basicSetup,
-      sql({ dialect: PostgreSQL, schema: namespace, upperCaseKeywords: true }),
-      EditorView.darkTheme.of(options.dark),
+      language.of(sqlSupport(options.schema)),
+      EditorState.languageData.of(() => codes),
+      darkness.of(EditorView.darkTheme.of(options.dark)),
       theme,
       EditorView.contentAttributes.of({ 'aria-label': 'Requête SQL', spellcheck: 'false' }),
       EditorView.updateListener.of((u) => {
-        if (u.docChanged) {
-          clearHighlight();
-          options.onChange(u.state.doc.toString());
+        if (!u.docChanged) return;
+        if (flag.dataset.errorPos) {
+          delete flag.dataset.errorPos;
+          queueMicrotask(() => view.dispatch(setDiagnostics(view.state, [])));
         }
+        options.onChange(u.state.doc.toString());
       }),
     ],
   });
-
-  const onKeydown = (event: KeyboardEvent) => {
-    const mod = event.ctrlKey || event.metaKey;
-    if (mod && event.key === 'Enter') {
-      event.preventDefault();
-      event.stopPropagation();
-      options.onRun(event.shiftKey);
-    } else if (mod && event.key === '/') {
-      event.preventDefault();
-      event.stopPropagation();
-      toggleComment(view);
-    }
-  };
-  options.parent.addEventListener('keydown', onKeydown, true);
-
-  const registry = typeof CSS !== 'undefined' && 'highlights' in CSS ? (CSS.highlights as Map<string, unknown>) : null;
-
-  function clearHighlight(): void {
-    registry?.delete('sql-error');
-    delete options.parent.dataset.errorPos;
-  }
 
   return {
     value: () => view.state.doc.toString(),
@@ -126,26 +100,24 @@ export function createEditor(options: EditorOptions): EditorHandle {
       view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
       view.focus();
     },
-    markError(from, to) {
-      options.parent.dataset.errorPos = `${from}-${to}`;
-      if (!registry) return;
-      try {
-        const start = view.domAtPos(Math.min(from, view.state.doc.length));
-        const end = view.domAtPos(Math.min(Math.max(to, from + 1), view.state.doc.length));
-        const range = new Range();
-        range.setStart(start.node, start.offset);
-        range.setEnd(end.node, end.offset);
-        registry.set('sql-error', new Highlight(range));
-      } catch {
-        return;
-      }
+    markError(from, to, message = 'Erreur de syntaxe') {
+      const end = view.state.doc.length;
+      const start = Math.min(from, end);
+      flag.dataset.errorPos = `${from}-${to}`;
+      view.dispatch(setDiagnostics(view.state, [{ from: start, to: Math.min(Math.max(to, start + 1), end), severity: 'error', message }]));
     },
-    clearError: clearHighlight,
+    clearError() {
+      if (!flag.dataset.errorPos) return;
+      delete flag.dataset.errorPos;
+      view.dispatch(setDiagnostics(view.state, []));
+    },
+    setSchema(schema) {
+      view.dispatch({ effects: language.reconfigure(sqlSupport(schema)) });
+    },
+    setDark(dark) {
+      view.dispatch({ effects: darkness.reconfigure(EditorView.darkTheme.of(dark)) });
+    },
     focus: () => view.focus(),
-    destroy() {
-      options.parent.removeEventListener('keydown', onKeydown, true);
-      clearHighlight();
-      view.destroy();
-    },
+    destroy: () => view.destroy(),
   };
 }

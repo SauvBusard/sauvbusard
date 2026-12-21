@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { prefs, resolvedTheme } from '../../app/prefs.svelte';
   import type { CompletionNode } from '../../lib/opendata/sqlTools';
+  import { snapshot } from '../../lib/opendata/snapshot.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import type { EditorHandle } from './editor';
 
@@ -47,23 +48,28 @@
   });
 
   $effect(() => {
-    void schema;
-    void dark;
-    if (!ready || !host || !create) return;
-    const make = create;
+    if (!ready || !host || !create || handle) return;
     const parent = host;
+    const make = create;
     untrack(() => {
-      const doc = handle ? handle.value() : value;
-      handle?.destroy();
-      handle = make({ parent, doc, schema, dark, onChange: onchange, onRun: onrun });
+      handle = make({ parent, doc: value, schema, dark, codes: () => snapshot.catalog?.codes, onChange: onchange, onRun: onrun });
     });
-    observer?.disconnect();
     observer = new MutationObserver(() => {
       host
         ?.querySelectorAll<HTMLElement>('.cm-tooltip-autocomplete:not([data-testid])')
         .forEach((el) => el.setAttribute('data-testid', 'sql.completion'));
     });
-    observer.observe(host, { childList: true, subtree: true });
+    observer.observe(parent, { childList: true, subtree: true });
+  });
+
+  $effect(() => {
+    const s = schema;
+    untrack(() => handle?.setSchema(s));
+  });
+
+  $effect(() => {
+    const d = dark;
+    untrack(() => handle?.setDark(d));
   });
 </script>
 

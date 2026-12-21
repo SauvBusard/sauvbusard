@@ -22,7 +22,7 @@
   const bins = $derived(
     Array.from({ length: 10 }, (_, i) => {
       const n = hist.rows.find((r) => r.bin === i)?.n ?? 0;
-      return { label: `${(i / 10).toFixed(1).replace('.', ',')} à ${((i + 1) / 10).toFixed(1).replace('.', ',')}`, value: n };
+      return { label: `${(i / 10).toFixed(1).replace('.', ',')} à ${((i + 1) / 10).toFixed(1).replace('.', ',')}`, tick: (i / 10).toFixed(1).replace('.', ','), value: n };
     }),
   );
   const histSpec = $derived(
@@ -32,7 +32,7 @@
       items: hist.rows.length ? bins : [],
       horizontal: false,
       valueLabel: 'Observations',
-      xLabel: 'Score (intervalle de Wilson des votes)',
+      xLabel: 'Score de confirmation, tranches de 0,1 (début de la tranche)',
       summary: 'Histogramme des scores en dix classes de 0,1.',
     }),
   );

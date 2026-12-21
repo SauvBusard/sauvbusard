@@ -48,7 +48,7 @@ export function crossKeyName(key: keyof Cross): string {
 export function parseScope(search: URLSearchParams, defaultYear: number | null): ScopeState {
   const rawYear = search.get('annee');
   let year = defaultYear;
-  if (rawYear === 'toutes') year = null;
+  if (rawYear === 'toutes' || rawYear === '0') year = null;
   else if (rawYear && /^\d{4}$/.test(rawYear)) year = Number(rawYear);
   const species = (search.get('esp') ?? '')
     .split(',')
@@ -71,7 +71,7 @@ export function parseScope(search: URLSearchParams, defaultYear: number | null):
 
 export function scopeParams(s: ScopeState, defaultYear: number | null): Record<string, string | null> {
   return {
-    annee: s.year === defaultYear ? null : s.year === null ? 'toutes' : String(s.year),
+    annee: s.year === defaultYear ? null : s.year === null ? '0' : String(s.year),
     esp: s.species.length ? s.species.join(',') : null,
     reg: s.region || null,
     dep: s.departement || null,

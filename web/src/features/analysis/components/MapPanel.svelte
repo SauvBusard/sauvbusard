@@ -6,7 +6,7 @@
   import Skeleton from '../../../lib/ui/Skeleton.svelte';
   import { toCsv, type Cell } from '../../../lib/export/csv';
   import { downloadText } from '../../../lib/export/download';
-  import { composePng } from '../../../lib/opendata/exportPng';
+  import { composePng, type PngLegend, type PngLegendItem } from '../../../lib/opendata/exportPng';
   import { liveQuery } from '../../../lib/opendata/liveQuery.svelte';
   import { classOf, countThresholds, emptyBounds, extend, extendGeometry, fit, MAP_H, MAP_W, pathOf, RATE_THRESHOLDS } from '../../../lib/opendata/mapModel';
   import { LIGHT, palette, speciesFill, type Palette } from '../../../lib/opendata/plot.svelte';
@@ -172,6 +172,18 @@
     setCross('departement', scope.cross.departement === code ? null : code);
   }
 
+  function pngLegend(): PngLegend {
+    const pal = LIGHT;
+    const items: PngLegendItem[] = legend.map((l, i) => ({ text: l.text, color: pal.seq[i]!, kind: 'box' }));
+    if (mode !== 'mailles') {
+      items.push({ text: `Moins de ${MIN_N} nids terminés`, color: '#D8D2BC', kind: 'box' });
+      items.push({ text: `Effectif faible (moins de ${LOW_NESTS} nids)`, color: pal.weak, kind: 'hatch' });
+    } else {
+      for (const code of speciesInMap) items.push({ text: snapshot.catalog?.species.find((s) => s.value === code)?.label ?? code, color: speciesFill(pal, code), kind: 'dot' });
+    }
+    return { title: mode === 'mailles' ? 'Observations par maille de 5 km' : 'Taux de succès (nids réussis / nids terminés)', items };
+  }
+
   async function exportPng() {
     if (!built) return;
     const host = document.createElement('div');
@@ -190,7 +202,7 @@
       image.onerror = () => reject(new Error('Impossible de rendre la carte en image.'));
       image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
     });
-    const blob = await composePng(image, MAP_W * 2, MAP_H * 2, title, subtitle, formatDate(snapshot.manifest?.generated_at ?? null));
+    const blob = await composePng(image, MAP_W * 2, MAP_H * 2, title, subtitle, formatDate(snapshot.manifest?.generated_at ?? null), pngLegend());
     const { downloadBlob } = await import('../../../lib/export/download');
     downloadBlob(blob, 'sauvbusard-carte.png');
   }

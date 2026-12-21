@@ -3,6 +3,8 @@
   import ChartCard from '../../../lib/ui/ChartCard.svelte';
   import Skeleton from '../../../lib/ui/Skeleton.svelte';
   import Banner from '../../../lib/ui/Banner.svelte';
+  import Button from '../../../lib/ui/Button.svelte';
+  import NumberField from '../../../lib/ui/NumberField.svelte';
   import { toCsv } from '../../../lib/export/csv';
   import { downloadText } from '../../../lib/export/download';
   import type { ChartSpec } from '../../../lib/opendata/charts';
@@ -58,6 +60,29 @@
     domain: [0, 1],
   });
   let drag = $state<{ from: number; to: number } | null>(null);
+  let weekFrom = $state<number | null>(null);
+  let weekTo = $state<number | null>(null);
+
+  $effect(() => {
+    weekFrom = brush?.selected?.[0] ?? null;
+    weekTo = brush?.selected?.[1] ?? null;
+  });
+
+  const weekMin = $derived(Math.ceil(overlay.domain[0]!));
+  const weekMax = $derived(Math.floor(overlay.domain[1]!));
+
+  function commitWeeks(force = false) {
+    if (!brush) return;
+    if (!force && (weekFrom === null || weekTo === null)) return;
+    const a = weekFrom ?? weekTo;
+    const b = weekTo ?? weekFrom;
+    if (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b)) return;
+    const lo = Math.min(Math.max(Math.round(Math.min(a, b)), weekMin), weekMax);
+    const hi = Math.min(Math.max(Math.round(Math.max(a, b)), weekMin), weekMax);
+    weekFrom = lo;
+    weekTo = hi;
+    if (brush.selected?.[0] !== lo || brush.selected?.[1] !== hi) brush.onbrush([lo, hi]);
+  }
 
   const empty = $derived(!loading && (spec === null || spec.rows.length === 0));
   const pal = $derived(palette());
@@ -193,6 +218,13 @@
           </div>
         {/if}
       {/if}
+      {#if brush && spec}
+        <form class="weeks" onsubmit={(e) => (e.preventDefault(), commitWeeks(true))} aria-label="Sélection de semaines">
+          <NumberField label="Semaine de" bind:value={weekFrom} min={weekMin} max={weekMax} step={1} onchange={() => commitWeeks()} testid={`${testid}.week_from`} />
+          <NumberField label="à" bind:value={weekTo} min={weekMin} max={weekMax} step={1} onchange={() => commitWeeks()} testid={`${testid}.week_to`} />
+          <Button size="sm" variant="quiet" type="button" disabled={!brush.selected} onclick={() => brush.onbrush(null)} testid={`${testid}.week_clear`}>Effacer la sélection</Button>
+        </form>
+      {/if}
     </div>
   {/snippet}
   {#snippet table()}
@@ -234,6 +266,15 @@
   }
   .hit:focus-visible {
     outline-offset: -2px;
+  }
+  .weeks {
+    display: flex;
+    align-items: end;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+  }
+  .weeks :global(.field) {
+    width: 104px;
   }
   .brush {
     position: absolute;
