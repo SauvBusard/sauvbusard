@@ -10,6 +10,7 @@
   import { createInlineEditor } from './inline.svelte';
   import { chickAge, sortedChicks } from './lifecycle';
   import { chickColumns, tableHeight } from './subtables';
+  import DateField from '../../lib/ui/DateField.svelte';
   import { TID } from './testids';
   import type { NestChick } from './types';
 
@@ -127,7 +128,7 @@
           </select>
           <input class="num" type="text" inputmode="numeric" placeholder="g" aria-label="Poids en grammes" bind:value={weight} onkeydown={onenter} data-testid={TID.chicksField('weight_g')} />
           <input class="num" type="text" inputmode="numeric" placeholder="mm" aria-label="Aile pliée en millimètres" bind:value={wing} onkeydown={onenter} data-testid={TID.chicksField('wing_mm')} />
-          <input type="date" aria-label="Date de baguage" bind:value={ringedOn} onkeydown={onenter} data-testid={TID.chicksField('ringed_on')} />
+          <DateField label="Date de baguage" hideLabel bind:value={ringedOn} onkeydown={onenter} testid={TID.chicksField('ringed_on')} />
           <span class="preview tnum" role="status" aria-live="polite" data-testid={TID.chicksAgePreview}>{preview ? `${preview.age_days} jours` : ''}</span>
           <span class="preview tnum">{preview?.birth_on ? formatDate(preview.birth_on) : ''}</span>
           <span class="state" aria-live="polite">{busy ? '…' : ''}</span>

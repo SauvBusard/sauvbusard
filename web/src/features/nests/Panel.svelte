@@ -32,7 +32,7 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import { openReportDialog, toggleBlock } from '../moderation';
   import { directionsUrl, geoUri } from '../observations/geo';
-  import { deleteRecord, rememberUndo, restoreRecord } from './edit';
+  import { deleteRecord } from './edit';
   import { nextAction, sortedVisits } from './lifecycle';
   import { nestAuthor, nestPermissions, nestView } from './privacy';
   import { TID } from './testids';
@@ -96,9 +96,6 @@
       toast(outcome.message ?? 'Suppression impossible.', { tone: 'error' });
       return;
     }
-    rememberUndo('Nid mis à la corbeille.', async () => {
-      await restoreRecord('nest', id);
-    });
     closePanel();
   }
 

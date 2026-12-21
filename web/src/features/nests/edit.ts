@@ -93,14 +93,6 @@ export async function restoreRecord(type: EntityType, id: string): Promise<Outco
   }
 }
 
-export function rememberUndo(_label: string, _run: () => Promise<void>): void {
-  // Kept so existing callers still compile: delete/create/update already push their inverse on the Ctrl+Z stack.
-}
-
-export function undoKeydown(_event: KeyboardEvent): void {
-  // Ctrl+Z is handled once, globally, by lib/data.
-}
-
 export function inverse(before: Record<string, unknown>, fields: string[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const f of fields) out[f] = before[f] ?? null;

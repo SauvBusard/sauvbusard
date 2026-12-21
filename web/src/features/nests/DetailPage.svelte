@@ -36,7 +36,7 @@
   import AddMedia from '../media/AddMedia.svelte';
   import LazyMiniMap from '../observations/LazyMiniMap.svelte';
   import ChicksTable from './ChicksTable.svelte';
-  import { deleteRecord, rememberUndo, restoreRecord, undoKeydown } from './edit';
+  import { deleteRecord } from './edit';
   import { buildTimeline, nestWarnings, nextAction } from './lifecycle';
   import NestForm from './NestForm.svelte';
   import { nestAuthor, nestPermissions, nestView } from './privacy';
@@ -128,9 +128,6 @@
       toast(outcome.message ?? 'Suppression impossible.', { tone: 'error' });
       return;
     }
-    rememberUndo('Nid mis à la corbeille.', async () => {
-      await restoreRecord('nest', id);
-    });
     navigate('/nids');
   }
 
@@ -167,7 +164,6 @@
   const fact = (v: number | null | undefined) => (v === null || v === undefined ? '—' : formatInt(v));
 </script>
 
-<svelte:window onkeydown={undoKeydown} />
 
 <div class="screen" data-testid={TID.screen}>
   {#if query.error && !query.data}

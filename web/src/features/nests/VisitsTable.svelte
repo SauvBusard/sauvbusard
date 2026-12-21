@@ -7,6 +7,8 @@
   import { createRecord, deleteRecord, newId } from './edit';
   import { createInlineEditor } from './inline.svelte';
   import { sortedVisits } from './lifecycle';
+  import DateField from '../../lib/ui/DateField.svelte';
+  import TimeField from '../../lib/ui/TimeField.svelte';
   import { TID } from './testids';
   import { tableHeight, visitColumns } from './subtables';
   import type { NestVisit } from './types';
@@ -30,7 +32,7 @@
   let notes = $state('');
   let busy = $state(false);
   let error = $state<string | null>(null);
-  let dateInput = $state<HTMLInputElement>();
+  let dateBox = $state<HTMLElement>();
 
   function toInt(v: string): number | null {
     return v.trim() === '' ? null : Number(v);
@@ -69,7 +71,7 @@
     }
     eggs = chicks = notes = time = '';
     await onchanged();
-    dateInput?.focus();
+    dateBox?.querySelector('input')?.focus();
   }
 
   async function remove(v: NestVisit) {
@@ -120,8 +122,8 @@
       {#if canEdit}
         <div class="add" style:grid-template-columns={template} data-testid={TID.visitsNew}>
           <div class="when">
-            <input bind:this={dateInput} type="date" aria-label="Date de la visite" bind:value={date} onkeydown={onenter} data-testid={TID.visitsField('date')} />
-            <input type="time" aria-label="Heure de la visite" bind:value={time} onkeydown={onenter} data-testid={TID.visitsField('time')} />
+            <span bind:this={dateBox} class="cell-field"><DateField label="Date de la visite" hideLabel bind:value={date} onkeydown={onenter} testid={TID.visitsField('date')} /></span>
+            <TimeField label="Heure de la visite" hideLabel bind:value={time} onkeydown={onenter} testid={TID.visitsField('time')} />
           </div>
           <input class="num" type="text" inputmode="numeric" placeholder="Œufs" aria-label="Œufs vus" bind:value={eggs} onkeydown={onenter} data-testid={TID.visitsField('eggs_seen')} />
           <input class="num" type="text" inputmode="numeric" placeholder="Poussins" aria-label="Poussins vus" bind:value={chicks} onkeydown={onenter} data-testid={TID.visitsField('chicks_seen')} />
@@ -179,9 +181,12 @@
     font: var(--text-sm);
     min-width: 0;
   }
-  .when input {
+  .when > :global(*) {
     margin: var(--space-1) 0;
     flex: 1;
+  }
+  .cell-field {
+    display: contents;
   }
   .num {
     text-align: right;
