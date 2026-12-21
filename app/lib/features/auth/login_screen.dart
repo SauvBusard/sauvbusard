@@ -39,10 +39,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
-      await ref.read(sessionProvider.notifier).login(
-            email: _email.text.trim(),
-            password: _password.text,
-          );
+      await ref
+          .read(sessionProvider.notifier)
+          .login(email: _email.text.trim(), password: _password.text);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = authErrorMessage(e));
@@ -55,8 +54,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final notice = ref.watch(authNoticeProvider);
     final noticeText = switch (notice) {
-      AuthNotice.sessionExpired => (AuthKeys.sessionExpired, t.auth.session_expired),
-      AuthNotice.accountDeleted => (AuthKeys.accountDeleted, t.auth.account_deleted),
+      AuthNotice.sessionExpired => (
+        AuthKeys.sessionExpired,
+        t.auth.session_expired,
+      ),
+      AuthNotice.accountDeleted => (
+        AuthKeys.accountDeleted,
+        t.auth.account_deleted,
+      ),
       null => null,
     };
     return QaId(

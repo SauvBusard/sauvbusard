@@ -1,32 +1,50 @@
 import 'package:go_router/go_router.dart';
 
-import '../../core/ui/coming_soon.dart';
-import '../../i18n/strings.g.dart';
+import 'chick_form_screen.dart';
+import 'nest_detail_screen.dart';
+import 'nest_form_screen.dart';
+import 'nests_list_screen.dart';
+import 'visit_form_screen.dart';
 
 List<RouteBase> nestsRoutes() => [
       GoRoute(
         path: '/nests',
-        builder: (_, _) => ComingSoonScreen(title: t.nests.title),
+        builder: (_, _) => const NestsListScreen(),
         routes: [
-          GoRoute(
-            path: 'new',
-            builder: (_, _) => ComingSoonScreen(title: t.nests.new_title),
-          ),
+          GoRoute(path: 'new', builder: (_, _) => const NestFormScreen()),
           GoRoute(
             path: ':id',
-            builder: (_, _) => ComingSoonScreen(title: t.nests.detail_title),
+            builder: (_, state) =>
+                NestDetailScreen(id: state.pathParameters['id']!),
             routes: [
               GoRoute(
                 path: 'edit',
-                builder: (_, _) => ComingSoonScreen(title: t.nests.edit_title),
+                builder: (_, state) =>
+                    NestFormScreen(editId: state.pathParameters['id']),
               ),
               GoRoute(
                 path: 'visits/new',
-                builder: (_, _) => ComingSoonScreen(title: t.nests.visit_title),
+                builder: (_, state) =>
+                    VisitFormScreen(nestId: state.pathParameters['id']!),
+              ),
+              GoRoute(
+                path: 'visits/:visitId/edit',
+                builder: (_, state) => VisitFormScreen(
+                  nestId: state.pathParameters['id']!,
+                  visitId: state.pathParameters['visitId'],
+                ),
               ),
               GoRoute(
                 path: 'chicks/new',
-                builder: (_, _) => ComingSoonScreen(title: t.nests.chick_title),
+                builder: (_, state) =>
+                    ChickFormScreen(nestId: state.pathParameters['id']!),
+              ),
+              GoRoute(
+                path: 'chicks/:chickId/edit',
+                builder: (_, state) => ChickFormScreen(
+                  nestId: state.pathParameters['id']!,
+                  chickId: state.pathParameters['chickId'],
+                ),
               ),
             ],
           ),

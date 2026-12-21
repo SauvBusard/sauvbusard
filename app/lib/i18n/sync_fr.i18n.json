@@ -2,5 +2,7 @@
   "up_to_date": "À jour",
   "syncing": "Synchronisation en cours…",
   "failed": "Synchro impossible, nouvel essai plus tard",
-  "pending": "En attente d'envoi : $count"
+  "pending": "En attente d'envoi : $count",
+  "conflict_notice": "Saisie modifiée sur un autre appareil : la version la plus récente est conservée",
+  "item_error": "Non envoyée : $message"
 }

@@ -1,0 +1,220 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dio/dio.dart' show Options, ResponseType;
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/api/problem.dart';
+import '../../core/auth/session.dart';
+import '../../core/db/database.dart';
+import '../../core/db/db_provider.dart';
+import '../../core/device/providers.dart';
+import 'observation_view.dart';
+
+enum VoteFailure { offline, own, limit, generic }
+
+@immutable
+class ObservationDetailState {
+  const ObservationDetailState({
+    this.view,
+    this.loading = true,
+    this.duplicateIds = const [],
+    this.voteCounted = true,
+    this.voteFailure,
+    this.voting = false,
+  });
+
+  final ObservationView? view;
+  final bool loading;
+  final List<String> duplicateIds;
+  final bool voteCounted;
+  final VoteFailure? voteFailure;
+  final bool voting;
+
+  ObservationDetailState copyWith({
+    Object? view = _keep,
+    bool? loading,
+    List<String>? duplicateIds,
+    bool? voteCounted,
+    Object? voteFailure = _keep,
+    bool? voting,
+  }) {
+    return ObservationDetailState(
+      view: identical(view, _keep) ? this.view : view as ObservationView?,
+      loading: loading ?? this.loading,
+      duplicateIds: duplicateIds ?? this.duplicateIds,
+      voteCounted: voteCounted ?? this.voteCounted,
+      voteFailure: identical(voteFailure, _keep)
+          ? this.voteFailure
+          : voteFailure as VoteFailure?,
+      voting: voting ?? this.voting,
+    );
+  }
+
+  static const _keep = Object();
+}
+
+class ObservationDetailController extends Notifier<ObservationDetailState> {
+  ObservationDetailController(this.id);
+
+  final String id;
+  StreamSubscription<Observation?>? _rowSub;
+  StreamSubscription<List<PhotosLocalData>>? _photoSub;
+  bool _hasLocal = false;
+
+  @override
+  ObservationDetailState build() {
+    final dao = ref.read(observationsDaoProvider);
+    _rowSub = dao.watchById(id).listen((_) => _refreshLocal());
+    _photoSub = dao.watchPhotos(id).listen((_) => _refreshLocal());
+    ref.onDispose(() {
+      _rowSub?.cancel();
+      _photoSub?.cancel();
+    });
+    Future<void>.microtask(_init);
+    return const ObservationDetailState();
+  }
+
+  Future<void> _init() async {
+    await _refreshLocal();
+    if (!_hasLocal) await _loadCache();
+    await _fetchRemote();
+    state = state.copyWith(loading: false);
+  }
+
+  Future<void> _refreshLocal() async {
+    final dao = ref.read(observationsDaoProvider);
+    final row = await dao.byId(id);
+    if (row == null || row.deletedAt != null) {
+      _hasLocal = false;
+      if (row != null) state = state.copyWith(view: null);
+      return;
+    }
+    _hasLocal = true;
+    final photos = await dao.photos(id);
+    state = state.copyWith(view: ObservationView.fromLocal(row, photos));
+  }
+
+  Future<void> _loadCache() async {
+    final db = ref.read(appDatabaseProvider);
+    final cached = await (db.select(
+      db.publicObservationsCache,
+    )..where((c) => c.id.equals(id))).getSingleOrNull();
+    if (cached == null) return;
+    try {
+      final view = ObservationView.fromJson(
+        jsonDecode(cached.json) as Map<String, dynamic>,
+      );
+      if (!_hasLocal) state = state.copyWith(view: view);
+    } catch (_) {
+      return;
+    }
+  }
+
+  Future<void> _fetchRemote() async {
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .get('/observations/$id', (d) => d as Map<String, dynamic>);
+      final duplicates = [
+        for (final d
+            in (json['possible_duplicate_ids'] as List<dynamic>? ?? const []))
+          d as String,
+      ];
+      if (!_hasLocal) {
+        state = state.copyWith(
+          view: ObservationView.fromJson(json),
+          duplicateIds: duplicates,
+        );
+        await _storeCache(json);
+      } else {
+        state = state.copyWith(duplicateIds: duplicates);
+      }
+    } on ApiException {
+      return;
+    }
+  }
+
+  Future<void> _storeCache(Map<String, dynamic> json) async {
+    final db = ref.read(appDatabaseProvider);
+    await db
+        .into(db.publicObservationsCache)
+        .insertOnConflictUpdate(
+          PublicObservationsCacheCompanion(
+            id: Value(id),
+            json: Value(jsonEncode(json)),
+            fetchedAt: Value(ref.read(clockProvider).now().toUtc()),
+          ),
+        );
+  }
+
+  Future<void> vote(int value) async {
+    final view = state.view;
+    final me = ref.read(currentUserProvider);
+    if (view == null || state.voting || view.isOwnedBy(me?.id)) return;
+    state = state.copyWith(voting: true, voteFailure: null);
+    final api = ref.read(apiClientProvider);
+    try {
+      final remove = view.myVote == value;
+      final summary = remove
+          ? await api.delete(
+              '/observations/$id/vote',
+              (d) => d as Map<String, dynamic>,
+            )
+          : await api.put(
+              '/observations/$id/vote',
+              (d) => d as Map<String, dynamic>,
+              body: {'value': value},
+            );
+      final updated = view.withVotes(
+        votesUp: (summary['votes_up'] as num).toInt(),
+        votesDown: (summary['votes_down'] as num).toInt(),
+        score: (summary['score'] as num).toDouble(),
+        myVote: (summary['my_vote'] as num?)?.toInt(),
+      );
+      state = state.copyWith(
+        view: updated,
+        voteCounted: summary['counted'] as bool? ?? true,
+        voting: false,
+      );
+    } on ApiException catch (e) {
+      state = state.copyWith(
+        voting: false,
+        voteFailure: e.isNetwork
+            ? VoteFailure.offline
+            : switch (e.code) {
+                'own_observation' => VoteFailure.own,
+                'rate_limited' => VoteFailure.limit,
+                _ => VoteFailure.generic,
+              },
+      );
+    }
+  }
+
+  Future<void> deleteObservation() async {
+    final now = ref.read(clockProvider).now().toUtc();
+    await ref.read(observationsDaoProvider).softDelete(id, now);
+  }
+}
+
+final observationDetailProvider = NotifierProvider.autoDispose
+    .family<ObservationDetailController, ObservationDetailState, String>(
+      ObservationDetailController.new,
+    );
+
+final photoBytesProvider = FutureProvider.autoDispose.family<Uint8List, String>(
+  (ref, url) async {
+    final dio = ref.watch(dioProvider);
+    final origin = ref.watch(appConfigProvider).origin;
+    final response = await dio.get<List<int>>(
+      url.startsWith('http') ? url : '$origin$url',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw StateError('photo unavailable');
+    }
+    return Uint8List.fromList(response.data!);
+  },
+);

@@ -1,0 +1,228 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/api/problem.dart';
+import '../../core/auth/session.dart';
+import '../../core/db/database.dart';
+import '../../core/db/db_provider.dart';
+import '../../core/device/providers.dart';
+import '../../core/ui/map_tiles.dart' show Basemap;
+import 'map_models.dart';
+
+const _pageSize = 500;
+const _maxPages = 40;
+const sectorsCacheKey = 'sectors';
+
+Map<String, dynamic> _asMap(dynamic data) {
+  if (data is String) return jsonDecode(data) as Map<String, dynamic>;
+  return data as Map<String, dynamic>;
+}
+
+class MapFiltersNotifier extends Notifier<MapFilters> {
+  @override
+  MapFilters build() => const MapFilters();
+
+  void toggleSpecies(String code) {
+    final hidden = {...state.hiddenSpecies};
+    if (!hidden.remove(code)) hidden.add(code);
+    state = state.copyWith(hiddenSpecies: hidden);
+  }
+
+  void toggleNestStatus(String status) {
+    final selected = {...state.nestStatuses};
+    if (!selected.remove(status)) selected.add(status);
+    state = state.copyWith(nestStatuses: selected);
+  }
+
+  void setAllNests(bool value) {
+    state = state.copyWith(
+      nestStatuses: value ? {...MapFilters().nestStatuses} : <String>{},
+    );
+  }
+
+  void setSectors(bool value) => state = state.copyWith(sectors: value);
+  void setBlurCells(bool value) => state = state.copyWith(blurCells: value);
+
+  void setPeriod(MapPeriod period) {
+    state = state.copyWith(period: period, from: null, to: null);
+  }
+
+  void setFrom(DateTime? date) {
+    state = state.copyWith(period: MapPeriod.range, from: date);
+  }
+
+  void setTo(DateTime? date) {
+    state = state.copyWith(period: MapPeriod.range, to: date);
+  }
+
+  void setBasemap(Basemap value) => state = state.copyWith(basemap: value);
+}
+
+final mapFiltersProvider = NotifierProvider<MapFiltersNotifier, MapFilters>(
+  MapFiltersNotifier.new,
+);
+
+class RemoteMapNotifier extends AsyncNotifier<MapData> {
+  @override
+  Future<MapData> build() async {
+    final user = ref.watch(currentUserProvider);
+    if (user == null) return const MapData();
+    ref.listen(onlineProvider, (previous, next) {
+      if (previous?.value == false && next.value == true) refresh();
+    });
+    return _load();
+  }
+
+  Future<void> refresh() async {
+    state = await AsyncValue.guard(_load);
+  }
+
+  Future<MapData> _load() async {
+    try {
+      return await _fetch();
+    } on ApiException {
+      return _fromCache();
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _pages(String path) async {
+    final api = ref.read(apiClientProvider);
+    final items = <Map<String, dynamic>>[];
+    String? cursor;
+    for (var page = 0; page < _maxPages; page++) {
+      final body = await api.get(
+        path,
+        _asMap,
+        query: {'limit': _pageSize, 'cursor': ?cursor},
+      );
+      for (final item in body['items'] as List<dynamic>) {
+        items.add(item as Map<String, dynamic>);
+      }
+      cursor = body['next_cursor'] as String?;
+      if (cursor == null) break;
+    }
+    return items;
+  }
+
+  Future<MapData> _fetch() async {
+    final api = ref.read(apiClientProvider);
+    final now = ref.read(clockProvider).now().toUtc();
+    final observations = await _pages('/observations');
+    final nests = await _pages('/nests');
+    final sectorsJson = await api.get('/sectors', _asMap, anonymous: true);
+    final db = ref.read(appDatabaseProvider);
+    await db.transaction(() async {
+      await db.delete(db.publicObservationsCache).go();
+      await db.delete(db.publicNestsCache).go();
+      await db.batch((b) {
+        b.insertAll(db.publicObservationsCache, [
+          for (final o in observations)
+            PublicObservationsCacheCompanion.insert(
+              id: o['id'] as String,
+              json: jsonEncode(o),
+              fetchedAt: now,
+            ),
+        ]);
+        b.insertAll(db.publicNestsCache, [
+          for (final n in nests)
+            PublicNestsCacheCompanion.insert(
+              id: n['id'] as String,
+              json: jsonEncode(n),
+              fetchedAt: now,
+            ),
+        ]);
+      });
+    });
+    await ref
+        .read(kvDaoProvider)
+        .putReferenceCache(sectorsCacheKey, jsonEncode(sectorsJson), now);
+    return MapData(
+      observations: [for (final o in observations) MapObservation.fromJson(o)],
+      nests: [for (final n in nests) MapNest.fromJson(n)],
+      sectors: _sectors(sectorsJson),
+      fetchedAt: now,
+    );
+  }
+
+  Future<MapData> _fromCache() async {
+    final db = ref.read(appDatabaseProvider);
+    final observationRows = await db.select(db.publicObservationsCache).get();
+    final nestRows = await db.select(db.publicNestsCache).get();
+    final sectorsRow = await ref
+        .read(kvDaoProvider)
+        .referenceCacheEntry(sectorsCacheKey);
+    DateTime? fetchedAt;
+    final stamps = [
+      for (final r in observationRows) r.fetchedAt,
+      for (final r in nestRows) r.fetchedAt,
+    ];
+    for (final stamp in stamps) {
+      if (fetchedAt == null || stamp.isAfter(fetchedAt)) fetchedAt = stamp;
+    }
+    return MapData(
+      observations: [
+        for (final r in observationRows)
+          MapObservation.fromJson(jsonDecode(r.json) as Map<String, dynamic>),
+      ],
+      nests: [
+        for (final r in nestRows)
+          MapNest.fromJson(jsonDecode(r.json) as Map<String, dynamic>),
+      ],
+      sectors: sectorsRow == null
+          ? const []
+          : _sectors(jsonDecode(sectorsRow.json) as Map<String, dynamic>),
+      fetchedAt: fetchedAt ?? sectorsRow?.fetchedAt,
+      fromCache: true,
+    );
+  }
+
+  List<MapSector> _sectors(Map<String, dynamic> collection) => [
+    for (final f in (collection['features'] as List<dynamic>? ?? const []))
+      MapSector.fromFeature(f as Map<String, dynamic>),
+  ];
+}
+
+final remoteMapProvider = AsyncNotifierProvider<RemoteMapNotifier, MapData>(
+  RemoteMapNotifier.new,
+);
+
+final localMapObservationsProvider = StreamProvider<List<Observation>>(
+  (ref) => ref.watch(observationsDaoProvider).watchLive(),
+);
+
+final localMapNestsProvider = StreamProvider<List<Nest>>(
+  (ref) => ref.watch(nestsDaoProvider).watchLiveNests(),
+);
+
+final mapDataProvider = Provider<MapData>((ref) {
+  final remote = ref.watch(remoteMapProvider).value ?? const MapData();
+  final localObservations =
+      ref.watch(localMapObservationsProvider).value ?? const <Observation>[];
+  final localNests = ref.watch(localMapNestsProvider).value ?? const <Nest>[];
+  final localObservationIds = {for (final o in localObservations) o.id};
+  final localNestIds = {for (final n in localNests) n.id};
+  return MapData(
+    observations: [
+      for (final o in localObservations) MapObservation.fromRow(o),
+      for (final o in remote.observations)
+        if (!localObservationIds.contains(o.id)) o,
+    ],
+    nests: [
+      for (final n in localNests) MapNest.fromRow(n),
+      for (final n in remote.nests)
+        if (!localNestIds.contains(n.id)) n,
+    ],
+    sectors: remote.sectors,
+    fetchedAt: remote.fetchedAt,
+    fromCache: remote.fromCache,
+    blurGridM: remote.blurGridM,
+  );
+});
+
+final visibleMapProvider = Provider<VisibleMap>((ref) {
+  final data = ref.watch(mapDataProvider);
+  final filters = ref.watch(mapFiltersProvider);
+  return applyFilters(data, filters, ref.watch(clockProvider).now());
+});

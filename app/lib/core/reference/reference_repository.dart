@@ -35,4 +35,5 @@ class ReferenceRepository {
 
 final referenceProvider = FutureProvider<Reference>(
   (ref) => ReferenceRepository(ref).load(),
+  retry: (_, _) => null,
 );

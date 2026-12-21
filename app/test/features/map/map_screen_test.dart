@@ -1,0 +1,237 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/core/device/external_navigator.dart';
+import 'package:sauvbusard/core/device/location_service.dart';
+import 'package:sauvbusard/core/device/providers.dart';
+import 'package:sauvbusard/features/map/map_keys.dart';
+
+import 'map_test_support.dart';
+
+Future<({int status, Object? body})> _online(RequestOptions o) async {
+  switch (o.path) {
+    case '/observations':
+      return (
+        status: 200,
+        body: {
+          'items': [
+            observationJson('OBS_A', lat: 48.69, lon: 6.0),
+            observationJson(
+              'OBS_B',
+              lat: 48.69,
+              lon: 6.4,
+              species: 'cyaneus',
+              observedAt: '2026-05-10T08:00:00Z',
+            ),
+          ],
+          'next_cursor': null,
+        },
+      );
+    case '/nests':
+      return (
+        status: 200,
+        body: {
+          'items': [
+            nestJson('NEST_A', lat: 48.85, lon: 6.18),
+          ],
+          'next_cursor': null,
+        },
+      );
+    case '/sectors':
+      return (
+        status: 200,
+        body: {
+          'type': 'FeatureCollection',
+          'features': [
+            {
+              'type': 'Feature',
+              'id': 'sector-1',
+              'properties': {'name': 'SECTOR_NORD', 'coordinator_pseudonyms': <String>[]},
+              'geometry': {
+                'type': 'Polygon',
+                'coordinates': [
+                  [
+                    [6.0, 48.6],
+                    [6.4, 48.6],
+                    [6.4, 48.9],
+                    [6.0, 48.6],
+                  ],
+                ],
+              },
+            },
+          ],
+        },
+      );
+  }
+  return (status: 404, body: {'code': 'not_found', 'status': 404});
+}
+
+FakeHandler _withObservation(Map<String, dynamic> json) => (o) async {
+      if (o.path == '/observations/${json['id']}') {
+        return (status: 200, body: json);
+      }
+      return _online(o);
+    };
+
+String _countText(WidgetTester tester) =>
+    (tester.widget<Text>(find.descendant(of: qa(MapKeys.count), matching: find.byType(Text)))).data!;
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() => db = memoryDatabase());
+  tearDown(() => db.close());
+
+  testWidgets('shows community data, toggles layers and filters, opens popup',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(appWith(db, _online));
+    await settle(tester);
+
+    expect(qa(MapKeys.view), findsOneWidget);
+    expect(qa(MapKeys.cluster), findsOneWidget);
+    expect(_countText(tester), 'Observations : 2 · Nids : 1');
+    expect(qa(MapKeys.marker('OBS_A')), findsOneWidget);
+    expect(qa(MapKeys.marker('NEST_A')), findsOneWidget);
+    expect(qa(MapKeys.cacheNotice), findsNothing);
+
+    await tapKey(tester, MapKeys.legendToggle);
+    expect(qa(MapKeys.legendPanel), findsOneWidget);
+    await tapKey(tester, MapKeys.layerSpecies('pygargus'));
+    expect(_countText(tester), 'Observations : 1 · Nids : 0');
+    expect(qa(MapKeys.marker('OBS_A')), findsNothing);
+    await tapKey(tester, MapKeys.layerSpecies('pygargus'));
+    expect(_countText(tester), 'Observations : 2 · Nids : 1');
+
+    await tapKey(tester, MapKeys.layerNests);
+    expect(_countText(tester), 'Observations : 2 · Nids : 0');
+    await tapKey(tester, MapKeys.layerNestStatus('protected'));
+    expect(_countText(tester), 'Observations : 2 · Nids : 1');
+
+    await tapKey(tester, MapKeys.layerSectors);
+    await tapKey(tester, MapKeys.legendToggle);
+
+    await tapKey(tester, MapKeys.period30d);
+    expect(_countText(tester), 'Observations : 1 · Nids : 1');
+    await tapKey(tester, MapKeys.periodSeason);
+    expect(_countText(tester), 'Observations : 2 · Nids : 1');
+    await tapKey(tester, MapKeys.periodAll);
+
+    await tapKey(tester, MapKeys.basemapOrtho);
+    await tapKey(tester, MapKeys.basemapPlan);
+
+    await tapKey(tester, MapKeys.marker('OBS_A'));
+    expect(qa(MapKeys.popup), findsOneWidget);
+    expect(find.text('Busard cendré'), findsWidgets);
+    expect(find.text('par obs_bruno'), findsOneWidget);
+    expect(qa(MapKeys.popupOpen), findsOneWidget);
+    await tapKey(tester, MapKeys.popupClose);
+    expect(qa(MapKeys.popup), findsNothing);
+
+    await tapKey(tester, MapKeys.marker('NEST_A'));
+    expect(find.textContaining('Position floutée'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('offline map falls back to the cached data with its date',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await insertCachedObservation(
+      db,
+      observationJson('OBS_CACHED', lat: 48.69, lon: 6.18),
+      DateTime.utc(2026, 6, 14, 10),
+    );
+    await tester.pumpWidget(
+      appWith(db, (_) async => throw DioException.connectionError(
+            requestOptions: RequestOptions(),
+            reason: 'offline',
+          )),
+    );
+    await settle(tester);
+
+    expect(qa(MapKeys.cacheNotice), findsOneWidget);
+    expect(find.textContaining('Données du 14/06/2026'), findsOneWidget);
+    expect(qa(MapKeys.marker('OBS_CACHED')), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('my position button centres the map without GPS polling',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(appWith(db, _online));
+    await settle(tester);
+    await tapKey(tester, MapKeys.myLocation);
+    expect(qa(MapKeys.view), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('join screen shows distance, bearing and opens external navigation',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final navigator = RecordingExternalNavigator();
+    final location = FakeLocationService(
+      position: const GeoFix(lat: 48.68, lon: 5.89, accuracyM: 8),
+    );
+    await tester.pumpWidget(
+      appWith(
+        db,
+        _withObservation(observationJson('OBS_J', lat: 48.70, lon: 5.92)),
+        extra: [
+          externalNavigatorProvider.overrideWithValue(navigator),
+          locationServiceProvider.overrideWithValue(location),
+        ],
+      ),
+    );
+    await settle(tester);
+    final context = tester.element(qa(MapKeys.view));
+    GoRouter.of(context).push('/join/OBS_J');
+    await settle(tester);
+
+    expect(qa(MapKeys.joinScreen), findsOneWidget);
+    expect(find.textContaining('Distance : 3,'), findsOneWidget);
+    expect(qa(MapKeys.joinBearing), findsOneWidget);
+    expect(find.textContaining('Cap : '), findsOneWidget);
+
+    location.setPosition(const GeoFix(lat: 48.69, lon: 5.905, accuracyM: 8));
+    await settle(tester);
+    expect(find.textContaining('Distance : 1,'), findsOneWidget);
+
+    await tapKey(tester, MapKeys.joinOpenExternal);
+    expect(qa(MapKeys.joinExternalOpened), findsOneWidget);
+    expect(navigator.last.toString(), contains('48.70000,5.92000'));
+    await disposeApp(tester);
+  });
+
+  testWidgets('join is refused for a blurred sensitive observation',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      appWith(
+        db,
+        _withObservation(
+          observationJson(
+            'OBS_S',
+            lat: 48.70,
+            lon: 5.92,
+            breeding: 6,
+            precision: 'blurred',
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    GoRouter.of(tester.element(qa(MapKeys.view))).push('/join/OBS_S');
+    await settle(tester);
+    expect(find.textContaining('Position floutée'), findsOneWidget);
+    expect(qa(MapKeys.joinOpenExternal), findsNothing);
+    await disposeApp(tester);
+  });
+}

@@ -28,8 +28,9 @@ class SyncedTextField extends StatefulWidget {
 }
 
 class _SyncedTextFieldState extends State<SyncedTextField> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.value);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.value,
+  );
 
   @override
   void didUpdateWidget(SyncedTextField oldWidget) {

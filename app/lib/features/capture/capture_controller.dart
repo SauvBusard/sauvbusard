@@ -1,4 +1,3 @@
-
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -121,7 +120,9 @@ class CaptureFormState {
       lat: identical(lat, _keep) ? this.lat : lat as double?,
       lon: identical(lon, _keep) ? this.lon : lon as double?,
       source: source ?? this.source,
-      accuracyM: identical(accuracyM, _keep) ? this.accuracyM : accuracyM as double?,
+      accuracyM: identical(accuracyM, _keep)
+          ? this.accuracyM
+          : accuracyM as double?,
       gps: gps ?? this.gps,
       species: species ?? this.species,
       sex: sex ?? this.sex,
@@ -151,10 +152,7 @@ class CaptureFormController extends Notifier<CaptureFormState> {
   CaptureFormState build() {
     final now = ref.read(clockProvider).now();
     Future<void>.microtask(_init);
-    return CaptureFormState(
-      id: editId ?? const Uuid().v7(),
-      observedAt: now,
-    );
+    return CaptureFormState(id: editId ?? const Uuid().v7(), observedAt: now);
   }
 
   Future<void> _init() async {
@@ -197,7 +195,9 @@ class CaptureFormController extends Notifier<CaptureFormState> {
       observedAt: row.observedAt.toLocal(),
       lat: row.lat,
       lon: row.lon,
-      source: row.locationSource == 'map' ? LocationSource.map : LocationSource.gps,
+      source: row.locationSource == 'map'
+          ? LocationSource.map
+          : LocationSource.gps,
       accuracyM: row.gpsAccuracyM,
       gps: GpsStatus.ready,
       species: row.species,
@@ -259,7 +259,8 @@ class CaptureFormController extends Notifier<CaptureFormState> {
     );
   }
 
-  void setObservedAt(DateTime value) => state = state.copyWith(observedAt: value);
+  void setObservedAt(DateTime value) =>
+      state = state.copyWith(observedAt: value);
   void setSpecies(String value) => state = state.copyWith(species: value);
   void setSex(String value) => state = state.copyWith(sex: value);
   void setBreeding(int value) => state = state.copyWith(breedingIndex: value);
@@ -282,7 +283,9 @@ class CaptureFormController extends Notifier<CaptureFormState> {
 
   Future<void> addPhoto(Uint8List processed) async {
     final decoded = await compressForUpload(processed);
-    final assessment = await ref.read(photoAssistantProvider).assess(decoded.bytes);
+    final assessment = await ref
+        .read(photoAssistantProvider)
+        .assess(decoded.bytes);
     state = state.copyWith(
       photos: [
         ...state.photos,
@@ -308,16 +311,16 @@ class CaptureFormController extends Notifier<CaptureFormState> {
   }
 
   List<String> get errors => validateCapture(
-        CaptureInput(
-          observedAt: state.observedAt,
-          now: ref.read(clockProvider).now(),
-          countText: state.countText,
-          tagStatus: state.tagStatus,
-          wingTagCode: state.wingTagCode,
-          ringNumber: state.ringNumber,
-          notes: state.notes,
-        ),
-      );
+    CaptureInput(
+      observedAt: state.observedAt,
+      now: ref.read(clockProvider).now(),
+      countText: state.countText,
+      tagStatus: state.tagStatus,
+      wingTagCode: state.wingTagCode,
+      ringNumber: state.ringNumber,
+      notes: state.notes,
+    ),
+  );
 
   Future<String?> save() async {
     final s = state;
@@ -369,7 +372,9 @@ class CaptureFormController extends Notifier<CaptureFormState> {
             createdAt: now,
           ),
     ];
-    await ref.read(observationsDaoProvider).saveLocal(
+    await ref
+        .read(observationsDaoProvider)
+        .saveLocal(
           row,
           newPhotos: newPhotos,
           removedPhotoIds: s.removedPhotoIds,
@@ -388,5 +393,5 @@ class CaptureFormController extends Notifier<CaptureFormState> {
 
 final captureFormProvider = NotifierProvider.autoDispose
     .family<CaptureFormController, CaptureFormState, String?>(
-  CaptureFormController.new,
-);
+      CaptureFormController.new,
+    );
