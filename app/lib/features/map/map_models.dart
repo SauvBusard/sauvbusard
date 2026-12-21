@@ -28,6 +28,7 @@ class MapObservation {
     required this.breedingIndex,
     required this.count,
     this.authorPseudonym,
+    this.sex,
     this.score = 0,
     this.blurred = false,
   });
@@ -41,6 +42,7 @@ class MapObservation {
     breedingIndex: (json['breeding_index'] as num?)?.toInt() ?? 1,
     count: (json['count'] as num?)?.toInt() ?? 1,
     authorPseudonym: json['author_pseudonym'] as String?,
+    sex: json['sex'] as String?,
     score: (json['score'] as num?)?.toDouble() ?? 0,
     blurred: json['location_precision'] == 'blurred',
   );
@@ -54,6 +56,7 @@ class MapObservation {
     breedingIndex: o.breedingIndex,
     count: o.count,
     authorPseudonym: o.authorPseudonym,
+    sex: o.sex,
     score: o.score,
     blurred: o.locationPrecision == 'blurred',
   );
@@ -66,6 +69,7 @@ class MapObservation {
   final int breedingIndex;
   final int count;
   final String? authorPseudonym;
+  final String? sex;
   final double score;
   final bool blurred;
 }
@@ -216,6 +220,10 @@ class MapFilters {
   }
 
   static const _keep = Object();
+
+  bool get hasLayerFilters =>
+      hiddenSpecies.isNotEmpty ||
+      nestStatuses.length != codes.nestStatuses.length;
 }
 
 @immutable

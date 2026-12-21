@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/session.dart';
@@ -13,8 +14,9 @@ import '../../core/device/location_service.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
-import 'geo.dart';
+import 'geo.dart' show bearingDegrees, distanceMeters;
 import 'map_keys.dart';
 
 class JoinTarget {
@@ -23,12 +25,14 @@ class JoinTarget {
     required this.lon,
     required this.species,
     required this.joinable,
+    required this.observedAt,
   });
 
   final double lat;
   final double lon;
   final String species;
   final bool joinable;
+  final DateTime observedAt;
 }
 
 final joinTargetProvider = FutureProvider.autoDispose
@@ -56,6 +60,7 @@ JoinTarget _fromRow(Observation o) => JoinTarget(
   lon: o.lon,
   species: o.species,
   joinable: !(o.sensitive && o.locationPrecision == 'blurred'),
+  observedAt: o.observedAt,
 );
 
 JoinTarget _fromJson(Map<String, dynamic> json) => JoinTarget(
@@ -65,6 +70,7 @@ JoinTarget _fromJson(Map<String, dynamic> json) => JoinTarget(
   joinable:
       !((json['sensitive'] as bool? ?? false) &&
           json['location_precision'] == 'blurred'),
+  observedAt: DateTime.parse(json['observed_at'] as String),
 );
 
 Uri externalNavigationUri(double lat, double lon, TargetPlatform platform) {
@@ -135,114 +141,175 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
     );
   }
 
+  void _back() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/map');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final target = ref.watch(joinTargetProvider(widget.id));
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(t.map.join.title)),
-      body: QaId(
-        MapKeys.joinScreen,
-        child: target.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => Center(child: Text(t.common.error_generic)),
-          data: (data) {
-            if (data == null) {
-              return Center(child: Text(t.map.join.not_found));
-            }
-            if (!data.joinable) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(t.map.join.blurred, textAlign: TextAlign.center),
-                ),
-              );
-            }
-            final fix = _fix;
-            final distance = fix == null
-                ? null
-                : distanceMeters(fix.lat, fix.lon, data.lat, data.lon);
-            final bearing = fix == null
-                ? null
-                : bearingDegrees(fix.lat, fix.lon, data.lat, data.lon);
-            return ListView(
-              padding: const EdgeInsets.all(24),
+    final sb = context.sb;
+    final c = sb.colors;
+    final data = target.value;
+    final ready = data != null && data.joinable;
+    return QaId(
+      MapKeys.joinScreen,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
+            child: Row(
               children: [
-                Text(
-                  speciesLabel(data.species),
-                  style: theme.textTheme.titleLarge,
-                  textAlign: TextAlign.center,
+                SbPressable(
+                  onTap: _back,
+                  radius: 24,
+                  semanticLabel: t.common.back,
+                  excludeChildSemantics: true,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Icon(Icons.arrow_back_rounded, color: c.ink),
+                  ),
                 ),
-                const SizedBox(height: 24),
-                if (distance == null || bearing == null)
-                  Center(
-                    child: Text(
-                      _permissionDenied
-                          ? t.map.join.no_position
-                          : t.map.join.locating,
-                      textAlign: TextAlign.center,
-                    ),
-                  )
-                else ...[
-                  QaId(
-                    MapKeys.joinBearing,
-                    child: Semantics(
-                      label: t.map.join.arrow_hint,
-                      child: Transform.rotate(
-                        angle: bearing * math.pi / 180,
-                        child: Icon(
-                          Icons.navigation,
-                          size: 120,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Center(
-                    child: Text(
-                      t.map.join.bearing(
-                        degrees: bearing.round().toString(),
-                        direction: _directionLabel(directionCode(bearing)),
-                      ),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: QaId(
-                      MapKeys.joinDistance,
-                      child: Text(
-                        t.map.join.distance(value: formatDistance(distance)),
-                        style: theme.textTheme.headlineMedium,
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 32),
-                QaId(
-                  MapKeys.joinOpenExternal,
-                  child: FilledButton.icon(
-                    onPressed: () => _openExternal(data),
-                    icon: const Icon(Icons.directions),
-                    label: Text(t.map.join.open_external),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(t.map.join.title, style: sb.text.title),
                   ),
                 ),
               ],
-            );
-          },
-        ),
+            ),
+          ),
+          Expanded(
+            child: target.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(16),
+                child: SbSkeleton(kind: SbSkeletonKind.card),
+              ),
+              error: (_, _) => Padding(
+                padding: const EdgeInsets.all(16),
+                child: SbErrorState(
+                  title: t.common.error_generic,
+                  retryLabel: t.common.retry,
+                  onRetry: () => ref.invalidate(joinTargetProvider(widget.id)),
+                ),
+              ),
+              data: (data) {
+                if (data == null) {
+                  return SbEmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: t.map.join.not_found,
+                  );
+                }
+                if (!data.joinable) {
+                  return SbEmptyState(
+                    icon: Icons.blur_on_rounded,
+                    title: t.map.join.blurred,
+                  );
+                }
+                return _Compass(
+                  target: data,
+                  fix: _fix,
+                  permissionDenied: _permissionDenied,
+                );
+              },
+            ),
+          ),
+          if (ready)
+            SbStickyActionBar(
+              primary: SbButton(
+                qaKey: MapKeys.joinOpenExternal,
+                label: t.map.join.open_external,
+                expanded: true,
+                leading: const Icon(Icons.directions_rounded),
+                onPressed: () => _openExternal(data),
+              ),
+            ),
+        ],
       ),
     );
   }
 }
 
-String _directionLabel(String code) => switch (code) {
-  'n' => t.map.direction.n,
-  'ne' => t.map.direction.ne,
-  'e' => t.map.direction.e,
-  'se' => t.map.direction.se,
-  's' => t.map.direction.s,
-  'sw' => t.map.direction.sw,
-  'w' => t.map.direction.w,
-  _ => t.map.direction.nw,
-};
+class _Compass extends StatelessWidget {
+  const _Compass({
+    required this.target,
+    required this.fix,
+    required this.permissionDenied,
+  });
+
+  final JoinTarget target;
+  final GeoFix? fix;
+  final bool permissionDenied;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final c = sb.colors;
+    final fix = this.fix;
+    final distance = fix == null
+        ? null
+        : distanceMeters(fix.lat, fix.lon, target.lat, target.lon);
+    final bearing = fix == null
+        ? null
+        : bearingDegrees(fix.lat, fix.lon, target.lat, target.lon);
+    return Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(sb.margin),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SbSpeciesBadge(species: target.species, size: 36),
+            const SizedBox(height: 8),
+            Text(
+              speciesLabel(target.species),
+              style: sb.text.titleSmall,
+              textAlign: TextAlign.center,
+            ),
+            Text(
+              SbFormat.longDate(target.observedAt.toLocal()),
+              style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+            ),
+            const SizedBox(height: 24),
+            if (distance == null || bearing == null)
+              Text(
+                permissionDenied ? t.map.join.no_position : t.map.join.locating,
+                textAlign: TextAlign.center,
+                style: sb.text.body.copyWith(color: c.inkMuted),
+              )
+            else ...[
+              QaId(
+                MapKeys.joinBearing,
+                child: Semantics(
+                  label: t.map.join.arrow_hint,
+                  child: Transform.rotate(
+                    angle: bearing * math.pi / 180,
+                    child: Icon(
+                      Icons.navigation_rounded,
+                      size: 160,
+                      color: c.primary,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              QaId(
+                MapKeys.joinDistance,
+                child: Text(
+                  SbFormat.distance(distance),
+                  style: sb.text.display,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(SbFormat.bearing(bearing), style: sb.text.title),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

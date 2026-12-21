@@ -68,7 +68,10 @@ Widget appWith(
   return TranslationProvider(
     child: ProviderScope(
       overrides: [
-        ...testOverrides(db, session: session ?? const SessionSignedIn(testUser)),
+        ...testOverrides(
+          db,
+          session: session ?? const SessionSignedIn(testUser),
+        ),
         dioProvider.overrideWithValue(dio),
         ...extra,
       ],
@@ -86,20 +89,19 @@ Map<String, dynamic> observationJson(
   int breeding = 1,
   String precision = 'exact',
   String pseudonym = 'obs_bruno',
-}) =>
-    {
-      'id': id,
-      'lat': lat,
-      'lon': lon,
-      'species': species,
-      'observed_at': observedAt,
-      'breeding_index': breeding,
-      'count': 1,
-      'author_pseudonym': pseudonym,
-      'score': 0.5,
-      'location_precision': precision,
-      'sensitive': breeding >= 3,
-    };
+}) => {
+  'id': id,
+  'lat': lat,
+  'lon': lon,
+  'species': species,
+  'observed_at': observedAt,
+  'breeding_index': breeding,
+  'count': 1,
+  'author_pseudonym': pseudonym,
+  'score': 0.5,
+  'location_precision': precision,
+  'sensitive': breeding >= 3,
+};
 
 Map<String, dynamic> nestJson(
   String id, {
@@ -109,29 +111,30 @@ Map<String, dynamic> nestJson(
   String status = 'protected',
   String precision = 'blurred',
   int year = 2026,
-}) =>
-    {
-      'id': id,
-      'lat': lat,
-      'lon': lon,
-      'species': species,
-      'status': status,
-      'season_year': year,
-      'author_pseudonym': 'obs_bruno',
-      'location_precision': precision,
-      'sheet_type': 'NID',
-      'nest_type': 'birth',
-      'harvest_precision': 'exact',
-      'protection_method': 'CEL',
-      'protection_moves': <int>[],
-    };
+}) => {
+  'id': id,
+  'lat': lat,
+  'lon': lon,
+  'species': species,
+  'status': status,
+  'season_year': year,
+  'author_pseudonym': 'obs_bruno',
+  'location_precision': precision,
+  'sheet_type': 'NID',
+  'nest_type': 'birth',
+  'harvest_precision': 'exact',
+  'protection_method': 'CEL',
+  'protection_moves': <int>[],
+};
 
 Future<void> insertCachedObservation(
   AppDatabase db,
   Map<String, dynamic> json,
   DateTime fetchedAt,
 ) async {
-  await db.into(db.publicObservationsCache).insert(
+  await db
+      .into(db.publicObservationsCache)
+      .insert(
         PublicObservationsCacheCompanion.insert(
           id: json['id'] as String,
           json: jsonEncode(json),
@@ -139,4 +142,3 @@ Future<void> insertCachedObservation(
         ),
       );
 }
-
