@@ -29,13 +29,13 @@ describe('bulk operations', () => {
   it('undoes a field change with the new version and the old value', () => {
     const rows = [row('1', { sex: 'male' }), row('2', { sex: 'male' })];
     const undo = undoFieldChange('observation', rows, 'sex', [
-      { id: '1', status: 200, record: { updated_at: 'N1' } },
-      { id: '2', status: 412, code: 'stale' },
+      { index: 0, id: '1', status: 'applied', record: { updated_at: 'N1' } },
+      { index: 1, id: '2', status: 'stale' },
     ]);
     expect(undo).toEqual([{ op: 'update', type: 'observation', id: '1', if_match: 'N1', changes: { sex: 'male' } }]);
   });
   it('summarises failures', () => {
-    expect(summarise([{ id: '1', status: 200 }, { id: '2', status: 412, code: 'stale' }])).toEqual({ ok: 1, failures: [{ id: '2', status: 412, code: 'stale' }] });
+    expect(summarise([{ index: 0, id: '1', status: 'applied' }, { index: 1, id: '2', status: 'stale' }])).toEqual({ ok: 1, failures: [{ id: '2', status: 'stale', code: 'stale' }] });
   });
   it('previews with one or several origin values', () => {
     const sex = BATCH_FIELDS.observations.find((f) => f.key === 'melanistic')!;

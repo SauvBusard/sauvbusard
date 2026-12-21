@@ -126,7 +126,7 @@
       const results = await mutate([{ op: 'delete', type: 'observation', id }], {
         undo: [{ op: 'restore', type: 'observation', id }],
       });
-      if (results.some((r) => r.status >= 400)) throw new Error('refused');
+      if (results.some((r) => r.status !== 'applied')) throw new Error('refused');
       leave();
       toast('Observation mise à la corbeille', {
         undo: async () => {

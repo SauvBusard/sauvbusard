@@ -20,14 +20,14 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function isStale(result: BatchResult): boolean {
-  return result.status === 412 || result.status === 409 || result.code === 'stale';
+  return result.status === 'stale';
 }
 
 export function interpret(result: BatchResult | undefined): Outcome {
   if (!result) return { ok: false, message: 'Réponse vide du serveur.' };
   if (isStale(result)) return { ok: false, stale: result.record };
-  if (result.status >= 200 && result.status < 300) return { ok: true, record: result.record };
-  return { ok: false, message: MESSAGES[result.code ?? ''] ?? 'Modification refusée.' };
+  if (result.status === 'applied') return { ok: true, record: result.record };
+  return { ok: false, message: MESSAGES[result.error?.code ?? result.status] ?? result.error?.detail ?? 'Modification refusée.' };
 }
 
 function failure(e: unknown): Outcome {

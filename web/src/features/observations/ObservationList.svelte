@@ -116,14 +116,14 @@
       optimistic: () => list.patch(row.id, { [editor.field]: value } as Partial<ObsRow>),
     });
     const result = results[0];
-    if (result && result.status >= 400) {
+    if (result && result.status !== 'applied') {
       list.patch(row.id, { [editor.field]: previous } as Partial<ObsRow>);
-      if (result.status === 412 || result.code === 'stale') {
+      if (result.status === 'stale') {
         conflict = { row, column, value, record: (result.record as Record<string, unknown> | undefined) ?? null };
         conflictOpen = true;
         return;
       }
-      throw new Error(result.code === 'forbidden' ? 'Modification non permise' : 'Valeur refusée');
+      throw new Error(result.status === 'forbidden' ? 'Modification non permise' : 'Valeur refusée');
     }
     const version = typeof result?.record?.updated_at === 'string' ? result.record.updated_at : null;
     if (version) {
@@ -149,7 +149,7 @@
         { op: 'update', type: 'observation', id: entry.id, if_match: entry.version, changes: { [entry.field]: entry.previous } },
       ]);
       const result = results[0];
-      if (result && result.status >= 400) throw new Error(result.code ?? 'failed');
+      if (result && result.status !== 'applied') throw new Error(result.status);
       if (typeof result?.record?.updated_at === 'string') list.patch(entry.id, { updated_at: result.record.updated_at });
     } catch (e) {
       rollback();

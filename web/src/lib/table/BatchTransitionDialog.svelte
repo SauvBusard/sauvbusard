@@ -7,6 +7,7 @@
   import TextArea from '../ui/TextArea.svelte';
   import { toast } from '../ui/toasts.svelte';
   import { allowedTransitions, viewerOf } from './access';
+  import type { Schema } from '../api/types';
   import { commonTransitions, failureMessage, summarise, transitionOps, type BulkRow, type Failure } from './bulk';
   import { runBatch } from './bulkrun';
   import { fullReference, labelOf, loadFullReference } from './reference.svelte';
@@ -59,7 +60,7 @@
       const results = await runBatch(
         transitionOps(
           nests.map((n) => n.id),
-          target,
+          target as Schema<'NestStatus'>,
           needsNote ? note.trim() : null,
         ),
       );

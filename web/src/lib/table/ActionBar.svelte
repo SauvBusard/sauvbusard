@@ -62,7 +62,7 @@
     try {
       const results = await runBatch(trashOps(type, ids));
       const { ok, failures } = summarise(results);
-      const done = results.filter((r) => r.status >= 200 && r.status < 300).map((r) => r.id);
+      const done = results.filter((r) => r.status === 'applied').map((r) => r.id);
       if (ok > 0) {
         toast(`${formatInt(ok)} ${nounOf(kind, ok)} mis à la corbeille`, {
           tone: 'success',

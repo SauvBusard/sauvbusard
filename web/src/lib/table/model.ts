@@ -1,4 +1,4 @@
-import { toCsv as csvText, type Cell } from '../export/csv';
+import { BLOCKED_COLUMN, tableToCsv } from '../export/csv';
 import type { ColumnDef, SortKey } from './types';
 
 const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
@@ -44,17 +44,19 @@ export function orderedColumns<R>(columns: ColumnDef<R>[], visible: string[]): C
   return visible.map((key) => columns.find((c) => c.key === key)).filter((c): c is ColumnDef<R> => !!c);
 }
 
-const FORBIDDEN = new Set(['farmer_contact']);
-
 export function exportableColumns<R>(columns: ColumnDef<R>[], visible: string[]): ColumnDef<R>[] {
-  return orderedColumns(columns, visible).filter((c) => c.exportable !== false && !FORBIDDEN.has(c.key));
+  return orderedColumns(columns, visible).filter((c) => c.exportable !== false && !BLOCKED_COLUMN.test(c.key));
 }
 
 export function toCsv<R>(rows: R[], columns: ColumnDef<R>[], rowId: (r: R) => string, visible: string[]): string {
   const cols = exportableColumns(columns, visible);
-  const header = ['id', ...cols.map((c) => c.label)];
-  const body: Cell[][] = rows.map((row) => [rowId(row), ...cols.map((c) => (c.csv ? c.csv(row) : c.text(row)))]);
-  return csvText(header, body);
+  return tableToCsv(
+    [
+      { key: 'id', label: 'id', value: rowId },
+      ...cols.map((c) => ({ key: c.key, label: c.label, value: (row: R) => (c.csv ? c.csv(row) : c.text(row)) })),
+    ],
+    rows,
+  );
 }
 
 export function csvFileName(noun: string, date: Date = new Date()): string {
