@@ -1,20 +1,27 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/session.dart';
+import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
-import '../../core/reference/codes.dart';
 import '../../core/reference/labels.dart';
 import '../../core/reference/reference_repository.dart';
+import '../../core/ui/map_tiles.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../community/block_dialog.dart';
+import '../community/moderation.dart';
+import '../community/report_sheet.dart';
+import 'media_viewer.dart';
+import 'observation_actions.dart';
 import 'observation_detail_controller.dart';
 import 'observation_view.dart';
 import 'observations_keys.dart';
 import 'photo_image.dart';
-
-final _format = DateFormat('dd/MM/yyyy HH:mm');
 
 class ObservationDetailScreen extends ConsumerWidget {
   const ObservationDetailScreen({super.key, required this.id});
@@ -25,33 +32,185 @@ class ObservationDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(observationDetailProvider(id));
     final view = state.view;
+    final me = ref.watch(currentUserProvider);
+    final blocks = ref.watch(blocksProvider);
+    final own = view?.isOwnedBy(me?.id) ?? false;
+    final hidden =
+        view != null && (view.authorHidden || blocks.isBlocked(view.authorId));
     return QaId(
       ObservationsKeys.detailScreen,
       child: Scaffold(
-        appBar: AppBar(title: Text(t.observations.detail_title)),
-        body: view == null
-            ? Center(
-                child: state.loading
-                    ? const CircularProgressIndicator()
-                    : Text(t.observations.not_found),
-              )
-            : _DetailBody(view: view, state: state),
+        backgroundColor: context.sb.colors.background,
+        body: Column(
+          children: [
+            SbAppBar(
+              safeTop: false,
+              title: t.observations.detail_title,
+              leading: SbLeading.back,
+              leadingLabel: t.common.back,
+              onLeading: () => _back(context),
+              actions: [
+                if (view != null)
+                  SbOverflowMenu(
+                    semanticLabel: t.observations.menu.label,
+                    qaKey: ObservationsKeys.detailMore,
+                    entries: _menu(context, ref, view, own: own, hidden: hidden),
+                  ),
+              ],
+            ),
+            Expanded(
+              child: view == null
+                  ? _Placeholder(loading: state.loading, id: id)
+                  : _DetailBody(
+                      view: view,
+                      state: state,
+                      own: own,
+                      hidden: hidden,
+                      admin: me?.role == 'admin',
+                    ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  List<SbMenuEntry> _menu(
+    BuildContext context,
+    WidgetRef ref,
+    ObservationView view, {
+    required bool own,
+    required bool hidden,
+  }) {
+    final canBlock = !own && !hidden && view.authorId != null;
+    return [
+      if (!own)
+        SbMenuEntry(
+          label: t.observations.menu.report,
+          icon: Icons.flag_outlined,
+          qaKey: ObservationsKeys.detailReport,
+          onTap: () => showReportSheet(
+            context,
+            target: ReportTarget.observation,
+            targetId: view.id,
+            authorId: view.authorId,
+            authorPseudonym: view.authorPseudonym,
+          ),
+        ),
+      if (canBlock)
+        SbMenuEntry(
+          label: t.observations.menu.block,
+          icon: Icons.visibility_off_outlined,
+          qaKey: ObservationsKeys.detailBlock,
+          onTap: () => confirmAndBlock(
+            context,
+            ref,
+            userId: view.authorId!,
+            pseudonym: view.authorPseudonym,
+          ),
+        ),
+      if (own && view.local) ...[
+        SbMenuEntry(
+          label: t.observations.menu.edit,
+          icon: Icons.edit_outlined,
+          qaKey: ObservationsKeys.detailMenuEdit,
+          onTap: () => context.push('/observations/${view.id}/edit'),
+        ),
+        SbMenuEntry(
+          label: t.observations.menu.delete,
+          icon: Icons.delete_outline_rounded,
+          danger: true,
+          qaKey: ObservationsKeys.detailMenuDelete,
+          onTap: () => _confirmDelete(context, ref, view.id),
+        ),
+      ],
+    ];
+  }
+}
+
+void _back(BuildContext context) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go('/mine');
+  }
+}
+
+Future<void> _confirmDelete(
+  BuildContext context,
+  WidgetRef ref,
+  String id,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (_) => SbConfirmDialog(
+      title: t.observations.delete.title,
+      message: t.observations.delete.body,
+      confirmLabel: t.common.delete,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+      confirmQaKey: ObservationsKeys.detailDeleteConfirm,
+      cancelQaKey: ObservationsKeys.detailDeleteCancel,
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  await trashObservation(context, ref, id);
+  if (!context.mounted) return;
+  _back(context);
+}
+
+class _Placeholder extends ConsumerWidget {
+  const _Placeholder({required this.loading, required this.id});
+
+  final bool loading;
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (loading) {
+      return ListView(
+        padding: EdgeInsets.all(context.sb.margin),
+        children: const [
+          SbSkeleton(kind: SbSkeletonKind.card, height: 232),
+          SizedBox(height: 16),
+          SbSkeleton(width: 220, height: 28),
+          SizedBox(height: 16),
+          SbSkeleton(kind: SbSkeletonKind.card, height: 140),
+          SizedBox(height: 12),
+          SbSkeleton(kind: SbSkeletonKind.card, height: 96),
+        ],
+      );
+    }
+    return SbEmptyState(
+      qaKey: ObservationsKeys.detailError,
+      icon: Icons.search_off_rounded,
+      title: t.observations.not_found,
+      message: t.observations.load_error,
+      actionLabel: t.common.retry,
+      onAction: () => ref.invalidate(observationDetailProvider(id)),
     );
   }
 }
 
 class _DetailBody extends ConsumerWidget {
-  const _DetailBody({required this.view, required this.state});
+  const _DetailBody({
+    required this.view,
+    required this.state,
+    required this.own,
+    required this.hidden,
+    required this.admin,
+  });
 
   final ObservationView view;
   final ObservationDetailState state;
+  final bool own;
+  final bool hidden;
+  final bool admin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final me = ref.watch(currentUserProvider);
-    final own = view.isOwnedBy(me?.id);
+    final sb = context.sb;
+    final c = sb.colors;
     final reference = ref.watch(referenceProvider).value;
     final blurKm = ((reference?.blurGridM ?? 5000) / 1000).round();
     final precision = view.exact
@@ -61,250 +220,698 @@ class _DetailBody extends ConsumerWidget {
                 )
               : t.observations.precision_exact)
         : t.observations.precision_blurred(km: blurKm);
+    final photos = hidden ? const <PhotoRef>[] : view.photos;
+    final videos = hidden ? const <VideoRef>[] : view.videos;
+    final summary = [
+      sexLabel(view.sex),
+      t.observations.summary.count(n: view.count),
+      if (view.melanistic) t.observations.summary.melanistic,
+    ].join(' · ');
+    final canEdit = own && view.local;
+    final manageVideos = (own || admin) && videos.isNotEmpty;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(sb.margin, 12, sb.margin, 32),
       children: [
-        Row(
-          children: [
-            CircleAvatar(
-              radius: 8,
-              backgroundColor: speciesColors[view.species],
+        if (view.syncError != null) ...[
+          SbCard(
+            tone: SbTone.danger,
+            qaKey: ObservationsKeys.detailSyncError,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.error_outline_rounded, color: c.danger),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.observations.sync_error_title,
+                            style: sb.text.label.copyWith(color: c.onDangerContainer),
+                          ),
+                          Text(
+                            t.observations.sync_error(message: view.syncError!),
+                            style: sb.text.bodySmall.copyWith(
+                              color: c.onDangerContainer,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (canEdit) ...[
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SbButton(
+                      label: t.common.edit,
+                      kind: SbButtonKind.dangerOutline,
+                      onPressed: () =>
+                          context.push('/observations/${view.id}/edit'),
+                    ),
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(width: 8),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (state.duplicateIds.isNotEmpty) ...[
+          SbCard(
+            tone: SbTone.info,
+            qaKey: ObservationsKeys.detailDuplicateHint,
+            child: Row(
+              children: [
+                Icon(Icons.content_copy_rounded, color: c.info),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    t.observations.duplicate_hint(count: state.duplicateIds.length),
+                    style: sb.text.bodySmall.copyWith(color: c.onInfoContainer),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (photos.isNotEmpty || videos.isNotEmpty) ...[
+          _Hero(view: view, photos: photos, videos: videos, own: own),
+          const SizedBox(height: 16),
+        ],
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SbSpeciesBadge(
+              species: view.species,
+              size: 40,
+              own: own,
+              semanticLabel: speciesLabel(view.species),
+            ),
+            const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                speciesLabel(view.species),
-                style: theme.textTheme.headlineSmall,
+              child: Semantics(
+                header: true,
+                child: Text(speciesLabel(view.species), style: sb.text.headline),
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
-        QaId(
-          ObservationsKeys.detailPrecision,
-          child: Chip(
-            avatar: Icon(view.exact ? Icons.my_location : Icons.blur_on),
-            label: Text(precision),
-          ),
-        ),
-        if (view.syncError != null)
-          QaId(
-            ObservationsKeys.detailSyncError,
-            child: Card(
-              color: theme.colorScheme.errorContainer,
-              child: ListTile(
-                leading: const Icon(Icons.error_outline),
-                title: Text(
-                  t.observations.sync_error(message: view.syncError!),
+        Text(summary, style: sb.text.body),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: view.exact
+              ? SbStatusPill(
+                  qaKey: ObservationsKeys.detailPrecision,
+                  icon: Icons.my_location_rounded,
+                  label: precision,
+                )
+              : SbStatusPill(
+                  qaKey: ObservationsKeys.detailPrecision,
+                  sbIcon: SbIcons.blurCell,
+                  tone: SbTone.info,
+                  label: precision,
                 ),
-              ),
-            ),
-          ),
-        if (state.duplicateIds.isNotEmpty)
-          QaId(
-            ObservationsKeys.detailDuplicateHint,
-            child: Card(
-              child: ListTile(
-                leading: const Icon(Icons.content_copy),
-                title: Text(
-                  t.observations.duplicate_hint(
-                    count: state.duplicateIds.length,
+        ),
+        const SizedBox(height: 16),
+        _WhenWhere(view: view),
+        const SizedBox(height: 12),
+        _BehaviourGroup(view: view),
+        if (_hasMarking(view)) ...[
+          const SizedBox(height: 12),
+          _MarkingGroup(view: view),
+        ],
+        if (view.notes.isNotEmpty && !hidden) ...[
+          const SizedBox(height: 12),
+          SbFactGroup(
+            title: t.observations.groups.notes,
+            qaKey: ObservationsKeys.detailNotes,
+            children: [
+              if (view.underReview)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SbStatusPill(
+                    qaKey: ObservationsKeys.photoUnderReview,
+                    icon: Icons.hourglass_top_rounded,
+                    tone: SbTone.warning,
+                    label: t.observations.under_review,
                   ),
                 ),
+              Opacity(
+                opacity: view.underReview ? 0.3 : 1,
+                child: Text(view.notes, style: sb.text.body),
               ),
-            ),
+            ],
           ),
-        if (view.photos.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 140,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: view.photos.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, i) => QaId(
-                ObservationsKeys.detailPhoto(i),
-                child: ObservationPhoto(
-                  photo: view.photos[i],
-                  height: 140,
-                  index: i,
+        ],
+        if (manageVideos) ...[
+          const SizedBox(height: 12),
+          _VideoManager(view: view, videos: videos),
+        ],
+        const SizedBox(height: 12),
+        _AuthorRow(view: view, hidden: hidden),
+        if (!own) ...[
+          const SizedBox(height: 12),
+          _VoteSection(view: view, state: state),
+        ],
+        if (view.exact) ...[
+          const SizedBox(height: 16),
+          SbButton(
+            label: t.observations.join_title,
+            leading: const Icon(Icons.navigation_rounded),
+            expanded: true,
+            qaKey: ObservationsKeys.detailJoin,
+            onPressed: () => context.push('/join/${view.id}'),
+          ),
+        ],
+        if (canEdit) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: SbButton(
+                  label: t.common.edit,
+                  kind: SbButtonKind.outline,
+                  leading: const Icon(Icons.edit_outlined),
+                  qaKey: ObservationsKeys.detailEdit,
+                  onPressed: () => context.push('/observations/${view.id}/edit'),
                 ),
               ),
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        _Field(
-          t.observations.fields.date,
-          _format.format(view.observedAt.toLocal()),
-        ),
-        _Field(t.observations.fields.sex, sexLabel(view.sex)),
-        _Field(
-          t.observations.fields.behaviour,
-          breedingOptionLabel(view.breedingIndex),
-        ),
-        _Field(
-          t.observations.fields.tag_status,
-          tagStatusLabel(view.tagStatus),
-        ),
-        if (view.wingTagCode != null && view.wingTagCode!.isNotEmpty)
-          _Field(t.observations.fields.wing_tag, view.wingTagCode!),
-        if (view.ringNumber != null && view.ringNumber!.isNotEmpty)
-          _Field(t.observations.fields.ring, view.ringNumber!),
-        if (view.melanistic)
-          _Field(t.observations.fields.melanistic, t.observations.fields.yes),
-        _Field(t.observations.fields.count, '${view.count}'),
-        _Field(
-          t.observations.fields.location,
-          '${view.lat.toStringAsFixed(5)}, ${view.lon.toStringAsFixed(5)}',
-        ),
-        QaId(
-          ObservationsKeys.detailLocationSource,
-          child: _Field(
-            t.observations.fields.location_source,
-            view.locationSource == 'map'
-                ? t.observations.source_map
-                : t.observations.source_gps,
-          ),
-        ),
-        if (view.notes.isNotEmpty)
-          QaId(
-            ObservationsKeys.detailNotes,
-            child: _Field(t.observations.fields.notes, view.notes),
-          ),
-        QaId(ObservationsKeys.detailAuthor, child: _AuthorField(view: view)),
-        const SizedBox(height: 16),
-        if (view.exact)
-          QaId(
-            ObservationsKeys.detailJoin,
-            child: FilledButton.icon(
-              onPressed: () => context.push('/join/${view.id}'),
-              icon: const Icon(Icons.directions),
-              label: Text(t.observations.join_title),
-            ),
-          ),
-        if (!own) _VoteSection(view: view, state: state),
-        if (own && view.local) ...[
-          const SizedBox(height: 8),
-          QaId(
-            ObservationsKeys.detailEdit,
-            child: OutlinedButton.icon(
-              onPressed: () => context.push('/observations/${view.id}/edit'),
-              icon: const Icon(Icons.edit),
-              label: Text(t.common.edit),
-            ),
-          ),
-          const SizedBox(height: 8),
-          QaId(
-            ObservationsKeys.detailDelete,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: theme.colorScheme.error,
+              const SizedBox(width: 12),
+              Expanded(
+                child: SbButton(
+                  label: t.common.delete,
+                  kind: SbButtonKind.dangerOutline,
+                  leading: const Icon(Icons.delete_outline_rounded),
+                  qaKey: ObservationsKeys.detailDelete,
+                  onPressed: () => _confirmDelete(context, ref, view.id),
+                ),
               ),
-              onPressed: () => _confirmDelete(context, ref),
-              icon: const Icon(Icons.delete_outline),
-              label: Text(t.common.delete),
-            ),
+            ],
           ),
         ],
-        const SizedBox(height: 96),
       ],
     );
   }
 
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t.observations.delete.title),
-        content: Text(t.observations.delete.body),
-        actions: [
-          QaId(
-            ObservationsKeys.detailDeleteCancel,
-            child: TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(t.common.cancel),
-            ),
-          ),
-          QaId(
-            ObservationsKeys.detailDeleteConfirm,
-            child: FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(t.common.delete),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await ref
-        .read(observationDetailProvider(view.id).notifier)
-        .deleteObservation();
-    if (!context.mounted) return;
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go('/mine');
-    }
-  }
+  bool _hasMarking(ObservationView v) =>
+      v.tagStatus != 'undefined' ||
+      (v.wingTagCode ?? '').isNotEmpty ||
+      (v.ringNumber ?? '').isNotEmpty;
 }
 
-class _Field extends StatelessWidget {
-  const _Field(this.label, this.value);
+class _Hero extends ConsumerWidget {
+  const _Hero({
+    required this.view,
+    required this.photos,
+    required this.videos,
+    required this.own,
+  });
 
-  final String label;
-  final String value;
+  final ObservationView view;
+  final List<PhotoRef> photos;
+  final List<VideoRef> videos;
+  final bool own;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 140,
-            child: Text(label, style: theme.textTheme.labelLarge),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sb = context.sb;
+    final c = sb.colors;
+    final total = photos.length + videos.length;
+
+    void open(int index) {
+      if (index < photos.length) {
+        openPhotoViewer(
+          context,
+          photos: photos,
+          index: index,
+          authorId: view.authorId,
+          authorPseudonym: view.authorPseudonym,
+          canReport: !own,
+        );
+      } else {
+        openVideoPlayer(
+          context,
+          video: videos[index - photos.length],
+          authorId: view.authorId,
+          authorPseudonym: view.authorPseudonym,
+          canReport: !own,
+        );
+      }
+    }
+
+    Widget veil(bool review) => review
+        ? Container(
+            color: c.surfaceSunken.withValues(alpha: 0.7),
+            alignment: Alignment.center,
+            child: SbStatusPill(
+              qaKey: ObservationsKeys.photoUnderReview,
+              icon: Icons.hourglass_top_rounded,
+              tone: SbTone.warning,
+              label: t.observations.under_review,
+            ),
+          )
+        : const SizedBox.shrink();
+
+    final pages = <Widget>[
+      for (var i = 0; i < photos.length; i++)
+        QaId(
+          ObservationsKeys.detailPhoto(i),
+          child: Semantics(
+            image: true,
+            label: t.observations.photo(n: i + 1),
+            onTap: () => open(i),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                PhotoImage(photo: photos[i], full: true),
+                veil(photos[i].underReview),
+              ],
+            ),
           ),
-          Expanded(child: Text(value)),
-        ],
-      ),
+        ),
+      for (var j = 0; j < videos.length; j++)
+        QaId(
+          ObservationsKeys.detailVideo(j),
+          child: Semantics(
+            button: true,
+            onTap: () => open(photos.length + j),
+            label: t.observations.video_play(
+              n: j + 1,
+              duration: SbFormat.duration(videos[j].seconds),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                UrlImage(url: videos[j].urlPoster ?? videos[j].urlPosterThumb),
+                Center(
+                  child: QaId(
+                    ObservationsKeys.detailVideoPlay(j),
+                    child: const SizedBox(width: 64, height: 64),
+                  ),
+                ),
+                veil(videos[j].underReview),
+              ],
+            ),
+          ),
+        ),
+    ];
+    return SbMediaHero(
+      qaKey: ObservationsKeys.detailPhotos,
+      pages: pages,
+      semanticLabel: t.observations.media.hero_label(count: total),
+      videoDurations: {
+        for (var j = 0; j < videos.length; j++)
+          photos.length + j: SbFormat.duration(videos[j].seconds),
+      },
+      onTap: open,
     );
   }
 }
 
-class _AuthorField extends StatelessWidget {
-  const _AuthorField({required this.view});
+class _WhenWhere extends ConsumerWidget {
+  const _WhenWhere({required this.view});
+
+  final ObservationView view;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sb = context.sb;
+    final c = sb.colors;
+    final online = ref.watch(onlineProvider).value ?? true;
+    final local = view.observedAt.toLocal();
+    final source = view.locationSource == 'map'
+        ? t.observations.source_map
+        : t.observations.source_gps;
+    final coordinates = SbFormat.coordinates(view.lat, view.lon);
+    final Widget miniMap;
+    if (!view.exact) {
+      miniMap = const SbMiniMap(kind: SbMiniMapKind.blurred, height: 120);
+    } else if (!online) {
+      miniMap = SbMiniMap(
+        kind: SbMiniMapKind.coordinates,
+        height: 120,
+        coordinates: coordinates,
+      );
+    } else {
+      final accuracy = view.gpsAccuracyM;
+      miniMap = SbMiniMap(
+        height: 120,
+        semanticLabel: coordinates,
+        accuracyRadius: accuracy != null && accuracy > 20 ? accuracy / 3.15 : null,
+        map: IgnorePointer(
+          child: FlutterMap(
+            options: MapOptions(
+              initialCenter: LatLng(view.lat, view.lon),
+              initialZoom: 15,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.none,
+              ),
+            ),
+            children: const [BusardTileLayer()],
+          ),
+        ),
+      );
+    }
+    return SbFactGroup(
+      title: t.observations.groups.when_where,
+      children: [
+        SbFact(
+          label: t.observations.fields.date,
+          value:
+              '${SbFormat.longDate(local)}, ${SbFormat.time(local)}',
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 140, child: miniMap),
+            if (view.exact) ...[
+              const SizedBox(width: 12),
+              Expanded(
+                child: QaId(
+                  ObservationsKeys.detailLocationSource,
+                  child: Text(
+                    t.observations.location_line(
+                      coordinates: coordinates,
+                      source: source,
+                    ),
+                    style: sb.text.mono.copyWith(fontSize: 14, color: c.ink),
+                  ),
+                ),
+              ),
+            ] else ...[
+              const SizedBox(width: 12),
+              Expanded(
+                child: QaId(
+                  ObservationsKeys.detailLocationSource,
+                  child: Text(
+                    t.observations.blurred_hint,
+                    style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BehaviourGroup extends StatelessWidget {
+  const _BehaviourGroup({required this.view});
 
   final ObservationView view;
 
   @override
   Widget build(BuildContext context) {
-    final label = t.observations.fields.author;
-    final pseudonym = view.authorPseudonym;
-    if (view.authorId == null || pseudonym == null) {
-      return _Field(label, t.observations.author_deleted);
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 140,
-            child: Text(label, style: Theme.of(context).textTheme.labelLarge),
-          ),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                onPressed: () => context.push('/users/${view.authorId}'),
-                child: Text(pseudonym),
+    final sb = context.sb;
+    final c = sb.colors;
+    final icon = SbIcons.all['breeding_${view.breedingIndex}'];
+    return SbFactGroup(
+      title: t.observations.groups.behaviour,
+      children: [
+        Row(
+          children: [
+            if (icon != null) ...[
+              SbIcon(icon, size: 28, color: c.ink),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Text(
+                breedingOptionLabel(view.breedingIndex),
+                style: sb.text.body,
               ),
             ),
+            if (view.sensitive)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Semantics(
+                  label: t.observations.mine.sensitive,
+                  child: Icon(Icons.shield_outlined, color: c.warning),
+                ),
+              ),
+          ],
+        ),
+        if (view.sensitive)
+          Text(
+            t.observations.sensitive_hint,
+            style: sb.text.bodySmall.copyWith(color: c.inkMuted),
           ),
-        ],
+      ],
+    );
+  }
+}
+
+class _MarkingGroup extends StatelessWidget {
+  const _MarkingGroup({required this.view});
+
+  final ObservationView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final tag = view.wingTagCode ?? '';
+    final ring = view.ringNumber ?? '';
+    return SbFactGroup(
+      title: t.observations.groups.marking,
+      columns: 2,
+      children: [
+        SbFact(
+          label: t.observations.fields.tag_status,
+          value: tagStatusLabel(view.tagStatus),
+        ),
+        if (tag.isNotEmpty)
+          SbFact(
+            icon: SbIcons.wingTag,
+            label: t.observations.fields.wing_tag,
+            value: tag,
+            mono: true,
+          ),
+        if (ring.isNotEmpty)
+          SbFact(
+            icon: SbIcons.ring,
+            label: t.observations.fields.ring,
+            value: ring,
+            mono: true,
+          ),
+      ],
+    );
+  }
+}
+
+class _VideoManager extends ConsumerWidget {
+  const _VideoManager({required this.view, required this.videos});
+
+  final ObservationView view;
+  final List<VideoRef> videos;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sb = context.sb;
+    return SbFactGroup(
+      title: t.observations.groups.media,
+      children: [
+        for (var j = 0; j < videos.length; j++)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${t.observations.video(n: j + 1)} · ${SbFormat.duration(videos[j].seconds)}',
+                  style: sb.text.body,
+                ),
+              ),
+              SbButton(
+                label: t.common.delete,
+                kind: SbButtonKind.dangerOutline,
+                semanticLabel: t.observations.media.delete_video(n: j + 1),
+                qaKey: ObservationsKeys.detailVideoDelete(j),
+                onPressed: () => _delete(context, ref, videos[j], j),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    VideoRef video,
+    int index,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => SbConfirmDialog(
+        title: t.observations.media.delete_title,
+        message: t.observations.media.delete_body,
+        confirmLabel: t.common.delete,
+        cancelLabel: t.common.cancel,
+        destructive: true,
+        confirmQaKey: ObservationsKeys.detailVideoDeleteConfirm(index),
+        cancelQaKey: ObservationsKeys.detailVideoDeleteCancel(index),
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final ok = await ref
+        .read(observationDetailProvider(view.id).notifier)
+        .deleteVideo(video.id);
+    if (!context.mounted) return;
+    SbToast.show(
+      context,
+      message: ok
+          ? t.observations.media.deleted
+          : t.observations.media.delete_failed,
+    );
+  }
+}
+
+class _AuthorRow extends StatelessWidget {
+  const _AuthorRow({required this.view, required this.hidden});
+
+  final ObservationView view;
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final c = sb.colors;
+    final pseudonym = view.authorPseudonym;
+    if (hidden) {
+      return SbCard(
+        child: QaId(
+          ObservationsKeys.detailAuthorHidden,
+          child: Row(
+            children: [
+              const SbAvatar(size: 32, hidden: true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  t.observations.author_hidden,
+                  style: sb.text.body.copyWith(
+                    color: c.inkMuted,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (view.authorId == null || pseudonym == null) {
+      return SbCard(
+        child: QaId(
+          ObservationsKeys.detailAuthor,
+          child: Row(
+            children: [
+              const SbAvatar(size: 32, deleted: true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  t.observations.author_deleted,
+                  style: sb.text.body.copyWith(
+                    color: c.inkMuted,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return SbCard(
+      qaKey: ObservationsKeys.detailAuthor,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      onTap: () => context.push('/users/${view.authorId}'),
+      semanticLabel: t.observations.author_open(pseudonym: pseudonym),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: sb.target),
+        child: Row(
+          children: [
+            SbAvatar(name: pseudonym, size: 32),
+            const SizedBox(width: 12),
+            Expanded(child: Text(pseudonym, style: sb.text.label)),
+            Icon(Icons.chevron_right_rounded, color: c.inkMuted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VoteButton extends StatelessWidget {
+  const _VoteButton({
+    required this.qaKey,
+    required this.active,
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String qaKey;
+  final bool active;
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final c = sb.colors;
+    return QaId(
+      qaKey,
+      child: SbPressable(
+        onTap: onTap == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              },
+        selected: active,
+        radius: SbRadius.s,
+        semanticLabel: label,
+        excludeChildSemantics: true,
+        child: Container(
+          constraints: BoxConstraints(minHeight: sb.target),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: active ? c.primaryContainer : Colors.transparent,
+            borderRadius: BorderRadius.circular(SbRadius.s),
+            border: Border.all(
+              color: active ? c.primary : c.lineStrong,
+              width: active ? 2 : sb.borderWidth,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                active ? activeIcon : icon,
+                size: 20,
+                color: active ? c.onPrimaryContainer : c.ink,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: sb.text.label.copyWith(
+                    color: active ? c.onPrimaryContainer : c.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -318,102 +925,89 @@ class _VoteSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final sb = context.sb;
+    final c = sb.colors;
     final controller = ref.read(observationDetailProvider(view.id).notifier);
-    final up = view.myVote == 1;
-    final down = view.myVote == -1;
-    final failure = state.voteFailure;
-    final failureText = switch (failure) {
+    final failureText = switch (state.voteFailure) {
       VoteFailure.offline => t.observations.vote.offline,
       VoteFailure.own => t.observations.vote.own,
       VoteFailure.limit => t.observations.vote.limit,
       VoteFailure.generic => t.observations.vote.generic,
       null => null,
     };
-    Widget button(
-      String key,
-      bool active,
-      IconData icon,
-      String label,
-      int value,
-    ) {
-      final onPressed = state.voting ? null : () => controller.vote(value);
-      return Expanded(
-        child: QaId(
-          key,
-          child: Semantics(
-            selected: active,
-            child: active
-                ? FilledButton.icon(
-                    onPressed: onPressed,
-                    icon: Icon(icon),
-                    label: Text(label),
-                  )
-                : OutlinedButton.icon(
-                    onPressed: onPressed,
-                    icon: Icon(icon),
-                    label: Text(label),
-                  ),
+    final votes = view.votesUp + view.votesDown;
+    final onVote = state.voting ? null : controller.vote;
+    return SbCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(t.observations.vote_title, style: sb.text.label),
           ),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Divider(height: 32),
-        Text(t.observations.vote_title, style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            button(
-              ObservationsKeys.detailVoteUp,
-              up,
-              Icons.thumb_up_outlined,
-              t.observations.vote_up(count: view.votesUp),
-              1,
-            ),
-            const SizedBox(width: 8),
-            button(
-              ObservationsKeys.detailVoteDown,
-              down,
-              Icons.thumb_down_outlined,
-              t.observations.vote_down(count: view.votesDown),
-              -1,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        QaId(
-          ObservationsKeys.detailScore,
-          child: Text(
-            t.observations.score(
-              value: view.score.toStringAsFixed(2).replaceAll('.', ','),
-            ),
-            style: theme.textTheme.bodyMedium,
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _VoteButton(
+                  qaKey: ObservationsKeys.detailVoteUp,
+                  active: view.myVote == 1,
+                  icon: Icons.thumb_up_outlined,
+                  activeIcon: Icons.thumb_up_rounded,
+                  label: t.observations.vote_up(count: view.votesUp),
+                  onTap: onVote == null ? null : () => onVote(1),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _VoteButton(
+                  qaKey: ObservationsKeys.detailVoteDown,
+                  active: view.myVote == -1,
+                  icon: Icons.thumb_down_outlined,
+                  activeIcon: Icons.thumb_down_rounded,
+                  label: t.observations.vote_down(count: view.votesDown),
+                  onTap: onVote == null ? null : () => onVote(-1),
+                ),
+              ),
+            ],
           ),
-        ),
-        if (view.myVote != null && !state.voteCounted)
+          const SizedBox(height: 12),
           QaId(
-            ObservationsKeys.voteNotCountedHint,
-            child: Padding(
+            ObservationsKeys.detailScore,
+            child: Text(
+              votes == 0
+                  ? t.observations.score_none
+                  : t.observations.score(
+                      value: SbFormat.decimal(view.score),
+                      votes: votes,
+                    ),
+              style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+            ),
+          ),
+          if (view.myVote != null && !state.voteCounted)
+            Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                t.observations.vote.not_counted_hint,
-                style: TextStyle(color: theme.colorScheme.tertiary),
+              child: QaId(
+                ObservationsKeys.voteNotCountedHint,
+                child: Text(
+                  t.observations.vote.not_counted_hint,
+                  style: sb.text.caption.copyWith(color: c.inkMuted),
+                ),
               ),
             ),
-          ),
-        if (failureText != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              failureText,
-              style: TextStyle(color: theme.colorScheme.error),
+          if (failureText != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  failureText,
+                  style: sb.text.bodySmall.copyWith(color: c.danger),
+                ),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

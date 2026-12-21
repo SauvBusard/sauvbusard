@@ -21,6 +21,11 @@ class ProfileController extends AsyncNotifier<PublicUser> {
         );
   }
 
+  void setBlocked(bool value) {
+    final current = state.value;
+    if (current != null) state = AsyncData(current.withBlocked(value));
+  }
+
   Future<EndorseFailure?> toggleEndorse() async {
     final current = state.value;
     if (current == null) return null;
