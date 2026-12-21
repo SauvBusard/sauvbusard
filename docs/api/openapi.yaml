@@ -481,7 +481,7 @@ paths:
     get:
       tags: [observations]
       operationId: listObservations
-      description: Non-deleted observations matching filters, newest `observed_at` first. Coordinates and fields follow the blurring rules (architecture.md §5). Every spatial filter (`bbox`) is evaluated on the position the caller receives: the exact position for rows the caller sees exact, the blur cell centre otherwise, so a filter never locates an item more finely than its cell. `author_id` never matches an author the caller blocked.
+      description: Non-deleted observations matching filters, newest `observed_at` first. Coordinates and fields follow the blurring rules (architecture.md §5). Every spatial filter (`bbox`) is evaluated on the position the caller receives (the exact position for rows the caller sees exact, the blur cell centre otherwise), so a filter never locates an item more finely than its cell. `author_id` never matches an author the caller blocked.
       parameters:
         - $ref: '#/components/parameters/Bbox'
         - $ref: '#/components/parameters/SpeciesList'
