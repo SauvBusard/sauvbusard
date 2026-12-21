@@ -22,30 +22,43 @@ class CaptureInput {
   final String notes;
 }
 
-List<String> validateCapture(CaptureInput input) {
-  final errors = <String>[];
+enum CaptureField { datetime, count, wingTag, ring, notes }
+
+class CaptureIssue {
+  const CaptureIssue(this.field, this.message);
+
+  final CaptureField field;
+  final String message;
+}
+
+List<String> validateCapture(CaptureInput input) => [
+  for (final issue in validateCaptureFields(input)) issue.message,
+];
+
+List<CaptureIssue> validateCaptureFields(CaptureInput input) {
+  final errors = <CaptureIssue>[];
   final count = int.tryParse(input.countText.trim());
   if (count == null) {
-    errors.add(t.capture.validation.count_invalid);
+    errors.add(CaptureIssue(CaptureField.count, t.capture.validation.count_invalid));
   } else if (count < 1) {
-    errors.add(t.capture.validation.count_min);
+    errors.add(CaptureIssue(CaptureField.count, t.capture.validation.count_min));
   } else if (count > 999) {
-    errors.add(t.capture.validation.count_max);
+    errors.add(CaptureIssue(CaptureField.count, t.capture.validation.count_max));
   }
   if (input.tagStatus == 'read') {
     if (input.wingTagCode.trim().length > 16) {
-      errors.add(t.capture.validation.wing_tag_max);
+      errors.add(CaptureIssue(CaptureField.wingTag, t.capture.validation.wing_tag_max));
     }
     if (input.ringNumber.trim().length > 32) {
-      errors.add(t.capture.validation.ring_max);
+      errors.add(CaptureIssue(CaptureField.ring, t.capture.validation.ring_max));
     }
   }
   if (input.notes.length > 2000) {
-    errors.add(t.capture.validation.notes_max);
+    errors.add(CaptureIssue(CaptureField.notes, t.capture.validation.notes_max));
   }
   final limit = input.now.add(const Duration(minutes: futureToleranceMinutes));
   if (input.observedAt.isAfter(limit)) {
-    errors.add(t.capture.validation.future);
+    errors.add(CaptureIssue(CaptureField.datetime, t.capture.validation.future));
   }
   return errors;
 }
