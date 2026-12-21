@@ -1,112 +1,174 @@
-import type { ApiError } from '../api';
+import { ApiError, api } from '../api';
+import { problemMessage, session } from '../session/index.svelte';
+import { toast } from '../ui/toasts.svelte';
+import { QueryCache, type Fetcher } from './cache';
+import { Mutator, type BatchOperation, type BatchResult, type Conflict, type MutateOptions, type UndoEntry } from './mutations';
 
-export type Collection = 'observations' | 'nests' | 'nest_visits' | 'nest_chicks' | 'photos' | 'videos' | 'media' | 'users' | 'trash' | 'me' | 'views' | 'admin';
+export { queryKey, collectionOf, FRESH_MS } from './cache';
+export {
+  BATCH_LIMIT,
+  BATCH_WINDOW_MS,
+  conflictRows,
+  describeFailure,
+  inverseOf,
+  type BatchOperation,
+  type BatchResult,
+  type BatchStatus,
+  type Conflict,
+  type ConflictRow,
+  type MutateOptions,
+  type UndoEntry,
+  type UndoSpec,
+} from './mutations';
+
+export type Collection =
+  | 'observations'
+  | 'nests'
+  | 'nest_visits'
+  | 'nest_chicks'
+  | 'photos'
+  | 'videos'
+  | 'media'
+  | 'users'
+  | 'trash'
+  | 'me'
+  | 'views'
+  | 'admin';
 
 export interface QueryState<T> {
   readonly data: T | undefined;
   readonly error: ApiError | Error | null;
   readonly loading: boolean;
+  readonly refreshing: boolean;
+  readonly stale: boolean;
   readonly updatedAt: number | null;
   refresh(): Promise<void>;
 }
 
-const registry = new Map<string, Set<() => Promise<void>>>();
+export const cache = new QueryCache({ now: () => Date.now() });
 
-function collectionOf(key: string): string {
-  return key.split(/[?/:]/).find(Boolean) ?? key;
-}
-
-export function useQuery<T>(key: () => string | null, fetcher: (signal: AbortSignal) => Promise<T>): QueryState<T> {
-  const state = $state({ data: undefined as T | undefined, error: null as ApiError | Error | null, loading: false, updatedAt: null as number | null });
-  let controller: AbortController | null = null;
-
-  async function run(): Promise<void> {
+export function useQuery<T>(key: () => string | null, fetcher: Fetcher<T>): QueryState<T> {
+  const tick = $state({ n: 0 });
+  const snapshot = () => {
+    void tick.n;
     const k = key();
-    if (k === null) return;
-    controller?.abort();
-    controller = new AbortController();
-    state.loading = true;
-    try {
-      state.data = await fetcher(controller.signal);
-      state.error = null;
-      state.updatedAt = Date.now();
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return;
-      state.error = e as Error;
-    } finally {
-      state.loading = false;
-    }
-  }
+    return k === null ? undefined : cache.peek<T>(k);
+  };
 
   $effect(() => {
     const k = key();
     if (k === null) return;
-    const bucket = registry.get(collectionOf(k)) ?? new Set();
-    registry.set(collectionOf(k), bucket);
-    bucket.add(run);
-    void run();
-    return () => {
-      bucket.delete(run);
-      controller?.abort();
-    };
+    return cache.subscribe(k, fetcher as Fetcher, () => {
+      tick.n++;
+    });
   });
 
   return {
     get data() {
-      return state.data;
+      return snapshot()?.data;
     },
     get error() {
-      return state.error;
+      return snapshot()?.error ?? null;
     },
     get loading() {
-      return state.loading;
+      return snapshot()?.fetching ?? false;
+    },
+    get refreshing() {
+      const s = snapshot();
+      return !!s && s.fetching && s.data !== undefined;
+    },
+    get stale() {
+      return snapshot()?.stale ?? false;
     },
     get updatedAt() {
-      return state.updatedAt;
+      return snapshot()?.updatedAt ?? null;
     },
-    refresh: run,
+    refresh() {
+      const k = key();
+      return k === null ? Promise.resolve() : cache.fetch(k, fetcher as Fetcher, { force: true });
+    },
   };
 }
 
-export async function invalidate(collection: Collection | string): Promise<void> {
-  await Promise.all([...(registry.get(collection) ?? [])].map((run) => run()));
+export function invalidate(collection: Collection | string): Promise<void> {
+  return cache.invalidate(collection);
 }
 
-export type BatchOp = 'create' | 'update' | 'delete' | 'restore' | 'purge' | 'transition';
-
-export interface BatchOperation {
-  op: BatchOp;
-  type: 'observation' | 'nest' | 'nest_visit' | 'nest_chick' | 'photo' | 'video';
-  id: string;
-  if_match?: string;
-  changes?: Record<string, unknown>;
-  to_status?: string;
-  note?: string | null;
+export function patchQueries<T>(collection: Collection | string, update: (data: T, key: string) => T | undefined): () => void {
+  return cache.patch(collection, update);
 }
 
-export interface BatchResult {
-  id: string;
-  status: number;
-  code?: string;
-  record?: Record<string, unknown>;
+export const dataState = $state({ conflicts: [] as Conflict[], undo: [] as UndoEntry[] });
+
+const mutator = new Mutator({
+  send: async (operations) => (await api<{ results: BatchResult[] }>('/batch', { method: 'POST', body: { operations } })).results,
+  invalidate: (collection) => cache.invalidate(collection),
+  schedule: (fn, ms) => setTimeout(fn, ms),
+  isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+  offlineError: () => new ApiError(0, null),
+  notifySuccess: (label, undo) => {
+    toast(label, { tone: 'success', undo: undo ?? undefined });
+  },
+  notifyFailure: (message) => {
+    toast(message, { tone: 'error' });
+  },
+  onChange: () => {
+    dataState.conflicts = [...mutator.conflicts];
+    dataState.undo = [...mutator.undoStack];
+  },
+});
+
+export function mutate(operations: BatchOperation[], options: MutateOptions = {}): Promise<BatchResult[]> {
+  installUndoShortcut();
+  return mutator.mutate(operations, options).catch((error) => {
+    toast(problemMessage(error), { tone: 'error' });
+    throw error;
+  });
 }
 
-export interface MutateOptions {
-  undo?: BatchOperation[] | ((results: BatchResult[]) => BatchOperation[]);
-  label?: string;
-  optimistic?: () => () => void;
+export function undoLast(): Promise<boolean> {
+  return mutator.undo();
 }
 
-export async function mutate(operations: BatchOperation[], options: MutateOptions = {}): Promise<BatchResult[]> {
-  const rollback = options.optimistic?.();
-  try {
-    const { api } = await import('../api');
-    const response = await api<{ results: BatchResult[] }>('/batch', { method: 'POST', body: { operations } });
-    const collections = new Set(operations.map((o) => `${o.type}s`));
-    await Promise.all([...collections].map((c) => invalidate(c)));
-    return response.results;
-  } catch (e) {
-    rollback?.();
-    throw e;
-  }
+export function reportStale(input: Parameters<Mutator['reportStale']>[0]): void {
+  mutator.reportStale(input);
+}
+
+export function resetData(): void {
+  cache.clear();
+  mutator.reset();
+}
+
+let shortcutInstalled = false;
+
+function editable(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.closest !== 'function') return false;
+  return el.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') !== null;
+}
+
+function installUndoShortcut(): void {
+  if (shortcutInstalled || typeof document === 'undefined') return;
+  shortcutInstalled = true;
+  document.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.shiftKey || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
+    if (editable(event.target) || mutator.undoStack.length === 0) return;
+    event.preventDefault();
+    void mutator.undo();
+  });
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void cache.revalidateActive();
+  });
+  window.addEventListener('online', () => void cache.revalidateActive());
+  let lastUser: string | null | undefined;
+  $effect.root(() => {
+    $effect(() => {
+      const id = session.me?.id ?? null;
+      if (lastUser !== undefined && id !== lastUser) resetData();
+      lastUser = id;
+    });
+  });
 }
