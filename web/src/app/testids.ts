@@ -36,7 +36,7 @@ export const SHELL = {
   panelClose: 'panel.close',
   panelResize: 'panel.resize',
   notFound: 'app.not_found',
-  forbidden: 'app.forbidden',
+  forbidden: 'admin.forbidden',
   loading: 'app.loading',
   error: 'app.error',
 } as const;

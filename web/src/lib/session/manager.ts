@@ -189,7 +189,7 @@ export class SessionManager {
     return locks ? locks.request(LOCK_NAME, run) : run();
   }
 
-  private adopt(pair: TokenPair, announce: boolean): void {
+  adopt(pair: TokenPair, announce = false): void {
     const previous = this.snapshot.me?.id;
     this.token = pair.access_token;
     this.expiresAt = this.deps.now() + pair.expires_in * 1000;

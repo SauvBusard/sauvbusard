@@ -23,7 +23,7 @@
       <p class="muted">
         L’administration exige la double authentification. Activez-la dans votre compte : la session en cours sera alors reconnue comme sûre.
       </p>
-      <div class="actions"><Button variant="primary" href={href('/compte/securite')}>Activer la double authentification</Button></div>
+      <div class="actions"><Button variant="primary" href={href('/compte/securite')} testid={TID.gate.mfaRequiredEnable}>Activer maintenant</Button></div>
     {/if}
   </div>
 </section>

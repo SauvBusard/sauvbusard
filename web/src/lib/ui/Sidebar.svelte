@@ -169,6 +169,7 @@
   }
   .scroll {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     padding: var(--space-2) 0;

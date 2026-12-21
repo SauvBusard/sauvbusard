@@ -47,4 +47,12 @@ describe('sidebar navigation', () => {
     expect(buildNav(routes, ctx(me('observer'))).groups[0]!.items[0]!.active).toBe(true);
     expect([...goTargets(routes, ctx(null)).keys()]).toEqual(['a', 'r']);
   });
+
+  it('lists pinned views after the field group for signed-in users only', () => {
+    const views = [{ id: 'v1', label: 'Mes marques', target: '/observations?marquage=read', icon }];
+    const signedIn = buildNav(routes, { ...ctx(me('observer')), views, search: '?marquage=read', path: '/observations' });
+    expect(signedIn.groups.map((g) => g.id)).toEqual(['field', 'views', 'analysis']);
+    expect(signedIn.groups[1]!.items[0]).toMatchObject({ label: 'Mes marques', testid: 'sidebar.view.v1', active: true });
+    expect(buildNav(routes, { ...ctx(null), views }).groups.some((g) => g.id === 'views')).toBe(false);
+  });
 });

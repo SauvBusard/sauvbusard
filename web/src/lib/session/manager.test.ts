@@ -209,6 +209,17 @@ describe('login', () => {
   });
 });
 
+describe('adopt', () => {
+  it('switches to the pair returned by a password change without a refresh call', async () => {
+    const r = rig({ '/auth/refresh': () => json(200, pair('u1', 'old')) });
+    await r.manager.resume();
+    r.manager.adopt(pair('u1', 'after-password'));
+    expect(r.manager.accessToken).toBe('after-password');
+    expect(r.manager.state.status).toBe('authenticated');
+    expect(r.fetch.calls).toHaveLength(1);
+  });
+});
+
 describe('resume', () => {
   it('adopts the session returned by /auth/refresh', async () => {
     const r = rig({ '/auth/refresh': () => json(200, pair('u1')) });

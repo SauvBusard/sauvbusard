@@ -35,6 +35,7 @@ export interface RouteDef {
   layout?: 'shell' | 'bare' | 'home';
   allowWhenBlocked?: boolean;
   narrowOk?: boolean;
+  flush?: boolean;
   snapshot?: boolean;
   redirect?: string | ((params: RouteParams, search: URLSearchParams) => string);
 }
