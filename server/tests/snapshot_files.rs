@@ -45,7 +45,10 @@ fn header_of(dir: &Path, name: &str) -> Vec<String> {
 }
 
 fn web_columns(table: &str) -> Vec<String> {
-    let path = format!("{}/../web/src/lib/opendata/schema.ts", env!("CARGO_MANIFEST_DIR"));
+    let path = format!(
+        "{}/../web/src/lib/opendata/schema.ts",
+        env!("CARGO_MANIFEST_DIR")
+    );
     let src = std::fs::read_to_string(path).expect("schema.ts");
     let at = src.find(&format!("name: '{table}'")).expect("table");
     let rest = &src[at..];
