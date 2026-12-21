@@ -24,7 +24,7 @@ clap = { version = "4", features = ["derive", "env"] }
 csv = "1"
 hmac = "0.12"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
-jsonwebtoken = "9"
+jsonwebtoken = "12"
 object_store = { version = "0.14", default-features = false, features = ["aws", "fs"] }
 rand = "0.8"
 serde = { version = "1", features = ["derive"] }
