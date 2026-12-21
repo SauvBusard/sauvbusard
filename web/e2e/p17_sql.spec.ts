@@ -46,6 +46,23 @@ test('P17 Atelier SQL @web', async ({ page, step, context }) => {
     await expect(editorInput(page)).toContainText("'pygargus")
   })
 
+  await step('P17.03c', 'Entrée et Tab acceptent la complétion', async () => {
+    await replaceEditor(page, '')
+    await page.keyboard.type('SELECT * FROM obs')
+    await expect(tid(page, 'sql.completion')).toContainText('observations')
+    await page.keyboard.press('Enter')
+    await expect(editorInput(page)).toContainText('FROM observations')
+    await expect(editorInput(page).locator('.cm-line')).toHaveCount(1)
+    await replaceEditor(page, '')
+    await page.keyboard.type('SELECT * FROM obs')
+    await expect(tid(page, 'sql.completion')).toContainText('observations')
+    await page.keyboard.press('Tab')
+    await expect(editorInput(page)).toContainText('FROM observations')
+    await expect(editorInput(page).locator('.cm-line')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await expect(editorInput(page).locator('.cm-line')).toHaveCount(2)
+  })
+
   await step('P17.04', 'Requête par espèce', async () => {
     await replaceEditor(page, speciesSql)
     await page.keyboard.press('Control+Enter')

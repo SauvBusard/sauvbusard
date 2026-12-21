@@ -42,7 +42,7 @@ test('P35 Accueil public, navigation, palette @web-mock', async ({ page, mock, s
     await expect(T(page, 'sql.editor')).toBeVisible()
   })
 
-  await step.bug('P35.03b', 'Focus après navigation par la palette', 'focus-navigation', async () => {
+  await step('P35.03b', 'Focus après navigation par la palette', async () => {
     await expect(page.locator('h1')).toBeFocused({ timeout: 1000 })
   })
 
@@ -88,7 +88,7 @@ test('P35 Accueil public, navigation, palette @web-mock', async ({ page, mock, s
     await expect(T(page, 'auth.login.screen')).toBeVisible()
   })
 
-  await step.bug('P35.08b', 'La connexion reprend l’adresse demandée', 'suite-perdue', async () => {
+  await step('P35.08b', 'La connexion reprend l’adresse demandée', async () => {
     await page.goto('/nids')
     await expect(page).toHaveURL(/\/connexion\?suite=%2Fnids/)
     await T(page, 'auth.login.login').fill('obs_alice')
