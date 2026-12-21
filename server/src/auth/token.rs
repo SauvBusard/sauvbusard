@@ -31,19 +31,16 @@ pub fn issue_access(
         iat,
         exp: iat + ttl_s,
     };
-    encode(
-        &Header::new(Algorithm::HS256),
-        &claims,
-        &EncodingKey::from_secret(secret),
-    )
-    .map_err(|e| e.to_string())
+    let key = EncodingKey::from_secret(secret).map_err(|e| e.to_string())?;
+    encode(&Header::new(Algorithm::HS256), &claims, &key).map_err(|e| e.to_string())
 }
 
 pub fn verify_access(secret: &[u8], token: &str) -> Result<Claims, TokenError> {
     let mut v = Validation::new(Algorithm::HS256);
     v.leeway = 0;
     v.set_required_spec_claims(&["exp", "sub"]);
-    match decode::<Claims>(token, &DecodingKey::from_secret(secret), &v) {
+    let key = DecodingKey::from_secret(secret).map_err(|_| TokenError::Invalid)?;
+    match decode::<Claims>(token, &key, &v) {
         Ok(d) => Ok(d.claims),
         Err(e) if matches!(e.kind(), jsonwebtoken::errors::ErrorKind::ExpiredSignature) => {
             Err(TokenError::Expired)
