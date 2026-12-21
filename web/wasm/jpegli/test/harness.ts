@@ -224,6 +224,9 @@ const harness = {
   },
   cancelThenEncode,
   measure,
+  async syntheticUrl(kind: Kind, width: number, height: number) {
+    return URL.createObjectURL(await paint(kind, width, height, 11).convertToBlob({ type: 'image/png' }));
+  },
   timeRaw12mp,
   async timePipelineUrl(url: string, runs: number) {
     return timePipeline(await (await fetch(url)).blob(), runs);

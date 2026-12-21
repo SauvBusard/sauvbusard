@@ -8,10 +8,7 @@ export default defineConfig({
   retries: 0,
   timeout: 180_000,
   reporter: [['list']],
-  use: {
-    ...devices['Desktop Chrome'],
-    baseURL: 'http://127.0.0.1:4179'
-  },
+  use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:4179' },
   webServer: {
     command: 'pnpm exec vite build --config wasm/jpegli/test/vite.config.mts && pnpm exec vite preview --config wasm/jpegli/test/vite.config.mts',
     cwd: '../../..',
