@@ -235,7 +235,7 @@ fn parse_range_header(headers: &HeaderMap) -> ApiResult<(u64, u64, u64)> {
     let (start, end) = span.split_once('-').ok_or_else(bad)?;
     let n = |s: &str| s.trim().parse::<u64>().map_err(|_| bad());
     let (start, end, total) = (n(start)?, n(end)?, n(total)?);
-    if end < start {
+    if end < start || end - start >= VIDEO_CHUNK_BYTES as u64 {
         return Err(bad());
     }
     Ok((start, end, total))
@@ -570,4 +570,25 @@ pub async fn poster(
         HeaderValue::from_static("private, max-age=31536000, immutable"),
     );
     Ok(res)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn range(v: &str) -> ApiResult<(u64, u64, u64)> {
+        let mut h = HeaderMap::new();
+        h.insert(header::CONTENT_RANGE, v.parse().unwrap());
+        parse_range_header(&h)
+    }
+
+    #[test]
+    fn range_spans_are_bounded_by_the_chunk_size() {
+        assert!(range("bytes 0-18446744073709551615/18446744073709551615").is_err());
+        assert!(range(&format!("bytes 0-{}/9999999", VIDEO_CHUNK_BYTES)).is_err());
+        assert_eq!(
+            range(&format!("bytes 0-{}/9999999", VIDEO_CHUNK_BYTES - 1)).ok(),
+            Some((0, VIDEO_CHUNK_BYTES as u64 - 1, 9_999_999))
+        );
+    }
 }

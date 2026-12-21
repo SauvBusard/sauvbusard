@@ -26,6 +26,18 @@ struct Bx {
 const DROPPED: [&[u8; 4]; 6] = [b"udta", b"meta", b"uuid", b"edts", b"free", b"skip"];
 const CONTAINERS: [&[u8; 4]; 4] = [b"trak", b"mdia", b"minf", b"stbl"];
 
+const MAX_SAMPLES: u64 = 2_000_000;
+
+fn nested_in(kind: &[u8; 4]) -> Option<&'static [u8; 4]> {
+    match kind {
+        b"trak" => Some(b"moov"),
+        b"mdia" => Some(b"trak"),
+        b"minf" => Some(b"mdia"),
+        b"stbl" => Some(b"minf"),
+        _ => None,
+    }
+}
+
 fn bad(detail: &str) -> MediaError {
     MediaError::unsupported(detail)
 }
@@ -202,6 +214,9 @@ fn sample_table(d: &[u8], stbl: &Bx, mdats: &[Bx]) -> Result<(u64, u64, Bx), Med
     let stsd = child(&kids, b"stsd").ok_or_else(|| bad("no sample description"))?;
     let fixed = be32(d, stsz.payload + 4)?;
     let count = u64::from(be32(d, stsz.payload + 8)?);
+    if count > MAX_SAMPLES {
+        return Err(bad("sample count out of range"));
+    }
     let sizes: Vec<u64> = if fixed == 0 {
         if (stsz.end - stsz.payload) as u64 != 12 + 4 * count {
             return Err(bad("sample size table length"));
@@ -209,7 +224,7 @@ fn sample_table(d: &[u8], stbl: &Bx, mdats: &[Bx]) -> Result<(u64, u64, Bx), Med
         (0..count as usize)
             .map(|i| be32(d, stsz.payload + 12 + 4 * i).map(u64::from))
             .collect::<Result<_, _>>()?
-    } else if count <= d.len() as u64 {
+    } else if count <= d.len() as u64 / u64::from(fixed) {
         vec![u64::from(fixed); count as usize]
     } else {
         return Err(bad("sample count out of range"));
@@ -492,6 +507,9 @@ fn clean(d: &[u8], parent: &Bx, shift: &Shift) -> Result<Vec<u8>, MediaError> {
             continue;
         }
         if CONTAINERS.iter().any(|k| **k == b.kind) {
+            if nested_in(&b.kind) != Some(&parent.kind) {
+                return Err(bad("unexpected box nesting"));
+            }
             body.extend(clean(d, &b, shift)?);
             continue;
         }
