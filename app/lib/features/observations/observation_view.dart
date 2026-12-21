@@ -4,12 +4,60 @@ import '../../core/db/database.dart';
 
 @immutable
 class PhotoRef {
-  const PhotoRef({required this.id, this.bytes, this.urlThumb, this.urlFull});
+  const PhotoRef({
+    required this.id,
+    this.bytes,
+    this.urlThumb,
+    this.urlFull,
+    this.underReview = false,
+  });
 
   final String id;
   final Uint8List? bytes;
   final String? urlThumb;
   final String? urlFull;
+  final bool underReview;
+
+  PhotoRef withReview(bool value) => PhotoRef(
+    id: id,
+    bytes: bytes,
+    urlThumb: urlThumb,
+    urlFull: urlFull,
+    underReview: value,
+  );
+}
+
+@immutable
+class VideoRef {
+  const VideoRef({
+    required this.id,
+    required this.durationMs,
+    this.urlPosterThumb,
+    this.urlPoster,
+    this.contentUrl,
+    this.uploading = false,
+    this.underReview = false,
+  });
+
+  factory VideoRef.fromJson(Map<String, dynamic> json) => VideoRef(
+    id: json['id'] as String,
+    durationMs: (json['duration_ms'] as num?)?.toInt() ?? 0,
+    urlPosterThumb: json['url_poster_thumb'] as String?,
+    urlPoster: json['url_poster'] as String?,
+    contentUrl: json['content_url'] as String?,
+    uploading: json['status'] == 'uploading',
+    underReview: json['under_review'] as bool? ?? false,
+  );
+
+  final String id;
+  final int durationMs;
+  final String? urlPosterThumb;
+  final String? urlPoster;
+  final String? contentUrl;
+  final bool uploading;
+  final bool underReview;
+
+  int get seconds => (durationMs / 1000).round();
 }
 
 @immutable
@@ -39,6 +87,9 @@ class ObservationView {
     required this.score,
     required this.myVote,
     required this.photos,
+    this.videos = const [],
+    this.authorHidden = false,
+    this.underReview = false,
     this.syncError,
     this.local = false,
   });
@@ -117,8 +168,15 @@ class ObservationView {
             id: (p as Map<String, dynamic>)['id'] as String,
             urlThumb: p['url_thumb'] as String?,
             urlFull: p['url_full'] as String?,
+            underReview: p['under_review'] as bool? ?? false,
           ),
       ],
+      videos: [
+        for (final v in (json['videos'] as List<dynamic>? ?? const []))
+          VideoRef.fromJson(v as Map<String, dynamic>),
+      ],
+      authorHidden: json['author_hidden'] as bool? ?? false,
+      underReview: json['under_review'] as bool? ?? false,
     );
   }
 
@@ -146,6 +204,9 @@ class ObservationView {
   final double score;
   final int? myVote;
   final List<PhotoRef> photos;
+  final List<VideoRef> videos;
+  final bool authorHidden;
+  final bool underReview;
   final String? syncError;
   final bool local;
 
@@ -153,11 +214,14 @@ class ObservationView {
 
   bool isOwnedBy(String? userId) => userId != null && authorId == userId;
 
-  ObservationView withVotes({
-    required int votesUp,
-    required int votesDown,
-    required double score,
-    required int? myVote,
+  ObservationView copyWith({
+    int? votesUp,
+    int? votesDown,
+    double? score,
+    Object? myVote = _keep,
+    List<PhotoRef>? photos,
+    List<VideoRef>? videos,
+    bool? underReview,
   }) => ObservationView(
     id: id,
     authorId: authorId,
@@ -178,12 +242,17 @@ class ObservationView {
     notes: notes,
     locationPrecision: locationPrecision,
     sensitive: sensitive,
-    votesUp: votesUp,
-    votesDown: votesDown,
-    score: score,
-    myVote: myVote,
-    photos: photos,
+    votesUp: votesUp ?? this.votesUp,
+    votesDown: votesDown ?? this.votesDown,
+    score: score ?? this.score,
+    myVote: identical(myVote, _keep) ? this.myVote : myVote as int?,
+    photos: photos ?? this.photos,
+    videos: videos ?? this.videos,
+    authorHidden: authorHidden,
+    underReview: underReview ?? this.underReview,
     syncError: syncError,
     local: local,
   );
+
+  static const _keep = Object();
 }

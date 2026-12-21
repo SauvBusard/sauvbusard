@@ -47,6 +47,8 @@ services:
   server:
     build:
       context: ./server
+      args:
+        SAUVBUSARD_GIT_SHA: ${SOURCE_COMMIT:-unknown}
     restart: unless-stopped
     depends_on:
       db-restore:
@@ -71,6 +73,14 @@ services:
       WEB_SESSION_REMEMBER_DAYS: ${WEB_SESSION_REMEMBER_DAYS:-30}
       SNAPSHOT_INTERVAL_H: ${SNAPSHOT_INTERVAL_H:-24}
       AUTH_RATE_LIMIT_PER_MIN: ${AUTH_RATE_LIMIT_PER_MIN:-10}
+      MEDIA_UPLOAD_DIR: /data/uploads
+      MEDIA_UPLOAD_TTL_H: ${MEDIA_UPLOAD_TTL_H:-24}
+      MEDIA_URL_TTL_S: ${MEDIA_URL_TTL_S:-3600}
+      VIDEO_QUOTA_BYTES_PER_USER: ${VIDEO_QUOTA_BYTES_PER_USER:-536870912}
+      MEDIA_STORAGE_MAX_BYTES: ${MEDIA_STORAGE_MAX_BYTES:-21474836480}
+      REGISTRATION_OPEN: ${REGISTRATION_OPEN:-true}
+      ACCOUNT_DELETION_GRACE_DAYS: ${ACCOUNT_DELETION_GRACE_DAYS:-28}
+      SUPPORT_CONTACT: ${SUPPORT_CONTACT:-}
       RUST_LOG: ${RUST_LOG:-info}
     volumes:
       - data:/data

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../auth/token_manager.dart';
@@ -270,4 +272,53 @@ class ApiClient {
 
   Future<void> unblock(String userId) =>
       delete('/me/blocks/$userId', (_) {});
+
+  Future<ApiVideo> createVideoUpload(FormData form) => post(
+        '/videos',
+        (d) => ApiVideo.fromJson(d as Map<String, dynamic>),
+        body: form,
+      );
+
+  Future<ApiVideo> uploadVideoChunk({
+    required String id,
+    required int start,
+    required int total,
+    required Uint8List bytes,
+  }) {
+    final end = start + bytes.length - 1;
+    return _call(
+      () => dio.put<dynamic>(
+        '/videos/$id/content',
+        data: bytes,
+        options: Options(
+          contentType: 'application/octet-stream',
+          headers: {'Content-Range': 'bytes $start-$end/$total'},
+        ),
+      ),
+      (d) => ApiVideo.fromJson(d as Map<String, dynamic>),
+    );
+  }
+
+  Future<ApiVideo> getVideo(String id) => get(
+        '/videos/$id',
+        (d) => ApiVideo.fromJson(d as Map<String, dynamic>),
+      );
+
+  Future<void> deleteVideo(String id) => delete('/videos/$id', (_) {});
+
+  Future<void> deletePhoto(String id) => delete('/photos/$id', (_) {});
+
+  Future<TrashPage> myTrash({String? cursor, int limit = 100}) => get(
+        '/me/trash',
+        (d) => TrashPage.fromJson(d as Map<String, dynamic>),
+        query: {'cursor': ?cursor, 'limit': limit},
+      );
+
+  Future<void> restoreFromTrash(TrashType type, String id) =>
+      post('/trash/${type.wire}/$id/restore', (_) {});
+
+  Future<void> purgeFromTrash(TrashType type, String id) =>
+      delete('/trash/${type.wire}/$id', (_) {});
+
+  Future<void> emptyMyTrash() => delete('/me/trash', (_) {});
 }

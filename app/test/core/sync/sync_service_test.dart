@@ -227,7 +227,8 @@ void main() {
         );
       }
       if (path.endsWith('/photos')) {
-        expect(options.data, isA<FormData>());
+        final form = options.data as FormData;
+        expect(form.files.map((f) => f.key), ['file', 'thumb']);
         return (
           status: 201,
           body: {
@@ -247,6 +248,7 @@ void main() {
           id: _photoId,
           observationId: const Value(_obsId),
           data: Value(Uint8List.fromList([1, 2, 3])),
+          thumb: Value(Uint8List.fromList([4, 5])),
           createdAt: _t0,
         ),
       ],

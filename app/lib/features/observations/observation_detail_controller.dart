@@ -94,7 +94,9 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
     }
     _hasLocal = true;
     final photos = await dao.photos(id);
-    state = state.copyWith(view: ObservationView.fromLocal(row, photos));
+    state = state.copyWith(
+      view: _withExtras(ObservationView.fromLocal(row, photos)),
+    );
   }
 
   Future<void> _loadCache() async {
@@ -130,11 +132,30 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
         );
         await _storeCache(json);
       } else {
-        state = state.copyWith(duplicateIds: duplicates);
+        _remoteExtras = ObservationView.fromJson(json);
+        state = state.copyWith(
+          view: _withExtras(state.view),
+          duplicateIds: duplicates,
+        );
       }
     } on ApiException {
       return;
     }
+  }
+
+  ObservationView? _remoteExtras;
+
+  ObservationView? _withExtras(ObservationView? local) {
+    final extras = _remoteExtras;
+    if (local == null || extras == null) return local;
+    final review = {for (final p in extras.photos) p.id: p.underReview};
+    return local.copyWith(
+      underReview: extras.underReview,
+      videos: extras.videos,
+      photos: [
+        for (final p in local.photos) p.withReview(review[p.id] ?? false),
+      ],
+    );
   }
 
   Future<void> _storeCache(Map<String, dynamic> json) async {
@@ -168,7 +189,7 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
               (d) => d as Map<String, dynamic>,
               body: {'value': value},
             );
-      final updated = view.withVotes(
+      final updated = view.copyWith(
         votesUp: (summary['votes_up'] as num).toInt(),
         votesDown: (summary['votes_down'] as num).toInt(),
         score: (summary['score'] as num).toDouble(),
@@ -193,10 +214,39 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
     }
   }
 
-  Future<void> deleteObservation() async {
-    final now = ref.read(clockProvider).now().toUtc();
-    await ref.read(observationsDaoProvider).softDelete(id, now);
+  Future<bool> deleteVideo(String videoId) async {
+    try {
+      await ref
+          .read(apiClientProvider)
+          .delete('/videos/$videoId', (d) => d);
+    } on ApiException {
+      return false;
+    }
+    final view = state.view;
+    if (view != null) {
+      final remaining = [
+        for (final v in view.videos)
+          if (v.id != videoId) v,
+      ];
+      _remoteExtras = _remoteExtras?.copyWith(videos: remaining);
+      state = state.copyWith(view: view.copyWith(videos: remaining));
+    }
+    return true;
   }
+}
+
+Future<void> restoreObservation(ProviderContainer ref, String id) async {
+  final dao = ref.read(observationsDaoProvider);
+  final row = await dao.byId(id);
+  if (row == null) return;
+  final now = ref.read(clockProvider).now().toUtc();
+  await dao.saveLocal(
+    row.toCompanion(true).copyWith(
+      deletedAt: const Value(null),
+      updatedAt: Value(now),
+    ),
+    now: now,
+  );
 }
 
 final observationDetailProvider = NotifierProvider.autoDispose

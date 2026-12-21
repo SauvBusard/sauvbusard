@@ -21,6 +21,11 @@ class ProfileController extends AsyncNotifier<PublicUser> {
         );
   }
 
+  void setBlocked(bool value) {
+    final current = state.value;
+    if (current != null) state = AsyncData(current.withBlocked(value));
+  }
+
   Future<EndorseFailure?> toggleEndorse() async {
     final current = state.value;
     if (current == null) return null;
@@ -46,4 +51,7 @@ class ProfileController extends AsyncNotifier<PublicUser> {
 }
 
 final profileProvider = AsyncNotifierProvider.autoDispose
-    .family<ProfileController, PublicUser, String>(ProfileController.new);
+    .family<ProfileController, PublicUser, String>(
+      ProfileController.new,
+      retry: (_, _) => null,
+    );

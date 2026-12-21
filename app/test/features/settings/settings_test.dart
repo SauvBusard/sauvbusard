@@ -47,6 +47,7 @@ void main() {
       SettingsKeys.sunMode,
       SettingsKeys.security,
       SettingsKeys.blockedUsers,
+      SettingsKeys.trash,
       SettingsKeys.exportData,
       SettingsKeys.privacyPolicy,
       SettingsKeys.rules,

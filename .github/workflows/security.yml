@@ -11,6 +11,13 @@ on:
       - '.github/workflows/**'
   push:
     branches: [main]
+    paths:
+      - 'server/**'
+      - 'web/**'
+      - 'qa/**'
+      - 'brand/**'
+      - 'app/**/pubspec.lock'
+      - '.github/workflows/**'
   schedule:
     - cron: '17 4 * * 1'
 
