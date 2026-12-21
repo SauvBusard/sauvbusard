@@ -12,4 +12,12 @@ export const routes: RouteDef[] = [
     snapshot: true,
     nav: { group: 'analysis', icon: DownloadIcon, order: 90, testid: TID.nav, goKey: 'd' },
   },
+  {
+    path: '/donnees/dictionnaire',
+    load: () => import('./DictionaryPage.svelte'),
+    title: 'Dictionnaire des colonnes',
+    crumbs: [{ label: 'Analyse', path: '/analyse' }, { label: 'Données ouvertes', path: '/donnees' }, { label: 'Dictionnaire' }],
+    access: 'public',
+    snapshot: true,
+  },
 ];
