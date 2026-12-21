@@ -19,7 +19,7 @@
   import { adminMessage, ageDays, bulkUsers, getUsers, setStatus, type AdminUser } from './api';
   import { afterRemoval, moveActive, queueAction } from './approvalsNav';
   import Confirm from './Confirm.svelte';
-  import { aliasChecks, col, createGrid, gridHeight, stopActivation } from '../account/kit/grid.svelte';
+  import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
@@ -192,7 +192,7 @@
   {:else if !rows.length}
     <EmptyState icon={UserCheckIcon} title="Aucun compte en attente" text="Les nouvelles inscriptions apparaîtront ici dès qu’elles seront envoyées." testid={TID.approvals.empty} />
   {:else}
-    <div class="grid" {@attach aliasChecks((id) => TID.approvals.select(id), undefined)}>
+    <div class="grid">
       <DataTable
         bind:this={table}
         {rows}
@@ -213,7 +213,7 @@
         noun={['compte', 'comptes']}
         height={gridHeight(rows.length, grid.density, 12)}
         rowLabel={(u) => u.pseudonym}
-        testids={{ row: (id) => TID.approvals.row(id) }}
+        testids={{ row: (id) => TID.approvals.row(id), check: (id) => TID.approvals.select(id) }}
       >
         {#snippet cell(u, c)}
           {#if c.key === 'pseudonym'}
@@ -221,7 +221,7 @@
           {:else if c.key === 'wait'}
             <span class={{ 'adm-warn': stale(u) }}>{formatInt(ageDays(u.created_at))} j{stale(u) ? ' ⚠' : ''}</span>
           {:else}
-            <span class="buttons" role="presentation" onkeydown={stopActivation}>
+            <span class="buttons">
               <Button size="sm" variant="primary" disabled={busy} onclick={() => approve([u.id])} testid={TID.approvals.approve(u.id)}>Valider <Kbd keys="a" /></Button>
               <Button size="sm" variant="secondary" disabled={busy} onclick={() => askReject([u.id])} testid={TID.approvals.reject(u.id)}>Refuser <Kbd keys="r" /></Button>
             </span>

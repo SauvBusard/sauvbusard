@@ -20,7 +20,7 @@
   import Confirm from './Confirm.svelte';
   import { daysLeft, daysLeftLabel, urgency } from '../trash/trash';
   import TrashThumb from './TrashThumb.svelte';
-  import { aliasChecks, col, createGrid, defaultActive, gridHeight, stopActivation } from '../account/kit/grid.svelte';
+  import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
@@ -170,7 +170,7 @@
   {:else if items.length === 0}
     <EmptyState title="La corbeille est vide" text={type || author ? 'Aucun élément ne correspond à ces filtres.' : 'Aucun utilisateur n’a d’élément en corbeille.'} />
   {:else}
-    <div class="grid" {@attach aliasChecks((id) => TID.trash.select(id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)), TID.trash.selectAll)}>
+    <div class="grid">
       <DataTable
         rows={grid.sorted(items)}
         {columns}
@@ -190,7 +190,11 @@
         noun={['élément', 'éléments']}
         height={gridHeight(items.length, grid.density, 12)}
         rowLabel={(i) => i.label}
-        testids={{ row: (id) => TID.trash.row(id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)) }}
+        testids={{
+          row: (id) => TID.trash.row(id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)),
+          check: (id) => TID.trash.select(id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)),
+          selectAll: TID.trash.selectAll,
+        }}
       >
         {#snippet cell(item, c)}
           {#if c.key === 'thumb'}
@@ -200,7 +204,7 @@
           {:else if c.key === 'author'}
             {#if item.author_id}<a href={href(`/admin/utilisateurs/${item.author_id}`)}>{item.author_pseudonym ?? 'Compte supprimé'}</a>{:else}<span class="muted">Compte supprimé</span>{/if}
           {:else}
-            <span class="row-actions" role="presentation" onkeydown={stopActivation}>
+            <span class="row-actions">
               <IconButton icon={RotateCcwIcon} label="Restaurer {item.label}" size="sm" disabled={busy} onclick={() => run('restore', [item])} testid={TID.trash.restore(item.type, item.id)} />
               <IconButton icon={Trash2Icon} label="Supprimer définitivement {item.label}" size="sm" disabled={busy} onclick={() => askPurge([item])} testid={TID.trash.purge(item.type, item.id)} />
             </span>

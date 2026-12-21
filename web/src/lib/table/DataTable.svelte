@@ -87,6 +87,8 @@
       header: (key: string) => string;
       row: (id: string, index: number) => string;
       cell: (id: string, index: number, key: string) => string;
+      check: (id: string) => string;
+      selectAll: string;
     }>;
     height?: 'fill' | number;
     rowLabel?: (r: R) => string;
@@ -224,7 +226,10 @@
   function keydown(e: KeyboardEvent) {
     if (editing) return;
     if (isTypingTarget(e.target)) return;
-    const inCheckbox = (e.target as HTMLElement).closest('[data-check]');
+    const target = e.target as HTMLElement;
+    const inCheckbox = target.closest('[data-check]');
+    const inControl = !inCheckbox && target.closest('button, a[href], [role="button"], [role="menuitem"], select') !== null;
+    const current = activeId ?? (target.closest<HTMLElement>('[data-row-id]')?.dataset.rowId ?? null);
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key;
     if (mod && !e.altKey && key.toLowerCase() === 'a' && selectable) {
@@ -261,16 +266,18 @@
         move(rows.length, false);
         break;
       case 'Enter':
-        if (activeId && !inCheckbox) {
+        if (current && !inCheckbox && !inControl) {
           e.preventDefault();
-          onopen?.({ id: activeId, full: e.shiftKey });
+          activeId = current;
+          onopen?.({ id: current, full: e.shiftKey });
         }
         break;
       case 'x':
       case ' ':
-        if (activeId && !(key === ' ' && inCheckbox)) {
+        if (current && !(key === ' ' && (inCheckbox || inControl))) {
           e.preventDefault();
-          toggleCheck(activeId);
+          activeId = current;
+          toggleCheck(current);
         }
         break;
       case 'F2':
@@ -462,7 +469,7 @@
                 checked={allChecked}
                 indeterminate={someChecked}
                 onchange={() => onselect?.(allChecked ? [] : rows.map(rowId))}
-                data-testid={GRID.selectAll}
+                data-testid={testids.selectAll ?? GRID.selectAll}
               />
             </div>
           {/if}
@@ -540,7 +547,7 @@
                 >
                   {#if selectable}
                     <div class="cell check sticky" role="gridcell">
-                      <input type="checkbox" data-check aria-label="Sélectionner la ligne" checked={selectedSet.has(id)} onchange={() => toggleCheck(id)} data-testid={GRID.check(id)} />
+                      <input type="checkbox" data-check aria-label="Sélectionner la ligne" checked={selectedSet.has(id)} onchange={() => toggleCheck(id)} data-testid={testids.check ? testids.check(id) : GRID.check(id)} />
                     </div>
                   {/if}
                   {#each cols as c (c.key)}

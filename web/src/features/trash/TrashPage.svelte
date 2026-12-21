@@ -16,7 +16,7 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import { createPaged } from '../account/paged.svelte';
-  import { col, createGrid, defaultActive, gridHeight, stopActivation } from '../account/kit/grid.svelte';
+  import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import PageHead from '../account/kit/PageHead.svelte';
   import { TID } from './testids';
   import TypeIcon from './TypeIcon.svelte';
@@ -180,7 +180,7 @@
         {:else if c.key === 'left'}
           <Badge tone={urgency(daysLeft(item.purge_at, now))} testid={TID.daysLeft(item.id)}>{daysLeftLabel(daysLeft(item.purge_at, now))}</Badge>
         {:else}
-          <span class="row-actions" role="presentation" onkeydown={stopActivation}>
+          <span class="row-actions">
             <IconButton icon={RotateCcwIcon} label="Restaurer {item.label}" size="sm" disabled={working} onclick={() => restore([item])} testid={TID.restore(item.id)} />
             <IconButton icon={Trash2Icon} label="Supprimer définitivement {item.label}" size="sm" disabled={working} onclick={() => askPurge([item])} testid={TID.purge(item.id)} />
           </span>

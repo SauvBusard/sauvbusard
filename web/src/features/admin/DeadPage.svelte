@@ -15,7 +15,7 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import { ROLE_LABEL, STATUS_LABEL, adminMessage, bulkUsers, getSummary, getUsers, type AdminUser, type DeadKind } from './api';
   import Confirm from './Confirm.svelte';
-  import { aliasChecks, col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
+  import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
@@ -163,7 +163,7 @@
   {:else if !rows.length}
     <EmptyState icon={UserXIcon} title="Aucun compte dans cette catégorie" text="Rien à nettoyer pour le moment." />
   {:else}
-    <div class="grid" {@attach aliasChecks((id) => TID.dead.select(id))}>
+    <div class="grid">
       <DataTable
         {rows}
         {columns}
@@ -183,7 +183,7 @@
         noun={['compte', 'comptes']}
         height={gridHeight(rows.length, grid.density, 12)}
         rowLabel={(u) => u.pseudonym}
-        testids={{ row: (id) => TID.dead.row(id) }}
+        testids={{ row: (id) => TID.dead.row(id), check: (id) => TID.dead.select(id) }}
       >
         {#snippet cell(u)}
           <a class="name" href={href(`/admin/utilisateurs/${u.id}`)}>{u.pseudonym}</a>

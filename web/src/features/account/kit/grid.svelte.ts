@@ -53,25 +53,6 @@ export function createGrid<R>(columns: () => ColumnDef<R>[], initialSort: SortKe
   };
 }
 
-export function aliasChecks(testid: (rowId: string) => string, selectAll?: string) {
-  return (root: HTMLElement) => {
-    const apply = () => {
-      for (const row of root.querySelectorAll<HTMLElement>('[data-row-id]')) {
-        row.querySelector('input[data-check]')?.setAttribute('data-testid', testid(row.dataset.rowId!));
-      }
-      if (selectAll) root.querySelector('.head input[data-check]')?.setAttribute('data-testid', selectAll);
-    };
-    apply();
-    const observer = new MutationObserver(apply);
-    observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  };
-}
-
-export function stopActivation(e: KeyboardEvent) {
-  if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
-}
-
 export function defaultActive(ids: () => string[], get: () => string | null, set: (id: string | null) => void) {
   $effect(() => {
     const list = ids();

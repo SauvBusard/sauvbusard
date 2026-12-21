@@ -19,7 +19,7 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
-  import { col, createGrid, gridHeight, stopActivation } from './kit/grid.svelte';
+  import { col, createGrid, gridHeight } from './kit/grid.svelte';
   import AccountLayout from './AccountLayout.svelte';
   import FormError from './FormError.svelte';
   import { VIEW_KIND_LABELS, viewHref } from './labels';
@@ -145,7 +145,7 @@
         {#if c.key === 'name'}
           {#if viewHref(view.kind, view.state)}<a class="name" href={href(viewHref(view.kind, view.state) ?? '/')} data-testid={TID.views.open(view.id)}>{view.name}</a>{:else}<span class="name">{view.name}</span>{/if}
         {:else}
-          <span class="actions" role="presentation" onkeydown={stopActivation}>
+          <span class="actions">
             <IconButton icon={PinIcon} label={view.pinned ? 'Désépingler' : 'Épingler à la barre latérale'} size="sm" pressed={!!view.pinned} onclick={() => togglePin(view)} testid={TID.views.pin(view.id)} />
             <IconButton icon={PencilIcon} label="Renommer" size="sm" onclick={() => startRename(view)} testid={TID.views.rename(view.id)} />
             <IconButton icon={Trash2Icon} label="Supprimer" size="sm" onclick={() => { removing = view; removeOpen = true; }} testid={TID.views.remove(view.id)} />
