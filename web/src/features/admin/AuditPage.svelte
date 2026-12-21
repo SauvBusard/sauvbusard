@@ -18,7 +18,7 @@
   import { formatDate, formatDateTime } from '../../lib/ui/format';
   import { adminMessage, ENTITY_LABEL, EVENT_SHORT, getAudit, getEvents, getSectors, getUsers, TARGET_LABEL, type AdminEvent, type AuditEntry } from './api';
   import { auditDetail, detailSummary } from './auditDetail';
-  import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
+  import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
@@ -35,6 +35,14 @@
   let error = $state<string | null>(null);
   let opened = $state<AdminEvent | null>(null);
   let detailOpen = $state(false);
+  let activeEvent = $state<string | null>(null);
+
+  defaultActive(
+    () => events.map((e) => e.id),
+    () => activeEvent,
+    (id) => (activeEvent = id),
+  );
+
   let seq = 0;
 
   const admins = useQuery(() => 'admin/users-admins', (s) => getUsers({ role: 'admin', limit: 100 }, s));
@@ -169,6 +177,7 @@
         columns={eventColumns}
         visible={eventGrid.visible}
         rowId={(e) => e.id}
+        bind:activeId={activeEvent}
         density={eventGrid.density}
         sort={eventGrid.sort}
         onsort={eventGrid.setSort}
@@ -183,8 +192,10 @@
         testids={{ row: (_id, i) => TID.audit.row(i) }}
       >
         {#snippet cell(e)}
-          <span class="muted">{TARGET_LABEL[e.target_type] ?? e.target_type}</span>
-          {#if e.target_type === 'user'}<a class="mono idl" href={href(`/admin/utilisateurs/${e.target_id}`)}>{e.target_id.slice(-8)}</a>{:else}<span class="mono">{e.target_id.slice(-8)}</span>{/if}
+          <span class="target">
+            <span class="muted">{TARGET_LABEL[e.target_type] ?? e.target_type}</span>
+            {#if e.target_type === 'user'}<a class="mono idl" href={href(`/admin/utilisateurs/${e.target_id}`)}>{e.target_id.slice(-8)}</a>{:else}<span class="mono">{e.target_id.slice(-8)}</span>{/if}
+          </span>
         {/snippet}
       </DataTable>
     {:else}
@@ -229,6 +240,10 @@
 </Dialog>
 
 <style>
+  .target {
+    display: inline-flex;
+    gap: var(--space-2);
+  }
   .idl {
     color: var(--primary);
   }

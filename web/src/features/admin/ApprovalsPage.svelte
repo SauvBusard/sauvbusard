@@ -45,10 +45,10 @@
   let width = $state(window.innerWidth);
 
   const columns: ColumnDef<AdminUser>[] = [
-    col('pseudonym', 'Pseudonyme', 170, (u) => u.pseudonym, { rich: true }),
-    col('created', 'Inscrit le', 110, (u) => u.created_at, { text: (u) => formatDate(u.created_at) }),
-    col('wait', 'Attente', 100, (u) => ageDays(u.created_at), { align: 'end', rich: true, text: (u) => `${formatInt(ageDays(u.created_at))} j` }),
-    col('note', 'Note de présentation', 420, (u) => u.registration_note, { text: (u) => u.registration_note || '—' }),
+    col('pseudonym', 'Pseudonyme', 150, (u) => u.pseudonym, { rich: true }),
+    col('created', 'Inscrit le', 100, (u) => u.created_at, { text: (u) => formatDate(u.created_at) }),
+    col('wait', 'Attente', 80, (u) => ageDays(u.created_at), { align: 'end', rich: true, text: (u) => `${formatInt(ageDays(u.created_at))} j` }),
+    col('note', 'Note de présentation', 260, (u) => u.registration_note, { text: (u) => u.registration_note || '—' }),
     col('actions', 'Actions', 230, () => null, { rich: true, text: () => '' }),
   ];
   const grid = createGrid(() => columns);

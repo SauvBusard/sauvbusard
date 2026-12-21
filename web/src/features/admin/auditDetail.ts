@@ -32,6 +32,8 @@ const LABEL: Record<string, string> = {
   suspended: 'Compte suspendu',
   via: 'Origine',
   count: 'Nombre',
+  name: 'Nom',
+  pseudonym: 'Pseudonyme',
 };
 
 const VALUE: Record<string, Record<string, string>> = {

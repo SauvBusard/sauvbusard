@@ -287,12 +287,14 @@
                     <button class="rowlink" onclick={() => (selected = f.id)}>{f.properties.name}</button>
                   {/if}
                 </td>
-                <td class="coords">
-                  {#each f.properties.coordinator_pseudonyms as p (p)}
-                    {#if byPseudonym.has(p)}<a href={href(`/admin/utilisateurs/${byPseudonym.get(p)!.id}`)}>{p}</a>{:else}<span>{p}</span>{/if}
-                  {:else}
-                    <span class="muted">Aucun</span>
-                  {/each}
+                <td>
+                  <div class="coords">
+                    {#each f.properties.coordinator_pseudonyms as p (p)}
+                      {#if byPseudonym.has(p)}<a href={href(`/admin/utilisateurs/${byPseudonym.get(p)!.id}`)}>{p}</a>{:else}<span>{p}</span>{/if}
+                    {:else}
+                      <span class="muted">Aucun</span>
+                    {/each}
+                  </div>
                 </td>
                 <td class="act">
                   <span class="row-actions">
@@ -415,10 +417,7 @@
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
     align-items: center;
-    height: auto;
-    padding-block: var(--space-2);
-    white-space: normal;
-    max-width: none;
+    padding-block: var(--space-1);
   }
   .coords a {
     color: var(--text);

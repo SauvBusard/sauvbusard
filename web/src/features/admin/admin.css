@@ -3,6 +3,10 @@
   gap: var(--space-4);
   align-content: start;
   max-width: 1280px;
+  min-width: 0;
+}
+.adm-page > * {
+  min-width: 0;
 }
 .adm-toolbar {
   display: flex;

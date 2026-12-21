@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ArchiveRestoreIcon from '@lucide/svelte/icons/archive-restore';
+  import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import { href } from '../../app/router.svelte';
   import { invalidate, mutate, type BatchOperation } from '../../lib/data';
@@ -20,7 +20,7 @@
   import Confirm from './Confirm.svelte';
   import { daysLeft, daysLeftLabel, urgency } from '../trash/trash';
   import TrashThumb from './TrashThumb.svelte';
-  import { aliasChecks, col, createGrid, gridHeight, stopActivation } from '../account/kit/grid.svelte';
+  import { aliasChecks, col, createGrid, defaultActive, gridHeight, stopActivation } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
@@ -92,6 +92,12 @@
     col('actions', 'Actions', 84, () => null, { rich: true, text: () => '', exportable: false }),
   ];
   const grid = createGrid(() => columns);
+  let active = $state<string | null>(null);
+  defaultActive(
+    () => items.map(key),
+    () => active,
+    (id) => (active = id),
+  );
 
   async function run(op: 'restore' | 'purge', targets: TrashItem[]): Promise<boolean> {
     busy = true;
@@ -136,7 +142,7 @@
 <section class="adm-page" data-testid={TID.trash.screen}>
   <PageHead title="Corbeille de tous les utilisateurs" lead="Les éléments sont supprimés définitivement 90 jours après leur mise en corbeille.">
     {#snippet actions()}
-      <Button variant="secondary" icon={ArchiveRestoreIcon} disabled={chosen.length === 0 || busy} loading={busy} onclick={() => run('restore', chosen)} testid={TID.trash.bulkRestore}>
+      <Button variant="secondary" icon={RotateCcwIcon} disabled={chosen.length === 0 || busy} loading={busy} onclick={() => run('restore', chosen)} testid={TID.trash.bulkRestore}>
         Restaurer{chosen.length ? ` (${formatInt(chosen.length)})` : ''}
       </Button>
       <Button variant="danger" icon={Trash2Icon} disabled={chosen.length === 0 || busy} onclick={() => askPurge(chosen)} testid={TID.trash.bulkPurge}>
@@ -171,6 +177,7 @@
         visible={grid.visible}
         rowId={key}
         selectable
+        bind:activeId={active}
         selected={Object.keys(selected).filter((k) => selected[k])}
         onselect={select}
         density={grid.density}
@@ -194,7 +201,7 @@
             {#if item.author_id}<a href={href(`/admin/utilisateurs/${item.author_id}`)}>{item.author_pseudonym ?? 'Compte supprimé'}</a>{:else}<span class="muted">Compte supprimé</span>{/if}
           {:else}
             <span class="row-actions" role="presentation" onkeydown={stopActivation}>
-              <IconButton icon={ArchiveRestoreIcon} label="Restaurer {item.label}" size="sm" disabled={busy} onclick={() => run('restore', [item])} testid={TID.trash.restore(item.type, item.id)} />
+              <IconButton icon={RotateCcwIcon} label="Restaurer {item.label}" size="sm" disabled={busy} onclick={() => run('restore', [item])} testid={TID.trash.restore(item.type, item.id)} />
               <IconButton icon={Trash2Icon} label="Supprimer définitivement {item.label}" size="sm" disabled={busy} onclick={() => askPurge([item])} testid={TID.trash.purge(item.type, item.id)} />
             </span>
           {/if}

@@ -22,6 +22,7 @@
     flex-wrap: wrap;
   }
   .text {
+    flex: 1 1 24rem;
     min-width: 0;
   }
   .count {

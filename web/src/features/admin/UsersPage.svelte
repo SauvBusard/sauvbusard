@@ -15,7 +15,7 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { ROLE_LABEL, STATUS_LABEL, STATUS_TONE, adminMessage, getUsers, type AdminUser, type UserSort } from './api';
-  import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
+  import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import UserFiche from './UserFiche.svelte';
   import PageHead from '../account/kit/PageHead.svelte';
@@ -24,20 +24,20 @@
   let { params }: { params: { id?: string } } = $props();
 
   const NATURAL_DESC: Record<UserSort, boolean> = { created_at: true, last_seen_at: true, media_bytes: true, pseudonym: false };
-  const OPTIONAL = new Set(['display_name', 'created', 'synced', 'totp']);
+  const OPTIONAL = new Set(['display_name', 'role', 'created', 'synced', 'nests', 'totp']);
 
   const columns: ColumnDef<AdminUser>[] = [
-    col('pseudonym', 'Pseudonyme', 160, (u) => u.pseudonym, { serverSort: 'pseudonym' }),
-    col('display_name', 'Nom affiché', 160, (u) => u.display_name),
-    col('role', 'Rôle', 120, (u) => ROLE_LABEL[u.role]),
-    col('status', 'État', 110, (u) => STATUS_LABEL[u.status], { rich: true }),
-    col('created', 'Créé', 100, (u) => u.created_at, { serverSort: 'created_at', text: (u) => formatDate(u.created_at) }),
-    col('seen', 'Vu', 120, (u) => u.last_seen_at, { serverSort: 'last_seen_at', text: (u) => formatRelative(u.last_seen_at) }),
-    col('synced', 'Synchro', 120, (u) => u.last_sync_at, { text: (u) => (u.last_sync_at ? formatRelative(u.last_sync_at) : '—') }),
-    col('observations', 'Observ.', 80, (u) => u.observation_count, { align: 'end', text: (u) => formatInt(u.observation_count) }),
-    col('nests', 'Nids', 70, (u) => u.nest_count, { align: 'end', text: (u) => formatInt(u.nest_count) }),
-    col('storage', 'Stockage', 100, (u) => u.media_bytes, { align: 'end', serverSort: 'media_bytes', text: (u) => formatBytes(u.media_bytes) }),
-    col('totp', '2FA', 60, (u) => (u.totp_enabled ? 1 : 0), { text: (u) => (u.totp_enabled ? 'Oui' : '—') }),
+    col('pseudonym', 'Pseudonyme', 140, (u) => u.pseudonym, { serverSort: 'pseudonym' }),
+    col('display_name', 'Nom affiché', 130, (u) => u.display_name),
+    col('role', 'Rôle', 110, (u) => ROLE_LABEL[u.role]),
+    col('status', 'État', 95, (u) => STATUS_LABEL[u.status], { rich: true }),
+    col('created', 'Créé', 95, (u) => u.created_at, { serverSort: 'created_at', text: (u) => formatDate(u.created_at) }),
+    col('seen', 'Vu', 115, (u) => u.last_seen_at, { serverSort: 'last_seen_at', text: (u) => formatRelative(u.last_seen_at) }),
+    col('synced', 'Synchro', 115, (u) => u.last_sync_at, { text: (u) => (u.last_sync_at ? formatRelative(u.last_sync_at) : '—') }),
+    col('observations', 'Observ.', 70, (u) => u.observation_count, { align: 'end', text: (u) => formatInt(u.observation_count) }),
+    col('nests', 'Nids', 55, (u) => u.nest_count, { align: 'end', text: (u) => formatInt(u.nest_count) }),
+    col('storage', 'Stockage', 90, (u) => u.media_bytes, { align: 'end', serverSort: 'media_bytes', text: (u) => formatBytes(u.media_bytes) }),
+    col('totp', '2FA', 50, (u) => (u.totp_enabled ? 1 : 0), { text: (u) => (u.totp_enabled ? 'Oui' : '—') }),
   ];
   const grid = createGrid(() => columns, [{ key: 'created', desc: true }]);
   const serverSort = $derived.by<UserSort>(() => {
@@ -93,6 +93,16 @@
   const rows = $derived(grid.sorted([...items, ...extra]));
   const shown = $derived(selectedId ? grid.visible.filter((k) => !OPTIONAL.has(k)) : grid.visible);
   const inline = $derived(width >= 1280);
+  let active = $state<string | null>(null);
+
+  defaultActive(
+    () => rows.map((u) => u.id),
+    () => active,
+    (id) => (active = id),
+  );
+  $effect(() => {
+    if (selectedId) active = selectedId;
+  });
 
   async function more() {
     if (!nextCursor) return;
@@ -177,7 +187,7 @@
         {columns}
         visible={shown}
         rowId={(u) => u.id}
-        activeId={selectedId}
+        bind:activeId={active}
         density={grid.density}
         sort={grid.sort}
         onsort={grid.setSort}

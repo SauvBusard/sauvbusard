@@ -15,7 +15,7 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import { ROLE_LABEL, STATUS_LABEL, adminMessage, bulkUsers, getSummary, getUsers, type AdminUser, type DeadKind } from './api';
   import Confirm from './Confirm.svelte';
-  import { aliasChecks, col, createGrid, gridHeight } from '../account/kit/grid.svelte';
+  import { aliasChecks, col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import PageHead from '../account/kit/PageHead.svelte';
   import './admin.css';
@@ -122,14 +122,20 @@
   }
   const whenLabel = $derived(kind === 'inactive' ? 'Dernière activité' : kind === 'pending_stale' ? 'Inscrit le' : 'Actif depuis');
   const columns = $derived<ColumnDef<AdminUser>[]>([
-    col('pseudonym', 'Pseudonyme', 170, (u) => u.pseudonym, { rich: true }),
-    col('role', 'Rôle', 130, (u) => ROLE_LABEL[u.role]),
-    col('status', 'État', 110, (u) => STATUS_LABEL[u.status]),
+    col('pseudonym', 'Pseudonyme', 240, (u) => u.pseudonym, { rich: true }),
+    col('role', 'Rôle', 160, (u) => ROLE_LABEL[u.role]),
+    col('status', 'État', 140, (u) => STATUS_LABEL[u.status]),
     col('when', whenLabel, 150, (u) => (kind === 'inactive' ? u.last_seen_at : kind === 'pending_stale' ? u.created_at : (u.status_changed_at ?? u.created_at)), { text: when }),
-    col('observations', 'Observ.', 90, (u) => u.observation_count, { align: 'end', text: (u) => formatInt(u.observation_count) }),
-    col('storage', 'Stockage', 100, (u) => u.media_bytes, { align: 'end', text: (u) => formatBytes(u.media_bytes) }),
+    col('observations', 'Observ.', 110, (u) => u.observation_count, { align: 'end', text: (u) => formatInt(u.observation_count) }),
+    col('storage', 'Stockage', 130, (u) => u.media_bytes, { align: 'end', text: (u) => formatBytes(u.media_bytes) }),
   ]);
   const grid = createGrid(() => columns);
+  let active = $state<string | null>(null);
+  defaultActive(
+    () => rows.map((u) => u.id),
+    () => active,
+    (id) => (active = id),
+  );
 </script>
 
 <section class="adm-page" data-testid={TID.dead.screen}>
@@ -164,6 +170,7 @@
         visible={grid.visible}
         rowId={(u) => u.id}
         selectable
+        bind:activeId={active}
         selected={[...selected]}
         onselect={select}
         density={grid.density}

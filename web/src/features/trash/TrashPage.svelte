@@ -16,7 +16,7 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import { createPaged } from '../account/paged.svelte';
-  import { col, createGrid, gridHeight, stopActivation } from '../account/kit/grid.svelte';
+  import { col, createGrid, defaultActive, gridHeight, stopActivation } from '../account/kit/grid.svelte';
   import PageHead from '../account/kit/PageHead.svelte';
   import { TID } from './testids';
   import TypeIcon from './TypeIcon.svelte';
@@ -50,6 +50,12 @@
     col('actions', 'Actions', 84, () => null, { rich: true, text: () => '', exportable: false }),
   ];
   const grid = createGrid(() => columns);
+  let active = $state<string | null>(null);
+  defaultActive(
+    () => items.map(itemKey),
+    () => active,
+    (id) => (active = id),
+  );
 
   function select(next: string[]) {
     selected = new Set(next);
@@ -153,6 +159,7 @@
       visible={grid.visible}
       rowId={itemKey}
       selectable
+      bind:activeId={active}
       selected={[...selected]}
       onselect={select}
       density={grid.density}
@@ -201,6 +208,10 @@
     display: grid;
     gap: var(--space-4);
     max-width: 1280px;
+    min-width: 0;
+  }
+  .trash > :global(*) {
+    min-width: 0;
   }
   .label {
     display: flex;

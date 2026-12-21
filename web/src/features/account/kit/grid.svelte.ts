@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { prefs, setDensity } from '../../../app/prefs.svelte';
 import { sortRows } from '../../../lib/table/model';
 import { DENSITY_METRICS, type ColumnDef, type Density, type SortKey } from '../../../lib/table/types';
@@ -21,7 +22,7 @@ export function col<R>(key: string, label: string, width: number, value: (r: R) 
 
 export function gridHeight(count: number, density: Density, maxRows = 12): number {
   const m = DENSITY_METRICS[density];
-  return m.header + Math.max(Math.min(count, maxRows), 2) * m.row + 38;
+  return m.header + Math.max(Math.min(count, maxRows), 1) * m.row + 38;
 }
 
 export function createGrid<R>(columns: () => ColumnDef<R>[], initialSort: SortKey[] = []) {
@@ -69,4 +70,14 @@ export function aliasChecks(testid: (rowId: string) => string, selectAll?: strin
 
 export function stopActivation(e: KeyboardEvent) {
   if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+}
+
+export function defaultActive(ids: () => string[], get: () => string | null, set: (id: string | null) => void) {
+  $effect(() => {
+    const list = ids();
+    untrack(() => {
+      const current = get();
+      if (current === null || !list.includes(current)) set(list[0] ?? null);
+    });
+  });
 }
