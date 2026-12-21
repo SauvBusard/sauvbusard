@@ -75,7 +75,7 @@ Vérifier : `https://github.com/SauvBusard/sauvbusard/rules` liste le ruleset `m
 1. Ouvrir `https://github.com/SauvBusard/sauvbusard/settings/pages`.
 2. « Build and deployment » > « Source » : « GitHub Actions ».
 
-Vérifier : le menu affiche « GitHub Actions ». Le site est publié par « Release — web » à l'adresse `https://sauvbusard.github.io/sauvbusard/`.
+Vérifier : le menu affiche « GitHub Actions ». Le site public (`site/`) est publié par le workflow « Pages » à l'adresse `https://sauvbusard.github.io/sauvbusard/`.
 
 ## 6. Environnement `release` (avec approbation)
 
@@ -124,15 +124,15 @@ Les valeurs viennent du propriétaire (fichiers locaux) ; l'agent ne les connaî
 
 Vérifier : la page de l'environnement `release` liste les 12 secrets et `API_BASE_URL` ; la page des variables du dépôt liste `SNAPSHOT_URL` et `PRIVACY_CONTACT_EMAIL`. Les valeurs ne sont jamais affichées : c'est normal.
 
-## 8. Épingler les trois workflows de release
+## 8. Épingler les deux workflows de release
 
 Possible après le premier push (les workflows doivent exister sur `main`). Limite GitHub : 5 workflows épinglés par dépôt.
 
 1. Ouvrir `https://github.com/SauvBusard/sauvbusard/actions`.
 2. Dans la colonne de gauche, repérer « Release — apps ». Passer la souris dessus : un menu « … » apparaît à droite du nom. Cliquer « … » puis « Pin workflow » (libellé à confirmer à l'écran ; sinon chercher l'entrée contenant « Pin »).
-3. Répéter pour « Release — server » puis « Release — web ».
+3. Répéter pour « Release — server ».
 
-Vérifier : les trois workflows apparaissent dans le bloc « Pinned » en haut de la colonne de gauche, avec leur nom exact.
+Vérifier : les deux workflows apparaissent dans le bloc « Pinned » en haut de la colonne de gauche, avec leur nom exact.
 
 ## 9. Paquet GHCR public
 

@@ -1,8 +1,8 @@
 # Processus de publication
 
-Les trois workflows se lancent à la main depuis l'onglet Actions de `https://github.com/SauvBusard/sauvbusard/actions` (épinglés en haut de la colonne de gauche, voir `github.md` §8). Ils ne s'exécutent que sur `main`. Chaque travail attend l'approbation de l'environnement `release`.
+Les deux workflows de release se lancent à la main depuis l'onglet Actions de `https://github.com/SauvBusard/sauvbusard/actions` (épinglés en haut de la colonne de gauche, voir `github.md` §8). Ils ne s'exécutent que sur `main`. Chaque travail attend l'approbation de l'environnement `release`.
 
-Ordre conseillé : serveur, site web, applications (les applications et le site pointent vers l'API de production).
+Ordre conseillé : serveur, puis applications (elles pointent vers l'API de production).
 
 ## Lancer un workflow
 
@@ -19,14 +19,13 @@ Ordre conseillé : serveur, site web, applications (les applications et le site 
 
 Résultat : image multi-architecture `ghcr.io/sauvbusard/sauvbusard-server:X.Y.Z` et `:latest`, avec attestation de provenance. Vérifier : onglet Packages de l'organisation, deux plateformes (`linux/amd64`, `linux/arm64`) ; `docker buildx imagetools inspect ghcr.io/sauvbusard/sauvbusard-server:X.Y.Z`. Déployer ensuite l'image chez l'hébergeur (hors périmètre de ce dépôt) et vérifier `GET /health` de l'API.
 
-### « Release — web »
+### Site d'analyse et app web
 
-| Champ | Valeur |
-|---|---|
-| `api_url` | URL publique de l'API (`https://…`, sans `/` final) |
-| `snapshot_url` | URL publique du dossier du snapshot de données ouvertes |
+Ils ne passent plus par un workflow de release : le conteneur `web` de la pile Coolify les reconstruit à chaque push sur `main` (`docs/deploy/coolify.md`), à `https://bird.bb-bbb.com/` et `https://bird.bb-bbb.com/app/`.
 
-Résultat : site d'analyse à `https://sauvbusard.github.io/sauvbusard/` et app web Flutter à `https://sauvbusard.github.io/sauvbusard/app/`. Vérifier : ouvrir les deux URL ; le site charge le snapshot ; l'app web se connecte à l'API (CORS : l'origine `https://sauvbusard.github.io` doit figurer dans `CORS_ORIGINS` du serveur).
+### Site public (GitHub Pages)
+
+Le workflow « Pages » publie `site/` (accueil, politique de confidentialité, assistance) à `https://sauvbusard.github.io/sauvbusard/` à chaque push sur `main` qui touche `site/**`. L'email de contact vient de la variable `PRIVACY_CONTACT_EMAIL`.
 
 ### « Release — apps »
 
@@ -70,7 +69,7 @@ Résultat : artefacts `android-dist` et `ios-dist` sur la page de l'exécution ;
 - Application iOS : TestFlight > build > « Faire expirer le build » ; App Store : retirer la version de la vente (« Supprimer de la vente ») ou publier un correctif avec un `build_number` supérieur.
 - GitHub Release : ouvrir la release > « Edit » > cocher « Set as a pre-release » (Obtainium l'ignore alors et reste sur la version précédente) ou « Delete » ; rétablir la source SideStore en annulant la PR de mise à jour (`git revert` du commit de squash par pull request).
 - Serveur : redéployer l'image précédente (`ghcr.io/sauvbusard/sauvbusard-server:<version précédente>`), puis ramener `latest` : `docker buildx imagetools create -t ghcr.io/sauvbusard/sauvbusard-server:latest ghcr.io/sauvbusard/sauvbusard-server:<version précédente>` (connexion GHCR requise). Les migrations de base doivent rester rétrocompatibles : ne jamais supprimer ou renommer une colonne dans la même version que le code qui cesse de l'utiliser.
-- Site web : revenir au commit précédent par une pull request de `git revert`, fusionner, puis relancer « Release — web ».
+- Site d'analyse, app web et site public : revenir au commit précédent par une pull request de `git revert` ; Coolify et « Pages » republient au merge.
 
 ## Contrôles avant de publier
 
