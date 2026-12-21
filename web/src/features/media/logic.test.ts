@@ -19,9 +19,9 @@ function item(id: string, date: string, author = 'u1'): MediaItem {
 
 describe('library logic', () => {
   it('round-trips filters through the URL', () => {
-    const f = filtersFromSearch('?espece=pygargus,cyaneus&du=2026-06-01&au=bad&type=video&mine=1');
+    const f = filtersFromSearch('?esp=pygargus,cyaneus&du=2026-06-01&au=bad&type=video&mes=1');
     expect(f).toEqual({ species: ['pygargus', 'cyaneus'], from: '2026-06-01', to: '', type: 'video', mine: true });
-    expect(filtersToParams(f)).toEqual({ espece: 'pygargus,cyaneus', du: '2026-06-01', au: null, type: 'video', mine: '1' });
+    expect(filtersToParams(f)).toEqual({ esp: 'pygargus,cyaneus', du: '2026-06-01', au: null, type: 'video', mes: '1' });
     expect(filtersToQuery(f, 'c1')).toMatchObject({ species: 'pygargus,cyaneus', type: 'video', mine: true, cursor: 'c1', limit: 60 });
     expect(isFiltered(filtersFromSearch(''))).toBe(false);
   });

@@ -43,8 +43,14 @@ export const PARAMS: Record<string, ParamSpec> = {
   fond: { kind: 'enum', values: ['plan', 'ortho'], default: 'plan' },
   couches: { kind: 'list' },
   partage: { kind: 'ratio' },
-  onglet: { kind: 'enum', values: ['chronologie', 'poussins', 'medias', 'protection', 'historique'] },
+  onglet: { kind: 'enum', values: ['chronologie', 'poussins', 'medias', 'protection', 'historique', 'chicks', 'media', 'history', 'form'] },
   media: { kind: 'id' },
+  liste: { kind: 'enum', values: ['nids'] },
+  emprise: { kind: 'flag' },
+  marquage: { kind: 'list' },
+  sexe: { kind: 'list' },
+  type: { kind: 'enum', values: ['photo', 'video'] },
+  role: { kind: 'enum', values: ['observer', 'coordinator', 'admin'] },
 };
 
 const registered: Record<string, ParamSpec> = {};

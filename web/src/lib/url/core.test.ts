@@ -107,6 +107,13 @@ describe('codecs', () => {
     expect(normalizeValue('fiche', 'z:abc')).toBeNull();
   });
 
+  it('keeps the parameters every screen writes', () => {
+    expect(canon('liste=nids&emprise=1&marquage=read&sexe=female&onglet=form&role=admin&type=photo')).toBe(
+      '?emprise=1&liste=nids&marquage=read&onglet=form&role=admin&sexe=female&type=photo',
+    );
+    expect(canon('onglet=chicks')).toBe('?onglet=chicks');
+  });
+
   it('accepts parameters registered by features', () => {
     registerParam('essai', { kind: 'enum', values: ['a', 'b'] });
     expect(canon('essai=a')).toBe('?essai=a');

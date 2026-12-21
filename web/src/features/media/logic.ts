@@ -20,21 +20,21 @@ export function filtersFromSearch(search: string): Filters {
   const from = p.get('du') ?? '';
   const to = p.get('au') ?? '';
   return {
-    species: (p.get('espece') ?? '').split(',').filter(Boolean),
+    species: (p.get('esp') ?? '').split(',').filter(Boolean),
     from: DATE.test(from) ? from : '',
     to: DATE.test(to) ? to : '',
     type: type === 'photo' || type === 'video' ? type : '',
-    mine: p.get('mine') === '1',
+    mine: p.get('mes') === '1',
   };
 }
 
 export function filtersToParams(f: Filters): Record<string, string | null> {
   return {
-    espece: f.species.length ? f.species.join(',') : null,
+    esp: f.species.length ? f.species.join(',') : null,
     du: f.from || null,
     au: f.to || null,
     type: f.type || null,
-    mine: f.mine ? '1' : null,
+    mes: f.mine ? '1' : null,
   };
 }
 
