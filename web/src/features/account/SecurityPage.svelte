@@ -1,5 +1,12 @@
 <script lang="ts">
-  import PagePlaceholder from '../../lib/ui/PagePlaceholder.svelte';
+  import AccountLayout from './AccountLayout.svelte';
+  import MfaCard from './MfaCard.svelte';
+  import PasswordCard from './PasswordCard.svelte';
+  import SecurityEvents from './SecurityEvents.svelte';
 </script>
 
-<PagePlaceholder title="Sécurité" owner="T69" testid="account.screen" />
+<AccountLayout title="Sécurité" lead="Mot de passe, double authentification et historique des actions sur votre compte.">
+  <PasswordCard />
+  <MfaCard />
+  <SecurityEvents />
+</AccountLayout>
