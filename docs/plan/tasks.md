@@ -83,8 +83,16 @@ Projet **SauvBusard**, mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (associa
 | 7 | T36 | App règles, signalement, masquage | `app/lib/features/{auth,settings,observations,nests,community}/**` (menus, feuilles, écrans), nouveau `app/lib/features/moderation/**`, `app/lib/core/sync/**` (`pending_actions`), i18n ; `app/lib/core/{api,db}/**` via le lead | T35, T31 | sonnet | oui |
 | 7 | T37 | Tableau de bord : signalements | `web/src/admin/**` (page `/admin/reports`, compteur), `web/src/lib/api/**`, `web/src/lib/testids.ts`, page publique `/rules` | T35, T33 | sonnet | non |
 | 7 | T38 | Scénarios QA modération, fiches des stores | `qa/**`, `app/integration_test/**` sauf `store/`, `web/e2e/**` ; `store/**` (textes des fiches : signalement, masquage, 24 h, contact) | T21 (T35-T37 pour exécuter), T34 | sonnet | non |
+| 8 | T40 | Design de l'app (document) | `docs/design/app.md`, section vague 8 de ce fichier | — | opus | non |
+| 8 | T51 | Fondation du design app | `app/lib/core/ui/**`, `app/assets/fonts/**`, `app/assets/brand/emblem*.png`, `brand/icons/**`, `brand/tokens.json`, tests `app/test/core/ui/**` ; via le lead : `app/lib/app/{theme,shell,router}.dart`, `app/pubspec.yaml`, `app/lib/core/reference/codes.dart`, `web/src/lib/species.ts` | T40 | opus | oui |
+| 8 | T52 | Harnais QA pour le nouveau design | `app/integration_test/support/**`, `app/integration_test/p35_*`, `docs/qa/parcours.md` (clés déplacées, P35) | T51 | sonnet | non |
+| 8 | T53 | Écran Saisie (+ interface médias de T25) | `app/lib/features/capture/**` (widgets), i18n `capture`, tests miroirs | T51, T52 ; T23 pour la vidéo | sonnet | oui |
+| 8 | T54 | Écran Carte et Rejoindre | `app/lib/features/map/**`, i18n `map`, tests miroirs | T51, T52 | sonnet | oui |
+| 8 | T55 | Mes saisies, fiche d'observation, visionneuse, lecteur | `app/lib/features/observations/**`, i18n `observations`, tests miroirs | T53 | sonnet | oui |
+| 8 | T56 | Nids : liste, fiche, frise, formulaires | `app/lib/features/nests/**`, i18n `nests`, tests miroirs | T51, T52 | sonnet | oui |
+| 8 | T57 | Statistiques | `app/lib/features/stats/**`, i18n `stats`, tests miroirs | T51, T52 | sonnet | oui |
 
-Concurrence lourde : vague 1 = T01 + T02 ; vague 2 = T09 + T10 + T11 ; vague 3 = T13 + T14 puis T16 ; vague 5 = T22 + T23, puis T24 + T25 ; vague 6 = T28, puis T30 + T29, puis T31 + T33, puis T32 ; vague 7 = T35, puis T36 + T37. Les tâches légères tournent en parallèle.
+Concurrence lourde : vague 1 = T01 + T02 ; vague 2 = T09 + T10 + T11 ; vague 3 = T13 + T14 puis T16 ; vague 5 = T22 + T23, puis T24 + T25 ; vague 6 = T28, puis T30 + T29, puis T31 + T33, puis T32 ; vague 7 = T35, puis T36 + T37 ; vague 8 = T51 (+ T23, T24), puis T53 + T54 + T25, puis T57 + T55 + T56 (au plus 3 lourdes). Les tâches légères tournent en parallèle.
 
 Gelé après la vague 1 (changement via le lead uniquement) :
 - app : `pubspec.yaml`, `analysis_options.yaml`, config slang, `lib/main.dart`, `lib/bootstrap.dart`, `lib/app/**` (dont `routes.dart`), `lib/core/**` sauf `lib/core/sync/**`, plateformes `android/ ios/ linux/ web/` (sauf fastlane T08 et icônes T14), `tool/gen.sh`.
@@ -465,6 +473,70 @@ Vérifications : comme T03 ; puis `rtk qa/run.sh --only web --scenario P34`.
 Livrables : P33 et P34 automatisés ; mise à jour de P01 (case des règles) dans le même changement que `docs/qa/parcours.md` ; dans `store/`, textes des fiches Play et App Store et notes à l'équipe d'examen : signalement dans l'app, masquage, premier examen sous 24 h, retrait et suspension, contact (`SUPPORT_CONTACT`, jamais en dur), règles publiées sur `/rules`.
 
 Vérifications : comme T12 ; `rtk qa/run.sh` complet vert après T35-T37.
+
+### Vague 8 : refonte du design de l'app
+
+Spécification : `docs/design/app.md` (lire en entier avant de coder ; maquettes, jetons, composants, clés). Le contrat fonctionnel ne change pas. Règle d'ordonnancement : aucun écran n'est construit deux fois ; une tâche v2 (T25, T31, T32, T36) qui touche un écran passe après sa refonte ou la réalise elle-même avec les composants de T51.
+
+Ordre :
+
+| Étape | Tâches | En parallèle de |
+|---|---|---|
+| 1 | T51 Fondation | T23, T24 (aucun écran), serveur T30, T35 |
+| 2 | T52 Harnais | fin de T51 |
+| 3 | T53 Saisie (interface médias de T25 incluse), T54 Carte | T25 réduite au moteur : `core/sync/**`, envoi reprenable, contrôleurs sans widget (3 compilations lourdes au plus) |
+| 4 | T57 Stats, T55 Observations (interfaces T25 et T32 des observations incluses), T56 Nids (interfaces T25 et T32 des nids incluses) | — |
+| 5 | T31 comptes et 2FA (écrans auth et Moi selon `app.md` § 4.1-4.5 et § 4.15 ; ancienne T48 fusionnée), puis T32 (écran Corbeille § 4.15), puis T36 (menus, feuille de signalement, masquage, profil public § 4.14, § 4.16) | — |
+
+Vérification par le lead pour chaque tâche écran : captures `qa/run.sh --only app --scenario <touchés>|P35` en clair, sombre, plein soleil et texte 2,0, comparées aux maquettes ; aucun débordement ; contrastes conformes à `app.md` § 2.
+
+### T51 Fondation du design app — vague 8, opus (fichiers gelés via le lead)
+
+Livrables :
+- `brand/tokens.json` (rôles de couleur des trois thèmes, espèces, statuts) et un script `brand/tokens.mjs` qui écrit `app/lib/core/ui/tokens.dart` et `web/src/lib/species.ts` ; `codes.dart` ne garde que les codes.
+- Polices : Atkinson Hyperlegible Next (400, 500, 600, 700) et Mono (500), OFL 1.1, sous-ensemble `pyftsubset` (≤ 350 Kio au total, mesure consignée), licence ajoutée au `LicenseRegistry` ; vérifier `tnum`.
+- Icônes : SVG de `brand/icons/` (liste de `app.md` § 2.8), `brand/icons/build.mjs` (`svgicons2svgfont` + `svg2ttf`, MIT, dev seulement ; vérifier la maintenance, sinon autre outil MIT équivalent), `app/assets/fonts/SbIcons.ttf` et classe `SbIcons` committés ; emblème PNG 1x/2x/3x par `brand/render.mjs`.
+- `theme.dart` selon `app.md` § 7 (plein soleil toujours clair) ; `SbTheme` ; tous les composants du tableau § 7 avec leurs états ; `SbFormat`.
+- Coque : `SbAppBar`, `SbNavBar` avec `SbCaptureButton` (présent dans toute la coque), `SbSyncChip`, `SbNoticeStack` ; réglages derrière l'avatar (`shell.nav.settings`) ; coque réduite des comptes en attente (si T31 n'a pas livré l'état, prévoir le paramètre).
+- Tests : tests widget de chaque composant (états, tailles en plein soleil, libellés accessibles) ; tests dorés de `SbChoiceTiles`, `SbSegmented`, `SbIndexPicker`, `SbLifecycle`, `SbSpeciesBadge`, `SbNestBadge`, `SbStatTile`, `SbNavBar` dans les trois thèmes (police chargée par `FontLoader`, Linux seulement) ; test des contrastes qui recalcule chaque paire de `app.md` § 2 depuis `tokens.dart`.
+
+Vérifications : comme T02 ; `rtk qa/run.sh --only app --scenario 'P0[0-6]|P23'` vert (écrans pas encore refaits, coque nouvelle) après T52.
+
+### T52 Harnais QA pour le nouveau design — vague 8, sonnet
+
+Livrables : `chooseOption` n'appuie sur le champ que si l'option n'est pas visible et appuie `<champ>.more` si elle est repliée ; assistant `expectPending(tester, n)` (pastille absente = 0) remplaçant les `expectTextIn('shell.sync_badge', equals('0'))` ; vérification de P06 avec le bandeau replié ; nouveau scénario **P35 Revue visuelle** (Carte, panneau Filtres, Saisie, Mes saisies, fiche d'observation, liste et fiche de nid, Stats, Moi, connexion, attente : une capture par écran en clair, sombre, plein soleil, puis texte 1,5 et 2,0 sans débordement) ; `docs/qa/parcours.md` mis à jour (clés déplacées et nouvelles de `app.md` § 6.5, P23 étendu, P35, matrice).
+
+Vérifications : comme T12.
+
+### T53 Écran Saisie — vague 8, sonnet
+
+Livrables : `app.md` § 4.7 complet (tuiles, segments, sélecteur d'indice et feuille d'aide, « Comme la dernière fois », mini-carte, barre collante, médias, sélecteur de point, éditeur photo, découpe vidéo) ; interface des médias de T25 (limites, ajout et découpe vidéo, progression, erreurs) ; heure locale ; test widget qui compte les appuis : observation courante ≤ 4 appuis sans défilement ; nouvelles clés.
+
+Vérifications : comme T02 ; `rtk qa/run.sh --only app --scenario 'P0[3-5]|P2[147]|P35'`.
+
+### T54 Écran Carte et Rejoindre — vague 8, sonnet
+
+Livrables : `app.md` § 4.6 et Rejoindre (§ 4.9) : puces de période, commande de fond, panneau non modal Filtres et légende, marqueurs, grappes à anneau d'espèces, mailles floutées, sélecteur d'empilement, carte d'aperçu, avis de cache, états vides et hors ligne.
+
+Vérifications : comme T02 ; `rtk qa/run.sh --only app --scenario 'P0[689]|P20|P35'`.
+
+### T55 Observations — vague 8, sonnet
+
+Livrables : `app.md` § 4.8 à 4.10 : Mes saisies groupées par jour avec filtres, fiche en groupes de faits, votes, héros média, visionneuse, lecteur vidéo, états floutés, masqués, en examen ; interfaces T25 (affiche, lecture, suppression de média) et T32 (toast Annuler) des observations.
+
+Vérifications : comme T02 ; `rtk qa/run.sh --only app --scenario 'P0[37]|P1[01]|P2[46]|P35'`.
+
+### T56 Nids — vague 8, sonnet
+
+Livrables : `app.md` § 4.11 et 4.12 : liste avec filtres et mini-frise, fiche avec frise de cycle de vie, prochaine étape, visites, poussins avec aide à l'âge, protection, agriculteur, formulaire avec barre de sauts ; interfaces T25 et T32 des nids.
+
+Vérifications : comme T02 ; `rtk qa/run.sh --only app --scenario 'P1[23]|P20|P25|P35'`.
+
+### T57 Statistiques — vague 8, sonnet
+
+Livrables : `app.md` § 4.13 : puces de filtre, tuiles hiérarchisées, petits multiples de phénologie, barres horizontales, « Voir les données », export PNG au nouveau gabarit.
+
+Vérifications : comme T02 ; `rtk qa/run.sh --only app --scenario 'P1[45]|P35'`.
 
 ## 5. Plus tard (hors contrat v1)
 
