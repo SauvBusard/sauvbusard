@@ -41,11 +41,13 @@ pub async fn view_row(
     if p.audit {
         store::audit(conn, viewer, "nest", &id).await?;
     }
+    crate::moderation::shape::nest(conn, viewer, &mut m).await?;
     Ok((Value::Object(m), p.exact))
 }
 
 pub async fn detail(
     conn: &mut SqliteConnection,
+    viewer: &Actor,
     mut nest: Value,
     exact: bool,
 ) -> Result<Value, sqlx::Error> {
@@ -81,6 +83,7 @@ pub async fn detail(
         "photos".into(),
         Value::Array(store::photos_of(conn, "nest_id", &id).await?),
     );
+    crate::moderation::shape::nest(conn, viewer, o).await?;
     Ok(nest)
 }
 
@@ -138,7 +141,7 @@ pub async fn load(
     }
     let (v, exact) = view_row(&mut conn, &row, viewer, state.blur_grid()).await?;
     Ok(Some(if with_detail {
-        detail(&mut conn, v, exact).await?
+        detail(&mut conn, viewer, v, exact).await?
     } else {
         v
     }))
@@ -351,7 +354,7 @@ pub async fn write(
     Ok((id, Outcome::Applied))
 }
 
-async fn cascade_delete(
+pub async fn cascade_delete(
     conn: &mut SqliteConnection,
     nest_id: &str,
     at: &str,

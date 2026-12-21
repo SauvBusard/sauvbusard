@@ -13,7 +13,13 @@ const SALT: &str = "test-salt-test-salt";
 async fn qa_app(salt: &str) -> TestApp {
     let app = TestApp::with_args(&["--snapshot-salt", salt]).await;
     let doc = dataset();
-    seed::run(&app.state, &doc).await.expect("seed");
+    seed::run_in(
+        &app.state,
+        &doc,
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../qa/seed"),
+    )
+    .await
+    .expect("seed");
     app
 }
 

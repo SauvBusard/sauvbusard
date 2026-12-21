@@ -1,4 +1,5 @@
 pub mod admin;
+pub mod admin_reports;
 pub mod admin_system;
 pub mod admin_users;
 pub mod community;
@@ -6,22 +7,26 @@ pub mod me;
 pub mod nests;
 pub mod observations;
 pub mod photos;
+pub mod reports;
 pub mod security;
 pub mod system;
 pub mod trash;
 pub mod util;
 
 use crate::app::AppState;
+use crate::moderation::guard::{guard_photo, terms_gate};
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderValue, Method, header};
+use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post, put};
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 pub fn api(state: &AppState) -> Router<AppState> {
-    let _ = state;
+    let gate = from_fn_with_state(state.clone(), terms_gate);
+    let photo_guard = from_fn_with_state(state.clone(), guard_photo);
     Router::new()
         .route("/health", get(system::health))
         .route("/reference", get(system::reference))
@@ -73,12 +78,12 @@ pub fn api(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/observations",
-            get(observations::list).post(observations::create),
+            get(observations::list).merge(post(observations::create).route_layer(gate.clone())),
         )
         .route(
             "/observations/{id}",
             get(observations::get)
-                .put(observations::put)
+                .merge(put(observations::put).route_layer(gate.clone()))
                 .delete(observations::delete),
         )
         .route(
@@ -87,33 +92,65 @@ pub fn api(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/photos",
-            post(photos::upload).layer(DefaultBodyLimit::max(16 * 1024 * 1024)),
+            post(photos::upload)
+                .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
+                .route_layer(gate.clone()),
         )
-        .route("/photos/{id}", get(photos::get).delete(photos::delete))
-        .route("/nests", get(nests::list).post(nests::create))
+        .route(
+            "/photos/{id}",
+            get(photos::get)
+                .route_layer(photo_guard)
+                .delete(photos::delete),
+        )
+        .route(
+            "/nests",
+            get(nests::list).merge(post(nests::create).route_layer(gate.clone())),
+        )
         .route(
             "/nests/{id}",
-            get(nests::get).put(nests::put).delete(nests::delete),
+            get(nests::get)
+                .merge(put(nests::put).route_layer(gate.clone()))
+                .delete(nests::delete),
         )
-        .route("/nests/{id}/status", post(nests::transition))
+        .route(
+            "/nests/{id}/status",
+            post(nests::transition).route_layer(gate.clone()),
+        )
         .route(
             "/nests/{id}/visits",
-            get(nests::list_visits).post(nests::create_visit),
+            get(nests::list_visits).merge(post(nests::create_visit).route_layer(gate.clone())),
         )
         .route(
             "/nest-visits/{id}",
-            put(nests::put_visit).delete(nests::delete_visit),
+            put(nests::put_visit)
+                .route_layer(gate.clone())
+                .delete(nests::delete_visit),
         )
         .route(
             "/nests/{id}/chicks",
-            get(nests::list_chicks).post(nests::create_chick),
+            get(nests::list_chicks).merge(post(nests::create_chick).route_layer(gate.clone())),
         )
         .route(
             "/nest-chicks/{id}",
-            put(nests::put_chick).delete(nests::delete_chick),
+            put(nests::put_chick)
+                .route_layer(gate.clone())
+                .delete(nests::delete_chick),
         )
         .route("/sync/pull", get(crate::sync::pull))
-        .route("/sync/push", post(crate::sync::push))
+        .route(
+            "/sync/push",
+            post(crate::sync::push).route_layer(gate.clone()),
+        )
+        .route("/reports", post(reports::create).route_layer(gate))
+        .route("/me/reports", get(reports::list_mine))
+        .route("/me/blocks", get(reports::list_blocks))
+        .route(
+            "/me/blocks/{user_id}",
+            put(reports::block).delete(reports::unblock),
+        )
+        .route("/me/terms", post(reports::accept_terms))
+        .route("/admin/reports", get(admin_reports::list))
+        .route("/admin/reports/resolve", post(admin_reports::resolve))
         .route("/users/{id}", get(community::get_user))
         .route(
             "/users/{id}/endorsement",

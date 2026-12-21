@@ -37,6 +37,10 @@ pub fn build_reference(config: &Config) -> Value {
         "privacy_contact_email": config.privacy_contact_email,
         "blur_grid_m": config.blur_grid_m,
         "registration_open": config.registration_open,
+        "terms_version": config.terms_version,
+        "support_contact": config.support_contact(),
+        "moderation_response_hours": crate::moderation::RESPONSE_HOURS,
+        "report_reasons": labels(crate::moderation::REASONS),
         "trash_days": 90,
         "account_deletion_grace_days": config.account_deletion_grace_days.min(28),
         "species": SPECIES_META.iter().map(|(code, national, taxref, scientific, abbr)| {

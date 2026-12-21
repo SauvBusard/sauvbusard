@@ -42,7 +42,15 @@ pub async fn run(cli: Cli) -> BoxResult {
             let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&file)?)?;
             let store = photos::from_config(&config)?;
             let state = AppState::new(pool, config, store);
-            println!("{}", seed::run(&state, &doc).await?);
+            println!(
+                "{}",
+                seed::run_in(
+                    &state,
+                    &doc,
+                    file.parent().unwrap_or(std::path::Path::new("."))
+                )
+                .await?
+            );
             Ok(())
         }
         Command::Snapshot { out } => {
