@@ -112,7 +112,6 @@ jobs:
       - run: tool/gen.sh
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build web --release
 
   app-android:
     needs: changes

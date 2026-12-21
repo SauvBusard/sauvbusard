@@ -5,7 +5,7 @@ Pile complète (API, photos, sauvegarde, sites) déployée depuis `docker-compos
 | Service | Rôle | Public | Port interne |
 |---|---|---|---|
 | `server` | API Rust (SQLite dans le volume `data`) | `https://api-bird.bb-bbb.com` | 8787 |
-| `web` | Site d'analyse (`/`) et app Flutter web (`/app/`), Caddy sans TLS | `https://bird.bb-bbb.com` | 8080 |
+| `web` | Application de bureau Svelte (`/`, build Node/pnpm de `web/`), Caddy sans TLS ; `/app` et `/app/*` redirigent vers `/` | `https://bird.bb-bbb.com` | 8080 |
 | `s3` | Garage, stockage objet S3 des photos (volume `s3-data`) | non | 3900 |
 | `s3-init` | Initialisation idempotente de Garage (layout, clé, buckets), tâche unique | non | |
 | `db-restore` | Restaure la base depuis la réplique si le volume `data` est vide, tâche unique | non | |
@@ -61,7 +61,7 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `SERVICE_PASSWORD_64_S3SECRET` | générée (64 caractères) | Secret de la clé S3. |
 | `DATA_CONTROLLER` | optionnelle | Défaut : « LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO) ». |
 | `PUBLIC_SITE_URL` | optionnelle | Défaut `https://bird.bb-bbb.com` ; devient `CORS_ORIGINS`. |
-| `PUBLIC_API_URL` | optionnelle, **build** | Défaut `https://api-bird.bb-bbb.com` ; compilée dans l'app Flutter web et le site. Un changement impose un nouveau build. |
+| `PUBLIC_API_URL` | optionnelle, **build** | Défaut `https://api-bird.bb-bbb.com` ; compilée dans le site. Un changement impose un nouveau build. |
 | `PUBLIC_SNAPSHOT_URL` | optionnelle, **build** | Défaut `<PUBLIC_API_URL>/snapshot/`. |
 | `BLUR_GRID_M`, `SNAPSHOT_INTERVAL_H`, `AUTH_RATE_LIMIT_PER_MIN`, `RUST_LOG` | optionnelles | Défauts : 5000, 24, 10, `info`. |
 | `PHOTO_BUCKET`, `BACKUP_LOCAL_BUCKET` | optionnelles | Défauts `sauvbusard-photos`, `sauvbusard-backup`. |
@@ -82,7 +82,7 @@ openssl rand -hex 16   # identifiant de clé S3
 - **Dépôt public sans app / clé de déploiement** : onglet **Webhooks**, copier l'URL « GitHub » des webhooks Git manuels, saisir un secret long aléatoire (`openssl rand -hex 32`) dans « GitHub Webhook Secret », puis dans GitHub : dépôt, **Settings**, **Webhooks**, **Add webhook** (URL copiée, même secret, type `application/json`, événement « Push » uniquement). Puis activer « Deploy on push ».
 - Protéger `main` (PR obligatoires et CI verte) : un push sur `main` met en production.
 
-Le premier build compile le serveur Rust, le site Vite et l'app Flutter web : prévoir plusieurs minutes. Les builds suivants réutilisent le cache Docker par couche (dépendances Cargo, pnpm et Pub séparées du code source).
+Le premier build compile le serveur Rust, le site Vite : prévoir plusieurs minutes. Les builds suivants réutilisent le cache Docker par couche (dépendances Cargo, et pnpm séparées du code source).
 
 ## 6. Premier démarrage
 
@@ -102,11 +102,11 @@ Le premier build compile le serveur Rust, le site Vite et l'app Flutter web : pr
    curl -fsS https://api-bird.bb-bbb.com/api/v1/health            # {"db":"ok","status":"ok",...}
    curl -fsS https://api-bird.bb-bbb.com/snapshot/manifest.json   # snapshot public
    curl -fsSI https://bird.bb-bbb.com/                            # 200 text/html
-   curl -fsSI https://bird.bb-bbb.com/app/                        # 200 text/html
+   curl -fsSI https://bird.bb-bbb.com/app/                        # 308 vers /
    curl -fsS https://bird.bb-bbb.com/legal.json                   # contact RGPD relayé depuis l'API
    ```
 
-   Ouvrir `https://bird.bb-bbb.com/` : le site charge le snapshot depuis l'API (CORS limité à `PUBLIC_SITE_URL`). Ouvrir `https://bird.bb-bbb.com/app/`, se connecter avec le compte créé.
+   Ouvrir `https://bird.bb-bbb.com/` : le site charge le snapshot depuis l'API (CORS limité à `PUBLIC_SITE_URL`). Se connecter avec le compte créé.
 4. Pointer les builds mobiles sur l'API : `API_BASE_URL=https://api-bird.bb-bbb.com` dans le workflow de release des apps.
 
 ## 7. Sauvegarde et restauration
@@ -141,7 +141,7 @@ Perte maximale : la dernière dizaine de secondes de commits.
 - **Mise à jour** : merger sur `main` ; Coolify construit puis remplace les conteneurs. Les migrations de la base s'appliquent au démarrage du serveur : elles doivent rester rétrocompatibles (la version précédente doit pouvoir tourner sur le schéma migré).
 - **Retour arrière** : dans Coolify, **Deployments**, relancer le déploiement du commit précédent (**Redeploy** sur l'entrée voulue, ou `git revert` puis push sur `main`, voie préférée car elle laisse une trace). Les données (volumes `data`, `s3-data`) ne sont pas touchées. Si une migration non rétrocompatible a été appliquée, restaurer la base d'avant migration (`-timestamp` de la section 7) avant de redéployer l'ancienne version.
 - **Garage** : la version est figée par `GARAGE_VERSION` dans `deploy/garage/Dockerfile` (il n'existe pas de tag flottant). Lire les notes de version avant de changer de version majeure.
-- **Flutter** : le build suit la branche `stable` (`FLUTTER_REF`). Pour forcer une mise à jour du SDK, relancer un déploiement sans cache (**Force rebuild**).
+- **Node** : l'image de build suit `node:lts-alpine` et pnpm la version de `packageManager`. Pour forcer une mise à jour, relancer un déploiement sans cache (**Force rebuild**).
 
 ## 9. Limites connues de cette procédure
 

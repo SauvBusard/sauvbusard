@@ -7,12 +7,12 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 ### Cibles
 
 - **app** : Flutter `integration_test` sur Linux desktop (`xvfb-run`), faux matériel, serveur local réel.
-- **web-app** : build Flutter web piloté par Playwright (sémantique activée).
-- **web** : site d'analyse `web/` piloté par Playwright.
+- **web** : site de bureau `web/` piloté par Playwright.
+- **web-app** (retirée, T41) : ancien build Flutter web. L'application Flutter n'est plus publiée sur le web ; les scénarios P01, P02, P08, P27, P28 et P33 ne ciblent plus que `app`, et leurs équivalents navigateur seront décrits comme scénarios du site de bureau.
 
 ### Clés
 
-- App : chaque widget interactif est enveloppé par `QaId('<clé>')` (pose `ValueKey('<clé>')` et `Semantics(identifier: '<clé>')`). Les tests app utilisent `find.byKey(ValueKey('<clé>'))` ; Playwright sur web-app utilise `[flt-semantics-identifier="<clé>"]`.
+- App : chaque widget interactif est enveloppé par `QaId('<clé>')` (pose `ValueKey('<clé>')` et `Semantics(identifier: '<clé>')`). Les tests app utilisent `find.byKey(ValueKey('<clé>'))` .
 - Web : attribut `data-testid="<clé>"`.
 - Clés paramétrées : `<code>` = code de `reference.md` (ex. `capture.species.option.pygargus`), `<id>` = id d'entité, `<i>` = index à partir de 0.
 - Les clés sont déclarées dans `app/lib/features/<feature>/<feature>_keys.dart` (constantes, fonctions pour les clés paramétrées) et `web/src/lib/testids.ts`. Une clé de ce livre absente du code est un bug. « (absent) » signifie que l'étape vérifie que le widget n'existe pas.
@@ -57,7 +57,7 @@ Comptes sans email (architecture.md §8) : la connexion se fait par pseudonyme ;
 
 Format : n° | action humaine | résultat visible attendu | clé(s). « (test) » = action du harnais, pas de l'utilisateur.
 
-### P01 Inscription et consentement — app, web-app
+### P01 Inscription et consentement — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
@@ -70,7 +70,7 @@ Format : n° | action humaine | résultat visible attendu | clé(s). « (test) �
 | 7 | Appuyer « Créer mon compte » | Carte affichée, barre de navigation | `auth.register.submit`, `shell.nav.map` |
 | 8 | Réglages > Se déconnecter ; réinscrire le même pseudonyme | « Ce pseudonyme est déjà pris » | `settings.logout`, `auth.error` |
 
-### P02 Connexion, erreurs, re-consentement — app, web-app
+### P02 Connexion, erreurs, re-consentement — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
@@ -145,7 +145,7 @@ Connecté `obs_alice`.
 | 4 | Supprimer, confirmer | Absente de Mes saisies et de la carte | `obs_detail.delete.confirm` |
 | 5 | Ouvrir `OBS_BRUNO_PUBLIC` | Ni Modifier ni Supprimer | `obs_detail.edit` (absent), `obs_detail.delete` (absent) |
 
-### P08 Carte communautaire, légende, filtres — app, web-app
+### P08 Carte communautaire, légende, filtres — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
@@ -372,7 +372,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 7 | (test) `GET /me/export` de Bruno | Ses vidéos avec métadonnées et `url_poster` | — |
 | 8 | (test) Compte jetable avec une photo et une vidéo, `DELETE /me` mode `anonymise` et `immediate = true` | Photo et vidéo conservées avec `author_id = null` | — |
 
-### P27 Photos encodées sur l'appareil — app, web-app (étapes 1-2)
+### P27 Photos encodées sur l'appareil — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
@@ -382,7 +382,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 4 | (test) API : PNG, JPEG arithmétique, CMJN, 4000 px, vignette d'un autre rapport, orientation EXIF 6 | 422 `media_unsupported_format` (×3), `media_dimensions_exceeded`, `media_thumbnail_mismatch`, `media_orientation_not_applied` | — |
 | 5 | Ajouter des photos jusqu'à 6 | « 6 photos maximum », ajout impossible ; (test) 7e par l'API → 409 `media_limit_reached` | `capture.photo.limit` |
 
-### P28 Validation de compte — app, web-app (étapes 1-4)
+### P28 Validation de compte — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
@@ -455,7 +455,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 12 | Recharger la page | Toujours connecté | `admin.summary.pending` |
 | 13 | « Se déconnecter » | Page de connexion ; (test) `/auth/refresh` avec l'ancien cookie → 401 ; (test) `/auth/refresh` avec cookie mais sans `X-Requested-With` → refusé | `admin.logout` |
 
-### P33 Règles, signalement, masquage — app, web-app (étapes 1-6)
+### P33 Règles, signalement, masquage — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|

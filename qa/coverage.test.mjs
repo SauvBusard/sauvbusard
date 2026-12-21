@@ -9,7 +9,7 @@ const doc = `# Livre
 
 ## 1. Parcours
 
-### P01 Connexion — app, web-app
+### P01 Connexion — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|

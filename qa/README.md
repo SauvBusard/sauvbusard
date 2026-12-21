@@ -6,7 +6,7 @@ Parcours automatisés de bout en bout (voir `docs/qa/parcours.md` et `docs/qa/ag
 
 ```bash
 rtk pnpm -C qa install && rtk pnpm -C qa exec playwright install chromium
-rtk qa/run.sh                      # app, web-app, web
+rtk qa/run.sh                      # app, web
 rtk qa/run.sh --only web
 rtk qa/run.sh --scenario P12
 rtk qa/run.sh --allow-missing-tests
@@ -19,8 +19,8 @@ Sortie : `qa/artifacts/<run>/` (`report.md`, `report.json`, captures par cible, 
 - `run.sh` : orchestration (couverture, serveur, seed, snapshot, cibles, rapport).
 - `coverage.mjs` : garde-fou de cohérence entre le livre de scénarios et le code.
 - `report.mjs` : fusion des étapes en `report.json` et `report.md`.
-- `static-server.mjs` : serveur statique (build Flutter web, build du site).
-- `playwright.config.ts` : projets `web-app` (tests marqués `@web-app`) et `web` (marqués `@web`), specs dans `web/e2e/`.
+- `static-server.mjs` : serveur statique (build du site).
+- `playwright.config.ts` : projet `web` (tests marqués `@web`), specs dans `web/e2e/`.
 - `seed/` : jeu de données fictif, voir `seed/README.md`.
 - `BUGS.md` : registre des bugs trouvés par la boucle QA.
 

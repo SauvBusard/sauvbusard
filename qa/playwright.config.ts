@@ -22,17 +22,8 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'web-app',
-      grep: /@web-app/,
-      use: {
-        ...devices['Pixel 7'],
-        baseURL: process.env.QA_WEB_APP_URL ?? 'http://127.0.0.1:8788',
-        launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }
-      }
-    },
-    {
       name: 'web',
-      grep: /@web(?!-app)/,
+      grep: /@web/,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 900 },

@@ -25,13 +25,8 @@
 		reverse_proxy {$API_UPSTREAM:server:8787}
 	}
 
-	redir /app /app/ 308
-
-	handle /app/* {
-		@page not path_regexp \.[A-Za-z0-9]+$
-		rewrite @page /app/index.html
-		file_server
-	}
+	redir /app / 308
+	redir /app/* / 308
 
 	handle {
 		@page not path_regexp \.[A-Za-z0-9]+$
