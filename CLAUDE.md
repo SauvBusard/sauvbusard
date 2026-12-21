@@ -1,0 +1,52 @@
+# SauvBusard
+
+App terrain hors-ligne + API + site d'analyse pour la protection des busards, avec LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO). Français partout (code identifiants en anglais, textes en français).
+
+## Carte du dépôt
+
+- `app/` Flutter (package `sauvbusard`, id `org.sauvbusard.app`) : `lib/{app,core,features,i18n}`, `integration_test/`
+- `server/` Rust (crate `sauvbusard-server`) : axum, sqlx SQLite, `migrations/`, `.sqlx/`
+- `web/` Vite + Svelte 5 + TS (pnpm) : site d'analyse DuckDB-WASM
+- `qa/` harnais QA (`run.sh`, Playwright), `qa/BUGS.md`
+- `brand/` logo, icônes ; `brand/partners/lpo-54-55-88.png` intouchable
+- `store/` fiches stores, SideStore ; `.github/` CI et releases
+- `docs/` contrat, recherches, plan, release, install
+
+## Contrat (lecture avant de coder)
+
+Priorité en cas de conflit : `docs/domain/reference.md` > `docs/api/openapi.yaml` > `docs/architecture.md` > le reste (`docs/analytics.md`, `docs/privacy.md`, `server/migrations/0001_init.sql`, `docs/qa/parcours.md`). Contradiction : la noter dans `docs/plan/requests/<id-tâche>.md`. Plan et propriétaires de chemins : `docs/plan/tasks.md`.
+
+## Vérifier (préfixer par `rtk`)
+
+```bash
+cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check
+cd app && ./tool/gen.sh && flutter analyze && flutter test && flutter build web
+cd web && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build
+cd qa && pnpm install --frozen-lockfile && node --test
+qa/run.sh [--only app|web-app|web] [--scenario Pxx]
+npx @redocly/cli lint docs/api/openapi.yaml
+```
+
+## Règles
+
+1. Ne modifier que ses chemins possédés ; besoin ailleurs : `docs/plan/requests/<id-tâche>.md`.
+2. Pas de commentaires dans code et config, sauf « pourquoi » non évident.
+3. Aucune clé de ticket dans code, tests, config.
+4. Ne pas committer (le lead committe) ; aucune ligne d'attribution.
+5. Pas de nouvelle dépendance pour quelques lignes ; solution la plus simple.
+6. Aucune donnée personnelle réelle : pseudonymes fictifs, `@example.test`. Le contact RGPD réel passe uniquement par `PRIVACY_CONTACT_EMAIL`, le responsable par `DATA_CONTROLLER`.
+7. Respect exact du contrat (champs, codes, routes, clés QA).
+8. App : widgets interactifs dans `QaId('<clé>')`, chaînes via slang.
+9. Au plus 3 compilations lourdes en parallèle : `CARGO_BUILD_JOBS=2`, pas de `--release` sans demande.
+
+## Gelé après la vague 1 (via le lead)
+
+App : `pubspec.yaml`, `analysis_options.yaml`, config slang, `lib/main.dart`, `lib/bootstrap.dart`, `lib/app/**`, `lib/core/**` sauf `core/sync/**`, plateformes. Serveur : tout sauf `stats/`, `exports/`, `snapshot/`, `retention/`.
+
+## Interdits
+
+- Modifier `LICENSE` (MIT) ou `brand/partners/` ; télécharger, recolorer, recadrer ou imiter le logo partenaire.
+- Écrire le contact RGPD ou une donnée personnelle en dur.
+- Affaiblir une assertion de test, ajouter un `sleep`.
+- Committer secrets, keystores, `.env`, code généré (slang, drift).
+- Lancer une tâche de synchro périodique en arrière-plan.
