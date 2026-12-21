@@ -18,7 +18,7 @@
     display: grid;
     justify-items: start;
     gap: var(--space-3);
-    padding: var(--space-8) var(--space-4);
+    padding: var(--space-4) 0;
     color: var(--text);
   }
   .gate :global(svg) {

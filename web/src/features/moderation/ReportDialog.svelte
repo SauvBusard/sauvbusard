@@ -44,7 +44,7 @@
   const reasons = $derived(
     REASONS.map((r) => ({ code: r.code, label: fullReference.value?.report_reasons?.find((x) => x.code === r.code)?.label_fr ?? r.label })),
   );
-  const hours = $derived((fullReference.value as { moderation_response_hours?: number } | null)?.moderation_response_hours ?? 24);
+  const hours = $derived(fullReference.value?.moderation_response_hours ?? 24);
   const canBlock = $derived(!!target.authorId && target.authorId !== session.me?.id);
 
   $effect(() => {

@@ -30,6 +30,14 @@ describe('router matching', () => {
     expect(safeNext(null)).toBe('/carte');
   });
 
+  it('keeps deep links and rejects every open redirect form', () => {
+    expect(safeNext('/nids')).toBe('/nids');
+    expect(safeNext('/nids?statut=actif&sel=a%2Cb')).toBe('/nids?statut=actif&sel=a%2Cb');
+    for (const bad of ['/\\evil.example', '/\\/evil.example', '\\\\evil.example', '/\t/evil.example', '/\n/evil.example', '/\u0000/evil', 'javascript:alert(1)', 'http://evil.example', '%2F%2Fevil.example', '/%5Cevil', 'evil.example', '', ' //evil.example']) {
+      expect(safeNext(bad), JSON.stringify(bad)).toBe(bad === '/%5Cevil' ? '/%5Cevil' : '/carte');
+    }
+  });
+
   it('builds the document title in reverse crumb order', () => {
     expect(documentTitle('26CP54528A', [{ label: 'Terrain' }, { label: 'Nids' }, { label: '26CP54528A' }])).toBe('26CP54528A · Nids · Terrain · SauvBusard');
   });

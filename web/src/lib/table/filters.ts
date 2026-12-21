@@ -1,5 +1,6 @@
 import type { Query } from '../api';
 import { fullReference, speciesLabel } from './reference.svelte';
+import { TAG_STATUS_LABELS } from './tagstatus';
 import { sectorName } from './sectors.svelte';
 
 export type FilterKind = 'multi' | 'dates' | 'select' | 'toggle' | 'text' | 'year';
@@ -63,10 +64,7 @@ const LABELS_FALLBACK: Record<string, string> = {
   immature: 'Immature',
   female_type: 'Type femelle',
   unknown: 'Indéterminé',
-  no: 'Sans marque',
-  unread: 'Non lue',
-  read: 'Lue',
-  undefined: 'Indéfini',
+  ...TAG_STATUS_LABELS,
   yes: 'Oui',
   pending: 'En attente',
 };

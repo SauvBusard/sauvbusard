@@ -224,11 +224,11 @@
       {/snippet}
       {#snippet empty()}
         {#if filtered}
-          <EmptyState testid={emptyTestid} title="Aucune observation ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
+          <EmptyState inset testid={emptyTestid} title="Aucune observation ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
             {#snippet action()}<Button size="sm" onclick={clearFilters}>Effacer les filtres</Button>{/snippet}
           </EmptyState>
         {:else}
-          <EmptyState testid={emptyTestid} title="Aucune observation" text="Les observations enregistrées apparaîtront ici." />
+          <EmptyState inset testid={emptyTestid} title="Aucune observation" text="Les observations enregistrées apparaîtront ici." />
         {/if}
       {/snippet}
       {#snippet toolbarEnd()}

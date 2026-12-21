@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { documentTitle } from './app/match';
+  import { whenHeading } from './app/focus';
+  import { documentTitle, safeNext } from './app/match';
   import { layout } from './app/layout.svelte';
   import type { NavContext } from './app/nav';
   import { goTargets } from './app/nav';
@@ -14,6 +15,7 @@
   import RouteView from './app/RouteView.svelte';
   import Shell from './app/Shell.svelte';
   import ShortcutsDialog from './app/ShortcutsDialog.svelte';
+  import StateScreen from './app/StateScreen.svelte';
   import type { Crumb, RouteDef } from './app/types';
   import ConsentGate from './features/auth/gates/ConsentGate.svelte';
   import DeletionGate from './features/auth/gates/DeletionGate.svelte';
@@ -89,8 +91,7 @@
     }
     if (def.layout === 'bare') {
       if (authed && router.path === '/connexion') {
-        const suite = new URLSearchParams(router.search).get('suite');
-        return { kind: 'redirect', to: suite && suite.startsWith('/') && !suite.startsWith('//') ? suite : '/carte' };
+        return { kind: 'redirect', to: safeNext(new URLSearchParams(router.search).get('suite')) };
       }
       return { kind: 'bare' };
     }
@@ -131,18 +132,39 @@
     document.title = documentTitle(title, crumbs);
   });
 
+  let cancelHeading: (() => void) | null = null;
+
+  const mainHeading = () => document.querySelector<HTMLElement>('main h1, #contenu h1');
+
   async function onPageReady() {
     if (firstRender) {
       firstRender = false;
       return;
     }
-    await tick();
-    const h1 = document.querySelector<HTMLElement>('main h1, #contenu h1');
-    if (h1) {
-      if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1');
-      h1.focus({ preventScroll: true });
-    }
+    cancelHeading?.();
+    const path = router.path;
+    const before = document.activeElement;
     announce = title;
+    await tick();
+    const wait = whenHeading<HTMLElement>({
+      find: mainHeading,
+      watch: (notify) => {
+        const observer = new MutationObserver(notify);
+        observer.observe(document.body, { childList: true, subtree: true });
+        return () => observer.disconnect();
+      },
+      later: (fn, ms) => {
+        const t = setTimeout(fn, ms);
+        return () => clearTimeout(t);
+      },
+    });
+    cancelHeading = wait.cancel;
+    const h1 = await wait.promise;
+    if (!h1 || path !== router.path) return;
+    const now = document.activeElement;
+    if (now && now !== before && now !== document.body && !h1.contains(now)) return;
+    if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1');
+    h1.focus({ preventScroll: true });
   }
 
   $effect(() => {
@@ -222,15 +244,15 @@
     {#if view.content === 'page' && match}
       <RouteView {match} onready={onPageReady} />
     {:else if view.content === 'pending'}
-      <PendingGate />
+      <StateScreen><PendingGate /></StateScreen>
     {:else if view.content === 'mfa'}
-      <MfaRequiredGate />
+      <StateScreen><MfaRequiredGate /></StateScreen>
     {:else if view.content === 'forbidden'}
-      <Forbidden />
+      <StateScreen><Forbidden /></StateScreen>
     {:else if view.content === 'narrow'}
-      <NarrowGate oncontinue={() => (narrowContinue = true)} />
+      <StateScreen><NarrowGate oncontinue={() => (narrowContinue = true)} /></StateScreen>
     {:else if view.content === 'notfound'}
-      <NotFound />
+      <StateScreen><NotFound /></StateScreen>
     {/if}
   </Shell>
 {/if}

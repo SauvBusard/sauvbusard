@@ -1,5 +1,6 @@
 import { basicSetup, EditorView } from 'codemirror';
 import { PostgreSQL, sql, type SQLNamespace } from '@codemirror/lang-sql';
+import { acceptCompletion, autocompletion } from '@codemirror/autocomplete';
 import { toggleComment } from '@codemirror/commands';
 import { setDiagnostics } from '@codemirror/lint';
 import { Compartment, EditorState, Prec } from '@codemirror/state';
@@ -67,9 +68,12 @@ export function createEditor(options: EditorOptions): EditorHandle {
           { key: 'Mod-Enter', run: () => (options.onRun(false), true) },
           { key: 'Shift-Mod-Enter', run: () => (options.onRun(true), true) },
           { key: 'Mod-/', run: toggleComment },
+          { key: 'Enter', run: acceptCompletion },
+          { key: 'Tab', run: acceptCompletion },
         ]),
       ),
       basicSetup,
+      autocompletion({ interactionDelay: 0 }),
       language.of(sqlSupport(options.schema)),
       EditorState.languageData.of(() => codes),
       darkness.of(EditorView.darkTheme.of(options.dark)),

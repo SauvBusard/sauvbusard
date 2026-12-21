@@ -475,8 +475,8 @@
               />
             </div>
           {/if}
-          {#each cols as c (c.key)}
-            <div class={['cell', 'hcell', { end: c.align === 'end', sorted: !!sortOf(c.key) }]} role="columnheader" aria-sort={sortAria(c.key)} data-testid={testids.header ? testids.header(c.key) : GRID.header(c.key)}>
+          {#each cols as c, ci (c.key)}
+            <div class={['cell', 'hcell', { end: c.align === 'end', sorted: !!sortOf(c.key), first: ci === 0, withcheck: selectable }]} role="columnheader" aria-sort={sortAria(c.key)} data-testid={testids.header ? testids.header(c.key) : GRID.header(c.key)}>
               <button type="button" class="hbtn" onclick={(e) => onheader(e, c)} title={`Trier par ${c.label}${c.unit ? ` (${c.unit})` : ''}`}>
                 <span class="hlabel">{c.label}{#if c.unit}<span class="unit"> ({c.unit})</span>{/if}</span>
                 {#if sortOf(c.key)}
@@ -502,7 +502,7 @@
             <div class="state"><Skeleton variant="rows" rows={8} testid={GRID.loading} /></div>
           {:else}
             <div class="state" data-testid={GRID.empty}>
-              {#if empty}{@render empty()}{:else}<EmptyState title="Aucune ligne" />{/if}
+              {#if empty}{@render empty()}{:else}<EmptyState inset title="Aucune ligne" />{/if}
             </div>
           {/if}
         {:else}
@@ -552,10 +552,10 @@
                       <input type="checkbox" data-check aria-label="Sélectionner la ligne" checked={selectedSet.has(id)} onchange={() => toggleCheck(id)} data-testid={testids.check ? testids.check(id) : GRID.check(id)} />
                     </div>
                   {/if}
-                  {#each cols as c (c.key)}
+                  {#each cols as c, ci (c.key)}
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <div
-                      class={['cell', { end: c.align === 'end', mono: c.mono, num: c.align === 'end', editing: isEditing(id, c), pending: pending?.id === id && pending.key === c.key, failed: isFailed(id, c) }]}
+                      class={['cell', { first: ci === 0, withcheck: selectable, end: c.align === 'end', mono: c.mono, num: c.align === 'end', editing: isEditing(id, c), pending: pending?.id === id && pending.key === c.key, failed: isFailed(id, c) }]}
                       role="gridcell"
                       aria-invalid={isFailed(id, c) || undefined}
                       ondblclick={isEditable(row, c) ? () => startEdit(row, c) : undefined}
@@ -707,6 +707,18 @@
     padding: 0;
   }
   .head .sticky {
+    background: var(--surface-muted);
+  }
+  .cell.first {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: inherit;
+  }
+  .cell.first.withcheck {
+    left: 36px;
+  }
+  .head .cell.first {
     background: var(--surface-muted);
   }
   .check input {

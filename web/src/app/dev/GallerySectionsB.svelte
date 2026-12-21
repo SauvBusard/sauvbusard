@@ -316,7 +316,7 @@
   <section class="card">
     <h2>EmptyState</h2>
     <div class="grid">
-      <EmptyState title="Aucune observation" text="Aucune observation ne correspond aux filtres choisis." />
+      <EmptyState inset title="Aucune observation" text="Aucune observation ne correspond aux filtres choisis." />
       <EmptyState title="Aucun nid" text="Créez une première fiche de nid pour commencer." align="center">
         {#snippet action()}<Button variant="primary" size="sm">Nouveau nid</Button>{/snippet}
       </EmptyState>

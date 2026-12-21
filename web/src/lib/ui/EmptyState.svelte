@@ -7,6 +7,7 @@
     text,
     icon = InboxIcon,
     align = 'start',
+    inset = false,
     heading = false,
     action,
     testid,
@@ -15,6 +16,7 @@
     text?: string;
     icon?: Component;
     align?: 'start' | 'center';
+    inset?: boolean;
     heading?: boolean;
     action?: Snippet;
     testid?: string;
@@ -23,7 +25,7 @@
   const Icon = $derived(icon);
 </script>
 
-<div class={['empty', align]} data-testid={testid}>
+<div class={['empty', align, { inset }]} data-testid={testid}>
   <span class="icon"><Icon size={24} strokeWidth={1.5} aria-hidden="true" /></span>
   {#if heading}<h1 class="title" tabindex="-1">{title}</h1>{:else}<p class="title">{title}</p>{/if}
   {#if text}<p class="text">{text}</p>{/if}
@@ -35,7 +37,11 @@
     display: grid;
     gap: var(--space-1);
     justify-items: start;
-    padding: var(--space-6) var(--space-4);
+    padding: var(--space-6) 0;
+  }
+  .center,
+  .inset {
+    padding-inline: var(--space-4);
   }
   .center {
     justify-items: center;

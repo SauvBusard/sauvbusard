@@ -384,7 +384,7 @@
         <div class="results-body">
           {#if tab === 'history'}
             {#if history.length === 0}
-              <EmptyState title="Aucune requête dans l'historique" text="Les 50 dernières requêtes exécutées dans ce navigateur apparaissent ici." testid={TID.sql.historyEmpty} />
+              <EmptyState inset title="Aucune requête dans l'historique" text="Les 50 dernières requêtes exécutées dans ce navigateur apparaissent ici." testid={TID.sql.historyEmpty} />
             {:else}
               <ol class="history">
                 {#each history as entry, i (entry.at + i)}
@@ -398,7 +398,7 @@
               </ol>
             {/if}
           {:else if !hasResult}
-            <EmptyState title="Aucun résultat" text="Écrivez une requête puis exécutez-la avec Ctrl+Entrée." />
+            <EmptyState inset title="Aucun résultat" text="Écrivez une requête puis exécutez-la avec Ctrl+Entrée." />
           {:else if tab === 'chart'}
             <ChartPanel {columns} {rows} bind:kind bind:x={xCol} bind:y={yCol} bind:color={colorCol} />
           {:else}

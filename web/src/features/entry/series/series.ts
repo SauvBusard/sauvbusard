@@ -1,3 +1,4 @@
+import { TAG_STATUS_SHORT } from '../../../lib/table/tagstatus';
 import { uuidv7 } from '../ids';
 
 export type FieldKey =
@@ -219,6 +220,7 @@ interface Option {
   code: string;
   label: string;
   hints: string[];
+  aliases?: string[];
 }
 
 function speciesOptions(ref: SeriesRef): Option[] {
@@ -238,7 +240,7 @@ function listOptions(list: CodeLabel[], hints: Record<string, string[]> = {}): O
 function exact(options: Option[], raw: string): Option | null {
   const n = norm(raw);
   if (!n) return null;
-  return options.find((o) => norm(o.code) === n || norm(o.label) === n) ?? null;
+  return options.find((o) => norm(o.code) === n || norm(o.label) === n || o.aliases?.some((a) => norm(a) === n)) ?? null;
 }
 
 function suggest(options: Option[], raw: string): Option | null {
@@ -275,7 +277,7 @@ export const LIST_FIELDS: ListField[] = ['species', 'sex', 'tag_status'];
 function optionsFor(field: ListField, ref: SeriesRef): Option[] {
   if (field === 'species') return speciesOptions(ref);
   if (field === 'sex') return listOptions(ref.sexes, SEX_HINTS);
-  return listOptions(ref.tag_statuses);
+  return ref.tag_statuses.map((c) => ({ code: c.code, label: c.label_fr, hints: [], aliases: TAG_STATUS_SHORT[c.code] ?? [] }));
 }
 
 export function resolveListValue(field: ListField, raw: string, ref: SeriesRef): string | null {

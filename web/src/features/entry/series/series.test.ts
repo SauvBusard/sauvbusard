@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TAG_STATUS, TAG_STATUS_HELP } from '../../../lib/table/tagstatus';
 import {
   applyFix,
   applyResults,
@@ -14,6 +15,7 @@ import {
   parseTsv,
   planImport,
   proposeFixes,
+  resolveListValue,
   rowsWithoutPosition,
   summarize,
   templateCsv,
@@ -44,10 +46,10 @@ const ref: SeriesRef = {
     { code: 'unknown', label_fr: 'Indéterminé' },
   ],
   tag_statuses: [
-    { code: 'no', label_fr: 'Non' },
-    { code: 'unread', label_fr: 'Non lu' },
-    { code: 'read', label_fr: 'Lu' },
-    { code: 'undefined', label_fr: 'Non défini' },
+    { code: 'no', label_fr: 'Non marqué' },
+    { code: 'unread', label_fr: 'Marque non lue' },
+    { code: 'read', label_fr: 'Marque lue' },
+    { code: 'undefined', label_fr: 'Indéterminé' },
   ],
   breeding_indices: [],
 };
@@ -157,8 +159,27 @@ describe('import and validation', () => {
     const r = validations[0]!.record!;
     expect(r).toMatchObject({ species: 'pygargus', sex: 'male', breeding_index: 5, tag_status: 'read', wing_tag_code: 'R12', count: 3, lat: 48.68, lon: 5.89, location_source: 'map', ring_number: null, melanistic: false, nest_id: null, deleted_at: null });
     expect(new Date(r.observed_at).getTime()).toBe(new Date(2026, 5, 14, 9, 32).getTime());
-    const other = newRow({ ...rows[0]!.cells, tag_status: 'Non lu' });
+    const other = newRow({ ...rows[0]!.cells, tag_status: 'Marque non lue' });
     expect(validateRow(other, ref, NOW).record!.wing_tag_code).toBeNull();
+  });
+
+  it('accepts official tag status labels, codes and the short forms of the help, ignoring case and accents', () => {
+    const codeOf = (raw: string) => validateRow(newRow({ date: '2026-06-14', time: '10:00', lat: '48', lon: '5', tag_status: raw }), ref, NOW).record?.tag_status;
+    const cases: [string, string][] = [
+      ['Non marqué', 'no'], ['NON MARQUE', 'no'], ['Non', 'no'], ['no', 'no'],
+      ['Marque non lue', 'unread'], ['Non lu', 'unread'], ['non lue', 'unread'], ['unread', 'unread'],
+      ['Marque lue', 'read'], ['Lu', 'read'], ['lu', 'read'], ['LUE', 'read'], ['read', 'read'],
+      ['Indéterminé', 'undefined'], ['indetermine', 'undefined'], ['Non défini', 'undefined'], ['non defini', 'undefined'], ['undefined', 'undefined'],
+    ];
+    for (const [raw, code] of cases) expect(codeOf(raw), raw).toBe(code);
+    expect(codeOf('peut-être')).toBeUndefined();
+  });
+
+  it('advertises in the help only values the parser accepts', () => {
+    for (const s of TAG_STATUS) {
+      expect(TAG_STATUS_HELP).toContain(s.label);
+      for (const raw of [s.label, s.code, ...s.short]) expect(resolveListValue('tag_status', raw, ref), raw).toBe(s.code);
+    }
   });
 
   it('applies defaults to blank list cells', () => {

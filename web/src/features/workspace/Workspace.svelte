@@ -63,6 +63,7 @@
   });
   const layers = $derived(new Set<MapLayerId>(layerIds));
   const boundsFilter = $derived(params.get('emprise') === '1');
+  const PANEL_MAP_MAX = 0.35;
   const partage = $derived(params.get('partage'));
   const split = $derived<{ mode: 'both' | 'map' | 'table'; ratio: number }>(
     partage === 'carte' ? { mode: 'map', ratio: DEFAULT_RATIO } : partage === 'tableau' ? { mode: 'table', ratio: DEFAULT_RATIO } : { mode: 'both', ratio: Math.min(0.8, Math.max(0.2, Number(partage) || DEFAULT_RATIO)) },
@@ -420,9 +421,9 @@
     {/if}
     <div class="body">
       <SplitPane
-        ratio={split.mode === 'map' ? 1 : split.mode === 'table' ? 0 : split.ratio}
+        ratio={split.mode === 'map' ? 1 : split.mode === 'table' ? 0 : panel.target ? Math.min(split.ratio, PANEL_MAP_MAX) : split.ratio}
         min={split.mode === 'both' ? 0.2 : 0}
-        max={split.mode === 'both' ? 0.8 : 1}
+        max={split.mode === 'both' ? (panel.target ? PANEL_MAP_MAX : 0.8) : 1}
         orientation={vertical ? 'vertical' : 'horizontal'}
         label="Redimensionner la carte et le tableau"
         onchange={(r) => setSplit({ mode: 'both', ratio: r }, 'replace')}

@@ -30,7 +30,7 @@
   </div>
   <ul class="tables">
     {#each shown as table (table.name)}
-      {@const expanded = needle ? true : (open[table.name] ?? false)}
+      {const expanded = $derived(needle ? true : (open[table.name] ?? false))}
       <li>
         <div class="table-row">
           <button
@@ -49,7 +49,7 @@
         {#if expanded}
           <ul class="columns">
             {#each table.columns as column (column.name)}
-              {@const description = describeColumn(table.name, column.name)}
+              {const description = $derived(describeColumn(table.name, column.name))}
               <li>
                 <button
                   type="button"

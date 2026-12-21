@@ -286,7 +286,7 @@
               onask={ask}
             />
           {:else}
-            <EmptyState title="Aucune cible sélectionnée" text="Choisissez une ligne dans la liste." icon={FlagIcon} testid={TID.placeholder} />
+            <EmptyState inset title="Aucune cible sélectionnée" text="Choisissez une ligne dans la liste." icon={FlagIcon} testid={TID.placeholder} />
           {/if}
         </div>
       {/if}

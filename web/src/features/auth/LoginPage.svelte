@@ -23,7 +23,7 @@
   let loginInput = $state<HTMLInputElement>();
   let codeInput = $state<HTMLInputElement>();
 
-  const next = $derived(safeNext(new URLSearchParams(router.search).get('suite')));
+  const next = safeNext(new URLSearchParams(router.search).get('suite'));
   const expired = $derived(new URLSearchParams(router.search).get('raison') === 'expiree');
 
   function done() {

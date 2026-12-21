@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from '../../../lib/ui/Button.svelte';
   import Dialog from '../../../lib/ui/Dialog.svelte';
+  import { TAG_STATUS_HELP } from '../../../lib/table/tagstatus';
   import { TID } from '../testids';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
@@ -12,8 +13,8 @@
     ['Espèce', 'nom français ou code (pygargus, cyaneus…)', 'défaut : indéterminé'],
     ['Sexe/âge', 'Mâle, Femelle, Couple, Immature, Type femelle, Indéterminé', 'défaut : indéterminé'],
     ['Indice', 'chiffre de 0 à 9', 'défaut : 1'],
-    ['Marquage', 'Non, Non lu, Lu, Non défini', 'défaut : non défini'],
-    ['Marque', 'code de marque alaire, gardé si le marquage est « Lu »', 'facultatif'],
+    ['Marquage', TAG_STATUS_HELP, 'défaut : indéterminé'],
+    ['Marque', 'code de marque alaire, gardé si le marquage est « Marque lue »', 'facultatif'],
     ['Effectif', 'entier de 1 à 999', 'défaut : 1'],
     ['Notes', 'texte libre, 2 000 caractères', 'facultatif'],
   ];

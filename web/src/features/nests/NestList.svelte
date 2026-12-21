@@ -213,11 +213,11 @@
       {/snippet}
       {#snippet empty()}
         {#if filtered}
-          <EmptyState testid={emptyTestid} title="Aucun nid ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
+          <EmptyState inset testid={emptyTestid} title="Aucun nid ne correspond aux filtres" text="Modifiez ou effacez les filtres pour élargir la liste.">
             {#snippet action()}<Button size="sm" onclick={clearFilters}>Effacer les filtres</Button>{/snippet}
           </EmptyState>
         {:else}
-          <EmptyState testid={emptyTestid} title="Aucun nid" text="Les nids enregistrés apparaîtront ici." />
+          <EmptyState inset testid={emptyTestid} title="Aucun nid" text="Les nids enregistrés apparaîtront ici." />
         {/if}
       {/snippet}
       {#snippet toolbarEnd()}

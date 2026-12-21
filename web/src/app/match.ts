@@ -49,7 +49,15 @@ export function matchPath(compiled: Compiled[], path: string): Match | null {
 }
 
 export function safeNext(value: string | null): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/carte';
+  const fallback = '/carte';
+  if (!value || !value.startsWith('/') || /[\\\u0000-\u001f\u007f]/.test(value)) return fallback;
+  try {
+    const origin = 'https://sb.invalid';
+    const url = new URL(value, origin);
+    if (url.origin !== origin || url.pathname.startsWith('//')) return fallback;
+  } catch {
+    return fallback;
+  }
   return value;
 }
 

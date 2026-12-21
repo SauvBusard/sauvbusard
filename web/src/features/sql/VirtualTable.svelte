@@ -69,10 +69,10 @@
     </div>
     <div class="body" style:transform="translateY({headH + start * rowH}px)">
       {#each visible as index (index)}
-        {@const row = rows[order[index]!]!}
+        {const row = $derived(rows[order[index]!]!)}
         <div class="row" role="row" aria-rowindex={index + 2} style:grid-template-columns={template} style:height="{rowH}px">
           {#each columns as _, c (c)}
-            {@const text = formatCell(row[c] ?? null)}
+            {const text = $derived(formatCell(row[c] ?? null))}
             <span role="gridcell" class={{ num: numeric[c], null: row[c] === null }} title={text.length > 30 ? text : undefined}>{text}</span>
           {/each}
         </div>
