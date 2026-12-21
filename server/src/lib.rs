@@ -15,3 +15,4 @@ pub mod seed;
 pub mod snapshot;
 pub mod stats;
 pub mod sync;
+pub mod trash;

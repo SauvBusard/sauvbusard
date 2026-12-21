@@ -1,4 +1,6 @@
 pub mod admin;
+pub mod admin_system;
+pub mod admin_users;
 pub mod community;
 pub mod me;
 pub mod nests;
@@ -6,6 +8,7 @@ pub mod observations;
 pub mod photos;
 pub mod security;
 pub mod system;
+pub mod trash;
 pub mod util;
 
 use crate::app::AppState;
@@ -42,6 +45,32 @@ pub fn api(state: &AppState) -> Router<AppState> {
         .route("/me/2fa/enable", post(security::enable_totp))
         .route("/me/2fa/disable", post(security::disable_totp))
         .route("/me/security-events", get(security::security_events))
+        .route(
+            "/me/trash",
+            get(trash::my_trash).delete(trash::empty_my_trash),
+        )
+        .route("/trash/{type}/{id}/restore", post(trash::restore))
+        .route("/trash/{type}/{id}", axum::routing::delete(trash::purge))
+        .route("/admin/trash", get(trash::admin_trash))
+        .route("/admin/summary", get(admin_system::summary))
+        .route("/admin/storage", get(admin_system::storage))
+        .route("/admin/health", get(admin_system::health))
+        .route("/admin/events", get(admin_system::events))
+        .route("/admin/users", get(admin_users::list))
+        .route("/admin/users/bulk", post(admin_users::bulk))
+        .route(
+            "/admin/users/{id}",
+            get(admin_users::get).delete(admin_users::delete),
+        )
+        .route("/admin/users/{id}/status", put(admin_users::set_status))
+        .route(
+            "/admin/users/{id}/reset-code",
+            post(admin_users::reset_code),
+        )
+        .route(
+            "/admin/users/{id}/2fa",
+            axum::routing::delete(admin_users::reset_2fa),
+        )
         .route(
             "/observations",
             get(observations::list).post(observations::create),

@@ -62,6 +62,17 @@ impl Actor {
         }
     }
 
+    pub fn guard_foreign_admin(
+        &self,
+        author_id: Option<&str>,
+    ) -> Result<bool, crate::error::ApiError> {
+        let foreign_admin = self.is_admin() && !self.is_author(author_id);
+        if foreign_admin && !self.mfa {
+            return Err(crate::error::ApiError::forbidden("mfa_enrolment_required"));
+        }
+        Ok(foreign_admin)
+    }
+
     pub fn is_author(&self, author_id: Option<&str>) -> bool {
         !self.id.is_empty() && author_id == Some(self.id.as_str())
     }

@@ -1,3 +1,8 @@
+FROM emscripten/emsdk:7.0.5@sha256:b65cf3fb6a6737d45401458342164e1e5a1f20b5917bc4dc6c445bae6a0f10c1 AS jpegli
+WORKDIR /w
+COPY web/wasm/jpegli/build.sh web/wasm/jpegli/glue.cc ./
+RUN --mount=type=cache,target=/tmp/jpegli-wasm/dl JOBS=2 ./build.sh /out
+
 FROM node:lts-alpine AS site
 WORKDIR /w/web
 RUN apk add --no-cache git
@@ -6,6 +11,7 @@ RUN npm install -g "pnpm@$(node -p "require('./package.json').packageManager.spl
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 COPY web/ ./
+COPY --from=jpegli /out/ ./public/jpegli/
 COPY brand/partners/lpo-54-55-88.png ./public/partners/lpo-54-55-88.png
 ARG PUBLIC_API_URL=https://api-bird.bb-bbb.com
 ARG PUBLIC_SNAPSHOT_URL=
