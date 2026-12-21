@@ -79,8 +79,12 @@ Projet **SauvBusard**, mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (associa
 | 6 | T32 | App corbeille | `app/lib/features/{observations,nests,capture}/**` (suppressions), `app/lib/features/settings/trash/**`, i18n | T30, T31 | sonnet | oui |
 | 6 | T33 | Tableau de bord d'administration | `web/src/admin/**`, `web/src/lib/api/**`, `web/src/lib/testids.ts` ; en-têtes du conteneur web via le lead | T30 | sonnet | non |
 | 6 | T34 | Scénarios QA comptes, 2FA, corbeille, tableau de bord | `qa/**`, `app/integration_test/**` sauf `store/`, `web/e2e/**` | T21 (T28-T33 pour exécuter) | sonnet | non |
+| 7 | T35 | Serveur règles, signalement, masquage, modération | `server/**` (dégel ciblé : nouveau `moderation/`, `routes/{reports,blocks,admin,me,auth,observations,nests,photos,videos,users,trash,sync}.rs`, `config.rs`, `seed.rs`, `retention/`, `migrations/0004_moderation.sql`), `server/tests/moderation_*.rs` | T28, T30 | sonnet | oui |
+| 7 | T36 | App règles, signalement, masquage | `app/lib/features/{auth,settings,observations,nests,community}/**` (menus, feuilles, écrans), nouveau `app/lib/features/moderation/**`, `app/lib/core/sync/**` (`pending_actions`), i18n ; `app/lib/core/{api,db}/**` via le lead | T35, T31 | sonnet | oui |
+| 7 | T37 | Tableau de bord : signalements | `web/src/admin/**` (page `/admin/reports`, compteur), `web/src/lib/api/**`, `web/src/lib/testids.ts`, page publique `/rules` | T35, T33 | sonnet | non |
+| 7 | T38 | Scénarios QA modération, fiches des stores | `qa/**`, `app/integration_test/**` sauf `store/`, `web/e2e/**` ; `store/**` (textes des fiches : signalement, masquage, 24 h, contact) | T21 (T35-T37 pour exécuter), T34 | sonnet | non |
 
-Concurrence lourde : vague 1 = T01 + T02 ; vague 2 = T09 + T10 + T11 ; vague 3 = T13 + T14 puis T16 ; vague 5 = T22 + T23, puis T24 + T25 ; vague 6 = T28, puis T30 + T29, puis T31 + T33, puis T32. Les tâches légères tournent en parallèle.
+Concurrence lourde : vague 1 = T01 + T02 ; vague 2 = T09 + T10 + T11 ; vague 3 = T13 + T14 puis T16 ; vague 5 = T22 + T23, puis T24 + T25 ; vague 6 = T28, puis T30 + T29, puis T31 + T33, puis T32 ; vague 7 = T35, puis T36 + T37. Les tâches légères tournent en parallèle.
 
 Gelé après la vague 1 (changement via le lead uniquement) :
 - app : `pubspec.yaml`, `analysis_options.yaml`, config slang, `lib/main.dart`, `lib/bootstrap.dart`, `lib/app/**` (dont `routes.dart`), `lib/core/**` sauf `lib/core/sync/**`, plateformes `android/ ios/ linux/ web/` (sauf fastlane T08 et icônes T14), `tool/gen.sh`.
@@ -427,6 +431,40 @@ Vérifications : comme T03 ; puis `rtk qa/run.sh --only web --scenario P32`.
 Livrables : seed sans email (`status`, `totp_secret` de `admin_dan`, codes de secours d'`obs_alice` et `obs_bruno`, comptes `obs_attente*`, `obs_refuse`, `obs_suspendu`) ; helper TOTP dans `app/integration_test/support/` et `web/e2e/support/` ; connexion du harnais par pseudonyme et, pour `admin_dan`, avec 2FA ; parcours P28-P32 ; mise à jour des parcours existants touchés (liste dans le compte rendu de T21 : P00, P01, P02, P18, P19, P20, P21, P26, et les étapes « (test) » qui se connectent par email) avec mise à jour de `docs/qa/parcours.md` dans le même changement.
 
 Vérifications : comme T12 ; `rtk qa/run.sh` complet vert après T28-T33.
+
+### Vague 7 : règles de la communauté, signalement, masquage, modération
+
+Exigences des stores pour le contenu partagé (Google Play « Contenu généré par l'utilisateur », App Store 1.2). Contrat : `docs/domain/reference.md` « Modération », `docs/architecture.md` §17, migration `0004_moderation.sql`, `docs/privacy.md`, P33 et P34. Bloquant pour la soumission aux stores.
+
+### T35 Serveur règles, signalement, masquage, modération — vague 7, sonnet
+
+Livrables :
+- `TERMS_VERSION`, `SUPPORT_CONTACT` (défaut `PRIVACY_CONTACT_EMAIL`) dans `config.rs` et `GET /reference` (`terms_version`, `support_contact`, `moderation_response_hours`, `report_reasons`) ; `accepted_terms_version` à l'inscription ; `POST /me/terms` ; `Me.terms_required`, `Me.accepted_terms_version`, `Me.open_reports` ; refus des écritures sans acceptation (403 `forbidden`, détail `terms_required`).
+- `POST /reports` (idempotent sur `id`, unicité ouverte, pas sur soi, 20 par 24 h, cible visible sinon 404, `target_author_id` figé), `GET /me/reports`, `GET`/`PUT`/`DELETE /me/blocks[/{user_id}]` (500 au plus, recommandation retirée).
+- Projections pour le lecteur : `author_hidden`, champs auteur nuls, notes d'observation vides, médias exclus (listes, détails, `/photos`, `/videos`, URL signées) ; `blocked_by_me` sur `GET /users/{id}` ; `under_review` calculé (3 auteurs distincts actifs) appliqué aux photos, vidéos, `notes`, `remarks`. Les votes du masqué restent comptés.
+- `GET /admin/reports`, `POST /admin/reports/resolve` (session 2FA, `admin_events`, `account_events` `content_moderated`, suspension par §8.4) ; restauration d'une cible retirée par modération réservée aux admins ; `AdminSummary.open_reports` ; purge des signalements fermés depuis plus d'un an ; signalements et masquages dans `GET /me/export`.
+- Seed : `obs_temoin1`, `obs_temoin2`, `obs_regles`, `PHOTO_BRUNO_1` et ses deux signalements.
+- Tests : chaque règle du tableau « Signalement » ; masquage : aucune trace côté masqué, marqueurs et données de nid présents, médias absents ; mise en retrait et levée par `dismiss` ; restauration refusée à l'auteur ; la personne visée ne voit jamais l'identité ni le commentaire des auteurs de signalements (journal de sécurité, export, profil).
+
+Vérifications : comme T01.
+
+### T36 App règles, signalement, masquage — vague 7, sonnet
+
+Livrables : deux cases à l'inscription et écran des règles (`rules.*`), écran bloquant sur `terms_required` ; menu « … » (signaler, masquer) sur observation, nid, photo, vidéo, profil ; feuille de signalement (motifs de `GET /reference`, commentaire 500, obligatoire pour `other`) ; message après envoi et « Masquer aussi » ; Réglages > Mes signalements, Utilisateurs masqués ; filtre local immédiat du masquage (« Utilisateur masqué », sans notes ni médias, marqueurs conservés) ; badge « En cours d'examen » pour l'auteur ; bandeau admin des signalements ; contact publié dans À propos ; file `pending_actions` (architecture §17.4) ; clés QA de P33.
+
+Vérifications : comme T10 ; puis `rtk qa/run.sh --only app --scenario P33`.
+
+### T37 Tableau de bord : signalements — vague 7, sonnet
+
+Livrables : page `/admin/reports` (groupes, âge rouge au-delà de 24 h, aperçu de la cible, auteurs des signalements, décisions avec motif et confirmation, filtre ouverts/traités), compteur de l'accueil, page publique `/rules` (texte et version, depuis `GET /reference` pour la version), testids de P34.
+
+Vérifications : comme T03 ; puis `rtk qa/run.sh --only web --scenario P34`.
+
+### T38 Scénarios QA modération, fiches des stores — vague 7, sonnet
+
+Livrables : P33 et P34 automatisés ; mise à jour de P01 (case des règles) dans le même changement que `docs/qa/parcours.md` ; dans `store/`, textes des fiches Play et App Store et notes à l'équipe d'examen : signalement dans l'app, masquage, premier examen sous 24 h, retrait et suspension, contact (`SUPPORT_CONTACT`, jamais en dur), règles publiées sur `/rules`.
+
+Vérifications : comme T12 ; `rtk qa/run.sh` complet vert après T35-T37.
 
 ## 5. Plus tard (hors contrat v1)
 

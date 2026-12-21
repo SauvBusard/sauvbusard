@@ -33,6 +33,8 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 | `obs_attente_vieux` | — | observer | compte `pending` créé il y a 20 jours (compte mort « en attente ») |
 | `obs_refuse` | — | observer | compte `rejected`, motif « Compte de test refusé » |
 | `obs_suspendu` | — | observer | compte `suspended` |
+| `obs_temoin1`, `obs_temoin2` | — | observer | comptes actifs ; chacun a déjà signalé la photo `PHOTO_BRUNO_1` (photo du seed, auteur `obs_bruno`, sur `OBS_BRUNO_PUBLIC`), motif `inappropriate` |
+| `obs_regles` | — | observer | compte actif, a accepté les règles `2026-01-01` seulement (antérieures à `TERMS_VERSION`) |
 
 Mot de passe commun : `Busard-QA-2026!`. Ids fixes dans `qa/seed/ids.json`. En plus : ~200 observations et ~40 nids sur 2023-2026 dans les départements 54, 55, 88 pour les stats. Les valeurs attendues des stats sont calculées une fois et stockées dans `qa/seed/expected.json`.
 
@@ -453,6 +455,47 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 12 | Recharger la page | Toujours connecté | `admin.summary.pending` |
 | 13 | « Se déconnecter » | Page de connexion ; (test) `/auth/refresh` avec l'ancien cookie → 401 ; (test) `/auth/refresh` avec cookie mais sans `X-Requested-With` → refusé | `admin.logout` |
 
+### P33 Règles, signalement, masquage — app, web-app (étapes 1-6)
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | Inscription `qa_<run>` : pseudonyme, mot de passe, cocher seulement la politique | Bouton désactivé ; texte « J'accepte les règles de la communauté (tolérance zéro pour les contenus choquants ou abusifs) » | `auth.register.rules`, `auth.register.submit` |
+| 2 | « Règles de la communauté » | Les 5 règles et leur version ; retour | `auth.register.rules_link`, `rules.screen`, `rules.version` |
+| 3 | Cocher les règles, « Créer mon compte » | Écran d'attente ; (test) `terms_acceptances` contient la version courante | `auth.register.rules`, `auth.register.submit`, `pending.screen` |
+| 4 | Se connecter avec `obs_regles` | Écran des nouvelles règles, aucune autre navigation ; « J'accepte » → carte | `rules.screen`, `rules.accept`, `shell.nav.map` |
+| 5 | `obs_alice` : fiche `OBS_BRUNO_PUBLIC` > « … » > « Signaler » | Feuille : 6 motifs, commentaire, « Envoyer » désactivé tant qu'aucun motif | `obs_detail.more`, `obs_detail.report`, `report.sheet`, `report.reason.<code>`, `report.comment`, `report.submit` |
+| 6 | Motif « Autre » sans commentaire ; puis coller 501 caractères ; puis « Texte fictif de test » et « Envoyer » | « Précisez le motif » ; saisie bloquée à 500, « 500/500 » ; enfin « Signalement envoyé. Un administrateur l'examinera sous 24 h. » et « Masquer aussi cet utilisateur » | `report.comment.error`, `report.comment.counter`, `report.done`, `report.block_too` |
+| 7 | Signaler de nouveau la même observation | Même message, aucun doublon ; (test) un seul signalement ouvert d'Alice sur la cible | `obs_detail.report`, `report.done` |
+| 8 | Profil de `obs_alice` (soi) > « … » | Ni « Signaler » ni « Masquer » ; (test) `POST /reports` sur soi → 422 | `profile.more` |
+| 9 | Hors ligne : photo `PHOTO_BRUNO_1` plein écran > « … » > « Signaler », motif « Contenu choquant » | Message « Signalement enregistré, envoi à la prochaine synchro » ; Réglages > Mes signalements : ligne « En attente d'envoi » | `photo_viewer.more`, `photo_viewer.report`, `report.reason.inappropriate`, `report.submit`, `settings.my_reports`, `my_reports.item.<id>`, `my_reports.item.<id>.status` |
+| 10 | Retour en ligne, synchro | Ligne « Ouvert » ; (test) la photo a 3 signalements distincts : `obs_novice` reçoit 404 sur cette photo, Bruno et `admin_dan` la voient avec « En cours d'examen » | `shell.sync_now`, `my_reports.item.<id>.status`, `photo.under_review` |
+| 11 | Signaler la vidéo de `OBS_BRUNO_PUBLIC` (préparation de P26), puis la fiche de `NEST_BRUNO`, puis le profil de `obs_bruno` | Message d'envoi à chaque fois ; 5 signalements dans Mes signalements | `video_player.more`, `video_player.report`, `nest_detail.more`, `nest_detail.report`, `profile.more`, `profile.report`, `report.done` |
+| 12 | Profil `obs_bruno` > « … » > « Masquer cet utilisateur », confirmer | Écran « Vous avez masqué cet utilisateur » avec « Ne plus masquer » ; recommandation d'Alice envers Bruno retirée | `profile.block`, `block.confirm`, `profile.blocked`, `profile.unblock` |
+| 13 | Carte, puis fiche `OBS_BRUNO_PUBLIC`, puis fiche `NEST_BRUNO` | Marqueurs toujours présents ; fiches : « Utilisateur masqué », ni notes d'observation, ni photo, ni vidéo ; nid : statut, protection, comptages, remarques présents | `map.marker.<id>`, `obs_detail.author_hidden`, `obs_detail.photos`, `nest_detail.author_hidden`, `nest_detail.status`, `nest_detail.protection` |
+| 14 | (test) `obs_bruno` : `GET /users/{alice}` et `GET /observations/{OBS_ALICE_1}` | Aucune trace du masquage (`blocked_by_me` absent ou faux, pas d'événement de sécurité) | — |
+| 15 | Second appareil d'Alice, synchro | Bruno masqué aussi | `obs_detail.author_hidden` |
+| 16 | Réglages > Utilisateurs masqués > `obs_bruno` > « Ne plus masquer » | Liste vide ; fiche `OBS_BRUNO_PUBLIC` : pseudonyme, notes et médias de retour | `settings.blocked_users`, `blocked.item.<id>`, `blocked.item.<id>.unblock`, `blocked.empty_state`, `obs_detail.author` |
+| 17 | Hors ligne : masquer puis ne plus masquer Bruno, synchro | (test) aucun masquage côté serveur, aucune action en erreur | `profile.block`, `profile.unblock` |
+| 18 | (test) 21 signalements d'Alice en 24 h | Le 21e → 429 `rate_limited` | — |
+| 19 | `admin_dan` dans l'app | Bandeau « N signalements à examiner » avec N ≥ 5 | `admin.reports_banner` |
+| 20 | À propos | Contact publié (`support@example.test` en QA) | `settings.about`, `about.support_contact` |
+
+### P34 Modération dans le tableau de bord — web
+
+Prérequis : P33 étapes 5-11 (ou signalements créés par le test). Le groupe de la vidéo et celui du nid restent ouverts.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `admin_dan` connecté (P32 étapes 1-2) | Accueil : « Signalements ouverts » ≥ 5 | `admin.summary.reports` |
+| 2 | « Signalements » | Groupes par cible, le plus ancien en tête, âge affiché ; groupe `PHOTO_BRUNO_1` : 3 signalements, pseudonymes des auteurs des signalements, « En cours d'examen » | `admin.nav.reports`, `admin.reports.group.<type>.<id>`, `admin.reports.group.<type>.<id>.age`, `admin.reports.group.<type>.<id>.reporters`, `admin.reports.group.<type>.<id>.under_review` |
+| 3 | Groupe de la photo : « Corbeille », motif « Contenu choquant », confirmer | Groupe disparu de « Ouverts » ; (test) photo 404 pour tous sauf Bruno et admins ; Bruno ne peut pas la restaurer (`POST /trash/photo/{id}/restore` → 403) ; journal de sécurité de Bruno : « Contenu retiré : contenu choquant » | `admin.reports.trash.<type>.<id>`, `admin.reports.reason`, `admin.confirm` |
+| 4 | (test) Mes signalements d'Alice | Photo : « Mesure prise » ; observation (P33 étape 6) : « Ouvert » | — |
+| 5 | Groupe de l'observation : « Sans suite », confirmer | (test) Alice voit « Sans suite » | `admin.reports.dismiss.<type>.<id>`, `admin.confirm` |
+| 6 | Groupe du profil `obs_bruno` : « Suspendre », motif « Harcèlement », confirmer | (test) le rafraîchissement de Bruno → 403 `account_suspended` ; puis réactivation par « Utilisateurs » (P32 étape 5) | `admin.reports.suspend.<type>.<id>`, `admin.confirm` |
+| 7 | Filtre « Traités » | Les trois groupes avec leur décision | `admin.reports.filter.status` |
+| 8 | « Journal » | Lignes `report_actioned` (corbeille, suspension) et `report_dismissed` par `admin_dan` | `admin.nav.audit`, `admin.audit.row.0` |
+| 9 | « Corbeille » : restaurer la photo | (test) photo de nouveau visible ; plus « En cours d'examen » | `admin.trash.restore.<type>.<id>` |
+
 ## 2. Clés transverses
 
 `shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `share.done`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile`, `settings.audit` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
@@ -509,5 +552,12 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | Corbeille : annulation, restauration, propagation aux appareils, effacement définitif, vider | P31, P32 |
 | Suppression de compte : délai de grâce, annulation, effacement immédiat | P31 |
 | Tableau de bord d'administration : session web, comptes, comptes morts, stockage, état, corbeille, journal | P32 |
+
+| Règles de la communauté : acceptation à l'inscription, nouvelle version | P33 |
+| Signalement : observation, nid, photo, vidéo, profil ; motifs, commentaire, unicité, limite, hors ligne, Mes signalements | P33 |
+| Mise en retrait automatique à 3 signalements | P33, P34 |
+| Masquage : effets, discrétion, autres appareils, hors ligne, levée | P33 |
+| Modération : file, compteurs, sans suite, corbeille, suspension, journal, restauration admin | P33, P34 |
+| Contact publié | P33 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.

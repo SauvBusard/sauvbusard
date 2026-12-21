@@ -14,6 +14,9 @@ info:
     status and role are re-read from the database on every request. Every `/admin/*` route, `PUT /admin/users/{id}/role`, sector writes and admin
     deletions of others' content require an admin whose session was opened with 2FA (JWT claim `mfa`), otherwise 403 `mfa_enrolment_required`.
     Deletions (observations, nests, visits, chicks, photos, videos) move the item to a 90-day trash (`deleted_at`); see the /trash routes.
+    Moderation (reference.md "Modération"): for a viewer who blocked an author, projections return `author_hidden = true`, `author_id` and
+    `author_pseudonym` null, no photos or videos and, for observations, empty `notes`; nest tracking fields stay. Content `under_review`
+    (3 open reports) hides photos, videos, observation notes and nest remarks from everyone except the author and admins.
   license:
     name: MIT
     identifier: MIT
@@ -313,7 +316,7 @@ paths:
     get:
       tags: [me]
       operationId: exportMe
-      description: RGPD art. 15/20. Everything linked to the user, exact coordinates and farmer contacts of own nests included. `Content-Disposition` attachment `sauvbusard-export.json`.
+      description: RGPD art. 15/20. Everything linked to the user, exact coordinates and farmer contacts of own nests included. Includes the user's reports (target, reason, comment, state) and blocks; never reports made about the user. `Content-Disposition` attachment `sauvbusard-export.json`.
       responses:
         '200':
           description: Full personal export
@@ -824,6 +827,110 @@ paths:
               schema: { type: string, contentMediaType: image/jpeg }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /reports:
+    post:
+      tags: [community]
+      operationId: createReport
+      description: |
+        Reports an observation, nest, photo, video or user (docs/domain/reference.md "Modération"). Active accounts only. Idempotent on the client `id`
+        (sent through the outbox); a second open report by the same reporter on the same target returns 200 with the existing one. Own content or self:
+        422 `validation`. 20 per user per 24 h (429). Unknown or invisible target: 404. When the target (photo, video, observation notes, nest remarks)
+        reaches 3 open reports from distinct active accounts it is put under review (hidden for everyone except its author and admins).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReportRequest' }
+      responses:
+        '201':
+          description: Report recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '200':
+          description: Same open report already recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /me/reports:
+    get:
+      tags: [me]
+      operationId: listMyReports
+      description: Reports made by the caller (kept 1 year after resolution), newest first, with their state; the measure taken is not detailed.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Reports
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/blocks:
+    get:
+      tags: [me]
+      operationId: listMyBlocks
+      description: Users hidden by the caller (pseudonym shown here so they can be unhidden). Fetched by the app at every sync.
+      responses:
+        '200':
+          description: Blocks
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Block' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/blocks/{user_id}:
+    parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [me]
+      operationId: blockUser
+      description: |
+        Hides a user for the caller only, never notified (reference.md "Masquage d'un utilisateur"). Idempotent. Removes the caller's endorsement of that
+        user. Self: 422 `validation`; more than 500 blocks: 422 `validation`; unknown user: 404.
+      responses:
+        '200':
+          description: Blocked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Block' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      tags: [me]
+      operationId: unblockUser
+      description: Idempotent.
+      responses:
+        '204': { description: 'Unblocked' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/terms:
+    post:
+      tags: [me]
+      operationId: acceptTerms
+      description: Records acceptance of the current community rules (`Reference.terms_version`); other versions return 422 `consent_version_mismatch`. Idempotent. Allowed for pending accounts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TermsRequest' }
+      responses:
+        '204': { description: 'Recorded' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
   /trash/{type}/{id}/restore:
     parameters:
       - $ref: '#/components/parameters/TrashType'
@@ -832,7 +939,7 @@ paths:
       tags: [me]
       operationId: restoreFromTrash
       description: |
-        Restores a trashed item (deleted less than 90 days ago) for whoever could delete it: author; sector coordinator for nests, visits and chicks of
+        Restores a trashed item (deleted less than 90 days ago) for whoever could delete it, except content trashed by moderation (admins only): author; sector coordinator for nests, visits and chicks of
         their sector; admin (admin event recorded). Sets `deleted_at = null`, `updated_at = now` and a new `seq`, so the restore reaches the author's other
         devices through pull. Restoring a child whose parent is still in the trash returns 422 `validation` (restore the parent first).
         Purged or unknown: 404.
@@ -856,6 +963,48 @@ paths:
         '204': { description: 'Erased' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/reports:
+    get:
+      tags: [admin]
+      operationId: adminListReports
+      description: Reports grouped by target, oldest open first (handling target 24 h). Shows reporter identities, reasons, comments and a preview of the target.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, dismissed, actioned], default: open }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Report groups
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminReportPage' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/reports/resolve:
+    post:
+      tags: [admin]
+      operationId: adminResolveReports
+      description: |
+        Closes every open report of one target with a decision. `dismiss` lifts any automatic review hiding. `trash` moves the content to the trash
+        (restorable by admins only; for a `user` target, not allowed); `suspend` suspends the content author or the reported user; `trash_and_suspend`
+        does both. The affected author gets a `content_moderated` security event with the reason; reporters see the final state. Admin events recorded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolveReportsRequest' }
+      responses:
+        '200':
+          description: Resolved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminReportGroup' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
 
   /admin/summary:
     get:
@@ -1917,9 +2066,12 @@ components:
       type: object
       required: [kind, at, by_admin]
       properties:
-        kind: { type: string, enum: [registered, approved, rejected, suspended, reactivated, password_changed, password_recovered, password_reset_by_admin, reset_code_issued, recovery_codes_regenerated, mfa_enabled, mfa_disabled, mfa_reset_by_admin, role_changed, deletion_requested, deletion_cancelled] }
+        kind: { type: string, enum: [registered, approved, rejected, suspended, reactivated, password_changed, password_recovered, password_reset_by_admin, reset_code_issued, recovery_codes_regenerated, mfa_enabled, mfa_disabled, mfa_reset_by_admin, role_changed, deletion_requested, deletion_cancelled, content_moderated] }
         at: { type: string, format: date-time }
         by_admin: { type: boolean, description: 'The admin is not named to the user' }
+        reason: { oneOf: [{ $ref: '#/components/schemas/ReportReason' }, { type: 'null' }], description: 'For content_moderated and suspended by moderation: statement of reason' }
+        target_type: { type: [string, 'null'], description: 'For content_moderated' }
+        target_id: { type: [string, 'null'] }
     AccountDeletion:
       type: object
       required: [deletion_due_at, mode]
@@ -2018,12 +2170,13 @@ components:
         expires_at: { type: string, format: date-time }
     AdminSummary:
       type: object
-      required: [users_by_status, pending_count, deletion_pending_count, dead_counts, trash_items, media_bytes, media_cap_bytes, database_bytes]
+      required: [users_by_status, pending_count, open_reports, deletion_pending_count, dead_counts, trash_items, media_bytes, media_cap_bytes, database_bytes]
       properties:
         users_by_status:
           type: object
           additionalProperties: { type: integer }
         pending_count: { type: integer }
+        open_reports: { type: integer, description: 'Targets with open reports' }
         deletion_pending_count: { type: integer }
         dead_counts:
           type: object
@@ -2085,7 +2238,7 @@ components:
         id: { type: string, format: uuid }
         actor_id: { type: string }
         actor_pseudonym: { type: string }
-        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, sector_created, sector_updated, sector_deleted] }
+        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, sector_created, sector_updated, sector_deleted, report_dismissed, report_actioned] }
         target_type: { type: string, enum: [user, observation, nest, nest_visit, nest_chick, photo, video, sector] }
         target_id: { type: string }
         detail: { type: object, description: 'Never contains a password, code or secret' }
@@ -2098,6 +2251,97 @@ components:
           type: array
           items: { $ref: '#/components/schemas/AdminEvent' }
         next_cursor: { type: [string, 'null'] }
+
+    ReportTargetType:
+      type: string
+      enum: [observation, nest, photo, video, user]
+    ReportReason:
+      type: string
+      enum: [inappropriate, harassment, personal_data, false_data, spam, other]
+    ReportRequest:
+      type: object
+      required: [id, target_type, target_id, reason]
+      properties:
+        id: { type: string, format: uuid, description: 'Client UUIDv7, idempotency key' }
+        target_type: { $ref: '#/components/schemas/ReportTargetType' }
+        target_id: { type: string, format: uuid }
+        reason: { $ref: '#/components/schemas/ReportReason' }
+        comment: { type: [string, 'null'], maxLength: 500, description: 'Required when reason = other' }
+    Report:
+      type: object
+      required: [id, target_type, target_id, reason, comment, status, created_at, resolved_at]
+      properties:
+        id: { type: string, format: uuid }
+        target_type: { $ref: '#/components/schemas/ReportTargetType' }
+        target_id: { type: string, format: uuid }
+        reason: { $ref: '#/components/schemas/ReportReason' }
+        comment: { type: [string, 'null'] }
+        status: { type: string, enum: [open, dismissed, actioned] }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, 'null'], format: date-time }
+    ReportPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Report' }
+        next_cursor: { type: [string, 'null'] }
+    Block:
+      type: object
+      required: [user_id, pseudonym, created_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        pseudonym: { type: [string, 'null'], description: 'Null if the account was deleted' }
+        created_at: { type: string, format: date-time }
+    TermsRequest:
+      type: object
+      required: [accepted_terms_version]
+      properties:
+        accepted_terms_version: { type: string, example: '2026-12-21' }
+    AdminReportGroup:
+      type: object
+      required: [target_type, target_id, target_author_id, target_author_pseudonym, target_label, target_url_thumb, under_review, status, open_count, first_reported_at, reports]
+      properties:
+        target_type: { $ref: '#/components/schemas/ReportTargetType' }
+        target_id: { type: string, format: uuid }
+        target_author_id: { type: [string, 'null'], format: uuid }
+        target_author_pseudonym: { type: [string, 'null'] }
+        target_label: { type: string, description: 'Short French label, or "Contenu effacé" if purged' }
+        target_url_thumb: { type: [string, 'null'] }
+        under_review: { type: boolean }
+        status: { type: string, enum: [open, dismissed, actioned] }
+        open_count: { type: integer }
+        first_reported_at: { type: string, format: date-time }
+        reports:
+          type: array
+          items:
+            type: object
+            required: [id, reporter_id, reporter_pseudonym, reason, comment, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              reporter_id: { type: [string, 'null'], format: uuid }
+              reporter_pseudonym: { type: [string, 'null'] }
+              reason: { $ref: '#/components/schemas/ReportReason' }
+              comment: { type: [string, 'null'] }
+              created_at: { type: string, format: date-time }
+    AdminReportPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminReportGroup' }
+        next_cursor: { type: [string, 'null'] }
+    ResolveReportsRequest:
+      type: object
+      required: [target_type, target_id, decision, reason]
+      properties:
+        target_type: { $ref: '#/components/schemas/ReportTargetType' }
+        target_id: { type: string, format: uuid }
+        decision: { type: string, enum: [dismiss, trash, suspend, trash_and_suspend] }
+        reason: { $ref: '#/components/schemas/ReportReason' }
+        note: { type: [string, 'null'], maxLength: 280, description: 'Internal, admins only' }
 
     Health:
       type: object
@@ -2166,8 +2410,9 @@ components:
 
     RegisterRequest:
       type: object
-      required: [pseudonym, password, accepted_privacy_policy_version]
+      required: [pseudonym, password, accepted_privacy_policy_version, accepted_terms_version]
       properties:
+        accepted_terms_version: { type: string, description: 'Must equal Reference.terms_version (community rules), otherwise 422 `consent_version_mismatch`', example: '2026-12-21' }
         registration_note: { type: [string, 'null'], maxLength: 280, description: 'Short presentation for the approving admin, erased at the decision' }
         pseudonym: { type: string, minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9_.-]+$' }
         password: { type: string, minLength: 10, maxLength: 128 }
@@ -2196,7 +2441,7 @@ components:
 
     Me:
       type: object
-      required: [id, pseudonym, display_name, role, status, status_reason, locale, created_at, coordinator_sector_ids, accepted_privacy_policy_version, consent_required, totp_enabled, mfa_session, recovery_codes_remaining, deletion_due_at, pending_approvals]
+      required: [id, pseudonym, display_name, role, status, status_reason, locale, created_at, coordinator_sector_ids, accepted_privacy_policy_version, consent_required, totp_enabled, mfa_session, recovery_codes_remaining, deletion_due_at, pending_approvals, open_reports, accepted_terms_version, terms_required]
       properties:
         id: { type: string, format: uuid }
         pseudonym: { type: string }
@@ -2207,6 +2452,9 @@ components:
         recovery_codes_remaining: { type: integer }
         deletion_due_at: { type: [string, 'null'], format: date-time, description: 'Set during the account deletion grace period' }
         pending_approvals: { type: [integer, 'null'], description: 'Admins only: number of pending accounts (in-app banner); null otherwise' }
+        open_reports: { type: [integer, 'null'], description: 'Admins only: number of targets with open reports (in-app banner); null otherwise' }
+        accepted_terms_version: { type: [string, 'null'] }
+        terms_required: { type: boolean, description: 'True when the current community rules are not accepted; the app blocks until POST /me/terms' }
         display_name: { type: [string, 'null'] }
         role: { $ref: '#/components/schemas/Role' }
         locale: { type: string, enum: [fr, en] }
@@ -2323,10 +2571,12 @@ components:
       allOf:
         - $ref: '#/components/schemas/ObservationInput'
         - type: object
-          required: [author_id, author_pseudonym, location_precision, sensitive, region_code, departement_code, sector_id, photos, videos, votes_up, votes_down, score, my_vote]
+          required: [author_id, author_pseudonym, author_hidden, under_review, location_precision, sensitive, region_code, departement_code, sector_id, photos, videos, votes_up, votes_down, score, my_vote]
           properties:
             author_id: { type: [string, 'null'], format: uuid, readOnly: true, description: 'Null when the author deleted their account with anonymisation' }
             author_pseudonym: { type: [string, 'null'], readOnly: true }
+            author_hidden: { type: boolean, readOnly: true, description: 'The viewer blocked the author: author fields null, notes empty, no media' }
+            under_review: { type: boolean, readOnly: true, description: 'Notes hidden for others pending moderation (3 open reports)' }
             location_precision: { $ref: '#/components/schemas/LocationPrecision' }
             sensitive: { type: boolean, readOnly: true, description: 'breeding_index >= 3' }
             region_code: { type: [string, 'null'], readOnly: true }
@@ -2362,7 +2612,7 @@ components:
 
     Photo:
       type: object
-      required: [id, observation_id, nest_id, author_id, width, height, bytes, created_at, url_thumb, url_full]
+      required: [id, observation_id, nest_id, author_id, width, height, bytes, created_at, url_thumb, url_full, under_review]
       properties:
         id: { type: string, format: uuid }
         observation_id: { type: [string, 'null'], format: uuid }
@@ -2374,10 +2624,11 @@ components:
         created_at: { type: string, format: date-time }
         url_thumb: { type: string, description: 'Path relative to the server origin, e.g. /api/v1/photos/{id}?size=thumb' }
         url_full: { type: string }
+        under_review: { type: boolean, description: 'Only ever true for its author and admins (hidden from others)' }
 
     Video:
       type: object
-      required: [id, observation_id, nest_id, author_id, status, bytes, received_bytes, width, height, rotation, duration_ms, frame_rate, codec, poster_width, poster_height, created_at, ready_at, url_poster_thumb, url_poster, content_url, content_url_expires_at]
+      required: [id, observation_id, nest_id, author_id, status, bytes, received_bytes, width, height, rotation, duration_ms, frame_rate, codec, poster_width, poster_height, created_at, ready_at, url_poster_thumb, url_poster, content_url, content_url_expires_at, under_review]
       properties:
         id: { type: string, format: uuid }
         observation_id: { type: [string, 'null'], format: uuid }
@@ -2402,6 +2653,7 @@ components:
           type: [string, 'null']
           description: 'Signed path relative to the server origin, null unless ready, e.g. /api/v1/videos/{id}/content?exp=…&u=…&sig=… ; valid MEDIA_URL_TTL_S (default 3600 s) for this viewer only'
         content_url_expires_at: { type: [string, 'null'], format: date-time }
+        under_review: { type: boolean, description: 'Only ever true for its author and admins (hidden from others)' }
 
     MediaLimits:
       type: object
@@ -2495,10 +2747,12 @@ components:
       allOf:
         - $ref: '#/components/schemas/NestInput'
         - type: object
-          required: [author_id, author_pseudonym, location_precision, national_code, region_code, departement_code, sector_id, fledged_total, protection_moves_total_m]
+          required: [author_id, author_pseudonym, author_hidden, under_review, location_precision, national_code, region_code, departement_code, sector_id, fledged_total, protection_moves_total_m]
           properties:
             author_id: { type: [string, 'null'], format: uuid, readOnly: true }
             author_pseudonym: { type: [string, 'null'], readOnly: true }
+            author_hidden: { type: boolean, readOnly: true, description: 'The viewer blocked the author: author fields null, no media; tracking fields and remarks stay' }
+            under_review: { type: boolean, readOnly: true, description: 'Remarks hidden for others pending moderation' }
             location_precision: { $ref: '#/components/schemas/LocationPrecision' }
             national_code:
               type: [string, 'null']
@@ -2665,7 +2919,7 @@ components:
 
     PublicUser:
       type: object
-      required: [id, pseudonym, display_name, role, member_since, observation_count, nest_count, votes_up_received, votes_down_received, endorsement_count, reputation, reputation_level, endorsed_by_me]
+      required: [id, pseudonym, display_name, role, member_since, observation_count, nest_count, votes_up_received, votes_down_received, endorsement_count, reputation, reputation_level, endorsed_by_me, blocked_by_me]
       properties:
         id: { type: string, format: uuid }
         pseudonym: { type: string }
@@ -2680,6 +2934,7 @@ components:
         reputation: { type: integer, minimum: 0, maximum: 100 }
         reputation_level: { $ref: '#/components/schemas/ReputationLevel' }
         endorsed_by_me: { type: boolean }
+        blocked_by_me: { type: boolean, description: 'The caller hid this user; the app shows only the pseudonym and "Ne plus masquer"' }
     RoleChange:
       type: object
       required: [role]
@@ -2846,7 +3101,7 @@ components:
 
     Reference:
       type: object
-      required: [privacy_policy_version, data_controller, privacy_contact_email, blur_grid_m, media_limits, registration_open, trash_days, account_deletion_grace_days, species, sexes, breeding_indices, tag_statuses, nest_statuses, nest_status_transitions, sheet_types, nest_types, habitats, protection_methods, adult_identities, chick_sexes, farmer_agreements, wing_age_table, departements]
+      required: [privacy_policy_version, data_controller, privacy_contact_email, blur_grid_m, media_limits, registration_open, terms_version, support_contact, moderation_response_hours, report_reasons, trash_days, account_deletion_grace_days, species, sexes, breeding_indices, tag_statuses, nest_statuses, nest_status_transitions, sheet_types, nest_types, habitats, protection_methods, adult_identities, chick_sexes, farmer_agreements, wing_age_table, departements]
       properties:
         privacy_policy_version: { type: string }
         data_controller: { type: string, description: 'From server config DATA_CONTROLLER' }
@@ -2854,6 +3109,10 @@ components:
         blur_grid_m: { type: integer }
         media_limits: { $ref: '#/components/schemas/MediaLimits' }
         registration_open: { type: boolean, description: 'From REGISTRATION_OPEN' }
+        terms_version: { type: string, description: 'From TERMS_VERSION, current community rules' }
+        support_contact: { type: string, description: 'From SUPPORT_CONTACT (default PRIVACY_CONTACT_EMAIL); published contact for moderation and support' }
+        moderation_response_hours: { type: integer, enum: [24] }
+        report_reasons: { $ref: '#/components/schemas/CodeLabelList' }
         trash_days: { type: integer, enum: [90] }
         account_deletion_grace_days: { type: integer, description: 'From ACCOUNT_DELETION_GRACE_DAYS (default 28, at most 28)' }
         species:

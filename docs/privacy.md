@@ -17,6 +17,7 @@ Document de conception, pas la politique de confidentialité publiée. SauvBusar
 | Recensement et protection des busards | observations, nids, photos, vidéos courtes sans son, positions, dates | Intérêt légitime / mission d'intérêt général de conservation (6.1.f) ; acceptation explicite et versionnée de la politique à l'inscription |
 | Coordination avec les agriculteurs | contact agriculteur (texte libre) saisi sur un nid | Intérêt légitime (6.1.f) ; information de l'agriculteur par le bénévole qui le contacte |
 | Communauté (votes, recommandations, réputation) | votes, recommandations | Exécution des conditions d'utilisation |
+| Modération (signalements, masquages, règles de la communauté) | signalement : auteur du signalement, cible et son auteur, motif, commentaire facultatif, décision ; liste des utilisateurs masqués ; version et date d'acceptation des règles | Signalement et décision : intérêt légitime (6.1.f) à garder un espace sans contenu abusif, et obligation des stores ; masquage et acceptation des règles : exécution des conditions d'utilisation (6.1.b) |
 | Données ouvertes | données pseudonymisées et floutées (`docs/analytics.md`) | Intérêt légitime ; les données publiées ne sont plus des données personnelles directes |
 | Sécurité | journal d'audit des accès aux positions exactes, journal des actions d'administration, journal de sécurité du compte, journaux techniques | Intérêt légitime et obligation de sécurité (art. 32) |
 
@@ -38,6 +39,9 @@ Le consentement enregistré (`consents`, version de politique) prouve l'informat
 | Contact agriculteur | `nest_farmer_contacts` | auteur du nid, coordinateurs du secteur, admins | jamais |
 | Photos | stockage objet, sans EXIF, XMP, ICC ni autre métadonnée | comptes actifs (validés) | jamais |
 | Vidéos et leurs affiches | stockage objet, MP4 sans son, sans boîtes de métadonnées ni dates | comptes actifs (validés) | jamais |
+| Acceptation des règles de la communauté | `terms_acceptances` | l'utilisateur, admins | jamais |
+| Signalements (auteur du signalement, personne visée, motif, commentaire, décision) | `reports` | auteur du signalement (les siens, état seulement), admins (tout) ; la personne visée ne voit ni l'auteur ni le commentaire, seulement le motif d'une mesure prise | jamais |
+| Utilisateurs masqués | `user_blocks` | l'utilisateur qui masque seulement ; jamais notifié | jamais |
 | Votes, recommandations | `votes`, `endorsements` | agrégats publics, détail jamais exposé | agrégats |
 | Jetons de rafraîchissement | `refresh_tokens` (hachés) | personne | jamais |
 | Audit | `access_audit` | admins | jamais |
@@ -66,6 +70,9 @@ Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œu
 | Envoi de vidéo inachevé | 24 h sans progrès, puis effacement |
 | Jetons de rafraîchissement | 30 jours après expiration ou révocation |
 | Audit d'accès | 1 an |
+| Signalement | ouvert jusqu'à la décision, puis 1 an après la décision (preuve de la modération, récidive), puis effacement ; auteur du signalement remplacé par « compte effacé » si son compte est supprimé |
+| Masquages | jusqu'à « Ne plus masquer » ou suppression de l'un des deux comptes |
+| Acceptation des règles | durée du compte |
 | Journal de sécurité du compte, journal d'administration | 1 an ; journal de sécurité effacé avec le compte |
 | Contact agriculteur | jusqu'à suppression par l'auteur ou suppression du nid ; recommandation : effacer en fin de saison (rappel dans l'app, plus tard) |
 | Sauvegardes Litestream | rétention 30 jours : une donnée effacée peut subsister jusqu'à 30 jours dans les sauvegardes chiffrées, jamais restaurée sauf sinistre (à indiquer dans la politique) |
@@ -82,6 +89,7 @@ Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œu
 | Retrait de l'acceptation | suppression du compte (les données d'observation peuvent être conservées anonymisées si l'utilisateur le choisit) |
 | Opposition, limitation | par contact du responsable (adresse à fournir dans la politique) |
 | Agriculteurs (personnes non utilisatrices) | demande au responsable ; un coordinateur ou admin efface le contact du nid |
+| Signalements (art. 15, 21, 23) | Auteur du signalement : ses signalements et leur état dans « Mes signalements » et dans `GET /me/export`. Personne visée : la mesure prise et son motif (journal de sécurité, `content_moderated`) et ses données d'export ; l'identité de l'auteur du signalement et son commentaire ne lui sont pas communiqués, pour protéger les droits d'autrui (art. 15.4) et éviter les représailles ; elle peut contester une mesure auprès du responsable (`SUPPORT_CONTACT`), un admin réexamine et peut restaurer ou réactiver. Pas de décision automatisée (art. 22) : la mise en retrait à 3 signalements est provisoire et sans effet sur le compte, toute mesure est prise par un humain |
 | Personne filmée ou photographiée (non utilisatrice) | demande au responsable ; un admin met la photo ou la vidéo en corbeille puis la supprime définitivement (`DELETE /photos/{id}` ou `/videos/{id}`, puis `DELETE /trash/{type}/{id}`) |
 
 ## 6. Sous-traitants et transferts
@@ -91,6 +99,8 @@ Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œu
 - Navigation externe (« rejoindre ») : ouverte dans l'app de navigation choisie par l'utilisateur, hors du traitement.
 - Aucun traceur, aucune mesure d'audience, aucun SDK publicitaire ou de crash tiers. Pas de bannière cookies nécessaire (seul stockage local technique).
 - GitHub (code, site statique, releases) : contient uniquement des données publiques pseudonymisées.
+
+Politique et fiches des stores : indiquer le signalement dans l'app, le masquage, le délai de premier examen (24 h), les mesures possibles (retrait, suspension), le contact `SUPPORT_CONTACT`.
 
 ## 7. Sécurité
 
@@ -113,3 +123,4 @@ Critères CNIL potentiellement réunis : données de localisation, croisement av
 9. Mentionner dans la politique les photos et vidéos (sans son), leurs règles de visibilité et de conservation, et la possibilité pour une personne filmée de demander la suppression.
 10. Indiquer dans la politique l'absence d'email, le délai de grâce de 28 jours, la corbeille de 90 jours, l'option d'effacement immédiat et la persistance de 30 jours dans les sauvegardes.
 11. Remplir les questionnaires des stores (Play « Sécurité des données », App Store « Confidentialité de l'app ») à partir du §3 : voir `store/`.
+12. Rédiger et publier les règles de la communauté (texte de `docs/domain/reference.md`) avec leur date (`TERMS_VERSION`) ; renseigner `SUPPORT_CONTACT` (ou laisser le défaut `PRIVACY_CONTACT_EMAIL`) ; s'organiser pour qu'un admin regarde les signalements au moins une fois par jour.

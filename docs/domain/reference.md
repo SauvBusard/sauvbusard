@@ -299,6 +299,56 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 | Quota | un média en corbeille compte dans le quota vidéo et le plafond global jusqu'à son effacement |
 | Compte | suppression avec délai de grâce de 28 jours (annulable), ou « Effacer immédiatement » ; voir architecture.md §8.6 |
 
+## Modération : règles, signalement, masquage
+
+Exigences des stores pour un contenu partagé entre utilisateurs (Google Play « Contenu généré par l'utilisateur », App Store 1.2) : conditions acceptées avant de publier, définition du contenu interdit, signalement et masquage dans l'app, modération par l'exploitant, contact publié. Filtrage en amont : chaque compte est validé par un administrateur avant de publier (« Comptes »), les médias sont vérifiés par le serveur (« Médias »).
+
+### Règles de la communauté (version `TERMS_VERSION`, acceptées à l'inscription)
+
+1. SauvBusard sert au suivi et à la protection des busards : publiez uniquement des observations, fiches, photos et vidéos liées à ce suivi.
+2. Interdit, sans tolérance : contenu sexuel, violent, haineux, discriminatoire, menaçant ou harcelant ; insultes ; usurpation d'identité ; publicité.
+3. Ne photographiez ni ne filmez de personnes reconnaissables ou de plaques d'immatriculation ; n'écrivez dans les notes aucune donnée personnelle d'un tiers.
+4. Pas de fausses données volontaires ni de dérangement des oiseaux pour obtenir une image.
+5. Tout contenu ou compte qui enfreint ces règles peut être signalé ; l'équipe l'examine sous 24 h (premier examen), retire le contenu et peut suspendre le compte.
+
+L'acceptation est versionnée séparément de la politique de confidentialité (`terms_acceptances`) : un changement des règles demande une nouvelle acceptation (`Me.terms_required`), sans toucher au consentement RGPD.
+
+### Signalement
+
+| Règle | Valeur |
+|---|---|
+| Cibles | `observation`, `nest`, `photo`, `video`, `user` (une visite ou un poussin se signale par sa fiche de nid) |
+| Motifs | `inappropriate` (contenu choquant ou inapproprié), `harassment` (harcèlement, insulte, menace), `personal_data` (personne, plaque ou donnée personnelle visible), `false_data` (donnée fausse ou canular), `spam` (publicité, hors sujet), `other` (autre) |
+| Commentaire | facultatif, 500 caractères au plus ; obligatoire pour `other` |
+| Unicité | un seul signalement ouvert par auteur du signalement et par cible ; renvoyer le même signalement est sans effet |
+| Interdits | signaler son propre contenu ou soi-même ; compte non `active` |
+| Limite | 20 signalements par utilisateur et par 24 h (429 `rate_limited`) |
+| Identité de l'auteur du signalement | visible des seuls administrateurs, jamais de la personne signalée |
+| Après envoi | « Signalement envoyé. Un administrateur l'examinera sous 24 h. » et proposition de masquer l'utilisateur ; liste « Mes signalements » avec l'état `open`, `dismissed` (sans suite) ou `actioned` (mesure prise), sans détail de la mesure |
+| Mise en retrait automatique | une photo, une vidéo, ou les notes d'une observation (`notes`) et les remarques d'un nid (`remarks`), signalées par 3 comptes actifs distincts : masquées pour tous sauf leur auteur et les admins jusqu'à décision (`under_review`). Les positions, statuts et données de suivi ne sont jamais masqués automatiquement. |
+
+### Masquage d'un utilisateur (« bloquer »)
+
+| Règle | Valeur |
+|---|---|
+| Qui | tout compte actif, envers tout autre compte sauf soi-même ; 500 masquages au plus |
+| Effet, pour celui qui masque seulement | pseudonyme remplacé par « Utilisateur masqué », profil remplacé par un écran « Vous avez masqué cet utilisateur » (avec « Ne plus masquer »), photos, vidéos et notes d'observation de cet utilisateur retirées ; sa recommandation éventuelle de cet utilisateur est retirée |
+| Ce qui reste visible | le marqueur et les données de suivi des observations et des nids (espèce, date, position selon le floutage, statut, protection, comptages, remarques de nid) : un nid ne doit jamais disparaître de la carte d'un bénévole, la protection passe avant |
+| Discrétion | jamais notifié ; l'utilisateur masqué ne voit aucune différence et peut toujours voter |
+| Annulation | Réglages > Utilisateurs masqués > « Ne plus masquer » |
+| Portée | le compte (tous les appareils), appliqué par le serveur et par le cache de l'app |
+
+### Modération
+
+| Règle | Valeur |
+|---|---|
+| Qui | administrateurs, en session 2FA, depuis le tableau de bord ; compteur sur l'accueil et bandeau dans l'app |
+| Délai annoncé | premier examen sous 24 h (fiches des stores, politique, règles) |
+| Décisions, par cible (closent tous les signalements ouverts de la cible) | `dismiss` (sans suite, la mise en retrait éventuelle est levée) ; `trash` (contenu en corbeille, l'auteur peut le voir mais pas le restaurer) ; `suspend` (compte de l'auteur suspendu) ; `trash_and_suspend` |
+| Information | l'auteur du contenu retiré ou du compte suspendu reçoit le motif dans son journal de sécurité (événement `content_moderated`, motif parmi la liste) ; l'auteur du signalement voit l'état final |
+| Traces | chaque décision écrit un `admin_events` |
+| Contact publié | `SUPPORT_CONTACT` (défaut : `PRIVACY_CONTACT_EMAIL`), affiché dans À propos, sur le site et dans les fiches des stores |
+
 ## Synthèse annuelle par zone (bilan « Mission rapaces »)
 
 Par espèce (BC, BSM, BDR) : couples observés, nids localisés ou suivis, nids avec intervention, nids en échec, nids avec succès, jeunes à l'envol, dont jeunes à l'envol grâce à la protection. Effort : nombre de bénévoles et de salariés, journées, kilomètres.
