@@ -14,7 +14,7 @@
   import { currentFilters, scope, setCross } from '../../../lib/opendata/scope.svelte';
   import { subtitleOf } from '../../../lib/opendata/scopeLabel';
   import { departementLabel, snapshot } from '../../../lib/opendata/snapshot.svelte';
-  import { LOW_NESTS, wilson } from '../../../lib/opendata/stats';
+  import { LOW_NESTS, MIN_N } from '../../../lib/opendata/stats';
   import { formatDate, formatInt, formatNumber } from '../../../lib/ui/format';
   import MapSvg, { type MapCell, type MapDot, type MapShape } from './MapSvg.svelte';
   import StatTable from './StatTable.svelte';
@@ -58,14 +58,14 @@
   function zoneTitle(z: Zone | undefined, name: string): string {
     if (!z) return `${name} : aucune donnée`;
     if (z.nests < LOW_NESTS) return `${name} : effectif faible (${formatInt(z.nests)} nid${z.nests > 1 ? 's' : ''})`;
-    if (z.rate === null) return `${name} : aucun nid terminé (${formatInt(z.nests)} nids)`;
+    if (z.rate === null || z.finished < MIN_N) return `${name} : n trop faible (${formatInt(z.finished)} nid${z.finished > 1 ? 's' : ''} terminé${z.finished > 1 ? 's' : ''} sur ${formatInt(z.nests)})`;
     return `${name} : ${formatNumber(z.rate * 100, 0)} % de succès sur ${formatInt(z.finished)} nids terminés`;
   }
 
   function rateFill(z: Zone | undefined, pal: Palette): { fill: string | null; hatched: boolean } {
     if (!z) return { fill: null, hatched: false };
     if (z.nests < LOW_NESTS) return { fill: null, hatched: true };
-    if (z.rate === null) return { fill: null, hatched: false };
+    if (z.rate === null || z.finished < MIN_N) return { fill: pal.dark ? '#33495A' : '#D8D2BC', hatched: false };
     return { fill: pal.seq[classOf(z.rate, RATE_THRESHOLDS)]!, hatched: false };
   }
 
@@ -226,6 +226,7 @@
           {/each}
         </span>
         {#if mode !== 'mailles'}
+          <span class="step"><i style:background={p.dark ? '#33495A' : '#D8D2BC'}></i>Moins de {MIN_N} nids terminés</span>
           <span class="step"><i class="hatch" style:--hatch={p.weak}></i>Effectif faible (moins de {LOW_NESTS} nids)</span>
         {:else}
           {#each speciesInMap as code (code)}

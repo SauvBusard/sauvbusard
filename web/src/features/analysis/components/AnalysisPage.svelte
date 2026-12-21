@@ -51,6 +51,7 @@
     gap: var(--space-4);
   }
   .titles {
+    flex: 1;
     display: grid;
     gap: var(--space-1);
     min-width: 0;

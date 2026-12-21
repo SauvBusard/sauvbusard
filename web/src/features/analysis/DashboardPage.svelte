@@ -67,7 +67,7 @@
     if (!baseline) return { trend: 'flat', tone: 'neutral' };
     const change = relativeChange(current[key], baseline.mean(key));
     if (change === null) return { trend: 'flat', tone: 'neutral' };
-    const text = `${change > 0 ? '+' : ''}${formatPercent(change)} vs moy. ${baseline.range}`;
+    const text = `${change > 0 ? '+' : ''}${formatPercent(change)}`;
     return { delta: text, trend: Math.abs(change) < 0.005 ? 'flat' : change > 0 ? 'up' : 'down', tone: 'neutral' };
   }
 
@@ -76,12 +76,14 @@
   const rateDelta = $derived.by(() => {
     if (!baseline || baseline.rate === null || rate.rate === null) return null;
     const pts = (rate.rate - baseline.rate) * 100;
-    return { text: `${pts > 0 ? '+' : ''}${Math.round(pts)}${NNBSP}pt vs moy. ${baseline.range}`, trend: Math.abs(pts) < 0.5 ? ('flat' as const) : pts > 0 ? ('up' as const) : ('down' as const) };
+    return { text: `${pts > 0 ? '+' : ''}${Math.round(pts)}${NNBSP}pt`, trend: Math.abs(pts) < 0.5 ? ('flat' as const) : pts > 0 ? ('up' as const) : ('down' as const) };
   });
 
   const phenoSpec = $derived(
     weeklyChartSpec(pheno.rows as SerieRow[], {
-      title: 'Phénologie hebdomadaire',
+      title: 'Phénologie hebdomadaire (nombre par semaine)',
+      height: 430,
+      order: (['observations', 'laying', 'fledging', 'harvest'] as PhenologyMeasure[]).map((m) => PHENOLOGY_LABELS[m]),
       subtitle: subtitleOf(filters, snapshot.catalog, [{ label: 'observations', value: sample.rows[0]?.observations ?? 0 }, { label: 'nids', value: sample.rows[0]?.nests ?? 0 }], generated),
       colors: Object.fromEntries((['observations', 'laying', 'fledging', 'harvest'] as PhenologyMeasure[]).map((m, i) => [PHENOLOGY_LABELS[m], p.series[i]!])),
       selected: scope.cross.week ?? null,
@@ -128,19 +130,24 @@
 
 <AnalysisPage title="Tableau de bord" lead="Bilan de la saison pour la zone choisie. Un clic ou une brosse sur un graphe filtre les autres.">
   {#if yearly.error}<p class="error" role="alert">{yearly.error}</p>{/if}
+  {#if baseline}
+    <p class="baseline">Variation par rapport à la moyenne des saisons {baseline.range}.</p>
+  {/if}
   <div class="tiles" aria-busy={!ready}>
     {#each tiles as t (t.key)}
       <Tile label={t.label} value={t.value} delta={t.delta} trend={t.trend} deltaTone={t.tone} testid={`analysis.tile.${t.key}`} />
     {/each}
-    <Tile
-      label="Taux de succès"
-      value={finished ? formatPercent(rate.rate) : '–'}
-      delta={rateDelta?.text}
-      trend={rateDelta?.trend ?? 'flat'}
-      interval={intervalText}
-      n={finished}
-      testid="analysis.tile.success_rate"
-    />
+    <div class={{ weak: finished < MIN_N }}>
+      <Tile
+        label="Taux de succès"
+        value={finished ? formatPercent(rate.rate) : '–'}
+        delta={rateDelta?.text}
+        trend={rateDelta?.trend ?? 'flat'}
+        interval={intervalText}
+        n={finished}
+        testid="analysis.tile.success_rate"
+      />
+    </div>
     <Tile label="Jeunes à l'envol" value={formatInt(current.fledged_total)} {...(() => { const d = deltaOf('fledged_total'); return { delta: d.delta, trend: d.trend }; })()} testid="analysis.tile.fledged_total" />
     <Tile label="Dont grâce à la protection" value={formatInt(current.fledged_thanks_to_protection)} testid="analysis.tile.fledged_thanks_to_protection" />
   </div>
@@ -172,8 +179,19 @@
 <style>
   .tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: var(--space-3);
+  }
+  .tiles > :global(*) {
+    min-width: 0;
+  }
+  .weak :global(.value) {
+    color: var(--text-muted);
+  }
+  .baseline {
+    margin-bottom: calc(-1 * var(--space-2));
+    font: var(--text-sm);
+    color: var(--text-muted);
   }
   .grid {
     display: grid;
@@ -182,6 +200,9 @@
     align-items: start;
   }
   @media (max-width: 1279px) {
+    .tiles {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
     .grid {
       grid-template-columns: minmax(0, 1fr);
     }

@@ -16,7 +16,12 @@ export function scopeParts(f: Filters, catalog: Catalog | null, opts: { year?: b
   return parts;
 }
 
+function agree(label: string, value: number): string {
+  if (value >= 2) return label;
+  return label.replace(/^(\S+?)s\b/, '$1').replace(/\bterminés\b/, 'terminé');
+}
+
 export function subtitleOf(f: Filters, catalog: Catalog | null, n: { label: string; value: number }[], generatedAt: string | null, opts: { year?: boolean } = {}): string {
-  const sizes = n.map((s) => `${formatInt(s.value)} ${s.label}`).join(', ');
+  const sizes = n.map((s) => `${formatInt(s.value)} ${agree(s.label, s.value)}`).join(', ');
   return `${scopeParts(f, catalog, opts).join(' · ')} · n = ${sizes} · Données du ${formatDate(generatedAt)}`;
 }

@@ -33,7 +33,7 @@
   const colors = $derived.by(() => {
     if (scope.compare) {
       const years = [...new Set(weekly.rows.map((r) => r.serie))].sort();
-      const ramp = [p.seq[1]!, p.seq[2]!, p.seq[3]!, p.seq[4]!];
+      const ramp = p.ramp;
       return Object.fromEntries(years.map((y, i) => [y, years.length <= 1 ? ramp[3]! : ramp[Math.round((i / (years.length - 1)) * 3)]!]));
     }
     return Object.fromEntries(MEASURES.map((m, i) => [PHENOLOGY_LABELS[m], p.series[i % p.series.length]!]));
@@ -41,7 +41,9 @@
 
   const spec = $derived(
     weeklyChartSpec(weekly.rows as SerieRow[], {
-      title: scope.compare ? `${PHENOLOGY_LABELS[measure]} par semaine, une courbe par saison` : 'Phénologie hebdomadaire',
+      title: scope.compare ? `${PHENOLOGY_LABELS[measure]} par semaine, une courbe par saison` : 'Phénologie hebdomadaire (nombre par semaine)',
+      order: MEASURES.map((m) => PHENOLOGY_LABELS[m]),
+      height: 360,
       subtitle: subtitleOf(filters, snapshot.catalog, sizes, generated, { year: !scope.compare }),
       colors,
       selected: scope.cross.week ?? null,

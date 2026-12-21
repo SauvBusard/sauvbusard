@@ -12,6 +12,7 @@ export interface Palette {
   species: Record<string, string>;
   series: string[];
   seq: string[];
+  ramp: string[];
   div: string[];
   font: string;
 }
@@ -31,6 +32,7 @@ export const LIGHT: Palette = {
   species: species('light'),
   series: ['#14503F', '#1F4E8C', '#8A5A00', '#7A3B33', '#5E6A72'],
   seq: ['#EAF2E6', '#BFD9C3', '#8CBBA0', '#4F8F74', '#14503F'],
+  ramp: ['#5E9A80', '#3F8268', '#25644F', '#0C3D2F'],
   div: ['#B3261E', '#E39A8E', '#F4EEDB', '#8CBBA0', '#14503F'],
   font: FONT,
 };
@@ -46,6 +48,7 @@ export const DARK: Palette = {
   species: species('dark'),
   series: ['#6FCFA6', '#9CC3F5', '#E8B04B', '#E39A8E', '#A9B4BB'],
   seq: ['#1D3A33', '#27574A', '#3A7F68', '#5CAF90', '#9BE3C4'],
+  ramp: ['#5CAF90', '#7DC9A9', '#A1E0C5', '#D2F5E6'],
   div: ['#F28B82', '#9A5B55', '#2B3F4B', '#3A7F68', '#6FCFA6'],
   font: FONT,
 };

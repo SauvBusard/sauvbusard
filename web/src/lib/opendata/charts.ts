@@ -19,6 +19,33 @@ export interface Plain {
   [key: string]: unknown;
 }
 
+const SYMBOLS = ['circle', 'square', 'triangle', 'diamond', 'cross'] as const;
+const DASHES = [undefined, '7 3', '2 3', '10 3 2 3', '5 2 1 2'];
+
+export interface LegendEntry {
+  label: string;
+  color: string;
+  symbol: (typeof SYMBOLS)[number];
+}
+
+export function legendMarks(entries: LegendEntry[], p: Palette, left: number, top: number): Plot.Markish[] {
+  const marks: Plot.Markish[] = [];
+  let x = 0;
+  for (const e of entries) {
+    marks.push(
+      Plot.dot([0], { frameAnchor: 'top-left', dx: -left + 8 + x, dy: -top + 8, symbol: e.symbol, r: 4, stroke: e.color, fill: e.symbol === 'cross' ? e.color : p.surface, strokeWidth: 1.75 }),
+      Plot.text([e.label], { frameAnchor: 'top-left', dx: -left + 20 + x, dy: -top + 8, textAnchor: 'start', fill: p.text, fontWeight: 600, fontSize: 12 }),
+    );
+    x += 34 + e.label.length * 6.4;
+  }
+  return marks;
+}
+
+export function integerTicks(max: number, target = 6): number[] {
+  const step = Math.max(1, Math.ceil(max / target));
+  return Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step);
+}
+
 export const MARGINS = { top: 12, right: 16, bottom: 36, left: 48 };
 
 export function baseOptions(p: Palette, width: number, spec: Pick<ChartSpec, 'height' | 'margins'>): Plot.PlotOptions {
@@ -140,8 +167,6 @@ export interface SerieRow {
   n: number;
 }
 
-const SYMBOLS = ['circle', 'square', 'triangle', 'diamond', 'cross'] as const;
-const DASHES = ['', '7 3', '2 3', '10 3 2 3', '1 0'];
 
 export interface WeeklyOptions {
   colors: Record<string, string>;
@@ -149,22 +174,30 @@ export interface WeeklyOptions {
   emphasis?: string;
   title: string;
   subtitle: string;
-  yLabel?: string;
+  height?: number;
+  order?: string[];
 }
 
 export function weeklyChartSpec(rows: SerieRow[], opts: WeeklyOptions): ChartSpec {
-  const series = [...new Set(rows.map((r) => r.serie))];
+  const found = [...new Set(rows.map((r) => r.serie))];
+  const series = opts.order ? [...opts.order.filter((s) => found.includes(s)), ...found.filter((s) => !opts.order!.includes(s))] : found.sort();
   const weeks = rows.map((r) => r.wk);
   const lo = Math.min(14, ...weeks);
   const hi = Math.max(36, ...weeks);
-  const height = 280;
-  const margins = { top: 12, right: 150, bottom: 40, left: 48 };
+  const first = weeks.length ? Math.min(...weeks) : lo;
+  const last = weeks.length ? Math.max(...weeks) : hi;
+  const height = opts.height ?? 300;
+  const margins = { top: 34, right: 16, bottom: 40, left: 40 };
   const byWeek = new Map<number, Record<string, number>>();
   for (const r of rows) {
     const line = byWeek.get(r.wk) ?? {};
     line[r.serie] = r.n;
     byWeek.set(r.wk, line);
   }
+  const filled: SerieRow[] = series.flatMap((serie) => {
+    const own = new Map(rows.filter((r) => r.serie === serie).map((r) => [r.wk, r.n]));
+    return Array.from({ length: last - first + 1 }, (_, i) => ({ serie, wk: first + i, n: own.get(first + i) ?? 0 }));
+  });
   const weekList = [...byWeek.keys()].sort((a, b) => a - b);
   const total = rows.reduce((s, r) => s + r.n, 0);
   return {
@@ -178,20 +211,26 @@ export function weeklyChartSpec(rows: SerieRow[], opts: WeeklyOptions): ChartSpe
     options: (p, width) => ({
       ...baseOptions(p, width, { height, margins }),
       x: { label: 'Semaine ISO', domain: [lo - 0.5, hi + 0.5], tickFormat: 'd', ticks: Math.min(12, hi - lo), grid: false },
-      y: { label: 'Effectif', grid: true, nice: true, tickFormat: (d: number) => formatInt(d) },
+      y: { label: null, grid: true, ticks: integerTicks(Math.max(1, ...filled.map((r) => r.n))), tickFormat: (d: number) => formatInt(d) },
       marks: [
         Plot.ruleY([0], { stroke: p.grid }),
         ...(opts.selected ? [Plot.rectX([{ a: opts.selected[0] - 0.5, b: opts.selected[1] + 0.5 }], { x1: 'a', x2: 'b', fill: p.primary, fillOpacity: 0.12 })] : []),
         ...series.flatMap((serie, i) => {
-          const data = rows.filter((r) => r.serie === serie);
+          const data = filled.filter((r) => r.serie === serie);
+          const events = data.filter((r) => r.n > 0);
           const color = opts.colors[serie] ?? p.series[i % p.series.length]!;
-          const width2 = opts.emphasis && opts.emphasis !== serie ? 1.5 : 2.25;
+          const strong = !opts.emphasis || opts.emphasis === serie;
           return [
-            Plot.lineY(data, { x: 'wk', y: 'n', stroke: color, strokeWidth: width2, strokeDasharray: DASHES[i % DASHES.length], curve: 'monotone-x' }),
-            Plot.dot(data, { x: 'wk', y: 'n', stroke: color, fill: p.surface, symbol: SYMBOLS[i % SYMBOLS.length], r: 3, strokeWidth: 1.5, tip: true, title: (r: SerieRow) => `${serie}\nSemaine ${r.wk} : ${formatInt(r.n)}` }),
-            Plot.text(data, Plot.selectLast({ x: 'wk', y: 'n', text: () => serie, fill: color, dx: 8, textAnchor: 'start', fontWeight: 600 })),
+            Plot.lineY(data, { x: 'wk', y: 'n', stroke: color, strokeWidth: strong ? 2.25 : 1.5, strokeDasharray: DASHES[i % DASHES.length] }),
+            Plot.dot(events, { x: 'wk', y: 'n', stroke: color, fill: p.surface, symbol: SYMBOLS[i % SYMBOLS.length], r: 3, strokeWidth: 1.5, tip: true, title: (r: SerieRow) => `${serie}\nSemaine ${r.wk} : ${formatInt(r.n)}` }),
           ];
         }),
+        ...legendMarks(
+          series.map((serie, i) => ({ label: serie, color: opts.colors[serie] ?? p.series[i % p.series.length]!, symbol: SYMBOLS[i % SYMBOLS.length]! })),
+          p,
+          margins.left,
+          margins.top,
+        ),
       ],
     }),
   };
@@ -265,8 +304,15 @@ export function pairedRateChartSpec(args: { title: string; subtitle: string; fir
             }),
           ];
         }),
-        Plot.text([`● ${args.withLabel}`], { frameAnchor: 'top-left', dx: -margins.left + 6, dy: -22, fill: p.primary, fontWeight: 600 }),
-        Plot.text([`■ ${args.withoutLabel}`], { frameAnchor: 'top-left', dx: -margins.left + 150, dy: -22, fill: p.series[2], fontWeight: 600 }),
+        ...legendMarks(
+          [
+            { label: args.withLabel, color: p.primary, symbol: 'circle' },
+            { label: args.withoutLabel, color: p.series[2]!, symbol: 'square' },
+          ],
+          p,
+          margins.left,
+          margins.top,
+        ),
       ],
     }),
   };
