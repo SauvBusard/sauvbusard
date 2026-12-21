@@ -1,0 +1,203 @@
+import { test, expect } from './support/step'
+import { tid } from './support/web'
+import { apiUrl, dataset } from './support/seed'
+import { login, logout, serverLog, totp } from './support/real'
+
+const runTag = Date.now().toString(36)
+
+test('P36 Session web, double authentification, états du compte @web', async ({ page, context, step }) => {
+  const cookies = async () => (await context.cookies()).find((c) => c.name === 'sb_refresh')
+
+  await step('P36.01', 'Mauvais mot de passe : erreur et focus', async () => {
+    await login(page, 'obs_alice', { pass: 'mauvais-mdp-123' })
+    await expect(tid(page, 'auth.error')).toContainText('Pseudonyme ou mot de passe incorrect')
+    await expect(tid(page, 'auth.login.password')).toBeFocused()
+  })
+
+  await step('P36.02', 'Administrateur : code faux puis juste', async () => {
+    await login(page, 'admin_dan')
+    await expect(tid(page, 'auth.mfa.screen')).toBeVisible()
+    await tid(page, 'auth.mfa.code').fill('000000')
+    await tid(page, 'auth.mfa.submit').click()
+    await expect(tid(page, 'auth.error')).toContainText('Code incorrect')
+    await tid(page, 'auth.mfa.code').fill(totp())
+    await tid(page, 'auth.mfa.submit').click()
+    await expect(page).toHaveURL(/\/carte/)
+    await expect(tid(page, 'sidebar.group.admin')).toBeVisible()
+  })
+
+  await step('P36.03', 'Cookie sb_refresh durci, aucun jeton dans le stockage', async () => {
+    const c = await cookies()
+    expect(c, 'cookie sb_refresh').toBeTruthy()
+    expect(c!.httpOnly).toBe(true)
+    expect(c!.secure).toBe(true)
+    expect(c!.sameSite).toBe('Strict')
+    expect(c!.path).toBe('/api/v1/auth')
+    const storage = await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }))
+    const all = JSON.stringify(storage)
+    expect(all).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}/)
+    expect(Object.keys(storage.local).filter((k) => k.startsWith('sb.u.') && /\d{1,2}\.\d{3,}/.test(storage.local[k]))).toEqual([])
+  })
+
+  await step('P36.04', 'Rechargement : toujours connecté, même vue', async () => {
+    const url = page.url()
+    await page.reload()
+    await expect(tid(page, 'topbar.account')).toBeVisible()
+    expect(page.url()).toBe(url)
+  })
+
+  await step('P36.05', 'Deux onglets pendant plus de 30 s : aucune réutilisation de jeton', async () => {
+    const other = await context.newPage()
+    await other.goto('/nids')
+    await expect(tid(other, 'ws.table')).toBeVisible()
+    const deadline = Date.now() + 32_000
+    let i = 0
+    while (Date.now() < deadline) {
+      const p = i++ % 2 === 0 ? page : other
+      await p.evaluate(() => fetch('/api/v1/me', { credentials: 'include' }).catch(() => null))
+      await p.getByTestId('topbar.search').click()
+      await p.keyboard.press('Escape')
+    }
+    await expect(tid(page, 'topbar.account')).toBeVisible()
+    await expect(tid(other, 'topbar.account')).toBeVisible()
+    expect(serverLog()).not.toContain('refresh_reused')
+    await other.close()
+  })
+
+  await step('P36.06', 'Déconnexion d’un onglet : l’autre revient à la connexion', async () => {
+    const other = await context.newPage()
+    await other.goto('/nids')
+    await expect(tid(other, 'topbar.account')).toBeVisible()
+    await logout(page)
+    await expect(tid(other, 'auth.login.screen')).toBeVisible({ timeout: 2_000 })
+    await other.close()
+  })
+
+  await step('P36.07', 'Refresh : ancien cookie, absence de en-tête, origine inconnue', async () => {
+    await login(page, 'obs_alice')
+    await expect(tid(page, 'topbar.account')).toBeVisible()
+    const cookie = await cookies()
+    const header = `sb_refresh=${cookie!.value}`
+    const base = { method: 'POST', headers: { cookie: header, origin: apiUrl.replace(/:\d+$/, ':18792') } }
+    const noHeader = await fetch(`${apiUrl}/api/v1/auth/refresh`, base)
+    expect([400, 401, 403]).toContain(noHeader.status)
+    const badOrigin = await fetch(`${apiUrl}/api/v1/auth/refresh`, { method: 'POST', headers: { cookie: header, origin: 'https://exemple.test', 'x-requested-with': 'sauvbusard' } })
+    expect([400, 401, 403]).toContain(badOrigin.status)
+    const ok = await fetch(`${apiUrl}/api/v1/auth/refresh`, { method: 'POST', headers: { ...base.headers, 'x-requested-with': 'sauvbusard' } })
+    expect(ok.status).toBe(200)
+    const replay = await fetch(`${apiUrl}/api/v1/auth/refresh`, { method: 'POST', headers: { ...base.headers, 'x-requested-with': 'sauvbusard' } })
+    expect(replay.status).toBe(401)
+    await context.clearCookies()
+  })
+
+  await step('P36.08', 'Politique de confidentialité à accepter', async () => {
+    await login(page, 'obs_ancien')
+    await expect(tid(page, 'gate.consent')).toBeVisible()
+    await expect(tid(page, 'sidebar')).toHaveCount(0)
+    await tid(page, 'gate.consent.accept').click()
+    await expect(page).toHaveURL(/\/carte/)
+    await expect(tid(page, 'ws.map')).toBeVisible()
+    await logout(page)
+  })
+
+  await step('P36.09', 'Nouvelles règles à accepter', async () => {
+    await login(page, 'obs_regles')
+    await expect(tid(page, 'gate.terms')).toBeVisible()
+    await tid(page, 'gate.terms.accept').click()
+    await expect(page).toHaveURL(/\/carte/)
+    await logout(page)
+  })
+
+  await step('P36.10', 'Compte suspendu', async () => {
+    await login(page, 'obs_suspendu')
+    await expect(tid(page, 'auth.error')).toContainText('Compte suspendu')
+  })
+
+  await step.bug('P36.10b', 'Compte refusé avec son motif', 'seed-refuse-purgé-par-la-rétention', async () => {
+    await login(page, 'obs_refuse')
+    await expect(tid(page, 'auth.error')).toContainText('Compte refusé : Compte de test refusé')
+  })
+
+  const pseudo = `qa_web_${runTag}`
+  await step('P36.11', 'Inscription : mot de passe court, consentements', async () => {
+    await page.goto('/connexion')
+    await tid(page, 'auth.login.to_register').click()
+    await tid(page, 'auth.register.pseudonym').fill(pseudo)
+    await tid(page, 'auth.register.password').fill('court')
+    await tid(page, 'auth.register.note').fill('Bénévole fictif')
+    await expect(page.getByText('10 caractères minimum.', { exact: true })).toBeVisible()
+    await tid(page, 'auth.register.password').fill('Busard-QA-2026!')
+    await expect(page.getByText('10 caractères minimum.', { exact: true })).toHaveCount(0)
+    await tid(page, 'auth.register.consent').check()
+    await expect(tid(page, 'auth.register.submit')).toBeDisabled()
+  })
+
+  await step('P36.12', 'Inscription : codes de secours puis attente', async () => {
+    await tid(page, 'auth.register.rules').check()
+    await tid(page, 'auth.register.submit').click()
+    await expect(tid(page, 'auth.recovery_codes.list').locator('li')).toHaveCount(10)
+    const first = (await tid(page, 'auth.recovery_codes.list').locator('li').first().innerText()).trim()
+    expect(first).toMatch(/[a-z2-7]{4}-[a-z2-7]{4}-[a-z2-7]{4}$/)
+    await expect(tid(page, 'auth.recovery_codes.continue')).toBeDisabled()
+    await tid(page, 'auth.recovery_codes.confirm').check()
+    await tid(page, 'auth.recovery_codes.continue').click()
+    await expect(tid(page, 'gate.pending')).toBeVisible()
+    await expect(tid(page, 'sidebar.group.field')).toHaveCount(0)
+    await expect(tid(page, 'topbar.account')).toBeVisible()
+  })
+
+  await step('P36.13', 'Mot de passe oublié avec un code de secours', async () => {
+    await logout(page)
+    await tid(page, 'auth.login.forgot').click()
+    await tid(page, 'auth.recover.login').fill('obs_bruno')
+    const code = (dataset.users.find((u: { pseudonym: string }) => u.pseudonym === 'obs_bruno').recovery_codes as string[])[0]
+    await tid(page, 'auth.recover.code').fill(code)
+    await tid(page, 'auth.recover.new_password').fill('Nouveau-Busard-2026!')
+    await tid(page, 'auth.recover.submit').click()
+    await expect(page).toHaveURL(/\/carte/)
+    await expect(tid(page, 'ws.map')).toBeVisible()
+    await logout(page)
+  })
+
+  await step('P36.14', 'Sans « Rester connecté » : cookie de 24 h', async () => {
+    await login(page, 'obs_alice')
+    await expect(tid(page, 'topbar.account')).toBeVisible()
+    const c = (await cookies())!
+    const days = (c.expires - Date.now() / 1000) / 86400
+    expect(days).toBeGreaterThan(0.9)
+    expect(days).toBeLessThan(1.1)
+    await logout(page)
+  })
+
+  await step('P36.15', '« Rester connecté » : cookie de 30 jours repoussé', async () => {
+    await login(page, 'obs_alice', { remember: true })
+    await expect(tid(page, 'topbar.account')).toBeVisible()
+    const before = (await cookies())!
+    expect((before.expires - Date.now() / 1000) / 86400).toBeGreaterThan(29)
+    await expect
+      .poll(
+        async () => {
+          await page.reload()
+          await expect(tid(page, 'topbar.account')).toBeVisible()
+          return (await cookies())!.expires
+        },
+        { timeout: 30_000 }
+      )
+      .toBeGreaterThan(before.expires)
+    await logout(page)
+  })
+
+  await step('P36.16', 'Actualiser les données : administrateur seulement', async () => {
+    await login(page, 'admin_dan', { code: totp() })
+    await expect(tid(page, 'topbar.account')).toBeVisible()
+    await tid(page, 'topbar.search').click()
+    await tid(page, 'palette.input').fill('actualiser')
+    await tid(page, 'palette.action.refresh_snapshot').click()
+    await expect(tid(page, 'toast').filter({ hasText: 'Actualisation des données lancée.' })).toBeVisible()
+    await logout(page)
+    await login(page, 'obs_alice')
+    await tid(page, 'topbar.search').click()
+    await tid(page, 'palette.input').fill('actualiser')
+    await expect(tid(page, 'palette.action.refresh_snapshot')).toHaveCount(0)
+  })
+})
