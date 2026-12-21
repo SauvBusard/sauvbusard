@@ -229,7 +229,7 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
     if row.get::<Option<String>, _>("deleted_at").is_some() {
         return Ok(());
     }
-    let now = time::now();
+    let now = state.clock.stamp();
     let seq = db::next_seq(&mut tx).await?;
     sqlx::query("UPDATE observations SET deleted_at = ?1, updated_at = ?1, seq = ?2 WHERE id = ?3")
         .bind(&now)
@@ -238,6 +238,7 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    crate::stats::clear_cache();
     Ok(())
 }
 

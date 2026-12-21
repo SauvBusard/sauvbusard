@@ -4,7 +4,8 @@ use crate::app::AppState;
 use crate::db;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult};
-use crate::photos::{PhotoStore, full_key, thumb_key};
+use crate::photos::PhotoStore;
+use crate::trash::{Files, remove_files};
 use chrono::{DateTime, Duration, Utc};
 use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection, SqlitePool};
@@ -522,16 +523,18 @@ pub async fn erase_user(
     mode: &str,
 ) -> Result<(), sqlx::Error> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let mut photo_ids: Vec<String> = Vec::new();
+    let mut files = Files::default();
     if mode == "delete" {
-        photo_ids = sqlx::query_scalar(
-            "SELECT id FROM photos WHERE author_id = ?1
-             OR observation_id IN (SELECT id FROM observations WHERE author_id = ?1)
-             OR nest_id IN (SELECT id FROM nests WHERE author_id = ?1)",
-        )
-        .bind(user_id)
-        .fetch_all(&mut *tx)
-        .await?;
+        for (table, out) in [("photos", &mut files.photos), ("videos", &mut files.videos)] {
+            *out = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                "SELECT id FROM {table} WHERE author_id = ?1
+                 OR observation_id IN (SELECT id FROM observations WHERE author_id = ?1)
+                 OR nest_id IN (SELECT id FROM nests WHERE author_id = ?1)"
+            )))
+            .bind(user_id)
+            .fetch_all(&mut *tx)
+            .await?;
+        }
         for table in [
             "videos",
             "photos",
@@ -559,9 +562,6 @@ pub async fn erase_user(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    for id in photo_ids {
-        let _ = store.delete(&full_key(&id)).await;
-        let _ = store.delete(&thumb_key(&id)).await;
-    }
+    remove_files(store, &files).await;
     Ok(())
 }

@@ -108,6 +108,20 @@ pub struct Config {
     pub account_deletion_grace_days: u32,
     #[arg(long, env = "WEB_SESSION_TTL_H", default_value_t = 12)]
     pub web_session_ttl_h: u64,
+    #[arg(
+        long,
+        env = "VIDEO_QUOTA_BYTES_PER_USER",
+        default_value_t = 536_870_912
+    )]
+    pub video_quota_bytes_per_user: u64,
+    #[arg(
+        long,
+        env = "MEDIA_STORAGE_MAX_BYTES",
+        default_value_t = 21_474_836_480
+    )]
+    pub media_storage_max_bytes: u64,
+    #[arg(long, env = "LITESTREAM_METRICS_URL")]
+    pub litestream_metrics_url: Option<String>,
 }
 
 impl Config {

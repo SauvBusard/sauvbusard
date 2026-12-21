@@ -1,12 +1,12 @@
 use super::util::Params;
 use crate::app::AppState;
 use crate::auth::extract::AuthUser;
-use crate::db;
 use crate::domain::spec::valid_id;
 use crate::domain::store::photo_json;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult, FieldError};
 use crate::photos::{full_key, process_image, thumb_key};
+use crate::trash::{Kind, bump_parent, soft_delete_media};
 use axum::Json;
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderValue, StatusCode, header};
@@ -143,7 +143,7 @@ pub async fn upload(
         .bind(time::now())
         .execute(&mut *tx)
         .await?;
-    bump_parent(&mut tx, table, &parent_id).await?;
+    bump_parent(&mut tx, Kind::Photo, &id).await?;
     let row = sqlx::query("SELECT * FROM photos WHERE id = ?")
         .bind(&id)
         .fetch_one(&mut *tx)
@@ -152,25 +152,9 @@ pub async fn upload(
     Ok((StatusCode::CREATED, Json(photo_json(&row))).into_response())
 }
 
-async fn bump_parent(
-    conn: &mut sqlx::SqliteConnection,
-    table: &str,
-    id: &str,
-) -> Result<(), sqlx::Error> {
-    let seq = db::next_seq(conn).await?;
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "UPDATE {table} SET seq = ? WHERE id = ?"
-    )))
-    .bind(seq)
-    .bind(id)
-    .execute(conn)
-    .await?;
-    Ok(())
-}
-
 pub async fn get(
     State(state): State<AppState>,
-    AuthUser(_): AuthUser,
+    AuthUser(actor): AuthUser,
     Path(id): Path<String>,
     Query(p): Query<Params>,
 ) -> ApiResult<Response> {
@@ -180,13 +164,19 @@ pub async fn get(
         Some(_) => return Err(ApiError::invalid("size", "must be thumb or full")),
     };
     let row = sqlx::query(
-        "SELECT p.id FROM photos p LEFT JOIN observations o ON o.id = p.observation_id LEFT JOIN nests n ON n.id = p.nest_id
-         WHERE p.id = ? AND COALESCE(o.deleted_at, n.deleted_at) IS NULL",
+        "SELECT p.author_id, p.deleted_at, COALESCE(o.deleted_at, n.deleted_at) AS parent_deleted_at FROM photos p
+         LEFT JOIN observations o ON o.id = p.observation_id LEFT JOIN nests n ON n.id = p.nest_id WHERE p.id = ?",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
-    .await?;
-    if row.is_none() {
+    .await?
+    .ok_or_else(ApiError::not_found)?;
+    let trashed = row.get::<Option<String>, _>("deleted_at").is_some()
+        || row.get::<Option<String>, _>("parent_deleted_at").is_some();
+    if trashed
+        && !actor.is_admin()
+        && !actor.is_author(row.get::<Option<String>, _>("author_id").as_deref())
+    {
         return Err(ApiError::not_found());
     }
     let key = if thumb { thumb_key(&id) } else { full_key(&id) };
@@ -211,29 +201,6 @@ pub async fn delete(
     AuthUser(actor): AuthUser,
     Path(id): Path<String>,
 ) -> ApiResult<StatusCode> {
-    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let row = sqlx::query("SELECT author_id, observation_id, nest_id FROM photos WHERE id = ?")
-        .bind(&id)
-        .fetch_optional(&mut *tx)
-        .await?;
-    let Some(row) = row else {
-        return Err(ApiError::not_found());
-    };
-    if !actor.is_author(row.get::<Option<String>, _>("author_id").as_deref()) {
-        return Err(ApiError::forbidden("forbidden"));
-    }
-    sqlx::query("DELETE FROM photos WHERE id = ?")
-        .bind(&id)
-        .execute(&mut *tx)
-        .await?;
-    if let Some(o) = row.get::<Option<String>, _>("observation_id") {
-        bump_parent(&mut tx, "observations", &o).await?;
-    }
-    if let Some(n) = row.get::<Option<String>, _>("nest_id") {
-        bump_parent(&mut tx, "nests", &n).await?;
-    }
-    tx.commit().await?;
-    let _ = state.photos.delete(&full_key(&id)).await;
-    let _ = state.photos.delete(&thumb_key(&id)).await;
+    soft_delete_media(&state, &actor, Kind::Photo, &id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

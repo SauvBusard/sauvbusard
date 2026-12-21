@@ -134,15 +134,18 @@ async fn photo_upload_strips_exif_and_is_idempotent() {
         app.delete(&format!("/photos/{pid}"), ALICE).await,
         StatusCode::NO_CONTENT
     );
-    let (s, _, _) = app
-        .send_raw(
-            Method::GET,
-            &format!("/api/v1/photos/{pid}"),
-            Some(&t),
-            None,
-        )
-        .await;
-    assert_eq!(s, StatusCode::NOT_FOUND);
+    let bob = app.token(BOB);
+    for (token, expected) in [(&bob, StatusCode::NOT_FOUND), (&t, StatusCode::OK)] {
+        let (s, _, _) = app
+            .send_raw(
+                Method::GET,
+                &format!("/api/v1/photos/{pid}"),
+                Some(token),
+                None,
+            )
+            .await;
+        assert_eq!(s, expected);
+    }
 }
 
 #[tokio::test]
