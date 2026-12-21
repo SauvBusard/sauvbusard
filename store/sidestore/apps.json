@@ -12,7 +12,7 @@
       "developerName": "SauvBusard",
       "subtitle": "Recensement des busards",
       "localizedDescription": "SauvBusard aide les bénévoles à recenser les busards et à suivre leurs nids sur le terrain, avec ou sans réseau. Projet libre mené en partenariat avec la LPO Meurthe-et-Moselle, Meuse, Vosges (association locale de la LPO).",
-      "iconURL": "https://raw.githubusercontent.com/SauvBusard/sauvbusard/main/brand/out/icon-1024.png",
+      "iconURL": "https://raw.githubusercontent.com/SauvBusard/sauvbusard/main/store/sidestore/icon.png",
       "category": "utilities",
       "versions": [
         {
