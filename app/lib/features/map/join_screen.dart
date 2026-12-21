@@ -153,7 +153,6 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
   @override
   Widget build(BuildContext context) {
     final target = ref.watch(joinTargetProvider(widget.id));
-    final sb = context.sb;
     final data = target.value;
     final ready = data != null && data.joinable;
     return QaId(

@@ -43,13 +43,34 @@ BoxDecoration _choiceDecoration(SbTheme sb, bool selected, bool enabled, double 
   );
 }
 
+const sbSelectedBadgeKey = ValueKey<String>('sb.selected_badge');
+
 class _SelectedBadge extends StatelessWidget {
-  const _SelectedBadge();
+  const _SelectedBadge({this.top = -5, this.right = -5});
+
+  final double top;
+  final double right;
 
   @override
   Widget build(BuildContext context) {
     final c = context.sb.colors;
-    return SbCheckMark(size: 18, color: c.selected, background: c.onSelected);
+    return Positioned(
+      top: top,
+      right: right,
+      child: IgnorePointer(
+        child: Container(
+          key: sbSelectedBadgeKey,
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            color: c.onSelected,
+            shape: BoxShape.circle,
+            border: Border.all(color: c.selected, width: 2),
+          ),
+          child: Icon(Icons.check_rounded, size: 12, color: c.selected),
+        ),
+      ),
+    );
   }
 }
 
@@ -176,6 +197,7 @@ class _SbChoiceTilesState<T> extends State<SbChoiceTiles<T>> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: _choiceDecoration(sb, selected, choice.enabled, SbRadius.m),
         child: Stack(
+          clipBehavior: Clip.none,
           children: [
             Row(
               children: [
@@ -208,7 +230,7 @@ class _SbChoiceTilesState<T> extends State<SbChoiceTiles<T>> {
                 ),
               ],
             ),
-            if (selected) const Positioned(top: 0, right: 0, child: _SelectedBadge()),
+            if (selected) const _SelectedBadge(top: -13, right: -19),
           ],
         ),
       ),
@@ -319,6 +341,7 @@ class SbSegmented<T> extends StatelessWidget {
               ),
         child: Stack(
           alignment: Alignment.center,
+          clipBehavior: Clip.none,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -339,7 +362,7 @@ class SbSegmented<T> extends StatelessWidget {
                 ),
               ],
             ),
-            if (selected) const Positioned(top: 0, right: 0, child: _SelectedBadge()),
+            if (selected) const _SelectedBadge(top: -11, right: -19),
           ],
         ),
       ),
@@ -427,6 +450,7 @@ class SbIndexPicker extends StatelessWidget {
         decoration: _choiceDecoration(sb, selected, true, SbRadius.s),
         child: Stack(
           alignment: Alignment.center,
+          clipBehavior: Clip.none,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -442,7 +466,7 @@ class SbIndexPicker extends StatelessWidget {
                 ],
               ],
             ),
-            if (selected) const Positioned(top: 1, right: 1, child: _SelectedBadge()),
+            if (selected) const _SelectedBadge(top: -6, right: -7),
           ],
         ),
       ),
