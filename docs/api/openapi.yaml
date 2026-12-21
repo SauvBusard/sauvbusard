@@ -77,6 +77,8 @@ paths:
         Creates an observer account with status `pending` (no email anywhere: the login identifier is the pseudonym). `accepted_privacy_policy_version`
         must equal the current version, otherwise 422 `consent_version_mismatch`. Returns a session (the pending user may only use `/me` routes, see
         Reference "Comptes") and 10 one-time recovery codes shown once. 503 `registration_closed` when REGISTRATION_OPEN=false. Rate limited 10/min/IP.
+        `session = web` behaves as on POST /auth/login (cookie `sb_refresh`, no refresh token in the body, `X-Requested-With: sauvbusard` and an allowed
+        `Origin` required, otherwise 403 `forbidden` and no account is created); `remember = true` gives the rolling WEB_SESSION_REMEMBER_DAYS session.
       requestBody:
         required: true
         content:
@@ -100,7 +102,8 @@ paths:
       operationId: login
       description: |
         Login with pseudonym (case-insensitive) and password. Wrong pseudonym or password both return 401 `invalid_credentials`. With a correct
-        password: `rejected` and `suspended` accounts get 403 `account_rejected` / `account_suspended`; `pending` accounts and accounts whose deletion
+        password: `rejected` and `suspended` accounts get 403 `account_rejected` / `account_suspended` (`account_rejected` carries the admin's reason in
+        `detail` when one was given; the same applies to every bearer route); `pending` accounts and accounts whose deletion
         is pending get a normal session (their `Me.status` / `Me.deletion_due_at` tell the client which screen to show).
         If 2FA is enabled the response is an `MfaChallenge` instead of a session; finish with POST /auth/login/mfa.
         `session = web` (every browser client, all roles: the desktop web application on an origin of CORS_ORIGINS): the refresh token is not returned
@@ -158,7 +161,7 @@ paths:
         single use) + the new password chosen by the user. Consumes the code, sets the password, revokes every refresh token, records a security event
         (and an admin event for a reset code). Then behaves like login: session, or `MfaChallenge` if 2FA is enabled (recovering the password never
         removes 2FA). 401 `recovery_invalid` (same answer for unknown pseudonym); 429 `recovery_locked` after 5 failures for the account (1 h);
-        10 requests / 15 min / IP.
+        10 requests / 15 min / IP. `session = web` and `remember` behave as on POST /auth/login and are kept through the 2FA step.
       requestBody:
         required: true
         content:
@@ -2066,6 +2069,25 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /admin/snapshot/refresh:
+    post:
+      tags: [admin]
+      operationId: adminRefreshSnapshot
+      description: |
+        Regenerates the public snapshot files now (the daily job does it otherwise) and returns the new manifest. Admin with a 2FA session.
+        Audited (admin event `snapshot_refreshed`, target type `snapshot`). At most once every 10 minutes for the whole server: 429 `rate_limited`
+        with `Retry-After`. 503 `unavailable` when SNAPSHOT_SALT is not configured.
+      responses:
+        '200':
+          description: New manifest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotManifest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooMany' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
   /snapshot/manifest.json:
     servers:
       - url: http://localhost:8787
@@ -2306,6 +2328,7 @@ components:
         code: { type: string, description: 'Recovery code `xxxx-xxxx-xxxx` or admin reset code `XXXXX-XXXXX` (case-insensitive)' }
         new_password: { type: string, minLength: 10, maxLength: 128 }
         session: { type: string, enum: [app, web], default: app }
+        remember: { type: boolean, default: false, description: 'Web sessions only: rolling WEB_SESSION_REMEMBER_DAYS instead of the absolute WEB_SESSION_TTL_H; kept through the 2FA step' }
     PasswordConfirm:
       type: object
       required: [password]
@@ -2508,8 +2531,8 @@ components:
         id: { type: string, format: uuid }
         actor_id: { type: string }
         actor_pseudonym: { type: string }
-        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, sector_created, sector_updated, sector_deleted, report_dismissed, report_actioned] }
-        target_type: { type: string, enum: [user, observation, nest, nest_visit, nest_chick, photo, video, sector] }
+        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, sector_created, sector_updated, sector_deleted, report_dismissed, report_actioned, snapshot_refreshed] }
+        target_type: { type: string, enum: [user, observation, nest, nest_visit, nest_chick, photo, video, sector, snapshot] }
         target_id: { type: string }
         detail: { type: object, description: 'Never contains a password, code or secret' }
         at: { type: string, format: date-time }
@@ -2688,6 +2711,8 @@ components:
         password: { type: string, minLength: 10, maxLength: 128 }
         display_name: { type: [string, 'null'], maxLength: 64 }
         accepted_privacy_policy_version: { type: string, example: '2026-12-01' }
+        session: { type: string, enum: [app, web], default: app, description: '`web`: refresh token in the `sb_refresh` cookie only' }
+        remember: { type: boolean, default: false, description: 'Web sessions only; ignored for `app`' }
     LoginRequest:
       type: object
       required: [login, password]

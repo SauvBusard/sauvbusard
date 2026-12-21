@@ -254,9 +254,10 @@ async fn sectors(conn: &mut SqliteConnection, q: &str, limit: i64) -> ApiResult<
 fn rank(hit: &Value, q: &str) -> u8 {
     let label = hit["label"].as_str().unwrap_or_default().to_lowercase();
     let q = q.to_lowercase();
-    if label == q {
+    let mut parts = label.split(" · ");
+    if label == q || parts.any(|p| p == q) {
         0
-    } else if label.starts_with(&q) || label.split(" · ").any(|part| part.starts_with(&q)) {
+    } else if label.starts_with(&q) || label.split(" · ").any(|p| p.starts_with(&q)) {
         1
     } else {
         2

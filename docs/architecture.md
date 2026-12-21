@@ -342,7 +342,8 @@ Produit, écrans et maquettes : `docs/design/web-product.md` ; système de desig
 | Actions en lot, modification en ligne, annulation | `POST /batch` : 200 opérations indépendantes (`create`, `update` partiel avec `if_match`, `delete`, `restore`, `purge`, `transition`), résultat par opération, mêmes droits que les routes unitaires, 30 requêtes/min |
 | Palette de commandes | `GET /search` (marques, bagues, codes de nid vus en exact, pseudonymes, secteurs, préfixes d'id), 60 requêtes/min |
 | Photothèque | `GET /media` (photos et vidéos visibles avec un résumé du parent) |
-| Vues enregistrées | `GET /me/views`, `PUT` et `DELETE /me/views/{id}` (table `saved_views`, migration `0005_web.sql`, 200 par utilisateur, dans `GET /me/export`, effacées avec le compte) |
+| Vues enregistrées | `GET /me/views`, `PUT` et `DELETE /me/views/{id}` (table `saved_views`, migration `0007_saved_views.sql`, 200 par utilisateur, dans `GET /me/export`, effacées avec le compte) |
+| Rafraîchir le snapshot public | `POST /admin/snapshot/refresh` (admin avec 2FA, audité `snapshot_refreshed`, une fois toutes les 10 minutes, 429 sinon) ; la génération quotidienne reste automatique |
 | Session de tous les rôles | `session: web` pour tous, 24 h ou « Rester connecté » 30 jours glissants (§8.5) |
 
 Les exports CSV d'un tableau sont produits dans le navigateur à partir des lignes reçues (donc floutées selon les droits de l'utilisateur) et n'incluent jamais `farmer_contact` ni média. L'export bordereau exact reste `GET /exports/nests.csv?exact=true` (audité).
