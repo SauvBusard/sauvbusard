@@ -1,5 +1,5 @@
 use crate::app::AppState;
-use crate::auth::{password, valid_email, valid_password, valid_pseudonym};
+use crate::auth::{accounts, crypto, password, valid_password, valid_pseudonym};
 use crate::domain::actor::load_actor;
 use crate::domain::nests::{self, Child};
 use crate::domain::observations::{self, Outcome};
@@ -42,14 +42,14 @@ pub async fn run(state: &AppState, doc: &Value) -> Result<String, String> {
     let mut counts = [0usize; 8];
     for u in items(doc, "users") {
         let id = str_of(u, "id")?;
-        let email = str_of(u, "email")?;
         let pseudonym = str_of(u, "pseudonym")?;
         let pwd = str_of(u, "password")?;
         let role = u.get("role").and_then(Value::as_str).unwrap_or("observer");
-        if !valid_email(email)
-            || !valid_pseudonym(pseudonym)
+        let status = u.get("status").and_then(Value::as_str).unwrap_or("active");
+        if !valid_pseudonym(pseudonym)
             || !valid_password(pwd)
             || !["observer", "coordinator", "admin"].contains(&role)
+            || !["pending", "active", "rejected", "suspended"].contains(&status)
         {
             return Err(format!("invalid user {id}"));
         }
@@ -67,25 +67,72 @@ pub async fn run(state: &AppState, doc: &Value) -> Result<String, String> {
             .and_then(Value::as_str)
             .and_then(time::normalize)
             .unwrap_or_else(time::now);
+        let totp = match u.get("totp_secret").and_then(Value::as_str) {
+            Some(b32) => {
+                let raw =
+                    crypto::base32_decode(b32).ok_or(format!("invalid totp_secret for {id}"))?;
+                let keys = state
+                    .keys
+                    .as_deref()
+                    .ok_or("ACCOUNT_SECRETS_KEY is required to seed totp_secret")?;
+                Some(keys.encrypt(id, &raw)?)
+            }
+            None => None,
+        };
         let mut tx = state
             .pool
             .begin_with("BEGIN IMMEDIATE")
             .await
             .map_err(|x| x.to_string())?;
-        sqlx::query(
-            "INSERT INTO users (id, email, pseudonym, display_name, password_hash, role, locale, created_at, updated_at, last_seen_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'fr', ?7, ?7, ?7)",
+        accounts::insert_user(
+            &mut tx,
+            &accounts::NewUser {
+                id,
+                pseudonym,
+                display_name: u.get("display_name").and_then(Value::as_str),
+                password_hash: &hash,
+                role,
+                status,
+                registration_note: u.get("registration_note").and_then(Value::as_str),
+                created_at: &created,
+            },
         )
-        .bind(id)
-        .bind(email)
-        .bind(pseudonym)
-        .bind(u.get("display_name").and_then(Value::as_str))
-        .bind(hash)
-        .bind(role)
-        .bind(&created)
-        .execute(&mut *tx)
         .await
         .map_err(|x| e(id, x.to_string()))?;
+        if let Some(reason) = u.get("status_reason").and_then(Value::as_str) {
+            sqlx::query("UPDATE users SET status_reason = ? WHERE id = ?")
+                .bind(reason)
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|x| e(id, x.to_string()))?;
+        }
+        if let Some(enc) = totp {
+            sqlx::query("UPDATE users SET totp_secret = ?, totp_enabled_at = ? WHERE id = ?")
+                .bind(enc)
+                .bind(&created)
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|x| e(id, x.to_string()))?;
+        }
+        if let Some(codes) = u.get("recovery_codes").and_then(Value::as_array) {
+            let keys = state
+                .keys
+                .as_deref()
+                .ok_or("ACCOUNT_SECRETS_KEY is required to seed recovery_codes")?;
+            for code in codes.iter().filter_map(Value::as_str) {
+                sqlx::query(
+                    "INSERT INTO recovery_codes (user_id, code_hash, created_at) VALUES (?, ?, ?)",
+                )
+                .bind(id)
+                .bind(keys.hash_code("recovery", &crypto::normalize_code(code)))
+                .bind(&created)
+                .execute(&mut *tx)
+                .await
+                .map_err(|x| e(id, x.to_string()))?;
+            }
+        }
         crate::auth::record_consent(&mut tx, id, &state.config.privacy_policy_version)
             .await
             .map_err(|x| x.to_string())?;

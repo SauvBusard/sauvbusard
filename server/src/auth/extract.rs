@@ -1,3 +1,4 @@
+use super::accounts::blocked;
 use crate::app::AppState;
 use crate::domain::actor::{Actor, load_actor};
 use crate::error::{ApiError, FieldError};
@@ -6,7 +7,73 @@ use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Request};
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use serde::de::DeserializeOwned;
+use sqlx::Row;
 use std::net::SocketAddr;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Gate {
+    Active,
+    Pending,
+    Deletion,
+}
+
+async fn authenticate(parts: &Parts, state: &AppState) -> Result<(Actor, Gate), ApiError> {
+    let header = parts
+        .headers
+        .get(AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
+    let token = header
+        .strip_prefix("Bearer ")
+        .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
+    let claims = super::token::verify_access(state.config.jwt_secret_bytes(), token).map_err(
+        |e| match e {
+            super::token::TokenError::Expired => ApiError::unauthorized("token_expired"),
+            super::token::TokenError::Invalid => ApiError::unauthorized("unauthorized"),
+        },
+    )?;
+    let mut conn = state.pool.acquire().await?;
+    let mut actor = load_actor(&mut conn, &claims.sub)
+        .await?
+        .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
+    let row = sqlx::query(
+        "SELECT status, deletion_due_at, totp_enabled_at IS NOT NULL AS totp FROM users WHERE id = ?",
+    )
+    .bind(&actor.id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if let Some(err) = blocked(&row.get::<String, _>("status")) {
+        return Err(err);
+    }
+    let totp = row.get::<i64, _>("totp") == 1;
+    actor.mfa = totp && claims.mfa;
+    actor.sid = claims.sid.clone();
+    if totp && !claims.mfa && !claims.sid.is_empty() {
+        actor.mfa = sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM refresh_tokens WHERE family_id = ? AND user_id = ? AND mfa = 1 AND revoked_at IS NULL",
+        )
+        .bind(&claims.sid)
+        .bind(&actor.id)
+        .fetch_one(&mut *conn)
+        .await?
+            > 0;
+    }
+    let gate = if row.get::<Option<String>, _>("deletion_due_at").is_some() {
+        Gate::Deletion
+    } else if row.get::<String, _>("status") == "pending" {
+        Gate::Pending
+    } else {
+        Gate::Active
+    };
+    Ok((actor, gate))
+}
+
+fn gate_error(gate: Gate) -> ApiError {
+    match gate {
+        Gate::Deletion => ApiError::forbidden("account_deletion_pending"),
+        _ => ApiError::forbidden("account_pending"),
+    }
+}
 
 pub struct AuthUser(pub Actor);
 
@@ -14,25 +81,33 @@ impl FromRequestParts<AppState> for AuthUser {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
-        let header = parts
-            .headers
-            .get(AUTHORIZATION)
-            .and_then(|v| v.to_str().ok())
-            .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
-        let token = header
-            .strip_prefix("Bearer ")
-            .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
-        let claims = super::token::verify_access(state.config.jwt_secret_bytes(), token).map_err(
-            |e| match e {
-                super::token::TokenError::Expired => ApiError::unauthorized("token_expired"),
-                super::token::TokenError::Invalid => ApiError::unauthorized("unauthorized"),
-            },
-        )?;
-        let mut conn = state.pool.acquire().await?;
-        let actor = load_actor(&mut conn, &claims.sub)
-            .await?
-            .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
-        Ok(AuthUser(actor))
+        match authenticate(parts, state).await? {
+            (actor, Gate::Active) => Ok(AuthUser(actor)),
+            (_, gate) => Err(gate_error(gate)),
+        }
+    }
+}
+
+pub struct MeUser(pub Actor);
+
+impl FromRequestParts<AppState> for MeUser {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        match authenticate(parts, state).await? {
+            (_, Gate::Deletion) => Err(gate_error(Gate::Deletion)),
+            (actor, _) => Ok(MeUser(actor)),
+        }
+    }
+}
+
+pub struct GraceUser(pub Actor);
+
+impl FromRequestParts<AppState> for GraceUser {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        authenticate(parts, state).await.map(|(a, _)| GraceUser(a))
     }
 }
 
@@ -45,9 +120,10 @@ impl FromRequestParts<AppState> for MaybeAuth {
         if parts.headers.get(AUTHORIZATION).is_none() {
             return Ok(MaybeAuth(None));
         }
-        AuthUser::from_request_parts(parts, state)
-            .await
-            .map(|a| MaybeAuth(Some(a.0)))
+        match authenticate(parts, state).await? {
+            (actor, Gate::Active) => Ok(MaybeAuth(Some(actor))),
+            _ => Ok(MaybeAuth(None)),
+        }
     }
 }
 

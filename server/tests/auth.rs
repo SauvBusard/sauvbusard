@@ -7,7 +7,7 @@ use serde_json::json;
 #[tokio::test]
 async fn register_records_consent_and_logs_in() {
     let app = TestApp::new().await;
-    let (status, body) = app.register("new@example.test", "new_user").await;
+    let (status, body) = app.register("new_user").await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(body["token_type"], "Bearer");
     assert_eq!(body["user"]["role"], "observer");
@@ -29,20 +29,16 @@ async fn register_records_consent_and_logs_in() {
         .send(Method::GET, "/api/v1/me", Some(&token), None)
         .await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(me["email"], "new@example.test");
+    assert!(me.get("email").is_none());
+    assert_eq!(me["status"], "pending");
 }
 
 #[tokio::test]
 async fn register_rejects_bad_input_and_duplicates() {
     let app = TestApp::new().await;
-    let (s, _) = app.register("a@example.test", "user_a").await;
+    let (s, _) = app.register("user_a").await;
     assert_eq!(s, StatusCode::CREATED);
-    let (s, v) = app.register("A@example.test", "user_b").await;
-    assert_eq!(
-        (s, v["code"].as_str()),
-        (StatusCode::CONFLICT, Some("email_taken"))
-    );
-    let (s, v) = app.register("b@example.test", "USER_A").await;
+    let (s, v) = app.register("USER_A").await;
     assert_eq!(
         (s, v["code"].as_str()),
         (StatusCode::CONFLICT, Some("pseudonym_taken"))
@@ -52,7 +48,7 @@ async fn register_rejects_bad_input_and_duplicates() {
         .anon(
             Method::POST,
             "/auth/register",
-            Some(json!({"email": "c@example.test", "pseudonym": "user_c", "password": "short", "accepted_privacy_policy_version": "2026-12-01"})),
+            Some(json!({"pseudonym": "user_c", "password": "short", "accepted_privacy_policy_version": "2026-12-01"})),
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
@@ -63,7 +59,7 @@ async fn register_rejects_bad_input_and_duplicates() {
         .anon(
             Method::POST,
             "/auth/register",
-            Some(json!({"email": "c@example.test", "pseudonym": "user_c", "password": PASSWORD, "accepted_privacy_policy_version": "1999-01-01"})),
+            Some(json!({"pseudonym": "user_c", "password": PASSWORD, "accepted_privacy_policy_version": "1999-01-01"})),
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
@@ -73,14 +69,14 @@ async fn register_rejects_bad_input_and_duplicates() {
 #[tokio::test]
 async fn policy_change_requires_new_consent() {
     let app = TestApp::new().await;
-    let (_, body) = app.register("a@example.test", "user_a").await;
+    let (_, body) = app.register("user_a").await;
     let _ = body;
     let next = app.reconfigured(&["--privacy-policy-version", "2027-01-01"]);
     let (s, _, login) = next
         .anon(
             Method::POST,
             "/auth/login",
-            Some(json!({"email": "a@example.test", "password": PASSWORD})),
+            Some(json!({"login": "user_a", "password": PASSWORD})),
         )
         .await;
     assert_eq!(s, StatusCode::OK);
@@ -136,7 +132,7 @@ async fn login_and_errors() {
         .anon(
             Method::POST,
             "/auth/login",
-            Some(json!({"email": "ALICE@example.test", "password": PASSWORD})),
+            Some(json!({"login": "ALICE_TEST", "password": PASSWORD})),
         )
         .await;
     assert_eq!(s, StatusCode::OK);
@@ -146,14 +142,14 @@ async fn login_and_errors() {
         .anon(
             Method::POST,
             "/auth/login",
-            Some(json!({"email": "alice@example.test", "password": "wrong-password-1"})),
+            Some(json!({"login": "alice_test", "password": "wrong-password-1"})),
         )
         .await;
     let (s2, _, v2) = app
         .anon(
             Method::POST,
             "/auth/login",
-            Some(json!({"email": "nobody@example.test", "password": "wrong-password-1"})),
+            Some(json!({"login": "nobody", "password": "wrong-password-1"})),
         )
         .await;
     assert_eq!(
@@ -178,7 +174,7 @@ async fn refresh_rotates_and_detects_reuse() {
         .anon(
             Method::POST,
             "/auth/login",
-            Some(json!({"email": "alice@example.test", "password": PASSWORD})),
+            Some(json!({"login": "alice_test", "password": PASSWORD})),
         )
         .await;
     let first = login["refresh_token"].as_str().unwrap().to_string();
@@ -238,7 +234,7 @@ async fn logout_revokes_family() {
         .anon(
             Method::POST,
             "/auth/login",
-            Some(json!({"email": "alice@example.test", "password": PASSWORD})),
+            Some(json!({"login": "alice_test", "password": PASSWORD})),
         )
         .await;
     let rt = login["refresh_token"].as_str().unwrap().to_string();
@@ -274,7 +270,7 @@ async fn logout_revokes_family() {
 #[tokio::test]
 async fn access_token_expires() {
     let app = TestApp::with_args(&["--access-token-ttl-s", "1"]).await;
-    let (_, body) = app.register("a@example.test", "user_a").await;
+    let (_, body) = app.register("user_a").await;
     assert_eq!(body["expires_in"], 1);
     let token = body["access_token"].as_str().unwrap().to_string();
     let (s, _, _) = app
@@ -299,7 +295,7 @@ async fn auth_endpoints_are_rate_limited() {
             .anon(
                 Method::POST,
                 "/auth/login",
-                Some(json!({"email": "x@example.test", "password": "wrong-password-1"})),
+                Some(json!({"login": "x_unknown", "password": "wrong-password-1"})),
             )
             .await;
         assert_eq!(s, StatusCode::UNAUTHORIZED);
@@ -308,7 +304,7 @@ async fn auth_endpoints_are_rate_limited() {
         .anon(
             Method::POST,
             "/auth/login",
-            Some(json!({"email": "x@example.test", "password": "wrong-password-1"})),
+            Some(json!({"login": "x_unknown", "password": "wrong-password-1"})),
         )
         .await;
     assert_eq!(
@@ -325,7 +321,7 @@ async fn change_password_revokes_refresh_tokens() {
         .anon(
             Method::POST,
             "/auth/login",
-            Some(json!({"email": "alice@example.test", "password": PASSWORD})),
+            Some(json!({"login": "alice_test", "password": PASSWORD})),
         )
         .await;
     let token = login["access_token"].as_str().unwrap().to_string();
@@ -364,7 +360,7 @@ async fn change_password_revokes_refresh_tokens() {
         .anon(
             Method::POST,
             "/auth/login",
-            Some(json!({"email": "alice@example.test", "password": "another-password-1"})),
+            Some(json!({"login": "alice_test", "password": "another-password-1"})),
         )
         .await;
     assert_eq!(s, StatusCode::OK);

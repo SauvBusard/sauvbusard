@@ -12,7 +12,7 @@ use chrono::Duration;
 use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection};
 
-pub const SELECT: &str = "SELECT o.*, u.pseudonym AS author_pseudonym FROM observations o LEFT JOIN users u ON u.id = o.author_id";
+pub const SELECT: &str = "SELECT o.*, CASE WHEN u.deletion_due_at IS NULL THEN u.pseudonym END AS author_pseudonym FROM observations o LEFT JOIN users u ON u.id = o.author_id";
 
 pub enum Outcome {
     Applied,

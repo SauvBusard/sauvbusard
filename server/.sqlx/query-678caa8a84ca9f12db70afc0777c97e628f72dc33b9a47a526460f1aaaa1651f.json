@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT COUNT(*) AS \"n!: i64\" FROM users WHERE email = ?",
+  "query": "SELECT COUNT(*) AS \"n!: i64\" FROM users WHERE role = 'admin' AND status = 'active' AND id != ? AND deletion_due_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -17,5 +17,5 @@
       false
     ]
   },
-  "hash": "83759f4446705785800eae8addd5211c44eab7cf168c7f7e718bc68b502e1acc"
+  "hash": "678caa8a84ca9f12db70afc0777c97e628f72dc33b9a47a526460f1aaaa1651f"
 }

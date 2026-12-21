@@ -23,11 +23,24 @@ pub enum Command {
     },
     CreateAdmin {
         #[arg(long)]
-        email: String,
+        pseudonym: String,
+        #[arg(
+            long,
+            conflicts_with = "password_stdin",
+            required_unless_present = "password_stdin"
+        )]
+        password: Option<String>,
+        #[arg(long)]
+        password_stdin: bool,
+    },
+    ResetPassword {
         #[arg(long)]
         pseudonym: String,
+    },
+    #[command(name = "reset-2fa")]
+    Reset2fa {
         #[arg(long)]
-        password: String,
+        pseudonym: String,
     },
     Purge,
     Healthcheck,
@@ -87,6 +100,14 @@ pub struct Config {
     pub auth_rate_limit_per_min: u32,
     #[arg(long, env = "TRUST_FORWARDED_FOR", default_value_t = false)]
     pub trust_forwarded_for: bool,
+    #[arg(long, env = "ACCOUNT_SECRETS_KEY", hide_env_values = true)]
+    pub account_secrets_key: Option<String>,
+    #[arg(long, env = "REGISTRATION_OPEN", default_value_t = true, action = clap::ArgAction::Set)]
+    pub registration_open: bool,
+    #[arg(long, env = "ACCOUNT_DELETION_GRACE_DAYS", default_value_t = 28)]
+    pub account_deletion_grace_days: u32,
+    #[arg(long, env = "WEB_SESSION_TTL_H", default_value_t = 12)]
+    pub web_session_ttl_h: u64,
 }
 
 impl Config {
@@ -106,6 +127,22 @@ impl Config {
         }
         if self.blur_grid_m == 0 {
             return Err("BLUR_GRID_M must be positive".into());
+        }
+        self.validate_account_settings()
+    }
+
+    pub fn validate_account_settings(&self) -> Result<(), String> {
+        match &self.account_secrets_key {
+            Some(k) => {
+                crate::auth::crypto::AccountKeys::from_base64(k)?;
+            }
+            None => return Err("ACCOUNT_SECRETS_KEY must be set (32 bytes, base64)".into()),
+        }
+        if !(1..=28).contains(&self.account_deletion_grace_days) {
+            return Err("ACCOUNT_DELETION_GRACE_DAYS must be between 1 and 28".into());
+        }
+        if self.web_session_ttl_h == 0 {
+            return Err("WEB_SESSION_TTL_H must be positive".into());
         }
         Ok(())
     }

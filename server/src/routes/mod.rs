@@ -4,12 +4,14 @@ pub mod me;
 pub mod nests;
 pub mod observations;
 pub mod photos;
+pub mod security;
 pub mod system;
 pub mod util;
 
 use crate::app::AppState;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
+use axum::http::{HeaderValue, Method, header};
 use axum::routing::{get, post, put};
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::{Any, CorsLayer};
@@ -22,6 +24,8 @@ pub fn api(state: &AppState) -> Router<AppState> {
         .route("/reference", get(system::reference))
         .route("/auth/register", post(crate::auth::register))
         .route("/auth/login", post(crate::auth::login))
+        .route("/auth/login/mfa", post(crate::auth::login_mfa))
+        .route("/auth/recover", post(crate::auth::recover))
         .route("/auth/refresh", post(crate::auth::refresh))
         .route("/auth/logout", post(crate::auth::logout))
         .route("/me", get(me::get).patch(me::patch).delete(me::delete))
@@ -31,6 +35,13 @@ pub fn api(state: &AppState) -> Router<AppState> {
             get(me::list_consents).post(me::give_consent),
         )
         .route("/me/export", get(me::export))
+        .route("/me/deletion/cancel", post(security::cancel_deletion))
+        .route("/me/deletion/confirm", post(security::confirm_deletion))
+        .route("/me/recovery-codes", post(security::regenerate_codes))
+        .route("/me/2fa/setup", post(security::setup_totp))
+        .route("/me/2fa/enable", post(security::enable_totp))
+        .route("/me/2fa/disable", post(security::disable_totp))
+        .route("/me/security-events", get(security::security_events))
         .route(
             "/observations",
             get(observations::list).post(observations::create),
@@ -100,26 +111,50 @@ pub fn app(state: AppState) -> Router {
         .fallback(fallback)
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http());
-    let origins = &state.config.cors_origins;
-    if !origins.is_empty() {
-        let layer = CorsLayer::new()
-            .allow_methods(Any)
-            .allow_headers(Any)
-            .expose_headers([
-                axum::http::header::RETRY_AFTER,
-                axum::http::header::CONTENT_DISPOSITION,
-            ]);
-        let layer = if origins.iter().any(|o| o == "*") {
-            layer.allow_origin(Any)
-        } else {
-            layer.allow_origin(
-                origins
-                    .iter()
-                    .filter_map(|o| o.trim().parse::<axum::http::HeaderValue>().ok())
-                    .collect::<Vec<_>>(),
-            )
-        };
-        router = router.layer(layer);
+    let origins: Vec<String> = state
+        .config
+        .cors_origins
+        .iter()
+        .map(|o| o.trim().to_string())
+        .filter(|o| !o.is_empty())
+        .collect();
+    let exposed = [
+        axum::http::header::RETRY_AFTER,
+        axum::http::header::CONTENT_DISPOSITION,
+    ];
+    if origins.iter().any(|o| o == "*") {
+        router = router.layer(
+            CorsLayer::new()
+                .allow_methods(Any)
+                .allow_headers(Any)
+                .allow_origin(Any)
+                .expose_headers(exposed),
+        );
+    } else if !origins.is_empty() {
+        router = router.layer(
+            CorsLayer::new()
+                .allow_methods([
+                    Method::GET,
+                    Method::POST,
+                    Method::PUT,
+                    Method::PATCH,
+                    Method::DELETE,
+                    Method::OPTIONS,
+                ])
+                .allow_headers([
+                    header::AUTHORIZATION,
+                    header::CONTENT_TYPE,
+                    header::HeaderName::from_static("x-requested-with"),
+                ])
+                .allow_origin(
+                    origins
+                        .iter()
+                        .filter_map(|o| o.parse::<HeaderValue>().ok())
+                        .collect::<Vec<_>>(),
+                )
+                .allow_credentials(true)
+                .expose_headers(exposed),
+        );
     }
     router.with_state(state)
 }

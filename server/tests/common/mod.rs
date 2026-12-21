@@ -25,6 +25,8 @@ pub const OBS_PLAIN: &str = "01900000-0000-7000-8000-000000000202";
 pub const OBS_BOB: &str = "01900000-0000-7000-8000-000000000211";
 pub const PASSWORD: &str = "fixture-password-1";
 pub const SECRET: &str = "test-secret-test-secret-test-secret-0000";
+pub const ACCOUNT_KEY: &str = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
+pub const TOTP_SECRET: &[u8] = b"12345678901234567890";
 
 pub struct TestApp {
     pub state: AppState,
@@ -39,6 +41,7 @@ pub fn config_args(dir: &std::path::Path, extra: &[&str]) -> Cli {
         ("--database-url", db),
         ("--photo-dir", photos),
         ("--jwt-secret", SECRET.to_string()),
+        ("--account-secrets-key", ACCOUNT_KEY.to_string()),
         ("--auth-rate-limit-per-min", "10000".to_string()),
         (
             "--privacy-contact-email",
@@ -101,7 +104,8 @@ impl TestApp {
             COORD => "coordinator",
             _ => "observer",
         };
-        token::issue_access(SECRET.as_bytes(), user_id, role, 900).expect("token")
+        token::issue_access(SECRET.as_bytes(), user_id, role, user_id == ADMIN, "", 900)
+            .expect("token")
     }
 
     pub async fn send(
@@ -152,6 +156,35 @@ impl TestApp {
         (status, headers, bytes)
     }
 
+    pub async fn send_h(
+        &self,
+        method: Method,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: Option<Value>,
+    ) -> (StatusCode, HeaderMap, Value) {
+        let mut req = Request::builder().method(method).uri(path);
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        let req = match body {
+            Some(b) => req
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(b.to_string())),
+            None => req.body(Body::empty()),
+        }
+        .expect("request");
+        let res = self.router.clone().oneshot(req).await.expect("response");
+        let status = res.status();
+        let headers = res.headers().clone();
+        let bytes = res.into_body().collect().await.expect("body").to_bytes();
+        (
+            status,
+            headers,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
+    }
+
     pub async fn get(&self, path: &str, user: &str) -> (StatusCode, Value) {
         let t = self.token(user);
         let (s, _, v) = self
@@ -198,13 +231,12 @@ impl TestApp {
             .await
     }
 
-    pub async fn register(&self, email: &str, pseudonym: &str) -> (StatusCode, Value) {
+    pub async fn register(&self, pseudonym: &str) -> (StatusCode, Value) {
         let (s, _, v) = self
             .anon(
                 Method::POST,
                 "/auth/register",
                 Some(json!({
-                    "email": email,
                     "pseudonym": pseudonym,
                     "password": PASSWORD,
                     "accepted_privacy_policy_version": self.state.config.privacy_policy_version,
@@ -212,6 +244,50 @@ impl TestApp {
             )
             .await;
         (s, v)
+    }
+
+    pub async fn register_active(&self, pseudonym: &str) -> (StatusCode, Value) {
+        let (s, v) = self.register(pseudonym).await;
+        self.set_status(v["user"]["id"].as_str().expect("id"), "active")
+            .await;
+        (s, v)
+    }
+
+    pub async fn set_status(&self, user_id: &str, status: &str) {
+        sqlx::query("UPDATE users SET status = ? WHERE id = ?")
+            .bind(status)
+            .bind(user_id)
+            .execute(&self.state.pool)
+            .await
+            .expect("status");
+    }
+
+    pub async fn login(&self, pseudonym: &str, password: &str) -> (StatusCode, HeaderMap, Value) {
+        self.anon(
+            Method::POST,
+            "/auth/login",
+            Some(json!({"login": pseudonym, "password": password})),
+        )
+        .await
+    }
+
+    pub async fn bearer(
+        &self,
+        method: Method,
+        path: &str,
+        token: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, HeaderMap, Value) {
+        self.send(method, &format!("/api/v1{path}"), Some(token), body)
+            .await
+    }
+
+    pub fn totp(&self, secret: &[u8], offset_steps: i64) -> String {
+        use sauvbusard_server::auth::crypto::{totp_code, totp_step};
+        totp_code(
+            secret,
+            totp_step(self.state.clock.now().timestamp()) + offset_steps,
+        )
     }
 }
 

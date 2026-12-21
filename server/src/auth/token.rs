@@ -9,6 +9,10 @@ use sha2::{Digest, Sha256};
 pub struct Claims {
     pub sub: String,
     pub role: String,
+    #[serde(default)]
+    pub mfa: bool,
+    #[serde(default)]
+    pub sid: String,
     pub iat: u64,
     pub exp: u64,
 }
@@ -22,12 +26,16 @@ pub fn issue_access(
     secret: &[u8],
     user_id: &str,
     role: &str,
+    mfa: bool,
+    sid: &str,
     ttl_s: u64,
 ) -> Result<String, String> {
     let iat = chrono::Utc::now().timestamp() as u64;
     let claims = Claims {
         sub: user_id.into(),
         role: role.into(),
+        mfa,
+        sid: sid.into(),
         iat,
         exp: iat + ttl_s,
     };

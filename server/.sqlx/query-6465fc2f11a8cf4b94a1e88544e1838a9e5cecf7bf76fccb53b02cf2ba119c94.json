@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT COUNT(*) AS \"n!: i64\" FROM users WHERE pseudonym = ?",
+  "query": "SELECT COUNT(*) AS \"n!: i64\" FROM users WHERE pseudonym = ? AND id != ?",
   "describe": {
     "columns": [
       {
@@ -11,11 +11,11 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false
     ]
   },
-  "hash": "af032fefac80189c8507f49b497d189667c9487b3951f78089e68fa1634d4beb"
+  "hash": "6465fc2f11a8cf4b94a1e88544e1838a9e5cecf7bf76fccb53b02cf2ba119c94"
 }

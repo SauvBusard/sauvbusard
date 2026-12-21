@@ -20,6 +20,7 @@ CREATE TABLE users_new (
     totp_enabled_at TEXT,
     totp_last_step INTEGER,
     mfa_failures INTEGER NOT NULL DEFAULT 0,
+    mfa_failures_since TEXT,
     mfa_locked_until TEXT,
     recover_failures INTEGER NOT NULL DEFAULT 0,
     recover_locked_until TEXT,

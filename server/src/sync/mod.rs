@@ -191,5 +191,10 @@ pub async fn push(
             }
         }
     }
+    sqlx::query("UPDATE users SET last_sync_at = ? WHERE id = ?")
+        .bind(state.clock.stamp())
+        .bind(&actor.id)
+        .execute(&state.pool)
+        .await?;
     Ok(Json(json!({ "results": results })))
 }

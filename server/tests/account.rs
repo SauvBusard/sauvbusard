@@ -228,7 +228,7 @@ async fn delete_account_anonymises_data() {
             Method::DELETE,
             "/api/v1/me",
             Some(&app.token(ALICE)),
-            Some(json!({"password": "wrong-password-1", "observations": "anonymise"})),
+            Some(json!({"password": "wrong-password-1", "observations": "anonymise", "immediate": true})),
         )
         .await;
     assert_eq!(
@@ -241,7 +241,7 @@ async fn delete_account_anonymises_data() {
             Method::DELETE,
             "/api/v1/me",
             Some(&app.token(ALICE)),
-            Some(json!({"password": PASSWORD, "observations": "anonymise"})),
+            Some(json!({"password": PASSWORD, "observations": "anonymise", "immediate": true})),
         )
         .await;
     assert_eq!(s, StatusCode::NO_CONTENT);
@@ -263,7 +263,7 @@ async fn delete_account_anonymises_data() {
         .anon(
             Method::POST,
             "/auth/login",
-            Some(json!({"email": "alice@example.test", "password": PASSWORD})),
+            Some(json!({"login": "alice_test", "password": PASSWORD})),
         )
         .await;
     assert_eq!(login, StatusCode::UNAUTHORIZED);
@@ -313,7 +313,7 @@ async fn delete_account_can_hard_delete_data_and_photos() {
             Method::DELETE,
             "/api/v1/me",
             Some(&t),
-            Some(json!({"password": PASSWORD, "observations": "delete"})),
+            Some(json!({"password": PASSWORD, "observations": "delete", "immediate": true})),
         )
         .await;
     assert_eq!(s, StatusCode::NO_CONTENT);

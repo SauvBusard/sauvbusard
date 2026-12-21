@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", password_hash, role FROM users WHERE email = ?",
+  "query": "SELECT id AS \"id!\", password_hash, role, status, totp_enabled_at IS NOT NULL AS \"totp!: i64\" FROM users WHERE pseudonym = ?",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,23 @@
             "name": "role"
           }
         }
+      },
+      {
+        "name": "status",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "name": "totp!: i64",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -43,8 +60,10 @@
     "nullable": [
       true,
       false,
+      false,
+      false,
       false
     ]
   },
-  "hash": "a33dbaae978c9e9a5aec0acb26c1dade5a716071ce9c551eefa510b68ae62252"
+  "hash": "fcb81f58d7f0c9d421e4684258f53712d9009ae2756305b76d0f30c5a4a29d9d"
 }

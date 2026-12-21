@@ -215,7 +215,8 @@ async fn me_export_contains_exact_data_and_attachment_header() {
         h["content-disposition"],
         "attachment; filename=\"sauvbusard-export.json\""
     );
-    assert_eq!(v["user"]["email"], "alice@example.test");
+    assert_eq!(v["user"]["pseudonym"], "alice_test");
+    assert!(v["user"].get("email").is_none());
     assert_eq!(v["observations"].as_array().unwrap().len(), 3);
     assert_eq!(
         v["nests"][0]["farmer_contact"],

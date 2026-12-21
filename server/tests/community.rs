@@ -6,9 +6,7 @@ use sauvbusard_server::domain::reference::{round3, wilson};
 use serde_json::{Value, json};
 
 async fn register_eligible(app: &TestApp, n: u32) -> (String, String) {
-    let (_, body) = app
-        .register(&format!("voter{n}@example.test"), &format!("voter_{n}"))
-        .await;
+    let (_, body) = app.register_active(&format!("voter_{n}")).await;
     let id = body["user"]["id"].as_str().unwrap().to_string();
     let token = body["access_token"].as_str().unwrap().to_string();
     for i in 0..3 {
@@ -42,7 +40,7 @@ async fn votes_count_only_for_eligible_voters_and_score_is_wilson() {
         (StatusCode::FORBIDDEN, Some("own_observation"))
     );
 
-    let (_, newbie) = app.register("newbie@example.test", "newbie_user").await;
+    let (_, newbie) = app.register_active("newbie_user").await;
     let nt = newbie["access_token"].as_str().unwrap().to_string();
     let (s, _, v) = app
         .send(
@@ -210,9 +208,8 @@ async fn endorsement_limit_is_20_per_day() {
     let now = sauvbusard_server::domain::time::now();
     for i in 0..19u32 {
         let id = uid(60000 + i);
-        sqlx::query("INSERT INTO users (id, email, pseudonym, password_hash, created_at, updated_at, last_seen_at) VALUES (?1, ?2, ?3, 'x', ?4, ?4, ?4)")
+        sqlx::query("INSERT INTO users (id, pseudonym, password_hash, status, created_at, updated_at, last_seen_at) VALUES (?1, ?2, 'x', 'active', ?3, ?3, ?3)")
             .bind(&id)
-            .bind(format!("u{i}@example.test"))
             .bind(format!("user_{i:03}"))
             .bind(&now)
             .execute(&app.state.pool)

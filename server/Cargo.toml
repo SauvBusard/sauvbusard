@@ -15,6 +15,7 @@ name = "sauvbusard-server"
 path = "src/main.rs"
 
 [dependencies]
+aes-gcm = "0.10"
 argon2 = "0.5"
 axum = { version = "0.8", features = ["multipart"] }
 base64 = "0.22"
@@ -22,6 +23,7 @@ bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive", "env"] }
 csv = "1"
+hkdf = "0.12"
 hmac = "0.12"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
@@ -29,8 +31,10 @@ object_store = { version = "0.14", default-features = false, features = ["aws", 
 rand = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha1 = "0.10"
 sha2 = "0.10"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate"] }
+subtle = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "fs", "io-util"] }
 tower-http = { version = "0.6", features = ["cors", "trace", "limit", "compression-gzip"] }
 tracing = "0.1"

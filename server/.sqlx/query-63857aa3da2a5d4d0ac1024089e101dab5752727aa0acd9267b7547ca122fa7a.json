@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT COUNT(*) AS \"n!: i64\" FROM consents WHERE user_id = ? AND privacy_policy_version = ?",
+  "query": "SELECT COUNT(*) AS \"n!: i64\" FROM recovery_codes WHERE user_id = ? AND used_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -11,11 +11,11 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 1
     },
     "nullable": [
       false
     ]
   },
-  "hash": "833414985654443fa5b72d3c87add4e7d6473ca7d2bc10368aad312d45d3446d"
+  "hash": "63857aa3da2a5d4d0ac1024089e101dab5752727aa0acd9267b7547ca122fa7a"
 }

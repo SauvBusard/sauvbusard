@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection};
 
 pub const SELECT: &str =
-    "SELECT n.*, u.pseudonym AS author_pseudonym, c.contact AS farmer_contact FROM nests n
+    "SELECT n.*, CASE WHEN u.deletion_due_at IS NULL THEN u.pseudonym END AS author_pseudonym, c.contact AS farmer_contact FROM nests n
     LEFT JOIN users u ON u.id = n.author_id LEFT JOIN nest_farmer_contacts c ON c.nest_id = n.id";
 
 pub async fn view_row(

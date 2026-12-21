@@ -1,33 +1,31 @@
+pub mod accounts;
+pub mod crypto;
 pub mod extract;
 pub mod limiter;
+pub mod mfa;
 pub mod password;
+pub mod session;
 pub mod token;
+
+pub use session::{issue_pair, logout, refresh};
 
 use crate::app::AppState;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult, FieldError};
+use accounts::{
+    FactorMode, NewUser, blocked, check_second_factor, event, insert_user, new_recovery_codes,
+    pseudonym_taken, recover_lock_state, retry_in, revoke_all_families,
+};
 use axum::Json;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use extract::{ApiJson, ClientIp};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sqlx::SqliteConnection;
+use session::{FamilySpec, check_web_request};
+use sqlx::{Row, SqliteConnection};
 use std::time::Duration;
-
-pub fn valid_email(s: &str) -> bool {
-    if s.len() > 254 || s.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return false;
-    }
-    let mut parts = s.split('@');
-    match (parts.next(), parts.next(), parts.next()) {
-        (Some(l), Some(d), None) => {
-            !l.is_empty() && d.contains('.') && !d.starts_with('.') && !d.ends_with('.')
-        }
-        _ => false,
-    }
-}
 
 pub fn valid_pseudonym(s: &str) -> bool {
     let n = s.chars().count();
@@ -44,86 +42,80 @@ pub async fn me_json(
     conn: &mut SqliteConnection,
     id: &str,
     current_version: &str,
+    mfa_session: bool,
 ) -> Result<Value, sqlx::Error> {
-    let u = sqlx::query!(
-        r#"SELECT id AS "id!", email, pseudonym, display_name, role, locale, created_at FROM users WHERE id = ?"#,
-        id
+    let u = sqlx::query(
+        "SELECT id, pseudonym, display_name, role, status, status_reason, locale, created_at,
+                totp_enabled_at IS NOT NULL AS totp_enabled, deletion_due_at
+         FROM users WHERE id = ?",
     )
+    .bind(id)
     .fetch_one(&mut *conn)
     .await?;
-    let sectors = if u.role == "coordinator" {
-        sqlx::query_scalar!(
-            r#"SELECT sector_id FROM sector_coordinators WHERE user_id = ? ORDER BY sector_id"#,
-            id
+    let role: String = u.get("role");
+    let totp_enabled = u.get::<i64, _>("totp_enabled") == 1;
+    let sectors: Vec<String> = if role == "coordinator" {
+        sqlx::query_scalar(
+            "SELECT sector_id FROM sector_coordinators WHERE user_id = ? ORDER BY sector_id",
         )
+        .bind(id)
         .fetch_all(&mut *conn)
         .await?
     } else {
         Vec::new()
     };
-    let latest = sqlx::query_scalar!(
+    let latest: Option<String> = sqlx::query_scalar(
         "SELECT privacy_policy_version FROM consents WHERE user_id = ? ORDER BY accepted_at DESC, rowid DESC LIMIT 1",
-        id
     )
+    .bind(id)
     .fetch_optional(&mut *conn)
     .await?;
-    let accepted_current = sqlx::query_scalar!(
-        r#"SELECT COUNT(*) AS "n!: i64" FROM consents WHERE user_id = ? AND privacy_policy_version = ?"#,
-        id,
-        current_version
+    let accepted_current: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM consents WHERE user_id = ? AND privacy_policy_version = ?",
+    )
+    .bind(id)
+    .bind(current_version)
+    .fetch_one(&mut *conn)
+    .await?;
+    let remaining = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "n!: i64" FROM recovery_codes WHERE user_id = ? AND used_at IS NULL"#,
+        id
     )
     .fetch_one(&mut *conn)
-    .await?
-        > 0;
+    .await?;
+    let pending_approvals: Option<i64> = if role == "admin" {
+        Some(
+            sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE status = 'pending'")
+                .fetch_one(&mut *conn)
+                .await?,
+        )
+    } else {
+        None
+    };
+    let video_bytes: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(bytes + poster_bytes), 0) FROM videos WHERE author_id = ?",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?;
     Ok(json!({
-        "id": u.id,
-        "email": u.email,
-        "pseudonym": u.pseudonym,
-        "display_name": u.display_name,
-        "role": u.role,
-        "locale": u.locale,
-        "created_at": u.created_at,
+        "id": u.get::<String, _>("id"),
+        "pseudonym": u.get::<String, _>("pseudonym"),
+        "display_name": u.get::<Option<String>, _>("display_name"),
+        "role": role,
+        "status": u.get::<String, _>("status"),
+        "status_reason": u.get::<Option<String>, _>("status_reason"),
+        "locale": u.get::<String, _>("locale"),
+        "created_at": u.get::<String, _>("created_at"),
         "coordinator_sector_ids": sectors,
         "accepted_privacy_policy_version": latest,
-        "consent_required": !accepted_current,
-    }))
-}
-
-pub async fn issue_pair(
-    state: &AppState,
-    conn: &mut SqliteConnection,
-    user_id: &str,
-    role: &str,
-    family_id: &str,
-) -> ApiResult<Value> {
-    let refresh = token::new_refresh_token();
-    let hash = token::hash_refresh(&refresh);
-    let issued = time::now();
-    let expires = time::offset_now(chrono::Duration::days(30));
-    sqlx::query!(
-        "INSERT INTO refresh_tokens (token_hash, user_id, family_id, issued_at, expires_at) VALUES (?, ?, ?, ?, ?)",
-        hash,
-        user_id,
-        family_id,
-        issued,
-        expires
-    )
-    .execute(&mut *conn)
-    .await?;
-    let access = token::issue_access(
-        state.config.jwt_secret_bytes(),
-        user_id,
-        role,
-        state.config.access_token_ttl_s,
-    )
-    .map_err(ApiError::internal)?;
-    let me = me_json(conn, user_id, &state.config.privacy_policy_version).await?;
-    Ok(json!({
-        "access_token": access,
-        "refresh_token": refresh,
-        "token_type": "Bearer",
-        "expires_in": state.config.access_token_ttl_s,
-        "user": me,
+        "consent_required": accepted_current == 0,
+        "totp_enabled": totp_enabled,
+        "mfa_session": mfa_session && totp_enabled,
+        "recovery_codes_remaining": remaining,
+        "deletion_due_at": u.get::<Option<String>, _>("deletion_due_at"),
+        "pending_approvals": pending_approvals,
+        "video_bytes_used": video_bytes,
     }))
 }
 
@@ -140,10 +132,10 @@ fn throttle(state: &AppState, ip: &str, scope: &str) -> ApiResult<()> {
 
 #[derive(Deserialize)]
 pub struct RegisterReq {
-    email: String,
     pseudonym: String,
     password: String,
     display_name: Option<String>,
+    registration_note: Option<String>,
     accepted_privacy_policy_version: String,
 }
 
@@ -153,11 +145,13 @@ pub async fn register(
     ApiJson(req): ApiJson<RegisterReq>,
 ) -> ApiResult<Response> {
     throttle(&state, &ip, "auth")?;
-    let mut errors = Vec::new();
-    let email = req.email.trim().to_string();
-    if !valid_email(&email) {
-        errors.push(FieldError::new("email", "invalid email"));
+    if !state.config.registration_open {
+        return Err(ApiError::code(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "registration_closed",
+        ));
     }
+    let mut errors = Vec::new();
     if !valid_pseudonym(&req.pseudonym) {
         errors.push(FieldError::new(
             "pseudonym",
@@ -174,6 +168,16 @@ pub async fn register(
     {
         errors.push(FieldError::new("display_name", "at most 64 characters"));
     }
+    if req
+        .registration_note
+        .as_ref()
+        .is_some_and(|d| d.chars().count() > 280)
+    {
+        errors.push(FieldError::new(
+            "registration_note",
+            "at most 280 characters",
+        ));
+    }
     if !errors.is_empty() {
         return Err(ApiError::validation(errors));
     }
@@ -184,52 +188,41 @@ pub async fn register(
             ),
         );
     }
+    state.keys()?;
     let hash = password::hash(req.password.clone())
         .await
         .map_err(ApiError::internal)?;
     let id = uuid::Uuid::now_v7().to_string();
-    let now = time::now();
+    let now = state.clock.stamp();
     let display_name = req.display_name.filter(|d| !d.trim().is_empty());
+    let note = req.registration_note.filter(|d| !d.trim().is_empty());
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let email_taken = sqlx::query_scalar!(
-        r#"SELECT COUNT(*) AS "n!: i64" FROM users WHERE email = ?"#,
-        email
-    )
-    .fetch_one(&mut *tx)
-    .await?
-        > 0;
-    if email_taken {
-        return Err(ApiError::conflict("email_taken"));
-    }
-    let pseudo_taken = sqlx::query_scalar!(
-        r#"SELECT COUNT(*) AS "n!: i64" FROM users WHERE pseudonym = ?"#,
-        req.pseudonym
-    )
-    .fetch_one(&mut *tx)
-    .await?
-        > 0;
-    if pseudo_taken {
+    if pseudonym_taken(&mut tx, &req.pseudonym, "").await? {
         return Err(ApiError::conflict("pseudonym_taken"));
     }
-    sqlx::query!(
-        "INSERT INTO users (id, email, pseudonym, display_name, password_hash, role, locale, created_at, updated_at, last_seen_at)
-         VALUES (?, ?, ?, ?, ?, 'observer', 'fr', ?, ?, ?)",
-        id,
-        email,
-        req.pseudonym,
-        display_name,
-        hash,
-        now,
-        now,
-        now
+    insert_user(
+        &mut tx,
+        &NewUser {
+            id: &id,
+            pseudonym: &req.pseudonym,
+            display_name: display_name.as_deref(),
+            password_hash: &hash,
+            role: "observer",
+            status: "pending",
+            registration_note: note.as_deref(),
+            created_at: &now,
+        },
     )
-    .execute(&mut *tx)
     .await?;
     record_consent(&mut tx, &id, &state.config.privacy_policy_version).await?;
-    let family = uuid::Uuid::now_v7().to_string();
-    let pair = issue_pair(&state, &mut tx, &id, "observer", &family).await?;
+    event(&mut tx, &id, "registered", None, &now).await?;
+    let codes = new_recovery_codes(&state, &mut tx, &id, &now).await?;
+    let spec = FamilySpec::new(&state, false, false);
+    let out = issue_pair(&state, &mut tx, &id, "observer", &spec).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(pair)).into_response())
+    Ok(out
+        .with("recovery_codes", json!(codes))
+        .respond(StatusCode::CREATED))
 }
 
 pub async fn record_consent(
@@ -239,33 +232,72 @@ pub async fn record_consent(
 ) -> Result<(), sqlx::Error> {
     let id = uuid::Uuid::now_v7().to_string();
     let now = time::now();
-    sqlx::query!(
+    sqlx::query(
         "INSERT OR IGNORE INTO consents (id, user_id, privacy_policy_version, accepted_at) VALUES (?, ?, ?, ?)",
-        id,
-        user_id,
-        version,
-        now
     )
+    .bind(id)
+    .bind(user_id)
+    .bind(version)
+    .bind(now)
     .execute(conn)
     .await?;
     Ok(())
 }
 
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum SessionKind {
+    #[default]
+    App,
+    Web,
+}
+
 #[derive(Deserialize)]
 pub struct LoginReq {
-    email: String,
+    login: String,
     password: String,
+    #[serde(default)]
+    session: SessionKind,
+}
+
+async fn finish_login(
+    state: &AppState,
+    conn: &mut SqliteConnection,
+    user_id: &str,
+    role: &str,
+    kind: SessionKind,
+    mfa_enabled: bool,
+) -> ApiResult<Response> {
+    let web = kind == SessionKind::Web;
+    if mfa_enabled {
+        let token = state.challenges.create(user_id, web, state.clock.now());
+        return Ok(Json(json!({
+            "mfa_required": true,
+            "mfa_token": token,
+            "expires_in": mfa::CHALLENGE_TTL_S,
+        }))
+        .into_response());
+    }
+    let spec = FamilySpec::new(state, false, web);
+    Ok(issue_pair(state, conn, user_id, role, &spec)
+        .await?
+        .respond(StatusCode::OK))
 }
 
 pub async fn login(
     State(state): State<AppState>,
     ClientIp(ip): ClientIp,
+    headers: HeaderMap,
     ApiJson(req): ApiJson<LoginReq>,
 ) -> ApiResult<Response> {
     throttle(&state, &ip, "auth")?;
+    if req.session == SessionKind::Web {
+        check_web_request(&state, &headers)?;
+    }
+    let login = req.login.trim();
     let user = sqlx::query!(
-        r#"SELECT id AS "id!", password_hash, role FROM users WHERE email = ?"#,
-        req.email
+        r#"SELECT id AS "id!", password_hash, role, status, totp_enabled_at IS NOT NULL AS "totp!: i64" FROM users WHERE pseudonym = ?"#,
+        login
     )
     .fetch_optional(&state.pool)
     .await?;
@@ -273,93 +305,223 @@ pub async fn login(
         let _ = password::hash(req.password).await;
         return Err(ApiError::unauthorized("invalid_credentials"));
     };
-    if !password::verify(req.password, user.password_hash).await {
+    if !password::verify(req.password, user.password_hash.clone()).await {
         return Err(ApiError::unauthorized("invalid_credentials"));
     }
+    if let Some(err) = blocked(&user.status) {
+        return Err(err);
+    }
+    let id = user.id.clone();
+    let locked: Option<String> =
+        sqlx::query_scalar("SELECT mfa_locked_until FROM users WHERE id = ?")
+            .bind(&id)
+            .fetch_one(&state.pool)
+            .await?;
+    if user.totp == 1
+        && let Some(wait) = locked.and_then(|u| retry_in(&u, state.clock.now()))
+    {
+        return Err(ApiError::locked("mfa_locked", wait));
+    }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let now = time::now();
-    sqlx::query!(
-        "UPDATE users SET last_seen_at = ? WHERE id = ?",
-        now,
-        user.id
+    sqlx::query("UPDATE users SET last_seen_at = ? WHERE id = ?")
+        .bind(state.clock.stamp())
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    let out = finish_login(
+        &state,
+        &mut tx,
+        &id,
+        &user.role,
+        req.session,
+        user.totp == 1,
     )
-    .execute(&mut *tx)
     .await?;
-    let family = uuid::Uuid::now_v7().to_string();
-    let pair = issue_pair(&state, &mut tx, &user.id, &user.role, &family).await?;
     tx.commit().await?;
-    Ok(Json(pair).into_response())
+    Ok(out)
 }
 
 #[derive(Deserialize)]
-pub struct RefreshReq {
-    refresh_token: String,
+pub struct MfaReq {
+    mfa_token: String,
+    code: String,
 }
 
-pub async fn refresh(
+pub async fn login_mfa(
     State(state): State<AppState>,
-    ApiJson(req): ApiJson<RefreshReq>,
+    ClientIp(ip): ClientIp,
+    ApiJson(req): ApiJson<MfaReq>,
 ) -> ApiResult<Response> {
-    let hash = token::hash_refresh(&req.refresh_token);
+    throttle(&state, &ip, "auth")?;
+    let Some((user_id, web)) = state.challenges.peek(&req.mfa_token, state.clock.now()) else {
+        return Err(ApiError::unauthorized("mfa_invalid"));
+    };
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let row = sqlx::query!(
-        "SELECT user_id, family_id, expires_at, revoked_at FROM refresh_tokens WHERE token_hash = ?",
-        hash
+    let user = sqlx::query(
+        "SELECT role, status, totp_enabled_at IS NOT NULL AS totp FROM users WHERE id = ?",
     )
+    .bind(&user_id)
     .fetch_optional(&mut *tx)
     .await?;
-    let Some(row) = row else {
-        return Err(ApiError::unauthorized("refresh_invalid"));
+    let Some(user) = user else {
+        state.challenges.finish(&req.mfa_token);
+        return Err(ApiError::unauthorized("mfa_invalid"));
     };
-    let now = time::now();
-    if row.revoked_at.is_some() {
-        sqlx::query!(
-            "UPDATE refresh_tokens SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL",
-            now,
-            row.family_id
-        )
-        .execute(&mut *tx)
-        .await?;
+    if let Some(err) = blocked(&user.get::<String, _>("status")) {
+        state.challenges.finish(&req.mfa_token);
+        return Err(err);
+    }
+    if user.get::<i64, _>("totp") != 1 {
+        state.challenges.finish(&req.mfa_token);
+        return Err(ApiError::unauthorized("mfa_invalid"));
+    }
+    let ok = check_second_factor(&state, &mut tx, &user_id, &req.code, FactorMode::Login).await?;
+    if !ok {
         tx.commit().await?;
-        return Err(ApiError::unauthorized("refresh_reused"));
+        state.challenges.fail(&req.mfa_token);
+        return Err(ApiError::unauthorized("mfa_invalid"));
     }
-    if row.expires_at <= now {
-        return Err(ApiError::unauthorized("refresh_invalid"));
-    }
-    sqlx::query!(
-        "UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ?",
-        now,
-        hash
+    state.challenges.finish(&req.mfa_token);
+    let spec = FamilySpec::new(&state, true, web);
+    let out = issue_pair(
+        &state,
+        &mut tx,
+        &user_id,
+        &user.get::<String, _>("role"),
+        &spec,
     )
-    .execute(&mut *tx)
     .await?;
-    let role = sqlx::query_scalar!("SELECT role FROM users WHERE id = ?", row.user_id)
-        .fetch_one(&mut *tx)
-        .await?;
-    sqlx::query!(
-        "UPDATE users SET last_seen_at = ? WHERE id = ?",
-        now,
-        row.user_id
-    )
-    .execute(&mut *tx)
-    .await?;
-    let pair = issue_pair(&state, &mut tx, &row.user_id, &role, &row.family_id).await?;
     tx.commit().await?;
-    Ok(Json(pair).into_response())
+    Ok(out.respond(StatusCode::OK))
 }
 
-pub async fn logout(
+#[derive(Deserialize)]
+pub struct RecoverReq {
+    login: String,
+    code: String,
+    new_password: String,
+    #[serde(default)]
+    session: SessionKind,
+}
+
+pub async fn recover(
     State(state): State<AppState>,
-    ApiJson(req): ApiJson<RefreshReq>,
-) -> ApiResult<StatusCode> {
-    let hash = token::hash_refresh(&req.refresh_token);
-    let now = time::now();
-    sqlx::query!(
-        "UPDATE refresh_tokens SET revoked_at = ? WHERE revoked_at IS NULL AND family_id IN (SELECT family_id FROM refresh_tokens WHERE token_hash = ?)",
-        now,
-        hash
+    ClientIp(ip): ClientIp,
+    headers: HeaderMap,
+    ApiJson(req): ApiJson<RecoverReq>,
+) -> ApiResult<Response> {
+    state
+        .limiter
+        .check(&format!("recover:{ip}"), 10, Duration::from_secs(15 * 60))
+        .map_err(ApiError::rate_limited)?;
+    if req.session == SessionKind::Web {
+        check_web_request(&state, &headers)?;
+    }
+    if !valid_password(&req.new_password) {
+        return Err(ApiError::invalid("new_password", "10 to 128 characters"));
+    }
+    let keys = state.keys()?;
+    let normalized = crypto::normalize_code(&req.code);
+    let kind = match normalized.len() {
+        12 => "recovery",
+        10 => "reset",
+        _ => "none",
+    };
+    let now = state.clock.now();
+    let at = time::fmt(now);
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let user = sqlx::query(
+        "SELECT id, role, status, recover_locked_until, totp_enabled_at IS NOT NULL AS totp FROM users WHERE pseudonym = ?",
     )
-    .execute(&state.pool)
+    .bind(req.login.trim())
+    .fetch_optional(&mut *tx)
     .await?;
-    Ok(StatusCode::NO_CONTENT)
+    let Some(user) = user else {
+        let _ = keys.hash_code("recovery", &normalized);
+        return Err(ApiError::unauthorized("recovery_invalid"));
+    };
+    let user_id: String = user.get("id");
+    if let Some(wait) = user
+        .get::<Option<String>, _>("recover_locked_until")
+        .and_then(|u| retry_in(&u, now))
+    {
+        return Err(ApiError::locked("recovery_locked", wait));
+    }
+    let mut valid = false;
+    let mut issuer: Option<String> = None;
+    if kind == "recovery" {
+        let rows = sqlx::query(
+            "SELECT code_hash FROM recovery_codes WHERE user_id = ? AND used_at IS NULL",
+        )
+        .bind(&user_id)
+        .fetch_all(&mut *tx)
+        .await?;
+        for r in &rows {
+            if keys.code_matches("recovery", &normalized, &r.get::<String, _>("code_hash")) {
+                valid = true;
+                sqlx::query(
+                    "UPDATE recovery_codes SET used_at = ? WHERE user_id = ? AND code_hash = ?",
+                )
+                .bind(&at)
+                .bind(&user_id)
+                .bind(r.get::<String, _>("code_hash"))
+                .execute(&mut *tx)
+                .await?;
+            }
+        }
+    } else if kind == "reset" {
+        let row = sqlx::query(
+            "SELECT code_hash, issued_by, expires_at FROM reset_codes WHERE user_id = ?",
+        )
+        .bind(&user_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if let Some(r) = row
+            && time::parse(&r.get::<String, _>("expires_at")).is_some_and(|e| e > now)
+            && keys.code_matches("reset", &normalized, &r.get::<String, _>("code_hash"))
+        {
+            valid = true;
+            issuer = Some(r.get("issued_by"));
+            sqlx::query("DELETE FROM reset_codes WHERE user_id = ?")
+                .bind(&user_id)
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
+    if !valid {
+        recover_lock_state(&mut tx, &user_id, now, true).await?;
+        tx.commit().await?;
+        return Err(ApiError::unauthorized("recovery_invalid"));
+    }
+    if let Some(err) = blocked(&user.get::<String, _>("status")) {
+        return Err(err);
+    }
+    let hash = password::hash(req.new_password)
+        .await
+        .map_err(ApiError::internal)?;
+    sqlx::query("UPDATE users SET password_hash = ?, password_changed_at = ?, updated_at = ?, last_seen_at = ? WHERE id = ?")
+        .bind(hash)
+        .bind(&at)
+        .bind(&at)
+        .bind(&at)
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await?;
+    recover_lock_state(&mut tx, &user_id, now, false).await?;
+    revoke_all_families(&mut tx, &user_id, &at).await?;
+    match issuer {
+        Some(by) => event(&mut tx, &user_id, "password_reset_by_admin", Some(&by), &at).await?,
+        None => event(&mut tx, &user_id, "password_recovered", None, &at).await?,
+    }
+    let out = finish_login(
+        &state,
+        &mut tx,
+        &user_id,
+        &user.get::<String, _>("role"),
+        req.session,
+        user.get::<i64, _>("totp") == 1,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(out)
 }

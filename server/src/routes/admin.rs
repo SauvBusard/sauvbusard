@@ -15,11 +15,27 @@ use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection};
 
 fn require_admin(actor: &Actor) -> ApiResult<()> {
-    if actor.is_admin() {
-        Ok(())
-    } else {
-        Err(ApiError::forbidden("forbidden"))
-    }
+    actor.require_admin_session()
+}
+
+async fn audit(
+    conn: &mut SqliteConnection,
+    state: &AppState,
+    actor: &Actor,
+    action: &str,
+    target_type: &str,
+    target_id: &str,
+    detail: Value,
+) -> Result<(), sqlx::Error> {
+    crate::auth::accounts::admin_event(
+        conn,
+        (&actor.id, &actor.pseudonym),
+        action,
+        (target_type, target_id),
+        &detail,
+        &state.clock.stamp(),
+    )
+    .await
 }
 
 fn geo_json(body: Value) -> Response {
@@ -148,6 +164,16 @@ pub async fn create_sector(
     insert_sector(&mut tx, &id, &data, &time::now()).await?;
     geo::recompute_sectors(&mut tx).await?;
     let f = feature(&mut tx, &id).await?.unwrap_or(Value::Null);
+    audit(
+        &mut tx,
+        &state,
+        &actor,
+        "sector_created",
+        "sector",
+        &id,
+        json!({}),
+    )
+    .await?;
     tx.commit().await?;
     let mut res = geo_json(f);
     *res.status_mut() = StatusCode::CREATED;
@@ -169,6 +195,16 @@ pub async fn put_sector(
     insert_sector(&mut tx, &id, &data, &time::now()).await?;
     geo::recompute_sectors(&mut tx).await?;
     let f = feature(&mut tx, &id).await?.unwrap_or(Value::Null);
+    audit(
+        &mut tx,
+        &state,
+        &actor,
+        "sector_updated",
+        "sector",
+        &id,
+        json!({}),
+    )
+    .await?;
     tx.commit().await?;
     Ok(geo_json(f))
 }
@@ -189,6 +225,16 @@ pub async fn delete_sector(
         return Err(ApiError::not_found());
     }
     geo::recompute_sectors(&mut tx).await?;
+    audit(
+        &mut tx,
+        &state,
+        &actor,
+        "sector_deleted",
+        "sector",
+        &id,
+        json!({}),
+    )
+    .await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -213,12 +259,21 @@ pub async fn set_role(
         ));
     }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE id = ?")
+    let current: Option<String> = sqlx::query_scalar("SELECT role FROM users WHERE id = ?")
         .bind(&id)
-        .fetch_one(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
-    if exists == 0 {
+    let Some(current) = current else {
         return Err(ApiError::not_found());
+    };
+    if current == "admin"
+        && req.role != "admin"
+        && (id == actor.id || crate::auth::accounts::other_active_admins(&mut tx, &id).await? == 0)
+    {
+        return Err(ApiError::invalid(
+            "role",
+            "an administrator cannot demote themselves and one active administrator must remain",
+        ));
     }
     let sectors = if req.role == "coordinator" {
         req.sector_ids.unwrap_or_default()
@@ -251,6 +306,18 @@ pub async fn set_role(
             .execute(&mut *tx)
             .await?;
     }
+    let at = state.clock.stamp();
+    crate::auth::accounts::event(&mut tx, &id, "role_changed", Some(&actor.id), &at).await?;
+    audit(
+        &mut tx,
+        &state,
+        &actor,
+        "role_changed",
+        "user",
+        &id,
+        json!({ "role": req.role }),
+    )
+    .await?;
     let user = public_user(&mut tx, &id, &actor)
         .await?
         .ok_or_else(ApiError::not_found)?;

@@ -31,6 +31,8 @@ pub struct Actor {
     pub pseudonym: String,
     pub role: Role,
     pub sectors: Vec<String>,
+    pub mfa: bool,
+    pub sid: String,
 }
 
 impl Actor {
@@ -40,11 +42,24 @@ impl Actor {
             pseudonym: String::new(),
             role: Role::Observer,
             sectors: Vec::new(),
+            mfa: false,
+            sid: String::new(),
         }
     }
 
     pub fn is_admin(&self) -> bool {
         self.role == Role::Admin
+    }
+
+    pub fn require_admin_session(&self) -> Result<(), crate::error::ApiError> {
+        use crate::error::ApiError;
+        if !self.is_admin() {
+            Err(ApiError::forbidden("forbidden"))
+        } else if !self.mfa {
+            Err(ApiError::forbidden("mfa_enrolment_required"))
+        } else {
+            Ok(())
+        }
     }
 
     pub fn is_author(&self, author_id: Option<&str>) -> bool {
@@ -91,5 +106,7 @@ pub async fn load_actor(
         } else {
             Vec::new()
         },
+        mfa: false,
+        sid: String::new(),
     }))
 }

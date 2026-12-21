@@ -341,7 +341,7 @@ async fn pseudonyms_are_stable_salted_and_empty_after_anonymisation() {
             Method::DELETE,
             "/api/v1/me",
             Some(&token),
-            Some(json!({ "password": common::PASSWORD, "observations": "anonymise" })),
+            Some(json!({ "password": common::PASSWORD, "observations": "anonymise", "immediate": true })),
         )
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);

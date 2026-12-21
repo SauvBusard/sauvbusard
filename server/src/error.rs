@@ -42,7 +42,6 @@ fn title(code: &str) -> &'static str {
         "own_observation" => "Cannot vote on your own observation",
         "self_endorsement" => "Cannot endorse yourself",
         "not_found" => "Not found",
-        "email_taken" => "Email already registered",
         "pseudonym_taken" => "Pseudonym already taken",
         "stale" => "A newer version exists on the server",
         "cursor_expired" => "Cursor expired",
@@ -52,6 +51,16 @@ fn title(code: &str) -> &'static str {
         "consent_version_mismatch" => "Privacy policy version mismatch",
         "rate_limited" => "Too many requests",
         "not_implemented" => "Not implemented",
+        "account_pending" => "Account awaiting approval",
+        "account_rejected" => "Account rejected",
+        "account_suspended" => "Account suspended",
+        "account_deletion_pending" => "Account deletion pending",
+        "mfa_invalid" => "Invalid two-factor code",
+        "mfa_locked" => "Two-factor authentication locked",
+        "mfa_enrolment_required" => "Two-factor session required",
+        "recovery_invalid" => "Invalid recovery code",
+        "recovery_locked" => "Recovery locked",
+        "registration_closed" => "Registration closed",
         _ => "Internal error",
     }
 }
@@ -111,6 +120,12 @@ impl ApiError {
 
     pub fn rate_limited(retry_after: u64) -> Self {
         let mut e = Self::new(StatusCode::TOO_MANY_REQUESTS, "rate_limited");
+        e.retry_after = Some(retry_after);
+        e
+    }
+
+    pub fn locked(code: &'static str, retry_after: u64) -> Self {
+        let mut e = Self::new(StatusCode::TOO_MANY_REQUESTS, code);
         e.retry_after = Some(retry_after);
         e
     }
