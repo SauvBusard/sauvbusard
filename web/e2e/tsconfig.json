@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"],
+    "typeRoots": ["../../qa/node_modules/@types"],
+    "paths": {
+      "@playwright/test": ["../../qa/node_modules/@playwright/test"]
+    }
+  },
+  "include": ["**/*.ts"]
+}

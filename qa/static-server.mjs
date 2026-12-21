@@ -1,0 +1,49 @@
+import { createServer } from 'node:http'
+import { createReadStream, existsSync, statSync } from 'node:fs'
+import { extname, join, normalize, resolve } from 'node:path'
+
+const [dirArg, portArg] = process.argv.slice(2)
+if (!dirArg || !portArg) {
+  console.error('usage: node static-server.mjs <dir> <port>')
+  process.exit(2)
+}
+const root = resolve(dirArg)
+const port = Number(portArg)
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.geojson': 'application/geo+json',
+  '.csv': 'text/csv; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.map': 'application/json'
+}
+
+function resolveFile(urlPath) {
+  const clean = normalize(decodeURIComponent(urlPath.split('?')[0])).replace(/^(\.\.[/\\])+/, '')
+  let file = join(root, clean)
+  if (!file.startsWith(root)) return null
+  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
+  if (existsSync(file) && statSync(file).isFile()) return file
+  if (extname(clean) === '') return join(root, 'index.html')
+  return null
+}
+
+createServer((req, res) => {
+  const file = resolveFile(req.url ?? '/')
+  if (!file || !existsSync(file)) {
+    res.writeHead(404, { 'content-type': 'text/plain' })
+    res.end('not found')
+    return
+  }
+  res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' })
+  createReadStream(file).pipe(res)
+}).listen(port, '127.0.0.1', () => console.log(`serving ${root} on http://127.0.0.1:${port}`))
