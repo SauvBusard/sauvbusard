@@ -10,6 +10,7 @@
 
 	header {
 		-Server
+		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
 		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
@@ -20,7 +21,13 @@
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	header ?Cache-Control "no-cache"
 
-	respond /healthz 200
+	handle /healthz {
+		respond 200
+	}
+
+	handle /api/* {
+		respond 404
+	}
 
 	handle /legal.json {
 		rewrite * /api/v1/reference
@@ -34,5 +41,10 @@
 		@page not path_regexp \.[A-Za-z0-9]+$
 		rewrite @page /index.html
 		file_server
+	}
+
+	handle_errors {
+		header Cache-Control "no-store"
+		respond "{err.status_code} {err.status_text}" {err.status_code}
 	}
 }
