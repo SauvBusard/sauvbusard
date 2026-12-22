@@ -420,6 +420,7 @@ final _states = <_State>[
       await _openReport(t);
       await _tap(t, 'report.reason.other');
       await _tap(t, 'report.submit');
+      await t.ensureVisible(qa('report.submit'));
     },
     scales: [1.0, 2.0],
   ),
@@ -483,23 +484,31 @@ Widget _profile(
   ),
 );
 
-class _Launcher extends StatelessWidget {
+class _Launcher extends StatefulWidget {
   const _Launcher();
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: SbButton(
-      label: 'ouvrir',
-      qaKey: 'launch',
-      onPressed: () => showReportSheet(
+  State<_Launcher> createState() => _LauncherState();
+}
+
+class _LauncherState extends State<_Launcher> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showReportSheet(
         context,
         target: ReportTarget.observation,
         targetId: 'PUB',
         authorId: brunoId,
         authorPseudonym: 'obs_bruno',
-      ),
-    ),
-  );
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }
 
 Widget _reportApp(SbMode mode, double scale, AppDatabase db) => obsApp(
@@ -518,7 +527,7 @@ Widget _reportApp(SbMode mode, double scale, AppDatabase db) => obsApp(
   ),
 );
 
-Future<void> _openReport(WidgetTester tester) => _tap(tester, 'launch');
+Future<void> _openReport(WidgetTester tester) => settle(tester);
 
 void main() {
   setUpAll(loadBundledFonts);

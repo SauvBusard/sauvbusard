@@ -1,4 +1,7 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sauvbusard/features/map/map_providers.dart';
 import 'package:sauvbusard/features/map/map_markers.dart';
 import 'package:sauvbusard/features/map/map_models.dart';
 
@@ -30,5 +33,52 @@ void main() {
     final a = MapMarkerKey('a', const {'pygargus': 2});
     final b = MapMarkerKey('b', const {'cyaneus': 1});
     expect(a.weight + b.weight, 3);
+  });
+
+  testWidgets('the new marker pulses once and clears itself', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(newMarkerProvider.notifier).mark('A');
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: MediaQueryData(),
+            child: PulseOnce(id: 'A', child: SizedBox(width: 20, height: 20)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(container.read(newMarkerProvider), 'A');
+    final scale = tester.widget<Transform>(find.byType(Transform).first).transform.getMaxScaleOnAxis();
+    expect(scale, greaterThan(1.2));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(container.read(newMarkerProvider), isNull);
+    final settled = tester.widget<Transform>(find.byType(Transform).first).transform.getMaxScaleOnAxis();
+    expect(settled, 1);
+  });
+
+  testWidgets('another marker does not pulse', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(newMarkerProvider.notifier).mark('A');
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: MediaQueryData(),
+            child: PulseOnce(id: 'B', child: SizedBox(width: 20, height: 20)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(container.read(newMarkerProvider), 'A');
   });
 }

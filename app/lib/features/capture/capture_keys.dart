@@ -33,6 +33,8 @@ abstract final class CaptureKeys {
   static const videoSourceCamera = 'capture.video.source.camera';
   static const videoSourceGallery = 'capture.video.source.gallery';
   static const videoThumb = 'capture.video.thumb';
+  static const videoSync = 'capture.video.sync';
+  static const videoSyncRemove = 'capture.video.sync.remove';
   static const videoRemove = 'capture.video.remove';
   static const videoProgress = 'capture.video.progress';
   static const videoLimit = 'capture.video.limit';
@@ -46,6 +48,7 @@ abstract final class CaptureKeys {
   static String photoThumb(int i) => 'capture.photo.thumb.$i';
   static String photoRemove(int i) => 'capture.photo.remove.$i';
   static String photoBlur(int i) => 'capture.photo.blur.$i';
+  static String photoWaiting(int i) => 'capture.photo.waiting.$i';
 
   static const pickerScreen = 'location_picker.screen';
   static const pickerMap = 'location_picker.map';

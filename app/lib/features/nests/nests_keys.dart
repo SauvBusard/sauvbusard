@@ -20,6 +20,8 @@ abstract final class NestsKeys {
   static const detailDeleteConfirm = 'nest_detail.delete.confirm';
   static const transitionConfirm = 'nest_detail.transition.confirm';
   static const transitionNote = 'nest_detail.transition.note';
+  static const transitionDate = 'nest_detail.transition.date';
+  static const photoViewerClose = 'nest_detail.photo.viewer.close';
   static const visitAdd = 'nest_detail.visit.add';
   static const chickAdd = 'nest_detail.chick.add';
   static const history = 'nest_detail.history';
@@ -38,6 +40,10 @@ abstract final class NestsKeys {
   static const photoDeleteConfirm = 'nest_detail.photo.confirm';
   static const videoAdd = 'nest_detail.video.add';
   static const videoLimit = 'nest_detail.video.limit';
+  static const videoPreparing = 'nest_detail.video.preparing';
+  static const videoSourceCamera = 'nest_detail.video.source.camera';
+  static const videoSourceGallery = 'nest_detail.video.source.gallery';
+  static const videoDeleteConfirm = 'nest_detail.video.confirm';
   static const undo = 'nest_detail.undo';
   static const toast = 'nest_detail.toast';
   static const retry = 'nest_detail.retry';
@@ -46,6 +52,8 @@ abstract final class NestsKeys {
   static String photoDelete(int i) => 'nest_detail.photo.$i.delete';
   static String video(int i) => 'nest_detail.video.$i';
   static String videoDelete(int i) => 'nest_detail.video.$i.delete';
+  static String videoSync(int i) => 'nest_detail.video.$i.sync';
+  static String videoSyncRemove(int i) => 'nest_detail.video.$i.sync.remove';
 
   static String transition(String status) => 'nest_detail.transition.$status';
   static String visit(int i) => 'nest_detail.visit.$i';

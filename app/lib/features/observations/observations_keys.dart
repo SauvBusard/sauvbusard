@@ -48,6 +48,9 @@ abstract final class ObservationsKeys {
   static String detailPhoto(int i) => 'obs_detail.photo.$i';
   static String detailVideo(int i) => 'obs_detail.video.$i';
   static String detailVideoPlay(int i) => 'obs_detail.video.$i.play';
+  static const detailSyncErrorEdit = 'obs_detail.sync_error.edit';
+  static String detailPhotoWaiting(int i) => 'obs_detail.photo.$i.waiting';
+  static String detailVideoSync(int i) => 'obs_detail.video.$i.sync';
   static String detailVideoDelete(int i) => 'obs_detail.video.$i.delete';
   static String detailVideoDeleteConfirm(int i) =>
       'obs_detail.video.$i.delete.confirm';

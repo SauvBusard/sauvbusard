@@ -12,6 +12,7 @@ abstract final class TrashKeys {
   static const purgeCancel = 'trash.purge.cancel';
   static const undo = 'trash.undo';
 
+  static String thumb(String id) => 'trash.item.$id.thumb';
   static String item(String id) => 'trash.item.$id';
   static String daysLeft(String id) => 'trash.item.$id.days_left';
   static String restore(String id) => 'trash.item.$id.restore';

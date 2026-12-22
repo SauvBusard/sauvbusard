@@ -7,6 +7,7 @@ import '../../../core/device/providers.dart';
 import '../../../core/qa/qa_id.dart';
 import '../../../core/ui/ui.dart';
 import '../../../i18n/strings.g.dart';
+import '../../observations/photo_image.dart';
 import '../settings_page.dart';
 import 'trash_controller.dart';
 import 'trash_keys.dart';
@@ -279,14 +280,20 @@ class TrashRow extends StatelessWidget {
     final header = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: c.surfaceSunken,
-            shape: BoxShape.circle,
+        QaId(
+          TrashKeys.thumb(item.id),
+          child: Container(
+            width: 48,
+            height: 48,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: c.surfaceSunken,
+              borderRadius: BorderRadius.circular(SbRadius.s),
+            ),
+            child: item.urlThumb == null
+                ? Icon(_iconFor(item.type), size: 22, color: c.inkMuted)
+                : UrlImage(url: item.urlThumb),
           ),
-          child: Icon(_iconFor(item.type), size: 22, color: c.inkMuted),
         ),
         const SizedBox(width: 12),
         Expanded(

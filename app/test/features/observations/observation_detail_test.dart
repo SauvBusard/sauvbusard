@@ -1,9 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/core/sync/video_progress.dart';
+import 'package:sauvbusard/core/sync/video_upload.dart';
 import 'package:sauvbusard/features/community/community_keys.dart';
 import 'package:sauvbusard/features/observations/observations_keys.dart';
+import 'package:sauvbusard/features/settings/trash/trash_keys.dart';
 
 import '../../support/feature_app.dart';
 import '../../support/test_app.dart';
@@ -74,9 +78,10 @@ void main() {
     expect((await db.observationsDao.byId(_ownId))!.deletedAt, isNotNull);
     expect(find.text('Observation mise à la corbeille'), findsOneWidget);
 
-    await tester.tap(find.text('Annuler'));
+    await tester.tap(qa(TrashKeys.undo));
     await settle(tester);
     expect((await db.observationsDao.byId(_ownId))!.deletedAt, isNull);
+    expect(await db.outboxDao.pending(), isNotEmpty);
     await disposeApp(tester);
   });
 
@@ -339,6 +344,78 @@ void main() {
     expect(qa(ObservationsKeys.photoUnderReview), findsWidgets);
     expect(find.text("En cours d'examen"), findsWidgets);
     expect(qa(ObservationsKeys.detailVideoDelete(0)), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('local media show what is not sent, the progress and the refusal', (
+    tester,
+  ) async {
+    await _tall(tester);
+    await db.observationsDao.saveLocal(
+      observationRow(_ownId),
+      now: DateTime.utc(2026, 6, 15, 8),
+    );
+    await db.into(db.photosLocal).insert(
+      PhotosLocalCompanion.insert(
+        id: 'p-wait',
+        observationId: const Value(_ownId),
+        data: Value(fieldPhoto(0)),
+        createdAt: DateTime.utc(2026, 6, 15, 8),
+      ),
+    );
+    await db.into(db.videosLocal).insert(
+      VideosLocalCompanion.insert(
+        id: 'v-refused',
+        observationId: const Value(_ownId),
+        durationMs: const Value(12000),
+        syncError: const Value('video_too_long'),
+        createdAt: DateTime.utc(2026, 6, 15, 8),
+      ),
+    );
+    await db.into(db.videosLocal).insert(
+      VideosLocalCompanion.insert(
+        id: 'v-wait',
+        observationId: const Value(_ownId),
+        durationMs: const Value(5000),
+        createdAt: DateTime.utc(2026, 6, 15, 9),
+      ),
+    );
+    final app = FeatureApp(db, (options) async {
+      return (status: 404, body: {'status': 404, 'code': 'not_found', 'title': 'x'});
+    });
+    await app.open(tester, '/observations/$_ownId');
+
+    expect(qa(ObservationsKeys.detailPhotoWaiting(0)), findsOneWidget);
+    expect(find.text('Photo en attente d\'envoi'), findsWidgets);
+    expect(
+      find.descendant(
+        of: qa(ObservationsKeys.detailVideoSync(0)),
+        matching: find.textContaining('Vidéo refusée'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: qa(ObservationsKeys.detailVideoSync(1)),
+        matching: find.text('Vidéo en attente d\'envoi'),
+      ),
+      findsOneWidget,
+    );
+    app.container(tester).read(videoUploadProgressProvider.notifier).update(
+      'v-wait',
+      const VideoUploadProgress(sent: 1, total: 4),
+    );
+    await settle(tester);
+    expect(find.text('Envoi de la vidéo : 25 %'), findsWidgets);
+
+    await tester.tap(qa(ObservationsKeys.detailVideoDelete(0)));
+    await settle(tester);
+    await tester.tap(qa(ObservationsKeys.detailVideoDeleteConfirm(0)));
+    await settle(tester);
+    expect(
+      (await db.select(db.videosLocal).get()).map((v) => v.id),
+      ['v-wait'],
+    );
     await disposeApp(tester);
   });
 

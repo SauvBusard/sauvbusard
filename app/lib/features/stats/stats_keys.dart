@@ -18,4 +18,6 @@ abstract final class StatsKeys {
   static String exportPng(String name) => 'stats.export_png.$name';
   static String data(String name) => 'stats.data.$name';
   static String dataSheet(String name) => 'stats.data_sheet.$name';
+
+  static String smallSample(String chart) => 'stats.chart.$chart.small_sample';
 }

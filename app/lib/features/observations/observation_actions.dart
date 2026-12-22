@@ -5,6 +5,7 @@ import '../../core/db/db_provider.dart';
 import '../../core/device/providers.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../settings/trash/trash_keys.dart';
 import 'observation_detail_controller.dart';
 
 Future<void> trashObservation(
@@ -21,6 +22,7 @@ Future<void> trashObservation(
     context,
     message: t.observations.delete.toast,
     actionLabel: t.observations.delete.undo,
+    actionQaKey: TrashKeys.undo,
     onAction: () async {
       await restoreObservation(container, id);
       onUndone?.call();

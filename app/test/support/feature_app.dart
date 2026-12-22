@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/app/app.dart';
 import 'package:sauvbusard/app/router.dart';
@@ -13,7 +14,7 @@ import 'fake_adapter.dart';
 import 'test_app.dart';
 
 class FeatureApp {
-  FeatureApp(this.db, this.handler, {SessionState? session})
+  FeatureApp(this.db, this.handler, {SessionState? session, this.extra = const []})
       : adapter = FakeAdapter(handler),
         session = session ?? const SessionSignedIn(testUser);
 
@@ -21,6 +22,7 @@ class FeatureApp {
   final FakeHandler handler;
   final FakeAdapter adapter;
   final SessionState session;
+  final List<Override> extra;
 
   Widget build() {
     LocaleSettings.setLocale(AppLocale.fr);
@@ -30,6 +32,7 @@ class FeatureApp {
         overrides: [
           ...testOverrides(db, session: session),
           dioProvider.overrideWithValue(dio),
+          ...extra,
         ],
         child: const BusardApp(),
       ),

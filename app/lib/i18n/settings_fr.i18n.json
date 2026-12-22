@@ -17,6 +17,8 @@
   "delete_title": "Supprimer mon compte",
   "audit_title": "Journal d'accès",
   "about_title": "À propos",
+  "about_licenses": "Licences open source",
+  "about_licenses_hint": "Bibliothèques, polices et leurs licences",
   "about_body": "SauvBusard est un projet libre de recensement collaboratif des busards, mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO). Code sous licence MIT, données ouvertes sous licence ODbL.",
   "about_contact": "Contact",
   "about_contact_none": "Contact non renseigné",
@@ -36,6 +38,8 @@
   "security_on": "Double authentification active",
   "security_off": "Double authentification inactive",
   "blocked_users": "Utilisateurs masqués",
+  "my_reports": "Mes signalements",
+  "my_reports_hint": "Suivre l'état de vos signalements",
   "trash": "Corbeille",
   "trash_hint": "Restaurable pendant 90 jours",
   "export_data": "Télécharger mes données (JSON)",
@@ -160,6 +164,30 @@
     "suspended": "Votre compte a été suspendu le $date",
     "content_moderated": "Un de vos contenus a été retiré par la modération le $date",
     "role_changed": "Votre rôle a changé le $date"
+  },
+  "reports": {
+    "title": "Mes signalements",
+    "intro": "Les signalements que vous avez envoyés, du plus récent au plus ancien. La mesure prise n'est pas détaillée.",
+    "empty": "Aucun signalement",
+    "empty_hint": "Vous pouvez signaler une observation, une photo, une vidéo, un nid ou un utilisateur depuis sa fiche.",
+    "error": "Impossible de charger la liste",
+    "offline": "Disponible en ligne",
+    "offline_hint": "La liste de vos signalements se consulte avec une connexion.",
+    "sent_on": "Envoyé le $date",
+    "resolved_on": "Traité le $date",
+    "more": "Voir plus",
+    "target(map)": {
+      "observation": "Observation",
+      "nest": "Fiche de nid",
+      "photo": "Photo",
+      "video": "Vidéo",
+      "user": "Utilisateur"
+    },
+    "status(map)": {
+      "open": "En cours d'examen",
+      "dismissed": "Classé sans suite",
+      "actioned": "Traité"
+    }
   },
   "blocked": {
     "title": "Utilisateurs masqués",

@@ -5,11 +5,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/device/photo_source.dart';
 import '../../core/device/providers.dart';
+import '../../core/sync/video_progress.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../observations/media_sync.dart';
+import '../observations/photo_image.dart';
 import 'capture_controller.dart';
 import 'capture_keys.dart';
 import 'media/capture_media.dart';
+import 'media/video_error_text.dart';
 import 'video_trim_screen.dart';
 
 class CaptureMediaSection extends ConsumerStatefulWidget {
@@ -134,17 +138,6 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
     }
   }
 
-  String _videoError(String code) => switch (code) {
-    'unsupportedPlatform' => t.capture.video_error.unsupportedPlatform,
-    'unsupportedInput' => t.capture.video_error.unsupportedInput,
-    'tooShort' => t.capture.video_error.tooShort,
-    'tooLong' => t.capture.video_error.tooLong,
-    'hdrUnsupported' => t.capture.video_error.hdrUnsupported,
-    'busy' => t.capture.video_error.busy,
-    'outputInvalid' => t.capture.video_error.outputInvalid,
-    _ => t.capture.video_error.encoderFailed,
-  };
-
   @override
   Widget build(BuildContext context) {
     final provider = captureFormProvider(widget.editId);
@@ -153,6 +146,9 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
     final progress = ref.watch(provider.select((s) => s.videoProgress));
     final videoError = ref.watch(provider.select((s) => s.videoError));
     final photoError = ref.watch(provider.select((s) => s.photoError));
+    final upload = ref.watch(
+      videoUploadProgressProvider.select((m) => m[video?.id]),
+    );
     final sb = context.sb;
     final c = sb.colors;
 
@@ -184,14 +180,18 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
           semanticLabel: t.capture.video_semantic(
             duration: SbFormat.duration((video.durationMs / 1000).round()),
           ),
-          thumbnail: video.posterThumb == null
-              ? null
-              : Image.memory(
+          progress: upload?.fraction,
+          failed: video.syncError != null,
+          thumbnail: video.posterThumb != null
+              ? Image.memory(
                   video.posterThumb!,
                   fit: BoxFit.cover,
                   cacheWidth: 192,
                   gaplessPlayback: true,
-                ),
+                )
+              : video.urlPosterThumb != null
+              ? UrlImage(url: video.urlPosterThumb)
+              : null,
         ),
     ];
     final videoCount = video != null || progress != null ? 1 : 0;
@@ -247,6 +247,15 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
               style: sb.text.bodySmall.copyWith(color: c.danger),
             ),
           ),
+        if (video != null && video.existing)
+          VideoSyncLine(
+            videoId: video.id,
+            sent: video.sent,
+            syncError: video.syncError,
+            qaKey: CaptureKeys.videoSync,
+            removeQaKey: CaptureKeys.videoSyncRemove,
+            onRemove: _controller.removeVideo,
+          ),
         sbQa(
           CaptureKeys.videoPrivacyHint,
           Padding(
@@ -275,7 +284,7 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: SbNotice(
-              message: _videoError(videoError),
+              message: videoErrorMessage(videoError),
               kind: SbNoticeKind.error,
               icon: Icons.error_outline_rounded,
               qaKey: CaptureKeys.videoError,
@@ -301,10 +310,30 @@ class _PhotoThumb extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (bytes == null)
-          Icon(Icons.image_outlined, color: c.inkMuted)
+        if (bytes != null)
+          Image.memory(bytes, fit: BoxFit.cover, cacheWidth: 192, gaplessPlayback: true)
+        else if (photo.urlThumb != null)
+          UrlImage(url: photo.urlThumb)
         else
-          Image.memory(bytes, fit: BoxFit.cover, cacheWidth: 192, gaplessPlayback: true),
+          Icon(Icons.image_outlined, color: c.inkMuted),
+        if (photo.existing && !photo.sent)
+          Positioned(
+            left: 4,
+            bottom: 4,
+            child: sbQa(
+              CaptureKeys.photoWaiting(index),
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle),
+                child: Icon(
+                  Icons.cloud_off_rounded,
+                  size: 16,
+                  color: c.inkMuted,
+                  semanticLabel: t.sync.photo_waiting,
+                ),
+              ),
+            ),
+          ),
         if (photo.blurry)
           Positioned(
             right: 4,

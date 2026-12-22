@@ -7,9 +7,26 @@
   "item_error": "Non envoyée : $message",
   "photo_refused": "Une photo refusée par le serveur a été retirée de la saisie",
   "video_waiting": "Vidéo en attente d'envoi",
+  "photo_waiting": "Photo en attente d'envoi",
   "video_progress": "Envoi de la vidéo : $percent %",
   "video_ready": "Vidéo envoyée",
   "video_refused": "Vidéo refusée : $reason",
+  "queue": {
+    "title": "Envois",
+    "empty": "Rien en attente d'envoi",
+    "waiting": "En attente d'envoi",
+    "retry": "Réessayer l'envoi",
+    "kind": {
+      "observation": "Observation",
+      "nest": "Nid",
+      "visit": "Visite",
+      "chick": "Poussin",
+      "photo": "Photo",
+      "video": "Vidéo",
+      "report": "Signalement",
+      "block": "Masquage"
+    }
+  },
   "video_reason": {
     "validation": "fichier non valide",
     "media_unsupported_format": "format non pris en charge",

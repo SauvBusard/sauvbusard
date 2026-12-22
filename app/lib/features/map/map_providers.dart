@@ -234,3 +234,18 @@ final mapPendingObservationIdsProvider = StreamProvider<Set<String>>(
   (ref) =>
       ref.watch(outboxDaoProvider).watchPendingIds(OutboxEntity.observation),
 );
+
+class NewMarkerNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void mark(String id) => state = id;
+
+  void clear(String id) {
+    if (state == id) state = null;
+  }
+}
+
+final newMarkerProvider = NotifierProvider<NewMarkerNotifier, String?>(
+  NewMarkerNotifier.new,
+);

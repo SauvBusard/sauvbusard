@@ -8,6 +8,7 @@ import '../core/api/models.dart';
 import '../core/auth/session.dart';
 import '../core/device/providers.dart';
 import '../core/sync/sync_engine.dart';
+import '../core/ui/offline_strip.dart';
 import '../core/ui/sync_status_chip.dart';
 import '../core/ui/ui.dart';
 import '../features/capture/capture_keys.dart';
@@ -232,7 +233,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 Expanded(child: widget.child),
               ],
             )
-          : widget.child,
+          : OfflineStrip(child: widget.child),
       bottomNavigationBar: chrome == ShellChrome.fullscreen
           ? null
           : SbNavBar(

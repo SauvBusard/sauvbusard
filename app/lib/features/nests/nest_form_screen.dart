@@ -259,6 +259,10 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
     final f = t.nests.fields;
     final errors = draft.errors();
     final warnings = draft.warnings();
+    final fieldWarnings = {
+      for (final e in draft.fieldWarnings().entries)
+        e.key: t.nests.form.warning(items: e.value),
+    };
     void update(VoidCallback change) => setState(change);
     final canSave = errors.isEmpty && !_saving;
 
@@ -505,12 +509,14 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         ),
         FormCount(
           qaKey: NestsKeys.formDroneFlights,
+          warning: fieldWarnings['drone_flights'],
           label: f.drone_flights,
           value: draft.droneFlights,
           onChanged: (v) => update(() => draft.droneFlights = v),
         ),
         FormCount(
           qaKey: NestsKeys.formEggsCount,
+          warning: fieldWarnings['eggs_count'],
           label: f.eggs_count,
           value: draft.eggsCount,
           onChanged: (v) => update(() => draft.eggsCount = v),
@@ -532,6 +538,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
       'chicks': [
         FormCount(
           qaKey: NestsKeys.formChicksMax,
+          warning: fieldWarnings['chicks_max'],
           label: f.chicks_max,
           value: draft.chicksMax,
           onChanged: (v) => update(() => draft.chicksMax = v),
@@ -550,12 +557,14 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         ),
         FormCount(
           qaKey: NestsKeys.formChicksRinged,
+          warning: fieldWarnings['chicks_ringed'],
           label: f.chicks_ringed,
           value: draft.chicksRinged,
           onChanged: (v) => update(() => draft.chicksRinged = v),
         ),
         FormCount(
           qaKey: NestsKeys.formFledgedBeforeHarvest,
+          warning: fieldWarnings['fledged_before_harvest'],
           label: f.fledged_before_harvest,
           value: draft.fledgedBeforeHarvest,
           onChanged: (v) => update(() => draft.fledgedBeforeHarvest = v),

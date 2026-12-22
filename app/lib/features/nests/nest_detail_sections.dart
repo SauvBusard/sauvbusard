@@ -8,6 +8,7 @@ import '../../core/reference/labels.dart';
 import '../../core/ui/map_tiles.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../observations/media_sync.dart';
 import 'nest_lifecycle.dart';
 import 'nest_record.dart';
 import 'nests_keys.dart';
@@ -961,8 +962,14 @@ class MediaGroup extends ConsumerWidget {
     required this.canDelete,
     required this.onAddPhoto,
     required this.onDeletePhoto,
+    required this.onAddVideo,
+    required this.onDeleteVideo,
+    this.preparingVideo,
   });
 
+  final VoidCallback onAddVideo;
+  final void Function(NestVideoView video, int index) onDeleteVideo;
+  final double? preparingVideo;
   final NestMedia media;
   final bool editable;
   final bool Function(String? authorId) canDelete;
@@ -975,7 +982,8 @@ class MediaGroup extends ConsumerWidget {
     final c = sb.colors;
     final d = t.nests.detail;
     final photoLimit = media.photos.length >= maxNestPhotos;
-    final videoLimit = media.videos.length >= maxNestVideos;
+    final videoLimit =
+        media.videos.length + (preparingVideo == null ? 0 : 1) >= maxNestVideos;
     const thumb = 80.0;
     Widget tile(Widget child) => ClipRRect(
       borderRadius: BorderRadius.circular(SbRadius.s),
@@ -1044,33 +1052,130 @@ class MediaGroup extends ConsumerWidget {
       for (var i = 0; i < media.videos.length; i++)
         QaId(
           NestsKeys.video(i),
-          child: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Semantics(
-              label: d.video_label(n: i + 1),
-              image: true,
-              child: tile(
-                Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(color: c.surfaceSunken),
-                    Center(
-                      child: Icon(Icons.play_circle_fill_rounded, size: 36, color: c.ink),
+          child: SizedBox(
+            width: thumb + 8,
+            height: thumb + 8,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 0,
+                  bottom: 0,
+                  child: Semantics(
+                    label: d.video_label(n: i + 1),
+                    image: true,
+                    child: tile(
+                      Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (media.videos[i].posterBytes != null)
+                            Image.memory(
+                              media.videos[i].posterBytes!,
+                              fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                            )
+                          else if (media.videos[i].urlPosterThumb != null)
+                            _PhotoImage(
+                              photo: NestPhotoView(
+                                id: media.videos[i].id,
+                                urlThumb: media.videos[i].urlPosterThumb,
+                              ),
+                              full: false,
+                            )
+                          else
+                            ColoredBox(color: c.surfaceSunken),
+                          Center(
+                            child: Icon(Icons.play_circle_fill_rounded, size: 36, color: c.ink),
+                          ),
+                          if (media.videos[i].durationMs != null)
+                            Positioned(
+                              right: 4,
+                              bottom: 4,
+                              child: Text(
+                                SbFormat.duration(media.videos[i].durationMs! ~/ 1000),
+                                style: sb.text.caption.copyWith(
+                                  color: c.ink,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                    if (media.videos[i].durationMs != null)
-                      Positioned(
-                        right: 4,
-                        bottom: 4,
-                        child: Text(
-                          SbFormat.duration(media.videos[i].durationMs! ~/ 1000),
-                          style: sb.text.caption.copyWith(
-                            color: c.ink,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (editable && canDelete(media.videos[i].authorId))
+                  Positioned(
+                    right: -8,
+                    top: -8,
+                    child: QaId(
+                      NestsKeys.videoDelete(i),
+                      child: SbPressable(
+                        onTap: () => onDeleteVideo(media.videos[i], i),
+                        radius: 24,
+                        semanticLabel: d.video_delete,
+                        excludeChildSemantics: true,
+                        child: SizedBox(
+                          width: sb.target,
+                          height: sb.target,
+                          child: Center(
+                            child: Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: c.surfaceRaised,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: c.lineStrong),
+                              ),
+                              child: Icon(Icons.close_rounded, size: 18, color: c.ink),
+                            ),
                           ),
                         ),
                       ),
-                  ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      if (preparingVideo != null)
+        QaId(
+          NestsKeys.videoPreparing,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: tile(
+              Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(color: c.surfaceSunken),
+                  Center(
+                    child: CircularProgressIndicator(
+                      value: preparingVideo,
+                      semanticsLabel: d.video_preparing,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      if (editable && !videoLimit)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: QaId(
+            NestsKeys.videoAdd,
+            child: SbPressable(
+              onTap: onAddVideo,
+              semanticLabel: d.video_add,
+              excludeChildSemantics: true,
+              child: Container(
+                width: thumb,
+                height: thumb,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(SbRadius.s),
+                  border: Border.all(color: c.lineStrong, width: sb.borderWidth),
                 ),
+                child: Icon(Icons.videocam_outlined, color: c.primary),
               ),
             ),
           ),
@@ -1105,6 +1210,15 @@ class MediaGroup extends ConsumerWidget {
           Text(d.no_media, style: sb.text.body.copyWith(color: c.inkMuted))
         else
           Wrap(spacing: 8, runSpacing: 0, children: tiles),
+        for (var i = 0; i < media.videos.length; i++)
+          VideoSyncLine(
+            videoId: media.videos[i].id,
+            sent: media.videos[i].sent,
+            syncError: media.videos[i].syncError,
+            qaKey: NestsKeys.videoSync(i),
+            removeQaKey: NestsKeys.videoSyncRemove(i),
+            onRemove: () => onDeleteVideo(media.videos[i], i),
+          ),
         Text(
           d.media_counts(
             photos: media.photos.length,
@@ -1146,10 +1260,13 @@ class MediaGroup extends ConsumerWidget {
             SafeArea(
               child: Align(
                 alignment: Alignment.topRight,
-                child: IconButton(
-                  tooltip: t.common.close,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFFFFFFFF)),
+                child: QaId(
+                  NestsKeys.photoViewerClose,
+                  child: IconButton(
+                    tooltip: t.common.close,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, color: Color(0xFFFFFFFF)),
+                  ),
                 ),
               ),
             ),
