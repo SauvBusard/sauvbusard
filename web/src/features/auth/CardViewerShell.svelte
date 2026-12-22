@@ -239,13 +239,13 @@
     color: var(--text-muted);
     font: var(--text-sm);
   }
-  :global(dialog[data-testid='admin.card_viewer.dialog']),
-  :global(dialog[data-testid='account.card.viewer']) {
+  :global(dialog.dialog[data-testid='admin.card_viewer.dialog']),
+  :global(dialog.dialog[data-testid='account.card.viewer']) {
     max-height: calc(100vh - 32px);
   }
   @media (max-width: 720px) {
-    :global(dialog[data-testid='admin.card_viewer.dialog']),
-    :global(dialog[data-testid='account.card.viewer']) {
+    :global(dialog.dialog[data-testid='admin.card_viewer.dialog']),
+    :global(dialog.dialog[data-testid='account.card.viewer']) {
       width: 100vw;
       max-width: 100vw;
       height: 100vh;
