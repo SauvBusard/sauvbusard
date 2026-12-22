@@ -314,7 +314,9 @@ jobs:
           path: site
       - run: chmod +x bin/sauvbusard-server
       - name: ffmpeg for the video scenario
-        run: sudo apt-get install -y --no-install-recommends ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Run shard
         env:
           QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
