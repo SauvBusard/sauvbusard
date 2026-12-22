@@ -54,7 +54,10 @@ mkdir -p "$run_dir"
 ln -sfn "$run_id" "$QA/artifacts/latest"
 tmp="$(mktemp -d)"
 pids=()
-spec_index=0
+spec_shard() {
+  stat -c '%s %n' "$ROOT"/web/e2e/*.spec.ts | sort -k1,1nr -k2 |
+    awk -v n="${shard#*/}" -v want="$1" '{ best = 1; for (i = 2; i <= n; i++) if (load[i] < load[best]) best = i; load[best] += $1; if ($2 == want) { print best; exit } }'
+}
 
 stop_pid() {
   local pid="$1"
@@ -197,10 +200,7 @@ playwright_run() {
   for spec in "$ROOT"/web/e2e/*.spec.ts; do
     grep -qE "$tag" "$spec" || continue
     if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$spec"; then continue; fi
-    if [[ -n "$shard" ]]; then
-      spec_index=$((spec_index + 1))
-      [[ $(((spec_index - 1) % ${shard#*/} + 1)) == "${shard%/*}" ]] || continue
-    fi
+    if [[ -n "$shard" && "$(spec_shard "$spec")" != "${shard%/*}" ]]; then continue; fi
     name="$(basename "$spec" .spec.ts)"
     part="$run_dir/$out/part-$project-$name.json"
     QA_RUN_DIR="$run_dir" \
