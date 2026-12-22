@@ -60,6 +60,35 @@ function render(name, width, height, seed) {
   execFileSync('rm', [raw])
 }
 
+function renderCard(name, w, h, number, tint) {
+  const raw = join(outDir, `${name}.raw.jpg`)
+  const s = w / 1600
+  const px = (v) => Math.round(v * s)
+  const text = (size, y, content, weight = 'FreeSans') => [
+    '-font', weight, '-pointsize', String(Math.max(6, px(size))), '-fill', '#222222',
+    '-annotate', `+${px(110)}+${px(y)}`, content
+  ]
+  execFileSync('convert', [
+    '-size', `${w}x${h}`, 'xc:#f4f4f1',
+    '-fill', tint, '-stroke', '#555555', '-strokewidth', String(Math.max(1, px(4))),
+    '-draw', `roundrectangle ${px(60)},${px(60)} ${w - px(60)},${h - px(60)} ${px(40)},${px(40)}`,
+    '-stroke', 'none',
+    '-gravity', 'NorthWest',
+    ...text(52, 150, 'CARTE DE MEMBRE — EXEMPLE FICTIF', 'FreeSans-Bold'),
+    ...text(40, 270, 'Association Exemple des Oiseaux'),
+    ...text(76, 520, 'Camille Exemple', 'FreeSans-Bold'),
+    ...text(56, 700, `N° ${number}`),
+    ...text(40, 860, "Valable jusqu'au 31/12/2027"),
+    '-strip', '-sampling-factor', '4:2:0', '-quality', '90', raw
+  ])
+  const jpeg = readFileSync(raw)
+  writeFileSync(join(outDir, `${name}.jpg`), Buffer.concat([jpeg.subarray(0, 2), exifSegment(48.68, 5.89), jpeg.subarray(2)]))
+  execFileSync('rm', [raw])
+}
+
 render('harrier_1', 1600, 1200, 11)
 render('harrier_2', 1200, 1600, 23)
+renderCard('membership_card', 1600, 1000, 'EX-0000-0001', '#dbe8f4')
+renderCard('membership_card_2', 1600, 1000, 'EX-0000-0002', '#e6f0d8')
+renderCard('membership_card_tiny', 40, 30, 'EX-0000-0001', '#dbe8f4')
 console.log('images written')

@@ -27,14 +27,14 @@ test('P42 Analyse avancée @web', async ({ page, step }) => {
     const big = intervals.y2024.find((r) => !r.small && r.code)!
     const table = tid(page, 'analysis.chart.success_habitat.table')
     await expect(table).toBeVisible()
-    const rows = await table.locator('tbody tr').allInnerTexts()
-    const line = rows.map((r) => r.split('\t').map((c) => c.trim())).find((c) => c[2] === String(big.finished))
-    expect(line, `ligne n=${big.finished}`).toBeTruthy()
+    const lineOf = async () => (await table.locator('tbody tr').allInnerTexts()).map((r) => r.split('\t').map((c) => c.trim())).find((c) => c[2] === String(big.finished))
+    await expect.poll(lineOf, { message: `ligne n=${big.finished}` }).toBeTruthy()
+    const line = (await lineOf())!
     const num = (s: string) => Number(s.replace(',', '.').replace('%', '').trim())
-    const scale = line![3].includes('%') ? 100 : 1
-    expect(num(line![3])).toBeCloseTo(big.success_rate! * scale, scale === 100 ? 0 : 2)
-    expect(num(line![4])).toBeCloseTo(big.low! * scale, scale === 100 ? 0 : 2)
-    expect(num(line![5])).toBeCloseTo(big.high! * scale, scale === 100 ? 0 : 2)
+    const scale = line[3].includes('%') ? 100 : 1
+    expect(num(line[3])).toBeCloseTo(big.success_rate! * scale, scale === 100 ? 0 : 2)
+    expect(num(line[4])).toBeCloseTo(big.low! * scale, scale === 100 ? 0 : 2)
+    expect(num(line[5])).toBeCloseTo(big.high! * scale, scale === 100 ? 0 : 2)
   })
 
   await step('P42.03', 'Clic sur une barre : puce de filtre croisé et URL', async () => {

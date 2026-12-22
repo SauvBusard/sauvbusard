@@ -474,6 +474,50 @@ nest('NEST_SUD', 'USER_BRUNO', {
   nest_found_on: '2026-05-21'
 })
 
+const dan = id('USER_DAN')
+user('USER_OBS_CARTE', 'obs_carte', 'observer', {
+  status: 'pending',
+  registration_note: 'Bénévole fictif, carte jointe',
+  created_at: daysAgo(1),
+  membership_card: { state: 'submitted', file: 'images/membership_card.jpg', submitted_at: daysAgo(1) }
+})
+user('USER_OBS_SANS_CARTE', 'obs_sans_carte', 'observer', {
+  status: 'pending',
+  created_at: daysAgo(1),
+  membership_card: { state: 'missing' }
+})
+user('USER_OBS_CARTE_DEMANDEE', 'obs_carte_demandee', 'observer', {
+  status: 'pending',
+  created_at: daysAgo(3),
+  membership_card: {
+    state: 'requested',
+    file: 'images/membership_card.jpg',
+    resubmit_reason: 'unreadable',
+    submitted_at: daysAgo(3),
+    requested_at: daysAgo(2)
+  }
+})
+user('USER_OBS_CARTE_ACTIVE', 'obs_carte_active', 'observer', {
+  created_at: daysAgo(450),
+  membership_card: {
+    state: 'submitted',
+    file: 'images/membership_card_2.jpg',
+    submitted_at: daysAgo(1),
+    verified_at: daysAgo(400),
+    verified_by: dan
+  }
+})
+user('USER_OBS_CARTE_EXPIREE', 'obs_carte_expiree', 'observer', {
+  created_at: daysAgo(100),
+  membership_card: {
+    state: 'verified',
+    file: 'images/membership_card.jpg',
+    submitted_at: daysAgo(100),
+    verified_at: daysAgo(90),
+    verified_by: dan
+  }
+})
+
 const dataset = { users, sectors, observations, nests, nest_visits: nestVisits, nest_chicks: nestChicks, votes, endorsements, photos, reports }
 mkdirSync(outDir, { recursive: true })
 writeFileSync(join(outDir, 'dataset.json'), JSON.stringify(dataset, null, 2) + '\n')

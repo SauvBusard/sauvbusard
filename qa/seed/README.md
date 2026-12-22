@@ -11,11 +11,13 @@ Entièrement fictif : pseudonymes `obs_*`, aucun email (connexion par pseudonyme
 | `expected.mjs` | calcule `expected.json` depuis `dataset.json` avec les définitions `Stats*` de l'OpenAPI, sans le serveur |
 | `expected.json` | valeurs attendues (résumé, zones, années, cultures, protections) pour l'état du seed uniquement |
 | `validate.mjs` | valide les entrées contre les schémas d'écriture (ajv), les références, les invariants du livre et, si `server/assets/departements.geojson` existe, le département de chaque point |
-| `images.mjs`, `images/` | `harrier_1.jpg`, `harrier_2.jpg` générés avec EXIF GPS factice (48.68, 5.89) ; copiés dans `app/assets/qa/` par `run.sh` |
+| `images.mjs`, `images/` | `harrier_1.jpg`, `harrier_2.jpg` générés avec EXIF GPS factice (48.68, 5.89) ; `membership_card.jpg`, `membership_card_2.jpg` (1600 x 1000, cartes fictives « Camille Exemple », EX-0000-0001 et -0002) et `membership_card_tiny.jpg` (40 x 30, refusée par le serveur) ; copiés dans `app/assets/qa/` par `run.sh`. Relancer `images.mjs` régénère aussi les photos de busard (bruit non déterministe) : ne committer que les cartes |
 
 ```bash
 node seed/build.mjs && node seed/expected.mjs && node seed/validate.mjs && node seed/expected.mjs --check
 ```
+
+Les comptes sans `membership_card` restent `not_required`. Le seed accepte `membership_card: {state, file?, resubmit_reason?, submitted_at?, requested_at?, verified_at?, verified_by?}` (`docs/architecture.md` §11).
 
 Champ hors OpenAPI : `users[].consent_version` (ici `obs_ancien` : `2025-01-01`) ; sans lui, le seed enregistre le consentement à la version courante.
 
@@ -32,6 +34,11 @@ Chaque compte a un `status` (`active` sauf indication). Pas de champ `email`.
 | `obs_attente` | `pending` | créé la veille, note « Bénévole fictif du groupe local » |
 | `obs_attente2` | `pending` | créé il y a 2 jours, avec note |
 | `obs_attente_vieux` | `pending` | créé il y a 20 jours |
+| `obs_carte` | `pending` | carte `submitted` (`membership_card.jpg`), note « Bénévole fictif, carte jointe » |
+| `obs_sans_carte` | `pending` | carte `missing` |
+| `obs_carte_demandee` | `pending` | carte `requested`, motif `unreadable` |
+| `obs_carte_active` | `active` | carte `submitted` (`membership_card_2.jpg`), vérifiée une première fois il y a 400 jours par `admin_dan` |
+| `obs_carte_expiree` | `active` | carte `verified` par `admin_dan` |
 | `obs_refuse` | `rejected` | motif « Compte de test refusé », `status_changed_at` il y a 3 jours |
 | `obs_suspendu` | `suspended` | motif « Compte de test suspendu » |
 | `obs_temoin1`, `obs_temoin2` | `active` | ont chacun signalé `PHOTO_BRUNO_1` (motif `inappropriate`) |

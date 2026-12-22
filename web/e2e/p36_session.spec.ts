@@ -2,6 +2,7 @@ import { test, expect } from './support/step'
 import { tid } from './support/web'
 import { apiUrl, dataset } from './support/seed'
 import { login, logout, serverLog, totp } from './support/real'
+import { cardFile } from './support/card'
 
 const webOrigin = new URL(process.env.QA_WEB_URL ?? 'http://127.0.0.1:18789').origin
 const runTag = Date.now().toString(36)
@@ -131,6 +132,9 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await expect(page.getByText('10 caractères minimum.', { exact: true })).toHaveCount(0)
     await tid(page, 'auth.register.consent').check()
     await expect(tid(page, 'auth.register.submit')).toBeDisabled()
+    await tid(page, 'auth.register.card.input').setInputFiles(cardFile('membership_card.jpg'))
+    await expect(tid(page, 'auth.register.card.preview')).toBeVisible()
+    await expect(tid(page, 'auth.register.submit')).toBeDisabled()
   })
 
   await step('P36.12', 'Inscription : codes de secours puis attente', async () => {
@@ -139,10 +143,12 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await expect(tid(page, 'auth.recovery_codes.list').locator('li')).toHaveCount(10)
     const first = (await tid(page, 'auth.recovery_codes.list').locator('li').first().innerText()).trim()
     expect(first).toMatch(/[a-z2-7]{4}-[a-z2-7]{4}-[a-z2-7]{4}$/)
+    await expect(tid(page, 'auth.recovery_codes.card_status')).toHaveText('Carte d’adhérent envoyée.')
     await expect(tid(page, 'auth.recovery_codes.continue')).toBeDisabled()
     await tid(page, 'auth.recovery_codes.confirm').check()
     await tid(page, 'auth.recovery_codes.continue').click()
     await expect(tid(page, 'gate.pending')).toBeVisible()
+    await expect(tid(page, 'gate.pending.card.status')).toContainText('Carte d’adhérent envoyée le')
     await expect(tid(page, 'sidebar.group.field')).toHaveCount(0)
     await expect(tid(page, 'topbar.account')).toBeVisible()
   })

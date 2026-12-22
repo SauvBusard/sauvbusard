@@ -198,6 +198,7 @@ playwright_run() {
       QA_PW_JSON="$part" \
       QA_API_URL="$API_URL" \
       QA_SEED_DIR="$seed_dir" \
+      QA_PHOTO_DIR="${PHOTO_DIR:-}" \
       QA_WEB_URL="http://127.0.0.1:$WEB_PORT" \
       pnpm -C "$QA" exec playwright test "$spec" --project="$project" --pass-with-no-tests "${grep_args[@]}" || status=$?
     merge_playwright_json "$part" "$run_dir/$out/playwright.json"
