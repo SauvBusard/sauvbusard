@@ -62,12 +62,17 @@ jobs:
             web:
               - 'web/**'
               - 'docs/api/openapi.yaml'
+              - 'docs/ai/**'
               - 'deploy/web/Dockerfile'
               - '.github/actions/jpegli-wasm/**'
               - '.github/workflows/ci.yml'
             duckdb:
               - 'web/src/lib/opendata/**'
               - 'web/public/sample-snapshot/**'
+              - 'web/scripts/guide.mjs'
+              - 'web/scripts/gen-ai.mjs'
+              - 'web/src/features/analysis/ai/**'
+              - 'docs/ai/**'
               - 'qa/seed/expected.json'
               - 'qa/seed/dataset.json'
               - 'qa/seed/expected.mjs'
@@ -84,6 +89,7 @@ jobs:
               - 'web/wasm/jpegli/**'
               - 'docs/api/openapi.yaml'
               - 'brand/partners/**'
+              - 'docs/ai/**'
               - '.github/workflows/ci.yml'
             openapi:
               - 'docs/api/**'

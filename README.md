@@ -86,6 +86,8 @@ Busard cendré, busard Saint-Martin, busard des roseaux, busard pâle, et « bus
 
 Le serveur publie régulièrement un export public sous licence **ODbL 1.0**, téléchargeable en CSV et interrogeable en SQL depuis le site d'analyse. Le dictionnaire des tables et des indicateurs est dans [`docs/analytics.md`](docs/analytics.md).
 
+Un guide pour assistants IA ([`docs/ai/sql-guide.md`](docs/ai/sql-guide.md)) décrit les tables, les règles métier et vingt-sept requêtes DuckDB vérifiées automatiquement. Le site le publie en `/llms.txt`, `/llms-full.txt` et `/ai/schema.json`, et sa page `/analyse/aide-ia` permet de le copier avec une question pour son assistant.
+
 Ouvrir les données ne doit jamais désigner un nid. L'export public :
 
 - ramène la position des nids et des indices de reproduction probables à une maille d'environ 5 km ;
@@ -179,6 +181,7 @@ qa/run.sh --only app|web
 | Référence métier | [`docs/domain/reference.md`](docs/domain/reference.md) |
 | API | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) |
 | Données ouvertes et indicateurs | [`docs/analytics.md`](docs/analytics.md) |
+| Guide SQL pour assistants IA | [`docs/ai/sql-guide.md`](docs/ai/sql-guide.md) |
 | Confidentialité | [`docs/privacy.md`](docs/privacy.md) |
 | Parcours QA | [`docs/qa/parcours.md`](docs/qa/parcours.md), [runbook](docs/qa/agent-runbook.md) |
 | Publication | [`docs/release/`](docs/release/) |

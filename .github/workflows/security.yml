@@ -63,6 +63,7 @@ jobs:
               - 'docker-compose.yml'
               - 'web/**'
               - 'docs/api/openapi.yaml'
+              - 'docs/ai/**'
               - 'brand/partners/**'
             lockfiles:
               - '**/Cargo.lock'
