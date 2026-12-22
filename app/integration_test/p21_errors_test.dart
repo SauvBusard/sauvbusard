@@ -92,7 +92,7 @@ void main() {
       expect(byQa('auth.login.screen'), findsNothing);
     });
 
-    await qaBug(tester, 'P21.07', 'Refresh révoqué : Session expirée puis reprise de la synchro', 'sync-stuck-after-session-expired', () async {
+    await qaStep(tester, 'P21.07', 'Refresh révoqué : Session expirée puis reprise de la synchro', () async {
       fakeLocation(tester).setPermission(LocationPermissionState.granted);
       await setOnline(tester, false);
       final id = await quickCapture(tester);

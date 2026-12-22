@@ -41,7 +41,7 @@ void main() {
       expect(pendingCount(tester), greaterThanOrEqualTo(1));
     });
 
-    await qaBug(tester, 'P06.04', 'Carte communautaire en cache', 'map-cache-notice', () async {
+    await qaStep(tester, 'P06.04', 'Carte communautaire en cache', () async {
       await tapQa(tester, 'shell.nav.stats');
       await tapQa(tester, 'shell.nav.map');
       await expectTextIn(tester, 'map.cache_notice', contains('Données du'));

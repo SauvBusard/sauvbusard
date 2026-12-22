@@ -990,6 +990,7 @@ class QaApi {
     String path, {
     required Map<String, String> fields,
     required Map<String, List<int>> files,
+    String method = 'POST',
   }) {
     const boundary = 'qa-boundary-7d1f3c';
     final out = BytesBuilder();
@@ -1004,7 +1005,7 @@ class QaApi {
       out.add(utf8.encode('\r\n'));
     });
     out.add(utf8.encode('--$boundary--\r\n'));
-    return send(tester, 'POST', path, body: out.toBytes(), contentType: 'multipart/form-data; boundary=$boundary');
+    return send(tester, method, path, body: out.toBytes(), contentType: 'multipart/form-data; boundary=$boundary');
   }
 
   Future<Object?> get(WidgetTester tester, String path) =>
@@ -1102,6 +1103,16 @@ String uuid4() {
 }
 
 Uint8List clipBytes(String name) => File('${Directory.current.path}/assets/qa/$name').readAsBytesSync();
+
+extension QaCardApi on QaApi {
+  Future<QaResponse> uploadCard(WidgetTester tester, {String image = 'harrier_1.jpg'}) => multipart(
+    tester,
+    '/api/v1/me/membership-card',
+    method: 'PUT',
+    fields: const {},
+    files: {'file': clipBytes(image)},
+  );
+}
 
 extension QaVideoApi on QaApi {
   Future<QaResponse> createVideo(
@@ -1226,6 +1237,10 @@ Future<QaApi> createAccount(WidgetTester tester, String pseudonym, {bool approve
     },
   );
   if (status != 201) throw TestFailure('inscription $pseudonym : $status $body');
+  final card = QaApi();
+  await card.login(tester, pseudonym);
+  final sent = await card.uploadCard(tester);
+  if (sent.status != 200) throw TestFailure('carte $pseudonym : ${sent.status} ${utf8.decode(sent.bytes)}');
   if (approve) await approveAccount(tester, pseudonym);
   final api = QaApi();
   await api.login(tester, pseudonym);

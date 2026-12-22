@@ -177,9 +177,9 @@ void main() {
       }
     });
 
-    await qaBug(tester, 'P12.13', 'Historique', 'nest-history-overwritten', () async {
+    await qaStep(tester, 'P12.13', 'Historique', () async {
       await revealQa(tester, 'nest_detail.history');
-      await tester.tap(find.text('Historique des statuts'));
+      await tapQa(tester, 'nest_detail.history');
       await tester.pump(const Duration(milliseconds: 400));
       await revealQa(tester, 'nest_detail.history.5');
       expect(byQa('nest_detail.history.6'), findsNothing);
@@ -187,6 +187,9 @@ void main() {
       for (var i = 0; i < 6; i++) {
         await expectTextIn(tester, 'nest_detail.history.$i', matches(dated));
       }
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(byQa('nest_detail.history.0'), findsNothing);
     });
 
     await qaStep(tester, 'P12.14', 'Valeur inhabituelle : 12 œufs', () async {
@@ -267,7 +270,7 @@ void main() {
       await waitGone(tester, byQa('nest_detail.photo.0'));
     });
 
-    await qaBug(tester, 'P12.16b', 'Photo de nid : annuler la suppression', 'nest-photo-undo-not-restored', () async {
+    await qaStep(tester, 'P12.16b', 'Photo de nid : annuler la suppression', () async {
       tick(tester);
       await tapQa(tester, 'nest_detail.undo');
       await revealQa(tester, 'nest_detail.photo.0');

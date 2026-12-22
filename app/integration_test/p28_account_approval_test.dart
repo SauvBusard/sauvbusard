@@ -16,19 +16,24 @@ void main() {
       await enterQa(tester, 'auth.register.pseudonym', pseudonym);
       await enterQa(tester, 'auth.register.password', qaPassword);
       await enterQa(tester, 'auth.register.note', 'Bénévole fictif');
+      await revealQa(tester, 'auth.register.card.camera');
+      await tapQa(tester, 'auth.register.card.camera');
+      await revealQa(tester, 'auth.register.card.preview');
       await setSwitch(tester, 'auth.register.consent', true);
       await setSwitch(tester, 'auth.register.rules', true);
       await tapQa(tester, 'auth.register.submit');
       await waitFor(tester, byQa('auth.recovery_codes.screen'));
+      await expectTextIn(tester, 'auth.recovery_codes.card_status', contains('Carte d\'adhérent envoyée'));
       expect(await enabled(tester, 'auth.recovery_codes.continue'), isFalse);
       await setSwitch(tester, 'auth.recovery_codes.confirm', true);
       expect(await enabled(tester, 'auth.recovery_codes.continue'), isTrue);
     });
 
-    await qaStep(tester, 'P28.02', 'Écran d\'attente sans carte', () async {
+    await qaStep(tester, 'P28.02', 'Écran d\'attente, carte envoyée', () async {
       await tapQa(tester, 'auth.recovery_codes.continue');
       await waitFor(tester, byQa('pending.status'));
       await expectTextIn(tester, 'pending.status', contains('attend la validation d\'un administrateur'));
+      await expectTextIn(tester, 'pending.card.status', contains('envoyée'));
       await expectAbsent(tester, 'shell.nav.map');
     });
 
@@ -75,7 +80,7 @@ void main() {
 
     await qaStep(tester, 'P28.07', 'Compte refusé', () async {
       await tapQa(tester, 'shell.nav.settings');
-      await tester.pump(const Duration(seconds: 2));
+      await waitFor(tester, byQa('settings.logout'));
       await logoutViaSettings(tester);
       await loginFromLoginScreen(tester, 'obs_refuse');
       await waitFor(tester, byQa('account.blocked.screen'));

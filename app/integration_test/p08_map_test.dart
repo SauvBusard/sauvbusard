@@ -88,7 +88,7 @@ void main() {
       await countsAfter(tester, (c) => c.nests == protectedNests);
     });
 
-    await qaBug(tester, 'P08.05', 'Activer Secteurs', 'sector-name-hidden', () async {
+    await qaStep(tester, 'P08.05', 'Activer Secteurs', () async {
       await tapQa(tester, 'map.layer.sectors');
       await tester.pump(const Duration(milliseconds: 500));
       await tapQa(tester, 'map.legend.toggle');

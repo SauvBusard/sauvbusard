@@ -30,7 +30,7 @@ void main() {
       await waitFor(tester, byQa('capture.saved'));
     });
 
-    await qaBug(tester, 'P04.02b', 'Le message d\'enregistrement disparaît seul', 'saved-toast-persists', () async {
+    await qaStep(tester, 'P04.02b', 'Le message d\'enregistrement disparaît seul', () async {
       await waitGone(tester, byQa('capture.saved'), timeout: const Duration(seconds: 6));
     });
 

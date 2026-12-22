@@ -178,6 +178,17 @@ void main() {
       await revealQa(tester, 'nest_detail.video.limit');
       await expectAbsent(tester, 'nest_detail.video.add');
     });
+
+    await qaBug(tester, 'P25.09b', 'Nid : supprimer une vidéo puis annuler', 'nest-video-undo-not-restored', () async {
+      await expectPending(tester, 0, timeout: const Duration(seconds: 40));
+      tick(tester);
+      await tapQa(tester, 'nest_detail.video.1.delete');
+      await tapQa(tester, 'nest_detail.video.confirm');
+      await waitGone(tester, byQa('nest_detail.video.1'));
+      tick(tester);
+      await tapQa(tester, 'nest_detail.undo');
+      await revealQa(tester, 'nest_detail.video.1');
+    });
     qaFinish();
   });
 }

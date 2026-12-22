@@ -29,7 +29,7 @@ void main() {
       expect(find.text('Nouvelle politique de confidentialité'), findsWidgets);
     });
 
-    await qaFrameworkBug(tester, 'P02.04', 'Accepter la nouvelle politique', 'sync-phase-in-build', () async {
+    await qaStep(tester, 'P02.04', 'Accepter la nouvelle politique', () async {
       await tapQa(tester, 'consent.accept');
       await waitFor(tester, byQa('shell.nav.map'));
       await logoutViaSettings(tester);

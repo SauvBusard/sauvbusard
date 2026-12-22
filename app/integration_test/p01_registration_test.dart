@@ -35,6 +35,22 @@ void main() {
       expect(await enabled(tester, 'auth.register.submit'), isFalse);
     });
 
+    await qaStep(tester, 'P01.04b', 'Carte d\'adhérent absente : création impossible', () async {
+      await setSwitch(tester, 'auth.register.consent', true);
+      await setSwitch(tester, 'auth.register.rules', true);
+      await revealQa(tester, 'auth.register.card');
+      expect(await enabled(tester, 'auth.register.submit'), isFalse);
+      await setSwitch(tester, 'auth.register.consent', false);
+      await setSwitch(tester, 'auth.register.rules', false);
+    });
+
+    await qaStep(tester, 'P01.04c', 'Photographier la carte (faux appareil)', () async {
+      await revealQa(tester, 'auth.register.card.camera');
+      await tapQa(tester, 'auth.register.card.camera');
+      await revealQa(tester, 'auth.register.card.preview');
+      await expectAbsent(tester, 'auth.register.card.error');
+    });
+
     await qaStep(tester, 'P01.05', 'Ouvrir la politique de confidentialité', () async {
       await tapQa(tester, 'auth.register.policy_link');
       await waitFor(tester, byQa('privacy.policy.version'));
@@ -53,6 +69,8 @@ void main() {
     await qaStep(tester, 'P01.07', 'Créer le compte : codes de secours puis attente', () async {
       await tapQa(tester, 'auth.register.submit');
       await waitFor(tester, byQa('auth.recovery_codes.screen'));
+      await waitFor(tester, byQa('auth.recovery_codes.card_status'));
+      await expectTextIn(tester, 'auth.recovery_codes.card_status', contains('Carte d\'adhérent envoyée'));
       await setSwitch(tester, 'auth.recovery_codes.confirm', true);
       await tapQa(tester, 'auth.recovery_codes.continue');
       await waitFor(tester, byQa('pending.status'));
@@ -63,6 +81,9 @@ void main() {
       await tapQa(tester, 'auth.login.to_register');
       await enterQa(tester, 'auth.register.pseudonym', pseudonym);
       await enterQa(tester, 'auth.register.password', qaPassword);
+      await revealQa(tester, 'auth.register.card.camera');
+      await tapQa(tester, 'auth.register.card.camera');
+      await revealQa(tester, 'auth.register.card.preview');
       await setSwitch(tester, 'auth.register.consent', true);
       await setSwitch(tester, 'auth.register.rules', true);
       await tapQa(tester, 'auth.register.submit');

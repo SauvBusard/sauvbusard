@@ -45,6 +45,9 @@ void main() {
 
     await qaStep(tester, 'P33.03', 'Cocher les règles et créer le compte', () async {
       await setSwitch(tester, 'auth.register.rules', true);
+      await revealQa(tester, 'auth.register.card.camera');
+      await tapQa(tester, 'auth.register.card.camera');
+      await revealQa(tester, 'auth.register.card.preview');
       expect(await enabled(tester, 'auth.register.submit'), isTrue);
       await tapQa(tester, 'auth.register.submit');
       await waitFor(tester, byQa('auth.recovery_codes.screen'));
@@ -140,7 +143,7 @@ void main() {
       await waitFor(tester, byQaPrefix('reports.item.'));
     });
 
-    await qaBug(tester, 'P33.10', 'Photo : signalement hors ligne puis synchro', 'photo-report-offline-lost', () async {
+    await qaStep(tester, 'P33.10', 'Photo : signalement hors ligne puis synchro', () async {
       await tapQa(tester, 'shell.nav.map');
       await openObservationFromMap(tester, ids['OBS_BRUNO_PUBLIC']!, publicPoint);
       await revealMedia(tester, 'obs_detail.photo.0');
@@ -163,7 +166,7 @@ void main() {
       }
     });
 
-    await qaBug(tester, 'P33.11', 'Signaler une fiche de nid', 'nest-report-missing', () async {
+    await qaStep(tester, 'P33.11', 'Signaler une fiche de nid', () async {
       await goBack(tester);
       await tapQa(tester, 'shell.nav.nests');
       await tapQa(tester, 'nests.new');
@@ -171,7 +174,19 @@ void main() {
       await tapQa(tester, 'nest_form.save');
       await waitFor(tester, byQa('nest_detail.screen'));
       await tapQa(tester, 'nest_detail.more');
-      expect(find.text('Signaler'), findsOneWidget);
+      await expectAbsent(tester, 'nest_detail.report');
+      await revealQa(tester, 'nest_detail.delete');
+      await goBack(tester);
+      await tapQa(tester, 'shell.nav.map');
+      final seen = await pointOnServer(tester, 'obs_alice', '/api/v1/nests/${ids['NEST_BRUNO']}');
+      await selectMarkerOnMap(tester, ids['NEST_BRUNO']!, seen, zoom: 16);
+      await tapQa(tester, 'map.popup.open');
+      await waitFor(tester, byQa('nest_detail.screen'));
+      await tapQa(tester, 'nest_detail.more');
+      await tapQa(tester, 'nest_detail.report');
+      await sendReport(tester, 'spam');
+      await waitFor(tester, byQa('report.done'));
+      await tapQa(tester, 'report.done');
     });
 
     await qaStep(tester, 'P33.12', 'Masquer Bruno depuis son profil', () async {
@@ -222,7 +237,7 @@ void main() {
       await goBack(tester);
     });
 
-    await qaBug(tester, 'P33.16b', 'Fiche rouverte : auteur de nouveau visible', 'unblock-stale-author', () async {
+    await qaStep(tester, 'P33.16b', 'Fiche rouverte : auteur de nouveau visible', () async {
       await openObservationFromMap(tester, ids['OBS_BRUNO_PUBLIC']!, publicPoint);
       await waitFor(tester, byQa('obs_detail.author'));
       await expectAbsent(tester, 'obs_detail.author_hidden');
@@ -300,7 +315,7 @@ void main() {
       await tapQa(tester, 'shell.nav.settings');
       await tapQa(tester, 'settings.about');
       await waitFor(tester, byQa('about.screen'));
-      await expectTextIn(tester, 'about.support_contact', contains('privacy@example.test'));
+      await expectTextIn(tester, 'about.support_contact', contains('support@example.test'));
     });
     qaFinish();
   });
