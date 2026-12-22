@@ -8,6 +8,7 @@ import {
   BASE_NOW, BLUR_GRID_M, DEPARTEMENTS, FAKE_FARMER_CONTACTS, PASSWORD, SECTORS, TABLES, TOTP,
   blur, depOf, buildAudit, buildData, buildEvents, buildReports, buildUsers, buildViews, chickAgeDays, nationalCode, sectorOf, uid,
 } from './fixtures.js';
+import { accessTokenOf, isSnapshotUrl, snapshotHandler, tokenRoutes } from './snapshot.js';
 import { adminCard, approvalError, cardFilter, cardsBytes, cardsToReview, membershipCardRoutes, meCard, onApproved, referenceCard, registeredCard, seedMembershipCards } from './membershipCard.js';
 
 export { PASSWORD, TOTP, FAKE_FARMER_CONTACTS };
@@ -64,7 +65,7 @@ export const fixtures = {
 const problemTitle = {
   unauthorized: 'Authentification requise', forbidden: 'Accès refusé', not_found: 'Introuvable', stale: 'Version périmée', validation: 'Données invalides',
   invalid_credentials: 'Identifiants invalides', refresh_invalid: 'Session expirée', mfa_invalid: 'Code invalide', internal: 'Erreur interne',
-  account_suspended: 'Compte suspendu', account_rejected: 'Compte refusé', pseudonym_taken: 'Pseudonyme déjà pris', invalid_transition: 'Transition interdite',
+  account_suspended: 'Compte suspendu', account_rejected: 'Compte refusé', unauthenticated: 'Authentification requise', account_not_active: 'Compte non actif', token_limit: 'Limite de jetons atteinte', pseudonym_taken: 'Pseudonyme déjà pris', invalid_transition: 'Transition interdite',
   media_limit_reached: 'Nombre maximal de médias atteint', photo_quota_exceeded: 'Quota de photos atteint', recovery_invalid: 'Code de récupération invalide',
 };
 
@@ -578,6 +579,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       return json(200, meOf(current));
     }
     if (p === '/me/deletion/confirm' && method === 'POST') return auth() ? noContent() : undefined;
+    if (tokenRoutes({ p, method, body, state, current, auth, json, problem, noContent, now, byId })) return;
     if (p === '/me/recovery-codes' && method === 'POST') return auth() ? json(200, { recovery_codes: recoveryCodes() }) : undefined;
     if (p === '/me/sessions' && method === 'GET') {
       if (!auth()) return;
@@ -1195,7 +1197,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     return problem(404, 'not_found', `Route non simulée : ${method} ${p}`);
 
     function tokenPair() {
-      return { access_token: `t-${current.id}`, refresh_token: null, token_type: 'Bearer', expires_in: state.tokenTtl ?? 900, user: meOf(current) };
+      return { access_token: accessTokenOf(state, current), refresh_token: null, token_type: 'Bearer', expires_in: state.tokenTtl ?? 900, user: meOf(current) };
     }
     function filterObs() {
       let items = state.observations.filter((o) => !o.deleted_at);
@@ -1464,12 +1466,18 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     );
   }
   await page.route('**/api/v1/**', handle);
+  const snapshotCalls = [];
+  await page.route((url) => isSnapshotUrl(url), snapshotHandler(state, snapshotCalls));
 
   return {
     state,
     calls,
     unhandled,
     external,
+    snapshotCalls,
+    expireAccess() {
+      state.accessGen = (state.accessGen ?? 0) + 1;
+    },
     get user() {
       return current;
     },

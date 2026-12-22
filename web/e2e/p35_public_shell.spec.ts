@@ -1,59 +1,62 @@
 import { test, expect, T, PASSWORD, signIn } from './support/mock'
-import { expected } from './support/seed'
 
 test('P35 Accueil public, navigation, palette @web-mock', async ({ page, mock, step }) => {
-  const totals = expected.summary.y2026.totals as Record<string, number>
   const jsRequests: string[] = []
   page.on('request', (r) => {
     if (r.resourceType() === 'script') jsRequests.push(r.url())
   })
 
-  await step('P35.01', 'Accueil anonyme', async () => {
+  await step('P35.01', 'Accueil anonyme : aucune donnée', async () => {
     await page.goto('/')
     await expect(T(page, 'home.screen')).toBeVisible()
     await expect(T(page, 'sidebar')).toHaveCount(0)
-    await expect(T(page, 'home.tile.observations')).toContainText(String(totals.observations))
-    await expect(T(page, 'home.tile.nests_success')).toContainText(String(totals.nests_success))
-    await expect(T(page, 'home.tile.fledged_total')).toContainText(String(totals.fledged_total))
-    await expect(T(page, 'home.tile.nests_followed')).not.toContainText('–')
-    await expect(T(page, 'home.map')).toBeVisible()
-    await expect(T(page, 'home.snapshot_date')).toContainText(/données du \d{2}\/\d{2}\/\d{4}/)
+    await expect(T(page, 'home.members')).toContainText('réservé aux membres')
+    await expect(T(page, 'home.register')).toBeVisible()
+    await expect(T(page, 'home.map')).toHaveCount(0)
+    await expect(T(page, 'home.tile.observations')).toHaveCount(0)
+    await expect(T(page, 'home.snapshot_date')).toHaveCount(0)
     await expect(T(page, 'legal.footer.contact')).toBeVisible()
+    await expect(page.locator('body')).not.toContainText(/données ouvertes|open data/i)
+    expect(mock.snapshotCalls).toEqual([])
   })
 
-  await step('P35.02', 'Explorer les données', async () => {
-    await T(page, 'home.explore').click()
-    await expect(page).toHaveURL(/\/analyse/)
+  await step('P35.02', 'Pages publiques : règles, sans données', async () => {
+    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Règles' }).click()
+    await expect(page).toHaveURL(/\/regles/)
     await expect(T(page, 'sidebar')).toBeVisible()
-    await expect(T(page, 'sidebar.group.analysis')).toBeVisible()
-    await expect(T(page, 'sidebar.item.data')).toBeVisible()
+    await expect(T(page, 'sidebar.group.analysis')).toHaveCount(0)
     await expect(T(page, 'sidebar.item.rules')).toBeVisible()
     await expect(T(page, 'sidebar.login')).toBeVisible()
     await expect(T(page, 'sidebar.group.field')).toHaveCount(0)
   })
 
-  await step('P35.03', 'Palette : Atelier SQL', async () => {
+  await step('P35.03', 'Palette : l’atelier SQL n’est pas proposé', async () => {
     await page.keyboard.press('Control+k')
     await expect(T(page, 'palette.dialog')).toBeVisible()
     await T(page, 'palette.input').pressSequentially('sql')
-    await expect(T(page, 'palette.item.0')).toContainText('Atelier SQL')
-    await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/sql/)
-    await expect(T(page, 'sql.editor')).toBeVisible()
+    await expect(T(page, 'palette.dialog')).not.toContainText('Atelier SQL')
+    await expect(T(page, 'palette.dialog')).not.toContainText('Tableau de bord')
+    await page.keyboard.press('Escape')
+    await expect(T(page, 'palette.dialog')).toBeHidden()
   })
 
   await step('P35.03b', 'Focus après navigation par la palette', async () => {
+    await page.goto('/a-propos')
+    await page.keyboard.press('Control+k')
+    await T(page, 'palette.input').pressSequentially('règles')
+    await expect(T(page, 'palette.item.0')).toContainText('Règles')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/regles/)
     await expect(page.locator('h1')).toBeFocused({ timeout: 1000 })
   })
 
-  await step('P35.04', 'g puis d', async () => {
+  await step('P35.04', 'g puis d : sans effet hors session', async () => {
     await page.locator('body').click({ position: { x: 700, y: 5 } })
     await page.keyboard.press('g')
     await page.keyboard.press('d')
-    await expect(page).toHaveURL(/\/donnees/)
-    await expect(T(page, 'data.screen')).toBeVisible()
-    await expect(T(page, 'topbar.breadcrumbs')).toContainText('Analyse')
-    await expect(T(page, 'topbar.breadcrumbs')).toContainText('Données ouvertes')
+    await expect(page).toHaveURL(/\/regles/)
+    await expect(T(page, 'data.screen')).toHaveCount(0)
+    expect(mock.snapshotCalls).toEqual([])
   })
 
   await step('P35.05', 'Règles', async () => {
@@ -73,13 +76,13 @@ test('P35 Accueil public, navigation, palette @web-mock', async ({ page, mock, s
   })
 
   await step('P35.07', 'Raccourcis', async () => {
-    await T(page, 'sidebar.item.data').focus()
+    await T(page, 'sidebar.item.rules').focus()
     await page.keyboard.press('Shift+?')
     await expect(T(page, 'shortcuts.dialog')).toBeVisible()
     expect(await T(page, 'shortcuts.dialog').locator('tr, li, kbd').count()).toBeGreaterThanOrEqual(20)
     await page.keyboard.press('Escape')
     await expect(T(page, 'shortcuts.dialog')).toBeHidden()
-    await expect(T(page, 'sidebar.item.data')).toBeFocused()
+    await expect(T(page, 'sidebar.item.rules')).toBeFocused()
   })
 
   await step('P35.08', 'Espace de travail sans session', async () => {

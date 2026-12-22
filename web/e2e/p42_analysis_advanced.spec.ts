@@ -1,6 +1,7 @@
 import { test, expect } from './support/step'
 import { expected } from './support/seed'
 import { download, isPng, readText, tid } from './support/web'
+import { login } from './support/real'
 
 type Interval = { code: string | null; finished: number; success_rate: number | null; low: number | null; high: number | null; small: boolean }
 type Cmp = Record<string, Record<'nests' | 'rate' | 'fledged' | 'effort', { value: number | null; baseline: number | null }>>
@@ -13,7 +14,7 @@ const fr = (v: number, digits: number) => v.toLocaleString('fr-FR', { minimumFra
 
 test('P42 Analyse avancée @web', async ({ page, step }) => {
   await step('P42.01', 'Reproduction 2026 : n trop faible grisé', async () => {
-    await page.goto('/analyse/reproduction?annee=2026')
+    await login(page, 'obs_alice', { next: '/analyse/reproduction?annee=2026' })
     await expect(tid(page, 'analysis.chart.success_habitat')).toBeVisible({ timeout: 60_000 })
     await tid(page, 'analysis.chart.success_habitat.toggle.table').click()
     const small = intervals.y2026.filter((r) => r.finished > 0 && r.small && r.code)

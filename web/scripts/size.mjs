@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { brotliCompressSync, constants } from 'node:zlib';
 
@@ -73,6 +73,11 @@ if (font) console.log('Police (préchargée)'.padEnd(28), fmt(readFileSync(join(
 if (leaked.length) {
   failed = true;
   console.error(`Code d’administration dans le JS initial : ${leaked.join(', ')}`);
+}
+const shipped = readdirSync(dist, { recursive: true }).filter((f) => !String(f).startsWith(".vite/") && /(^|\/)(sample-snapshot|snapshot)(\/|$)|(^|\/)(manifest|observations|nests|nest_visits|chicks)\.(json|csv|geojson)$/.test(String(f)));
+if (shipped.length) {
+  failed = true;
+  console.error(`Données d’exemple embarquées dans le site (réservé aux membres) : ${shipped.join(', ')}`);
 }
 if (failed) {
   console.error('Budget de taille dépassé (docs/design/web.md §11).');
