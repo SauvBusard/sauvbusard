@@ -84,6 +84,23 @@ async fn exact_access_by_non_author_is_audited_once_per_day() {
         .get(&format!("/admin/audit?actor_id={COORD}"), ADMIN)
         .await;
     assert_eq!(filtered["items"].as_array().unwrap().len(), 1);
+    let (_, by_target) = app
+        .get(
+            &format!("/admin/audit?entity_type=nest&entity_id={NEST}"),
+            ADMIN,
+        )
+        .await;
+    let items = by_target["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["entity_id"], NEST);
+    let (_, by_type) = app.get("/admin/audit?entity_type=observation", ADMIN).await;
+    assert_eq!(by_type["items"].as_array().unwrap().len(), 1);
+    let (s, _) = app
+        .get(&format!("/admin/audit?entity_id={NEST}"), ADMIN)
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    let (s, _) = app.get("/admin/audit?entity_type=photo", ADMIN).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
 #[tokio::test]

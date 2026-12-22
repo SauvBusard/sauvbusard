@@ -59,6 +59,14 @@ pub async fn upload(
     if count_for_parent(&mut tx, "photos", &target).await? >= max {
         return Err(ApiError::conflict("media_limit_reached"));
     }
+    let used: i64 =
+        sqlx::query_scalar("SELECT COALESCE(SUM(bytes), 0) FROM photos WHERE author_id = ?")
+            .bind(&actor.id)
+            .fetch_one(&mut *tx)
+            .await?;
+    if used as u64 + full.bytes.len() as u64 > state.config.photo_quota_bytes_per_user {
+        return Err(ApiError::conflict("photo_quota_exceeded"));
+    }
     check_storage(&mut tx, &state, full.bytes.len() as u64).await?;
     state
         .photos

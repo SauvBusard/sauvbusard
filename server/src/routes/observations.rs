@@ -111,7 +111,9 @@ pub async fn put(
     let record = current(&state, &actor, &id).await?;
     match outcome {
         Outcome::Applied => Ok(with_etag(record)),
-        Outcome::Stale => Err(stale_for(&pre, record)),
+        Outcome::Stale => {
+            Err(stale_with_editor(&state, &actor, &pre, "observations", &id, record).await?)
+        }
     }
 }
 

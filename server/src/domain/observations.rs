@@ -298,6 +298,7 @@ pub async fn write_with(
     .await?;
     let seq = db::next_seq(&mut tx).await?;
     vals.insert("author_id".into(), Value::from(actor.id.clone()));
+    vals.insert("updated_by".into(), Value::from(actor.id.clone()));
     vals.insert("seq".into(), Value::from(seq));
     vals.insert(
         "region_code".into(),
@@ -363,10 +364,13 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
     }
     let now = state.clock.stamp();
     let seq = db::next_seq(&mut tx).await?;
-    sqlx::query("UPDATE observations SET deleted_at = ?1, updated_at = ?1, seq = ?2 WHERE id = ?3")
-        .bind(&now)
-        .bind(seq)
-        .bind(id)
+    sqlx::query(
+        "UPDATE observations SET deleted_at = ?1, updated_at = ?1, seq = ?2, updated_by = ?4 WHERE id = ?3",
+    )
+    .bind(&now)
+    .bind(seq)
+    .bind(id)
+    .bind(&actor.id)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;

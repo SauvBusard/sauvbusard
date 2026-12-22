@@ -63,12 +63,12 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `SERVICE_PASSWORD_64_S3SECRET` | générée (64 caractères) | Secret de la clé S3. |
 | `DATA_CONTROLLER` | optionnelle | Défaut : « LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO) ». |
 | `PUBLIC_SITE_URL` | optionnelle | Défaut `https://bird.bb-bbb.com` ; devient `CORS_ORIGINS`. |
-| `PUBLIC_API_URL` | optionnelle, **build** | Défaut `https://api-bird.bb-bbb.com` ; compilée dans le site. Un changement impose un nouveau build. |
-| `PUBLIC_SNAPSHOT_URL` | optionnelle, **build** | Défaut `<PUBLIC_API_URL>/snapshot/`. |
+| `PUBLIC_API_URL` | optionnelle, **build** et exécution | Défaut `https://api-bird.bb-bbb.com` ; compilée dans le site et reprise par l'en-tête `Content-Security-Policy` du conteneur web (`connect-src`, `media-src`). Un changement impose un nouveau build. |
+| `PUBLIC_SNAPSHOT_URL` | optionnelle, **build** et exécution | Défaut `<PUBLIC_API_URL>/snapshot/` ; ajoutée au `connect-src` de la CSP. |
 | `BLUR_GRID_M`, `SNAPSHOT_INTERVAL_H`, `AUTH_RATE_LIMIT_PER_MIN`, `RUST_LOG` | optionnelles | Défauts : 5000, 24, 10, `info`. |
 | `WEB_SESSION_TTL_H`, `WEB_SESSION_REMEMBER_DAYS` | optionnelles | Durée absolue d'une session web sans « Rester connecté » (24 h) et durée glissante avec (30 jours). |
 | `MEDIA_UPLOAD_TTL_H`, `MEDIA_URL_TTL_S` | optionnelles | Délai avant abandon d'un envoi de vidéo en cours (24 h) ; validité des URL signées de lecture (3600 s). |
-| `VIDEO_QUOTA_BYTES_PER_USER`, `MEDIA_STORAGE_MAX_BYTES` | optionnelles | Quota vidéo par compte (512 Mio) ; plafond du stockage des médias (20 Gio, 0 = sans plafond). |
+| `VIDEO_QUOTA_BYTES_PER_USER`, `PHOTO_QUOTA_BYTES_PER_USER`, `MEDIA_STORAGE_MAX_BYTES` | optionnelles | Quota vidéo par compte (512 Mio), quota photo par compte (2 Gio, 409 `photo_quota_exceeded`) ; plafond du stockage des médias (20 Gio, 0 = sans plafond). |
 | `REGISTRATION_OPEN`, `ACCOUNT_DELETION_GRACE_DAYS` | optionnelles | Inscriptions ouvertes (`true`) ; délai de grâce avant suppression d'un compte (28 jours, 1 à 28). |
 | `SUPPORT_CONTACT` | optionnelle | Contact d'assistance et de modération ; vide : reprend `PRIVACY_CONTACT_EMAIL`. Ne jamais le mettre dans le dépôt. |
 | `SOURCE_COMMIT` | fournie par Coolify | Commit déployé, passé en argument de build `SAUVBUSARD_GIT_SHA` du serveur (version affichée par l'administration : `<version>+<commit>`). `unknown` hors Coolify. |
@@ -124,6 +124,8 @@ La CI (`ci.yml`, jobs `docker-compose` et `docker-build`) valide `docker-compose
 **Base SQLite** : Litestream réplique en continu (toutes les 10 s) `/data/busard.db` vers le bucket `sauvbusard-backup` de Garage (chemin `busard.db`). Pour une copie hors site, renseigner dans Coolify :
 
 `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` (et éventuellement `BACKUP_S3_PATH`). Tout champ laissé vide reprend la valeur interne par défaut. Redéployer ensuite : la restauration automatique relit alors la réplique hors site.
+
+Litestream expose ses métriques sur `backup:9090` dans le réseau du compose seulement (port non publié) ; le serveur les lit (`LITESTREAM_METRICS_URL`, déjà branchée) pour afficher la dernière réplication réussie dans l'état de l'administration.
 
 **Photos** : elles ne sont stockées que dans le volume `s3-data` (Garage, une seule copie). À sauvegarder séparément : sauvegarde de volume Coolify vers S3, ou instantané du disque de l'hôte.
 

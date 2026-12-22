@@ -837,5 +837,17 @@ async fn dead_accounts_are_listed_and_counted_with_their_filters() {
     );
     assert_eq!(summary["users_by_status"]["pending"], 2);
     assert_eq!(summary["pending_count"], 2);
+    let oldest: String =
+        sqlx::query_scalar("SELECT MIN(created_at) FROM users WHERE status = 'pending'")
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(summary["oldest_pending_at"], oldest);
+    sqlx::query("UPDATE users SET status = 'active' WHERE status = 'pending'")
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    let (_, summary) = app.get("/admin/summary", ADMIN).await;
+    assert_eq!(summary["oldest_pending_at"], Value::Null);
     let _ = ghost;
 }

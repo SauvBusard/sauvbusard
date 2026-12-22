@@ -1,6 +1,6 @@
 use super::admin_users::{dead_condition, dead_cutoff};
 use super::util::*;
-use crate::app::AppState;
+use crate::app::{AppState, BackupState};
 use crate::auth::accounts::{admin_event, retry_in};
 use crate::auth::extract::AuthUser;
 use crate::config::PhotoStoreKind;
@@ -16,7 +16,8 @@ use std::time::{Duration, Instant};
 const BACKUP_CACHE: Duration = Duration::from_secs(60);
 const BACKUP_TIMEOUT: Duration = Duration::from_secs(2);
 const STORE_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
-pub const REPLICATION_METRIC: &str = "litestream_replica_last_success_timestamp_seconds";
+const SYNC_METRIC: &str = "litestream_sync_count";
+const SYNC_ERROR_METRIC: &str = "litestream_sync_error_count";
 
 pub async fn database_bytes(conn: &mut SqliteConnection) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar("SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()")
@@ -69,6 +70,10 @@ pub async fn summary(
             .await?;
         dead.insert(kind.into(), json!(n));
     }
+    let oldest_pending_at: Option<String> =
+        sqlx::query_scalar("SELECT MIN(created_at) FROM users WHERE status = 'pending'")
+            .fetch_one(&mut *conn)
+            .await?;
     let media_bytes: i64 = sqlx::query_scalar(
         "SELECT (SELECT COALESCE(SUM(bytes), 0) FROM photos) + (SELECT COALESCE(SUM(bytes + poster_bytes), 0) FROM videos)",
     )
@@ -77,6 +82,7 @@ pub async fn summary(
     Ok(Json(json!({
         "users_by_status": by_status,
         "pending_count": by_status["pending"],
+        "oldest_pending_at": oldest_pending_at,
         "open_reports": open_reports,
         "deletion_pending_count": deletion_pending,
         "dead_counts": dead,
@@ -220,39 +226,54 @@ async fn fetch_metrics(url: &str) -> Option<String> {
         .flatten()
 }
 
-fn parse_replication(body: &str) -> Option<DateTime<Utc>> {
+fn metric_sum(body: &str, name: &str) -> Option<f64> {
     body.lines()
         .filter(|l| !l.starts_with('#'))
         .filter(|l| {
-            l.strip_prefix(REPLICATION_METRIC)
+            l.strip_prefix(name)
                 .is_some_and(|r| r.starts_with('{') || r.starts_with(' '))
         })
         .filter_map(|l| l.rsplit(' ').next()?.parse::<f64>().ok())
-        .fold(None, |best: Option<f64>, v| {
-            Some(best.map_or(v, |b| b.max(v)))
-        })
-        .and_then(|secs| DateTime::from_timestamp(secs as i64, 0))
+        .reduce(|a, b| a + b)
+}
+
+pub fn parse_replication(body: &str) -> Option<(f64, f64)> {
+    let syncs = metric_sum(body, SYNC_METRIC)?;
+    Some((syncs, metric_sum(body, SYNC_ERROR_METRIC).unwrap_or(0.0)))
+}
+
+pub fn advance_replication(state: &mut BackupState, sample: (f64, f64), now: DateTime<Utc>) {
+    let healthy = match state.sample.filter(|prev| sample.0 >= prev.0) {
+        Some(prev) => sample.0 > prev.0 && sample.1 <= prev.1,
+        None => sample.0 > 0.0 && sample.1 == 0.0,
+    };
+    if healthy {
+        state.last_ok = Some(now);
+    }
+    state.sample = Some(sample);
 }
 
 async fn backup(state: &AppState) -> Value {
     let Some(url) = state.config.litestream_metrics_url.as_deref() else {
         return json!({ "source": "unknown", "last_replicated_at": null });
     };
-    let cached = state.backup_cache.lock().ok().and_then(|c| {
-        c.as_ref()
-            .filter(|(at, _)| at.elapsed() < BACKUP_CACHE)
-            .cloned()
-    });
-    let last = match cached {
-        Some((_, v)) => v,
-        None => {
-            let parsed = fetch_metrics(url).await.and_then(|b| parse_replication(&b));
-            if let Ok(mut c) = state.backup_cache.lock() {
-                *c = Some((Instant::now(), parsed));
+    let fresh = state
+        .backup_cache
+        .lock()
+        .ok()
+        .and_then(|c| c.fetched_at)
+        .is_some_and(|at| at.elapsed() < BACKUP_CACHE);
+    if !fresh {
+        let sample = fetch_metrics(url).await.and_then(|b| parse_replication(&b));
+        if let Ok(mut c) = state.backup_cache.lock() {
+            c.fetched_at = Some(Instant::now());
+            match sample {
+                Some(sample) => advance_replication(&mut c, sample, state.clock.now()),
+                None => c.sample = None,
             }
-            parsed
         }
-    };
+    }
+    let last = state.backup_cache.lock().ok().and_then(|c| c.last_ok);
     match last {
         Some(t) => json!({ "source": "litestream_metrics", "last_replicated_at": time::fmt(t) }),
         None => json!({ "source": "unknown", "last_replicated_at": null }),
@@ -393,5 +414,37 @@ pub async fn refresh_snapshot(
                 .await?;
             Err(ApiError::internal(e))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BODY: &str = "# HELP x\nlitestream_sync_count{db=\"/data/busard.db\"} 11\nlitestream_sync_error_count{db=\"/data/busard.db\"} 0\nlitestream_sync_count_other 5\n";
+
+    #[test]
+    fn litestream_counters_are_parsed_by_exact_name() {
+        assert_eq!(parse_replication(BODY), Some((11.0, 0.0)));
+        assert_eq!(parse_replication("litestream_db_size 1\n"), None);
+    }
+
+    #[test]
+    fn replication_is_ok_only_while_syncs_advance_without_new_errors() {
+        let t = |s| DateTime::from_timestamp(s, 0).unwrap();
+        let mut st = BackupState::default();
+        advance_replication(&mut st, (5.0, 0.0), t(100));
+        assert_eq!(st.last_ok, Some(t(100)));
+        advance_replication(&mut st, (5.0, 0.0), t(200));
+        assert_eq!(st.last_ok, Some(t(100)));
+        advance_replication(&mut st, (9.0, 1.0), t(300));
+        assert_eq!(st.last_ok, Some(t(100)));
+        advance_replication(&mut st, (12.0, 1.0), t(400));
+        assert_eq!(st.last_ok, Some(t(400)));
+        advance_replication(&mut st, (2.0, 0.0), t(500));
+        assert_eq!(st.last_ok, Some(t(500)));
+        let mut st = BackupState::default();
+        advance_replication(&mut st, (5.0, 2.0), t(100));
+        assert_eq!(st.last_ok, None);
     }
 }

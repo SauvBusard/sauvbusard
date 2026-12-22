@@ -315,6 +315,38 @@ async fn auth_endpoints_are_rate_limited() {
 }
 
 #[tokio::test]
+async fn refresh_and_logout_are_rate_limited_per_address() {
+    let app = TestApp::with_args(&["--auth-rate-limit-per-min", "1"]).await;
+    for path in ["/auth/refresh", "/auth/logout"] {
+        for _ in 0..3 {
+            let (s, _, _) = app
+                .anon(
+                    Method::POST,
+                    path,
+                    Some(json!({"refresh_token": "unknown"})),
+                )
+                .await;
+            assert_ne!(s, StatusCode::TOO_MANY_REQUESTS, "{path}");
+        }
+    }
+    for path in ["/auth/refresh", "/auth/logout"] {
+        let (s, h, v) = app
+            .anon(
+                Method::POST,
+                path,
+                Some(json!({"refresh_token": "unknown"})),
+            )
+            .await;
+        assert_eq!(
+            (s, v["code"].as_str()),
+            (StatusCode::TOO_MANY_REQUESTS, Some("rate_limited")),
+            "{path}"
+        );
+        assert!(h.contains_key(header::RETRY_AFTER));
+    }
+}
+
+#[tokio::test]
 async fn change_password_revokes_refresh_tokens() {
     let app = TestApp::seeded().await;
     let (_, _, login) = app
