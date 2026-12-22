@@ -172,6 +172,12 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
     cardsBefore = storedCards()
   })
 
+  const queries: URL[] = []
+  admin.on('request', (r) => {
+    const u = new URL(r.url())
+    if (u.pathname.endsWith('/admin/users')) queries.push(u)
+  })
+
   await step('P51.08', 'Administrateur : carte manquante, « Valider » désactivé, refus 409 (unitaire et en lot)', async () => {
     await adminLogin(admin)
     await admin.goto('/admin/validations')
@@ -214,30 +220,22 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
   })
 
   await step('P51.08b', 'Filtres de la file interrogent le serveur (carte manquante, à vérifier, demandée)', async () => {
-    const filtered = async (filter: string, state: string) => {
-      const asked = admin.waitForResponse((r) => {
-        const u = new URL(r.url())
-        return u.pathname.endsWith('/admin/users') && u.searchParams.get('membership_card') === state && u.searchParams.get('status') === 'pending'
-      })
+    const rows = admin.locator('[data-testid^="admin.approvals.row."]')
+    const heading = tid(admin, 'admin.approvals.screen').getByRole('heading', { level: 1 })
+    const only = async (filter: string, state: string, shown: string, hidden: string[]) => {
       await tid(admin, `admin.approvals.filter.${filter}`).click()
-      const res = await asked
-      return ((await res.json()) as { items: { id: string }[] }).items.map((u) => u.id)
+      await expect(tid(admin, `admin.approvals.row.${shown}`)).toBeVisible()
+      for (const id of hidden) await expect(tid(admin, `admin.approvals.row.${id}`)).toHaveCount(0)
+      const total = await rows.count()
+      await expect(heading).toContainText(`(${total})`)
+      expect(queries.some((u) => u.searchParams.get('membership_card') === state && u.searchParams.get('status') === 'pending'), `requête membership_card=${state}`).toBe(true)
     }
-    const missing = await filtered('missing', 'missing')
-    expect(missing).toContain(OBS.none)
-    expect(missing).not.toContain(OBS.asked)
-    await expect(tid(admin, `admin.approvals.row.${OBS.none}`)).toBeVisible()
-    await expect(tid(admin, `admin.approvals.row.${OBS.asked}`)).toHaveCount(0)
-    await expect(tid(admin, 'admin.approvals.screen').getByRole('heading', { level: 1 })).toContainText(`(${missing.length})`)
-    const requested = await filtered('requested', 'requested')
-    expect(requested).toContain(OBS.asked)
-    await expect(tid(admin, `admin.approvals.row.${OBS.asked}`)).toBeVisible()
-    await expect(tid(admin, `admin.approvals.row.${OBS.none}`)).toHaveCount(0)
-    const toVerify = await filtered('to_verify', 'submitted')
-    expect(toVerify).toContain(OBS.card)
-    await expect(tid(admin, `admin.approvals.row.${OBS.card}`)).toBeVisible()
+    await only('missing', 'missing', OBS.none, [OBS.asked, OBS.card])
+    await only('requested', 'requested', OBS.asked, [OBS.none, OBS.card])
+    await only('to_verify', 'submitted', OBS.card, [OBS.none, OBS.asked])
     await tid(admin, 'admin.approvals.filter.all').click()
     await expect(tid(admin, `admin.approvals.row.${OBS.none}`)).toBeVisible()
+    await expect(tid(admin, `admin.approvals.row.${OBS.card}`)).toBeVisible()
   })
 
   await step('P51.09', 'Visionneuse (touche c) : image réellement rendue, flux authentifié sans cache', async () => {
