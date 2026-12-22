@@ -96,6 +96,7 @@ async fn nests_csv(
         departement: p.get("departement").cloned(),
         sector_id: p.get("sector_id").cloned(),
         sectors: None,
+        nest_id: None,
     };
     let viewer = if exact {
         let actor = actor.ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
@@ -103,6 +104,19 @@ async fn nests_csv(
             Role::Observer => return Err(ApiError::forbidden("forbidden")),
             Role::Coordinator => filter.sectors = Some(actor.sectors.clone()),
             Role::Admin => actor.require_admin_session()?,
+        }
+        if let Some(id) = p.get("nest_id") {
+            let sector: Option<Option<String>> = sqlx::query_scalar(
+                "SELECT sector_id FROM nests WHERE id = ? AND deleted_at IS NULL",
+            )
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await?;
+            let sector = sector.ok_or_else(|| ApiError::not_found())?;
+            if !actor.privileged_on(sector.as_deref()) {
+                return Err(ApiError::forbidden("forbidden"));
+            }
+            filter.nest_id = Some(id.clone());
         }
         actor
     } else {
@@ -121,6 +135,9 @@ async fn nests_csv(
     if exact {
         let mut conn = state.pool.acquire().await?;
         store::audit(&mut conn, &viewer, "export", &raw.unwrap_or_default()).await?;
+        if let Some(id) = &filter.nest_id {
+            store::audit(&mut conn, &viewer, "nest", id).await?;
+        }
     }
     Ok(attachment(
         "text/csv; charset=utf-8",

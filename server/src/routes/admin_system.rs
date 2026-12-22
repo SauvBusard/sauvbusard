@@ -237,11 +237,7 @@ pub fn parse_replication(body: &str) -> Option<(f64, f64)> {
     Some((syncs, metric_sum(body, SYNC_ERROR_METRIC).unwrap_or(0.0)))
 }
 
-pub fn advance_replication(
-    state: &mut BackupState,
-    sample: (f64, f64),
-    now: DateTime<Utc>,
-) {
+pub fn advance_replication(state: &mut BackupState, sample: (f64, f64), now: DateTime<Utc>) {
     let healthy = match state.sample.filter(|prev| sample.0 >= prev.0) {
         Some(prev) => sample.0 > prev.0 && sample.1 <= prev.1,
         None => sample.0 > 0.0 && sample.1 == 0.0,
