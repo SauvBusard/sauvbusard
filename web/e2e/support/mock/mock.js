@@ -1,3 +1,8 @@
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import zlib from 'node:zlib';
 import {
   BASE_NOW, BLUR_GRID_M, DEPARTEMENTS, FAKE_FARMER_CONTACTS, PASSWORD, SECTORS, TABLES, TOTP,
@@ -22,6 +27,7 @@ export function buildState(opts = {}) {
     audit: opts.empty ? [] : buildAudit(users, data),
     votes: {},
     uploads: {},
+    videos: [],
     consents: [],
     securityEvents: {},
     clock: 0,
@@ -203,6 +209,29 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     id: p.id, observation_id: p.observation_id, nest_id: p.nest_id, author_id: p.author_id, width: p.width, height: p.height, bytes: p.bytes, created_at: p.created_at,
     url_thumb: `/api/v1/photos/${p.id}?size=thumb`, url_full: `/api/v1/photos/${p.id}`, under_review: p.under_review,
   });
+  const videosOf = (type, id) => state.videos.filter((v) => !v.deleted_at && v.status === 'ready' && (type === 'observation' ? v.observation_id === id : v.nest_id === id));
+  const videoJson = (v) => ({
+    id: v.id, observation_id: v.observation_id, nest_id: v.nest_id, author_id: v.author_id, status: v.status, bytes: v.bytes, received_bytes: v.received_bytes,
+    width: v.width, height: v.height, rotation: v.rotation, duration_ms: v.duration_ms, frame_rate: v.frame_rate, codec: v.codec, poster_width: v.poster_width,
+    poster_height: v.poster_height, created_at: v.created_at, ready_at: v.ready_at, url_poster_thumb: `/api/v1/videos/${v.id}/poster?size=thumb`, url_poster: `/api/v1/videos/${v.id}/poster`,
+    content_url: v.status === 'ready' ? `/api/v1/videos/${v.id}/content?exp=4102444800&u=${current?.id}&sig=qa` : null,
+    content_url_expires_at: v.status === 'ready' ? '2100-01-01T00:00:00.000Z' : null, under_review: false,
+  });
+  const probeVideo = (buf) => {
+    const dir = mkdtempSync(join(tmpdir(), 'sb-mock-video-'));
+    try {
+      const file = join(dir, 'clip.mp4');
+      writeFileSync(file, buf);
+      const info = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', file], { encoding: 'utf8' }));
+      const avcC = buf.indexOf('avcC');
+      const codec = avcC === -1 ? null : `avc1.${[...buf.subarray(avcC + 5, avcC + 8)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+      const video = info.streams.find((x) => x.codec_type === 'video');
+      const [n, d] = (video?.avg_frame_rate ?? '0/1').split('/').map(Number);
+      return { streams: info.streams.map((x) => x.codec_type), codec, width: video?.width ?? null, height: video?.height ?? null, duration_ms: Math.round(Number(info.format.duration) * 1000), frame_rate: d ? n / d : 0 };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
   const strip = (rec) => Object.fromEntries(Object.entries(rec).filter(([k]) => !k.startsWith('_') && k !== 'deleted_at_internal'));
 
   const meOf = (u) => {
@@ -229,10 +258,10 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       departement_code: o.departement_code, sector_id: o.sector_id, nest_id: o.nest_id, author_id: o.author_id, ...authorName(current, o.author_id), under_review: o.under_review,
       votes_up: o.votes_up, votes_down: o.votes_down, score: o.score, updated_at: o.updated_at,
     };
-    if (view === 'summary') return { ...base, photo_count: photos.length, video_count: 0 };
+    if (view === 'summary') return { ...base, photo_count: photos.length, video_count: videosOf('observation', o.id).length };
     return {
       ...base, created_at: o.created_at, deleted_at: null, location_source: o.location_source, gps_accuracy_m: exact ? o.gps_accuracy_m : null, notes: exact ? o.notes : '',
-      region_code: o.region_code, photos: photos.map(photoJson), videos: [], my_vote: current ? (state.votes[`${current.id}:${o.id}`] ?? null) : null,
+      region_code: o.region_code, photos: photos.map(photoJson), videos: videosOf('observation', o.id).map(videoJson), my_vote: current ? (state.votes[`${current.id}:${o.id}`] ?? null) : null,
       possible_duplicate_ids: o.possible_duplicate_ids ?? [],
     };
   };
@@ -250,7 +279,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
         departement_code: n.departement_code, sector_id: n.sector_id, habitat: n.habitat, protection_method: n.protection_method, farmer_agreement: n.farmer_agreement,
         eggs_count: n.eggs_count, chicks_max: n.chicks_max, fledged_total: n.fledged_total, nest_found_on: n.nest_found_on, fledging_on: n.fledging_on, harvest_on: n.harvest_on,
         visit_count: exact ? visitList.length : 0, last_visit_at: exact ? visitList.map((v) => v.visited_at).sort().at(-1) ?? null : null, author_id: n.author_id,
-        ...authorName(current, n.author_id), under_review: n.under_review, photo_count: photos.length, video_count: 0, updated_at: n.updated_at,
+        ...authorName(current, n.author_id), under_review: n.under_review, photo_count: photos.length, video_count: videosOf('nest', n.id).length, updated_at: n.updated_at,
       };
     }
     const rec = strip(n);
@@ -277,7 +306,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       visits: exact ? state.visits.filter((v) => v.nest_id === n.id && !v.deleted_at).map(visitJson) : [],
       chicks: exact ? state.chicks.filter((c) => c.nest_id === n.id && !c.deleted_at).map(chickJson) : [],
       photos: photosOf('nest', n.id).map(photoJson),
-      videos: [],
+      videos: videosOf('nest', n.id).map(videoJson),
     };
   };
 
@@ -808,6 +837,89 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (stored) return send(200, stored, { 'cache-control': 'max-age=60' }, 'image/jpeg');
       const [w, h] = thumb ? [160, 107] : [640, 427];
       return send(200, placeholderImage(photo._hue, photo.height > photo.width ? h : w, photo.height > photo.width ? w : h), { 'cache-control': 'max-age=60' }, 'image/png');
+    }
+    if (p === '/videos' && method === 'POST') {
+      if (!auth()) return;
+      const { fields, files } = parseMultipart(req.postDataBuffer(), ct);
+      const parentObs = fields.observation_id ? state.observations.find((o) => o.id === fields.observation_id && !o.deleted_at) : null;
+      const parentNest = fields.nest_id ? state.nests.find((n) => n.id === fields.nest_id && !n.deleted_at) : null;
+      const parent = parentObs ?? parentNest;
+      if (!parent) return problem(404, 'not_found', 'Parent introuvable');
+      if (!canEdit(current, parent)) return problem(403, 'forbidden');
+      const existing = state.videos.find((x) => x.id === fields.id);
+      if (existing) return json(200, videoJson(existing));
+      const bytes = Number(fields.bytes);
+      if (!(bytes >= 1) || bytes > 16777216) return problem(413, 'too_large');
+      if (!/^[0-9a-f]{64}$/.test(fields.sha256 ?? '')) return problem(422, 'validation');
+      const max = parentObs ? 1 : 2;
+      if (state.videos.filter((x) => !x.deleted_at && (parentObs ? x.observation_id === parent.id : x.nest_id === parent.id)).length >= max) return problem(422, 'media_limit_reached');
+      const dims = jpegSize(files.poster) ?? { width: 1280, height: 720 };
+      const video = {
+        id: fields.id ?? newId(7), observation_id: parentObs?.id ?? null, nest_id: parentNest?.id ?? null, author_id: current.id, status: 'uploading', bytes, received_bytes: 0,
+        width: null, height: null, rotation: null, duration_ms: null, frame_rate: null, codec: null, poster_width: dims.width, poster_height: dims.height, created_at: now(), ready_at: null,
+        deleted_at: null, _sha256: fields.sha256, _chunks: [], _poster: files.poster ?? null, _thumb: files.poster_thumb ?? null, _file: null, _probe: null,
+      };
+      state.videos.push(video);
+      return json(201, videoJson(video));
+    }
+    if ((m = /^\/videos\/([^/]+)\/content$/.exec(p))) {
+      const video = state.videos.find((x) => x.id === m[1]);
+      if (!video || video.deleted_at) return problem(404, 'not_found');
+      if (method === 'GET') {
+        if (video.status !== 'ready') return problem(404, 'not_found');
+        const size = video._file.length;
+        const range = /^bytes=(\d*)-(\d*)$/.exec(headers.range ?? '');
+        const common = { 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=3600' };
+        if (!range) return send(200, video._file, common, 'video/mp4');
+        const start = range[1] === '' ? Math.max(0, size - Number(range[2])) : Number(range[1]);
+        const end = range[1] === '' || range[2] === '' ? size - 1 : Math.min(Number(range[2]), size - 1);
+        if (start > end || start >= size) return send(416, undefined, { 'content-range': `bytes */${size}` });
+        return send(206, video._file.subarray(start, end + 1), { ...common, 'content-range': `bytes ${start}-${end}/${size}` }, 'video/mp4');
+      }
+      if (method !== 'PUT') return problem(404, 'not_found');
+      if (!auth()) return;
+      if (video.author_id !== current.id) return problem(403, 'forbidden');
+      const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(headers['content-range'] ?? '');
+      if (!range) return problem(422, 'validation', 'Content-Range requis');
+      const [start, end, total] = range.slice(1).map(Number);
+      if (video.status === 'ready' || end < video.received_bytes) return json(200, videoJson(video));
+      if (total !== video.bytes || start !== video.received_bytes) return json(409, { type: 'about:blank', title: 'Décalage d’envoi', status: 409, code: 'upload_offset_mismatch' }, { 'upload-offset': String(video.received_bytes) });
+      const chunk = req.postDataBuffer() ?? Buffer.alloc(0);
+      if (chunk.length !== end - start + 1) return problem(422, 'validation', 'Morceau incomplet');
+      video._chunks.push(chunk);
+      video.received_bytes += chunk.length;
+      if (video.received_bytes < video.bytes) return json(200, videoJson(video));
+      const file = Buffer.concat(video._chunks);
+      video._chunks = [];
+      const fail = (code, detail) => {
+        state.videos.splice(state.videos.indexOf(video), 1);
+        return problem(422, code, detail);
+      };
+      if (createHash('sha256').update(file).digest('hex') !== video._sha256) return fail('video_checksum', 'Somme de contrôle différente');
+      const probe = probeVideo(file);
+      if (probe.streams.length !== 1 || probe.streams[0] !== 'video') return fail('video_invalid', 'Une seule piste vidéo est attendue');
+      if (!probe.codec?.startsWith('avc1.')) return fail('video_invalid', 'Codec H.264 attendu');
+      if (probe.duration_ms < 1000 || probe.duration_ms > 30500) return fail('video_invalid', 'Durée hors limites');
+      if (Math.max(probe.width, probe.height) > 1920 || Math.min(probe.width, probe.height) > 1080) return fail('video_invalid', 'Dimensions hors limites');
+      Object.assign(video, { status: 'ready', ready_at: now(), _file: file, _probe: probe, bytes: file.length, width: probe.width, height: probe.height, rotation: 0, duration_ms: probe.duration_ms, frame_rate: probe.frame_rate, codec: probe.codec });
+      return json(200, videoJson(video));
+    }
+    if ((m = /^\/videos\/([^/]+)\/poster$/.exec(p))) {
+      const video = state.videos.find((x) => x.id === m[1]);
+      if (!video || video.deleted_at) return problem(404, 'not_found');
+      const stored = q.get('size') === 'thumb' ? video._thumb : video._poster;
+      return stored ? send(200, stored, { 'cache-control': 'max-age=60' }, 'image/jpeg') : problem(404, 'not_found');
+    }
+    if ((m = /^\/videos\/([^/]+)$/.exec(p))) {
+      const video = state.videos.find((x) => x.id === m[1]);
+      if (!video || video.deleted_at) return problem(404, 'not_found');
+      if (!auth()) return;
+      if (method === 'DELETE') {
+        if (video.author_id !== current.id && !isAdmin(current)) return problem(403, 'forbidden');
+        video.deleted_at = now();
+        return noContent();
+      }
+      return json(200, videoJson(video));
     }
     if (p === '/media' && method === 'GET') {
       if (!auth()) return;
