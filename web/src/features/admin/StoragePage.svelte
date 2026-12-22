@@ -75,6 +75,7 @@
           { label: 'Photos', bytes: first.data.photos_bytes },
           { label: 'Vidéos', bytes: first.data.videos_bytes },
           { label: 'Affiches', bytes: first.data.posters_bytes },
+          { label: 'Cartes d’adhérent', bytes: first.data.membership_cards_bytes },
           { label: 'Corbeille', bytes: first.data.trash_bytes },
         ]}
       />
@@ -82,6 +83,7 @@
     <dl class="figures">
       <div><dt>Total des médias</dt><dd class="tnum" data-testid={TID.storage.total}>{formatBytes(total)}</dd></div>
       <div><dt>Plafond global</dt><dd class="tnum" data-testid={TID.storage.cap}>{first.data.media_cap_bytes ? formatBytes(first.data.media_cap_bytes) : 'Aucun'}</dd></div>
+      <div><dt>Cartes d’adhérent</dt><dd class="tnum" data-testid={TID.storage.cards}>{formatBytes(first.data.membership_cards_bytes)}</dd></div>
       <div><dt>Envois en cours</dt><dd class="tnum">{formatBytes(first.data.uploads_in_progress_bytes)}</dd></div>
       <div><dt>Quota vidéo par utilisateur</dt><dd class="tnum" data-testid={TID.storage.quota}>{formatBytes(first.data.video_quota_bytes_per_user)}</dd></div>
       <div><dt>Base de données</dt><dd class="tnum" data-testid={TID.storage.database}>{formatBytes(first.data.database_bytes)}<span class="muted"> + WAL {formatBytes(first.data.wal_bytes)}</span></dd></div>
@@ -134,7 +136,7 @@
   }
   .figures {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     margin: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius-card);

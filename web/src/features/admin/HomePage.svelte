@@ -10,6 +10,7 @@
   import { formatBytes, formatDateTime, formatInt, formatRelative, formatTime } from '../../lib/ui/format';
   import { adminMessage, EVENT_LABEL, getEvents, getHealth, getStorage, getSummary, TARGET_LABEL } from './api';
   import StackedBar from './StackedBar.svelte';
+  import { cardsHomeLink, eventSuffix } from './cards';
   import { pendingAge } from './pending';
   import { TID } from './testids';
   import PageHead from '../../lib/ui/PageHeader.svelte';
@@ -36,7 +37,7 @@
     const id8 = e.target_id.slice(-8);
     const named = typeof e.detail.pseudonym === 'string' ? e.detail.pseudonym : typeof e.detail.name === 'string' ? e.detail.name : null;
     const subject = named ?? (CONTENT.has(e.target_type) ? `${(TARGET_LABEL[e.target_type] ?? '').toLowerCase()} ${id8}` : id8);
-    return `${EVENT_LABEL[e.action] ?? e.action} ${subject}`;
+    return `${EVENT_LABEL[e.action] ?? e.action} ${subject}${eventSuffix(e.action, e.detail)}`;
   }
 </script>
 
@@ -48,8 +49,8 @@
   {#if summary.error}
     <ErrorState title="Compteurs indisponibles" message={adminMessage(summary.error)} onretry={() => summary.refresh()} />
   {:else}
-    <div class="tiles">
-      {#each [{ id: TID.summary.pending, label: 'Comptes à valider', value: summary.data?.pending_count, note: !summary.data ? 'à traiter dans la file' : summary.data.pending_count ? 'à traiter dans la file' : 'file vide', to: '/admin/validations', action: 'Traiter', key: 'a', warn: false }, { id: TID.summary.reports, label: 'Signalements', value: summary.data?.open_reports, note: 'cibles avec signalement ouvert', to: '/admin/signalements', action: 'Traiter', warn: false }, { id: TID.summary.deletions, label: 'Suppressions', value: summary.data?.deletion_pending_count, note: 'de compte en cours', to: '/admin/utilisateurs', action: 'Voir', warn: false }, { id: TID.summary.dead, label: 'Comptes inactifs', value: summary.data ? dead : undefined, note: 'inactifs, en attente ou sans synchro', to: '/admin/inactifs', action: 'Voir', warn: false }, { id: TID.summary.trash, label: 'Corbeille', value: summary.data?.trash_items, note: storage.data ? `${formatBytes(storage.data.trash_bytes)} de médias` : 'éléments', to: '/admin/corbeille', action: 'Voir', warn: false }] as tile (tile.id)}
+    <div class="tiles" style:--cols={summary.data?.membership_cards_to_review ? 6 : 5}>
+      {#each [...(summary.data?.membership_cards_to_review ? [{ id: TID.summary.cardsToReview, label: 'Cartes à vérifier', value: summary.data.membership_cards_to_review, note: 'comptes actifs avec une carte remplacée', to: cardsHomeLink(), action: 'Vérifier', warn: false }] : []), { id: TID.summary.pending, label: 'Comptes à valider', value: summary.data?.pending_count, note: !summary.data ? 'à traiter dans la file' : summary.data.pending_count ? 'à traiter dans la file' : 'file vide', to: '/admin/validations', action: 'Traiter', key: 'a', warn: false }, { id: TID.summary.reports, label: 'Signalements', value: summary.data?.open_reports, note: 'cibles avec signalement ouvert', to: '/admin/signalements', action: 'Traiter', warn: false }, { id: TID.summary.deletions, label: 'Suppressions', value: summary.data?.deletion_pending_count, note: 'de compte en cours', to: '/admin/utilisateurs', action: 'Voir', warn: false }, { id: TID.summary.dead, label: 'Comptes inactifs', value: summary.data ? dead : undefined, note: 'inactifs, en attente ou sans synchro', to: '/admin/inactifs', action: 'Voir', warn: false }, { id: TID.summary.trash, label: 'Corbeille', value: summary.data?.trash_items, note: storage.data ? `${formatBytes(storage.data.trash_bytes)} de médias` : 'éléments', to: '/admin/corbeille', action: 'Voir', warn: false }] as tile (tile.id)}
         <div class="tile" data-testid={tile.id}>
           <h2>{tile.label}</h2>
           {#if summary.data}
@@ -80,6 +81,7 @@
             { label: 'Photos', bytes: storage.data.photos_bytes },
             { label: 'Vidéos', bytes: storage.data.videos_bytes },
             { label: 'Affiches', bytes: storage.data.posters_bytes },
+            { label: 'Cartes d’adhérent', bytes: storage.data.membership_cards_bytes },
             { label: 'Corbeille', bytes: storage.data.trash_bytes },
           ]}
         />
@@ -132,7 +134,7 @@
 <style>
   .tiles {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     background: var(--surface);

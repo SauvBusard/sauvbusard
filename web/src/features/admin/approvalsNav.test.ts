@@ -10,11 +10,13 @@ describe('queueAction', () => {
     expect(queueAction(key('j'))).toBe('next');
     expect(queueAction(key('ArrowUp'))).toBe('previous');
     expect(queueAction(key('x'))).toBe('toggle');
+    expect(queueAction(key('c'))).toBe('view');
   });
   it('ignores modified keys and others', () => {
     expect(queueAction(key('a', { ctrlKey: true }))).toBeNull();
     expect(queueAction(key('r', { metaKey: true }))).toBeNull();
     expect(queueAction(key('z'))).toBeNull();
+    expect(queueAction(key('c', { ctrlKey: true }))).toBeNull();
   });
 });
 

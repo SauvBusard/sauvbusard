@@ -60,7 +60,7 @@
   void loadFullReference();
   const reasons = $derived(Object.fromEntries((fullReference.value?.report_reasons ?? []).map((r) => [r.code, r.label_fr])));
   const userNames = $derived(Object.fromEntries((admins.data?.items ?? []).map((u) => [u.id, u.pseudonym])));
-  const linesOf = (e: AdminEvent) => auditDetail(e.detail, { sectors: sectorNames, reasons, users: userNames });
+  const linesOf = (e: AdminEvent) => auditDetail(e.detail, { sectors: sectorNames, reasons, users: userNames, action: e.action });
 
   const eventColumns: ColumnDef<AdminEvent>[] = [
     col('at', 'Date', 150, (e) => e.at, { text: (e) => formatDateTime(e.at) }),
@@ -82,7 +82,7 @@
 
   function openEvent(req: OpenRequest) {
     const found = events.find((e) => e.id === req.id);
-    if (!found || !auditDetail(found.detail).length) return;
+    if (!found || !linesOf(found).length) return;
     opened = found;
     detailOpen = true;
   }

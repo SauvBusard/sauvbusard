@@ -15,7 +15,7 @@
 
   const used = $derived(segments.reduce((s, x) => s + x.bytes, 0));
   const scale = $derived(cap && cap > 0 ? Math.max(cap, used) : used || 1);
-  const tones = ['var(--primary-fill)', 'var(--info)', 'var(--accent)', 'var(--text-muted)'];
+  const tones = ['var(--primary-fill)', 'var(--info)', 'var(--accent)', 'var(--warning)', 'var(--text-muted)'];
 </script>
 
 <div class="wrap" data-testid={testid}>

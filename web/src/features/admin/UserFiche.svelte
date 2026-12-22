@@ -1,6 +1,8 @@
 <script lang="ts">
   import CopyIcon from '@lucide/svelte/icons/copy';
   import KeyRoundIcon from '@lucide/svelte/icons/key-round';
+  import { onMount } from 'svelte';
+  import { loadReference, reference } from '../../app/reference.svelte';
   import { useQuery } from '../../lib/data';
   import { manager, session } from '../../lib/session/index.svelte';
   import Badge from '../../lib/ui/Badge.svelte';
@@ -28,10 +30,14 @@
     resetTotp,
     setRole,
     setStatus,
+    verifyMembershipCard,
     type AdminUser,
     type ResetCode,
     type SectorFeature,
   } from './api';
+  import CardRequestDialog from './CardRequestDialog.svelte';
+  import CardViewer from './CardViewer.svelte';
+  import { adminCardLine, APPROVE_BLOCKED, approvalBlocked, cardActions } from './cards';
   import Confirm from './Confirm.svelte';
   import { TID } from './testids';
   import './admin.css';
@@ -75,6 +81,8 @@
   let code = $state<ResetCode | null>(null);
   let codeOpen = $state(false);
   let copied = $state(false);
+  let viewerOpen = $state(false);
+  let requestOpen = $state(false);
   let suspendDialog = $state<ReturnType<typeof Confirm>>();
   let rejectDialog = $state<ReturnType<typeof Confirm>>();
   let totpDialog = $state<ReturnType<typeof Confirm>>();
@@ -96,7 +104,11 @@
     sectorIds = [...next.coordinator_sector_ids];
   }
 
+  onMount(() => void loadReference());
+  const required = $derived(reference.value?.membership_card.required ?? false);
   const self = $derived(session.me?.id === id);
+  const cardOps = $derived(user ? cardActions(user, required, self) : null);
+  const blocked = $derived(!!user && approvalBlocked(user, required));
   const sectors = $derived<SectorFeature[]>(sectorsQuery.data?.features ?? []);
   const sectorName = (sid: string) => sectors.find((s) => s.id === sid)?.properties.name ?? 'Secteur inconnu';
   const roleDirty = $derived(
@@ -139,6 +151,40 @@
     error = null;
     if (kind === 'suspend') suspendOpen = true;
     else rejectOpen = true;
+  }
+
+  async function verifyCard() {
+    const next = await run(() => verifyMembershipCard(id));
+    if (!next) return;
+    adopt(next);
+    onchange(next);
+    toast('Carte marquée comme vérifiée.', { tone: 'success' });
+  }
+
+  function cardRequested(next: AdminUser) {
+    adopt(next);
+    onchange(next);
+    toast('Nouvelle carte demandée.', { tone: 'success' });
+  }
+
+  async function viewerApprove() {
+    viewerOpen = false;
+    await decide('active');
+  }
+
+  function viewerReject() {
+    viewerOpen = false;
+    ask('reject');
+  }
+
+  function viewerRequest() {
+    viewerOpen = false;
+    requestOpen = true;
+  }
+
+  async function viewerVerify() {
+    viewerOpen = false;
+    await verifyCard();
   }
 
   async function saveRole() {
@@ -221,6 +267,18 @@
         {#if user.deletion_due_at}<p class="adm-warn">Suppression prévue le {formatDateTime(user.deletion_due_at)}.</p>{/if}
       </section>
 
+      <section data-testid={TID.user.cardSection}>
+        <h3>Carte d’adhérent LPO</h3>
+        <p class="line" data-testid={TID.user.card}>{adminCardLine(user.membership_card)}</p>
+        {#if cardOps && (cardOps.view || cardOps.verify || cardOps.request)}
+          <div class="buttons">
+            {#if cardOps.view}<Button size="sm" disabled={busy} onclick={() => (viewerOpen = true)} testid={TID.user.cardView}>Voir la carte</Button>{/if}
+            {#if cardOps.verify}<Button size="sm" variant="primary" disabled={busy} onclick={verifyCard} testid={TID.user.cardVerify}>Marquer comme vérifiée</Button>{/if}
+            {#if cardOps.request}<Button size="sm" disabled={busy} onclick={() => (requestOpen = true)} testid={TID.user.cardRequest}>Demander une nouvelle carte</Button>{/if}
+          </div>
+        {/if}
+      </section>
+
       <section>
         <h3>Rôle et secteurs</h3>
         {#if self}
@@ -278,10 +336,14 @@
           <h3>Actions</h3>
           <div class="buttons">
             {#if user.status === 'pending'}
-              <Button variant="primary" size="sm" disabled={busy} onclick={() => decide('active')} testid={TID.user.approve}>Valider</Button>
+              <span title={blocked ? APPROVE_BLOCKED : undefined}>
+                <Button variant="primary" size="sm" disabled={busy || blocked} onclick={() => decide('active')} testid={TID.user.approve}>Valider</Button>
+              </span>
               <Button size="sm" disabled={busy} onclick={() => ask('reject')}>Refuser…</Button>
             {:else if user.status === 'rejected'}
-              <Button variant="primary" size="sm" disabled={busy} onclick={() => decide('active')} testid={TID.user.approve}>Valider</Button>
+              <span title={blocked ? APPROVE_BLOCKED : undefined}>
+                <Button variant="primary" size="sm" disabled={busy || blocked} onclick={() => decide('active')} testid={TID.user.approve}>Valider</Button>
+              </span>
             {:else if user.status === 'active'}
               <Button size="sm" disabled={busy} onclick={() => ask('suspend')} testid={TID.user.suspend}>Suspendre…</Button>
             {:else if user.status === 'suspended'}
@@ -300,6 +362,19 @@
 </SidePanel>
 
 {#if user}
+  <CardViewer
+    bind:open={viewerOpen}
+    {user}
+    {required}
+    {busy}
+    selfId={session.me?.id ?? null}
+    onapprove={viewerApprove}
+    onverify={viewerVerify}
+    onrequest={viewerRequest}
+    onreject={viewerReject}
+  />
+  <CardRequestDialog bind:open={requestOpen} {user} onrequested={cardRequested} />
+
   <Confirm
     bind:this={suspendDialog}
     bind:open={suspendOpen}

@@ -15,6 +15,8 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { ROLE_LABEL, STATUS_LABEL, STATUS_TONE, adminMessage, getUsers, type AdminUser, type UserSort } from './api';
+  import CardBadge from './CardBadge.svelte';
+  import { CARD_FILTER_OPTIONS } from './cards';
   import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import UserFiche from './UserFiche.svelte';
@@ -24,13 +26,14 @@
   let { params }: { params: { id?: string } } = $props();
 
   const NATURAL_DESC: Record<UserSort, boolean> = { created_at: true, last_seen_at: true, media_bytes: true, pseudonym: false };
-  const OPTIONAL = new Set(['display_name', 'role', 'created', 'synced', 'nests', 'totp']);
+  const OPTIONAL = new Set(['display_name', 'role', 'created', 'synced', 'nests', 'totp', 'card']);
 
   const columns: ColumnDef<AdminUser>[] = [
     col('pseudonym', 'Pseudonyme', 140, (u) => u.pseudonym, { serverSort: 'pseudonym' }),
     col('display_name', 'Nom affiché', 130, (u) => u.display_name, { priority: 5 }),
     col('role', 'Rôle', 110, (u) => ROLE_LABEL[u.role], { priority: 3 }),
     col('status', 'État', 95, (u) => STATUS_LABEL[u.status], { rich: true }),
+    col('card', 'Carte', 170, (u) => u.membership_card.state, { rich: true, priority: 3, text: (u) => u.membership_card.state }),
     col('created', 'Créé', 95, (u) => u.created_at, { serverSort: 'created_at', text: (u) => formatDate(u.created_at), priority: 4 }),
     col('seen', 'Vu', 115, (u) => u.last_seen_at, { serverSort: 'last_seen_at', text: (u) => formatRelative(u.last_seen_at), priority: 2 }),
     col('synced', 'Synchro', 115, (u) => u.last_sync_at, { text: (u) => (u.last_sync_at ? formatRelative(u.last_sync_at) : '–'), priority: 5 }),
@@ -51,6 +54,7 @@
   const q = $derived(search.get('q') ?? '');
   const status = $derived(search.get('statut') ?? '');
   const role = $derived(search.get('role') ?? '');
+  const card = $derived(search.get('carte') ?? '');
   const selectedId = $derived(params.id ?? null);
 
   let text = $state(new URLSearchParams(window.location.search).get('q') ?? '');
@@ -61,7 +65,7 @@
   let items = $state<AdminUser[]>([]);
   let width = $state(window.innerWidth);
 
-  const filters = $derived({ status: status || undefined, role: role || undefined, q: q || undefined, sort: serverSort });
+  const filters = $derived({ status: status || undefined, role: role || undefined, membership_card: card || undefined, q: q || undefined, sort: serverSort });
   const key = $derived(`admin/users?${new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]).toString()}`);
   const query = useQuery(
     () => key,
@@ -138,7 +142,7 @@
     closeFiche();
   }
 
-  const filtered = $derived(!!(q || status || role));
+  const filtered = $derived(!!(q || status || role || card));
 </script>
 
 <svelte:window bind:innerWidth={width} />
@@ -167,6 +171,15 @@
           onchange={(e) => setParams({ role: e.currentTarget.value || null }, 'replace')}
           options={[{ value: '', label: 'Tous' }, ...(['observer', 'coordinator', 'admin'] as const).map((r) => ({ value: r, label: ROLE_LABEL[r] }))]}
           testid={TID.users.filterRole}
+        />
+      </div>
+      <div class="sel">
+        <Select
+          label="Carte"
+          value={card}
+          onchange={(e) => setParams({ carte: e.currentTarget.value || null }, 'replace')}
+          options={CARD_FILTER_OPTIONS}
+          testid={TID.users.filterCard}
         />
       </div>
     </div>
@@ -201,8 +214,12 @@
         rowLabel={(u) => u.pseudonym}
         testids={{ row: (id) => TID.users.row(id) }}
       >
-        {#snippet cell(u)}
-          <Badge tone={STATUS_TONE[u.status]}>{STATUS_LABEL[u.status]}</Badge>
+        {#snippet cell(u, c)}
+          {#if c.key === 'card'}
+            <CardBadge card={u.membership_card} />
+          {:else}
+            <Badge tone={STATUS_TONE[u.status]}>{STATUS_LABEL[u.status]}</Badge>
+          {/if}
         {/snippet}
       </DataTable>
       <div class="adm-foot">

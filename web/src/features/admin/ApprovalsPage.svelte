@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import CheckIcon from '@lucide/svelte/icons/check';
   import UserCheckIcon from '@lucide/svelte/icons/user-check';
   import XIcon from '@lucide/svelte/icons/x';
+  import { prefs } from '../../app/prefs.svelte';
+  import { loadReference, reference } from '../../app/reference.svelte';
   import { href } from '../../app/router.svelte';
   import { useQuery } from '../../lib/data';
-  import { manager } from '../../lib/session/index.svelte';
+  import { ApiError, manager, session } from '../../lib/session/index.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import DataTable from '../../lib/table/DataTable.svelte';
   import type { ColumnDef } from '../../lib/table/types';
@@ -16,8 +18,12 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
-  import { adminMessage, ageDays, bulkUsers, getUsers, setStatus, type AdminUser } from './api';
+  import { adminMessage, ageDays, bulkUsers, getUsers, setStatus, verifyMembershipCard, type AdminUser } from './api';
   import { afterRemoval, moveActive, queueAction } from './approvalsNav';
+  import CardBadge from './CardBadge.svelte';
+  import CardRequestDialog from './CardRequestDialog.svelte';
+  import CardViewer from './CardViewer.svelte';
+  import { APPROVE_BLOCKED, approvalBlocked, matchesCardFilter, type CardFilter } from './cards';
   import Confirm from './Confirm.svelte';
   import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
@@ -43,16 +49,28 @@
   let confirm = $state<ReturnType<typeof Confirm>>();
   let table = $state<{ focusRow(id: string): void }>();
   let width = $state(window.innerWidth);
+  let filter = $state<CardFilter>('all');
+  let rowErrors = $state<Record<string, string>>({});
+  let viewerOpen = $state(false);
+  let viewerId = $state<string | null>(null);
+  let requestOpen = $state(false);
+  let requestUser = $state<AdminUser | null>(null);
+
+  onMount(() => void loadReference());
+  const required = $derived(reference.value?.membership_card.required ?? false);
+  const shown = $derived(rows.filter((u) => matchesCardFilter(u, filter)));
+  const viewerUser = $derived(rows.find((u) => u.id === viewerId) ?? null);
 
   const columns: ColumnDef<AdminUser>[] = [
     col('pseudonym', 'Pseudonyme', 150, (u) => u.pseudonym, { rich: true }),
     col('created', 'Inscrit le', 100, (u) => u.created_at, { text: (u) => formatDate(u.created_at) }),
     col('wait', 'Attente', 80, (u) => ageDays(u.created_at), { align: 'end', rich: true, text: (u) => `${formatInt(ageDays(u.created_at))} j` }),
-    col('note', 'Note de présentation', 260, (u) => u.registration_note, { text: (u) => u.registration_note || '–' }),
-    col('actions', 'Actions', 230, () => null, { rich: true, text: () => '' }),
+    col('card', 'Carte', 190, (u) => u.membership_card.state, { rich: true, text: (u) => u.membership_card.state }),
+    col('note', 'Note de présentation', 220, (u) => u.registration_note, { text: (u) => u.registration_note || '–' }),
+    col('actions', 'Actions', 360, () => null, { rich: true, text: () => '' }),
   ];
   const grid = createGrid(() => columns);
-  const visible = $derived(width < 768 ? ['pseudonym', 'actions'] : grid.visible);
+  const visible = $derived(width < 768 ? ['pseudonym', 'card', 'actions'] : grid.visible);
 
   $effect(() => {
     const data = query.data;
@@ -66,8 +84,8 @@
     });
   });
 
-  const ids = $derived(rows.map((u) => u.id));
-  const allSelected = $derived(rows.length > 0 && selected.size === rows.length);
+  const ids = $derived(shown.map((u) => u.id));
+  const allSelected = $derived(shown.length > 0 && shown.every((u) => selected.has(u.id)));
 
   function focusRow(id: string | null) {
     if (id) table?.focusRow(id);
@@ -83,8 +101,22 @@
     void manager.reloadMe();
   }
 
+  function blockedMessage(id: string): string | null {
+    const user = rows.find((u) => u.id === id);
+    return user && approvalBlocked(user, required) ? APPROVE_BLOCKED : null;
+  }
+
+  function flagMissing(id: string) {
+    rowErrors = { ...rowErrors, [id]: APPROVE_BLOCKED };
+  }
+
   async function approve(targets: string[]) {
     if (!targets.length || busy) return;
+    if (targets.length === 1 && blockedMessage(targets[0]!)) {
+      flagMissing(targets[0]!);
+      toast(APPROVE_BLOCKED, { tone: 'error' });
+      return;
+    }
     busy = true;
     try {
       if (targets.length === 1) {
@@ -93,15 +125,71 @@
       } else {
         const res = await bulkUsers('approve', targets);
         const ok = res.results.filter((r) => r.ok).map((r) => r.user_id);
+        const missing = res.results.filter((r) => !r.ok && r.error?.code === 'membership_card_missing').map((r) => r.user_id);
+        for (const id of missing) flagMissing(id);
         await removed(ok);
         const failed = res.results.length - ok.length;
-        toast(failed ? `${formatInt(ok.length)} compte(s) validé(s), ${formatInt(failed)} en échec.` : `${formatInt(ok.length)} comptes validés.`, { tone: failed ? 'error' : 'success' });
+        const detail = missing.length ? ` ${APPROVE_BLOCKED}` : '';
+        toast(failed ? `${formatInt(ok.length)} compte(s) validé(s), ${formatInt(failed)} en échec.${detail}` : `${formatInt(ok.length)} comptes validés.`, { tone: failed ? 'error' : 'success' });
       }
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'membership_card_missing') flagMissing(targets[0]!);
+      toast(adminMessage(e), { tone: 'error' });
+    } finally {
+      busy = false;
+    }
+  }
+
+  function openViewer(id: string | null) {
+    const user = rows.find((u) => u.id === id);
+    if (!user?.membership_card.file_stored) return;
+    viewerId = user.id;
+    viewerOpen = true;
+  }
+
+  function viewerApprove() {
+    const id = viewerId;
+    viewerOpen = false;
+    if (id) void approve([id]);
+  }
+
+  function viewerReject() {
+    const id = viewerId;
+    viewerOpen = false;
+    if (id) askReject([id]);
+  }
+
+  function viewerRequest() {
+    requestUser = viewerUser;
+    viewerOpen = false;
+    requestOpen = true;
+  }
+
+  async function viewerVerify() {
+    const id = viewerId;
+    viewerOpen = false;
+    if (!id) return;
+    busy = true;
+    try {
+      replace(await verifyMembershipCard(id));
+      toast('Carte marquée comme vérifiée.', { tone: 'success' });
     } catch (e) {
       toast(adminMessage(e), { tone: 'error' });
     } finally {
       busy = false;
     }
+  }
+
+  function replace(user: AdminUser) {
+    rows = rows.map((u) => (u.id === user.id ? user : u));
+    const { [user.id]: _gone, ...rest } = rowErrors;
+    rowErrors = rest;
+  }
+
+  function requested(user: AdminUser) {
+    replace(user);
+    toast('Nouvelle carte demandée.', { tone: 'success' });
+    focusRow(user.id);
   }
 
   function askReject(targets: string[]) {
@@ -149,11 +237,11 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.defaultPrevented || rejectOpen || document.querySelector('dialog[open]')) return;
+    if (event.defaultPrevented || rejectOpen || requestOpen || viewerOpen || document.querySelector('dialog[open]')) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest('input, textarea, select, [contenteditable]')) return;
     const action = queueAction(event);
-    if (!action) return;
+    if (!action || (action === 'view' && !prefs.shortcuts)) return;
     if (action === 'next' || action === 'previous') {
       event.preventDefault();
       active = moveActive(ids, active, action);
@@ -164,6 +252,7 @@
     event.preventDefault();
     if (action === 'approve') void approve([active]);
     else if (action === 'reject') askReject([active]);
+    else if (action === 'view') openViewer(active);
     else toggle(active);
   }
 
@@ -185,17 +274,27 @@
     {/snippet}
   </PageHead>
 
+  {#if loaded && rows.length}
+    <div class="filters" role="group" aria-label="Filtrer par carte d’adhérent">
+      <Button size="sm" variant={filter === 'all' ? 'primary' : 'secondary'} aria-pressed={filter === 'all'} onclick={() => (filter = 'all')} testid={TID.approvals.filterAll}>Toutes</Button>
+      <Button size="sm" variant={filter === 'to_verify' ? 'primary' : 'secondary'} aria-pressed={filter === 'to_verify'} onclick={() => (filter = 'to_verify')} testid={TID.approvals.filterToVerify}>Carte à vérifier</Button>
+      <Button size="sm" variant={filter === 'missing' ? 'primary' : 'secondary'} aria-pressed={filter === 'missing'} onclick={() => (filter = 'missing')} testid={TID.approvals.filterMissing}>Carte manquante</Button>
+    </div>
+  {/if}
+
   {#if query.error && !loaded}
     <ErrorState message={adminMessage(query.error)} onretry={() => query.refresh()} />
   {:else if !loaded}
     <Skeleton variant="rows" rows={5} />
   {:else if !rows.length}
     <EmptyState icon={UserCheckIcon} title="Aucun compte en attente" text="Les nouvelles inscriptions apparaîtront ici dès qu’elles seront envoyées." testid={TID.approvals.empty} />
+  {:else if !shown.length}
+    <EmptyState icon={UserCheckIcon} title="Aucun compte ne correspond" text="Aucun compte en attente n’a cette carte d’adhérent." />
   {:else}
     <div class="grid">
       <DataTable
         bind:this={table}
-        {rows}
+        rows={shown}
         {columns}
         {visible}
         rowId={(u) => u.id}
@@ -211,7 +310,7 @@
         defaultVisible={grid.defaults}
         label="Comptes en attente de validation"
         noun={['compte', 'comptes']}
-        height={gridHeight(rows.length, grid.density, 12)}
+        height={gridHeight(shown.length, grid.density, 12)}
         rowLabel={(u) => u.pseudonym}
         testids={{ row: (id) => TID.approvals.row(id), check: (id) => TID.approvals.select(id) }}
       >
@@ -220,9 +319,19 @@
             <a href={href(`/admin/utilisateurs/${u.id}`)} class="name">{u.pseudonym}</a>
           {:else if c.key === 'wait'}
             <span class={{ 'adm-warn': stale(u) }}>{formatInt(ageDays(u.created_at))} j{stale(u) ? ' ⚠' : ''}</span>
+          {:else if c.key === 'card'}
+            <span class="cardcell">
+              <CardBadge card={u.membership_card} testid={TID.approvals.card(u.id)} />
+              {#if rowErrors[u.id]}<span class="adm-danger rowerr" role="alert">{rowErrors[u.id]}</span>{/if}
+            </span>
           {:else}
             <span class="buttons">
-              <Button size="sm" variant="primary" disabled={busy} onclick={() => approve([u.id])} testid={TID.approvals.approve(u.id)}>Valider <Kbd keys="a" /></Button>
+              {#if u.membership_card.file_stored}
+                <Button size="sm" disabled={busy} onclick={() => openViewer(u.id)} testid={TID.approvals.viewCard(u.id)}>Voir la carte <Kbd keys="c" /></Button>
+              {/if}
+              <span title={approvalBlocked(u, required) ? APPROVE_BLOCKED : undefined}>
+                <Button size="sm" variant="primary" disabled={busy || approvalBlocked(u, required)} onclick={() => approve([u.id])} testid={TID.approvals.approve(u.id)}>Valider <Kbd keys="a" /></Button>
+              </span>
               <Button size="sm" variant="secondary" disabled={busy} onclick={() => askReject([u.id])} testid={TID.approvals.reject(u.id)}>Refuser <Kbd keys="r" /></Button>
             </span>
           {/if}
@@ -231,6 +340,22 @@
     </div>
   {/if}
 </section>
+
+{#if viewerUser}
+  <CardViewer
+    bind:open={viewerOpen}
+    user={viewerUser}
+    {required}
+    {busy}
+    selfId={session.me?.id ?? null}
+    onapprove={viewerApprove}
+    onverify={viewerVerify}
+    onrequest={viewerRequest}
+    onreject={viewerReject}
+    onclose={() => focusRow(active)}
+  />
+{/if}
+<CardRequestDialog bind:open={requestOpen} user={requestUser} onrequested={requested} />
 
 <Confirm
   bind:this={confirm}
@@ -260,6 +385,22 @@
   .buttons {
     display: inline-flex;
     gap: var(--space-2);
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .cardcell {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+  }
+  .rowerr {
+    font: var(--text-xs);
+    white-space: normal;
   }
   .buttons :global(.kbd) {
     margin-left: var(--space-1);
