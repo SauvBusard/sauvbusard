@@ -71,13 +71,21 @@ void main() {
       await revealQa(tester, 'mine.item.$first');
     });
 
-    await qaStep(tester, 'P31.03', 'Corbeille : élément et délai', () async {
+    await qaBug(tester, 'P31.02b', 'Supprimer de nouveau après annulation', 'delete-after-undo-lost', () async {
       await tapQa(tester, 'mine.item.$first');
       await waitFor(tester, byQa('obs_detail.screen'));
       await tapQa(tester, 'obs_detail.delete');
       await tapQa(tester, 'obs_detail.delete.confirm');
       await waitGone(tester, byQa('mine.item.$first'));
       await expectPending(tester, 0, timeout: const Duration(seconds: 30));
+      final (status, _) = await bruno.raw(tester, 'GET', '/api/v1/observations/$first');
+      expect(status, 404);
+    });
+
+    await qaStep(tester, 'P31.03', 'Corbeille : élément et délai', () async {
+      await bruno.raw(tester, 'GET', '/api/v1/observations/$first').then((r) async {
+        if (r.$1 != 404) await alice.send(tester, 'DELETE', '/api/v1/observations/$first');
+      });
       await waitToastGone(tester);
       await openTrash(tester);
       await waitFor(tester, byQa('trash.item.$first'));

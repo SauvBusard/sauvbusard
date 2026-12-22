@@ -252,6 +252,14 @@ Future<void> expectPending(WidgetTester tester, int count, {Duration? timeout}) 
   }
 }
 
+Future<void> expectSyncFailed(WidgetTester tester) async {
+  final deadline = DateTime.now().add(qaWait());
+  while (readProvider(tester, syncPhaseProvider).name != 'failed') {
+    if (DateTime.now().isAfter(deadline)) fail('la synchro devait échouer : ${await syncDiagnostics(tester)}');
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 Future<String> syncDiagnostics(WidgetTester tester) async {
   final pending = await tester.runAsync(() => readProvider(tester, outboxDaoProvider).pending());
   final phase = readProvider(tester, syncPhaseProvider);
@@ -643,6 +651,17 @@ Finder _mainScrollable(WidgetTester tester) {
   return best ?? find.byType(Scrollable).first;
 }
 
+Future<void> revealMedia(WidgetTester tester, String key) async {
+  if (byQa(key).evaluate().isEmpty && byQa('obs_detail.photos').evaluate().isEmpty) {
+    await revealQa(tester, 'obs_detail.photos');
+  }
+  for (var i = 0; i < 6 && byQa(key).evaluate().isEmpty && byQa('obs_detail.photos').evaluate().isNotEmpty; i++) {
+    await tester.drag(byQa('obs_detail.photos'), const Offset(-300, 0));
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+  await waitFor(tester, byQa(key));
+}
+
 Future<void> revealQa(WidgetTester tester, String key) async {
   final finder = byQa(key);
   final probe = DateTime.now().add(const Duration(milliseconds: 800));
@@ -781,7 +800,18 @@ class QaApi {
   String? _token;
 
   Future<T> _real<T>(WidgetTester tester, Future<T> Function() body) async {
-    final result = await tester.runAsync(body);
+    Object? failure;
+    StackTrace? trace;
+    final result = await tester.runAsync(() async {
+      try {
+        return await body();
+      } catch (e, st) {
+        failure = e;
+        trace = st;
+        return null;
+      }
+    });
+    if (failure != null) Error.throwWithStackTrace(failure!, trace!);
     return result as T;
   }
 

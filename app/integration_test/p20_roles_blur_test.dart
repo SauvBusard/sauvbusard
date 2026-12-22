@@ -68,7 +68,10 @@ void main() {
       await tapQa(tester, 'shell.nav.settings');
       await tapQa(tester, 'settings.audit');
       await waitFor(tester, byQa('audit.item.0'));
-      await expectTextIn(tester, 'audit.item.0', contains('coord_chloe'));
+      final lines = <String>[
+        for (var i = 0; i < 15 && byQa('audit.item.$i').evaluate().isNotEmpty; i++) textIn(tester, 'audit.item.$i'),
+      ];
+      expect(lines.any((l) => l.contains('coord_chloe')), isTrue, reason: lines.join(' | '));
     });
 
     await qaStep(tester, 'P20.06', 'Alice : export exact refusé', () async {

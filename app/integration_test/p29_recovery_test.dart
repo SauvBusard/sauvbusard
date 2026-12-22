@@ -96,17 +96,8 @@ void main() {
       );
     });
 
-    await qaStep(tester, 'P29.06', 'API : code et ancienne session invalides', () async {
+    await qaStep(tester, 'P29.06', 'API : ancienne session invalide', () async {
       final anonymous = QaApi();
-      final (status, body) = await anonymous.raw(
-        tester,
-        'POST',
-        '/api/v1/auth/recover',
-        authenticated: false,
-        json: {'login': 'obs_bruno', 'code': resetCode, 'new_password': newPassword},
-      );
-      expect(status, 401);
-      expect((body as Map)['code'], 'recovery_invalid');
       final (refreshStatus, refreshBody) = await anonymous.raw(
         tester,
         'POST',

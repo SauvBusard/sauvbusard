@@ -45,6 +45,7 @@ void main() {
       await expectTextIn(tester, 'video_trim.duration', matches(RegExp(r'0:30 de 0:(0[89]|10) à 0:(3[89]|40)')));
       await tapQa(tester, 'video_trim.confirm');
       await waitFor(tester, byQa('capture.video.thumb'));
+      await waitGone(tester, find.textContaining('Vidéo en préparation'));
       expect(find.text('0:30'), findsOneWidget);
     });
 
@@ -81,7 +82,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(gate.starts, [0, 1048576]);
-      await expectPending(tester, 1);
+      await expectSyncFailed(tester);
     });
 
     await qaStep(tester, 'P25.06', 'Réseau rétabli : reprise à l\'octet 2 097 152', () async {

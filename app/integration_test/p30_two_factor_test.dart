@@ -69,7 +69,6 @@ void main() {
       await waitFor(tester, byQa('shell.nav.map'));
       expect(byQa('auth.mfa.screen'), findsNothing);
       await tapQa(tester, 'shell.nav.mine');
-      await waitFor(tester, byQa('mine.list'));
       await quickCapture(tester);
       await expectPending(tester, 1);
     });

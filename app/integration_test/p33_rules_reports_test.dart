@@ -142,8 +142,8 @@ void main() {
 
     await qaStep(tester, 'P33.10', 'Photo : signalement hors ligne puis synchro', () async {
       await tapQa(tester, 'shell.nav.map');
-      await openObservationFromMap(tester, ids['OBS_BRUNO_SENSIBLE']!, await pointOnServer(tester, 'obs_alice', '/api/v1/observations/${ids['OBS_BRUNO_SENSIBLE']}'), zoom: 18);
-      await revealQa(tester, 'obs_detail.photo.0');
+      await openObservationFromMap(tester, ids['OBS_BRUNO_PUBLIC']!, publicPoint);
+      await revealMedia(tester, 'obs_detail.photo.0');
       await setOnline(tester, false);
       await tapQa(tester, 'obs_detail.photo.0');
       await waitFor(tester, byQa('photo_viewer.screen'));

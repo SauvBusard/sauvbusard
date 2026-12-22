@@ -84,7 +84,7 @@ void main() {
     await qaStep(tester, 'P24.06', 'Détail : vignette et durée, rien de chargé', () async {
       await tapQa(tester, 'mine.item.$observationId');
       await waitFor(tester, byQa('obs_detail.screen'));
-      await revealQa(tester, 'obs_detail.video.0');
+      await revealMedia(tester, 'obs_detail.video.0');
       expect(find.text('0:12'), findsWidgets);
       await expectAbsent(tester, 'video_player.screen');
     });
@@ -129,8 +129,8 @@ void main() {
       await waitGone(tester, byQa('capture.video.thumb'));
       await tapQa(tester, 'capture.save');
       await waitFor(tester, byQa('obs_detail.screen'));
-      await expectAbsent(tester, 'obs_detail.video.0');
       await expectPending(tester, 0, timeout: const Duration(seconds: 30));
+      await waitGone(tester, byQa('obs_detail.video.0'));
       final (status, _) = await bruno.raw(tester, 'GET', '/api/v1/videos/${video['id']}');
       expect(status, 404);
       final trash = await alice.get(tester, '/api/v1/me/trash') as Map<String, dynamic>;

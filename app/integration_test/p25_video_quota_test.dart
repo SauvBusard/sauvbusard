@@ -40,7 +40,7 @@ void main() {
       final id = await newObservationId(tester, before);
       await tapQa(tester, 'shell.nav.mine');
       await tapQa(tester, 'mine.item.$id');
-      await revealQa(tester, 'obs_detail.video.0.sync');
+      await revealMedia(tester, 'obs_detail.video.0.sync');
       await expectTextIn(tester, 'obs_detail.video.0.sync', contains('Vidéo refusée'));
     });
     qaFinish();
