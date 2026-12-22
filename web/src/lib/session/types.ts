@@ -2,6 +2,17 @@ export type Role = 'observer' | 'coordinator' | 'admin';
 
 export type AccountStatus = 'pending' | 'active' | 'rejected' | 'suspended';
 
+export type MembershipCardState = 'not_required' | 'missing' | 'submitted' | 'verified' | 'requested';
+export type MembershipCardReason = 'unreadable' | 'invalid' | 'expired';
+
+export interface MembershipCard {
+  state: MembershipCardState;
+  submitted_at: string | null;
+  resubmit_reason: MembershipCardReason | null;
+  requested_at: string | null;
+  verified_at: string | null;
+}
+
 export interface Me {
   id: string;
   pseudonym: string;
@@ -22,6 +33,7 @@ export interface Me {
   open_reports: number | null;
   accepted_terms_version: string | null;
   terms_required: boolean;
+  membership_card: MembershipCard;
   video_bytes_used?: number;
   photo_bytes_used?: number;
 }

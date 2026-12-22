@@ -33,6 +33,7 @@ function makeMe(id = 'u1', over: Partial<Me> = {}): Me {
     open_reports: null,
     accepted_terms_version: '1',
     terms_required: false,
+    membership_card: { state: 'not_required', submitted_at: null, resubmit_reason: null, requested_at: null, verified_at: null },
     ...over,
   };
 }
