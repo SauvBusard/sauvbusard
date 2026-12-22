@@ -4,7 +4,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac};
-use rand::{Rng, RngCore};
+use rand::Rng;
 use sha1::Sha1;
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
@@ -42,8 +42,7 @@ impl AccountKeys {
 
     pub fn encrypt(&self, user_id: &str, plaintext: &[u8]) -> Result<String, String> {
         let cipher = Aes256Gcm::new_from_slice(&self.enc).map_err(|e| e.to_string())?;
-        let mut nonce = [0u8; 12];
-        rand::thread_rng().fill_bytes(&mut nonce);
+        let nonce: [u8; 12] = rand::random();
         let ct = cipher
             .encrypt(
                 Nonce::from_slice(&nonce),
@@ -151,9 +150,7 @@ pub fn base32_decode(s: &str) -> Option<Vec<u8>> {
 }
 
 pub fn new_totp_secret() -> [u8; 20] {
-    let mut s = [0u8; 20];
-    rand::thread_rng().fill_bytes(&mut s);
-    s
+    rand::random()
 }
 
 fn random_base32(len: usize) -> String {
@@ -216,4 +213,28 @@ pub fn totp_match(
         }
     }
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encrypt_uses_a_fresh_nonce_each_time() {
+        let keys = AccountKeys::from_base64(&STANDARD.encode(rand::random::<[u8; 32]>())).unwrap();
+        let a = keys.encrypt("u1", b"secret").unwrap();
+        let b = keys.encrypt("u1", b"secret").unwrap();
+        assert_ne!(a, b);
+        let nonce = |s: &str| STANDARD.decode(&s[ENC_PREFIX.len()..]).unwrap()[..12].to_vec();
+        assert_ne!(nonce(&a), nonce(&b));
+        assert_ne!(nonce(&a), vec![0u8; 12]);
+        assert_eq!(keys.decrypt("u1", &a).unwrap(), b"secret");
+        assert_eq!(keys.decrypt("u1", &b).unwrap(), b"secret");
+        assert!(keys.decrypt("u2", &a).is_none());
+    }
+
+    #[test]
+    fn totp_secrets_are_random() {
+        assert_ne!(new_totp_secret(), new_totp_secret());
+    }
 }
