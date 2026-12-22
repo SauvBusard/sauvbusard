@@ -25,6 +25,8 @@ class _PendingScreenState extends ConsumerState<PendingScreen>
     with WidgetsBindingObserver {
   bool _refreshing = false;
   bool _welcome = false;
+  bool _welcomeElapsed = false;
+  Animation<double>? _covered;
   late bool _wasPending;
   Timer? _timer;
 
@@ -45,7 +47,27 @@ class _PendingScreenState extends ConsumerState<PendingScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = ModalRoute.of(context)?.secondaryAnimation;
+    if (next == _covered) return;
+    _covered?.removeStatusListener(_onCoveredStatus);
+    _covered = next?..addStatusListener(_onCoveredStatus);
+  }
+
+  void _onCoveredStatus(AnimationStatus status) {
+    if (status != AnimationStatus.dismissed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _leaveWelcome());
+  }
+
+  void _leaveWelcome() {
+    if (!mounted || !_welcomeElapsed) return;
+    if (ModalRoute.of(context)?.isCurrent ?? true) context.go('/map');
+  }
+
+  @override
   void dispose() {
+    _covered?.removeStatusListener(_onCoveredStatus);
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
@@ -76,7 +98,8 @@ class _PendingScreenState extends ConsumerState<PendingScreen>
       _wasPending = false;
       setState(() => _welcome = true);
       _timer = Timer(_welcomeDuration, () {
-        if (mounted) context.go('/map');
+        _welcomeElapsed = true;
+        _leaveWelcome();
       });
     }
   }
