@@ -108,7 +108,7 @@ Politique et fiches des stores : indiquer le signalement dans l'app, le masquage
 
 ## 7. Sécurité
 
-TLS obligatoire, argon2id, jetons courts et rotation, 2FA TOTP facultative (obligatoire pour l'administration), validation humaine des comptes, session web à cookie `HttpOnly`/`SameSite=Strict` pour tous les utilisateurs du site (12 h au plus, 2 h d'inactivité, jeton d'accès en mémoire seulement) et CSP stricte, exports CSV du site sans contact agriculteur, limitation de débit, floutage côté serveur, contact agriculteur isolé, audit des accès exacts, sauvegardes chiffrées chez l'hébergeur objet, dépendances surveillées (Dependabot, OSV, cargo-deny, CodeQL, Trivy). Les jeux de données de test sont entièrement fictifs.
+TLS obligatoire, argon2id, jetons courts et rotation, 2FA TOTP facultative (obligatoire pour l'administration), validation humaine des comptes, session web à cookie `HttpOnly`/`SameSite=Strict` pour tous les utilisateurs du site (24 h au plus, ou 30 jours glissants avec « Rester connecté », sans coupure d'inactivité ; jeton d'accès en mémoire seulement) et CSP stricte, exports CSV du site sans contact agriculteur, limitation de débit, floutage côté serveur, contact agriculteur isolé, audit des accès exacts, sauvegardes chiffrées chez l'hébergeur objet, dépendances surveillées (Dependabot, OSV, cargo-deny, CodeQL, Trivy). Les jeux de données de test sont entièrement fictifs.
 
 ## 8. Analyse d'impact (AIPD)
 
