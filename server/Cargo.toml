@@ -26,7 +26,7 @@ csv = "1"
 hkdf = "0.12"
 http-body = "1"
 http-body-util = "0.1"
-hmac = "0.12"
+hmac = "0.13"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
 object_store = { version = "0.14", default-features = false, features = ["aws", "fs"] }

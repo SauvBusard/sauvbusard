@@ -2448,7 +2448,7 @@ dependencies = [
  "clap",
  "csv",
  "hkdf 0.12.4",
- "hmac 0.12.1",
+ "hmac 0.13.0",
  "http-body",
  "http-body-util",
  "image",
