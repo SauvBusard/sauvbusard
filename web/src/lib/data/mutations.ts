@@ -10,7 +10,7 @@ export interface BatchResult {
   index: number;
   id: string;
   status: BatchStatus;
-  error?: { code: string; detail?: string };
+  error?: { code: string; detail?: string; updated_by_pseudonym?: string | null };
   record?: Record<string, unknown>;
 }
 
