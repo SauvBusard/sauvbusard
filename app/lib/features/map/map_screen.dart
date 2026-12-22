@@ -263,11 +263,37 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             color: c.primary.withValues(alpha: 0.12),
                             borderColor: c.primary,
                             borderStrokeWidth: 2,
-                            label: s.name,
-                            labelStyle: sb.text.label.copyWith(
-                              color: c.primary,
-                              fontWeight: FontWeight.w700,
-                              backgroundColor: c.surface.withValues(alpha: 0.7),
+                          ),
+                    ],
+                  ),
+                if (filters.sectors && data.sectors.isNotEmpty)
+                  MarkerLayer(
+                    markers: [
+                      for (final s in data.sectors)
+                        if (s.name.isNotEmpty && s.rings.isNotEmpty)
+                          Marker(
+                            point: s.labelPoint,
+                            width: 160,
+                            height: 28,
+                            child: IgnorePointer(
+                              child: Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  color: c.surface.withValues(alpha: 0.7),
+                                  child: Text(
+                                    s.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: sb.text.label.copyWith(
+                                      color: c.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                     ],

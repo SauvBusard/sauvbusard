@@ -149,6 +149,21 @@ class MapSector {
     );
   }
 
+  LatLng get labelPoint {
+    final points = rings.first;
+    var south = points.first.latitude;
+    var north = south;
+    var west = points.first.longitude;
+    var east = west;
+    for (final p in points) {
+      if (p.latitude < south) south = p.latitude;
+      if (p.latitude > north) north = p.latitude;
+      if (p.longitude < west) west = p.longitude;
+      if (p.longitude > east) east = p.longitude;
+    }
+    return LatLng((south + north) / 2, (west + east) / 2);
+  }
+
   final String id;
   final String name;
   final List<List<LatLng>> rings;
