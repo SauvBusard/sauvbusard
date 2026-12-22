@@ -8,6 +8,7 @@ import 'package:sauvbusard/core/db/db_provider.dart';
 import 'package:sauvbusard/core/device/connectivity_service.dart';
 import 'package:sauvbusard/core/device/file_sharer.dart';
 import 'package:sauvbusard/core/device/providers.dart';
+import 'package:sauvbusard/features/community/moderation.dart';
 import 'package:sauvbusard/features/settings/settings_keys.dart';
 
 import '../../support/feature_app.dart';
@@ -182,7 +183,13 @@ void main() {
     expect(find.text('obs_bruno'), findsOneWidget);
     expect(find.text('Utilisateur supprimé'), findsOneWidget);
 
+    final container = app.container(tester);
+    container.read(blocksProvider);
+    await settle(tester);
+    expect(container.read(blocksProvider).isBlocked('u-bruno'), isTrue);
+
     await tapQa(tester, SettingsKeys.blockedUnblock('u-bruno'));
+    expect(container.read(blocksProvider).isBlocked('u-bruno'), isFalse);
     expect(server.log, contains('DELETE /me/blocks/u-bruno'));
     expect(qa(SettingsKeys.blockedItem('u-bruno')), findsNothing);
     expect(qa(SettingsKeys.blockedItem('u-gone')), findsOneWidget);

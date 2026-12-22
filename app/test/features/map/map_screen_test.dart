@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/core/device/connectivity_service.dart';
 import 'package:sauvbusard/core/device/external_navigator.dart';
 import 'package:sauvbusard/core/device/location_service.dart';
 import 'package:sauvbusard/core/device/providers.dart';
@@ -115,8 +116,10 @@ void main() {
     await tapKey(tester, MapKeys.layerNestStatus('protected'));
     expect(_countText(tester), 'Observations : 2 · Nids : 1');
 
+    expect(find.text('SECTOR_NORD'), findsNothing);
     await tapKey(tester, MapKeys.layerSectors);
     await tapKey(tester, MapKeys.legendToggle);
+    expect(find.text('SECTOR_NORD'), findsOneWidget);
 
     await tapKey(tester, MapKeys.period30d);
     expect(_countText(tester), 'Observations : 1 · Nids : 1');
@@ -166,6 +169,31 @@ void main() {
     expect(qa(MapKeys.cacheNotice), findsOneWidget);
     expect(find.textContaining('Données du 14/06 à'), findsOneWidget);
     expect(qa(MapKeys.marker('OBS_CACHED')), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('going offline after a live load shows the cache notice', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final connectivity = FakeConnectivity();
+    await tester.pumpWidget(
+      appWith(
+        db,
+        _online,
+        extra: [connectivityProvider.overrideWithValue(connectivity)],
+      ),
+    );
+    await settle(tester);
+    expect(qa(MapKeys.cacheNotice), findsNothing);
+
+    connectivity.setOnline(false);
+    await settle(tester);
+
+    expect(qa(MapKeys.cacheNotice), findsOneWidget);
+    expect(find.textContaining('Données du'), findsOneWidget);
+    expect(qa(MapKeys.marker('OBS_A')), findsOneWidget);
     await disposeApp(tester);
   });
 
