@@ -3,6 +3,7 @@ import {
   BASE_NOW, BLUR_GRID_M, DEPARTEMENTS, FAKE_FARMER_CONTACTS, PASSWORD, SECTORS, TABLES, TOTP,
   blur, depOf, buildAudit, buildData, buildEvents, buildReports, buildUsers, buildViews, chickAgeDays, nationalCode, sectorOf, uid,
 } from './fixtures.js';
+import { adminCard, approvalError, cardFilter, cardsBytes, cardsToReview, membershipCardRoutes, meCard, onApproved, referenceCard, registeredCard, seedMembershipCards } from './membershipCard.js';
 
 export { PASSWORD, TOTP, FAKE_FARMER_CONTACTS };
 
@@ -10,6 +11,7 @@ const ROLE_USER = { admin: 'dan', coordinator: 'chloe', observer: 'alice' };
 
 export function buildState(opts = {}) {
   const users = buildUsers();
+  seedMembershipCards(users);
   const data = buildData(users, opts);
   const state = {
     users,
@@ -211,7 +213,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       totp_enabled: u.totp_enabled, mfa_session: u.totp_enabled && u.mfaSession !== false, recovery_codes_remaining: u.recovery_codes_remaining, deletion_due_at: u.deletion_due_at,
       pending_approvals: admin ? state.users.filter((x) => x.status === 'pending').length : null,
       open_reports: admin ? openReportGroups().length : null,
-      accepted_terms_version: u.accepted_terms_version, terms_required: u.accepted_terms_version !== '2026-12-21', video_bytes_used: u.video_bytes_used ?? 0, photo_bytes_used: u.photo_bytes_used ?? 0,
+      accepted_terms_version: u.accepted_terms_version, terms_required: u.accepted_terms_version !== '2026-12-21', membership_card: meCard(u), video_bytes_used: u.video_bytes_used ?? 0, photo_bytes_used: u.photo_bytes_used ?? 0,
     };
   };
 
@@ -284,7 +286,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     created_at: u.created_at, status_changed_at: u.status_changed_at, last_seen_at: u.last_seen_at, last_sync_at: u.last_sync_at,
     observation_count: state.observations.filter((o) => o.author_id === u.id && !o.deleted_at).length, nest_count: state.nests.filter((n) => n.author_id === u.id && !n.deleted_at).length,
     media_bytes: state.photos.filter((p) => p.author_id === u.id && !p.deleted_at).reduce((s, p) => s + p.bytes, 0), totp_enabled: u.totp_enabled,
-    coordinator_sector_ids: u.coordinator_sector_ids, deletion_due_at: u.deletion_due_at,
+    coordinator_sector_ids: u.coordinator_sector_ids, deletion_due_at: u.deletion_due_at, membership_card: adminCard(state, u),
   });
   const publicUser = (u) => {
     const obsN = state.observations.filter((o) => o.author_id === u.id && !o.deleted_at);
@@ -453,6 +455,9 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
 
     let m;
 
+    await membershipCardRoutes({ p, method, state, current, req, headers, body, json, problem, send, auth, admin, event, now, byId, parseMultipart, jpegSize, adminUser });
+    if (responded) return;
+
     if (p === '/health') return json(200, { status: 'ok', version: '0.9.0-qa', db: 'ok' });
     if (p === '/reference') return json(200, referenceBody());
     if (p === '/sectors' && method === 'GET') return send(200, sectorCollection(), {}, 'application/geo+json');
@@ -477,7 +482,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     }
     if (p === '/auth/register' && method === 'POST') {
       if (state.users.some((x) => x.pseudonym === body?.pseudonym)) return problem(409, 'pseudonym_taken');
-      const u = { ...state.users[0], key: body.pseudonym, id: newId(1), pseudonym: body.pseudonym, display_name: body.display_name ?? null, role: 'observer', status: 'pending', registration_note: body.registration_note ?? null, created_at: now(), status_changed_at: null, last_seen_at: now(), last_sync_at: null, totp_enabled: false, coordinator_sector_ids: [], password: body.password, blocked: [], endorsements: [], accepted_privacy_policy_version: body.accepted_privacy_policy_version, accepted_terms_version: body.accepted_terms_version, status_reason: null, recovery_codes_remaining: 10, deletion_due_at: null };
+      const u = { ...state.users[0], key: body.pseudonym, id: newId(1), pseudonym: body.pseudonym, display_name: body.display_name ?? null, role: 'observer', status: 'pending', registration_note: body.registration_note ?? null, created_at: now(), status_changed_at: null, last_seen_at: now(), last_sync_at: null, totp_enabled: false, coordinator_sector_ids: [], card: registeredCard(state), password: body.password, blocked: [], endorsements: [], accepted_privacy_policy_version: body.accepted_privacy_policy_version, accepted_terms_version: body.accepted_terms_version, status_reason: null, recovery_codes_remaining: 10, deletion_due_at: null };
       state.users.push(u);
       current = u;
       return json(201, { ...tokenPair(), recovery_codes: recoveryCodes() });
@@ -533,7 +538,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     if (p === '/me/export') {
       if (!auth()) return;
       return json(200, {
-        generated_at: now(), user: meOf(current), consents: [{ privacy_policy_version: '2026-12-01', accepted_at: current.created_at }],
+        generated_at: now(), user: meOf(current), membership_card_url: current.card?.file ? '/api/v1/me/membership-card' : null, consents: [{ privacy_policy_version: '2026-12-01', accepted_at: current.created_at }],
         observations: state.observations.filter((o) => o.author_id === current.id && !o.deleted_at).map((o) => obsProject(o)), nests: state.nests.filter((n) => n.author_id === current.id && !n.deleted_at).map((n) => nestProject(n)),
         nest_visits: [], nest_chicks: [], votes: [], endorsements_given: [], endorsements_received_count: 2,
       });
@@ -891,7 +896,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       return json(200, {
         users_by_status: byStatus, pending_count: state.users.filter((u) => u.status === 'pending').length, oldest_pending_at: state.users.filter((u) => u.status === 'pending').map((u) => u.created_at).sort()[0] ?? null, open_reports: openReportGroups().length,
         deletion_pending_count: state.users.filter((u) => u.deletion_due_at).length, dead_counts: dead, trash_items: trashItems().length,
-        media_bytes: state.photos.filter((x) => !x.deleted_at).reduce((s, x) => s + x.bytes, 0) + 612_000_000, media_cap_bytes: 20 * 1024 ** 3, database_bytes: 38_400_000,
+        media_bytes: state.photos.filter((x) => !x.deleted_at).reduce((s, x) => s + x.bytes, 0) + 612_000_000, media_cap_bytes: 20 * 1024 ** 3, database_bytes: 38_400_000, membership_cards_to_review: cardsToReview(state),
       });
     }
     if (p === '/admin/users' && method === 'GET') {
@@ -901,6 +906,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (q.get('role')) list = list.filter((u) => q.get('role').split(',').includes(u.role));
       const dead = q.get('dead');
       if (dead) list = list.filter(dead === 'inactive' ? isInactive : dead === 'pending_stale' ? isPendingStale : isNeverSynced);
+      list = cardFilter(list, q.get('membership_card'));
       if (q.get('q')) list = list.filter((u) => `${u.pseudonym} ${u.display_name ?? ''}`.toLowerCase().includes(q.get('q').toLowerCase()));
       const sort = (q.get('sort') ?? 'created_at').replace(/^-/, '');
       const desc = (q.get('sort') ?? '').startsWith('-') || sort === 'media_bytes';
@@ -913,6 +919,10 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       const results = body.user_ids.map((id) => {
         const u = byId(id);
         if (!u) return { user_id: id, ok: false, error: { type: 'about:blank', title: 'Introuvable', status: 404, code: 'not_found' } };
+        if (body.action === 'approve') {
+          const refusal = approvalError(state, u);
+          if (refusal) return { user_id: id, ok: false, error: { type: 'about:blank', title: problemTitle[refusal.code] ?? refusal.code, status: refusal.status, code: refusal.code } };
+        }
         if (map[body.action]) setStatus(u, map[body.action], body.reason);
         else eraseUser(u, body.action === 'delete' ? 'delete' : 'anonymise');
         return { user_id: id, ok: true };
@@ -933,6 +943,10 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (!admin()) return;
       const u = byId(m[1]);
       if (!u) return problem(404, 'not_found');
+      if (body.status === 'active') {
+        const refusal = approvalError(state, u);
+        if (refusal) return problem(refusal.status, refusal.code);
+      }
       setStatus(u, body.status, body.reason);
       return json(200, adminUser(u));
     }
@@ -968,7 +982,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
         .map((u) => ({ user_id: u.id, pseudonym: u.pseudonym, photos_bytes: live.filter((x) => x.author_id === u.id).reduce((s, x) => s + x.bytes, 0), videos_bytes: u.key === 'bruno' ? 48_000_000 : 0, trash_bytes: state.photos.filter((x) => x.deleted_at && x.author_id === u.id).reduce((s, x) => s + x.bytes, 0) }))
         .filter((u) => u.photos_bytes + u.videos_bytes + u.trash_bytes > 0)
         .sort((a, b) => b.photos_bytes + b.videos_bytes - (a.photos_bytes + a.videos_bytes));
-      return json(200, { photos_bytes: photosBytes + 540_000_000, videos_bytes: 48_000_000, posters_bytes: 3_200_000, trash_bytes: state.photos.filter((x) => x.deleted_at).reduce((s, x) => s + x.bytes, 0), uploads_in_progress_bytes: 0, media_cap_bytes: 20 * 1024 ** 3, database_bytes: 38_400_000, wal_bytes: 4_100_000, video_quota_bytes_per_user: 268_435_456, users, next_cursor: null });
+      return json(200, { photos_bytes: photosBytes + 540_000_000, videos_bytes: 48_000_000, posters_bytes: 3_200_000, membership_cards_bytes: cardsBytes(state), trash_bytes: state.photos.filter((x) => x.deleted_at).reduce((s, x) => s + x.bytes, 0), uploads_in_progress_bytes: 0, media_cap_bytes: 20 * 1024 ** 3, database_bytes: 38_400_000, wal_bytes: 4_100_000, video_quota_bytes_per_user: 268_435_456, users, next_cursor: null });
     }
     if (p === '/admin/health' && method === 'GET') {
       if (!admin()) return;
@@ -1142,7 +1156,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
         video_max_bitrate_bps: 4000000, video_max_bytes: 16777216, video_audio: false, video_max_per_observation: 1, video_max_per_nest: 2, video_chunk_bytes: 1048576,
         poster_max_long_side: 1280, poster_max_bytes: 307200, video_quota_bytes_per_user: 268435456, photo_quota_bytes_per_user: state.photoQuota ?? 52428800,
       },
-      registration_open: true, terms_version: '2026-12-21', support_contact: 'support@example.test', moderation_response_hours: 24, trash_days: 90, account_deletion_grace_days: 28,
+      registration_open: true, membership_card: referenceCard(state), terms_version: '2026-12-21', support_contact: 'support@example.test', moderation_response_hours: 24, trash_days: 90, account_deletion_grace_days: 28,
       report_reasons: TABLES.report_reasons, species: TABLES.species, sexes: TABLES.sexes, breeding_indices: TABLES.breeding_indices, tag_statuses: TABLES.tag_statuses,
       nest_statuses: TABLES.nest_statuses, nest_status_transitions: TABLES.nest_status_transitions, sheet_types: TABLES.sheet_types, nest_types: TABLES.nest_types, habitats: TABLES.habitats,
       protection_methods: TABLES.protection_methods, adult_identities: TABLES.adult_identities, chick_sexes: TABLES.chick_sexes, farmer_agreements: TABLES.farmer_agreements,
@@ -1175,6 +1189,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
   }
   function setStatus(u, status, reason) {
     const wasPending = u.status === 'pending';
+    if (status === 'active') onApproved(state, u, current);
     u.status = status;
     u.status_reason = reason || null;
     u.status_changed_at = now();
