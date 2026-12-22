@@ -1,0 +1,13 @@
+name: SauvBusard CodeQL
+paths-ignore:
+  - server/tests
+  - web/e2e
+  - qa
+  - app/test
+  - app/integration_test
+  - app/packages/*/test
+  - app/packages/*/integration_test
+  - web/wasm/jpegli/test
+  - '**/*.test.ts'
+  - '**/*.test.mjs'
+  - '**/*.spec.ts'
