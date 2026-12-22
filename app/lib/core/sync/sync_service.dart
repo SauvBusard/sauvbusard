@@ -87,6 +87,8 @@ class SyncService implements SyncEngine {
 
   int get failures => _failures;
 
+  Future<void> get settled => _running ?? Future<void>.value();
+
   bool get retryScheduled => _retry?.isActive ?? false;
 
   void dispose() {
@@ -96,6 +98,11 @@ class SyncService implements SyncEngine {
 
   @override
   Future<void> syncNow() {
+    _failures = 0;
+    return _start();
+  }
+
+  Future<void> _start() {
     if (_disposed) return Future.value();
     final running = _running;
     if (running != null) {
@@ -144,12 +151,12 @@ class SyncService implements SyncEngine {
       onPhase(SyncPhase.idle);
       return;
     }
-    _failures++;
     final offline = error.isNetwork && !await isOnline();
+    if (!offline) _failures++;
     onPhase(offline ? SyncPhase.idle : SyncPhase.failed);
     _retry?.cancel();
-    _retry = scheduleRetry(syncRetryDelay(_failures), () {
-      syncNow();
+    _retry = scheduleRetry(syncRetryDelay(_failures < 1 ? 1 : _failures), () {
+      _start();
     });
   }
 
