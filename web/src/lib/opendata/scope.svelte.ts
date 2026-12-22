@@ -22,6 +22,14 @@ function readUrl(): void {
   assign(parseScope(readParams(), defaultYear));
 }
 
+$effect.root(() => {
+  $effect(() => {
+    if (snapshot.status !== 'idle') return;
+    defaultYear = null;
+    assign(parseScope(new URLSearchParams(), null));
+  });
+});
+
 export function initScope(): void {
   defaultYear = snapshot.catalog?.years[0] ?? null;
   readUrl();

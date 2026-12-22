@@ -121,8 +121,6 @@
     </form>
     {#snippet below()}
       Pas encore de compte ? <a href={href('/inscription')} data-testid={TID.login.toRegister}>Créer un compte</a>
-      <span class="sep">·</span>
-      <a href={href('/')}>Données ouvertes sans compte</a>
     {/snippet}
   </AuthCard>
 {:else}
@@ -189,8 +187,5 @@
     background: var(--info-surface);
     color: var(--info);
     font: var(--text-sm);
-  }
-  .sep {
-    margin: 0 var(--space-2);
   }
 </style>

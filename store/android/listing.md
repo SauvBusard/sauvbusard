@@ -29,7 +29,7 @@ Répondre honnêtement ; réponses attendues pour cette app :
 - Partage de contenu entre utilisateurs : Oui, c'est l'essentiel du contenu (observations, photos, courtes vidéos, notes). Pas de nudité ni de violence ; pas de conversations ni de messagerie entre utilisateurs, donc rien à modérer de ce type ; pas d'interactions limitées aux amis.
 - « Un utilisateur peut-il bloquer d'autres utilisateurs ou leur contenu ? » : **Oui** (Masquer cet utilisateur, Réglages > Utilisateurs masqués).
 - « Un utilisateur peut-il signaler un utilisateur ou un contenu ? » : **Oui** (Signaler une observation, un nid, une photo, une vidéo ou un profil ; examiné sous 24 h).
-- Partage de la position avec d'autres utilisateurs : Oui (positions floutées pour le public). Achats numériques : Non.
+- Partage de la position avec d'autres utilisateurs : Oui (comptes validés seulement ; positions des nids floutées hors auteur, coordinateurs et administrateurs). Achats numériques : Non.
 - Le résultat attendu est un classement tous publics ; le noter dans le journal de la console.
 
 ## Public cible
@@ -63,7 +63,7 @@ Non collectés : adresse e-mail, messages, contacts, historique de navigation, d
 
 Points de vigilance, à trancher par le propriétaire avant de valider :
 
-- Les positions et dates d'observation sont publiées après floutage ou arrondi et pseudonymisation (`observer_pid`). Si le propriétaire considère ces données publiées comme « partagées », cocher « Partagée » pour la position précise.
+- Les positions et dates d'observation ne sont plus publiées (décision du propriétaire du 2026-12-22) : elles restent visibles des seuls membres validés de l'association, floutées ou arrondies et pseudonymisées (`observer_pid`) dans le jeu de données d'analyse. Aucun tiers ne les reçoit : « Partagée » reste « Non ».
 - Les fournisseurs de tuiles de carte (OpenFreeMap, IGN Géoplateforme) reçoivent l'adresse IP et la zone affichée. Play distingue les prestataires agissant pour le compte du développeur ; à qualifier avec l'avis du responsable de traitement.
 - Aucun traceur, aucun SDK publicitaire ou de statistiques, aucun rapport de plantage tiers : ne cocher ni « Diagnostics » ni « Identifiants d'appareil ou autres ID ».
 - Les données sont chiffrées en transit ; l'app expose un export complet (JSON), la corbeille de 90 jours et la suppression de compte (délai de grâce de 28 jours ou effacement immédiat).

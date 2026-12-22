@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /analyse
+Disallow: /sql
+Disallow: /donnees
+Disallow: /snapshot/
+Disallow: /carte
+Disallow: /observations
+Disallow: /nids
+Disallow: /admin
+Disallow: /compte

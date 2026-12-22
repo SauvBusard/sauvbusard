@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/models.dart';
 import '../../core/api/problem.dart';
+import '../../core/auth/session.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/codes.dart' as codes;
@@ -11,6 +12,7 @@ import '../../core/reference/labels.dart';
 import '../../core/reference/reference_repository.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../auth/members_only_notice.dart';
 import 'stats_cards.dart';
 import 'stats_exports.dart';
 import 'stats_filter_bar.dart';
@@ -57,6 +59,9 @@ class StatsScreen extends ConsumerWidget {
           ...bundle.when(
             loading: () => const [_LoadingBody()],
             error: (error, _) => [
+              if (isMembershipDenial(error))
+                const MembersOnlyNotice(qaKey: StatsKeys.membersOnly)
+              else
               SbErrorState(
                 title: error is ApiException && error.isNetwork
                     ? t.common.error_network

@@ -1,11 +1,9 @@
 export const TID = {
   home: {
     screen: 'home.screen',
-    explore: 'home.explore',
     workspace: 'home.workspace',
-    map: 'home.map',
-    snapshotDate: 'home.snapshot_date',
-    tile: (key: 'observations' | 'nests_followed' | 'nests_success' | 'fledged_total') => `home.tile.${key}`,
+    register: 'home.register',
+    members: 'home.members',
     login: 'home.login',
   },
   legal: {

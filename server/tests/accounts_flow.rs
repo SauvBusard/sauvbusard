@@ -26,7 +26,7 @@ async fn register_creates_pending_account_with_recovery_codes() {
                 "display_name": "Nouveau Fictif",
                 "registration_note": "bénévole du groupe fictif",
                 "email": "ignored@example.test",
-                "accepted_privacy_policy_version": "2026-12-22", "accepted_terms_version": "2026-12-21",
+                "accepted_privacy_policy_version": "2026-12-23", "accepted_terms_version": "2026-12-21",
             })),
         )
         .await;
@@ -73,7 +73,7 @@ async fn register_creates_pending_account_with_recovery_codes() {
                 "pseudonym": "note_trop_longue",
                 "password": PASSWORD,
                 "registration_note": "x".repeat(281),
-                "accepted_privacy_policy_version": "2026-12-22", "accepted_terms_version": "2026-12-21",
+                "accepted_privacy_policy_version": "2026-12-23", "accepted_terms_version": "2026-12-21",
             })),
         )
         .await;
@@ -131,10 +131,14 @@ async fn pending_is_blocked_until_approved_then_suspension_is_immediate() {
     );
     let (s, _, _) = app.anon(Method::GET, "/reference", None).await;
     assert_eq!(s, StatusCode::OK);
-    let (s, _, _) = app
-        .bearer(Method::GET, "/stats/summary", &token, None)
-        .await;
-    assert_eq!(s, StatusCode::OK);
+    for path in ["/stats/summary", "/exports/observations.csv", "/sectors"] {
+        let (s, _, v) = app.bearer(Method::GET, path, &token, None).await;
+        assert_eq!(
+            (s, v["code"].as_str()),
+            (StatusCode::FORBIDDEN, Some("account_pending")),
+            "{path}"
+        );
+    }
 
     app.set_status(&id, "active").await;
     let (s, _, _) = app.bearer(Method::GET, "/observations", &token, None).await;

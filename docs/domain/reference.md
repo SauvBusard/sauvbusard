@@ -206,7 +206,7 @@ Sur l'appareil, une vidéo de galerie de plus de 30 s est raccourcie à une fen�
 ### Visibilité des médias
 
 - Photos, vidéos et affiches sont visibles de tout utilisateur connecté dont le compte est **actif** (validé par un administrateur, voir « Comptes »), y compris sur les entités sensibles ; la protection vient de la validation des comptes. Le floutage des positions (architecture.md §5) est inchangé.
-- Elles ne figurent jamais dans le snapshot ni dans les exports publics.
+- Elles ne figurent jamais dans le snapshot ni dans les exports.
 - Un média supprimé passe 90 jours en corbeille (voir « Corbeille ») et n'est visible pendant ce temps que de son auteur et des admins.
 
 ### Codes d'erreur des médias
@@ -334,7 +334,7 @@ Un compte actif dont l'état est `submitted` ou `requested` garde tous ses droit
 | Qui envoie | le titulaire seulement, compte `pending` ou `active` ; jamais avant l'inscription (pas d'envoi anonyme) |
 | Limite | 10 envois par compte et par heure (429 `rate_limited`) |
 | Qui voit l'image | le titulaire (page Compte) ; les administrateurs en session 2FA, depuis la file des validations et la fiche utilisateur ; chaque consultation par un administrateur est journalisée (`membership_card_viewed` : qui, quand, quel compte ; jamais l'image ni son contenu) |
-| Jamais | dans un export public, le snapshot, la synchro, un profil public, les statistiques, un journal ; jamais mise en cache par le navigateur ni par l'app (`Cache-Control: no-store`) ; aucune vignette |
+| Jamais | dans un export, le snapshot, la synchro, un profil public, les statistiques, un journal ; jamais mise en cache par le navigateur ni par l'app (`Cache-Control: no-store`) ; aucune vignette |
 | Export RGPD du titulaire | `GET /me/export` contient l'état de la carte et le lien `membership_card_url` vers `GET /me/membership-card`, comme pour ses photos (lien téléchargeable tant que le compte existe), jamais les octets |
 | Conservation | tant que le compte existe ; effacée à la suppression effective du compte (fin du délai de grâce, « Effacer immédiatement », effacement par un admin, en mode `anonymise` comme `delete`), à la purge d'un compte `pending` ou `rejected` (30 jours), à la purge d'un compte inactif (3 ans) et au remplacement par une nouvelle carte |
 | Après vérification | la fiche administrateur affiche « Carte vérifiée le {date} par {admin} » tant que le compte existe |

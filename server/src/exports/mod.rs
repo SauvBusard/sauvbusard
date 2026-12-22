@@ -1,7 +1,7 @@
 pub mod public;
 
 use crate::app::AppState;
-use crate::auth::extract::MaybeAuth;
+use crate::auth::extract::AuthUser;
 use crate::domain::actor::{Actor, Role};
 use crate::domain::store;
 use crate::error::{ApiError, ApiResult};
@@ -35,6 +35,19 @@ fn attachment(content_type: &'static str, filename: &str, body: Vec<u8>) -> Resp
     res
 }
 
+async fn record(state: &AppState, actor: &Actor, file: &str, raw: Option<String>) -> ApiResult<()> {
+    let mut conn = state.pool.acquire().await?;
+    let query = raw.unwrap_or_default();
+    store::audit(
+        &mut conn,
+        actor,
+        "export",
+        &format!("exports/{file}?{query}"),
+    )
+    .await?;
+    Ok(())
+}
+
 fn public_bound(p: &Params, key: &str) -> ApiResult<Option<chrono::NaiveDate>> {
     p.get(key)
         .map(|s| {
@@ -56,11 +69,14 @@ fn obs_filter(p: &Params) -> ApiResult<ObsFilter> {
 
 async fn observations_csv(
     State(state): State<AppState>,
+    AuthUser(actor): AuthUser,
+    RawQuery(raw): RawQuery,
     Query(p): Query<Params>,
 ) -> ApiResult<Response> {
     let filter = obs_filter(&p)?;
     let salt = salt(&state)?;
     let rows = public::observations(&state.pool, state.blur_grid(), salt, &filter).await?;
+    record(&state, &actor, "observations.csv", raw).await?;
     Ok(attachment(
         "text/csv; charset=utf-8",
         "observations.csv",
@@ -70,11 +86,14 @@ async fn observations_csv(
 
 async fn observations_geojson(
     State(state): State<AppState>,
+    AuthUser(actor): AuthUser,
+    RawQuery(raw): RawQuery,
     Query(p): Query<Params>,
 ) -> ApiResult<Response> {
     let filter = obs_filter(&p)?;
     let salt = salt(&state)?;
     let rows = public::observations(&state.pool, state.blur_grid(), salt, &filter).await?;
+    record(&state, &actor, "observations.geojson", raw).await?;
     Ok(attachment(
         "application/geo+json",
         "observations.geojson",
@@ -84,7 +103,7 @@ async fn observations_geojson(
 
 async fn nests_csv(
     State(state): State<AppState>,
-    MaybeAuth(actor): MaybeAuth,
+    AuthUser(actor): AuthUser,
     RawQuery(raw): RawQuery,
     Query(p): Query<Params>,
 ) -> ApiResult<Response> {
@@ -99,7 +118,6 @@ async fn nests_csv(
         nest_id: None,
     };
     let viewer = if exact {
-        let actor = actor.ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
         match actor.role {
             Role::Observer => return Err(ApiError::forbidden("forbidden")),
             Role::Coordinator => filter.sectors = Some(actor.sectors.clone()),
@@ -118,7 +136,7 @@ async fn nests_csv(
             }
             filter.nest_id = Some(id.clone());
         }
-        actor
+        actor.clone()
     } else {
         Actor::anonymous()
     };
@@ -138,6 +156,8 @@ async fn nests_csv(
         if let Some(id) = &filter.nest_id {
             store::audit(&mut conn, &viewer, "nest", id).await?;
         }
+    } else {
+        record(&state, &actor, "nests.csv", raw).await?;
     }
     Ok(attachment(
         "text/csv; charset=utf-8",

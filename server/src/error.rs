@@ -80,6 +80,7 @@ fn title(code: &str) -> &'static str {
         "storage_full" => "Media storage full",
         "upload_offset_mismatch" => "Upload offset mismatch",
         "upload_checksum_mismatch" => "Upload checksum mismatch",
+        "token_limit_reached" => "Personal access token limit reached",
         _ => "Internal error",
     }
 }

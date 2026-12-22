@@ -22,6 +22,9 @@ class _CapturingSharer implements FileSharer {
   }) async {
     files[filename] = bytes;
   }
+
+  @override
+  Future<void> purge() async => files.clear();
 }
 
 Map<String, dynamic> _totals({int pairs = 12, int success = 5, double? rate = 0.625}) => {
@@ -425,6 +428,57 @@ void main() {
     await tapKey(tester, 'shell.nav.stats');
     expect(qa(StatsKeys.loadError), findsOneWidget);
     expect(qa(StatsKeys.retry), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('the export card carries the conservation-use notice', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(appWith(db, _api));
+    await settle(tester);
+    await tapKey(tester, 'shell.nav.stats');
+    await reveal(tester, StatsKeys.exportsNotice);
+    expect(
+      find.descendant(
+        of: qa(StatsKeys.exportsNotice),
+        matching: find.text(
+          'Usage de conservation uniquement : ne partagez pas les positions des nids.',
+        ),
+      ),
+      findsOneWidget,
+    );
+    await disposeApp(tester);
+  });
+
+  testWidgets('a refused export shows the members-only message and shares nothing',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final sharer = _CapturingSharer();
+    await tester.pumpWidget(
+      appWith(
+        db,
+        (o) async {
+          if (o.path.startsWith('/exports/')) {
+            return (
+              status: 403,
+              body: {'status': 403, 'code': 'account_suspended', 'title': 'x'},
+            );
+          }
+          if (o.path == '/me') {
+            return (status: 200, body: {...testUser.toJson(), 'status': 'active'});
+          }
+          return _api(o);
+        },
+        extra: [fileSharerProvider.overrideWithValue(sharer)],
+      ),
+    );
+    await settle(tester);
+    await tapKey(tester, 'shell.nav.stats');
+    await tapKey(tester, StatsKeys.exportObservations);
+
+    expect(find.text('Réservé aux membres validés'), findsOneWidget);
+    expect(sharer.files, isEmpty);
     await disposeApp(tester);
   });
 }

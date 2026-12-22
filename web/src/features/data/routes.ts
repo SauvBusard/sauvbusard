@@ -6,9 +6,9 @@ export const routes: RouteDef[] = [
   {
     path: '/donnees',
     load: () => import('./DataPage.svelte'),
-    title: 'Données ouvertes',
-    crumbs: [{ label: 'Analyse', path: '/analyse' }, { label: 'Données ouvertes' }],
-    access: 'public',
+    title: 'Jeux de données',
+    crumbs: [{ label: 'Analyse', path: '/analyse' }, { label: 'Jeux de données' }],
+    access: 'user',
     snapshot: true,
     nav: { group: 'analysis', icon: DownloadIcon, order: 90, testid: TID.nav, goKey: 'd' },
   },
@@ -16,8 +16,8 @@ export const routes: RouteDef[] = [
     path: '/donnees/dictionnaire',
     load: () => import('./DictionaryPage.svelte'),
     title: 'Dictionnaire des colonnes',
-    crumbs: [{ label: 'Analyse', path: '/analyse' }, { label: 'Données ouvertes', path: '/donnees' }, { label: 'Dictionnaire' }],
-    access: 'public',
+    crumbs: [{ label: 'Analyse', path: '/analyse' }, { label: 'Jeux de données', path: '/donnees' }, { label: 'Dictionnaire' }],
+    access: 'user',
     snapshot: true,
   },
 ];

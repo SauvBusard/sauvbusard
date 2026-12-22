@@ -31,7 +31,7 @@
 <div class="badge">
   <span class="tnum" data-testid={testid}>Données du {formatDate(generated)}</span>
   <span class="sep" aria-hidden="true">·</span>
-  <a href="https://opendatacommons.org/licenses/odbl/1-0/" rel="noreferrer">ODbL</a>
+  <span>Réservé aux membres</span>
   {#if isAdmin()}
     <Button size="sm" icon={RefreshCwIcon} loading={busy} onclick={refresh} testid="analysis.refresh_snapshot">Actualiser les données</Button>
   {/if}

@@ -41,6 +41,18 @@ class SessionBlocked extends SessionState {
   final String? reason;
 }
 
+const _membershipDenials = {
+  'account_pending',
+  'account_rejected',
+  'account_suspended',
+  'account_deletion_pending',
+};
+
+bool isMembershipDenial(Object? error) =>
+    error is ApiException &&
+    error.status == 403 &&
+    _membershipDenials.contains(error.code);
+
 enum AuthNotice { sessionExpired, accountDeleted, accountDeletionScheduled }
 
 class PendingRecoveryCodes extends Notifier<List<String>?> {
@@ -139,7 +151,20 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
+  Future<void> _wipeCommunityData() async {
+    await ref.read(appDatabaseProvider).wipeCommunityCache();
+    await ref.read(fileSharerProvider).purge();
+  }
+
+  Future<void> membershipDenied() async {
+    await _wipeCommunityData();
+    await refreshMe();
+  }
+
   Future<void> _setUser(Me user) async {
+    if (user.status != AccountStatus.active || user.deletionPending) {
+      await _wipeCommunityData();
+    }
     if (user.status == AccountStatus.rejected ||
         user.status == AccountStatus.suspended) {
       await _tokens.clear();
@@ -251,6 +276,7 @@ class SessionController extends Notifier<SessionState> {
       await _api.logout(refreshToken).catchError((Object _) {});
     }
     await _tokens.clear();
+    await _wipeCommunityData();
     if (await ref.read(outboxDaoProvider).count() == 0) {
       await ref.read(appDatabaseProvider).wipeUserData();
       await ref.read(kvDaoProvider).removePref(_ownerKey);
@@ -268,6 +294,7 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void> accountDeletionScheduled() async {
     await _tokens.clear();
+    await _wipeCommunityData();
     ref.read(authNoticeProvider.notifier).set(AuthNotice.accountDeletionScheduled);
     state = const SessionSignedOut();
   }
@@ -283,6 +310,7 @@ class SessionController extends Notifier<SessionState> {
   void updateUser(Me user) => unawaited(_setUser(user));
 
   void _expire() {
+    unawaited(_wipeCommunityData());
     if (state is SessionSignedIn) {
       ref.read(authNoticeProvider.notifier).set(AuthNotice.sessionExpired);
     }

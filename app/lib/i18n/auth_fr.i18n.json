@@ -91,11 +91,17 @@
     "meanwhile": "En attendant",
     "meanwhile_capture": "Vous pouvez saisir des observations : elles restent sur ce téléphone et partent dès la validation.",
     "meanwhile_codes": "Notez vos codes de secours si ce n'est pas fait.",
+    "meanwhile_data": "Les statistiques, les exports et la carte de la communauté s'ouvrent dès la validation de votre compte.",
     "capture": "Saisir une observation",
     "refresh": "Vérifier maintenant",
     "pull_hint": "Tirez vers le bas pour actualiser",
     "still_pending": "Votre compte n'est pas encore validé",
     "welcome": "Bienvenue ! Votre compte est validé"
+  },
+  "members_only": {
+    "title": "Réservé aux membres validés",
+    "body": "Ces données localisent des nids : elles sont réservées aux membres de l'association dont le compte est validé, pour protéger les nichées.",
+    "short": "Réservé aux membres validés"
   },
   "blocked": {
     "title_rejected": "Compte refusé",

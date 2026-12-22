@@ -9,6 +9,8 @@ abstract final class StatsKeys {
   static const empty = 'stats.empty';
   static const resetFilters = 'stats.reset_filters';
   static const loading = 'stats.loading';
+  static const membersOnly = 'stats.members_only';
+  static const exportsNotice = 'stats.exports.notice';
   static const exportsTitle = 'stats.exports';
   static const exportObservations = 'stats.export_csv.observations';
   static const exportNests = 'stats.export_csv.nests';

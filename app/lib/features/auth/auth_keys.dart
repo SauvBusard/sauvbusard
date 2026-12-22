@@ -49,6 +49,7 @@ abstract final class AuthKeys {
   static const recoveryCodesConfirm = 'auth.recovery_codes.confirm';
   static const recoveryCodesContinue = 'auth.recovery_codes.continue';
   static const pendingStatus = 'pending.status';
+  static const pendingMembersData = 'pending.members_data';
   static const pendingCapture = 'pending.capture';
   static const pendingRefresh = 'pending.refresh';
   static const pendingWelcome = 'pending.welcome';

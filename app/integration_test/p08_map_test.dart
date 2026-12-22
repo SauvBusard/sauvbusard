@@ -145,6 +145,12 @@ void main() {
       expect(camera.center.latitude, closeTo(48.68, 0.0005));
       expect(camera.center.longitude, closeTo(5.89, 0.0005));
     });
+
+    await qaStep(tester, 'P08.11', 'API : secteurs refusés sans compte', () async {
+      final (status, body) = await QaApi().raw(tester, 'GET', '/api/v1/sectors', authenticated: false);
+      expect(status, 401);
+      expect((body as Map)['code'], 'unauthorized');
+    });
     qaFinish();
   });
 }

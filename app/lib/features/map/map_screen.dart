@@ -15,6 +15,7 @@ import '../../core/reference/reference_repository.dart';
 import '../../core/ui/map_tiles.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../auth/members_only_notice.dart';
 import '../capture/location_picker_screen.dart' show defaultMapCenter;
 import 'geo.dart';
 import 'map_controls.dart';
@@ -432,11 +433,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             left: 8,
             right: 8,
             top: 120,
-            child: SbErrorState(
-              title: t.map.load_error,
-              retryLabel: t.common.retry,
-              onRetry: () => ref.read(remoteMapProvider.notifier).refresh(),
-            ),
+            child: isMembershipDenial(remote.error)
+                ? const MembersOnlyNotice(qaKey: MapKeys.membersOnly)
+                : SbErrorState(
+                    title: t.map.load_error,
+                    retryLabel: t.common.retry,
+                    onRetry: () => ref.read(remoteMapProvider.notifier).refresh(),
+                  ),
           ),
         Positioned(
           left: 8,

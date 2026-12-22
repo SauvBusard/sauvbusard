@@ -163,7 +163,7 @@ async fn reference_exposes_the_card_policy() {
     ])
     .unwrap();
     assert!(defaults.config.registration_requires_membership_card);
-    assert_eq!(defaults.config.privacy_policy_version, "2026-12-22");
+    assert_eq!(defaults.config.privacy_policy_version, "2026-12-23");
 
     let app = required_app().await;
     let (s, _, v) = app.anon(Method::GET, "/reference", None).await;
@@ -1169,10 +1169,15 @@ async fn the_card_never_leaks_into_other_surfaces_or_logs() {
         .await;
     let export: Value = serde_json::from_slice(&export).unwrap();
     assert_eq!(export["membership_card_url"], "/api/v1/me/membership-card");
-    let (_, _, anon_csv) = app
-        .send_raw(Method::GET, "/api/v1/exports/observations.csv", None, None)
+    let (_, _, member_csv) = app
+        .send_raw(
+            Method::GET,
+            "/api/v1/exports/observations.csv",
+            Some(&alice),
+            None,
+        )
         .await;
-    assert_clean("anonymous csv", &anon_csv, &secrets);
+    assert_clean("member csv", &member_csv, &secrets);
 
     let out = tempfile::tempdir().unwrap();
     sauvbusard_server::snapshot::generate(&app.state.pool, &app.state.config, out.path())

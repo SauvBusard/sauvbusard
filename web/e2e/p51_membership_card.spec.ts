@@ -455,7 +455,7 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
     expect([noPut.status, noPut.code]).toEqual([409, 'membership_card_not_expected'])
   })
 
-  await step('P51.21', '(test) Export RGPD sans octets, exports publics et snapshot sans trace de carte', async () => {
+  await step('P51.21', '(test) Export RGPD sans octets, exports et snapshot réservés aux membres sans trace de carte', async () => {
     const bearer = await token('obs_carte_expiree')
     const exported = await call('/me/export', bearer)
     expect(exported.status).toBe(200)
@@ -472,12 +472,15 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
 
     const trace = /membership|carte[_ -]?d.?adh|adh[ée]rent|EX-0000|Camille|obs_carte|\/9j\//i
     for (const path of ['/exports/observations.csv', '/exports/observations.geojson', '/exports/nests.csv']) {
-      const res = await call(path, null)
+      expect((await call(path, null)).status, path).toBe(401)
+      const res = await call(path, bearer)
       expect(res.status, path).toBe(200)
       expect(res.body.toString('utf8'), path).not.toMatch(trace)
     }
     const origin = new URL(api).origin
-    const manifestRes = await fetch(`${origin}/snapshot/manifest.json`)
+    const member = { headers: { authorization: `Bearer ${bearer}` } }
+    expect((await fetch(`${origin}/snapshot/manifest.json`)).status).toBe(401)
+    const manifestRes = await fetch(`${origin}/snapshot/manifest.json`, member)
     expect(manifestRes.status).toBe(200)
     const manifestText = await manifestRes.text()
     expect(manifestText).not.toMatch(trace)
@@ -485,7 +488,7 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
     const files: string[] = (manifest.files ?? []).map((f: string | { name: string }) => (typeof f === 'string' ? f : f.name))
     expect(files.length).toBeGreaterThan(0)
     for (const name of files) {
-      const res = await fetch(`${origin}/snapshot/${name}`)
+      const res = await fetch(`${origin}/snapshot/${name}`, member)
       expect(res.status, name).toBe(200)
       expect(Buffer.from(await res.arrayBuffer()).toString('latin1'), name).not.toMatch(/membership|EX-0000|Camille|obs_carte/i)
     }

@@ -20,8 +20,8 @@
   {/snippet}
   <p>
     Projet mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO). Les bénévoles notent leurs observations, localisent les nids et
-    organisent leur protection avec les agriculteurs avant la moisson ; les coordinateurs suivent leur secteur ; les données floutées sont publiées
-    pour tous.
+    organisent leur protection avec les agriculteurs avant la moisson ; les coordinateurs suivent leur secteur ; les données floutées restent
+    réservées aux membres inscrits et validés.
   </p>
   <h2>Application mobile</h2>
   <p>
@@ -31,7 +31,7 @@
   <h2>Licences</h2>
   <ul>
     <li>Code source sous licence MIT : <a href={config.codeUrl} rel="noreferrer">{config.codeUrl.replace('https://', '')}</a>.</li>
-    <li>Données ouvertes sous licence ODbL 1.0, attribution « Contributeurs SauvBusard ».</li>
+    <li>Données du suivi : réservées aux membres inscrits et validés, pour le travail de conservation ; ne pas les diffuser.</li>
     <li>Police IBM Plex Sans (SIL Open Font License 1.1), icônes Lucide (ISC), carte MapLibre (BSD-3-Clause).</li>
   </ul>
 </LegalLayout>

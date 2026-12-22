@@ -10,6 +10,7 @@
   import { SQL_ROW_LIMIT } from '../../app/config';
   import { api } from '../../lib/api';
   import { toCsv, type Cell } from '../../lib/export/csv';
+  import { exportNotice } from '../../lib/opendata/notice';
   import { downloadBlob, downloadText } from '../../lib/export/download';
   import { exportDisabledReason, exportFileName } from '../../lib/export/filename';
   import { decodeQuery, encodeQuery } from '../../lib/export/share';
@@ -222,11 +223,13 @@
   }
 
   function exportCsv() {
+    exportNotice();
     downloadText(toCsv(columns, rows), exportFileName('requete', sqlScope(), 'csv'));
   }
 
   async function exportParquetFile() {
     try {
+      exportNotice();
       const bytes = await exportParquet(ranSql);
       downloadBlob(new Blob([bytes as BlobPart], { type: 'application/vnd.apache.parquet' }), exportFileName('requete', sqlScope(), 'parquet'));
     } catch (e) {
@@ -243,6 +246,7 @@
         toast('Aucun graphe à exporter : choisissez les axes dans l’onglet Graphe.', { tone: 'error' });
         return;
       }
+      exportNotice();
       const node = Plot.plot(options);
       const svg = node instanceof SVGSVGElement ? node : node.querySelector('svg');
       if (!svg) return;
@@ -253,7 +257,7 @@
         {
           title: kind === 'hist' ? `Histogramme de ${xCol}` : `${yCol} selon ${xCol}`,
           subtitle: `Requête personnalisée · n = ${formatInt(rows.length)}${truncated ? ' (tronqué)' : ''}`,
-          footer: `Données du ${generated} · ODbL · Contributeurs SauvBusard`,
+          footer: `Données du ${generated} · Usage réservé à la conservation, ne pas diffuser`,
           legend: cats.map((label, i) => ({ label, color: range[i]! })),
         },
         LIGHT,
@@ -357,7 +361,7 @@
   <header class="top">
     <div class="titles">
       <h1 tabindex="-1">Atelier SQL</h1>
-      <p class="meta tnum" data-testid={TID.sql.snapshotDate}>Données du {generated} · ODbL · DuckDB dans votre navigateur</p>
+      <p class="meta tnum" data-testid={TID.sql.snapshotDate}>Données du {generated} · Réservées aux membres · DuckDB dans votre navigateur</p>
     </div>
     <div class="actions">
       <Menu label="Exemples de requêtes" items={exampleItems} align="end" testid="sql.examples.list">

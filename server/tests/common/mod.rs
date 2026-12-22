@@ -482,6 +482,24 @@ impl TestApp {
         .await
     }
 
+    pub async fn member_token(&self) -> String {
+        let id: Option<String> = sqlx::query_scalar(
+            "SELECT id FROM users WHERE status = 'active' AND deletion_due_at IS NULL ORDER BY id LIMIT 1",
+        )
+        .fetch_optional(&self.state.pool)
+        .await
+        .expect("member");
+        match id {
+            Some(id) => self.token(&id),
+            None => self.active_user("membre_lecteur").await.1,
+        }
+    }
+
+    pub async fn member_get(&self, path: &str) -> (StatusCode, HeaderMap, Value) {
+        let token = self.member_token().await;
+        self.bearer(Method::GET, path, &token, None).await
+    }
+
     pub async fn status_of(&self, user: &str) -> String {
         sqlx::query_scalar("SELECT status FROM users WHERE id = ?")
             .bind(user)

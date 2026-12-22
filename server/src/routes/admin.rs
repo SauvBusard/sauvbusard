@@ -106,7 +106,10 @@ async fn feature(
     })))
 }
 
-pub async fn list_sectors(State(state): State<AppState>) -> ApiResult<Response> {
+pub async fn list_sectors(
+    State(state): State<AppState>,
+    AuthUser(_): AuthUser,
+) -> ApiResult<Response> {
     let mut conn = state.pool.acquire().await?;
     let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM sectors ORDER BY name, id")
         .fetch_all(&mut *conn)

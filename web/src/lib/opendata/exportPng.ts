@@ -142,7 +142,7 @@ export async function composePng(source: CanvasImageSource, innerWidth: number, 
   ctx.fillStyle = LIGHT.muted;
   ctx.font = `12px ${font}`;
   ctx.textBaseline = 'top';
-  ctx.fillText(`SauvBusard · Données du ${snapshotDate} · Licence ODbL 1.0, Contributeurs SauvBusard`, 24, headH + height + legendH + 12);
+  ctx.fillText(`SauvBusard · Données du ${snapshotDate} · Usage réservé à la conservation, ne pas diffuser`, 24, headH + height + legendH + 12);
   return canvasToBlob(canvas);
 }
 

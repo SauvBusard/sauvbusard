@@ -1,6 +1,7 @@
 mod queries;
 
 use crate::app::AppState;
+use crate::auth::extract::AuthUser;
 use crate::error::{ApiError, ApiResult};
 use crate::routes::util::{Params, int, species};
 use axum::Json;
@@ -72,12 +73,20 @@ fn filter(p: &Params) -> ApiResult<Filter> {
     })
 }
 
-async fn summary(State(s): State<AppState>, Query(p): Query<Params>) -> ApiResult<Json<Value>> {
+async fn summary(
+    State(s): State<AppState>,
+    _: AuthUser,
+    Query(p): Query<Params>,
+) -> ApiResult<Json<Value>> {
     let f = filter(&p)?;
     cached(&s, "summary", &p, || queries::summary(&s.pool, f)).await
 }
 
-async fn areas(State(s): State<AppState>, Query(p): Query<Params>) -> ApiResult<Json<Value>> {
+async fn areas(
+    State(s): State<AppState>,
+    _: AuthUser,
+    Query(p): Query<Params>,
+) -> ApiResult<Json<Value>> {
     let level = match p.get("level").map(String::as_str) {
         Some("region") => queries::Level::Region,
         Some("departement") => queries::Level::Departement,
@@ -92,7 +101,11 @@ async fn areas(State(s): State<AppState>, Query(p): Query<Params>) -> ApiResult<
     cached(&s, "areas", &p, || queries::areas(&s.pool, f, level)).await
 }
 
-async fn years(State(s): State<AppState>, Query(p): Query<Params>) -> ApiResult<Json<Value>> {
+async fn years(
+    State(s): State<AppState>,
+    _: AuthUser,
+    Query(p): Query<Params>,
+) -> ApiResult<Json<Value>> {
     let f = Filter {
         year: None,
         sector_id: None,
@@ -101,7 +114,11 @@ async fn years(State(s): State<AppState>, Query(p): Query<Params>) -> ApiResult<
     cached(&s, "years", &p, || queries::years(&s.pool, f)).await
 }
 
-async fn phenology(State(s): State<AppState>, Query(p): Query<Params>) -> ApiResult<Json<Value>> {
+async fn phenology(
+    State(s): State<AppState>,
+    _: AuthUser,
+    Query(p): Query<Params>,
+) -> ApiResult<Json<Value>> {
     let f = Filter {
         sector_id: None,
         ..filter(&p)?
@@ -109,7 +126,11 @@ async fn phenology(State(s): State<AppState>, Query(p): Query<Params>) -> ApiRes
     cached(&s, "phenology", &p, || queries::phenology(&s.pool, f)).await
 }
 
-async fn habitats(State(s): State<AppState>, Query(p): Query<Params>) -> ApiResult<Json<Value>> {
+async fn habitats(
+    State(s): State<AppState>,
+    _: AuthUser,
+    Query(p): Query<Params>,
+) -> ApiResult<Json<Value>> {
     let f = Filter {
         sector_id: None,
         ..filter(&p)?
@@ -120,7 +141,11 @@ async fn habitats(State(s): State<AppState>, Query(p): Query<Params>) -> ApiResu
     .await
 }
 
-async fn protections(State(s): State<AppState>, Query(p): Query<Params>) -> ApiResult<Json<Value>> {
+async fn protections(
+    State(s): State<AppState>,
+    _: AuthUser,
+    Query(p): Query<Params>,
+) -> ApiResult<Json<Value>> {
     let f = Filter {
         sector_id: None,
         ..filter(&p)?
@@ -131,7 +156,11 @@ async fn protections(State(s): State<AppState>, Query(p): Query<Params>) -> ApiR
     .await
 }
 
-async fn effort(State(s): State<AppState>, Query(p): Query<Params>) -> ApiResult<Json<Value>> {
+async fn effort(
+    State(s): State<AppState>,
+    _: AuthUser,
+    Query(p): Query<Params>,
+) -> ApiResult<Json<Value>> {
     let f = Filter {
         species: Vec::new(),
         sector_id: None,

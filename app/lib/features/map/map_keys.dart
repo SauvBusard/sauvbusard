@@ -4,6 +4,7 @@ abstract final class MapKeys {
   static const cluster = 'map.cluster';
   static const count = 'map.count';
   static const refresh = 'map.refresh';
+  static const membersOnly = 'map.members_only';
   static const cacheNotice = 'map.cache_notice';
   static const legendToggle = 'map.legend.toggle';
   static const legendPanel = 'map.legend.panel';

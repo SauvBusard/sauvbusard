@@ -16,7 +16,7 @@ rtk qa/run.sh --scenario P12  # un parcours (filtre transmis à flutter test --p
 
 Le script :
 1. compile `sauvbusard-server` (release), crée une base temporaire, lance `sauvbusard-server seed qa/seed/dataset.json` puis `serve` sur `127.0.0.1:8787` avec `ACCESS_TOKEN_TTL_S=5`, `PHOTO_STORE=fs`, secrets factices ;
-2. produit le snapshot (`sauvbusard-server snapshot --out <tmp>/snapshot`) servi au site `web/` ;
+2. produit le snapshot (`sauvbusard-server snapshot --out <SNAPSHOT_DIR>`) que le serveur sert sous `/snapshot/` aux seuls membres validés (jeton Bearer) ; le site `web/` est construit avec `VITE_SNAPSHOT_URL=<API>/snapshot/` ;
 3. exécute les cibles, chacune contre une base fraîchement seedée (redémarrage du serveur entre cibles) ;
 4. écrit `qa/artifacts/<run>/report.md`, `report.json`, les captures et `server.log` ; code de sortie 0 seulement si tout passe.
 

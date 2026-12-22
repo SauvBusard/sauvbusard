@@ -253,11 +253,20 @@ async fn me_export_contains_exact_data_and_attachment_header() {
 #[tokio::test]
 async fn unauthenticated_requests_cannot_read_data() {
     let app = TestApp::seeded().await;
-    for p in ["/observations", "/nests", "/sync/pull", "/me", "/users/x"] {
+    for p in [
+        "/observations",
+        "/nests",
+        "/sync/pull",
+        "/me",
+        "/users/x",
+        "/sectors",
+        "/stats/summary",
+        "/exports/nests.csv",
+    ] {
         let (s, _, _) = app.anon(Method::GET, p, None).await;
         assert_eq!(s, StatusCode::UNAUTHORIZED, "{p}");
     }
-    let (s, _, v) = app.anon(Method::GET, "/sectors", None).await;
+    let (s, v) = app.get("/sectors", BOB).await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(v["features"].as_array().unwrap().len(), 1);
     assert_eq!(

@@ -1,12 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { PASSWORD, TOTP, installMock } from '../e2e/support/mock/mock.js';
 
 const API = process.env.CSP_API_ORIGIN ?? 'https://api.csp.test';
-const SNAPSHOT_DIR = join(import.meta.dirname, '..', 'public', 'sample-snapshot');
 const PHOTO = process.env.CSP_PHOTO ?? join(import.meta.dirname, '..', '..', 'qa', 'seed', 'images', 'harrier_1.jpg');
-const TYPES: Record<string, string> = { '.csv': 'text/csv', '.json': 'application/json', '.geojson': 'application/geo+json' };
 const STYLE = { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#e8efe9' } }] };
 
 interface Violation {
@@ -36,11 +33,6 @@ async function prepare(page: Page, violations: Violation[], options: { as?: stri
     if (/BLOCKED_BY_CSP/.test(r.failure()?.errorText ?? '')) violations.push({ where: 'request', detail: r.url() });
   });
   const mock = await installMock(page, { quiet: true, ...options });
-  await page.route(`${API}/snapshot/**`, async (route) => {
-    const name = new URL(route.request().url()).pathname.replace(/^.*\/snapshot\//, '');
-    const ext = name.slice(name.lastIndexOf('.'));
-    await route.fulfill({ status: 200, contentType: TYPES[ext] ?? 'application/octet-stream', body: readFileSync(join(SNAPSHOT_DIR, name)) });
-  });
   await page.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(STYLE) }));
   await page.route('https://data.geopf.fr/**', (route) => route.abort('blockedbyclient'));
   return mock;
@@ -72,14 +64,14 @@ async function report(page: Page, violations: Violation[]) {
 
 test.describe.configure({ mode: 'serial' });
 
-test('politique de sécurité du contenu : routes publiques, carte, analyse, atelier SQL', async ({ page }) => {
+test('politique de sécurité du contenu : accueil, analyse, atelier SQL', async ({ page }) => {
   const violations: Violation[] = [];
   await prepare(page, violations, { loggedIn: false });
   try {
     await page.goto('/');
     await expect(page.locator('#app > *').first()).toBeVisible();
 
-    await page.goto('/analyse');
+    await signIn(page, 'obs_alice', '/analyse');
     await expect(T(page, 'analysis.screen')).toBeVisible();
     await expect(T(page, 'analysis.tile.pairs_observed').locator('.value')).toHaveText(/^\d+$/);
     await expect(T(page, 'analysis.chart.phenology')).toBeVisible();

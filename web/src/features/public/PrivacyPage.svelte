@@ -37,7 +37,7 @@
     <li>Aucun email n’est demandé : votre identifiant est un pseudonyme.</li>
     <li>Aucun traceur, aucune mesure d’audience, aucun cookie publicitaire. Le seul cookie est celui de la session (technique, nécessaire).</li>
     <li>
-      Les positions des nids et des observations sensibles sont floutées pour le public{#if ref?.blur_grid_m}
+      Les positions des nids et des observations sensibles sont floutées dans les données d’analyse, réservées aux membres validés{#if ref?.blur_grid_m}
         (maille de {Math.round(ref.blur_grid_m / 1000)}&nbsp;km){/if} ; les coordinateurs voient les positions exactes de leur secteur, chaque accès est
       journalisé.
     </li>

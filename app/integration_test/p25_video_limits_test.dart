@@ -92,7 +92,7 @@ void main() {
       final deadline = DateTime.now().add(const Duration(seconds: 60));
       var status = '';
       while (status != 'ready') {
-        if (DateTime.now().isAfter(deadline)) fail('vidéo non prête : $status, morceaux ${gate.starts}');
+        if (DateTime.now().isAfter(deadline)) fail('vidéo non prête : $status, morceaux ${gate.starts}, local : ${await localVideoStates(tester)}');
         final obs = await api.get(tester, '/api/v1/observations/$observationId') as Map<String, dynamic>;
         final videos = obs['videos'] as List;
         status = videos.isEmpty ? '' : videos.single['status'] as String;

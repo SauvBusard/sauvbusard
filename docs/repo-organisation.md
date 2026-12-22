@@ -49,7 +49,7 @@ Dépôt `SauvBusard/sauvbusard`, projet mené avec LPO Meurthe-et-Moselle, Meuse
 | [`architecture.md`](architecture.md) | Composants, synchro, floutage, permissions, auth, photos, CI/CD |
 | [`domain/reference.md`](domain/reference.md) | Codes et règles métier (source de vérité) |
 | [`api/openapi.yaml`](api/openapi.yaml) | Contrat d'API |
-| [`analytics.md`](analytics.md) | Format des données ouvertes et du snapshot, site d'analyse |
+| [`analytics.md`](analytics.md) | Format du snapshot (réservé aux membres), site d'analyse |
 | [`privacy.md`](privacy.md) | Note de conception RGPD |
 | [`qa/parcours.md`](qa/parcours.md) | Livre de scénarios QA |
 | [`qa/agent-runbook.md`](qa/agent-runbook.md) | Boucle de correction QA |
@@ -64,7 +64,7 @@ Priorité en cas de contradiction : `reference.md` > `openapi.yaml` > `architect
 
 ## Versionnement
 
-SemVer `MAJOR.MINOR.PATCH` pour l'ensemble (tag `v<version>`), plus un numéro de build entier pour les stores. Licences : code MIT, données ODbL 1.0, documentation CC BY 4.0.
+SemVer `MAJOR.MINOR.PATCH` pour l'ensemble (tag `v<version>`), plus un numéro de build entier pour les stores. Licences : code MIT, documentation CC BY 4.0 ; les données ne sont pas sous licence : réservées aux membres validés de l'association.
 
 ## Release résumée
 

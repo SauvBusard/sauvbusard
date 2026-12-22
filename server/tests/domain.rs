@@ -380,7 +380,7 @@ async fn sectors_report_their_nests_of_the_current_season() {
     use chrono::Datelike;
     let app = TestApp::seeded().await;
     let season = app.state.clock.now().year();
-    let (s, _, v) = app.anon(axum::http::Method::GET, "/sectors", None).await;
+    let (s, v) = app.get("/sectors", BOB).await;
     assert_eq!(s, StatusCode::OK);
     let features = v["features"].as_array().unwrap();
     assert!(!features.is_empty());

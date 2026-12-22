@@ -17,7 +17,10 @@ Revue du serveur Rust (`server/`) après les vagues comptes et 2FA, corbeille et
 
 | Famille de routes | Extracteur | États acceptés | CGU | Propriété / portée |
 |---|---|---|---|---|
-| `/health`, `/reference`, `GET /sectors`, `/auth/*`, `/stats/*`, `/exports/*` (hors `exact=true`), `/snapshot/*` | aucun | tous (anonyme) | non | données publiques, floutées et pseudonymisées |
+| `/health`, `/reference`, `/auth/*` | aucun | tous (anonyme) | non | aucune donnée d'observation (vocabulaires, version de politique, contact) |
+| `GET /sectors`, `/stats/*`, `/exports/*` | `AuthUser` | actif seulement | non | floutés et pseudonymisés ; exports journalisés (`access_audit`) |
+| `GET`/`HEAD /snapshot/*` | `SnapshotUser` (JWT de session ou jeton personnel `sbp_`) | actif seulement, revérifié à chaque requête | non | floutés et pseudonymisés ; 300 requêtes/min/compte ; téléchargements journalisés |
+| `/me/tokens` | `MeUser` (liste, révocation), `AuthUser` + réauthentification (création) | actif pour créer | non | soi |
 | `GET /me`, `/me/deletion/*` | `GraceUser` | actif, en attente, suppression en cours | non | soi |
 | autres `/me/*`, `/me/terms` | `MeUser` | actif, en attente | non | soi |
 | lectures (observations, nids, recherche, médias, synchro, vues, profils) | `AuthUser` | actif seulement (rôle et état relus à chaque requête) | non | floutage §5 ; synchro limitée à l'auteur |
@@ -25,10 +28,11 @@ Revue du serveur Rust (`server/`) après les vagues comptes et 2FA, corbeille et
 | suppressions | `AuthUser` | actif | non | auteur ; admin avec session 2FA pour le contenu d'autrui |
 | `/admin/*`, `PUT /admin/users/{id}/role`, écritures de secteurs, `GET /admin/audit` | `AuthUser` + `require_admin_session` | actif | non | admin avec session 2FA |
 | `GET /videos/{id}/content` | `MaybeAuth` ou URL signée | actif | non | visibilité revérifiée à chaque lecture |
-| `GET /exports/nests.csv?exact=true` | `MaybeAuth` | actif | non | coordinateur : ses secteurs ; admin : session 2FA exigée (corrigé) |
+| `GET /exports/nests.csv?exact=true` | `AuthUser` | actif | non | coordinateur : ses secteurs ; admin : session 2FA exigée (corrigé) |
 
 Vérifié conforme :
-- un compte en attente, refusé ou suspendu n'atteint aucune lecture de données ;
+- un compte en attente, refusé ou suspendu n'atteint aucune lecture de données, statistiques, exports et snapshot compris ;
+- aucune route hors `/health`, `/reference`, `/auth/*` ne répond 2xx sans compte, et un jeton personnel n'ouvre que le snapshot : tests `no_route_answers_data_without_an_active_account` et `personal_tokens_open_nothing_but_the_snapshot` (`tests/members_only.rs`), qui parcourent toutes les routes déclarées dans `src/` et vérifient qu'elles couvrent le contrat ;
 - un coordinateur n'atteint aucune route d'administration ;
 - aucun accès à un objet d'autrui (IDOR) sur `/nest-visits`, `/nest-chicks`, `/trash/{type}/{id}`, `/me/views/{id}`, `/photos/{id}` et `PUT /videos/{id}/content` ;
 - les opérations de `/batch` réutilisent les contrôles du domaine ;
@@ -87,7 +91,7 @@ Gravité : critique, haute, moyenne, basse, info. Statut : corrigé, accepté (a
 - `TRUSTED_PROXIES` et `CLIENT_IP_HEADER` (vides par défaut) : seuls les sauts déclarés de confiance sont crus ; un pair hors liste ne peut pas changer son adresse par des en-têtes. Le port de l'application ne doit tout de même pas être joignable sans Traefik si sa plage est déclarée de confiance.
 - Tout le SQL dynamique passe par des listes blanches (tris de `listing.rs` et `admin_users.rs`, noms de tables tirés d'énumérations) ou par des paramètres liés.
 - Corps d'erreur : `ApiError::internal` journalise et renvoie `internal` sans détail.
-- Votes, `departement_code`, `region_code` et `sector_id` restent visibles et filtrables sur les lignes floutées : ils sont publics dans le snapshot ; un secteur plus petit qu'une maille affinerait la position (les secteurs sont créés par les admins, à garder plus grands que `BLUR_GRID_M`).
+- Votes, `departement_code`, `region_code` et `sector_id` restent visibles et filtrables sur les lignes floutées : ils figurent dans le snapshot des membres ; un secteur plus petit qu'une maille affinerait la position (les secteurs sont créés par les admins, à garder plus grands que `BLUR_GRID_M`).
 
 ## Contrôles de fuite par inférence
 
@@ -101,8 +105,8 @@ Gravité : critique, haute, moyenne, basse, info. Statut : corrigé, accepté (a
 | curseurs | encodent la clé de tri masquée et l'id ; un curseur forgé est comparé à l'expression masquée |
 | ETag | `updated_at`, visible de toute façon |
 | doublons | corrigé (H2) |
-| exports CSV/GeoJSON publics, snapshot | floutés et pseudonymisés ; bornes de dates corrigées (M1) |
-| `/stats` | agrégats par région, département, secteur, publics par conception |
+| exports CSV/GeoJSON, snapshot | réservés aux comptes actifs ; floutés et pseudonymisés ; bornes de dates corrigées (M1) |
+| `/stats` | agrégats par région, département, secteur, réservés aux comptes actifs |
 | `/media` | aucun filtre spatial ; date réduite au jour |
 | synchro (pull) | seulement les données de l'auteur |
 | profils | comptes non actifs masqués (M8) |
@@ -114,6 +118,23 @@ Gravité : critique, haute, moyenne, basse, info. Statut : corrigé, accepté (a
 | Cartes d'adhérent LPO (documents d'identité : nom, numéro d'adhérent, parfois adresse ou photo), conservées tant que le compte existe (décision du propriétaire du 2026-12-22) | stockage objet, préfixe `private/membership-cards/` ; métadonnées dans `users.membership_card_*` | clé `private/membership-cards/{jeton}.jpg` avec 32 octets aléatoires (CSPRNG), nouvelle à chaque envoi, sans lien avec l'id, le pseudonyme ni la date, jamais renvoyée par l'API ni journalisée ; lecture seulement par le titulaire et par un admin en session 2FA (`require_admin_session`), chaque lecture admin dans `admin_events` sans l'image ; `Cache-Control: no-store`, `nosniff`, `Content-Disposition: inline` ; aucune URL signée ; aucune présence dans synchro, exports, snapshot, recherche, profils, journaux ; bucket privé, versionnement désactivé, sauvegarde du volume ≤ 30 jours et `purge` après restauration (architecture.md §9.7) ; effacée avec le compte, y compris en mode `anonymise` |
 
 Tests attendus (`server/tests/membership_card.rs`) : refus d'un envoi anonyme, d'un fichier non JPEG ou trop lourd sans aucune écriture ; refus de lecture pour observateur, coordinateur, admin sans 2FA ; absence de la clé et des octets dans tous les corps JSON ; effacement réel de l'objet à chaque point d'effacement ; balayage des orphelins.
+
+## Menace : données utilisées pour détruire des nids
+
+Décision du propriétaire du 2026-12-22 : un tiers hostile (agriculteur pressé de moissonner, braconnier, collectionneur d'œufs) qui lirait les données, même floutées à 5 km et sans heure, réduirait sa recherche d'un nid à quelques parcelles de céréales. Les données ne sont donc plus publiques.
+
+| Vecteur | Mesure |
+|---|---|
+| Lecture anonyme du snapshot, des statistiques, des exports, des secteurs | 401 ; seuls `/health`, `/reference` et `/auth/*` sont ouverts ; test sur toutes les routes |
+| Compte créé par l'adversaire | validation humaine de chaque compte (carte d'adhérent LPO par défaut) ; en attente : 403 partout sauf `/me` |
+| Membre qui partage sa session ou un jeton | jetons personnels nommés, 5 au plus, 1 à 365 jours, limités au snapshot, révocables ; révoqués avec les sessions (mot de passe, récupération, suspension, refus, demande de suppression) ; chaque téléchargement journalisé (compte, fichier, jour) |
+| Cache partagé ou proxy qui resservirait un fichier | `Cache-Control: private`, `Vary: Authorization, Origin` |
+| Site tiers qui lirait les fichiers avec la session d'un membre | CORS limité à `CORS_ORIGINS`, jeton porté par `Authorization` (pas de cookie sur `/snapshot`) |
+| Aspiration massive | 300 requêtes par minute et par compte |
+| Fuite d'un jeton personnel en base | seule l'empreinte SHA-256 est stockée ; recherche par empreinte ; inconnu, révoqué et expiré indistinguables (401) ; jamais journalisé |
+| Fichiers du snapshot publiés ailleurs | plus aucune publication GitHub Releases/Pages ; `web/public/sample-snapshot/` reste factice |
+
+Risques restants : un membre validé peut copier les données ; le journal permet seulement de savoir qui les a téléchargées. Les positions restent floutées dans le snapshot pour limiter l'effet d'une fuite.
 
 ## Risques résiduels
 

@@ -292,6 +292,31 @@ async fn refresh_tokens_and_audit_entries_expire() {
 }
 
 #[tokio::test]
+async fn personal_tokens_expire_30_days_after_expiry_or_revocation() {
+    let app = TestApp::seeded().await;
+    for (id, expires, revoked) in [
+        ("expired-long-ago", ago(31), None),
+        ("revoked-long-ago", ago(-10), Some(ago(31))),
+        ("expired-recently", ago(29), None),
+        ("revoked-recently", ago(-10), Some(ago(2))),
+        ("valid", ago(-10), None),
+    ] {
+        sqlx::query("INSERT INTO personal_tokens (id, account_id, name, token_hash, created_at, expires_at, revoked_at) VALUES (?1, ?2, 'script', ?1, ?3, ?4, ?5)")
+            .bind(id)
+            .bind(ALICE)
+            .bind(ago(200))
+            .bind(expires)
+            .bind(revoked)
+            .execute(&app.state.pool)
+            .await
+            .expect("token");
+    }
+    let report = purge(&app).await;
+    assert_eq!(report.personal_tokens, 2);
+    assert_eq!(count(&app, "SELECT COUNT(*) FROM personal_tokens").await, 3);
+}
+
+#[tokio::test]
 async fn nests_visits_and_chicks_are_purged_with_their_photos() {
     let app = TestApp::seeded().await;
     let nest = common::NEST;

@@ -262,6 +262,8 @@ jobs:
       - run: pnpm run check
       - run: pnpm run test
       - run: pnpm run build
+        env:
+          VITE_SNAPSHOT_URL: https://api.example.test/snapshot/
       - run: node scripts/size.mjs
 
   web-duckdb:

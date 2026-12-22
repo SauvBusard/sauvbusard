@@ -1,4 +1,5 @@
 {
+  "access": "members",
   "attribution": "Contributeurs SauvBusard",
   "blur_grid_m": 5000,
   "files": [
@@ -74,6 +75,5 @@
     }
   ],
   "generated_at": "2026-12-22T17:47:14Z",
-  "licence": "ODbL-1.0",
   "schema_version": 1
 }

@@ -117,7 +117,7 @@ Les valeurs viennent du propriétaire (fichiers locaux) ; l'agent ne les connaî
 |---|---|---|
 | `API_BASE_URL` | environnement `release` (Environment variables) | URL publique de l'API de production, `https://…` sans `/` final |
 | `PLAY_RELEASE_STATUS` | environnement `release`, facultative | `draft` tant que l'app Play n'a jamais été publiée (Play refuse `completed` sur une app en brouillon), puis supprimer la variable (défaut `completed`) |
-| `SNAPSHOT_URL` | dépôt (`https://github.com/SauvBusard/sauvbusard/settings/variables/actions` > « New repository variable ») | URL publique du dossier du snapshot de données ouvertes |
+| `SNAPSHOT_URL` | dépôt (`https://github.com/SauvBusard/sauvbusard/settings/variables/actions` > « New repository variable ») | obsolète : aucun workflow ne la lit et le snapshot n'est plus public (réservé aux membres, servi par l'API) ; peut être supprimée |
 | `PRIVACY_CONTACT_EMAIL` | dépôt | email de contact RGPD, même valeur que la configuration du serveur (fournie par le propriétaire) |
 
 `GITHUB_TOKEN` suffit pour Pages, les releases et la PR de la source SideStore : aucun jeton personnel.

@@ -14,7 +14,6 @@ import 'map_models.dart';
 
 const _pageSize = 500;
 const _maxPages = 40;
-const sectorsCacheKey = 'sectors';
 
 Map<String, dynamic> _asMap(dynamic data) {
   if (data is String) return jsonDecode(data) as Map<String, dynamic>;
@@ -70,8 +69,14 @@ final mapFiltersProvider = NotifierProvider<MapFiltersNotifier, MapFilters>(
 class RemoteMapNotifier extends AsyncNotifier<MapData> {
   @override
   Future<MapData> build() async {
-    final user = ref.watch(currentUserProvider);
-    if (user == null) return const MapData();
+    final access = ref.watch(
+      currentUserProvider.select(
+        (u) => u == null
+            ? null
+            : (id: u.id, usable: !u.isPending && !u.deletionPending),
+      ),
+    );
+    if (access == null || !access.usable) return const MapData();
     ref.listen(onlineProvider, (previous, next) {
       if (previous?.value == false && next.value == true) refresh();
       if (previous?.value == true && next.value == false) showCached();
@@ -88,9 +93,14 @@ class RemoteMapNotifier extends AsyncNotifier<MapData> {
   }
 
   Future<MapData> _load() async {
+    final session = ref.read(sessionProvider.notifier);
     try {
       return await _fetch();
-    } on ApiException {
+    } on ApiException catch (e) {
+      if (isMembershipDenial(e)) {
+        await session.membershipDenied();
+        rethrow;
+      }
       return _fromCache();
     }
   }
@@ -119,7 +129,7 @@ class RemoteMapNotifier extends AsyncNotifier<MapData> {
     final now = ref.read(clockProvider).now().toUtc();
     final observations = await _pages('/observations');
     final nests = await _pages('/nests');
-    final sectorsJson = await api.get('/sectors', _asMap, anonymous: true);
+    final sectorsJson = await api.get('/sectors', _asMap);
     final db = ref.read(appDatabaseProvider);
     await db.transaction(() async {
       await db.delete(db.publicObservationsCache).go();
@@ -194,6 +204,8 @@ class RemoteMapNotifier extends AsyncNotifier<MapData> {
 
 final remoteMapProvider = AsyncNotifierProvider<RemoteMapNotifier, MapData>(
   RemoteMapNotifier.new,
+  retry: (count, error) =>
+      isMembershipDenial(error) ? null : ProviderContainer.defaultRetry(count, error),
 );
 
 final localMapObservationsProvider = StreamProvider<List<Observation>>(

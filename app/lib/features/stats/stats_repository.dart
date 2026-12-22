@@ -40,19 +40,20 @@ class StatsRepository {
 
   Future<dynamic> _get(String path, Map<String, dynamic> query) async {
     final kv = _ref.read(kvDaoProvider);
+    final api = _ref.read(apiClientProvider);
+    final session = _ref.read(sessionProvider.notifier);
+    final clock = _ref.read(clockProvider);
     final keys = query.keys.toList()..sort();
     final key = 'stats:$path?${[for (final k in keys) '$k=${query[k]}'].join('&')}';
     try {
-      final json = await _ref
-          .read(apiClientProvider)
-          .get(path, _decode, query: query, anonymous: true);
-      await kv.putStatsCache(
-        key,
-        jsonEncode(json),
-        _ref.read(clockProvider).now(),
-      );
+      final json = await api.get(path, _decode, query: query);
+      await kv.putStatsCache(key, jsonEncode(json), clock.now());
       return json;
-    } on ApiException {
+    } on ApiException catch (e) {
+      if (isMembershipDenial(e)) {
+        await session.membershipDenied();
+        rethrow;
+      }
       final cached = await kv.statsCacheEntry(key);
       if (cached == null) rethrow;
       _cachedStamps.add(cached.fetchedAt);

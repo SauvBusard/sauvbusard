@@ -25,7 +25,7 @@ void main() {
     for (final path in ['/login', '/login/mfa', '/register', '/recover', '/privacy', '/rules']) {
       expect(redirectFor(out, path), isNull, reason: path);
     }
-    for (final path in ['/map', '/pending', '/terms', '/consent', '/settings', '/deletion']) {
+    for (final path in ['/map', '/stats', '/pending', '/terms', '/consent', '/settings', '/deletion']) {
       expect(redirectFor(out, path), '/login', reason: path);
     }
   });
@@ -41,6 +41,7 @@ void main() {
     expect(redirectFor(blocked, '/privacy'), isNull);
     expect(redirectFor(blocked, '/rules'), isNull);
     expect(redirectFor(blocked, '/map'), '/account-blocked');
+    expect(redirectFor(blocked, '/stats'), '/account-blocked');
     expect(redirectFor(blocked, '/login'), '/account-blocked');
   });
 
@@ -55,6 +56,7 @@ void main() {
     expect(redirectFor(s, '/rules'), isNull);
     expect(redirectFor(s, '/settings'), isNull);
     expect(redirectFor(s, '/map'), '/pending');
+    expect(redirectFor(s, '/stats'), '/pending');
     expect(redirectFor(s, '/nests'), '/pending');
     expect(redirectFor(s, '/login'), '/pending');
   });

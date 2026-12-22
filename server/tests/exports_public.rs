@@ -35,8 +35,12 @@ async fn csv_of(
     path: &str,
     token: Option<&str>,
 ) -> (Vec<String>, Vec<Vec<String>>, String) {
+    let member = match token {
+        Some(t) => t.to_string(),
+        None => app.member_token().await,
+    };
     let (status, headers, bytes) = app
-        .send_raw(Method::GET, &format!("/api/v1{path}"), token, None)
+        .send_raw(Method::GET, &format!("/api/v1{path}"), Some(&member), None)
         .await;
     assert_eq!(
         status,
@@ -215,7 +219,7 @@ async fn observation_filters_apply() {
     .await;
     assert_eq!(rows.len(), 3);
     let (status, _, _) = app
-        .anon(Method::GET, "/exports/observations.csv?species=dodo", None)
+        .member_get("/exports/observations.csv?species=dodo")
         .await;
     assert_eq!(status, 422);
 }
@@ -236,9 +240,7 @@ async fn deleted_observations_are_excluded() {
 async fn geojson_matches_the_csv_rows() {
     let app = app().await;
     let (header, rows, _) = csv_of(&app, "/exports/observations.csv", None).await;
-    let (status, headers, body) = app
-        .anon(Method::GET, "/exports/observations.geojson", None)
-        .await;
+    let (status, headers, body) = app.member_get("/exports/observations.geojson").await;
     assert_eq!(status, 200);
     assert!(
         headers[header::CONTENT_TYPE]
@@ -398,9 +400,7 @@ async fn exact_nest_export_requires_a_coordinator_or_admin_and_is_audited() {
 #[tokio::test]
 async fn exports_need_the_snapshot_salt() {
     let app = TestApp::seeded().await;
-    let (status, _, body) = app
-        .anon(Method::GET, "/exports/observations.csv", None)
-        .await;
+    let (status, _, body) = app.member_get("/exports/observations.csv").await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert!(
         body["detail"]

@@ -69,10 +69,15 @@ async fn a_trashed_observation_vanishes_for_everyone_but_stays_in_the_authors_an
     sauvbusard_server::stats::clear_cache();
     let (_, before) = app.get("/stats/summary", BOB).await;
     let (s, _, bytes) = app
-        .send_raw(Method::GET, "/api/v1/exports/observations.csv", None, None)
+        .send_raw(
+            Method::GET,
+            "/api/v1/exports/observations.csv",
+            Some(&app.token(BOB)),
+            None,
+        )
         .await;
     assert_eq!(s, StatusCode::OK);
-    let anon_before = String::from_utf8(bytes).expect("utf8").lines().count();
+    let export_before = String::from_utf8(bytes).expect("utf8").lines().count();
     assert_eq!(
         app.delete(&format!("/observations/{OBS_SENSITIVE}"), ALICE)
             .await,
@@ -89,11 +94,16 @@ async fn a_trashed_observation_vanishes_for_everyone_but_stays_in_the_authors_an
     let (_, after) = app.get("/stats/summary", BOB).await;
     assert_ne!(before, after);
     let (_, _, bytes) = app
-        .send_raw(Method::GET, "/api/v1/exports/observations.csv", None, None)
+        .send_raw(
+            Method::GET,
+            "/api/v1/exports/observations.csv",
+            Some(&app.token(BOB)),
+            None,
+        )
         .await;
     assert_eq!(
         String::from_utf8(bytes).expect("utf8").lines().count(),
-        anon_before - 1
+        export_before - 1
     );
 
     let out = app.dir.path().join("snapshot");

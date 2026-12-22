@@ -2,7 +2,7 @@ mod common;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use common::TestApp;
+use common::{ALICE, TestApp};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
@@ -16,6 +16,7 @@ async fn app_with_snapshot() -> TestApp {
         snap.to_str().expect("utf8"),
     ])
     .await;
+    app.seed().await;
     sauvbusard_server::snapshot::generate(
         &app.state.pool,
         &app.state.config,
@@ -31,7 +32,10 @@ async fn get(
     path: &str,
     headers: &[(&str, &str)],
 ) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
-    let mut req = Request::builder().uri(path);
+    let mut req = Request::builder().uri(path).header(
+        header::AUTHORIZATION,
+        format!("Bearer {}", app.token(ALICE)),
+    );
     for (k, v) in headers {
         req = req.header(*k, *v);
     }
@@ -58,7 +62,7 @@ async fn snapshot_files_carry_a_strong_etag_and_cache_headers() {
     assert!(etag.starts_with('"') && !etag.starts_with("W/"));
     assert_eq!(
         h[header::CACHE_CONTROL],
-        "public, max-age=300, must-revalidate"
+        "private, max-age=300, must-revalidate"
     );
     assert_eq!(h[header::ACCEPT_RANGES], "bytes");
     let (_, h2, body2) = get(&app, "/snapshot/codes.csv", &[]).await;

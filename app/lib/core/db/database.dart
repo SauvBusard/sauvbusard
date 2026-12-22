@@ -5,6 +5,8 @@ import 'tables.dart';
 
 part 'database.g.dart';
 
+const sectorsCacheKey = 'sectors';
+
 @DriftDatabase(
   tables: [
     Observations,
@@ -42,8 +44,20 @@ class AppDatabase extends _$AppDatabase {
         },
       );
 
+  Future<void> wipeCommunityCache() async {
+    await transaction(() async {
+      await delete(publicObservationsCache).go();
+      await delete(publicNestsCache).go();
+      await delete(statsCache).go();
+      await (delete(referenceCache)..where((r) => r.key.equals(sectorsCacheKey)))
+          .go();
+    });
+  }
+
   Future<void> wipeUserData() async {
     await transaction(() async {
+      await (delete(referenceCache)..where((r) => r.key.equals(sectorsCacheKey)))
+          .go();
       for (final table in <TableInfo<Table, dynamic>>[
         observations,
         photosLocal,

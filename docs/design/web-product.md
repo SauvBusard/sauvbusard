@@ -9,7 +9,7 @@ Contrat de la tâche T39. Le site `web/` (Svelte 5, Vite, TypeScript) devient **
 | Bénévole de terrain, de retour chez lui | clavier, souris, grand écran, carnet papier à côté | relire la saison sur une carte et un tableau en même temps, corriger en série, saisir d'après ses notes, importer ses photos de l'appareil photo, retrouver une marque alaire |
 | Coordinateur de secteur | bilan de fin de saison, contacts agriculteurs, export bordereau | fiche de nid complète sur une page (chronologie, poussins, protection), tri et filtres denses sur tous les nids du secteur, transitions en lot, export exact audité |
 | Administrateur | une session par jour pour la modération | file des comptes et des signalements au clavier, actions en lot, état du serveur, stockage, corbeille, journaux |
-| Public, chercheur, curieux | sans compte | explorer les données ouvertes (floutées) : tableau de bord croisé, phénologie, succès de reproduction avec intervalles de confiance, SQL, téléchargements |
+| Membre validé, chercheur de l'association | compte actif | analyser les données (floutées) : tableau de bord croisé, phénologie, succès de reproduction avec intervalles de confiance, SQL, téléchargements ; sans compte, rien n'est montré des données (décision du propriétaire du 2026-12-22) |
 
 Principes de produit :
 1. **Le bureau est un poste de travail, pas un écran de téléphone agrandi** : plusieurs informations visibles à la fois (carte + tableau + fiche), densité réglable, aucune navigation plein écran pour consulter un élément.
@@ -23,11 +23,11 @@ Principes de produit :
 ### 2.1 Zones
 
 ```
-Public (sans compte)                        Espace de travail (compte actif)               Administration (admin, session 2FA)
+Sans compte                                 Espace de travail (compte actif)               Administration (admin, session 2FA)
 /            accueil                         /carte        carte et données                 /admin                 accueil
-/analyse/*   exploration des données         /observations tableau + carte                  /admin/validations     comptes à valider
-/sql         atelier SQL                     /observations/:id         fiche                /admin/utilisateurs    comptes, fiche
-/donnees     téléchargements, dictionnaire   /observations/nouvelle    saisie               /admin/inactifs        comptes morts
+/analyse/*   analyse (compte actif)          /observations tableau + carte                  /admin/validations     comptes à valider
+/sql         atelier SQL (compte actif)      /observations/:id         fiche                /admin/utilisateurs    comptes, fiche
+/donnees     téléchargements (compte actif)  /observations/nouvelle    saisie               /admin/inactifs        comptes morts
 /regles      règles de la communauté         /observations/serie       saisie en série      /admin/signalements    modération
 /confidentialite, /a-propos                  /nids         tableau + carte                  /admin/secteurs        secteurs, coordinateurs
 /connexion, /inscription,                    /nids/:id     fiche de nid                     /admin/stockage        stockage
@@ -38,7 +38,7 @@ Public (sans compte)                        Espace de travail (compte actif)    
                                              /compte/*     mon compte
 ```
 
-- L'**analyse** (`/analyse/*`) et l'**atelier SQL** sont publics et identiques pour tous : ils lisent le snapshot ouvert (`docs/analytics.md`) dans DuckDB-WASM, jamais l'API authentifiée. Un utilisateur connecté les retrouve dans sa barre latérale ; un coordinateur peut en plus charger dans l'atelier SQL un fichier qu'il a exporté (bordereau exact de son secteur), qui reste dans la mémoire de l'onglet (§7.10).
+- L'**analyse** (`/analyse/*`), l'**atelier SQL** et les **téléchargements** sont réservés aux comptes actifs (décision du propriétaire du 2026-12-22, `docs/analytics.md` §0) : ils lisent le snapshot dans DuckDB-WASM avec le jeton d'accès de la session (`Authorization: Bearer`), identique pour tous les rôles ; un visiteur ou un compte en attente est envoyé vers la connexion ou l'écran d'attente. Un utilisateur connecté les retrouve dans sa barre latérale ; un coordinateur peut en plus charger dans l'atelier SQL un fichier qu'il a exporté (bordereau exact de son secteur), qui reste dans la mémoire de l'onglet (§7.10).
 - L'**espace de travail** lit et écrit l'API en direct (données vivantes, floutage selon les droits, audit).
 - L'**administration** est une section de l'espace de travail, chargée à la demande (morceau JS séparé jamais téléchargé par un non-admin), réservée au rôle `admin` en session 2FA.
 - Compte `pending`, en délai de suppression, ou dont la politique ou les règles sont à accepter : seuls l'écran bloquant correspondant, `/compte/*` autorisés par le contrat et les pages publiques sont accessibles (§5.4).
@@ -53,7 +53,7 @@ Pourquoi :
 - Le panneau contextuel garde le contexte (filtres, défilement du tableau, emprise de la carte) pendant qu'on consulte ou corrige une fiche, ce qu'une navigation plein écran (modèle téléphone) détruit.
 - La page d'accueil publique `/` est la seule sans barre latérale (vitrine plein largeur) ; toutes les autres pages, publiques comprises, partagent la même coquille, ce qui évite deux sites différents.
 
-Groupes de la barre latérale (dans cet ordre) : **Terrain** (Carte, Observations, Nids, Photothèque), **Analyse** (Tableau de bord, Phénologie, Reproduction, Effort, Comparaison, Marques, Atelier SQL, Données ouvertes), **Administration** (admins seulement : Accueil, Validations `N`, Signalements `N`, Utilisateurs, Inactifs, Secteurs, Stockage, État, Corbeille, Journal), puis en pied : Corbeille (la mienne), Aide et raccourcis, thème. Un visiteur voit seulement Analyse, Données, Règles et « Se connecter ».
+Groupes de la barre latérale (dans cet ordre) : **Terrain** (Carte, Observations, Nids, Photothèque), **Analyse** (Tableau de bord, Phénologie, Reproduction, Effort, Comparaison, Marques, Atelier SQL, Données), **Administration** (admins seulement : Accueil, Validations `N`, Signalements `N`, Utilisateurs, Inactifs, Secteurs, Stockage, État, Corbeille, Journal), puis en pied : Corbeille (la mienne), Aide et raccourcis, thème. Un visiteur voit seulement Règles, À propos et « Se connecter ».
 
 ### 2.3 Fil d'Ariane et titres
 
@@ -213,7 +213,7 @@ Tout utilisateur du site se connecte avec `session: "web"` : jeton d'accès (15 
 
 ### 5.5 Sans compte
 
-Accueil, analyse complète, atelier SQL, téléchargements et dictionnaire, règles, confidentialité, à propos, inscription, connexion, récupération. L'inscription est possible sur le web (codes de secours affichés une fois, puis écran d'attente).
+Accueil (sans chiffres ni carte), règles, confidentialité, à propos, inscription, connexion, récupération. Analyse, atelier SQL, téléchargements et dictionnaire exigent un compte actif (décision du propriétaire du 2026-12-22). L'inscription est possible sur le web (codes de secours affichés une fois, puis écran d'attente).
 
 ### 5.6 CSRF et XSS
 
@@ -287,7 +287,7 @@ Maquettes ASCII à 1440 px de large (1 caractère ≈ 12 px). `▣` case cochée
 │  ⇄ Comparaison       │                                                                                              │
 │  ⌗ Marques           │                                                                                              │
 │  ⌨ Atelier SQL       │                                                                                              │
-│  ⇩ Données ouvertes  │                                                                                              │
+│  ⇩ Données           │                                                                                              │
 │ ADMINISTRATION       │                                                                                              │
 │  ⌂ Accueil           │                                                                                              │
 │  ☑ Validations    3  │                                                                                              │
@@ -307,7 +307,7 @@ Maquettes ASCII à 1440 px de large (1 caractère ≈ 12 px). `▣` case cochée
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ ◉ SauvBusard            Explorer les données   Atelier SQL   Données ouvertes   Règles   À propos      [Se connecter]│
+│ ◉ SauvBusard            Règles   À propos                                                       [Se connecter]   │
 ├────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                                                    │
 │  Protéger les nids de busards                                ┌───────────────────────────────────────────────────┐ │
@@ -324,10 +324,10 @@ Maquettes ASCII à 1440 px de large (1 caractère ≈ 12 px). `▣` case cochée
 │  │ observations│ │ nids suivis │ │ nids réussis│ │ jeunes envol│   (liens stores, Obtainium, SideStore)            │
 │  └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘                                                   │
 │────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
-│ Données ODbL 1.0 · code MIT · [logo partenaire]  Responsable : <DATA_CONTROLLER> · Contact : <SUPPORT_CONTACT>      │
+│ Données réservées aux membres · code MIT · [logo partenaire]  Responsable : <DATA_CONTROLLER> · Contact : <SUPPORT_CONTACT> │
 └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
-- Chiffres et carte depuis le snapshot (aucun appel authentifié). Responsable et contact depuis `/legal.json` (relais de `GET /reference`), jamais en dur.
+- Décision du propriétaire du 2026-12-22 : sans compte, ni chiffres ni carte (le snapshot exige un compte actif) ; la maquette ci-dessus garde leur place pour un compte connecté. Responsable et contact depuis `/legal.json` (relais de `GET /reference`), jamais en dur.
 - Un utilisateur connecté qui ouvre `/` est redirigé vers sa dernière vue de l'espace de travail (par défaut `/carte`).
 - 1024 px : la carte passe sous le texte.
 
@@ -538,7 +538,7 @@ Photothèque `/medias` (W9c) : grille de vignettes (affiche pour les vidéos, du
 
 ```
 ┌──────┬───────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ rail │ Analyse › Tableau de bord                                     Données du 21/12/2026 · ODbL   [Lien] [Vue ▾] │
+│ rail │ Analyse › Tableau de bord                                     Données du 21/12/2026 · membres [Lien] [Vue ▾] │
 │      ├───────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
 │      │ Saison [2026▾] Espèces [toutes▾] Région [Grand Est▾] Dép. [54 ×] Secteur [▾]  Filtres croisés : [sem. 20-26 ×]│
 │      ├──────────┬──────────┬──────────┬──────────┬──────────┬──────────┬─────────────────────────────────────────────┤
