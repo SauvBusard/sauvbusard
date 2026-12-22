@@ -35,6 +35,7 @@ void main() {
       await expectTextIn(tester, 'pending.status', contains('attend la validation d\'un administrateur'));
       await expectTextIn(tester, 'pending.card.status', contains('envoyée'));
       await expectAbsent(tester, 'shell.nav.map');
+      await expectTextIn(tester, 'pending.members_data', contains('statistiques'));
     });
 
     await qaStep(tester, 'P28.03', 'L\'administrateur voit le bandeau de validation', () async {
@@ -60,7 +61,13 @@ void main() {
     await qaStep(tester, 'P28.05', 'API : compte en attente', () async {
       final api = QaApi();
       await api.login(tester, pseudonym);
-      for (final (method, path) in [('GET', '/api/v1/observations'), ('POST', '/api/v1/sync/push')]) {
+      for (final (method, path) in [
+        ('GET', '/api/v1/observations'),
+        ('POST', '/api/v1/sync/push'),
+        ('GET', '/api/v1/sectors'),
+        ('GET', '/api/v1/stats/summary'),
+        ('GET', '/api/v1/exports/observations.csv'),
+      ]) {
         final (status, body) = await api.raw(tester, method, path, json: method == 'POST' ? <String, dynamic>{} : null);
         expect(status, 403, reason: '$method $path');
         expect((body as Map)['code'], 'account_pending');

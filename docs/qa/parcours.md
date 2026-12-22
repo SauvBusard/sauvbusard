@@ -185,6 +185,9 @@ Connecté `obs_alice`.
 | 8 | Appuyer OBS_BRUNO_PUBLIC | « Busard cendré » ; « 01/06/2026 » ; « obs_bruno » ; « Score » | `map.legend.toggle`, `map.layer.species.pygargus`, `map.filter.period.all`, `map.popup` |
 | 9 | Voir | Étape réussie | `map.popup.open`, `obs_detail.screen`, `map.view` |
 | 10 | Ma position | Étape réussie | `map.my_location` |
+| 11 | API : secteurs refusés sans compte (décision du propriétaire du 2026-12-22 : données réservées aux membres validés) | 401 `unauthorized` | — |
+
+Les secteurs, les observations et les nids de la carte sont demandés avec la session ; test widget `stats_members_only_test.dart` : un 403 `account_*` affiche l'explication « Réservé aux membres validés » (`map.members_only`) et vide les caches de la carte et des secteurs.
 
 ### P09 Rejoindre une observation — app
 
@@ -268,14 +271,19 @@ La cause saisie dans la boîte de transition est écrite dans `failure_cause` du
 | 4b | Données d'un graphe en tableau | Étape réussie | `stats.chart.phenology`, `stats.data.phenology`, `stats.data_sheet.phenology` |
 | 5 | Exporter la phénologie en PNG | « .png » | `stats.export_png.phenology`, `share.done` |
 | 6 | Hors ligne : Stats en cache | « Statistiques en cache » | `shell.nav.map`, `shell.nav.stats`, `stats.cache_notice` |
+| 7 | Retour en ligne, déconnexion, nouvelle connexion `obs_alice`, hors ligne puis onglet Stats | Aucune statistique en cache : erreur de chargement, ni tuile ni `stats.cache_notice` (le cache est vidé à la déconnexion) | `stats.load_error`, `stats.cache_notice` (absent), `stats.tile.pairs_observed` (absent) |
+| 8 | API : statistiques refusées sans compte | 401 `unauthorized` | — |
+
+Les statistiques exigent un compte validé. Test widget `stats_members_only_test.dart` : un 403 `account_*` affiche « Réservé aux membres validés » (`stats.members_only`) au lieu de l'erreur ou du cache, et vide le cache ; `test/core/members_only/` : en-tête `Authorization` sur `/stats/*`, `/sectors` et `/exports/*`, caches vidés à la déconnexion (même avec des observations en file), au changement de compte et quand le compte cesse d'être actif ; `test/core/sync/consent_bump_test.dart` : nouvelle version de la politique, file conservée puis envoyée après acceptation.
 
 ### P15 Export CSV — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Télécharger les observations (CSV) | « observations.csv » | `shell.nav.stats`, `stats.screen`, `stats.export_csv.observations`, `share.done` |
+| 1 | Télécharger les observations (CSV) ; la carte d'export porte la mention d'usage | « ne partagez pas les positions des nids » ; « observations.csv » | `shell.nav.stats`, `stats.screen`, `stats.exports.notice`, `stats.export_csv.observations`, `share.done` |
 | 2 | Lire le fichier | « @ » | — |
 | 3 | Bordereau des nids (CSV) | « nests.csv » ; « farmer » ; « Agriculteur Fictif » | `stats.export_csv.nests`, `share.done` |
+| 4 | API : exports refusés sans compte (`observations.csv`, `observations.geojson`, `nests.csv`) | 401 `unauthorized` | — |
 
 ### P16 Données ouvertes : tableau de bord — web
 
@@ -440,10 +448,10 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Inscription : codes de secours | « Carte d'adhérent envoyée » | `auth.login.screen`, `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.note`, `auth.register.card.camera`, `auth.register.card.preview`, `auth.register.consent`, `auth.register.rules`, `auth.register.submit`, `auth.recovery_codes.screen`, `auth.recovery_codes.card_status`, `auth.recovery_codes.continue`, `auth.recovery_codes.confirm` |
-| 2 | Écran d'attente, carte envoyée | « attend la validation d'un administrateur » ; « envoyée » ; `shell.nav.map` absent | `auth.recovery_codes.continue`, `pending.status`, `pending.card.status` |
+| 2 | Écran d'attente, carte envoyée | « attend la validation d'un administrateur » ; « envoyée » ; les statistiques, exports et la carte de la communauté sont annoncés comme ouverts à la validation ; `shell.nav.map` absent | `auth.recovery_codes.continue`, `pending.status`, `pending.card.status`, `pending.members_data` |
 | 3 | L'administrateur voit le bandeau de validation | Étape réussie | `shell.admin_pending_banner` |
 | 4 | Saisir en attendant : badge 1 | Étape réussie | `pending.status`, `pending.capture`, `capture.screen`, `capture.save`, `capture.saved` |
-| 5 | API : compte en attente | Étape réussie | — |
+| 5 | API : compte en attente (`/observations`, `/sync/push`, `/sectors`, `/stats/summary`, `/exports/observations.csv`) | 403 `account_pending` partout | — |
 | 6 | Validation par l'administrateur puis rafraîchissement | Étape réussie | `pending.refresh`, `shell.nav.map` |
 | 7 | Compte refusé | « Compte refusé : Compte de test refusé » | `shell.nav.settings`, `settings.logout`, `account.blocked.screen`, `auth.error`, `account.blocked.logout`, `auth.login.screen` |
 | 8 | Compte suspendu | Étape réussie | `account.blocked.screen` |

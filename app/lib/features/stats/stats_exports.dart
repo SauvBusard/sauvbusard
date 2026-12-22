@@ -34,7 +34,6 @@ class _StatsExportsState extends ConsumerState<StatsExports> {
             path,
             (d) => d is String ? d : utf8.decode(d as List<int>),
             query: exportQuery(widget.filters, dated: dated),
-            anonymous: true,
           );
       if (!mounted) return;
       await shareFile(
@@ -44,9 +43,17 @@ class _StatsExportsState extends ConsumerState<StatsExports> {
         bytes: Uint8List.fromList(utf8.encode(csv)),
         mimeType: 'text/csv',
       );
-    } on ApiException {
+    } on ApiException catch (e) {
+      if (isMembershipDenial(e)) {
+        await ref.read(sessionProvider.notifier).membershipDenied();
+      }
       if (!mounted) return;
-      SbToast.show(context, message: t.stats.exports.error);
+      SbToast.show(
+        context,
+        message: isMembershipDenial(e)
+            ? t.auth.members_only.short
+            : t.stats.exports.error,
+      );
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -65,6 +72,11 @@ class _StatsExportsState extends ConsumerState<StatsExports> {
             Semantics(header: true, child: Text(e.title, style: sb.text.titleSmall)),
             const SizedBox(height: 4),
             Text(e.hint, style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted)),
+            const SizedBox(height: 4),
+            QaId(
+              StatsKeys.exportsNotice,
+              child: Text(e.notice, style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted)),
+            ),
             const SizedBox(height: 12),
             SbButton(
               label: e.observations,
