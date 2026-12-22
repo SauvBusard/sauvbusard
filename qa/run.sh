@@ -128,7 +128,7 @@ server_env() {
   export PRIVACY_CONTACT_EMAIL=privacy@example.test
   export SUPPORT_CONTACT=support@example.test
   export CORS_ORIGINS="http://127.0.0.1:$WEB_PORT"
-  export RUST_LOG="${RUST_LOG:-info}"
+  export RUST_LOG="${RUST_LOG:-info,tower_http::trace::on_response=debug}"
 }
 
 fresh_server() {
