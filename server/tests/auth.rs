@@ -347,6 +347,30 @@ async fn refresh_and_logout_are_rate_limited_per_address() {
 }
 
 #[tokio::test]
+async fn the_default_auth_rate_limit_is_ten_per_minute() {
+    use clap::Parser;
+    let default = sauvbusard_server::config::Cli::try_parse_from(["sauvbusard-server"])
+        .expect("config")
+        .config
+        .auth_rate_limit_per_min;
+    assert_eq!(default, 10);
+    let app = TestApp::with_args(&["--auth-rate-limit-per-min", &default.to_string()]).await;
+    let attempt = || {
+        app.anon(
+            Method::POST,
+            "/auth/login",
+            Some(json!({"login": "x_unknown", "password": "wrong-password-1"})),
+        )
+    };
+    for _ in 0..10 {
+        let (s, _, _) = attempt().await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+    }
+    let (s, _, _) = attempt().await;
+    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
 async fn change_password_revokes_refresh_tokens() {
     let app = TestApp::seeded().await;
     let (_, _, login) = app

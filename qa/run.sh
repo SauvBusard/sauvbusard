@@ -96,6 +96,12 @@ else
   server_bin="${CARGO_TARGET_DIR:-$ROOT/server/target}/$profile/sauvbusard-server"
 fi
 
+seed_dir="$tmp/seed"
+node "$QA/seed/build.mjs" --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --out "$seed_dir" >/dev/null
+cp "$QA/seed/expected.json" "$seed_dir/"
+ln -s "$QA/seed/images" "$seed_dir/images"
+ln -s "$QA/fixtures" "$tmp/fixtures"
+
 mkdir -p "$ROOT/app/assets/qa"
 cp "$QA"/seed/images/*.jpg "$ROOT/app/assets/qa/"
 
@@ -124,7 +130,7 @@ fresh_server() {
   mkdir -p "$dir"
   server_env "$dir"
   "$server_bin" migrate >>"$run_dir/server.log" 2>&1
-  "$server_bin" seed "$QA/seed/dataset.json" >>"$run_dir/server.log" 2>&1
+  "$server_bin" seed "$seed_dir/dataset.json" >>"$run_dir/server.log" 2>&1
   "$server_bin" serve >>"$run_dir/server.log" 2>&1 &
   server_pid=$!
   for _ in $(seq 1 60); do
@@ -191,7 +197,7 @@ playwright_run() {
     QA_RUN_DIR="$run_dir" \
       QA_PW_JSON="$part" \
       QA_API_URL="$API_URL" \
-      QA_SEED_DIR="$QA/seed" \
+      QA_SEED_DIR="$seed_dir" \
       QA_WEB_URL="http://127.0.0.1:$WEB_PORT" \
       pnpm -C "$QA" exec playwright test "$spec" --project="$project" --pass-with-no-tests "${grep_args[@]}" || status=$?
     merge_playwright_json "$part" "$run_dir/$out/playwright.json"
@@ -223,6 +229,9 @@ target_app() {
 build_web() {
   local snapshot="$1" api_url="$2"
   pnpm -C "$ROOT/web" install --frozen-lockfile
+  if [[ ! -f "$ROOT/web/public/jpegli/jpegli.wasm" ]]; then
+    "$ROOT/web/wasm/jpegli/docker-build.sh"
+  fi
   VITE_QA=true VITE_API_URL="$api_url" VITE_SNAPSHOT_URL="$snapshot" pnpm -C "$ROOT/web" build
   rm -rf "$tmp/web-dist"
   cp -r "$ROOT/web/dist" "$tmp/web-dist"

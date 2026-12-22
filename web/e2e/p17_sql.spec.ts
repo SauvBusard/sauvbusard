@@ -155,7 +155,7 @@ test('P17 Atelier SQL @web', async ({ page, step, context }) => {
     expect(href).not.toMatch(/fichier|Plaine/)
   })
 
-  await step.bug('P17.03c', 'Entrée accepte la complétion', 'sql-entrée-complétion', async () => {
+  await step('P17.03d', 'Entrée accepte la complétion sur une page neuve', async () => {
     await page.goto('/sql')
     await editorInput(page).click()
     await page.keyboard.press('Control+a')

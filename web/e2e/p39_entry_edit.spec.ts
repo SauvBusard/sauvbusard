@@ -179,7 +179,7 @@ test('P39 Saisie au bureau, modification en ligne, lots, annulation, conflit @we
     await expect(T(page, 'toast').last()).toContainText('5 observations')
   })
 
-  await step.bug('P39.14b', 'L’aide de la saisie en série accepte « Lu »', 'aide-série-libellés-marquage', async () => {
+  await step('P39.14b', 'L’aide de la saisie en série accepte « Lu »', async () => {
     await page.goto('/observations/serie')
     await T(page, 'series.paste_open').click()
     await T(page, 'series.paste').fill('Date\tHeure\tLatitude\tLongitude\tEspèce\tMarquage\n14/06/2026\t09:32\t48,68000\t5,89000\tBusard cendré\tLu')

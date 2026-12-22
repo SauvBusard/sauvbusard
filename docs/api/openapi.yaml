@@ -2664,7 +2664,7 @@ components:
         accepted_terms_version: { type: string, example: '2026-12-21' }
     AdminReportGroup:
       type: object
-      required: [target_type, target_id, target_author_id, target_author_pseudonym, target_label, target_url_thumb, under_review, status, open_count, first_reported_at, reports]
+      required: [target_type, target_id, target_author_id, target_author_pseudonym, target_label, target_url_thumb, under_review, status, open_count, first_reported_at, decision, resolved_at, reports]
       properties:
         target_type: { $ref: '#/components/schemas/ReportTargetType' }
         target_id: { type: string, format: uuid }
@@ -2676,6 +2676,8 @@ components:
         status: { type: string, enum: [open, dismissed, actioned] }
         open_count: { type: integer }
         first_reported_at: { type: string, format: date-time }
+        decision: { type: [string, 'null'], enum: [dismiss, trash, suspend, trash_and_suspend, null], description: 'Decision that closed the group; null while open' }
+        resolved_at: { type: [string, 'null'], format: date-time, description: 'null while open' }
         reports:
           type: array
           items:
