@@ -8,6 +8,7 @@
   import { href } from '../../app/router.svelte';
   import { useQuery } from '../../lib/data';
   import { ApiError, manager, session } from '../../lib/session/index.svelte';
+  import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import DataTable from '../../lib/table/DataTable.svelte';
   import type { ColumnDef } from '../../lib/table/types';
@@ -23,7 +24,7 @@
   import CardBadge from './CardBadge.svelte';
   import CardRequestDialog from './CardRequestDialog.svelte';
   import CardViewer from './CardViewer.svelte';
-  import { APPROVE_BLOCKED, approvalBlocked, matchesCardFilter, type CardFilter } from './cards';
+  import { APPROVE_BLOCKED, approvalBlocked, cardFilterState, type CardFilter } from './cards';
   import Confirm from './Confirm.svelte';
   import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
@@ -32,9 +33,11 @@
 
   const STALE_DAYS = 14;
 
+  let filter = $state<CardFilter>('all');
+
   const query = useQuery(
-    () => 'admin/users?status=pending',
-    (signal) => getUsers({ status: 'pending', sort: 'created_at', limit: 200 }, signal),
+    () => `admin/users?status=pending&membership_card=${cardFilterState(filter) ?? ''}`,
+    (signal) => getUsers({ status: 'pending', membership_card: cardFilterState(filter), sort: 'created_at', limit: 200 }, signal),
   );
 
   let rows = $state<AdminUser[]>([]);
@@ -49,7 +52,6 @@
   let confirm = $state<ReturnType<typeof Confirm>>();
   let table = $state<{ focusRow(id: string): void }>();
   let width = $state(window.innerWidth);
-  let filter = $state<CardFilter>('all');
   let rowErrors = $state<Record<string, string>>({});
   let viewerOpen = $state(false);
   let viewerId = $state<string | null>(null);
@@ -58,7 +60,7 @@
 
   onMount(() => void loadReference());
   const required = $derived(reference.value?.membership_card.required ?? false);
-  const shown = $derived(rows.filter((u) => matchesCardFilter(u, filter)));
+  const flagged = $derived(rows.filter((u) => rowErrors[u.id]));
   const viewerUser = $derived(rows.find((u) => u.id === viewerId) ?? null);
 
   const columns: ColumnDef<AdminUser>[] = [
@@ -84,8 +86,8 @@
     });
   });
 
-  const ids = $derived(shown.map((u) => u.id));
-  const allSelected = $derived(shown.length > 0 && shown.every((u) => selected.has(u.id)));
+  const ids = $derived(rows.map((u) => u.id));
+  const allSelected = $derived(rows.length > 0 && rows.every((u) => selected.has(u.id)));
 
   function focusRow(id: string | null) {
     if (id) table?.focusRow(id);
@@ -104,6 +106,11 @@
   function blockedMessage(id: string): string | null {
     const user = rows.find((u) => u.id === id);
     return user && approvalBlocked(user, required) ? APPROVE_BLOCKED : null;
+  }
+
+  function dismissError(id: string) {
+    const { [id]: _gone, ...rest } = rowErrors;
+    rowErrors = rest;
   }
 
   function flagMissing(id: string) {
@@ -274,27 +281,32 @@
     {/snippet}
   </PageHead>
 
-  {#if loaded && rows.length}
+  {#if loaded && (rows.length || filter !== 'all')}
     <div class="filters" role="group" aria-label="Filtrer par carte d’adhérent">
       <Button size="sm" variant={filter === 'all' ? 'primary' : 'secondary'} aria-pressed={filter === 'all'} onclick={() => (filter = 'all')} testid={TID.approvals.filterAll}>Toutes</Button>
       <Button size="sm" variant={filter === 'to_verify' ? 'primary' : 'secondary'} aria-pressed={filter === 'to_verify'} onclick={() => (filter = 'to_verify')} testid={TID.approvals.filterToVerify}>Carte à vérifier</Button>
       <Button size="sm" variant={filter === 'missing' ? 'primary' : 'secondary'} aria-pressed={filter === 'missing'} onclick={() => (filter = 'missing')} testid={TID.approvals.filterMissing}>Carte manquante</Button>
+      <Button size="sm" variant={filter === 'requested' ? 'primary' : 'secondary'} aria-pressed={filter === 'requested'} onclick={() => (filter = 'requested')} testid={TID.approvals.filterRequested}>Nouvelle carte demandée</Button>
     </div>
   {/if}
+
+  {#each flagged as u (u.id)}
+    <Banner tone="error" testid={TID.approvals.rowError(u.id)} ondismiss={() => dismissError(u.id)}>{u.pseudonym} : {rowErrors[u.id]}</Banner>
+  {/each}
 
   {#if query.error && !loaded}
     <ErrorState message={adminMessage(query.error)} onretry={() => query.refresh()} />
   {:else if !loaded}
     <Skeleton variant="rows" rows={5} />
-  {:else if !rows.length}
+  {:else if !rows.length && filter === 'all'}
     <EmptyState icon={UserCheckIcon} title="Aucun compte en attente" text="Les nouvelles inscriptions apparaîtront ici dès qu’elles seront envoyées." testid={TID.approvals.empty} />
-  {:else if !shown.length}
+  {:else if !rows.length}
     <EmptyState icon={UserCheckIcon} title="Aucun compte ne correspond" text="Aucun compte en attente n’a cette carte d’adhérent." />
   {:else}
     <div class="grid">
       <DataTable
         bind:this={table}
-        rows={shown}
+        rows={rows}
         {columns}
         {visible}
         rowId={(u) => u.id}
@@ -310,7 +322,7 @@
         defaultVisible={grid.defaults}
         label="Comptes en attente de validation"
         noun={['compte', 'comptes']}
-        height={gridHeight(shown.length, grid.density, 12)}
+        height={gridHeight(rows.length, grid.density, 12)}
         rowLabel={(u) => u.pseudonym}
         testids={{ row: (id) => TID.approvals.row(id), check: (id) => TID.approvals.select(id) }}
       >
@@ -320,10 +332,7 @@
           {:else if c.key === 'wait'}
             <span class={{ 'adm-warn': stale(u) }}>{formatInt(ageDays(u.created_at))} j{stale(u) ? ' ⚠' : ''}</span>
           {:else if c.key === 'card'}
-            <span class="cardcell">
-              <CardBadge card={u.membership_card} testid={TID.approvals.card(u.id)} />
-              {#if rowErrors[u.id]}<span class="adm-danger rowerr" role="alert">{rowErrors[u.id]}</span>{/if}
-            </span>
+            <CardBadge card={u.membership_card} testid={TID.approvals.card(u.id)} />
           {:else}
             <span class="buttons">
               {#if u.membership_card.file_stored}
@@ -390,17 +399,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-  }
-  .cardcell {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    min-width: 0;
-  }
-  .rowerr {
-    font: var(--text-xs);
-    white-space: normal;
   }
   .buttons :global(.kbd) {
     margin-left: var(--space-1);

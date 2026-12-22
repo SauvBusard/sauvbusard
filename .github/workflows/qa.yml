@@ -1,7 +1,42 @@
 name: QA
 
 on:
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: smoke (critical scenarios) or full (every scenario)
+        type: choice
+        options: [full, smoke]
+        default: full
+      target:
+        description: Targets to run
+        type: choice
+        options: [all, app, web, web-mock]
+        default: all
+      scenario:
+        description: Scenario regex, for example P12 (overrides the smoke list)
+        type: string
+        default: ""
+      ref:
+        description: Branch, tag or SHA to test (empty uses the dispatched ref)
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      tier:
+        type: string
+        default: full
+      target:
+        type: string
+        default: all
+      scenario:
+        type: string
+        default: ""
+      ref:
+        type: string
+        default: ""
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'app/**'
       - 'server/**'
@@ -22,8 +57,8 @@ on:
       - '.github/workflows/qa.yml'
 
 concurrency:
-  group: qa-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: qa-${{ inputs.ref || github.ref }}-${{ inputs.tier || (contains(github.event.pull_request.labels.*.name, 'qa-full') && 'full' || 'smoke') }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -31,25 +66,184 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   SQLX_OFFLINE: "true"
+  QA_TIER: ${{ inputs.tier || (contains(github.event.pull_request.labels.*.name, 'qa-full') && 'full' || 'smoke') }}
+  QA_TARGET: ${{ inputs.target || 'all' }}
+  QA_SCENARIO: ${{ inputs.scenario }}
+  QA_API_PORT: "18787"
+  QA_WEB_PORT: "18789"
+  QA_SKIP_COVERAGE: "1"
+  QA_RUN_ID: shard
 
 jobs:
-  qa:
+  plan:
+    if: github.event.action != 'labeled' || github.event.label.name == 'qa-full'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      tier: ${{ steps.matrix.outputs.tier }}
+      limit: ${{ steps.matrix.outputs.limit }}
+      any: ${{ steps.matrix.outputs.any }}
+      app: ${{ steps.matrix.outputs.app }}
+      app_matrix: ${{ steps.matrix.outputs.app_matrix }}
+      bundle: ${{ steps.matrix.outputs.bundle }}
+      web: ${{ steps.matrix.outputs.web }}
+      web_matrix: ${{ steps.matrix.outputs.web_matrix }}
+      web_scenario: ${{ steps.matrix.outputs.web_scenario }}
+      web_mock: ${{ steps.matrix.outputs.web_mock }}
+      mock_matrix: ${{ steps.matrix.outputs.mock_matrix }}
+      mock_scenario: ${{ steps.matrix.outputs.mock_scenario }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: System packages
+          ref: ${{ inputs.ref }}
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        with:
+          filters: |
+            app:
+              - 'app/**'
+            web:
+              - 'web/**'
+            shared:
+              - 'server/**'
+              - 'qa/**'
+              - 'docs/api/openapi.yaml'
+              - '.github/actions/**'
+              - '.github/workflows/qa.yml'
+      - uses: ./.github/actions/qa-node
+      - run: pnpm -C qa test
+      - id: matrix
+        env:
+          F_APP: ${{ steps.filter.outputs.app }}
+          F_WEB: ${{ steps.filter.outputs.web }}
+          F_SHARED: ${{ steps.filter.outputs.shared }}
+          EVENT: ${{ github.event_name }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-dev libsqlite3-dev clang cmake ninja-build pkg-config
-      - name: Rust toolchain
-        run: rustup toolchain install stable --profile minimal --no-self-update
+          all=false
+          case "$EVENT" in pull_request|push) ;; *) all=true ;; esac
+          [ "$F_SHARED" = true ] && all=true
+          want() { [ "$QA_TARGET" = all ] || [ "$QA_TARGET" = "$1" ]; }
+          touched() { [ "$all" = true ] || [ "$1" = true ]; }
+          app=false; web=false; web_mock=false
+          if want app && touched "$F_APP"; then app=true; fi
+          if want web && touched "$F_WEB"; then web=true; fi
+          if { [ "$QA_TARGET" = all ] || [ "$QA_TARGET" = web-mock ]; } && touched "$F_WEB"; then web_mock=true; fi
+          smoke=false
+          if [ "$QA_TIER" = smoke ] && [ -z "$QA_SCENARIO" ]; then smoke=true; fi
+          bundle=false
+          grep -q QA_BUILD_ONLY qa/run.sh && bundle=true
+          if [ "$QA_TIER" = full ]; then groups=8; web_n=3; mock_n=3; limit=25; else groups=2; web_n=1; mock_n=1; limit=15; fi
+          if [ "$bundle" = true ] && [ "$QA_TIER" = full ]; then groups=6; fi
+          web_scenario="$QA_SCENARIO"; mock_scenario="$QA_SCENARIO"
+          if [ "$smoke" = true ]; then
+            web_scenario="$(jq -r '.web' qa/smoke.json)"
+            mock_scenario="$(jq -r '."web-mock"' qa/smoke.json)"
+          fi
+          : > files.tsv
+          for f in app/integration_test/p*_test.dart; do
+            b="$(basename "$f")"
+            if [ "$smoke" = true ] && ! jq -e --arg b "$b" '.app | map(. + "_test.dart") | index($b)' qa/smoke.json > /dev/null; then continue; fi
+            if [ -n "$QA_SCENARIO" ] && ! grep -qE "$QA_SCENARIO" "$f"; then continue; fi
+            printf '%s\t%s\n' "$b" "$(stat -c %s "$f")" >> files.tsv
+          done
+          [ -s files.tsv ] || app=false
+          app_matrix="$(jq -Rsc --argjson g "$groups" '
+            [split("\n")[] | select(length > 0) | split("\t") | {file: .[0], size: (.[1] | tonumber)}]
+            | sort_by(-.size)
+            | reduce .[] as $f ([range(0; $g) | {load: 0, files: []}];
+                (to_entries | min_by(.value.load).key) as $i
+                | .[$i].load += $f.size | .[$i].files += [$f.file])
+            | [to_entries[] | select(.value.files | length > 0) | {name: "g\(.key + 1)", files: (.value.files | join("|"))}]
+            | {include: .}' files.tsv)"
+          shards() { seq 1 "$1" | jq -Rsc --argjson n "$1" '{include: [split("\n")[] | select(length > 0) | {shard: ., total: $n}]}'; }
+          any=false
+          if [ "$app" = true ] || [ "$web" = true ] || [ "$web_mock" = true ]; then any=true; fi
+          {
+            echo "tier=$QA_TIER"
+            echo "limit=$limit"
+            echo "any=$any"
+            echo "app=$app"
+            echo "bundle=$bundle"
+            echo "web=$web"
+            echo "web_mock=$web_mock"
+            echo "app_matrix=$app_matrix"
+            echo "web_matrix=$(shards "$web_n")"
+            echo "mock_matrix=$(shards "$mock_n")"
+            echo "web_scenario=$web_scenario"
+            echo "mock_scenario=$mock_scenario"
+          } >> "$GITHUB_OUTPUT"
+
+  server:
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - run: rustup toolchain install stable --profile minimal --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: qa-release
+          save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
+      - run: cargo build --release --locked --manifest-path server/Cargo.toml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-server
+          path: server/target/release/sauvbusard-server
+          retention-days: 1
+          if-no-files-found: error
+
+  site:
+    needs: plan
+    if: needs.plan.outputs.web == 'true' || needs.plan.outputs.web_mock == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/qa-node
+      - run: pnpm -C web install --frozen-lockfile
+      - uses: ./.github/actions/jpegli-wasm
+      - if: needs.plan.outputs.web == 'true'
+        run: |
+          VITE_QA=true VITE_API_URL="http://127.0.0.1:$QA_API_PORT/api/v1" VITE_SNAPSHOT_URL=/snapshot pnpm -C web build
+          mv web/dist qa-dist-web
+      - if: needs.plan.outputs.web_mock == 'true'
+        run: |
+          VITE_QA=true VITE_API_URL=/api/v1 VITE_SNAPSHOT_URL=./sample-snapshot/ pnpm -C web build
+          mv web/dist qa-dist-mock
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-site
+          path: qa-dist-*
+          retention-days: 1
+          if-no-files-found: error
+
+  app-bundle:
+    needs: plan
+    if: needs.plan.outputs.app == 'true' && needs.plan.outputs.bundle == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libsqlite3-dev libsecret-1-dev clang cmake ninja-build pkg-config ffmpeg
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
@@ -58,42 +252,313 @@ jobs:
       - uses: ./.github/actions/media-hook-cache
         with:
           scope: qa
-      - run: app/tool/gen.sh
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: ./.github/actions/qa-node
+      - name: Build the Linux test bundle once
+        env:
+          QA_BUILD_ONLY: "1"
+          QA_SERVER_BIN: /bin/true
+        run: |
+          qa/run.sh --only app
+          tar -C app/build/linux/x64/debug -czf app-bundle.tgz bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          package_json_file: qa/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+          name: qa-app-bundle
+          path: app-bundle.tgz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  app-bundled:
+    needs: [plan, server, app-bundle]
+    if: needs.plan.outputs.app == 'true' && needs.plan.outputs.bundle == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.app_matrix) }}
+    name: app ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "24"
-          cache: pnpm
-          cache-dependency-path: |
-            qa/pnpm-lock.yaml
-            web/pnpm-lock.yaml
-      - uses: ./.github/actions/jpegli-wasm
-      - run: pnpm -C qa install --frozen-lockfile
-      - run: pnpm -C web install --frozen-lockfile
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: playwright
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0t64 libsecret-1-0 libgles2 libegl1 libegl-mesa0 libgl1-mesa-dri ffmpeg
+      - uses: ./.github/actions/qa-node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('qa/pnpm-lock.yaml') }}
-      - name: Playwright browser
-        if: steps.playwright.outputs.cache-hit != 'true'
-        run: pnpm -C qa exec playwright install --with-deps chromium
-      - name: Playwright system dependencies
-        if: steps.playwright.outputs.cache-hit == 'true'
-        run: pnpm -C qa exec playwright install-deps chromium
-      - run: qa/run.sh
-      - name: Summary
+          name: qa-server
+          path: bin
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-app-bundle
+          path: dl
+      - run: |
+          chmod +x bin/sauvbusard-server
+          mkdir -p app/build/linux/x64/debug
+          tar -C app/build/linux/x64/debug -xzf dl/app-bundle.tgz
+      - name: Run scenario files
+        env:
+          QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
+          QA_FILES: ${{ matrix.files }}
+          QA_SKIP_BUILD: "1"
+          QA_SKIP_GEN: "1"
+          QA_JOBS: "2"
+        run: qa/run.sh --only app --file "$QA_FILES" ${QA_SCENARIO:+--scenario "$QA_SCENARIO"}
+
+      - name: Result marker
         if: always()
         run: |
-          if [ -f qa/artifacts/latest/report.md ]; then
-            cat qa/artifacts/latest/report.md >> "$GITHUB_STEP_SUMMARY"
-          fi
+          mkdir -p qa/artifacts/shard
+          echo '{}' > qa/artifacts/shard/shard.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: qa-artifacts
-          path: qa/artifacts/latest/
-          retention-days: 14
+          name: qa-result-app-${{ matrix.name }}
+          path: |
+            qa/artifacts/shard/shard.json
+            qa/artifacts/shard/*/steps.jsonl
+            qa/artifacts/shard/*/playwright.json
+            qa/artifacts/shard/*/exit_code
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: qa-evidence-app-${{ matrix.name }}
+          path: qa/artifacts/shard/
+          retention-days: 7
+          if-no-files-found: warn
+
+  app:
+    needs: [plan, server]
+    if: needs.plan.outputs.app == 'true' && needs.plan.outputs.bundle != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.app_matrix) }}
+    name: app ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-dev libsqlite3-dev libsecret-1-dev clang cmake ninja-build pkg-config libegl1 libegl-mesa0 libgl1-mesa-dri
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.x
+          cache: true
+      - uses: ./.github/actions/media-hook-cache
+        with:
+          scope: qa
+      - uses: ./.github/actions/qa-node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-server
+          path: bin
+      - run: chmod +x bin/sauvbusard-server
+      - name: App bundle (switch point)
+        run: app/tool/gen.sh
+      - name: Run scenario files
+        env:
+          QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
+          QA_FILES: ${{ matrix.files }}
+        run: qa/run.sh --only app --file "$QA_FILES" ${QA_SCENARIO:+--scenario "$QA_SCENARIO"}
+      - name: Result marker
+        if: always()
+        run: |
+          mkdir -p qa/artifacts/shard
+          echo '{}' > qa/artifacts/shard/shard.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-result-app-${{ matrix.name }}
+          path: |
+            qa/artifacts/shard/shard.json
+            qa/artifacts/shard/*/steps.jsonl
+            qa/artifacts/shard/*/playwright.json
+            qa/artifacts/shard/*/exit_code
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: qa-evidence-app-${{ matrix.name }}
+          path: qa/artifacts/shard/
+          retention-days: 7
+          if-no-files-found: warn
+
+  web:
+    needs: [plan, server, site]
+    if: needs.plan.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.web_matrix) }}
+    name: web ${{ matrix.shard }}/${{ matrix.total }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/qa-node
+      - uses: ./.github/actions/qa-playwright
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-server
+          path: bin
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-site
+          path: site
+      - run: chmod +x bin/sauvbusard-server
+      - name: ffmpeg for the video scenario
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Run shard
+        env:
+          QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
+          QA_WEB_DIST: ${{ github.workspace }}/site/qa-dist-web
+          QA_SCEN: ${{ needs.plan.outputs.web_scenario }}
+        run: qa/run.sh --only web --shard "${{ matrix.shard }}/${{ matrix.total }}" ${QA_SCEN:+--scenario "$QA_SCEN"}
+      - name: Result marker
+        if: always()
+        run: |
+          mkdir -p qa/artifacts/shard
+          echo '{}' > qa/artifacts/shard/shard.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-result-web-${{ matrix.shard }}
+          path: |
+            qa/artifacts/shard/shard.json
+            qa/artifacts/shard/*/steps.jsonl
+            qa/artifacts/shard/*/playwright.json
+            qa/artifacts/shard/*/exit_code
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: qa-evidence-web-${{ matrix.shard }}
+          path: qa/artifacts/shard/
+          retention-days: 7
+          if-no-files-found: warn
+
+  web-mock:
+    needs: [plan, server, site]
+    if: needs.plan.outputs.web_mock == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.mock_matrix) }}
+    name: web-mock ${{ matrix.shard }}/${{ matrix.total }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/qa-node
+      - uses: ./.github/actions/qa-playwright
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-server
+          path: bin
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-site
+          path: site
+      - run: chmod +x bin/sauvbusard-server
+      - name: Run shard
+        env:
+          QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
+          QA_WEB_DIST: ${{ github.workspace }}/site/qa-dist-mock
+          QA_SCEN: ${{ needs.plan.outputs.mock_scenario }}
+        run: qa/run.sh --only web-mock --shard "${{ matrix.shard }}/${{ matrix.total }}" ${QA_SCEN:+--scenario "$QA_SCEN"}
+      - name: Result marker
+        if: always()
+        run: |
+          mkdir -p qa/artifacts/shard
+          echo '{}' > qa/artifacts/shard/shard.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-result-web-mock-${{ matrix.shard }}
+          path: |
+            qa/artifacts/shard/shard.json
+            qa/artifacts/shard/*/steps.jsonl
+            qa/artifacts/shard/*/playwright.json
+            qa/artifacts/shard/*/exit_code
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: qa-evidence-web-mock-${{ matrix.shard }}
+          path: qa/artifacts/shard/
+          retention-days: 7
+          if-no-files-found: warn
+
+  report:
+    needs: [plan, server, site, app-bundle, app-bundled, app, web, web-mock]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.any == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/qa-node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: qa-result-*
+          path: shards
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: qa-evidence-*
+          path: evidence
+      - name: Merge
+        env:
+          QA_NEEDS: ${{ toJSON(needs) }}
+        run: |
+          mkdir -p shards evidence
+          status=0
+          node qa/merge-shards.mjs shards merged evidence || status=$?
+          if [ "$QA_TIER" = full ] && [ -z "$QA_SCENARIO" ]; then
+            node qa/coverage.mjs > merged/coverage.log 2>&1 || {
+              status=1
+              echo "BROKEN coverage: $(tail -1 merged/coverage.log)"
+              printf '\nCouverture QA en échec : %s\n' "$(tail -1 merged/coverage.log)" >> merged/summary.md
+            }
+          fi
+          printf '\nPalier : %s\n' "$QA_TIER" >> merged/summary.md
+          cat merged/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-merged
+          path: |
+            merged/failures.json
+            merged/report.json
+            merged/summary.md
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: qa-merged-evidence
+          path: merged/
+          retention-days: 7
           if-no-files-found: warn

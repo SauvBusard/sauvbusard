@@ -38,12 +38,14 @@ const LABEL: Record<string, string> = {
   count: 'Nombre',
   name: 'Nom',
   pseudonym: 'Pseudonyme',
+  membership_card: 'Carte d’adhérent',
 };
 
 const VALUE: Record<string, Record<string, string>> = {
   mode: { anonymise: 'Anonymisation', delete: 'Suppression complète' },
   decision: { dismiss: 'Classé sans suite', trash: 'Mis en corbeille', suspend: 'Compte suspendu', trash_and_suspend: 'Corbeille et suspension' },
   via: { 'create-admin': 'Commande create-admin' },
+  membership_card: { verified: 'Vérifiée', not_required: 'Non requise' },
 };
 
 export function humanise(key: string): string {

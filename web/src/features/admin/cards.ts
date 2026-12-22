@@ -1,10 +1,10 @@
 import { formatDate } from '../../lib/ui/format';
 import { reasonLabel } from '../auth/cardLogic';
-import type { AdminMembershipCard, AdminUser } from './api';
+import { EVENT_LABEL, EVENT_SHORT, TARGET_LABEL, type AdminEvent, type AdminMembershipCard, type AdminUser } from './api';
 
 export const APPROVE_BLOCKED = 'Impossible de valider : la carte d’adhérent n’a pas été envoyée.';
 
-export type CardFilter = 'all' | 'to_verify' | 'missing';
+export type CardFilter = 'all' | 'to_verify' | 'missing' | 'requested';
 
 export function approvalBlocked(user: Pick<AdminUser, 'status' | 'membership_card'>, required: boolean): boolean {
   if (!required) return false;
@@ -12,11 +12,10 @@ export function approvalBlocked(user: Pick<AdminUser, 'status' | 'membership_car
   return user.membership_card.state === 'missing' || user.membership_card.state === 'requested';
 }
 
-export function matchesCardFilter(user: Pick<AdminUser, 'membership_card'>, filter: CardFilter): boolean {
-  const state = user.membership_card.state;
-  if (filter === 'to_verify') return state === 'submitted';
-  if (filter === 'missing') return state === 'missing' || state === 'requested';
-  return true;
+const FILTER_STATE: Record<CardFilter, string | null> = { all: null, to_verify: 'submitted', missing: 'missing', requested: 'requested' };
+
+export function cardFilterState(filter: CardFilter): string | null {
+  return FILTER_STATE[filter];
 }
 
 export interface CardActions {
@@ -78,4 +77,18 @@ export function eventSuffix(action: string, detail: Record<string, unknown>): st
   if (action !== 'membership_card_requested' || typeof detail.reason !== 'string') return '';
   const short = REASON_SHORT[detail.reason];
   return short ? ` (${short})` : '';
+}
+
+const CONTENT = new Set(['observation', 'nest', 'nest_visit', 'nest_chick', 'photo', 'video']);
+export const CARD_ACTIONS = new Set(['membership_card_viewed', 'membership_card_verified', 'membership_card_requested']);
+
+export function eventText(e: Pick<AdminEvent, 'action' | 'target_type' | 'target_id' | 'detail'>): string {
+  const id8 = e.target_id.slice(-8);
+  const named = typeof e.detail.pseudonym === 'string' ? e.detail.pseudonym : typeof e.detail.name === 'string' ? e.detail.name : null;
+  const subject = named ?? (CONTENT.has(e.target_type) ? `${(TARGET_LABEL[e.target_type] ?? '').toLowerCase()} ${id8}` : id8);
+  return `${EVENT_LABEL[e.action] ?? e.action} ${subject}${eventSuffix(e.action, e.detail)}`;
+}
+
+export function journalAction(e: Pick<AdminEvent, 'action' | 'target_type' | 'target_id' | 'detail'>): string {
+  return CARD_ACTIONS.has(e.action) ? eventText(e) : (EVENT_SHORT[e.action] ?? e.action);
 }

@@ -170,6 +170,7 @@
   subtitle={spec?.subtitle}
   bind:view
   {empty}
+  busy={loading}
   emptyText={emptyText ?? 'Aucune donnée ne correspond aux filtres choisis.'}
   onexportpng={spec ? exportPng : undefined}
   onexportcsv={spec ? exportCsv : undefined}

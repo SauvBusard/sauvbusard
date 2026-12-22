@@ -12,6 +12,7 @@
     subtitle,
     view = $bindable('chart'),
     empty = false,
+    busy = false,
     emptyTitle = 'Aucune donnée',
     emptyText = 'Aucune donnée ne correspond aux filtres choisis.',
     onexportpng,
@@ -24,6 +25,7 @@
     subtitle?: string;
     view?: 'chart' | 'table';
     empty?: boolean;
+    busy?: boolean;
     emptyTitle?: string;
     emptyText?: string;
     onexportpng?: () => void;
@@ -55,10 +57,10 @@
         />
       {/if}
       {#if onexportpng}
-        <IconButton size="sm" icon={ImageIcon} label={empty ? `Exporter en PNG : ${NOTHING_TO_EXPORT}` : 'Exporter en PNG'} onclick={onexportpng} disabled={empty} testid={testid ? `${testid}.export_png` : undefined} />
+        <IconButton size="sm" icon={ImageIcon} label={empty ? `Exporter en PNG : ${NOTHING_TO_EXPORT}` : 'Exporter en PNG'} onclick={onexportpng} disabled={empty || busy} testid={testid ? `${testid}.export_png` : undefined} />
       {/if}
       {#if onexportcsv}
-        <IconButton size="sm" icon={DownloadIcon} label={empty ? `Exporter en CSV : ${NOTHING_TO_EXPORT}` : 'Exporter en CSV'} onclick={onexportcsv} disabled={empty} testid={testid ? `${testid}.export_csv` : undefined} />
+        <IconButton size="sm" icon={DownloadIcon} label={empty ? `Exporter en CSV : ${NOTHING_TO_EXPORT}` : 'Exporter en CSV'} onclick={onexportcsv} disabled={empty || busy} testid={testid ? `${testid}.export_csv` : undefined} />
       {/if}
     </div>
   </header>
