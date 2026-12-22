@@ -19,8 +19,12 @@ class AboutScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sb = context.sb;
     final s = t.settings;
-    final contact =
-        ref.watch(referenceProvider).value?.privacyContactEmail ?? '';
+    final reference = ref.watch(referenceProvider).value;
+    final contact = reference == null
+        ? ''
+        : reference.supportContact.isNotEmpty
+        ? reference.supportContact
+        : reference.privacyContactEmail;
     return QaId(
       SettingsKeys.aboutScreen,
       child: SettingsPage(

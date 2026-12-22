@@ -265,6 +265,36 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('about shows the support contact, not the privacy contact', (tester) async {
+    await tallScreen(tester);
+    server.reference = {
+      'privacy_contact_email': 'privacy@example.test',
+      'support_contact': 'support@example.test',
+    };
+    await appFor().open(tester, '/about');
+    final row = find.descendant(
+      of: qa(SettingsKeys.aboutSupportContact),
+      matching: find.text('support@example.test'),
+    );
+    expect(row, findsOneWidget);
+    expect(find.text('privacy@example.test'), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('about falls back to the privacy contact without a support contact', (tester) async {
+    await tallScreen(tester);
+    server.reference = {'privacy_contact_email': 'privacy@example.test'};
+    await appFor().open(tester, '/about');
+    expect(
+      find.descendant(
+        of: qa(SettingsKeys.aboutSupportContact),
+        matching: find.text('privacy@example.test'),
+      ),
+      findsOneWidget,
+    );
+    await disposeApp(tester);
+  });
+
   testWidgets('blocked users shows the offline state without a connection', (tester) async {
     await tallScreen(tester);
     server.offline = true;

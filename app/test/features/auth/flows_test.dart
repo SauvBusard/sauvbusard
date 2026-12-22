@@ -3,7 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/app/router.dart';
+import 'package:sauvbusard/app/shell.dart';
 import 'package:sauvbusard/features/auth/auth_keys.dart';
+import 'package:sauvbusard/features/settings/settings_keys.dart';
 
 import '../../support/feature_app.dart';
 import '../../support/test_app.dart';
@@ -42,6 +45,37 @@ void main() {
     expect(qa(AuthKeys.pendingStatus), findsNothing);
     final session = a.container(tester).read(sessionProvider) as SessionSignedIn;
     expect(session.user.status, AccountStatus.active);
+    await disposeApp(tester);
+  });
+
+  testWidgets('settings opened during the welcome stays open', (tester) async {
+    await bigSurface(tester);
+    var status = 'pending';
+    final a = FeatureApp(
+      db,
+      routes({'GET /me': (_) => ok(userJson(status: status))}),
+      session: SessionSignedIn(userFrom(status: 'pending')),
+    );
+    await a.open(tester, '/pending');
+    status = 'active';
+    await tester.tap(qa(AuthKeys.pendingRefresh));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(qa(AuthKeys.pendingWelcome), findsOneWidget);
+    await tester.tap(qa(ShellKeys.navSettings));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(qa(SettingsKeys.about), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1500));
+    await settle(tester);
+    expect(qa(SettingsKeys.about), findsOneWidget);
+    a.container(tester).read(routerProvider).pop();
+    await settle(tester);
+    await settle(tester);
+    expect(qa(AuthKeys.pendingWelcome), findsNothing);
+    expect(qa(ShellKeys.navMap), findsOneWidget);
     await disposeApp(tester);
   });
 

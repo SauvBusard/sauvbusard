@@ -58,6 +58,7 @@ class FakeServer {
   bool pseudonymTaken = false;
   bool lastAdmin = false;
   bool offline = false;
+  Map<String, Object?> reference = {};
   final List<String> log = [];
 
   SessionSignedIn session() => SessionSignedIn(
@@ -76,6 +77,8 @@ class FakeServer {
       throw DioException.connectionError(requestOptions: options as RequestOptions, reason: 'offline');
     }
     switch ((method, path)) {
+      case ('GET', '/reference'):
+        return (status: 200, body: reference);
       case ('GET', '/me'):
         return (status: 200, body: meJson());
       case ('PATCH', '/me'):
