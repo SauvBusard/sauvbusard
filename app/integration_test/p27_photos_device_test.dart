@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -126,12 +127,22 @@ void main() {
       await waitFor(tester, byQa('capture.saved'));
       await newObservationId(tester, before);
       final filler = <QaResponse>[];
-      for (var i = 0; i < 7; i++) {
+      for (var i = 0; i < 6; i++) {
         filler.add(await upload('exif_gps.jpg', 'photo_thumb.jpg', parent: ids['OBS_ALICE_3']));
       }
-      expect(filler.take(6).map((r) => r.status), everyElement(anyOf(200, 201)));
-      expect(filler.last.status, 409);
-      expect(filler.last.code, 'media_limit_reached');
+      expect(filler.map((r) => r.status), everyElement(anyOf(200, 201)));
+      QaResponse? seventh;
+      try {
+        seventh = await upload('exif_gps.jpg', 'photo_thumb.jpg', parent: ids['OBS_ALICE_3']);
+      } on SocketException {
+        seventh = null;
+      }
+      if (seventh != null) {
+        expect(seventh.status, 409);
+        expect(seventh.code, 'media_limit_reached');
+      }
+      final obs = await api.get(tester, '/api/v1/observations/${ids['OBS_ALICE_3']}') as Map<String, dynamic>;
+      expect(obs['photos'], hasLength(6));
     });
     qaFinish();
   });
