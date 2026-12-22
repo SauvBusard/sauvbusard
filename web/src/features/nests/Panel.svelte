@@ -157,7 +157,7 @@
 
       {#if can.exact}
         <section>
-          <h4>Lieu</h4>
+          <h3>Lieu</h3>
           <dl>
             <dt>Lieu-dit</dt><dd>{nest.lieu_dit ?? '–'}</dd>
             <dt>Commune (INSEE)</dt><dd>{nest.commune_insee ?? '–'}</dd>
@@ -168,21 +168,21 @@
         </section>
       {:else}
         <section>
-          <h4>Lieu</h4>
+          <h3>Lieu</h3>
           <dl><dt>Département</dt><dd>{nest.departement_code ?? '–'}</dd></dl>
         </section>
       {/if}
 
       {#if can.farmerContact && nest.farmer_contact}
         <section data-testid={TID.panelFarmerContact}>
-          <h4>Contact agriculteur</h4>
+          <h3>Contact agriculteur</h3>
           <p class="contact">{nest.farmer_contact}</p>
           <p class="help muted">Donnée personnelle : visible de l’auteur, des coordinateurs du secteur et des administrateurs.</p>
         </section>
       {/if}
 
       <section>
-        <h4>Suivi</h4>
+        <h3>Suivi</h3>
         <dl>
           <dt>Nid localisé</dt><dd class="tnum">{formatDate(nest.nest_found_on)}</dd>
           <dt>Envol prévu</dt><dd class="tnum">{formatDate(nest.fledging_on)}</dd>
@@ -198,7 +198,7 @@
 
       {#if visits.length}
         <section>
-          <h4>Dernières visites</h4>
+          <h3>Dernières visites</h3>
           <ul class="visits">
             {#each visits as v (v.id)}
               <li><span class="tnum">{formatDate(v.visited_at)}</span> <span class="muted">{v.eggs_seen ?? '–'} œuf(s) · {v.chicks_seen ?? '–'} poussin(s)</span></li>
@@ -209,7 +209,7 @@
 
       {#if nest.photos.length}
         <section>
-          <h4>Photos {nest.photos.length}</h4>
+          <h3>Photos {nest.photos.length}</h3>
           <div class="thumbs">
             {#each nest.photos.slice(0, 6) as photo, i (photo.id)}
               <Thumb url={photo.url_thumb} alt="Photo du nid {i + 1}" testid={TID.panelPhoto(i)} onopen={(e) => openMedia(i, e)} />
@@ -294,7 +294,7 @@
   .action .muted {
     margin-right: var(--space-1);
   }
-  h4 {
+  h3 {
     font: var(--text-xs);
     font-weight: 600;
     letter-spacing: 0.04em;

@@ -39,7 +39,7 @@
     <EmptyState title="Aucun événement" text="Rien à signaler sur votre compte." icon={ShieldAlertIcon} testid={TID.events.empty} />
   {:else}
     <div class="sb-table-wrap bleed">
-    <table class="sb-table" data-testid={TID.events.list}>
+    <table class="sb-table" aria-label="Journal de sécurité" data-testid={TID.events.list}>
       <thead><tr><th>Événement</th><th class="when">Date</th></tr></thead>
       <tbody>
         {#each events as event, i (event.at + event.kind + i)}
@@ -63,6 +63,14 @@
     margin: calc(-1 * var(--space-4));
     border: 0;
     border-radius: 0;
+  }
+  .bleed :global(th:first-child),
+  .bleed :global(td:first-child) {
+    padding-left: var(--space-4);
+  }
+  .bleed :global(th:last-child),
+  .bleed :global(td:last-child) {
+    padding-right: var(--space-4);
   }
   .sb-table tr.fresh td {
     background: var(--warning-surface);

@@ -17,7 +17,7 @@
     {#each SHORTCUTS as group (group.group)}
       <section>
         <h3>{group.group}</h3>
-        <table>
+        <table aria-label={group.group}>
           <tbody>
             {#each group.rows as row (row.keys + row.label)}
               <tr>

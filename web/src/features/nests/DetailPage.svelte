@@ -167,7 +167,7 @@
 
 <div class="screen" data-testid={TID.screen}>
   {#if query.error && !query.data}
-    <ErrorState title="Impossible de charger le nid" message="La fiche n’a pas pu être chargée ou n’existe pas." onretry={() => void query.refresh()} testid={TID.error} />
+    <ErrorState heading title="Impossible de charger le nid" message="La fiche n’a pas pu être chargée ou n’existe pas." onretry={() => void query.refresh()} testid={TID.error} />
   {:else if !nest || !can}
     <div data-testid={TID.loading}><Skeleton variant="rows" rows={8} /></div>
   {:else}

@@ -9,6 +9,7 @@
     code,
     onretry,
     align = 'start',
+    heading = false,
     testid,
   }: {
     title?: string;
@@ -16,13 +17,14 @@
     code?: string;
     onretry?: () => void;
     align?: 'start' | 'center';
+    heading?: boolean;
     testid?: string;
   } = $props();
 </script>
 
 <div class={['error', align]} role="alert" data-testid={testid}>
   <span class="icon"><CircleAlertIcon size={24} strokeWidth={1.5} aria-hidden="true" /></span>
-  <p class="title">{title}</p>
+  {#if heading}<h1 class="title" tabindex="-1">{title}</h1>{:else}<p class="title">{title}</p>{/if}
   {#if message}<p class="message">{message}</p>{/if}
   {#if code}<p class="code mono">{code}</p>{/if}
   {#if onretry}
