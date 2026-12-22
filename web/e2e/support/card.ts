@@ -50,19 +50,25 @@ export function multipart(bytes: Buffer, filename = 'card.jpg', type = 'image/jp
 
 export const putCard = (bearer: string | null, bytes: Buffer, type = 'image/jpeg') => call('/me/membership-card', bearer, { method: 'PUT', body: multipart(bytes, 'card', type) })
 
+// The server accepts a TOTP step only once and only after the last one used, and earlier specs may have consumed the current or the next step.
 export async function adminLogin(page: Page): Promise<void> {
   await login(page, 'admin_dan')
   await expect(page.getByTestId('auth.mfa.screen')).toBeVisible()
-  for (const offset of [0, 30_000]) {
+  const step = () => Math.floor(Date.now() / 30_000)
+  const first = step()
+  const attempt = async (offset: number): Promise<boolean> => {
     await page.getByTestId('auth.mfa.code').fill(totp(undefined, Date.now() + offset))
-    await page.getByTestId('auth.mfa.submit').click()
-    const outcome = await Promise.race([
-      page.getByTestId('topbar.account').waitFor({ state: 'visible' }).then(() => 'ok'),
-      page.getByTestId('auth.error').waitFor({ state: 'visible' }).then(() => 'refused')
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith('/auth/login/mfa') && r.request().method() === 'POST'),
+      page.getByTestId('auth.mfa.submit').click()
     ])
-    if (outcome === 'ok') return
+    if (!response.ok()) return false
+    await expect(page.getByTestId('topbar.account')).toBeVisible()
+    return true
   }
-  throw new Error('admin_dan: code refused twice')
+  if ((await attempt(0)) || (await attempt(30_000))) return
+  await expect.poll(step, { timeout: 40_000, intervals: [500] }).toBeGreaterThan(first)
+  if (!(await attempt(30_000))) throw new Error('admin_dan: code refused three times')
 }
 
 export const hasExif = (jpeg: Buffer): boolean => jpeg.includes(Buffer.from('Exif\0\0', 'binary'))
