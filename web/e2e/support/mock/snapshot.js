@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const SNAPSHOT_DIR = join(__dirname, '..', '..', '..', 'fixtures', 'sample-snapshot');
+export const SNAPSHOT_DIR = join(__dirname, '..', '..', '..', 'public', 'sample-snapshot');
 export const MAX_TOKENS = 5;
 
 const TYPES = { '.csv': 'text/csv', '.json': 'application/json', '.geojson': 'application/geo+json' };

@@ -67,7 +67,7 @@ jobs:
               - '.github/workflows/ci.yml'
             duckdb:
               - 'web/src/lib/opendata/**'
-              - 'web/fixtures/sample-snapshot/**'
+              - 'web/public/sample-snapshot/**'
               - 'qa/seed/expected.json'
               - 'qa/seed/dataset.json'
               - 'qa/seed/expected.mjs'
@@ -262,6 +262,8 @@ jobs:
       - run: pnpm run check
       - run: pnpm run test
       - run: pnpm run build
+        env:
+          VITE_SNAPSHOT_URL: https://api.example.test/snapshot/
       - run: node scripts/size.mjs
 
   web-duckdb:

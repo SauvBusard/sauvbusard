@@ -11,6 +11,7 @@ RUN npm install -g "pnpm@$(node -p "require('./package.json').packageManager.spl
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 COPY web/ ./
+RUN rm -rf public/sample-snapshot
 COPY docs/api/openapi.yaml /w/docs/api/openapi.yaml
 COPY --from=jpegli /out/ ./public/jpegli/
 COPY brand/partners/lpo-54-55-88.png ./public/partners/lpo-54-55-88.png

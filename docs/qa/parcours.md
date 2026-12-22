@@ -909,7 +909,7 @@ Non testé par les parcours : la purge d'un compte `pending` ou `rejected` aprè
 
 ### P54 Données réservées aux membres validés et jetons d'accès — web
 
-Le snapshot (`/snapshot/*`) exige `Authorization: Bearer` (jeton de session ou jeton d'accès personnel) ; la décision du propriétaire : données ouvertes aux inscrits validés uniquement, jamais en accès libre. Le site charge manifeste et fichiers avec son `fetch` authentifié (renouvellement du jeton sur 401, une reprise), les confie à DuckDB-WASM en tampons mémoire puis libère les tampons ; rien n'est écrit dans IndexedDB, Cache Storage ni localStorage ; la déconnexion arrête DuckDB. `web/fixtures/sample-snapshot/` ne sert qu'aux tests (`web/e2e/support/mock/snapshot.js`) et n'est plus publié par le site.
+Le snapshot (`/snapshot/*`) exige `Authorization: Bearer` (jeton de session ou jeton d'accès personnel) ; la décision du propriétaire : données ouvertes aux inscrits validés uniquement, jamais en accès libre. Le site charge manifeste et fichiers avec son `fetch` authentifié (renouvellement du jeton sur 401, une reprise), les confie à DuckDB-WASM en tampons mémoire puis libère les tampons ; rien n'est écrit dans IndexedDB, Cache Storage ni localStorage ; la déconnexion arrête DuckDB. `web/public/sample-snapshot/` ne sert qu'aux tests (`web/e2e/support/mock/snapshot.js`) et n'est plus publié par le site.
 
 Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 27.
 

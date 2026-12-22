@@ -17,7 +17,7 @@ Entièrement fictif : pseudonymes `obs_*`, aucun email (connexion par pseudonyme
 node seed/build.mjs && node seed/expected.mjs && node seed/validate.mjs && node seed/expected.mjs --check
 ```
 
-Le snapshot de démonstration du site (`web/fixtures/sample-snapshot/`) est produit depuis `dataset.json` par `web/scripts/refresh-sample.sh` ; à relancer après tout changement de `dataset.json`. Les tests DuckDB du site le comparent à `expected.json` : `cd web && pnpm install --frozen-lockfile && pnpm run gen && pnpm run test:duckdb` (ignorés par `pnpm test`).
+Le snapshot de démonstration du site (`web/public/sample-snapshot/`) est produit depuis `dataset.json` par `web/scripts/refresh-sample.sh` ; à relancer après tout changement de `dataset.json`. Les tests DuckDB du site le comparent à `expected.json` : `cd web && pnpm install --frozen-lockfile && pnpm run gen && pnpm run test:duckdb` (ignorés par `pnpm test`).
 
 Les comptes sans `membership_card` restent `not_required`. Le seed accepte `membership_card: {state, file?, resubmit_reason?, submitted_at?, requested_at?, verified_at?, verified_by?}` (`docs/architecture.md` §11).
 
