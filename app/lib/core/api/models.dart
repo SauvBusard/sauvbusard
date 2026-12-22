@@ -372,6 +372,7 @@ class Reference {
     required this.accountDeletionGraceDays,
     required this.dataController,
     required this.privacyContactEmail,
+    this.supportContact = '',
     required this.blurGridM,
     required this.nestStatusTransitions,
     required this.departements,
@@ -395,6 +396,7 @@ class Reference {
           (json['account_deletion_grace_days'] as num?)?.toInt() ?? 28,
       dataController: json['data_controller'] as String? ?? '',
       privacyContactEmail: json['privacy_contact_email'] as String? ?? '',
+      supportContact: json['support_contact'] as String? ?? '',
       blurGridM: (json['blur_grid_m'] as num?)?.toInt() ?? 5000,
       nestStatusTransitions: transitions,
       departements: [
@@ -415,6 +417,7 @@ class Reference {
   final int accountDeletionGraceDays;
   final String dataController;
   final String privacyContactEmail;
+  final String supportContact;
   final int blurGridM;
   final Map<String, List<String>> nestStatusTransitions;
   final List<Departement> departements;
