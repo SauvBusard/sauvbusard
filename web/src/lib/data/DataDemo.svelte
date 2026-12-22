@@ -11,6 +11,7 @@
     reportStale({
       title: 'Effectif modifié',
       mine: { count, remarks: 'Mâle posé sur la parcelle', protection_methods: ['CGT', 'SA'] },
+      updatedBy: 'obs_camille',
       record: { updated_at: '2026-12-21T10:12:00.000Z', count: 7, remarks: 'Femelle observée', protection_methods: ['CGT'] },
       labels: { count: 'Effectif', remarks: 'Remarques', protection_methods: 'Protections' },
       keepMine: async (version) => void log.push(`réécriture avec ${version}`),

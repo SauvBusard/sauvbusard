@@ -244,6 +244,17 @@ describe('412 conflicts', () => {
     expect(keepMine).toHaveBeenCalledWith('v9');
   });
 
+  it('keeps the editor pseudonym of a conflict, null when blank', () => {
+    const { m } = rig();
+    const keepMine = vi.fn(async () => {});
+    m.reportStale({ title: 'Fiche', mine: { a: 1 }, record: { updated_at: 'v9', a: 2 }, updatedBy: 'obs_alice', keepMine });
+    m.reportStale({ title: 'Fiche', mine: { a: 1 }, record: { updated_at: 'v9', a: 2, updated_by_pseudonym: '  ' }, keepMine });
+    expect(m.conflicts.map((c) => c.updatedBy)).toEqual(['obs_alice', null]);
+    expect(m.conflicts.map((c) => c.updatedAt)).toEqual(['v9', 'v9']);
+    m.reportStale({ title: 'Fiche', mine: { a: 1 }, record: { updated_at: 'v9', a: 2 }, updatedAt: '2026-12-22T09:00:00Z', keepMine });
+    expect(m.conflicts[2]!.updatedAt).toBe('2026-12-22T09:00:00Z');
+  });
+
   it('conflictRows compares structurally', () => {
     expect(conflictRows({ moves: [1, 2], x: null }, { moves: [1, 2] })).toEqual([]);
   });

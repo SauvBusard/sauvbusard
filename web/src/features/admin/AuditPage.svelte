@@ -19,13 +19,18 @@
   import { formatDate, formatDateTime } from '../../lib/ui/format';
   import { adminMessage, ENTITY_LABEL, EVENT_SHORT, getAudit, getEvents, getSectors, getUsers, TARGET_LABEL, type AdminEvent, type AuditEntry } from './api';
   import { auditDetail, detailSummary } from './auditDetail';
+  import { AUDIT_TARGET_TYPES, tabFromParams, targetFromParams, targetQuery, targetScope, targetToParams, type AuditTargetType } from '../../lib/url/auditTarget';
+  import { readParams, setParams } from '../../lib/url';
   import { fullReference, loadFullReference } from '../../lib/table/reference.svelte';
   import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
   import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
-  let tab = $state('events');
+  const initial = readParams();
+  let tab = $state(tabFromParams(initial) === 'acces' ? 'access' : 'events');
+  let targetType = $state<AuditTargetType | ''>(targetFromParams(initial).type);
+  let targetId = $state(targetFromParams(initial).id);
   let actor = $state('');
   let target = $state('');
   let from = $state('');
@@ -85,6 +90,7 @@
   function query(after: string | null): Record<string, string | number | null> {
     const q: Record<string, string | number | null> = { limit: 50, actor_id: actor || null, from: from || null, to: to || null, cursor: after };
     if (tab === 'events') q.target_id = target.trim() || null;
+    else Object.assign(q, targetQuery({ type: targetType, id: targetId }));
     return q;
   }
 
@@ -112,9 +118,19 @@
   }
 
   $effect(() => {
-    void [tab, actor, from, to];
+    void [tab, actor, from, to, targetType];
     void load(false);
   });
+
+  $effect(() => {
+    setParams({ journal: tab === 'access' ? 'acces' : null, ...targetToParams({ type: targetType, id: targetId }) }, 'replace');
+  });
+
+  let idTimer: ReturnType<typeof setTimeout> | undefined;
+  function onTargetId() {
+    clearTimeout(idTimer);
+    idTimer = setTimeout(() => load(false), 300);
+  }
 
   let targetTimer: ReturnType<typeof setTimeout> | undefined;
   function onTarget() {
@@ -123,7 +139,8 @@
   }
 
   function auditScope(): string[] {
-    return [actor && `acteur ${actor}`, target && `cible ${target}`, from && `du ${from}`, to && `au ${to}`].filter((x): x is string => !!x);
+    const entity = tab === 'access' ? targetScope({ type: targetType, id: targetId }) : null;
+    return [actor && `acteur ${actor}`, target && `cible ${target}`, entity && `cible ${entity}`, from && `du ${from}`, to && `au ${to}`].filter((x): x is string => !!x);
   }
 
   function exportCsv() {
@@ -143,7 +160,11 @@
     target = '';
     from = '';
     to = '';
+    targetType = '';
+    targetId = '';
   }
+
+  const typeOptions = AUDIT_TARGET_TYPES.map((value) => ({ value, label: ENTITY_LABEL[value] ?? value }));
 </script>
 
 <section class="adm-page" data-testid={TID.audit.screen}>
@@ -167,10 +188,13 @@
     <div class="sel"><Select label="Acteur" bind:value={actor} options={actorOptions} placeholder="Tous" testid={TID.audit.actor} /></div>
     {#if tab === 'events'}
       <div class="grow"><TextField label="Cible (identifiant)" bind:value={target} oninput={onTarget} autocomplete="off" mono testid={TID.audit.target} /></div>
+    {:else}
+      <div class="sel"><Select label="Type de cible" bind:value={targetType} options={typeOptions} placeholder="Tous" testid={TID.audit.targetType} /></div>
+      <div class="grow"><TextField label="Identifiant de la cible" bind:value={targetId} oninput={onTargetId} disabled={!targetType} autocomplete="off" mono testid={TID.audit.targetId} /></div>
     {/if}
     <DateField label="Du" bind:value={from} testid={TID.audit.from} />
     <DateField label="Au" bind:value={to} testid={TID.audit.to} />
-    {#if actor || target || from || to}<Button variant="quiet" onclick={reset}>Effacer les filtres</Button>{/if}
+    {#if actor || target || from || to || targetType}<Button variant="quiet" onclick={reset}>Effacer les filtres</Button>{/if}
   </div>
 
   {#if error && !rows.length}

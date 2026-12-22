@@ -39,6 +39,17 @@ export const TID = {
     fresh: (i: number) => `account.security_events.row.${i}.new`,
     empty: 'account.security_events.empty',
   },
+  sessions: {
+    section: 'account.sessions',
+    list: 'account.sessions.list',
+    row: (i: number) => `account.sessions.row.${i}`,
+    current: (i: number) => `account.sessions.row.${i}.current`,
+    revoke: (i: number) => `account.sessions.row.${i}.revoke`,
+    revokeOthers: 'account.sessions.revoke_others',
+    empty: 'account.sessions.empty',
+    error: 'account.sessions.error',
+    confirm: 'account.sessions.confirm',
+  },
   prefs: {
     theme: 'account.prefs.theme',
     density: 'account.prefs.density',
@@ -67,6 +78,11 @@ export const TID = {
     unblock: (id: string) => `account.blocked.row.${id}.unblock`,
   },
   export: 'account.export',
+  storage: {
+    section: 'account.storage',
+    photoQuota: 'account.storage.photo_quota',
+    videoUsage: 'account.storage.video_usage',
+  },
   delete: {
     open: 'account.delete',
     dialog: 'account.delete.dialog',
