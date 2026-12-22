@@ -1,6 +1,6 @@
 # Fiches des stores
 
-Index pour l'agent navigateur (« Claude dans Chrome ») et pour les humains. Les procédures complètes sont dans `docs/release/` : `play-console.md`, `app-store-connect.md`. Tous les textes sont en français (fr-FR).
+Index pour l'agent navigateur (« Claude dans Chrome ») et pour les humains. Les procédures de saisie pour l'agent navigateur sont `android/console.md` et `ios/connect.md` (elles s'arrêtent avant la soumission) ; la mise en place des comptes est dans `docs/release/` : `play-console.md`, `app-store-connect.md`. Tous les textes sont en français (fr-FR).
 
 ## Fichier vers champ de console
 
@@ -39,29 +39,41 @@ Index pour l'agent navigateur (« Claude dans Chrome ») et pour les humains. Le
 
 Les fichiers `.txt` sont écrits sans retour à la ligne final : copier leur contenu tel quel.
 
-## Tailles des captures (produites par T13 dans `store/screenshots/`)
+## Captures
 
-| Cible | Dossier | Taille (px) | Nombre |
-|---|---|---|---|
-| Play, téléphone | `android/phone/` | 1080 x 1920 | 5 |
-| Play, tablette 7 pouces | `android/tablet7/` | 1200 x 1920 | 5 |
-| Play, tablette 10 pouces | `android/tablet10/` | 1600 x 2560 | 5 |
-| Play, image de présentation | `android/feature-graphic.png` | 1024 x 500 | 1 |
-| Play, icône | `android/icon-512.png` | 512 x 512 | 1 |
-| App Store, iPhone 6,9 pouces | `ios/iphone-6.9/` | 1290 x 2796 | 5 |
-| App Store, iPhone 6,5 pouces | `ios/iphone-6.5/` | 1242 x 2688 | 5 |
-| App Store, iPad 13 pouces | `ios/ipad-13/` | 2064 x 2752 | 5 |
+Générées, pas dessinées à la main : `app/tool/store/store_screenshots_test.dart` rend l'app réelle (polices fournies, données fictives des tests, tuiles de carte factices, aucune personne ni nid réel) à la taille exacte de chaque magasin, sans émulateur. Une seule commande, depuis la racine :
 
-Noms : `01-carte.png`, `02-saisie.png`, `03-detail.png`, `04-nid.png`, `05-stats.png`.
+```
+store/generate.sh
+```
+
+Elle lance `flutter test tool/store/store_screenshots_test.dart` (hors de la suite normale : le fichier est sous `app/tool/`, `flutter test` seul ne le lance pas), crée l'icône 512 puis exécute `store/check.sh` (longueurs des textes, tailles, absence de canal alpha). Prérequis : `app/tool/gen.sh` déjà exécuté, ImageMagick. Filtres pour itérer : `STORE_TARGETS=play-phone,ios-6.9`, `STORE_SHOTS=carte,nid` (depuis `app/`, avec `STORE_OUT=../store/screenshots`).
+
+| Cible | Dossier (`screenshots/`) | Taille (px) | Nombre | Variante légendée |
+|---|---|---|---|---|
+| Play, téléphone | `android/phone/` | 1080 x 1920 | 8 | `phone-marketing/` |
+| Play, tablette 7 pouces | `android/tablet7/` | 1200 x 1920 | 8 | non |
+| Play, tablette 10 pouces | `android/tablet10/` | 1600 x 2560 | 8 | non |
+| Play, image de présentation | `android/feature-graphic.png` | 1024 x 500 | 1 | |
+| Play, icône | `android/icon-512.png` | 512 x 512 | 1 | |
+| App Store, iPhone 6,9 pouces | `ios/iphone-6.9/` | 1290 x 2796 | 10 | `iphone-6.9-marketing/` |
+| App Store, iPhone 6,5 pouces | `ios/iphone-6.5/` | 1242 x 2688 | 10 | non |
+| App Store, iPad 13 pouces | `ios/ipad-13/` | 2064 x 2752 | 10 | `ipad-13-marketing/` |
+
+L'app accepte les tablettes (aucune restriction dans `AndroidManifest.xml`) et l'iPad (`TARGETED_DEVICE_FAMILY = "1,2"` et orientations iPad dans `Info.plist`) : les jeux tablette et iPad sont donc nécessaires.
+
+Ordre Play : `01-carte`, `02-legende`, `03-saisie`, `04-nid`, `05-stats`, `06-inscription`, `07-carte-sombre`, `08-nid-sombre`. Ordre App Store : `01-carte`, `02-legende`, `03-saisie`, `04-observations`, `05-nid`, `06-stats`, `07-inscription`, `08-attente`, `09-securite`, `10-plein-soleil`. Les fichiers `*-marketing/` sont les mêmes écrans dans un cadre avec une légende française ; les envoyer à la place des bruts seulement si le propriétaire le demande.
 
 Exigences relevées dans la documentation des stores en décembre 2026 (à revérifier dans la console, elles évoluent) :
 
 - Play : JPEG ou PNG 24 bits sans alpha ; icône 32 bits PNG avec alpha, 512 x 512, 1024 Ko maximum ; image de présentation 1024 x 500 sans alpha ; téléphone 2 à 8 captures, côtés de 320 à 3840 px, grand côté au plus 2,3 fois le petit ; tablettes : au moins 4 captures recommandées pour les formats concernés.
 - App Store : JPEG ou PNG sans canal alpha, 1 à 10 captures par taille ; tailles acceptées pour 6,9 pouces : 1260 x 2736, 1290 x 2796 ou 1320 x 2868 ; pour 6,5 pouces : 1284 x 2778 ou 1242 x 2688 ; iPad 13 pouces : 2064 x 2752 ou 2048 x 2732. La console peut aussi demander une taille iPhone 6,1 pouces (1179 x 2556) : non vérifié, si la console la réclame, signaler au propriétaire.
 
-Contrôle des canaux alpha (à lancer après T13) : `magick identify -format '%f %w x %h alpha=%A\n' store/screenshots/*/*/*.png store/screenshots/android/*.png`. Si `alpha=True` apparaît, aplatir avec `magick in.png -background white -alpha remove -alpha off out.png`.
+Le contrôle des tailles et des canaux alpha est fait par `store/check.sh` (les captures sont écrites sans alpha).
 
 ## Contrôle des longueurs
+
+`store/check.sh` fait ce contrôle (et échoue si une limite est dépassée). Équivalent manuel :
 
 À la racine du dépôt :
 
