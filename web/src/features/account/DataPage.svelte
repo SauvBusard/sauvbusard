@@ -27,6 +27,7 @@
     () => undefined,
   );
   const photoQuota = $derived(photoQuotaBytes(limits));
+  const photoUsage = $derived(usageOf(session.me?.photo_bytes_used, photoQuota));
   const videoUsage = $derived(usageOf(session.me?.video_bytes_used, videoQuotaBytes(limits)));
 
   let exporting = $state(false);
@@ -94,6 +95,9 @@
 
   <Section title="Espace de stockage" description="Ce que vos médias peuvent occuper sur le serveur." testid={TID.storage.section}>
     <p data-testid={TID.storage.photoQuota}>{photoQuotaLine(photoQuota)}</p>
+    {#if photoUsage}
+      <Meter label="Photos" value={photoUsage.ratio * 100} high={90} text={photoUsage.text} testid={TID.storage.photoUsage} />
+    {/if}
     {#if videoUsage}
       <Meter label="Vidéos" value={videoUsage.ratio * 100} high={90} text={videoUsage.text} testid={TID.storage.videoUsage} />
     {/if}
