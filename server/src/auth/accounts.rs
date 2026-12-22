@@ -14,6 +14,12 @@ pub const RECOVERY_CODE_COUNT: usize = 10;
 const MFA_FAILURE_LIMIT: i64 = 10;
 const MFA_FAILURE_WINDOW_H: i64 = 1;
 const MFA_LOCK_MIN: i64 = 15;
+const MFA_LOCK_MAX_MIN: i64 = 24 * 60;
+
+pub fn mfa_lock_minutes(previous_lockouts: i64) -> i64 {
+    let factor = 4_i64.saturating_pow(previous_lockouts.clamp(0, 6) as u32);
+    (MFA_LOCK_MIN * factor).min(MFA_LOCK_MAX_MIN)
+}
 const RECOVER_FAILURE_LIMIT: i64 = 5;
 const RECOVER_LOCK_H: i64 = 1;
 pub const RESET_CODE_TTL_MIN: i64 = 30;
@@ -239,7 +245,7 @@ pub async fn check_second_factor(
     let now = state.clock.now();
     let at = time::fmt(now);
     let row = sqlx::query(
-        "SELECT totp_secret, totp_pending_secret, totp_last_step, mfa_failures, mfa_failures_since, mfa_locked_until FROM users WHERE id = ?",
+        "SELECT totp_secret, totp_pending_secret, totp_last_step, mfa_failures, mfa_failures_since, mfa_locked_until, mfa_lockouts FROM users WHERE id = ?",
     )
     .bind(user_id)
     .fetch_one(&mut *conn)
@@ -274,7 +280,7 @@ pub async fn check_second_factor(
     }
     if ok {
         sqlx::query(
-            "UPDATE users SET mfa_failures = 0, mfa_failures_since = NULL, mfa_locked_until = NULL WHERE id = ?",
+            "UPDATE users SET mfa_failures = 0, mfa_failures_since = NULL, mfa_locked_until = NULL, mfa_lockouts = 0 WHERE id = ?",
         )
         .bind(user_id)
         .execute(&mut *conn)
@@ -299,10 +305,12 @@ pub async fn check_second_factor(
     if failures >= MFA_FAILURE_LIMIT {
         failures = 0;
         since_s = None;
-        locked = Some(time::fmt(now + Duration::minutes(MFA_LOCK_MIN)));
+        locked = Some(time::fmt(
+            now + Duration::minutes(mfa_lock_minutes(row.get::<i64, _>("mfa_lockouts"))),
+        ));
     }
     sqlx::query(
-        "UPDATE users SET mfa_failures = ?, mfa_failures_since = ?, mfa_locked_until = COALESCE(?, mfa_locked_until) WHERE id = ?",
+        "UPDATE users SET mfa_failures = ?1, mfa_failures_since = ?2, mfa_locked_until = COALESCE(?3, mfa_locked_until), mfa_lockouts = mfa_lockouts + (?3 IS NOT NULL) WHERE id = ?4",
     )
     .bind(failures)
     .bind(since_s)
@@ -399,7 +407,7 @@ pub async fn reset_totp(
     let at = state.clock.stamp();
     sqlx::query(
         "UPDATE users SET totp_secret = NULL, totp_pending_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL,
-         mfa_failures = 0, mfa_failures_since = NULL, mfa_locked_until = NULL, updated_at = ? WHERE id = ?",
+         mfa_failures = 0, mfa_failures_since = NULL, mfa_locked_until = NULL, mfa_lockouts = 0, updated_at = ? WHERE id = ?",
     )
     .bind(&at)
     .bind(user_id)

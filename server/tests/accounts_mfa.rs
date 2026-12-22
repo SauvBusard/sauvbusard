@@ -355,6 +355,48 @@ async fn ten_wrong_codes_in_an_hour_lock_2fa_for_fifteen_minutes() {
 }
 
 #[tokio::test]
+async fn repeated_lockouts_lock_for_longer_until_a_good_code_resets_them() {
+    use sauvbusard_server::auth::accounts::mfa_lock_minutes;
+    assert_eq!(
+        [0, 1, 2, 3, 9].map(mfa_lock_minutes),
+        [15, 60, 240, 960, 1440]
+    );
+    let app = TestApp::seeded().await;
+    let (_, token) = active_user(&app, "escalade_test").await;
+    let (secret, _) = enrol(&app, &token).await;
+    app.state.clock.advance(Duration::seconds(30));
+    let burn = || async {
+        for _ in 0..2 {
+            let ch = challenge(&app, "escalade_test").await;
+            for _ in 0..5 {
+                let (s, _, _) = mfa_login(&app, &ch, "000000").await;
+                assert_eq!(s, StatusCode::UNAUTHORIZED);
+            }
+        }
+    };
+    burn().await;
+    app.state.clock.advance(Duration::minutes(16));
+    burn().await;
+    app.state.clock.advance(Duration::minutes(16));
+    let (s, _, v) = app.login("escalade_test", PASSWORD).await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::TOO_MANY_REQUESTS, Some("mfa_locked")),
+        "the second lockout lasts an hour"
+    );
+    app.state.clock.advance(Duration::minutes(46));
+    let ch = challenge(&app, "escalade_test").await;
+    let (s, _, _) = mfa_login(&app, &ch, &app.totp(&secret, 0)).await;
+    assert_eq!(s, StatusCode::OK);
+    let lockouts: i64 =
+        sqlx::query_scalar("SELECT mfa_lockouts FROM users WHERE pseudonym = 'escalade_test'")
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(lockouts, 0);
+}
+
+#[tokio::test]
 async fn failure_window_is_one_hour() {
     let app = TestApp::seeded().await;
     let (_, token) = active_user(&app, "fenetre_test").await;

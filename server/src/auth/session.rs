@@ -1,5 +1,5 @@
 use super::accounts::{blocked_for, revoke_all_families};
-use super::extract::MeUser;
+use super::extract::{ClientIp, MeUser};
 use super::{me_json, token};
 use crate::app::AppState;
 use crate::domain::time;
@@ -238,11 +238,26 @@ fn presented_token(
     }
 }
 
+const SESSION_CALLS_PER_LOGIN_BUDGET: u32 = 6;
+
+fn throttle_session_calls(state: &AppState, ip: &str) -> ApiResult<()> {
+    state
+        .limiter
+        .check(
+            &format!("session:{ip}"),
+            state.config.auth_rate_limit_per_min * SESSION_CALLS_PER_LOGIN_BUDGET,
+            std::time::Duration::from_secs(60),
+        )
+        .map_err(ApiError::rate_limited)
+}
+
 pub async fn refresh(
     State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
     headers: HeaderMap,
     body: Bytes,
 ) -> ApiResult<Response> {
+    throttle_session_calls(&state, &ip)?;
     let (presented, _) = presented_token(&state, &headers, &body)?;
     let Some(presented) = presented else {
         return Err(ApiError::unauthorized("refresh_invalid"));
@@ -320,9 +335,11 @@ pub async fn refresh(
 
 pub async fn logout(
     State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
     headers: HeaderMap,
     body: Bytes,
 ) -> ApiResult<Response> {
+    throttle_session_calls(&state, &ip)?;
     let (presented, from_cookie) = presented_token(&state, &headers, &body)?;
     if let Some(t) = presented {
         let hash = token::hash_refresh(&t);
