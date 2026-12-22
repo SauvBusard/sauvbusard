@@ -16,7 +16,7 @@ COPY --from=jpegli /out/ ./public/jpegli/
 COPY brand/partners/lpo-54-55-88.png ./public/partners/lpo-54-55-88.png
 ARG PUBLIC_API_URL=https://api-bird.bb-bbb.com
 ARG PUBLIC_SNAPSHOT_URL=
-RUN VITE_BASE=/ VITE_SNAPSHOT_URL="${PUBLIC_SNAPSHOT_URL:-$PUBLIC_API_URL/snapshot/}" pnpm build
+RUN VITE_BASE=/ VITE_API_URL="$PUBLIC_API_URL/api/v1" VITE_SNAPSHOT_URL="${PUBLIC_SNAPSHOT_URL:-$PUBLIC_API_URL/snapshot/}" pnpm build
 
 FROM caddy:2-alpine
 RUN adduser -D -u 10001 www && chown -R www /srv

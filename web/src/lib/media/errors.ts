@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   video_frame_rate_exceeded: 'Plus de 30 images par seconde.',
   video_bitrate_exceeded: 'Débit trop élevé : 4 Mbit/s au plus.',
   video_quota_exceeded: 'Quota de vidéos dépassé : supprimez d’anciennes vidéos.',
+  photo_quota_exceeded: 'Quota de photos atteint : supprimez d’anciennes photos (la corbeille compte aussi) puis réessayez.',
   storage_full: 'Le stockage des médias du serveur est plein.',
   upload_checksum_mismatch: 'L’envoi a été corrompu : recommencez.',
   upload_offset_mismatch: 'Reprise de l’envoi impossible : recommencez.',
