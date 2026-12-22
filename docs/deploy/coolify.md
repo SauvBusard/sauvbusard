@@ -123,7 +123,8 @@ La CI (`ci.yml`, jobs `docker-compose` et `docker-build`) valide `docker-compose
 
    La commande affiche l'identifiant du compte puis 10 codes de secours, montrés une seule fois : les noter dans le gestionnaire de mots de passe. Le serveur lit `ACCOUNT_SECRETS_KEY` dans l'environnement du conteneur ; aucune option supplémentaire n'est nécessaire.
 3. Activer la double authentification de l'administrateur (obligatoire pour toute route d'administration) : ouvrir `https://bird.bb-bbb.com/`, se connecter avec le pseudonyme, aller dans **Compte** puis **Sécurité** (`/compte/securite`), saisir le mot de passe, scanner le QR code (ou saisir la clé) dans une application TOTP, puis saisir le premier code. La session passe en 2FA et la section **Administration** devient utilisable ; les inscriptions en attente s'y valident. Mot de passe oublié ou 2FA perdue : `reset-password --pseudonym <p>` et `reset-2fa --pseudonym <p>` se lancent de la même façon (`docker exec`).
-4. Vérifications :
+4. Santé des services : chaque service durable (`s3`, `server`, `backup`, `web`) déclare un `healthcheck` dans `docker-compose.yml`, que Coolify affiche (« Running (healthy) »). Les services à exécution unique `s3-init` et `db-restore` portent `exclude_from_hc: true` : leur arrêt normal ne dégrade pas l'état de la pile. Cette clé est propre à Coolify ; pour valider le fichier avec Docker seul : `grep -v '^    exclude_from_hc:' docker-compose.yml | docker compose -f - config -q`.
+5. Vérifications :
 
    ```bash
    curl -fsS https://api-bird.bb-bbb.com/api/v1/health            # {"db":"ok","status":"ok",...}

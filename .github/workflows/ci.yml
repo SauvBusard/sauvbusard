@@ -268,7 +268,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker compose -f docker-compose.yml config -q
+      - name: Validate compose (without the Coolify-only exclude_from_hc key)
+        run: grep -v '^    exclude_from_hc:' docker-compose.yml | docker compose -f - config -q
         env:
           PRIVACY_CONTACT_EMAIL: privacy@example.test
 
