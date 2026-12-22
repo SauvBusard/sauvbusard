@@ -54,6 +54,8 @@ Types de données collectées (cocher uniquement ceux-ci ; aucune adresse e-mail
 | Infos personnelles | ID utilisateur | Oui | Non | Oui | Gestion du compte, fonctionnalités de l'app |
 | Position | Position précise | Oui | Non | Oui pour saisir une observation | Fonctionnalités de l'app (uniquement pendant l'utilisation, jamais en arrière-plan) |
 | Photos et vidéos | Photos | Oui | Non | Non | Fonctionnalités de l'app |
+| Photos et vidéos | Photos (carte d'adhérent LPO jointe à l'inscription, conservée tant que le compte existe, visible de la personne et des administrateurs seulement) | Oui | Non | Oui à l'inscription quand le serveur l'exige (`REGISTRATION_REQUIRES_MEMBERSHIP_CARD`, actif par défaut) | Gestion du compte |
+| Infos personnelles | Autres infos (numéro d'adhérent et nom lisibles sur la carte d'adhérent) | Oui | Non | Oui à l'inscription (même condition) | Gestion du compte |
 | Photos et vidéos | Vidéos (courtes, sans son) | Oui | Non | Non | Fonctionnalités de l'app |
 | Activité dans l'app | Autre contenu généré par les utilisateurs (observations, nids, notes, votes, recommandations, signalements, utilisateurs masqués) | Oui | Non | Non | Fonctionnalités de l'app, sécurité et prévention de la fraude (modération) |
 

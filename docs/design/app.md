@@ -337,7 +337,8 @@ Appui : lance la synchro (comme aujourd'hui) et, si quelque chose est en erreur,
   1. sécurité (`security.banner`, `warningContainer`) : « Votre mot de passe a été réinitialisé par un administrateur le … » + « Voir » ; fermable.
   2. échec de synchro (`sync.status` porté ici) : `dangerContainer`, « Synchro impossible, nouvel essai plus tard » + « Réessayer ».
   3. hors ligne (`shell.offline_banner`) : `infoContainer` (calme, pas rouge), icône `cloud_off`, « Hors ligne – vos saisies seront envoyées plus tard ». Visible tant que le réseau est coupé, sauf sur la carte où il se replie après 5 s en ne laissant que la puce « Hors ligne » (voir § 6.4 pour la clé).
-  4. administration (admins seulement, onglet Carte seulement) : une ligne, deux segments appuyables : « 1 compte en attente » (`shell.admin_pending_banner`) · « 5 signalements » (`admin.reports_banner`), chacun ouvre le tableau de bord web. Fermable pour la session.
+  4. carte d'adhérent demandée (`shell.card_banner`, `infoContainer`, compte actif avec `membership_card.state = requested`) : voir « Carte d'adhérent LPO d'un compte actif ».
+  5. administration (admins seulement, onglet Carte seulement) : une ligne, deux segments appuyables : « 1 compte en attente » (`shell.admin_pending_banner`) · « 5 signalements » (`admin.reports_banner`), chacun ouvre le tableau de bord web. Fermable pour la session.
 - La pile pousse le contenu (elle ne le recouvre pas) ; sur la carte elle se superpose en haut de la carte, sous la barre.
 
 ### 3.3 Pages, feuilles, dialogues
@@ -418,6 +419,12 @@ Une seule page qui défile, trois groupes titrés.
 │  [ Bénévole du groupe local, présenté par… ]    │
 │                                       0/280     │
 │                                                 │
+│  Votre adhésion à la LPO                        │ auth.register.card (si Reference.membership_card.required)
+│  Carte d'adhérent LPO                           │
+│  Pour vérifier votre adhésion, joignez une      │ caption (texte exact : reference.md)
+│  photo de votre carte d'adhérent LPO…           │
+│  [ 📷 Prendre une photo ] [ 🖼 Galerie ]         │ auth.register.card.camera, .gallery
+│                                                 │
 │  Vos engagements                                │
 │  ☐ J'accepte la politique de confidentialité    │ auth.register.consent
 │     Lire la politique ›                         │ auth.register.policy_link
@@ -432,6 +439,29 @@ Une seule page qui défile, trois groupes titrés.
 
 - Le bouton collant est désactivé tant que les deux cases ne sont pas cochées (exigé par P01/P33) ; une ligne `caption` au-dessus explique : « Cochez les deux engagements pour continuer ».
 - La clé `auth.register.email` disparaît avec le contrat v2 (inscription sans e-mail, tâche T31).
+
+#### 4.2.1 Carte d'adhérent LPO (inscription)
+
+Groupe « Votre adhésion à la LPO » entre « Pour l'administrateur » et « Vos engagements », affiché seulement si `Reference.membership_card.required` (lu avant l'écran, comme `privacy_policy_version`). Textes exacts : `reference.md` « Carte d'adhérent LPO ».
+
+États du groupe :
+
+| État | Rendu | Clés |
+|---|---|---|
+| vide | libellé, aide, aide secondaire, deux boutons contour 56 px côte à côte | `auth.register.card`, `auth.register.card.camera`, `auth.register.card.gallery` |
+| préparation | les boutons laissent place à une ligne indicateur circulaire + « Préparation de l'image… » (`aria-live` poli) ; décodage `decodePhoto`, encodage jpegli dans un isolate, jamais sur le fil principal | `auth.register.card` |
+| prête | aperçu 120 px de haut, coins 12, bordure `outline`, légende « Carte prête à l'envoi », boutons texte « Retoucher » (ouvre l'éditeur photo existant `/photo-editor` : rotation, recadrage, luminosité ; le résultat est réencodé) et « Changer » (rouvre le choix appareil ou galerie) | `auth.register.card.preview`, `auth.register.card.edit`, `auth.register.card.change` |
+| erreur | ligne `danger` sous les boutons : « Image trop petite… » (`PhotoTooSmallException`) ou « Impossible de lire cette image… » ; les boutons restent | `auth.register.card.error` |
+
+- Le bouton collant « Créer mon compte » est désactivé tant que la carte n'est pas prête (si exigée) et que les deux cases ne sont pas cochées ; la ligne d'explication devient « Ajoutez votre carte d'adhérent et cochez les deux engagements pour continuer ».
+- L'image prête vit en mémoire de l'écran seulement (aucun fichier, aucune table drift, aucune outbox).
+- Accessibilité : l'aperçu a pour libellé « Aperçu de votre carte d'adhérent » ; chaque changement d'état est annoncé ; cibles ≥ 48 px.
+
+Envoi : après `201` de `POST /auth/register`, la session est enregistrée et l'app passe **tout de suite** à l'écran des codes de secours (les codes ne doivent jamais dépendre de l'envoi de la carte) ; l'envoi `PUT /me/membership-card` part en même temps depuis le contrôleur d'inscription (provider qui survit à la navigation), avec progression d'envoi de dio.
+
+#### 4.2.2 Ligne d'état sur l'écran des codes de secours
+
+Sous la liste des codes, une ligne (`auth.recovery_codes.card_status`, `aria-live` poli) : « Envoi de votre carte d'adhérent… 45 % » (barre linéaire 4 px) → « Carte d'adhérent envoyée. » (icône `check_circle` `success`) → ou « Votre carte n'a pas pu être envoyée. Vous pourrez la renvoyer depuis l'écran suivant. » avec « Réessayer » (`auth.recovery_codes.card_retry`) ; le message d'erreur précis suit `reference.md`. « Continuer » n'attend pas l'envoi : l'écran d'attente relit `GET /me` et montre l'état réel. Ligne absente si la carte n'est pas exigée.
 
 ### 4.3 Codes de secours
 
@@ -476,6 +506,12 @@ Copie : le presse-papiers est vidé après 60 s (aide « Le presse-papiers sera 
 │ │ ✓ Notez vos codes de secours si ce n'est     │ │
 │ │   pas fait.                                  │ │
 │ └──────────────────────────────────────────────┘ │
+│ ┌ Carte d'adhérent ───────────────────────────┐ │ pending.card.status
+│ │ Il reste à envoyer votre carte d'adhérent    │ │ (texte selon l'état, reference.md)
+│ │ LPO : un administrateur ne peut pas valider  │ │
+│ │ votre compte sans elle.                      │ │
+│ │ [ Envoyer ma carte ]                         │ │ pending.card.send
+│ └──────────────────────────────────────────────┘ │
 │  [ ◉ Saisir une observation ]                   │ pending.capture (plein)
 │  [ ⟳ Vérifier maintenant    ]                   │ pending.refresh (contour)
 │  Tirez vers le bas pour actualiser              │ caption
@@ -483,6 +519,8 @@ Copie : le presse-papiers est vidé après 60 s (aide « Le presse-papiers sera 
 │   Accueil      Saisies     ( ◉ )                │
 └─────────────────────────────────────────────────┘
 ```
+
+Bloc « Carte d'adhérent » (absent si `membership_card.state = not_required`) : carte `surfaceRaised` placée avant « En attendant », bordure gauche 4 px `warning` pour `missing` et `requested`, `success` pour `submitted` et `verified`. Le bouton (`pending.card.send`, plein pour `missing`/`requested`, contour sinon) ouvre une feuille « Appareil photo » / « Galerie » (`pending.card.camera`, `pending.card.gallery`), puis l'éditeur photo, puis envoie directement : barre de progression et « Envoi de votre carte d'adhérent… n % » (`pending.card.progress`), puis le bloc se met à jour depuis la réponse (`MembershipCard`). Échec : message de `reference.md` (`pending.card.error`) et « Réessayer » (`pending.card.retry`) qui renvoie la même image gardée en mémoire. Rien n'est mis en file hors ligne : sans réseau, le bouton reste actif et l'échec affiche « Pas de connexion au serveur… ».
 
 Aucune interrogation périodique (contrat) : vérification au démarrage, au retour au premier plan, au tirer-pour-actualiser et au bouton. Validation détectée : écran « Bienvenue ! Votre compte est validé » (illustration, 1 s, puis Carte) et toast « 1 saisie envoyée » après synchro.
 
@@ -1151,3 +1189,31 @@ Fondations que l'app et le site doivent partager, à réconcilier par le lead :
 6. Ordre des espèces dans la saisie : Cendré, Saint-Martin, Roseaux, Indéterminé, puis Pâle et Maillard repliés. Le Busard de Maillard (Réunion) peut-il être caché complètement dans les secteurs métropolitains ?
 7. Filtre « À agir » des nids : la règle « dernière visite de plus de 7 jours, ou nid localisé/jalonné » convient-elle aux coordinateurs ?
 8. Les silhouettes d'espèces seront dessinées en interne d'après le vocabulaire de l'emblème ; souhaitez-vous une relecture par un ornithologue de l'association avant publication ?
+
+## Carte d'adhérent LPO d'un compte actif
+
+Règles et textes : `docs/domain/reference.md` « Carte d'adhérent LPO ». L'app n'a pas d'écran d'administration : la vérification se fait sur le site (`docs/design/web.md` §14).
+
+### Réglages > Carte d'adhérent
+
+Ligne `settings.membership_card` dans Réglages (section Compte, sous « Sécurité »), absente si l'état est `not_required`. Elle ouvre l'écran `membership_card.screen` (gabarit « page d'accueil » des écrans de compte) :
+
+```
+┌─────────────────────────────────────────────────┐
+│ ←  Carte d'adhérent LPO                         │
+│  Vérifiée le 22/12/2026                         │ membership_card.status
+│  Visible de vous et des administrateurs de      │ caption
+│  l'association. Conservée tant que votre compte │
+│  existe, effacée avec lui.                      │
+│  [ Voir ma carte ]                              │ membership_card.view
+│  [ Remplacer la carte ]                         │ membership_card.replace
+└─────────────────────────────────────────────────┘
+```
+
+- « Voir ma carte » : `GET /me/membership-card`, affichage plein écran (`membership_card.viewer`) par `Image.memory` avec zoom à deux doigts (`InteractiveViewer`), sans cache disque ni partage ni enregistrement ; les octets sont libérés à la fermeture.
+- « Remplacer la carte » : dialogue de confirmation `membership_card.replace.confirm` (texte de `reference.md`, « Envoyer »), puis feuille appareil/galerie (`membership_card.camera`, `membership_card.gallery`), éditeur photo, envoi avec progression (`membership_card.progress`), erreur (`membership_card.error`) et « Réessayer » (`membership_card.retry`). Un compte actif reste actif.
+- Même widget que l'écran d'attente, paramétré par un préfixe de clé (`pending.card` ou `membership_card`).
+
+### Bandeau « nouvelle carte demandée »
+
+Compte actif avec `membership_card.state = requested` : bandeau `infoContainer` non bloquant dans la pile de bandeaux de la coque (§3.2, priorité 4, après hors ligne et avant administration) : « Un administrateur demande une nouvelle carte d'adhérent : {motif}. » avec « Envoyer » (`shell.card_banner.send`, ouvre `membership_card.screen` et lance le remplacement) et « Plus tard » (`shell.card_banner.later`, masqué jusqu'au prochain démarrage). Clé du bandeau : `shell.card_banner`. Jamais d'écran bloquant, aucune fonction retirée.

@@ -107,6 +107,14 @@ Gravité : critique, haute, moyenne, basse, info. Statut : corrigé, accepté (a
 | synchro (pull) | seulement les données de l'auteur |
 | profils | comptes non actifs masqués (M8) |
 
+## Actifs sensibles
+
+| Actif | Où | Exigences |
+|---|---|---|
+| Cartes d'adhérent LPO (documents d'identité : nom, numéro d'adhérent, parfois adresse ou photo), conservées tant que le compte existe (décision du propriétaire du 2026-12-22) | stockage objet, préfixe `private/membership-cards/` ; métadonnées dans `users.membership_card_*` | clé `private/membership-cards/{jeton}.jpg` avec 32 octets aléatoires (CSPRNG), nouvelle à chaque envoi, sans lien avec l'id, le pseudonyme ni la date, jamais renvoyée par l'API ni journalisée ; lecture seulement par le titulaire et par un admin en session 2FA (`require_admin_session`), chaque lecture admin dans `admin_events` sans l'image ; `Cache-Control: no-store`, `nosniff`, `Content-Disposition: inline` ; aucune URL signée ; aucune présence dans synchro, exports, snapshot, recherche, profils, journaux ; bucket privé, versionnement désactivé, sauvegarde du volume ≤ 30 jours et `purge` après restauration (architecture.md §9.7) ; effacée avec le compte, y compris en mode `anonymise` |
+
+Tests attendus (`server/tests/membership_card.rs`) : refus d'un envoi anonyme, d'un fichier non JPEG ou trop lourd sans aucune écriture ; refus de lecture pour observateur, coordinateur, admin sans 2FA ; absence de la clé et des octets dans tous les corps JSON ; effacement réel de l'objet à chaque point d'effacement ; balayage des orphelins.
+
 ## Risques résiduels
 
 - Un média de paysage peut localiser un nid flouté (choix du propriétaire, `docs/privacy.md`).

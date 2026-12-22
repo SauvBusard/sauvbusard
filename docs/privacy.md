@@ -14,6 +14,7 @@ Document de conception, pas la politique de confidentialité publiée. SauvBusar
 |---|---|---|
 | Compte et authentification | pseudonyme, nom affiché facultatif, hash du mot de passe, codes de secours et secret 2FA (chiffré ou haché) ; **aucun email** | Exécution des conditions d'utilisation (art. 6.1.b) |
 | Validation des comptes par un administrateur | note de présentation facultative (280 caractères, effacée à la décision), décision et motif | Intérêt légitime (6.1.f) : protéger les positions de nids d'une espèce protégée ; décision humaine, pas de décision automatisée (art. 22) |
+| Vérification de l'adhésion à la LPO avant l'accès aux données (option `REGISTRATION_REQUIRES_MEMBERSHIP_CARD`, active par défaut) | photo de la carte d'adhérent LPO (nom, numéro d'adhérent, date de validité et ce que la carte porte d'autre), date d'envoi, état, date de vérification et administrateur qui l'a vérifiée | Intérêt légitime (6.1.f) : réserver l'accès aux positions de nids d'espèces protégées aux adhérents de l'association ; décision humaine (art. 22) |
 | Recensement et protection des busards | observations, nids, photos, vidéos courtes sans son, positions, dates | Intérêt légitime / mission d'intérêt général de conservation (6.1.f) ; acceptation explicite et versionnée de la politique à l'inscription |
 | Coordination avec les agriculteurs | contact agriculteur (texte libre) saisi sur un nid | Intérêt légitime (6.1.f) ; information de l'agriculteur par le bénévole qui le contacte |
 | Communauté (votes, recommandations, réputation) | votes, recommandations | Exécution des conditions d'utilisation |
@@ -30,6 +31,8 @@ Le consentement enregistré (`consents`, version de politique) prouve l'informat
 | Pseudonyme, nom affiché | `users` | tous les connectés | jamais (remplacé par `observer_pid`) |
 | Hash argon2id | `users.password_hash` | personne | jamais |
 | État du compte, motif, note de présentation | `users` | l'utilisateur, admins | jamais |
+| Carte d'adhérent LPO (image) | stockage objet, préfixe privé `private/membership-cards/`, clé aléatoire, sans métadonnées | la personne elle-même ; administrateurs en session 2FA (file des validations, fiche utilisateur), chaque consultation journalisée | jamais (ni export public, ni snapshot, ni synchro, ni profil ; l'export RGPD de la personne en donne le lien) |
+| État de la carte, dates d'envoi et de vérification, administrateur vérificateur | `users.membership_card_*` | la personne (sans le nom de l'admin), admins | jamais |
 | Secret 2FA | `users.totp_secret`, chiffré AES-256-GCM (clé `ACCOUNT_SECRETS_KEY` hors base) | personne | jamais |
 | Codes de secours et de réinitialisation | `recovery_codes`, `reset_codes`, HMAC poivré | personne | jamais |
 | Journal de sécurité du compte | `account_events` | l'utilisateur (sans le nom de l'admin), admins | jamais |
@@ -59,6 +62,14 @@ Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œu
 - L'app invite à ne filmer ni personnes ni plaques (texte d'aide à l'ajout d'une vidéo). Le floutage automatique des visages et plaques reste « plus tard ».
 - Lecture des vidéos par URL signée, valable une heure pour un seul utilisateur, sans `Referer` transmis.
 
+Carte d'adhérent LPO (règles : `docs/domain/reference.md` « Carte d'adhérent LPO », mise en œuvre : `docs/architecture.md` §9.7) :
+- Pourquoi : l'accès aux positions des nids est réservé aux adhérents ; l'administrateur vérifie l'adhésion sur la carte avant de valider le compte, et peut demander une carte de l'année en cours (cartes annuelles).
+- Minimisation : une seule image, encodée sur l'appareil, sans EXIF ni GPS, revérifiée par le serveur ; l'aide de l'inscription invite à cacher tout ce qui n'est pas le nom, le numéro d'adhérent et la date de validité ; ni vignette, ni copie dans les journaux, exports, snapshot ou synchro ; jamais en cache (`Cache-Control: no-store`).
+- Accès : la personne (voir, remplacer) et les administrateurs en session 2FA ; chaque consultation par un administrateur est journalisée (qui, quand, quel compte), jamais l'image.
+- Conservation longue (choix du propriétaire du 2026-12-22, pour revérifier une adhésion annuelle) : un stock durable de documents d'identité, listé comme actif sensible (`docs/security/server-review.md`) ; à couvrir par l'AIPD (§8).
+- Sauvegardes : la carte n'est pas dans la sauvegarde Litestream (base seule) ; une sauvegarde du stockage objet faite par l'exploitant garde au plus 30 jours et `purge` est relancée après toute restauration, ce qui efface les cartes de comptes effacés.
+- Export RGPD : `GET /me/export` donne l'état et le lien de téléchargement de sa carte, comme pour ses photos.
+
 ## 4. Conservation
 
 | Donnée | Durée |
@@ -67,6 +78,7 @@ Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œu
 | Compte en attente jamais validé | 30 jours après l'inscription, puis effacement |
 | Compte refusé | 30 jours après le refus, puis effacement |
 | Note de présentation | jusqu'à la décision de l'administrateur |
+| Carte d'adhérent LPO (image) et sa mention « vérifiée le … par … » | tant que le compte existe ; effacée à la suppression effective du compte (fin du délai de grâce, effacement immédiat ou par un admin, y compris quand les observations sont conservées anonymisées), à la purge d'un compte en attente ou refusé (30 jours), à la purge d'un compte inactif (3 ans) ; une carte remplacée est effacée dès l'envoi de la nouvelle (décision du propriétaire du 2026-12-22) |
 | Compte dont la suppression est demandée | délai de grâce de 28 jours (annulable), puis effacement ; immédiat sur « Effacer immédiatement » ou action d'un admin |
 | Contenu supprimé (observations, nids, visites, poussins, photos, vidéos) | corbeille de 90 jours (restauration possible), puis effacement définitif, fichiers compris ; immédiat sur « Supprimer définitivement » ou « Vider la corbeille » |
 | Envoi de vidéo inachevé | 24 h sans progrès, puis effacement |
@@ -123,7 +135,7 @@ Critères CNIL potentiellement réunis : données de localisation, croisement av
 5. Inscrire le traitement au registre (art. 30).
 6. Mener l'AIPD allégée (§8).
 7. Définir la procédure de violation de données (notification CNIL sous 72 h).
-8. Valider la base légale de la validation des comptes et la conservation de 30 jours des comptes refusés ; désigner les administrateurs habilités à vérifier l'identité d'une personne pour un code de réinitialisation et définir la procédure (qui, comment, trace).
+8. Valider la base légale de la vérification de l'adhésion par la carte d'adhérent et sa conservation pendant la durée du compte ; valider la base légale de la validation des comptes et la conservation de 30 jours des comptes refusés ; désigner les administrateurs habilités à vérifier l'identité d'une personne pour un code de réinitialisation et définir la procédure (qui, comment, trace).
 9. Mentionner dans la politique les photos et vidéos (sans son), leurs règles de visibilité et de conservation, et la possibilité pour une personne filmée de demander la suppression.
 10. Indiquer dans la politique l'absence d'email, le délai de grâce de 28 jours, la corbeille de 90 jours, l'option d'effacement immédiat et la persistance de 30 jours dans les sauvegardes.
 11. Remplir les questionnaires des stores (Play « Sécurité des données », App Store « Confidentialité de l'app ») à partir du §3 : voir `store/`.

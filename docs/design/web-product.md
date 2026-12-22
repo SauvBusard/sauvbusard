@@ -634,6 +634,7 @@ Validations `/admin/validations` (file au clavier) :
 │ □ obs_attente_vieux 01/12 08:00  20 j ⚠   —                                                                     │
 ```
 - Ligne active surlignée ; `a` valide, `r` ouvre le refus (motif facultatif, 280 caractères) ; la ligne disparaît et le focus passe à la suivante ; lot par `POST /admin/users/bulk`.
+- Carte d'adhérent LPO : colonne « Carte », filtres, « Voir la carte » (`c`), visionneuse avec zoom et rotation, « Demander une nouvelle carte » : `docs/design/web.md` §14.
 
 Utilisateurs `/admin/utilisateurs` : tableau W4 (pseudonyme, nom affiché, rôle, état, secteurs, créé, vu, synchro, observations, nids, stockage, 2FA) avec filtres (état, rôle, texte) et tri serveur (`sort` existant) ; clic = panneau fiche utilisateur : état et motif, rôle et secteurs (modifiables), activité, volumes, 2FA ; actions : Suspendre, Réactiver, Changer le rôle, Code de réinitialisation (affiché une seule fois dans un dialogue avec l'heure d'expiration et « Copier » ; jamais remis dans l'URL, l'historique ou un journal), Réinitialiser la 2FA, Effacer (mode anonymiser/supprimer, confirmation en tapant le pseudonyme). Aucune action sur soi (boutons absents).
 
