@@ -122,6 +122,7 @@ void main() {
     await tester.tap(_qa(CaptureKeys.fab));
     await _settle(tester);
 
+    await tester.ensureVisible(_qa(CaptureKeys.speciesMore));
     await tester.tap(_qa(CaptureKeys.speciesMore));
     await tester.ensureVisible(_qa('${CaptureKeys.behaviour}.option.5'));
     await tester.tap(_qa('${CaptureKeys.behaviour}.option.5'));

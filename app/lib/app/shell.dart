@@ -8,6 +8,7 @@ import '../core/api/models.dart';
 import '../core/auth/session.dart';
 import '../core/device/providers.dart';
 import '../core/sync/sync_engine.dart';
+import '../core/ui/sync_status_chip.dart';
 import '../core/ui/ui.dart';
 import '../features/capture/capture_keys.dart';
 import '../features/settings/security_banner.dart';
@@ -20,16 +21,30 @@ abstract final class ShellKeys {
   static const navStats = 'shell.nav.stats';
   static const navSettings = 'shell.nav.settings';
   static const navHome = 'pending.screen';
-  static const offlineBanner = 'shell.offline_banner';
-  static const syncBadge = 'shell.sync_badge';
-  static const syncNow = 'shell.sync_now';
-  static const syncStatus = 'sync.status';
+  static const offlineBanner = SyncChipKeys.offlineBanner;
+  static const syncBadge = SyncChipKeys.syncBadge;
+  static const syncNow = SyncChipKeys.syncNow;
+  static const syncStatus = SyncChipKeys.syncStatus;
   static const adminPendingBanner = 'shell.admin_pending_banner';
   static const adminReportsBanner = 'admin.reports_banner';
   static const adminBannerDismiss = 'shell.admin_banner.dismiss';
 }
 
 const _tabPaths = ['/map', '/mine', '/nests', '/stats'];
+
+enum ShellChrome { tab, detail, fullscreen }
+
+final _fullscreenPaths = RegExp(
+  r'^/(nests/(new|[^/]+/(edit|visits|chicks))|observations/[^/]+/edit)(/|$)',
+);
+
+ShellChrome chromeFor(String location) {
+  if (_fullscreenPaths.hasMatch(location)) return ShellChrome.fullscreen;
+  if (_tabPaths.contains(location) || location == '/pending') {
+    return ShellChrome.tab;
+  }
+  return ShellChrome.detail;
+}
 
 int? tabIndexFor(String location) {
   if (location.startsWith('/observations') || location.startsWith('/join')) {
@@ -161,45 +176,13 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final online = ref.watch(onlineProvider).value ?? true;
-    final pending = ref.watch(syncStatusProvider).value ?? 0;
     final phase = ref.watch(syncPhaseProvider);
     final user = ref.watch(currentUserProvider);
     _trackOffline(!online);
 
     final failed = phase == SyncPhase.failed;
-    final syncState = failed
-        ? SbSyncState.failed
-        : phase == SyncPhase.syncing
-        ? SbSyncState.sending
-        : !online
-        ? SbSyncState.offline
-        : pending > 0
-        ? SbSyncState.pending
-        : SbSyncState.upToDate;
     final collapsedOffline = !online && _offlineCollapsed && _onMap && !failed;
-    final label = switch (syncState) {
-      SbSyncState.upToDate => t.ui.sync.up_to_date,
-      SbSyncState.pending => t.ui.sync.pending,
-      SbSyncState.sending => t.ui.sync.sending,
-      SbSyncState.offline => t.ui.sync.offline,
-      SbSyncState.failed => t.ui.sync.failed,
-    };
-    final semantic = collapsedOffline || syncState == SbSyncState.offline
-        ? t.ui.notice.offline_chip
-        : pending > 0
-        ? '$label, ${t.ui.sync.pending_count(count: pending)}'
-        : label;
-
-    final chip = SbSyncChip(
-      state: syncState,
-      label: label,
-      count: pending,
-      semanticLabel: semantic,
-      onTap: () => ref.read(syncEngineProvider).syncNow(),
-      qaKey: ShellKeys.syncNow,
-      labelQaKey: collapsedOffline ? ShellKeys.offlineBanner : ShellKeys.syncStatus,
-      badgeQaKey: ShellKeys.syncBadge,
-    );
+    final chip = SyncStatusChip(collapsedOffline: collapsedOffline);
 
     final notice = failed
         ? SbNotice(
@@ -224,42 +207,46 @@ class _AppShellState extends ConsumerState<AppShell> {
     final items = _items(pendingAccount);
     final paths = pendingAccount ? const ['/pending', '/mine'] : _tabPaths;
 
+    final chrome = chromeFor(widget.location);
+
     return Scaffold(
-      body: Column(
-        children: [
-          SbAppBar(
-            title: t.shell.app_name,
-            actions: [
-              chip,
-              const SizedBox(width: 4),
-              SbAvatarButton(
-                name: user?.pseudonym,
-                semanticLabel: t.shell.avatar_label,
-                onTap: () => context.go('/settings'),
-                qaKey: ShellKeys.navSettings,
-                selected:
-                    widget.location.startsWith('/settings') || widget.location.startsWith('/about'),
+      body: chrome == ShellChrome.tab
+          ? Column(
+              children: [
+                SbAppBar(
+                  title: t.shell.app_name,
+                  actions: [
+                    chip,
+                    const SizedBox(width: 4),
+                    SbAvatarButton(
+                      name: user?.pseudonym,
+                      semanticLabel: t.shell.avatar_label,
+                      onTap: () => context.push('/settings'),
+                      qaKey: ShellKeys.navSettings,
+                    ),
+                  ],
+                ),
+                SbNoticeStack(
+                  notices: [securityNoticeFor(ref, context), notice, _adminNotice(user)],
+                ),
+                Expanded(child: widget.child),
+              ],
+            )
+          : widget.child,
+      bottomNavigationBar: chrome == ShellChrome.fullscreen
+          ? null
+          : SbNavBar(
+              leading: pendingAccount ? items : items.sublist(0, 2),
+              trailing: pendingAccount ? const [] : items.sublist(2),
+              selectedIndex: pendingAccount ? (selected == 1 ? 1 : 0) : selected,
+              onSelected: (i) => context.go(paths[i]),
+              capture: SbCaptureButton(
+                label: t.shell.observe,
+                qaKey: CaptureKeys.fab,
+                onPressed: () => context.push('/capture'),
+                onLongPress: () => context.push('/capture?repeat=1'),
               ),
-            ],
-          ),
-          SbNoticeStack(
-            notices: [securityNoticeFor(ref, context), notice, _adminNotice(user)],
-          ),
-          Expanded(child: widget.child),
-        ],
-      ),
-      bottomNavigationBar: SbNavBar(
-        leading: pendingAccount ? items : items.sublist(0, 2),
-        trailing: pendingAccount ? const [] : items.sublist(2),
-        selectedIndex: pendingAccount ? (selected == 1 ? 1 : 0) : selected,
-        onSelected: (i) => context.go(paths[i]),
-        capture: SbCaptureButton(
-          label: t.shell.observe,
-          qaKey: CaptureKeys.fab,
-          onPressed: () => context.push('/capture'),
-          onLongPress: () => context.push('/capture?repeat=1'),
-        ),
-      ),
+            ),
     );
   }
 }

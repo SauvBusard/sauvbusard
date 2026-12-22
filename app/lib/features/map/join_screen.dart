@@ -14,6 +14,7 @@ import '../../core/device/location_service.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
+import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'geo.dart' show bearingDegrees, distanceMeters;
@@ -152,37 +153,18 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
   @override
   Widget build(BuildContext context) {
     final target = ref.watch(joinTargetProvider(widget.id));
-    final sb = context.sb;
-    final c = sb.colors;
     final data = target.value;
     final ready = data != null && data.joinable;
     return QaId(
       MapKeys.joinScreen,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
-            child: Row(
-              children: [
-                SbPressable(
-                  onTap: _back,
-                  radius: 24,
-                  semanticLabel: t.common.back,
-                  excludeChildSemantics: true,
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Icon(Icons.arrow_back_rounded, color: c.ink),
-                  ),
-                ),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(t.map.join.title, style: sb.text.title),
-                  ),
-                ),
-              ],
-            ),
+          SbAppBar(
+            title: t.map.join.title,
+            leading: SbLeading.back,
+            leadingLabel: t.common.back,
+            onLeading: _back,
+            actions: const [SyncStatusChip(), SizedBox(width: 8)],
           ),
           Expanded(
             child: target.when(

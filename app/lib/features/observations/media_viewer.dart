@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
+import '../../core/sync/media_repository.dart' as media show LocalVideoPlayback, RemoteVideoPlayback, mediaRepositoryProvider;
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../community/moderation.dart';
@@ -351,17 +351,20 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     super.dispose();
   }
 
-  Future<String?> _freshUrl() async {
-    String? url = widget.video.contentUrl;
+  Future<String?> _source() async {
     try {
-      final json = await ref
-          .read(apiClientProvider)
-          .get('/videos/${widget.video.id}', (d) => d as Map<String, dynamic>);
-      url = json['content_url'] as String? ?? url;
-    } on ApiException {
-      return url;
+      final playback = await ref
+          .read(media.mediaRepositoryProvider)
+          .playback(widget.video.id);
+      return switch (playback) {
+        media.LocalVideoPlayback(:final path) => path,
+        media.RemoteVideoPlayback(:final url) => url,
+      };
+    } on Object {
+      final url = widget.video.contentUrl;
+      if (url == null || url.startsWith('http')) return url;
+      return '${ref.read(appConfigProvider).origin}$url';
     }
-    return url;
   }
 
   Future<void> _start() async {
@@ -371,8 +374,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       return;
     }
     setState(() => _preparing = true);
-    final url = await _freshUrl();
-    if (url == null) {
+    final source = await _source();
+    if (source == null) {
       if (mounted) {
         setState(() {
           _preparing = false;
@@ -381,8 +384,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       }
       return;
     }
-    final origin = ref.read(appConfigProvider).origin;
-    await _playback.initialize(url.startsWith('http') ? url : '$origin$url');
+    await _playback.initialize(source);
     if (!mounted) return;
     setState(() => _preparing = false);
     if (_playback.value.initialized) await _playback.play();

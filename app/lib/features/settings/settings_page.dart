@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 
@@ -34,6 +35,7 @@ class SettingsPage extends StatelessWidget {
           leadingLabel: t.common.back,
           leadingQaKey: leadingQaKey,
           onLeading: onBack ?? () => leaveTo(context, parent),
+          actions: const [SyncStatusChip(), SizedBox(width: 8)],
         ),
       ),
       body: SafeArea(

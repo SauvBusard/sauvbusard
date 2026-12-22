@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'sb_base.dart';
@@ -33,9 +35,26 @@ class SbAppBar extends StatelessWidget {
   final String? qaKey;
   final String? leadingQaKey;
 
+  static double heightFor(BuildContext context) {
+    final sb = context.sb;
+    if (sbTextScale(context) < 1.3 && !sb.isSun) return sb.sizing.appBar;
+    return sb.sizing.appBar + 24;
+  }
+
+  static TextStyle titleStyle(BuildContext context) {
+    final sb = context.sb;
+    final scale = sbTextScale(context);
+    final base = sb.text.title;
+    if (scale < 1.3 && !sb.isSun) return base;
+    final fit = (heightFor(context) - 16) / (2 * (base.height ?? 1.3) * scale);
+    return base.copyWith(fontSize: math.min(base.fontSize ?? 20, fit));
+  }
+
   static PreferredSizeWidget preferred(BuildContext context, SbAppBar bar) {
     return PreferredSize(
-      preferredSize: Size.fromHeight(context.sb.sizing.appBar + MediaQuery.paddingOf(context).top),
+      preferredSize: Size.fromHeight(
+        heightFor(context) + (bar.safeTop ? MediaQuery.paddingOf(context).top : 0),
+      ),
       child: bar,
     );
   }
@@ -46,7 +65,7 @@ class SbAppBar extends StatelessWidget {
     final c = sb.colors;
     final scale = sbTextScale(context);
     final bar = Container(
-      height: sb.sizing.appBar,
+      height: heightFor(context),
       padding: EdgeInsets.only(left: leading == SbLeading.none ? sb.margin : 4, right: 4),
       decoration: BoxDecoration(
         color: c.surface,
@@ -81,9 +100,9 @@ class SbAppBar extends StatelessWidget {
                   titleWidget ??
                   Text(
                     title ?? '',
-                    maxLines: 1,
+                    maxLines: scale >= 1.3 || sb.isSun ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
-                    style: sb.text.title.copyWith(fontSize: scale > 1.5 ? 20 : null),
+                    style: titleStyle(context),
                   ),
             ),
           ),

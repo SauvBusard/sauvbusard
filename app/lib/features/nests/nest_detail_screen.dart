@@ -8,6 +8,7 @@ import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
 import '../../core/reference/reference_repository.dart';
+import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'nest_detail_sections.dart';
@@ -34,10 +35,10 @@ class NestDetailScreen extends ConsumerWidget {
           title: t.nests.detail_title,
           leading: SbLeading.back,
           leadingLabel: t.common.back,
-          safeTop: false,
           onLeading: () =>
               context.canPop() ? context.pop() : context.go('/nests'),
           actions: [
+            const SyncStatusChip(),
             if (editable)
               SbOverflowMenu(
                 qaKey: NestsKeys.detailMore,

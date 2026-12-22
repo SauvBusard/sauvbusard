@@ -8,6 +8,7 @@ import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/api/problem.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/app_prefs.dart';
+import 'package:sauvbusard/core/sync/sync_engine.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/auth/recovery_codes_view.dart';
 import 'package:sauvbusard/features/settings/about_screen.dart';
@@ -375,6 +376,7 @@ void main() {
                 overrides: [
                   ...testOverrides(db, session: SessionSignedIn(c.user)),
                   dioProvider.overrideWithValue(dio),
+                  syncStatusProvider.overrideWith((ref) => Stream.value(0)),
                   if (c.prefs != null) appPrefsProvider.overrideWith(() => _FixedPrefs(c.prefs!)),
                 ],
                 child: RepaintBoundary(

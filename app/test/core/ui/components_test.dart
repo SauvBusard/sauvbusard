@@ -12,6 +12,7 @@ Finder qa(String id) => find.byKey(ValueKey<String>(id));
 Size sizeOfQa(WidgetTester tester, String id) => tester.getSize(qa(id));
 
 void main() {
+  chartCardHeightTests();
   setUpAll(loadBundledFonts);
 
   group('SbButton', () {
@@ -565,3 +566,17 @@ void main() {
 }
 
 void _noop() {}
+
+void chartCardHeightTests() {
+  group('SbChartCard height', () {
+    testWidgets('defaults to 200 and honours an explicit height', (tester) async {
+      await pumpHarness(tester, const SbChartCard(title: 'A', chart: SizedBox.expand(key: ValueKey('c1'))));
+      expect(sizeOfQa(tester, 'c1').height, 200);
+      await pumpHarness(
+        tester,
+        const SbChartCard(title: 'A', height: 320, chart: SizedBox.expand(key: ValueKey('c2'))),
+      );
+      expect(sizeOfQa(tester, 'c2').height, 320);
+    });
+  });
+}

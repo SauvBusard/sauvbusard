@@ -9,6 +9,7 @@ import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/db/db_provider.dart';
+import 'package:sauvbusard/core/sync/sync_engine.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/i18n/strings.g.dart';
 
@@ -46,6 +47,7 @@ List<Override> testOverrides(
     appConfigProvider.overrideWithValue(const AppConfig(fakeDevice: true)),
     appDatabaseProvider.overrideWithValue(db),
     sessionProvider.overrideWith(() => FakeSession(session)),
+    syncAutoStartProvider.overrideWithValue(false),
   ];
 }
 

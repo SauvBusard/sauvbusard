@@ -113,7 +113,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 SbTextField(
                   controller: _login,
-                  label: t.auth.login.email,
+                  label: t.auth.login.pseudonym,
                   qaKey: AuthKeys.loginEmail,
                   errorText: _loginError,
                   keyboardType: TextInputType.text,

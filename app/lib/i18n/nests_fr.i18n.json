@@ -58,7 +58,7 @@
     "no_chicks": "Aucun poussin",
     "add_chick": "Ajouter un poussin",
     "history": "Historique des statuts",
-    "history_event": "$date · $from → $to",
+    "history_event": "$date · de $from à $to",
     "history_created": "$date · création : $to",
     "visit_line": "$date · œufs : $eggs · poussins : $chicks",
     "chick_line": "$ring · $weight · $sex",

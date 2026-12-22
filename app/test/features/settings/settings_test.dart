@@ -128,6 +128,7 @@ void main() {
     final sharer = app.container(tester).read(fileSharerProvider) as FakeFileSharer;
     expect(sharer.shared, ['sauvbusard-export.json']);
     expect(qa('share.done'), findsOneWidget);
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)).behavior, SnackBarBehavior.floating);
     await disposeApp(tester);
   });
 
