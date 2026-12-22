@@ -128,14 +128,15 @@ describe('get_guide', () => {
     const s = await start();
     const full = await s.call('get_guide');
     expect(full.data.source).toBe('site');
-    expect(full.text).toBe(GUIDE);
+    expect(full.text.endsWith(GUIDE)).toBe(true);
+    expect(full.text).toContain('Note du serveur MCP');
     expect(full.data.sections.map((x: any) => x.slug)).toEqual(['guide', 'nids', 'statuts', 'observations']);
     const nids = await s.call('get_guide', { section: 'nids' });
     expect(nids.text).toContain('Table nests.');
     expect(nids.text).toContain('fledged.');
     expect(nids.text).not.toContain('Table observations.');
     const statuts = await s.call('get_guide', { section: 'Statuts' });
-    expect(statuts.text).toBe('### Statuts\n\nfledged.');
+    expect(statuts.text.endsWith('### Statuts\n\nfledged.')).toBe(true);
     const missing = await s.call('get_guide', { section: 'zzz' });
     expect(missing.isError).toBe(true);
     expect(missing.text).toContain('nids');
@@ -147,7 +148,7 @@ describe('get_guide', () => {
     expect((await first.call('get_guide')).data.source).toBe('site');
     await first.close();
     const second = await start();
-    expect((await second.call('get_guide')).text).toBe(GUIDE);
+    expect((await second.call('get_guide')).text.endsWith(GUIDE)).toBe(true);
     const guideHits = site.origin.hits.filter((h) => h.path === '/site/llms-full.txt');
     expect(guideHits.map((h) => [h.status, h.conditional])).toEqual([[200, false], [304, true]]);
     expect(guideHits.every((h) => h.authorization === undefined)).toBe(true);
@@ -157,7 +158,7 @@ describe('get_guide', () => {
     session = offline;
     const cached = await offline.call('get_guide');
     expect(cached.data.source).toBe('cache');
-    expect(cached.text).toBe(GUIDE);
+    expect(cached.text.endsWith(GUIDE)).toBe(true);
   });
 });
 

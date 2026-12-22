@@ -20,19 +20,29 @@ export async function ensureDir(dir: string): Promise<void> {
   await chmod(dir, 0o700).catch(() => undefined);
 }
 
-async function authFailure(response: Response): Promise<AuthError> {
-  let code = '';
+async function problemCode(response: Response): Promise<string> {
   try {
-    code = ((await response.json()) as { error?: { code?: string } }).error?.code ?? '';
+    const body = (await response.json()) as { code?: string; error?: { code?: string } };
+    return body.code ?? body.error?.code ?? '';
   } catch {
-    code = '';
+    return '';
   }
+}
+
+const FORBIDDEN_MESSAGES: Record<string, string> = {
+  account_pending: "Compte en attente de validation : un administrateur doit approuver votre inscription avant l'accès aux données.",
+  account_rejected: "Inscription refusée : ce compte n'a pas accès aux données.",
+  account_suspended: "Compte suspendu : l'accès aux données est coupé. Contactez un administrateur.",
+  account_deletion_pending: "Suppression du compte en cours : l'accès aux données est coupé.",
+};
+
+async function authFailure(response: Response): Promise<AuthError> {
+  const code = await problemCode(response);
   if (response.status === 401) {
     return new AuthError('unauthenticated', "Jeton refusé par le serveur : invalide, expiré ou révoqué. Créez-en un nouveau sur le site (Compte > Sécurité > Jetons d'accès) et mettez à jour SAUVBUSARD_TOKEN.");
   }
-  if (code === 'account_not_active') {
-    return new AuthError('inactive', "Compte non approuvé ou désactivé : l'accès aux données est réservé aux membres inscrits et validés par un administrateur.");
-  }
+  const known = FORBIDDEN_MESSAGES[code];
+  if (known) return new AuthError('inactive', known);
   return new AuthError('forbidden', `Accès refusé par le serveur (HTTP 403${code ? `, ${code}` : ''}).`);
 }
 
@@ -45,13 +55,35 @@ export function assertSafeUrl(url: string): URL {
   return parsed;
 }
 
-async function request(url: string, timeoutMs: number, etag?: string, token?: string | null): Promise<Response> {
+export class RateLimitError extends Error {}
+
+const MAX_BACKOFF_MS = 30_000;
+
+function retryAfterMs(response: Response): number | null {
+  const value = response.headers.get('retry-after');
+  if (value === null) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, MAX_BACKOFF_MS);
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? null : Math.min(Math.max(date - Date.now(), 0), MAX_BACKOFF_MS);
+}
+
+async function request(url: string, timeoutMs: number, etag?: string, token?: string | null, retried = false): Promise<Response> {
   assertSafeUrl(url);
   const headers: Record<string, string> = { 'user-agent': `sauvbusard-mcp/${VERSION}`, accept: '*/*' };
   if (etag) headers['if-none-match'] = etag;
   if (token) headers.authorization = `Bearer ${token}`;
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs), redirect: 'follow' });
   if (token && (response.status === 401 || response.status === 403)) throw await authFailure(response);
+  if (token && response.status === 429) {
+    const wait = retryAfterMs(response);
+    await response.body?.cancel();
+    if (!retried && wait !== null) {
+      await new Promise((done) => setTimeout(done, wait));
+      return request(url, timeoutMs, etag, token, true);
+    }
+    throw new RateLimitError(`Limite de requêtes atteinte côté serveur (HTTP 429${wait !== null ? `, réessayez dans ${Math.ceil(wait / 1000)} s` : ''}) : réessayez plus tard.`);
+  }
   return response;
 }
 

@@ -106,7 +106,8 @@ La documentation de Vibe ne prévoit pas de transmission de variable depuis le s
 |---|---|
 | Aucun jeton d'accès configuré | `SAUVBUSARD_TOKEN` absent du processus lancé par le client |
 | Jeton refusé : invalide, expiré ou révoqué | créer un nouveau jeton sur le site |
-| Compte non approuvé ou désactivé | validation par un administrateur nécessaire |
+| Compte en attente de validation / Inscription refusée / Compte suspendu / Suppression du compte en cours | état du compte côté site (403 `account_pending`, `account_rejected`, `account_suspended`, `account_deletion_pending`) : voir un administrateur |
+| Limite de requêtes atteinte | 429 `rate_limited` (300 requêtes par minute et par compte) : le serveur attend une fois le délai `Retry-After`, puis abandonne ; réessayez plus tard |
 | Cache des données trop ancien | relancer en ligne avec un jeton valide |
 | Le client affiche un délai dépassé au démarrage | premier `npx` plus long que le délai du client : augmenter `startup_timeout_sec` |
 

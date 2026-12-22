@@ -32,7 +32,7 @@ Ce texte est la version embarquée, générée depuis \`docs/analytics.md\`. Le 
 
 Les données sont réservées aux membres inscrits et validés (jeton d'accès personnel) ; cette version embarquée ne contient aucune donnée. Moteur : DuckDB. Les coordonnées lat/lon des tables nests et observations sont arrondies à 0,1 degré par ce serveur. Tables : observations, nests, nest_visits, chicks, departements, species, codes. Les codes (espèces, statuts, cultures...) se décodent avec la table codes (list, code, label_fr).
 
-${markdown.replace(/^# .*\n/, '')}`;
+${markdown.slice(markdown.indexOf('\n## 1.') + 1, markdown.indexOf('\n## 5.'))}`;
 
 await mkdir(dirname(out), { recursive: true });
 await writeFile(

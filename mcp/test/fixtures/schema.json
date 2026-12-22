@@ -1,0 +1,1448 @@
+{
+  "schema_version": 1,
+  "title": "Guide SQL SauvBusard pour assistants IA",
+  "summary": "Données de suivi des busards (Meurthe-et-Moselle, Meuse, Vosges) réservées aux membres validés : sept tables CSV interrogeables avec DuckDB. Ce guide donne le schéma exact, les règles métier, les pièges et des exemples vérifiés pour écrire du SQL correct, sans contenir aucune donnée.",
+  "access": "Données réservées aux membres inscrits et validés ; ce fichier ne contient que de la documentation.",
+  "guide_url": "https://bird.bb-bbb.com/llms-full.txt",
+  "page_url": "https://bird.bb-bbb.com/analyse/aide-ia",
+  "format": "csv",
+  "tables": [
+    {
+      "name": "observations",
+      "file": "observations.csv",
+      "key": "obs_id",
+      "grain": "une ligne par **observation** (un observateur, un lieu, un jour, une espèce) ; ce n'est ni un nid ni un oiseau unique : un même oiseau ou un même nid génère plusieurs observations.",
+      "description": "Observations de terrain datées : passage d'un busard, parade, transport de proie, etc.",
+      "references": [
+        {
+          "column": "nest_id",
+          "table": "nests",
+          "target": "nest_id"
+        },
+        {
+          "column": "departement_code",
+          "table": "departements",
+          "target": "code"
+        },
+        {
+          "column": "species",
+          "table": "species",
+          "target": "code"
+        }
+      ],
+      "columns": [
+        {
+          "name": "obs_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Identifiant UUID de l'observation."
+        },
+        {
+          "name": "observed_on",
+          "type": "DATE",
+          "nullable": false,
+          "unit": null,
+          "description": "Jour de l'observation (Europe/Paris), sans heure."
+        },
+        {
+          "name": "year",
+          "type": "INTEGER",
+          "nullable": false,
+          "unit": "année",
+          "description": "Année civile de `observed_on` (pas l'année ISO)."
+        },
+        {
+          "name": "iso_week",
+          "type": "INTEGER",
+          "nullable": false,
+          "unit": "semaine",
+          "description": "Semaine ISO (1 à 53) de `observed_on`. Début janvier, peut valoir 52 ou 53 alors que `year` est la nouvelle année : pour une clé semaine, utilisez `isoyear(observed_on)` avec `iso_week`."
+        },
+        {
+          "name": "species",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Code d'espèce (`pygargus` = busard cendré, etc.). `unknown` si non déterminé.",
+          "vocabulary": "species"
+        },
+        {
+          "name": "sex",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Sexe ou classe d'âge de l'oiseau.",
+          "vocabulary": "sex"
+        },
+        {
+          "name": "breeding_index",
+          "type": "INTEGER",
+          "nullable": false,
+          "unit": null,
+          "description": "Indice de reproduction : 0 hors reproduction, 1 à 9 selon le comportement observé (section 7). Une valeur `>= 3` rend la position floutée.",
+          "vocabulary": "breeding_index"
+        },
+        {
+          "name": "tag_status",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "État du marquage de l'oiseau.",
+          "vocabulary": "tag_status"
+        },
+        {
+          "name": "wing_tag_code",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Code de la marque alaire, seulement si `tag_status = 'read'`. Identifie un oiseau, pas une personne."
+        },
+        {
+          "name": "ring_number",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Numéro de bague, seulement si `tag_status = 'read'`."
+        },
+        {
+          "name": "melanistic",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "unit": null,
+          "description": "Oiseau mélanique (plumage sombre)."
+        },
+        {
+          "name": "count",
+          "type": "INTEGER",
+          "nullable": false,
+          "unit": "oiseaux",
+          "description": "Effectif observé, au moins 1. Pour compter des oiseaux : `sum(\"count\")` ; pour compter des observations : `count(*)`."
+        },
+        {
+          "name": "lat",
+          "type": "DOUBLE",
+          "nullable": false,
+          "unit": "degrés",
+          "description": "Latitude WGS 84, floutée (centre de maille) ou arrondie à 2 décimales selon `location_precision`."
+        },
+        {
+          "name": "lon",
+          "type": "DOUBLE",
+          "nullable": false,
+          "unit": "degrés",
+          "description": "Longitude WGS 84, mêmes règles que `lat`."
+        },
+        {
+          "name": "location_precision",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "`blurred` : centre d'une maille de `blur_grid_m` (observations sensibles) ; `rounded` : arrondi à 2 décimales.",
+          "values": [
+            "blurred",
+            "rounded"
+          ]
+        },
+        {
+          "name": "region_code",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Code de la région (voir `departements.region_code`)."
+        },
+        {
+          "name": "departement_code",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Code du département, en texte (`'54'`, `'55'`, `'88'`). Jointure avec `departements.code`."
+        },
+        {
+          "name": "sector_id",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "UUID du secteur de suivi. Les secteurs n'ont pas de table publique de noms ; peu renseigné."
+        },
+        {
+          "name": "nest_id",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Nid auquel l'observation est rattachée, quand l'observateur l'a indiqué ; le plus souvent `NULL`."
+        },
+        {
+          "name": "observer_pid",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Pseudonyme technique de l'observateur (12 caractères hexadécimaux), `NULL` si compte supprimé."
+        },
+        {
+          "name": "votes_up",
+          "type": "INTEGER",
+          "nullable": false,
+          "unit": "votes",
+          "description": "Votes de confirmation d'observateurs éligibles."
+        },
+        {
+          "name": "votes_down",
+          "type": "INTEGER",
+          "nullable": false,
+          "unit": "votes",
+          "description": "Votes d'infirmation."
+        },
+        {
+          "name": "score",
+          "type": "DOUBLE",
+          "nullable": false,
+          "unit": null,
+          "description": "Score de confiance : borne basse de l'intervalle de Wilson de la part de votes positifs, entre 0 et 1 ; 0 sans vote."
+        },
+        {
+          "name": "photo_count",
+          "type": "INTEGER",
+          "nullable": false,
+          "unit": "photos",
+          "description": "Nombre de photos jointes (les photos elles-mêmes ne sont pas publiées)."
+        }
+      ]
+    },
+    {
+      "name": "nests",
+      "file": "nests.csv",
+      "key": "nest_id",
+      "grain": "une ligne par **fiche de nid et par saison** (`season_year`) ; un nid suivi plusieurs années donne plusieurs fiches. Les fiches `CPL` (couple sans œufs ni jeunes) sont dans la même table.",
+      "description": "Fiches de nids : localisation floutée, dates clés, ponte, jeunes, protection, adultes, accord de l'agriculteur. C'est la table de référence pour les bilans de reproduction.",
+      "references": [
+        {
+          "column": "departement_code",
+          "table": "departements",
+          "target": "code"
+        },
+        {
+          "column": "species",
+          "table": "species",
+          "target": "code"
+        }
+      ],
+      "columns": [
+        {
+          "name": "nest_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Identifiant UUID de la fiche."
+        },
+        {
+          "name": "season_year",
+          "type": "INTEGER",
+          "nullable": false,
+          "unit": "année",
+          "description": "Saison de reproduction (année) : la clé temporelle des bilans."
+        },
+        {
+          "name": "species",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Code d'espèce.",
+          "vocabulary": "species"
+        },
+        {
+          "name": "sheet_type",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "`NID` : œufs ou jeunes présents ; `CPL` : couple seul.",
+          "vocabulary": "sheet_type"
+        },
+        {
+          "name": "nest_type",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Type de nid : naissance, accueil, centre de soins, taquet, site de lâcher.",
+          "vocabulary": "nest_type"
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Statut actuel de la fiche dans le cycle de vie (section 7).",
+          "vocabulary": "nest_status"
+        },
+        {
+          "name": "lat",
+          "type": "DOUBLE",
+          "nullable": false,
+          "unit": "degrés",
+          "description": "Latitude du centre de la maille (toujours floutée)."
+        },
+        {
+          "name": "lon",
+          "type": "DOUBLE",
+          "nullable": false,
+          "unit": "degrés",
+          "description": "Longitude du centre de la maille (toujours floutée)."
+        },
+        {
+          "name": "region_code",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Code de la région."
+        },
+        {
+          "name": "departement_code",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Code du département, en texte."
+        },
+        {
+          "name": "sector_id",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "UUID du secteur de suivi, souvent `NULL`."
+        },
+        {
+          "name": "pair_found_on",
+          "type": "DATE",
+          "nullable": true,
+          "unit": null,
+          "description": "Date de localisation du couple."
+        },
+        {
+          "name": "nest_found_on",
+          "type": "DATE",
+          "nullable": true,
+          "unit": null,
+          "description": "Date de localisation du nid."
+        },
+        {
+          "name": "first_visit_on",
+          "type": "DATE",
+          "nullable": true,
+          "unit": null,
+          "description": "Date de la première visite."
+        },
+        {
+          "name": "laying_estimated_on",
+          "type": "DATE",
+          "nullable": true,
+          "unit": null,
+          "description": "Date de ponte estimée."
+        },
+        {
+          "name": "fledging_on",
+          "type": "DATE",
+          "nullable": true,
+          "unit": null,
+          "description": "Date d'envol des jeunes."
+        },
+        {
+          "name": "harvest_on",
+          "type": "DATE",
+          "nullable": true,
+          "unit": null,
+          "description": "Date de moisson de la parcelle."
+        },
+        {
+          "name": "harvest_precision",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Précision de `harvest_on` : jour exact, ou moisson avant / après la date saisie. Vaut `exact` par défaut même si `harvest_on` est `NULL`.",
+          "values": [
+            "exact",
+            "before",
+            "after"
+          ]
+        },
+        {
+          "name": "brood_stage_first_visit",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Stade de la nichée à la première visite (texte court)."
+        },
+        {
+          "name": "drone_used",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "unit": null,
+          "description": "Un drone a servi à localiser ou suivre le nid."
+        },
+        {
+          "name": "drone_flights",
+          "type": "INTEGER",
+          "nullable": false,
+          "unit": "survols",
+          "description": "Nombre de survols par drone (0 par défaut)."
+        },
+        {
+          "name": "eggs_count",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "œufs",
+          "description": "Nombre d'œufs pondus."
+        },
+        {
+          "name": "laying_code",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "`OBS` : ponte observée ; `DED` : ponte déduite.",
+          "values": [
+            "OBS",
+            "DED"
+          ]
+        },
+        {
+          "name": "eggs_unhatched",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "œufs",
+          "description": "Œufs non éclos."
+        },
+        {
+          "name": "chicks_max",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "poussins",
+          "description": "Nombre maximal de poussins observés dans le nid."
+        },
+        {
+          "name": "chicks_dead_in_nest",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "poussins",
+          "description": "Poussins morts au nid."
+        },
+        {
+          "name": "chicks_missing",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "poussins",
+          "description": "Poussins disparus."
+        },
+        {
+          "name": "chicks_ringed",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "poussins",
+          "description": "Poussins bagués au nid."
+        },
+        {
+          "name": "fledged_before_harvest",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "jeunes",
+          "description": "Jeunes à l'envol avant la moisson."
+        },
+        {
+          "name": "fledged_after_harvest",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "jeunes",
+          "description": "Jeunes à l'envol après la moisson."
+        },
+        {
+          "name": "fledged_total",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "jeunes",
+          "description": "Jeunes à l'envol au total = `fledged_before_harvest + fledged_after_harvest` (une borne absente compte 0) ; `NULL` si les deux sont absentes."
+        },
+        {
+          "name": "fledged_ringed",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "jeunes",
+          "description": "Jeunes bagués à l'envol."
+        },
+        {
+          "name": "dead_after_fledging",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "jeunes",
+          "description": "Jeunes morts après l'envol."
+        },
+        {
+          "name": "habitat",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Milieu ou culture d'accueil du nid (blé, luzerne, colza, friche…).",
+          "vocabulary": "habitat"
+        },
+        {
+          "name": "protection_method",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Méthode de protection ; `NON` = pas d'intervention ; `NTM` = nid trouvé à la moisson.",
+          "vocabulary": "protection_method"
+        },
+        {
+          "name": "stakes",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "unit": null,
+          "description": "Jalons posés autour du nid."
+        },
+        {
+          "name": "protection_installed_on",
+          "type": "DATE",
+          "nullable": true,
+          "unit": null,
+          "description": "Date de pose de la protection."
+        },
+        {
+          "name": "protection_removed_on",
+          "type": "DATE",
+          "nullable": true,
+          "unit": null,
+          "description": "Date de dépose de la protection."
+        },
+        {
+          "name": "protection_moves_count",
+          "type": "INTEGER",
+          "nullable": false,
+          "unit": "déplacements",
+          "description": "Nombre de déplacements du nid (0 à 6)."
+        },
+        {
+          "name": "protection_moves_total_m",
+          "type": "INTEGER",
+          "nullable": false,
+          "unit": "mètres",
+          "description": "Distance totale des déplacements."
+        },
+        {
+          "name": "male_identity",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Identification du mâle adulte.",
+          "vocabulary": "adult_identity"
+        },
+        {
+          "name": "male_tag_code",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Code de marque alaire du mâle."
+        },
+        {
+          "name": "male_ring",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Numéro de bague du mâle."
+        },
+        {
+          "name": "male_melanistic",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "unit": null,
+          "description": "Mâle mélanique."
+        },
+        {
+          "name": "female_identity",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Identification de la femelle adulte.",
+          "vocabulary": "adult_identity"
+        },
+        {
+          "name": "female_tag_code",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Code de marque alaire de la femelle."
+        },
+        {
+          "name": "female_ring",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Numéro de bague de la femelle."
+        },
+        {
+          "name": "female_melanistic",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "unit": null,
+          "description": "Femelle mélanique."
+        },
+        {
+          "name": "farmer_agreement",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Accord de l'agriculteur pour la protection (aucune coordonnée publiée).",
+          "vocabulary": "farmer_agreement"
+        },
+        {
+          "name": "observer_pid",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Pseudonyme technique du saisisseur de la fiche, `NULL` si compte supprimé."
+        }
+      ]
+    },
+    {
+      "name": "nest_visits",
+      "file": "nest_visits.csv",
+      "key": "visit_id",
+      "grain": "une ligne par **visite** d'un nid (un nid a zéro à plusieurs visites).",
+      "description": "Dénombrements faits lors des visites de nids.",
+      "references": [
+        {
+          "column": "nest_id",
+          "table": "nests",
+          "target": "nest_id"
+        }
+      ],
+      "columns": [
+        {
+          "name": "visit_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Identifiant UUID de la visite."
+        },
+        {
+          "name": "nest_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Nid visité."
+        },
+        {
+          "name": "visited_on",
+          "type": "DATE",
+          "nullable": false,
+          "unit": null,
+          "description": "Jour de la visite (Europe/Paris)."
+        },
+        {
+          "name": "eggs_seen",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "œufs",
+          "description": "Œufs comptés lors de la visite."
+        },
+        {
+          "name": "chicks_seen",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "poussins",
+          "description": "Poussins comptés lors de la visite."
+        }
+      ]
+    },
+    {
+      "name": "chicks",
+      "file": "chicks.csv",
+      "key": "chick_id",
+      "grain": "une ligne par **poussin mesuré ou bagué** au baguage ; tous les poussins d'un nid n'y figurent pas (le total est dans `nests.chicks_max`).",
+      "description": "Suivi individuel des poussins au baguage : biométrie et âge estimé.",
+      "references": [
+        {
+          "column": "nest_id",
+          "table": "nests",
+          "target": "nest_id"
+        }
+      ],
+      "columns": [
+        {
+          "name": "chick_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Identifiant UUID du poussin."
+        },
+        {
+          "name": "nest_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Nid d'origine."
+        },
+        {
+          "name": "ring_number",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Numéro de bague posée."
+        },
+        {
+          "name": "sex",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Sexe déterminé (`?` si indéterminé).",
+          "vocabulary": "chick_sex"
+        },
+        {
+          "name": "weight_g",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "grammes",
+          "description": "Poids au baguage."
+        },
+        {
+          "name": "wing_mm",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "millimètres",
+          "description": "Longueur de l'aile pliée."
+        },
+        {
+          "name": "ringed_on",
+          "type": "DATE",
+          "nullable": true,
+          "unit": null,
+          "description": "Date de baguage."
+        },
+        {
+          "name": "age_days",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": "jours",
+          "description": "Âge estimé d'après l'aile pliée (table du CEBC de Chizé)."
+        },
+        {
+          "name": "birth_on",
+          "type": "DATE",
+          "nullable": true,
+          "unit": null,
+          "description": "Date de naissance calculée : `ringed_on - age_days`."
+        }
+      ]
+    },
+    {
+      "name": "departements",
+      "file": "departements.csv",
+      "key": "code",
+      "grain": "une ligne par département français.",
+      "description": "Référentiel des départements et régions, pour les libellés.",
+      "references": [],
+      "columns": [
+        {
+          "name": "code",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Code du département, en texte (`'54'`, `'2A'`)."
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Nom du département."
+        },
+        {
+          "name": "region_code",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Code de la région."
+        },
+        {
+          "name": "region_name",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Nom de la région."
+        }
+      ]
+    },
+    {
+      "name": "species",
+      "file": "species.csv",
+      "key": "code",
+      "grain": "une ligne par espèce suivie, plus `unknown`.",
+      "description": "Référentiel des espèces.",
+      "references": [],
+      "columns": [
+        {
+          "name": "code",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Code d'espèce utilisé dans `observations.species` et `nests.species`.",
+          "vocabulary": "species"
+        },
+        {
+          "name": "national_code",
+          "type": "VARCHAR",
+          "nullable": true,
+          "unit": null,
+          "description": "Code national à deux lettres (`CP`, `CC`, `CA`, `CM`, `CI`)."
+        },
+        {
+          "name": "taxref_cd_nom",
+          "type": "INTEGER",
+          "nullable": true,
+          "unit": null,
+          "description": "Identifiant TAXREF de l'espèce."
+        },
+        {
+          "name": "scientific_name",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Nom scientifique."
+        },
+        {
+          "name": "label_fr",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Nom français."
+        },
+        {
+          "name": "map_abbr",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Abréviation utilisée sur les cartes (`BC`, `BSM`, `BDR`…)."
+        }
+      ]
+    },
+    {
+      "name": "codes",
+      "file": "codes.csv",
+      "key": "list, code",
+      "grain": "une ligne par valeur de chaque liste de référence.",
+      "description": "Libellés français de toutes les listes de codes (section 6). Pour afficher un libellé : jointure sur `list` et `code`.",
+      "references": [],
+      "columns": [
+        {
+          "name": "list",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Nom de la liste (`species`, `sex`, `breeding_index`, `tag_status`, `nest_status`, `sheet_type`, `nest_type`, `habitat`, `protection_method`, `adult_identity`, `chick_sex`, `farmer_agreement`)."
+        },
+        {
+          "name": "code",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Valeur stockée, en texte (même pour `breeding_index` : `'7'`)."
+        },
+        {
+          "name": "label_fr",
+          "type": "VARCHAR",
+          "nullable": false,
+          "unit": null,
+          "description": "Libellé français."
+        }
+      ]
+    }
+  ],
+  "vocabularies": {
+    "species": [
+      {
+        "code": "pygargus",
+        "label_fr": "Busard cendré"
+      },
+      {
+        "code": "cyaneus",
+        "label_fr": "Busard Saint-Martin"
+      },
+      {
+        "code": "aeruginosus",
+        "label_fr": "Busard des roseaux"
+      },
+      {
+        "code": "macrourus",
+        "label_fr": "Busard pâle"
+      },
+      {
+        "code": "maillardi",
+        "label_fr": "Busard de Maillard"
+      },
+      {
+        "code": "unknown",
+        "label_fr": "Busard indéterminé"
+      }
+    ],
+    "sex": [
+      {
+        "code": "male",
+        "label_fr": "Mâle"
+      },
+      {
+        "code": "female",
+        "label_fr": "Femelle"
+      },
+      {
+        "code": "pair",
+        "label_fr": "Couple"
+      },
+      {
+        "code": "immature",
+        "label_fr": "Immature"
+      },
+      {
+        "code": "female_type",
+        "label_fr": "Type femelle"
+      },
+      {
+        "code": "unknown",
+        "label_fr": "Indéterminé"
+      }
+    ],
+    "breeding_index": [
+      {
+        "code": "0",
+        "label_fr": "Hors reproduction"
+      },
+      {
+        "code": "1",
+        "label_fr": "Observation pendant la période de reproduction dans un milieu favorable"
+      },
+      {
+        "code": "2",
+        "label_fr": "Comportement territorial (parade)"
+      },
+      {
+        "code": "3",
+        "label_fr": "Cris d'alarme ou autre comportement agité suggérant la présence d'un nid"
+      },
+      {
+        "code": "4",
+        "label_fr": "Transport de matériel, construction de nid"
+      },
+      {
+        "code": "5",
+        "label_fr": "Passage de proie"
+      },
+      {
+        "code": "6",
+        "label_fr": "Adulte gagnant un nid"
+      },
+      {
+        "code": "7",
+        "label_fr": "Nid avec œuf(s)"
+      },
+      {
+        "code": "8",
+        "label_fr": "Nid avec poussin(s)"
+      },
+      {
+        "code": "9",
+        "label_fr": "Juvénile volant (pour nid non visité)"
+      }
+    ],
+    "tag_status": [
+      {
+        "code": "no",
+        "label_fr": "Non marqué"
+      },
+      {
+        "code": "unread",
+        "label_fr": "Marque non lue"
+      },
+      {
+        "code": "read",
+        "label_fr": "Marque lue"
+      },
+      {
+        "code": "undefined",
+        "label_fr": "Indéterminé"
+      }
+    ],
+    "nest_status": [
+      {
+        "code": "suspected",
+        "label_fr": "Nid supposé"
+      },
+      {
+        "code": "located",
+        "label_fr": "Nid localisé"
+      },
+      {
+        "code": "marked",
+        "label_fr": "Nid localisé et jalonné"
+      },
+      {
+        "code": "protected",
+        "label_fr": "Nid jalonné et protégé"
+      },
+      {
+        "code": "fledged",
+        "label_fr": "Jeunes à l'envol"
+      },
+      {
+        "code": "fledged_cleared",
+        "label_fr": "Jeunes à l'envol, enclos retiré"
+      },
+      {
+        "code": "failed_protected",
+        "label_fr": "Nid protégé en échec"
+      },
+      {
+        "code": "failed",
+        "label_fr": "Nid en échec"
+      }
+    ],
+    "sheet_type": [
+      {
+        "code": "NID",
+        "label_fr": "Nid (œufs ou jeunes présents)"
+      },
+      {
+        "code": "CPL",
+        "label_fr": "Couple sans œufs ni jeunes"
+      }
+    ],
+    "nest_type": [
+      {
+        "code": "birth",
+        "label_fr": "Naissance"
+      },
+      {
+        "code": "host",
+        "label_fr": "Accueil"
+      },
+      {
+        "code": "care_center",
+        "label_fr": "Centre de soins"
+      },
+      {
+        "code": "hack",
+        "label_fr": "Taquet"
+      },
+      {
+        "code": "release_site",
+        "label_fr": "Site de lâcher"
+      }
+    ],
+    "habitat": [
+      {
+        "code": "AVO",
+        "label_fr": "Avoine"
+      },
+      {
+        "code": "BAB",
+        "label_fr": "Bande-abri"
+      },
+      {
+        "code": "BLE",
+        "label_fr": "Blé (non barbu)"
+      },
+      {
+        "code": "BLB",
+        "label_fr": "Blé barbu"
+      },
+      {
+        "code": "CIV",
+        "label_fr": "CIVE"
+      },
+      {
+        "code": "COL",
+        "label_fr": "Colza"
+      },
+      {
+        "code": "CF",
+        "label_fr": "Coupe forestière"
+      },
+      {
+        "code": "DAC",
+        "label_fr": "Dactyle"
+      },
+      {
+        "code": "FET",
+        "label_fr": "Fétuque"
+      },
+      {
+        "code": "FRI",
+        "label_fr": "Friche"
+      },
+      {
+        "code": "PRA",
+        "label_fr": "Graminées diverses (prairie)"
+      },
+      {
+        "code": "JAC",
+        "label_fr": "Jachère"
+      },
+      {
+        "code": "LAH",
+        "label_fr": "Lande humide (bruyères, molinie, bourdaine)"
+      },
+      {
+        "code": "LAS",
+        "label_fr": "Lande sèche (genêts, ajoncs, bruyère)"
+      },
+      {
+        "code": "LUZ",
+        "label_fr": "Luzerne"
+      },
+      {
+        "code": "MAR",
+        "label_fr": "Marais"
+      },
+      {
+        "code": "ORP",
+        "label_fr": "Orge de printemps"
+      },
+      {
+        "code": "ORH",
+        "label_fr": "Orge d'hiver"
+      },
+      {
+        "code": "PIN",
+        "label_fr": "Pinède d'âge indéterminé"
+      },
+      {
+        "code": "POI",
+        "label_fr": "Pois"
+      },
+      {
+        "code": "RAY",
+        "label_fr": "Ray-grass"
+      },
+      {
+        "code": "FEU",
+        "label_fr": "Régénération de feuillus"
+      },
+      {
+        "code": "RON",
+        "label_fr": "Roncier, soude, clématite (buisson)"
+      },
+      {
+        "code": "ROS",
+        "label_fr": "Roselière"
+      },
+      {
+        "code": "AUT",
+        "label_fr": "Autre (préciser dans les remarques)"
+      }
+    ],
+    "protection_method": [
+      {
+        "code": "NON",
+        "label_fr": "Pas d'intervention"
+      },
+      {
+        "code": "CGT",
+        "label_fr": "Cage-traîneau"
+      },
+      {
+        "code": "CAG",
+        "label_fr": "Cage sans fond / carré grillagé avant moisson"
+      },
+      {
+        "code": "SA",
+        "label_fr": "Système anti-verse"
+      },
+      {
+        "code": "DEG",
+        "label_fr": "Déplacement + grillage"
+      },
+      {
+        "code": "DEP",
+        "label_fr": "Déplacement"
+      },
+      {
+        "code": "JAL",
+        "label_fr": "Jalons"
+      },
+      {
+        "code": "BOT",
+        "label_fr": "Bottes de paille"
+      },
+      {
+        "code": "CEL",
+        "label_fr": "Clôture électrique"
+      },
+      {
+        "code": "INJ",
+        "label_fr": "Injection dans un autre nid"
+      },
+      {
+        "code": "NTM",
+        "label_fr": "Nid trouvé à la moisson"
+      },
+      {
+        "code": "CDS",
+        "label_fr": "Centre de soins"
+      },
+      {
+        "code": "CANM",
+        "label_fr": "Carré non moissonné"
+      },
+      {
+        "code": "AUT",
+        "label_fr": "Autre"
+      }
+    ],
+    "adult_identity": [
+      {
+        "code": "ringed",
+        "label_fr": "Bagué"
+      },
+      {
+        "code": "not_ringed",
+        "label_fr": "Non bagué"
+      },
+      {
+        "code": "tagged_read",
+        "label_fr": "Marque lue"
+      },
+      {
+        "code": "tagged_unread",
+        "label_fr": "Marque non lue"
+      },
+      {
+        "code": "not_tagged",
+        "label_fr": "Non marqué"
+      },
+      {
+        "code": "unknown",
+        "label_fr": "Inconnu"
+      }
+    ],
+    "chick_sex": [
+      {
+        "code": "?",
+        "label_fr": "Indéterminé"
+      },
+      {
+        "code": "female",
+        "label_fr": "Femelle"
+      },
+      {
+        "code": "female_probable",
+        "label_fr": "Femelle probable"
+      },
+      {
+        "code": "male",
+        "label_fr": "Mâle"
+      },
+      {
+        "code": "male_probable",
+        "label_fr": "Mâle probable"
+      }
+    ],
+    "farmer_agreement": [
+      {
+        "code": "yes",
+        "label_fr": "Oui"
+      },
+      {
+        "code": "no",
+        "label_fr": "Non"
+      },
+      {
+        "code": "pending",
+        "label_fr": "En attente"
+      }
+    ]
+  },
+  "examples": [
+    {
+      "id": "E01",
+      "title": "Date du snapshot et effectifs",
+      "question": "« De quand datent les données et combien de lignes y a-t-il par fichier ? »",
+      "sql": "SELECT f.name AS fichier, f.rows AS lignes, m.generated_at, m.blur_grid_m\nFROM (\n  SELECT generated_at, blur_grid_m, unnest(files) AS f\n  FROM read_json('manifest.json')\n) AS m\nORDER BY f.name\nLIMIT 20;",
+      "reading": "une ligne par fichier avec son nombre de lignes, la date de génération du snapshot (à citer dans toute réponse) et la taille de la maille de floutage en mètres. Dans l'atelier SQL du site, le manifeste n'est pas une table : la date est affichée en haut de page."
+    },
+    {
+      "id": "E02",
+      "title": "Nids suivis par saison et par espèce",
+      "question": "« Combien de fiches de nids par saison et par espèce ? »",
+      "sql": "SELECT n.season_year AS saison, s.label_fr AS espece, count(*) AS fiches\nFROM nests n\nJOIN species s ON s.code = n.species\nGROUP BY ALL\nORDER BY saison, fiches DESC\nLIMIT 100;",
+      "reading": "`fiches` compte toutes les fiches (couples et nids, tous statuts) ; ce n'est pas le nombre de nids réussis. Pour les bilans officiels, voir E04."
+    },
+    {
+      "id": "E03",
+      "title": "Observations par mois",
+      "question": "« Quand les busards sont-ils observés au cours de l'année 2025 ? »",
+      "sql": "SELECT strftime(observed_on, '%Y-%m') AS mois, count(*) AS observations, sum(\"count\") AS oiseaux\nFROM observations\nWHERE year = 2025\nGROUP BY ALL\nORDER BY mois;",
+      "reading": "`observations` est le nombre de signalements, `oiseaux` la somme des effectifs. Les deux ne se confondent pas et dépendent de la prospection (E13)."
+    },
+    {
+      "id": "E04",
+      "title": "Bilan « Mission rapaces » par espèce",
+      "question": "« Quel est le bilan de la saison 2025 par espèce : couples, nids localisés, succès, échecs, jeunes à l'envol ? »",
+      "sql": "SELECT s.label_fr AS espece,\n       count(*) AS couples_observes,\n       count(*) FILTER (WHERE n.sheet_type = 'NID' AND n.status <> 'suspected') AS nids_localises,\n       count(*) FILTER (WHERE n.protection_method <> 'NON') AS avec_intervention,\n       count(*) FILTER (WHERE n.status IN ('failed', 'failed_protected')) AS echecs,\n       count(*) FILTER (WHERE n.status IN ('fledged', 'fledged_cleared')) AS succes,\n       sum(n.fledged_total) AS jeunes_envol,\n       sum(n.fledged_total) FILTER (WHERE n.protection_method NOT IN ('NON', 'NTM')) AS jeunes_grace_protection\nFROM nests n\nJOIN species s ON s.code = n.species\nWHERE n.season_year = 2025\nGROUP BY ALL\nORDER BY couples_observes DESC;",
+      "reading": "applique mot pour mot les définitions de la section 7. `jeunes_envol` ignore les nids sans valeur (`NULL`) ; une espèce sans fiche pour la saison n'apparaît pas."
+    },
+    {
+      "id": "E05",
+      "title": "Taux de succès avec intervalle de Wilson et fiabilité",
+      "question": "« Quel est le taux de succès par espèce, avec un intervalle de confiance ? »",
+      "sql": "WITH t AS (\n  SELECT species,\n         count(*) FILTER (WHERE status IN ('fledged', 'fledged_cleared'))::DOUBLE AS s,\n         count(*) FILTER (WHERE status IN ('fledged', 'fledged_cleared', 'failed', 'failed_protected'))::DOUBLE AS n\n  FROM nests\n  GROUP BY species\n)\nSELECT species, n AS nids_termines, round(s / n, 3) AS taux_succes,\n       round((s / n + 1.9208 / n - 1.96 * sqrt((s / n) * (1 - s / n) / n + 0.9604 / (n * n))) / (1 + 3.8416 / n), 3) AS wilson_bas,\n       round((s / n + 1.9208 / n + 1.96 * sqrt((s / n) * (1 - s / n) / n + 0.9604 / (n * n))) / (1 + 3.8416 / n), 3) AS wilson_haut,\n       n >= 5 AS assez_de_nids\nFROM t\nWHERE n > 0\nORDER BY n DESC;",
+      "reading": "`taux_succes` est la part de nids terminés qui ont réussi ; `[wilson_bas, wilson_haut]` est l'intervalle à 95 %. Quand `assez_de_nids` vaut `false` (moins de 5 nids terminés), ne tirez aucune conclusion."
+    },
+    {
+      "id": "E06",
+      "title": "Productivité : jeunes à l'envol par nid",
+      "question": "« Combien de jeunes à l'envol par nid suivi, et par nid réussi, selon l'espèce et la saison ? »",
+      "sql": "SELECT season_year AS saison, species,\n       count(*) AS nids_termines,\n       round(avg(coalesce(fledged_total, 0)), 2) AS jeunes_par_nid_suivi,\n       round(avg(fledged_total) FILTER (WHERE status IN ('fledged', 'fledged_cleared')), 2) AS jeunes_par_nid_reussi\nFROM nests\nWHERE status IN ('fledged', 'fledged_cleared', 'failed', 'failed_protected')\nGROUP BY ALL\nORDER BY saison, species;",
+      "reading": "la première moyenne compte les échecs comme 0 jeune ; la seconde ne porte que sur les nids réussis (`NULL` ignorés). Précisez laquelle vous rapportez."
+    },
+    {
+      "id": "E07",
+      "title": "Succès par culture, avec libellés",
+      "question": "« Dans quelles cultures les nids réussissent-ils le mieux ? »",
+      "sql": "SELECT coalesce(c.label_fr, 'Non renseignée') AS culture,\n       count(*) AS nids_termines,\n       round(count(*) FILTER (WHERE n.status IN ('fledged', 'fledged_cleared')) / count(*), 2) AS taux_succes\nFROM nests n\nLEFT JOIN codes c ON c.list = 'habitat' AND c.code = n.habitat\nWHERE n.status IN ('fledged', 'fledged_cleared', 'failed', 'failed_protected')\nGROUP BY ALL\nHAVING count(*) >= 2\nORDER BY taux_succes DESC, nids_termines DESC;",
+      "reading": "la jointure sur `codes` traduit `habitat` en libellé français ; `LEFT JOIN` conserve les nids sans culture. Le seuil `HAVING` écarte les cultures à un seul nid ; relevez-le (5 est un bon minimum) sur de vraies données."
+    },
+    {
+      "id": "E08",
+      "title": "Protection contre absence d'intervention",
+      "question": "« Les nids protégés réussissent-ils plus souvent que les autres ? »",
+      "sql": "SELECT protection_method <> 'NON' AS protege,\n       count(*) AS nids_termines,\n       round(count(*) FILTER (WHERE status IN ('fledged', 'fledged_cleared')) / count(*), 2) AS taux_succes,\n       round(avg(coalesce(fledged_total, 0)), 2) AS jeunes_par_nid\nFROM nests\nWHERE status IN ('fledged', 'fledged_cleared', 'failed', 'failed_protected')\n  AND protection_method <> 'NTM'\nGROUP BY ALL\nORDER BY protege;",
+      "reading": "compare les nids avec une intervention à ceux sans. `NTM` (nid trouvé à la moisson) est exclu car il n'a pas pu être protégé avant. Cette comparaison est descriptive : les nids menacés sont plus souvent protégés (règle 8). Pour comparer à culture égale, ajoutez `habitat` au `GROUP BY`."
+    },
+    {
+      "id": "E09",
+      "title": "Fenêtre moisson et envol",
+      "question": "« Combien de jours séparent l'envol de la moisson, et combien de nids sont moissonnés avant l'envol ? »",
+      "sql": "SELECT coalesce(habitat, 'inconnue') AS culture,\n       count(*) AS nids,\n       median(date_diff('day', fledging_on, harvest_on)) AS jours_envol_puis_moisson,\n       count(*) FILTER (WHERE harvest_on < fledging_on) AS moisson_avant_envol\nFROM nests\nWHERE harvest_on IS NOT NULL AND fledging_on IS NOT NULL AND harvest_precision = 'exact'\nGROUP BY ALL\nORDER BY moisson_avant_envol DESC, nids DESC;",
+      "reading": "`date_diff('day', fledging_on, harvest_on)` est positif quand la moisson suit l'envol, négatif sinon. On ne garde que les moissons à date exacte (`harvest_precision = 'exact'`)."
+    },
+    {
+      "id": "E10",
+      "title": "Phénologie hebdomadaire",
+      "question": "« Comment évoluent les observations semaine après semaine, par espèce ? »",
+      "sql": "SELECT iso_week AS semaine,\n       count(*) FILTER (WHERE species = 'pygargus') AS cendre,\n       count(*) FILTER (WHERE species = 'cyaneus') AS saint_martin,\n       count(*) FILTER (WHERE species = 'aeruginosus') AS roseaux,\n       count(*) AS toutes\nFROM observations\nWHERE year = 2025\nGROUP BY ALL\nORDER BY semaine;",
+      "reading": "une colonne par espèce, chacune étant un agrégat filtré ; `toutes` inclut aussi les espèces non listées. Avec plusieurs années, ajoutez `year` au `GROUP BY`."
+    },
+    {
+      "id": "E11",
+      "title": "Observations par indice de reproduction",
+      "question": "« Combien d'observations pour chaque indice de reproduction, avec leur libellé ? »",
+      "sql": "SELECT o.breeding_index AS indice, c.label_fr AS libelle, count(*) AS observations,\n       count(*) FILTER (WHERE o.location_precision = 'blurred') AS floutees\nFROM observations o\nJOIN codes c ON c.list = 'breeding_index' AND c.code = o.breeding_index::VARCHAR\nGROUP BY ALL\nORDER BY indice;",
+      "reading": "`codes.code` est du texte, d'où le `::VARCHAR`. La colonne `floutees` montre que toutes les observations d'indice 3 et plus ont une position floutée."
+    },
+    {
+      "id": "E12",
+      "title": "Part des positions floutées",
+      "question": "« Quelle part des observations a une position floutée plutôt qu'arrondie ? »",
+      "sql": "SELECT year AS annee,\n       count(*) AS observations,\n       count(*) FILTER (WHERE location_precision = 'blurred') AS floutees,\n       round(100.0 * count(*) FILTER (WHERE location_precision = 'blurred') / count(*), 1) AS pct_floutees\nFROM observations\nGROUP BY ALL\nORDER BY annee;",
+      "reading": "les observations d'indice 3 et plus sont floutées. Ne tirez de ces positions aucune information plus fine que la maille (règle 6)."
+    },
+    {
+      "id": "E13",
+      "title": "Effort d'observation",
+      "question": "« Les observations augmentent-elles parce qu'il y a plus de busards ou plus d'observateurs ? »",
+      "sql": "SELECT year AS annee, departement_code AS departement,\n       count(*) AS observations,\n       count(DISTINCT (observer_pid, observed_on)) AS jours_observateur,\n       round(count(*)::DOUBLE / count(DISTINCT (observer_pid, observed_on)), 2) AS obs_par_jour_observateur\nFROM observations\nWHERE observer_pid IS NOT NULL\nGROUP BY ALL\nORDER BY annee, departement;",
+      "reading": "le jour-observateur (un pseudonyme actif un jour donné) mesure l'effort ; le rapport `obs_par_jour_observateur` corrige en partie les variations de prospection. Les observations sans `observer_pid` sont exclues."
+    },
+    {
+      "id": "E14",
+      "title": "Historique d'une marque alaire",
+      "question": "« Où et quand la marque alaire R12 a-t-elle été lue ou vue sur un nid ? »",
+      "sql": "SELECT observed_on AS date, 'observation' AS source, departement_code\nFROM observations WHERE wing_tag_code = 'R12'\nUNION ALL\nSELECT coalesce(nest_found_on, make_date(season_year, 6, 1)), 'nid (mâle)', departement_code\nFROM nests WHERE male_tag_code = 'R12'\nUNION ALL\nSELECT coalesce(nest_found_on, make_date(season_year, 6, 1)), 'nid (femelle)', departement_code\nFROM nests WHERE female_tag_code = 'R12'\nORDER BY date;",
+      "reading": "réunit les trois sources de lecture d'une marque. Pour un nid sans `nest_found_on`, on retient arbitrairement le 1er juin de la saison, à signaler. Remplacez `R12` (code fictif) par le code cherché."
+    },
+    {
+      "id": "E15",
+      "title": "Sex-ratio des poussins bagués",
+      "question": "« Quel est le sexe des poussins bagués, par espèce ? »",
+      "sql": "SELECT n.species, c.sex, count(*) AS poussins\nFROM chicks c\nJOIN nests n ON n.nest_id = c.nest_id\nGROUP BY ALL\nORDER BY n.species, poussins DESC;",
+      "reading": "seuls les poussins mesurés au baguage sont comptés ; `?` signifie sexe indéterminé et `female_probable` / `male_probable` des déterminations incertaines. Les effectifs sont petits : toujours donner `n`."
+    },
+    {
+      "id": "E16",
+      "title": "Saison contre moyenne des trois précédentes",
+      "question": "« Comment la saison 2026 se situe-t-elle par rapport à la moyenne des trois saisons précédentes, par département ? »",
+      "sql": "WITH y AS (\n  SELECT departement_code, season_year, count(*) AS nids, sum(fledged_total) AS jeunes\n  FROM nests\n  WHERE departement_code IS NOT NULL\n  GROUP BY ALL\n), w AS (\n  SELECT departement_code, season_year, nids, jeunes,\n         avg(nids) OVER prev AS moy_nids_3_saisons,\n         avg(jeunes) OVER prev AS moy_jeunes_3_saisons\n  FROM y\n  WINDOW prev AS (PARTITION BY departement_code ORDER BY season_year ROWS BETWEEN 3 PRECEDING AND 1 PRECEDING)\n)\nSELECT departement_code, nids, round(moy_nids_3_saisons, 1) AS moy_nids,\n       jeunes, round(moy_jeunes_3_saisons, 1) AS moy_jeunes\nFROM w\nWHERE season_year = 2026\nORDER BY departement_code;",
+      "reading": "la fenêtre `ROWS BETWEEN 3 PRECEDING AND 1 PRECEDING` moyenne les trois lignes précédentes du département ; si une saison manque dans les données, ce sont les trois dernières saisons *présentes*, pas forcément consécutives. La saison en cours est incomplète (piège 11)."
+    },
+    {
+      "id": "E17",
+      "title": "Meilleure saison par espèce avec QUALIFY",
+      "question": "« Pour chaque espèce, quelle saison a donné le plus de jeunes à l'envol ? »",
+      "sql": "WITH t AS (\n  SELECT species, season_year AS saison, sum(fledged_total) AS jeunes_envol\n  FROM nests\n  GROUP BY ALL\n)\nSELECT *\nFROM t\nQUALIFY row_number() OVER (PARTITION BY species ORDER BY jeunes_envol DESC NULLS LAST) = 1\nORDER BY species;",
+      "reading": "`QUALIFY` filtre le résultat de la fonction de fenêtre sans sous-requête (il ne se combine pas avec `GROUP BY ALL` dans la même requête : agrégez d'abord dans une CTE). En cas d'égalité, `row_number()` en choisit une arbitrairement ; utilisez `rank()` pour garder les ex æquo."
+    },
+    {
+      "id": "E18",
+      "title": "Listes et dépliage",
+      "question": "« Quelles marques alaires ont été lues dans chaque département ? »",
+      "sql": "SELECT departement_code,\n       list(DISTINCT wing_tag_code ORDER BY wing_tag_code) AS marques,\n       count(DISTINCT wing_tag_code) AS nb_marques\nFROM observations\nWHERE wing_tag_code IS NOT NULL\nGROUP BY ALL\nORDER BY departement_code;",
+      "reading": "`list(DISTINCT ... ORDER BY ...)` agrège en liste. Pour la déplier : `SELECT departement_code, unnest(marques) AS marque FROM (...)`."
+    },
+    {
+      "id": "E19",
+      "title": "Visites par nid sans dupliquer les nids",
+      "question": "« Combien de visites par nid, et sur quelle durée ? »",
+      "sql": "WITH v AS (\n  SELECT nest_id, count(*) AS visites, min(visited_on) AS premiere, max(visited_on) AS derniere\n  FROM nest_visits\n  GROUP BY nest_id\n)\nSELECT n.season_year AS saison, n.species, count(*) AS nids,\n       round(avg(v.visites), 1) AS visites_par_nid,\n       round(avg(date_diff('day', v.premiere, v.derniere)), 1) AS jours_suivi\nFROM nests n\nJOIN v ON v.nest_id = n.nest_id\nGROUP BY ALL\nORDER BY saison, species;",
+      "reading": "la table des visites est agrégée **avant** la jointure, donc une ligne par nid. `JOIN` interne : les nids sans visite sont absents ; utilisez `LEFT JOIN` pour les garder."
+    },
+    {
+      "id": "E20",
+      "title": "Piège : jointure avec les poussins",
+      "question": "« Combien de jeunes à l'envol dans les nids où des poussins ont été bagués ? »",
+      "sql": "SELECT count(*) AS lignes_apres_jointure,\n       count(DISTINCT n.nest_id) AS nids,\n       sum(n.fledged_total) AS faux_total,\n       (SELECT sum(fledged_total) FROM nests WHERE nest_id IN (SELECT nest_id FROM chicks)) AS bon_total\nFROM nests n\nJOIN chicks c ON c.nest_id = n.nest_id;",
+      "reading": "`faux_total` répète `fledged_total` pour chaque poussin du nid et dépasse `bon_total`. Règle : ne jamais sommer une colonne du parent après une jointure vers un enfant ; sélectionnez le parent avec `WHERE nest_id IN (SELECT ...)` ou agrégez l'enfant d'abord."
+    },
+    {
+      "id": "E21",
+      "title": "Grille de densité sans exposer de petits groupes",
+      "question": "« Où sont concentrés les nids, à l'échelle des mailles de floutage ? »",
+      "sql": "SELECT round(lat, 3) AS lat_maille, round(lon, 3) AS lon_maille,\n       count(*) AS nids, count(*) >= 3 AS publiable\nFROM nests\nGROUP BY ALL\nORDER BY nids DESC\nLIMIT 50;",
+      "reading": "`lat` et `lon` des nids sont des centres de mailles, un groupe correspond donc à une maille. La colonne `publiable` applique le seuil de 3 nids de la règle 5 : ne rapportez que les mailles où elle vaut `true`, car un nid isolé dans sa maille serait trop facile à repérer. Ces lignes contiennent des coordonnées : ne les publiez pas (règle 9)."
+    },
+    {
+      "id": "E22",
+      "title": "Échantillon reproductible",
+      "question": "« Montre-moi 5 observations au hasard pour comprendre les données. »",
+      "sql": "SELECT obs_id, observed_on, species, sex, breeding_index, location_precision\nFROM observations\nUSING SAMPLE 5 ROWS (reservoir, 42);",
+      "reading": "`USING SAMPLE 5 ROWS (reservoir, 42)` tire 5 lignes avec une graine fixe, donc reproductible ; sans graine, le tirage change à chaque exécution. On ne sélectionne volontairement pas `lat` ni `lon`."
+    },
+    {
+      "id": "E23",
+      "title": "Tableau croisé espèce par année",
+      "question": "« Combien d'observations par espèce et par année, en colonnes ? »",
+      "sql": "PIVOT (SELECT year, species FROM observations)\nON year\nUSING count(*)\nGROUP BY species\nORDER BY species;",
+      "reading": "`PIVOT` transforme les valeurs de `year` en colonnes ; les cases vides valent `NULL`. Pour fixer les colonnes, utilisez `ON year IN (2024, 2025, 2026)`."
+    },
+    {
+      "id": "E24",
+      "title": "Durée de présence des protections",
+      "question": "« Combien de temps les protections restent-elles en place, selon la méthode ? »",
+      "sql": "SELECT c.label_fr AS methode, count(*) AS nids,\n       round(avg(date_diff('day', n.protection_installed_on, n.protection_removed_on)), 1) AS jours_moyens\nFROM nests n\nJOIN codes c ON c.list = 'protection_method' AND c.code = n.protection_method\nWHERE n.protection_installed_on IS NOT NULL AND n.protection_removed_on IS NOT NULL\nGROUP BY ALL\nORDER BY nids DESC;",
+      "reading": "seuls les nids dont la pose et la dépose sont datées sont retenus ; une protection toujours en place (`protection_removed_on IS NULL`) est exclue du calcul."
+    },
+    {
+      "id": "E25",
+      "title": "Part des oiseaux mélaniques",
+      "question": "« Quelle part des observations de busard cendré concerne des oiseaux mélaniques ? »",
+      "sql": "SELECT year AS annee,\n       count(*) AS observations,\n       count(*) FILTER (WHERE melanistic) AS melaniques,\n       round(100.0 * count(*) FILTER (WHERE melanistic) / count(*), 1) AS pct_melaniques\nFROM observations\nWHERE species = 'pygargus'\nGROUP BY ALL\nORDER BY annee;",
+      "reading": "un `BOOLEAN` s'utilise directement comme condition (`FILTER (WHERE melanistic)`). Un même oiseau peut être observé plusieurs fois : le pourcentage porte sur des observations, pas sur des individus."
+    },
+    {
+      "id": "E26",
+      "title": "Qualité des observations : photos et votes",
+      "question": "« Quelle part des observations a une photo, et quel est le score de confiance des observations votées ? »",
+      "sql": "SELECT year AS annee,\n       count(*) AS observations,\n       round(100.0 * count(*) FILTER (WHERE photo_count > 0) / count(*), 1) AS pct_avec_photo,\n       count(*) FILTER (WHERE votes_up + votes_down > 0) AS votees,\n       round(avg(score) FILTER (WHERE votes_up + votes_down > 0), 3) AS score_moyen_des_votees\nFROM observations\nGROUP BY ALL\nORDER BY annee;",
+      "reading": "`score` vaut 0 sans vote : on ne moyenne donc que les observations votées. `photo_count` ne compte que les photos non supprimées."
+    },
+    {
+      "id": "E27",
+      "title": "Nids par département avec libellés",
+      "question": "« Combien de nids par département, avec le nom du département et de la région ? »",
+      "sql": "SELECT d.region_name AS region, d.code, d.name AS departement, count(*) AS fiches\nFROM nests n\nJOIN departements d ON d.code = n.departement_code\nGROUP BY ALL\nORDER BY fiches DESC\nLIMIT 20;",
+      "reading": "`departements.code` et `nests.departement_code` sont du texte. Les fiches hors des départements connus (`departement_code IS NULL`) disparaissent d'une jointure interne."
+    }
+  ]
+}

@@ -15,6 +15,9 @@ const PRIVACY =
 const INSTRUCTIONS = `Serveur local d'analyse des données SauvBusard (protection des busards, LPO), accès réservé aux membres validés. Les requêtes s'exécutent en SQL DuckDB, en lecture seule, sur une copie locale.
 Démarche : get_guide (conventions, vocabulaire) puis get_schema (colonnes réelles), éventuellement list_examples, puis explain_query pour valider et run_query pour exécuter. Les codes (espèce, statut, culture...) se décodent avec la table codes. Les coordonnées sont arrondies à 0,1 degré par défaut. ${PRIVACY}`;
 
+const MCP_GUIDE_NOTE =
+  "Note du serveur MCP : les sept tables sont déjà chargées (ne rejouez pas les CREATE TABLE ... read_csv du guide, les fichiers ne sont pas lisibles depuis le SQL) ; lat et lon de nests et observations sont arrondies à 0,1 degré ; manifest.json n'est pas lisible en SQL, utilisez snapshot_info pour la date et les effectifs.";
+
 const columnsShape = z.array(z.object({ name: z.string(), type: z.string() }));
 
 const text = (value: string, structured?: Record<string, unknown>) => ({
@@ -51,7 +54,7 @@ export interface SchemaData {
   notice: string | null;
   snapshot_date: string | null;
   schema_version: number;
-  licence: string | null;
+  access: string | null;
   coordinates: string;
   tables: SchemaTable[];
 }
@@ -140,7 +143,7 @@ export class Runtime {
         description: doc?.description ?? null,
         rows: info.rows,
         columns: info.columns.map((column) => {
-          const note = COORDINATE_TABLES.has(info.name) && (column.name === 'lat' || column.name === 'lon') && !this.config.allowCoordinates ? `Coordonnée ${COORDINATE_ROUNDING} par ce serveur.` : null;
+          const note = COORDINATE_TABLES.has(info.name) && (column.name === 'lat' || column.name === 'lon') && !this.config.allowCoordinates ? "Valeur arrondie à 0,1 degré (environ 10 km) par ce serveur." : null;
           const described = [doc?.columns.get(column.name), note].filter(Boolean).join(' ');
           return { ...column, description: described || null };
         }),
@@ -149,11 +152,11 @@ export class Runtime {
     try {
       const { state, engine } = await this.ready();
       const tables = (await engine.describeTables()).map(withDocs);
-      return { data_available: true, notice: null, snapshot_date: state.manifest.generated_at, schema_version: state.manifest.schema_version, licence: state.manifest.licence, coordinates, tables };
+      return { data_available: true, notice: null, snapshot_date: state.manifest.generated_at, schema_version: state.manifest.schema_version, access: state.manifest.access ?? null, coordinates, tables };
     } catch (error) {
       const notice = `Données indisponibles, schéma documenté (sans effectifs) : ${error instanceof Error ? error.message : String(error)}`;
       const tables = TABLES.map((table) => withDocs({ name: table.name, rows: null, columns: table.columns.map(([name, type]) => ({ name, type })) }));
-      return { data_available: false, notice, snapshot_date: null, schema_version: 1, licence: null, coordinates, tables };
+      return { data_available: false, notice, snapshot_date: null, schema_version: 1, access: null, coordinates, tables };
     }
   }
 
@@ -168,7 +171,7 @@ export async function renderSchemaMarkdown(runtime: Runtime, only?: string): Pro
   const tables = only ? data.tables.filter((t) => t.name === only) : data.tables;
   const parts = [
     data.data_available
-      ? `Snapshot du ${data.snapshot_date} (schema_version ${data.schema_version}). Types DuckDB. Coordonnées lat/lon : ${data.coordinates}.`
+      ? `Snapshot du ${data.snapshot_date} (schema_version ${data.schema_version}, accès ${data.access ?? 'inconnu'}). Types DuckDB. Coordonnées lat/lon : ${data.coordinates}.`
       : `${data.notice}\nTypes DuckDB. Coordonnées lat/lon : ${data.coordinates}.`,
   ];
   for (const table of tables) {
@@ -208,7 +211,7 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
         if (found === null) return fail(`Section « ${section} » introuvable. Sections disponibles : ${sections.map((s) => s.slug).join(', ')}`);
         content = found;
       }
-      return text(content, { source: guide.source, sections, warning: guide.warning ?? null });
+      return text(`${MCP_GUIDE_NOTE}\n\n${content}`, { source: guide.source, sections, warning: guide.warning ?? null });
     },
   );
 
@@ -224,7 +227,7 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
         notice: z.string().nullable(),
         snapshot_date: z.string().nullable(),
         schema_version: z.number(),
-        licence: z.string().nullable(),
+        access: z.string().nullable(),
         coordinates: z.string(),
         tables: z.array(z.object({ name: z.string(), description: z.string().nullable(), rows: z.number().nullable(), columns: z.array(z.object({ name: z.string(), type: z.string(), description: z.string().nullable() })) })),
       }),
@@ -266,14 +269,16 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
       title: "Exemple de requête",
       description: 'Returns the SQL text of one example query by id (see list_examples). Run it with run_query, adapting years and filters.',
       inputSchema: z.object({ id: z.string().describe('Example id from list_examples') }),
-      outputSchema: z.object({ id: z.string(), title: z.string(), description: z.string(), sql: z.string() }),
+      outputSchema: z.object({ id: z.string(), title: z.string(), description: z.string(), sql: z.string(), reading: z.string().optional() }),
       annotations: readOnly(true),
     },
     async ({ id }) => {
       const { examples } = await exampleList();
       const example = examples.find((e) => e.id === id);
       if (!example) return fail(`Exemple « ${id} » introuvable. Ids : ${examples.map((e) => e.id).join(', ')}`);
-      return text(`${example.title}\n\n\`\`\`sql\n${example.sql}\n\`\`\``, { ...example });
+      const reading = example.reading ? `\n\nLecture : ${example.reading}` : '';
+      const note = /manifest\.json|read_csv|read_json/.test(example.sql) ? '\n\nNote MCP : cette requête lit des fichiers, ce que ce serveur interdit ; utilisez snapshot_info ou les tables déjà chargées.' : '';
+      return text(`${example.title}\n\n\`\`\`sql\n${example.sql}\n\`\`\`${reading}${note}`, { ...example });
     },
   );
 
@@ -295,6 +300,7 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
         truncated: z.boolean(),
         truncation_reason: z.enum(['max_rows', 'output_size']).nullable(),
         elapsed_ms: z.number(),
+        notes: z.array(z.string()),
       }),
       annotations: readOnly(false),
     },
@@ -305,13 +311,18 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
         const notice = result.truncated
           ? `\n\nRésultat tronqué à ${result.rowCount} lignes (${result.truncationReason === 'max_rows' ? 'max_rows' : 'taille de la réponse'}) : agrégez, filtrez ou ajoutez LIMIT/OFFSET.`
           : `\n\n${result.rowCount} ligne(s) en ${result.elapsedMs} ms.`;
-        return text(markdownTable(result.columns, result.rows) + notice, {
+        const notes =
+          !config.allowCoordinates && /\b(lat|lon)\b/i.test(sql)
+            ? ["lat et lon sont arrondies à 0,1 degré (environ 10 km) par ce serveur : un regroupement par maille est plus grossier que dans la documentation (les mailles du snapshot font blur_grid_m mètres) et les effectifs par maille sont plus élevés."]
+            : [];
+        return text(markdownTable(result.columns, result.rows) + notice + notes.map((n) => `\n\nNote : ${n}`).join(''), {
           columns: result.columns,
           rows: result.rows,
           row_count: result.rowCount,
           truncated: result.truncated,
           truncation_reason: result.truncationReason ?? null,
           elapsed_ms: result.elapsedMs,
+          notes,
         });
       } catch (error) {
         return queryFailure(error);
@@ -346,7 +357,7 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
       source_url: config.snapshotUrl,
       snapshot_date: state.manifest.generated_at,
       schema_version: state.manifest.schema_version,
-      licence: state.manifest.licence,
+      access: state.manifest.access ?? null,
       attribution: state.manifest.attribution,
       blur_grid_m: state.manifest.blur_grid_m,
       cache_path: state.dir,
@@ -361,7 +372,7 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
     source_url: z.string(),
     snapshot_date: z.string(),
     schema_version: z.number(),
-    licence: z.string(),
+    access: z.string().nullable(),
     attribution: z.string(),
     blur_grid_m: z.number(),
     cache_path: z.string(),

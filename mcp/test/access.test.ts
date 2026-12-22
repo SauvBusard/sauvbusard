@@ -79,13 +79,47 @@ describe('server-side refusals', () => {
     expect(schema.data.notice).toContain('révoqué');
   });
 
-  it('turns a 403 account_not_active into a message about the account', async () => {
+  it.each([
+    ['account_pending', 'en attente de validation'],
+    ['account_rejected', 'Inscription refusée'],
+    ['account_suspended', 'Compte suspendu'],
+    ['account_deletion_pending', 'Suppression du compte en cours'],
+    ['forbidden', 'HTTP 403, forbidden'],
+  ])('turns a 403 %s into its own message', async (code, expected) => {
+    site.origin.inactive.set(INACTIVE_TOKEN, code);
     const s = await start({ token: INACTIVE_TOKEN });
     const result = await s.call('run_query', { sql: 'SELECT 1' });
     expect(result.isError).toBe(true);
-    expect(result.text).toContain('non approuvé ou désactivé');
+    expect(result.text).toContain(expected);
     expect(result.text).not.toContain('révoqué');
     expect(snapshotHits()).toHaveLength(1);
+  });
+
+  it('backs off once on a 429 with Retry-After and then succeeds', async () => {
+    site.origin.throttle.remaining = 1;
+    site.origin.throttle.retryAfter = '0';
+    const s = await start();
+    const result = await s.call('run_query', { sql: 'SELECT count(*) FROM nests' });
+    expect(result.data.rows).toEqual([[43]]);
+    expect(snapshotHits().slice(0, 2).map((h) => h.status)).toEqual([429, 200]);
+  });
+
+  it('reports a persistent 429 without hammering the server', async () => {
+    site.origin.throttle.remaining = 100;
+    site.origin.throttle.retryAfter = '0';
+    const s = await start();
+    const result = await s.call('run_query', { sql: 'SELECT 1' });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('Limite de requêtes');
+    expect(snapshotHits().map((h) => h.status)).toEqual([429, 429]);
+  });
+
+  it('reports a 429 without Retry-After immediately', async () => {
+    site.origin.throttle.remaining = 100;
+    const s = await start();
+    const result = await s.call('run_query', { sql: 'SELECT 1' });
+    expect(result.text).toContain('Limite de requêtes');
+    expect(snapshotHits().map((h) => h.status)).toEqual([429]);
   });
 
   it('deletes the cached data as soon as the server refuses a previously valid token', async () => {

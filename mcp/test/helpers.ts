@@ -23,14 +23,16 @@ export interface Origin {
   root: string;
   hits: { path: string; status: number; conditional: boolean; authorization: string | undefined }[];
   valid: Set<string>;
-  inactive: Set<string>;
+  inactive: Map<string, string>;
+  throttle: { remaining: number; retryAfter: string | undefined };
   close(): Promise<void>;
 }
 
 export async function startOrigin(root: string): Promise<Origin> {
   const hits: Origin['hits'] = [];
   const valid = new Set([TOKEN]);
-  const inactive = new Set([INACTIVE_TOKEN]);
+  const inactive = new Map([[INACTIVE_TOKEN, 'account_pending']]);
+  const throttle: Origin['throttle'] = { remaining: 0, retryAfter: undefined };
   const server: Server = createHttpServer((request, response) => {
     void (async () => {
       const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname);
@@ -38,12 +40,18 @@ export async function startOrigin(root: string): Promise<Origin> {
       const authorization = request.headers.authorization;
       if (path.startsWith('/snapshot/')) {
         const presented = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
-        const reject = (status: number, code: string) => {
+        const reject = (status: number, code: string, headers: Record<string, string> = {}) => {
           hits.push({ path, status, conditional, authorization });
-          response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { code, message: 'refus' } }));
+          response
+            .writeHead(status, { 'content-type': 'application/problem+json', ...headers })
+            .end(JSON.stringify({ type: 'about:blank', title: code, status, code }));
         };
-        if (inactive.has(presented)) return reject(403, 'account_not_active');
-        if (!valid.has(presented)) return reject(401, 'unauthenticated');
+        if (inactive.has(presented)) return reject(403, inactive.get(presented)!);
+        if (!valid.has(presented)) return reject(401, 'unauthorized');
+        if (throttle.remaining > 0) {
+          throttle.remaining -= 1;
+          return reject(429, 'rate_limited', throttle.retryAfter === undefined ? {} : { 'retry-after': throttle.retryAfter });
+        }
       }
       try {
         const body = await readFile(join(root, path));
@@ -69,6 +77,7 @@ export async function startOrigin(root: string): Promise<Origin> {
     hits,
     valid,
     inactive,
+    throttle,
     close: () => new Promise<void>((done) => server.close(() => done())),
   };
 }

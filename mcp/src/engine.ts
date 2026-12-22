@@ -109,7 +109,8 @@ export class Engine {
 
   private async prepareReadOnly(sql: string) {
     const statement = await this.connection.prepare(sql);
-    if (!ALLOWED.has(statement.statementType)) {
+    const pivot = statement.statementType === StatementType.MULTI && (await this.connection.extractStatements(sql)).count === 1;
+    if (!ALLOWED.has(statement.statementType) && !pivot) {
       const kind = STATEMENT_NAMES[statement.statementType] ?? String(statement.statementType);
       statement.destroySync();
       throw new QueryRefused(

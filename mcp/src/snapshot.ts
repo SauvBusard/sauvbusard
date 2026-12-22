@@ -17,7 +17,7 @@ export interface ManifestFile {
 export interface Manifest {
   generated_at: string;
   schema_version: number;
-  licence: string;
+  access?: string;
   attribution: string;
   blur_grid_m: number;
   files: ManifestFile[];

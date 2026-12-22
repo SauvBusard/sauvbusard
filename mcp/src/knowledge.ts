@@ -10,6 +10,7 @@ export interface Example {
   title: string;
   description: string;
   sql: string;
+  reading?: string;
 }
 
 export interface SchemaDoc {
@@ -94,8 +95,17 @@ function entries(value: unknown): [string, unknown][] {
   return isRecord(value) ? Object.entries(value) : [];
 }
 
-const describe = (value: unknown): string | undefined =>
-  asString(value) ?? (isRecord(value) ? asString(value.description) ?? asString(value.comment) ?? asString(value.label) : undefined);
+const describe = (value: unknown): string | undefined => {
+  if (!isRecord(value)) return asString(value);
+  const base = asString(value.description) ?? asString(value.comment) ?? asString(value.label);
+  const extras = [
+    asString(value.unit) ? `Unité : ${value.unit}.` : undefined,
+    Array.isArray(value.values) ? `Valeurs : ${value.values.join(', ')}.` : undefined,
+    asString(value.vocabulary) ? `Codes : liste « ${value.vocabulary} » de la table codes.` : undefined,
+  ].filter(Boolean);
+  const text = [base, ...extras].filter(Boolean).join(' ');
+  return text === '' ? undefined : text;
+};
 
 export function parseSchemaDoc(raw: unknown): SchemaDoc {
   const doc: SchemaDoc = { tables: new Map(), examples: [] };
@@ -116,7 +126,14 @@ export function parseSchemaDoc(raw: unknown): SchemaDoc {
     const sql = asString(item.sql) ?? asString(item.query);
     const title = asString(item.title) ?? asString(item.name) ?? asString(item.id);
     if (!sql || !title) continue;
-    doc.examples.push({ id: asString(item.id) ?? slugify(title), title, description: asString(item.description) ?? title, sql: sql.trim() });
+    const reading = asString(item.reading);
+    doc.examples.push({
+      id: asString(item.id) ?? slugify(title),
+      title,
+      description: asString(item.question) ?? asString(item.description) ?? title,
+      sql: sql.trim(),
+      ...(reading ? { reading } : {}),
+    });
   }
   return doc;
 }
