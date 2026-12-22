@@ -29,3 +29,26 @@ pub async fn verify(password: String, hash: String) -> bool {
     .await
     .unwrap_or(false)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn known_answer_argon2id_hash() {
+        let salt = SaltString::from_b64("c29tZXNhbHRzb21lc2FsdA").unwrap();
+        let hash = argon()
+            .hash_password(b"known answer password", &salt)
+            .unwrap()
+            .to_string();
+        assert_eq!(
+            hash,
+            "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$antsibcIz3Twyh1huTj7//GvXZQOXRWBXdtq8kbADVQ"
+        );
+        assert!(
+            argon()
+                .verify_password(b"known answer password", &PasswordHash::new(&hash).unwrap())
+                .is_ok()
+        );
+    }
+}

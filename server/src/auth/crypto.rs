@@ -237,4 +237,38 @@ mod tests {
     fn totp_secrets_are_random() {
         assert_ne!(new_totp_secret(), new_totp_secret());
     }
+
+    const KAT_KEY: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+
+    #[test]
+    fn known_answer_code_hashes_and_ciphertext() {
+        let keys = AccountKeys::from_base64(KAT_KEY).unwrap();
+        assert_eq!(
+            keys.hash_code("recovery", "abcdefghijkl"),
+            "b5a4c6d04dc25ee4c19c94bfa23a68bfca43ee79333f7247bbc9e7667cbfcf35"
+        );
+        assert!(keys.code_matches(
+            "recovery",
+            "abcdefghijkl",
+            "b5a4c6d04dc25ee4c19c94bfa23a68bfca43ee79333f7247bbc9e7667cbfcf35"
+        ));
+        assert_eq!(
+            keys.decrypt(
+                "user-1",
+                "v1:AAECAwQFBgcICQoLA2YPbhZKiJ/gafEGFONlXgxnTlxJ4h6bcU0wkynAltYIN48="
+            )
+            .unwrap(),
+            b"known answer secret"
+        );
+    }
+
+    #[test]
+    fn known_answer_hotp_rfc4226() {
+        let secret = b"12345678901234567890";
+        let expected = ["755224", "287082", "359152", "969429", "338314"];
+        for (counter, code) in expected.iter().enumerate() {
+            assert_eq!(hotp(secret, counter as u64, 6), *code);
+        }
+        assert_eq!(totp_code(secret, 1), "287082");
+    }
 }
