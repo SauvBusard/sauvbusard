@@ -114,6 +114,8 @@ void main() {
     await qaStep(tester, 'P52.10', 'Envoyer la nouvelle carte depuis le bandeau', () async {
       await tapQa(tester, 'shell.card_banner.send');
       await waitFor(tester, byQa('membership_card.screen'));
+      await waitFor(tester, byQa('membership_card.replace.confirm'));
+      await tapQa(tester, 'membership_card.replace.confirm');
       await waitFor(tester, byQa('membership_card.gallery'));
       await tapQa(tester, 'membership_card.gallery');
       await finishEditor();

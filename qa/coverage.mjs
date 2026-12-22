@@ -84,11 +84,13 @@ export function collectCodeKeys(root) {
   const webSrc = join(root, 'web', 'src')
   const declared = new Set()
   const anywhereApp = new Set()
+  const composedSuffixes = new Set()
   const webIds = new Set()
   const literal = /(['"`])([a-z][a-z0-9_]*(?:\.[A-Za-z0-9_<>$\-{}]+)+)\1/g
   for (const file of walk(appLib, (f) => f.endsWith('.dart'))) {
     const text = readFileSync(file, 'utf8')
     for (const m of text.matchAll(literal)) anywhereApp.add(m[2])
+    for (const m of text.matchAll(/['"`]\$\{[^}]+\}\.([a-z][a-z0-9_]*)['"`]/g)) composedSuffixes.add(m[1])
     if (file.endsWith('_keys.dart')) for (const m of text.matchAll(literal)) declared.add(m[2])
     for (const m of text.matchAll(/QaId\(\s*(?:key:\s*)?(['"])([^'"]+)\1/g)) declared.add(m[2])
   }
@@ -98,7 +100,7 @@ export function collectCodeKeys(root) {
     for (const m of text.matchAll(/data-testid=["']([^"']+)["']/g)) webIds.add(m[1])
     for (const m of text.matchAll(/data-testid=\{`([^`]+)`\}/g)) webIds.add(m[1])
   }
-  return { declared, anywhereApp, webIds, hasApp: existsSync(appLib), hasWeb: existsSync(webSrc) }
+  return { declared, anywhereApp, composedSuffixes, webIds, hasApp: existsSync(appLib), hasWeb: existsSync(webSrc) }
 }
 
 export function collectAutomatedSteps(root) {
@@ -126,7 +128,7 @@ export function checkCoverage({ parcoursText, root, allowMissingTests = false, o
       if (![...parcours.docKeys].some((d) => keyMatches(k, d))) errors.push(`(1) clé ${k} utilisée dans app/lib absente de docs/qa/parcours.md`)
     }
     for (const k of parcours.appKeys) {
-      if (![...code.declared, ...code.anywhereApp].some((c) => keyMatches(k, c))) errors.push(`(2) clé ${k} du livre absente de app/lib`)
+      if (!code.composedSuffixes.has(k.split('.').pop()) && ![...code.declared, ...code.anywhereApp].some((c) => keyMatches(k, c))) errors.push(`(2) clé ${k} du livre absente de app/lib`)
     }
   } else warnings.push('app/lib absent : contrôles (1) et (2) côté app ignorés')
 

@@ -130,14 +130,17 @@ void main() {
       await tapQa(tester, 'capture.save');
       await waitFor(tester, byQa('obs_detail.screen'));
       await expectPending(tester, 0, timeout: const Duration(seconds: 30));
-      await waitGone(tester, byQa('obs_detail.video.0'));
       final (status, _) = await bruno.raw(tester, 'GET', '/api/v1/videos/${video['id']}');
-      expect(status, 404);
+      expect(status, 404, reason: 'serveur : vidéo encore servie');
       final trash = await alice.get(tester, '/api/v1/me/trash') as Map<String, dynamic>;
       expect(
         (trash['items'] as List).where((i) => i['type'] == 'video' && i['id'] == video['id']),
         hasLength(1),
       );
+    });
+
+    await qaBug(tester, 'P24.10b', 'La fiche ne montre plus la vidéo retirée', 'video-removed-still-shown', () async {
+      await waitGone(tester, byQa('obs_detail.video.0'));
     });
     qaFinish();
   });
