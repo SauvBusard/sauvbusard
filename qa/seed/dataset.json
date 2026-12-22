@@ -191,6 +191,76 @@
       "role": "admin",
       "status": "active",
       "created_at": "2026-01-05T08:00:00Z"
+    },
+    {
+      "id": "019b0000-011e-7b84-9281-79c875b3bae6",
+      "pseudonym": "obs_carte",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "pending",
+      "registration_note": "Bénévole fictif, carte jointe",
+      "created_at": "2026-06-14T10:00:00Z",
+      "membership_card": {
+        "state": "submitted",
+        "file": "images/membership_card.jpg",
+        "submitted_at": "2026-06-14T10:00:00Z"
+      }
+    },
+    {
+      "id": "019b0000-011f-717b-bd86-6d7d07ff4cce",
+      "pseudonym": "obs_sans_carte",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "pending",
+      "created_at": "2026-06-14T10:00:00Z",
+      "membership_card": {
+        "state": "missing"
+      }
+    },
+    {
+      "id": "019b0000-0120-7855-aa24-14e236b8b924",
+      "pseudonym": "obs_carte_demandee",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "pending",
+      "created_at": "2026-06-12T10:00:00Z",
+      "membership_card": {
+        "state": "requested",
+        "file": "images/membership_card.jpg",
+        "resubmit_reason": "unreadable",
+        "submitted_at": "2026-06-12T10:00:00Z",
+        "requested_at": "2026-06-13T10:00:00Z"
+      }
+    },
+    {
+      "id": "019b0000-0121-798d-b83e-fab0af9aa6dd",
+      "pseudonym": "obs_carte_active",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "active",
+      "created_at": "2025-03-22T10:00:00Z",
+      "membership_card": {
+        "state": "submitted",
+        "file": "images/membership_card_2.jpg",
+        "submitted_at": "2026-06-14T10:00:00Z",
+        "verified_at": "2025-05-11T10:00:00Z",
+        "verified_by": "019b0000-0003-71b1-81bd-22ce04c2228b"
+      }
+    },
+    {
+      "id": "019b0000-0122-7afa-a4cc-c47d6c3a487b",
+      "pseudonym": "obs_carte_expiree",
+      "password": "Busard-QA-2026!",
+      "role": "observer",
+      "status": "active",
+      "created_at": "2026-03-07T10:00:00Z",
+      "membership_card": {
+        "state": "verified",
+        "file": "images/membership_card.jpg",
+        "submitted_at": "2026-03-07T10:00:00Z",
+        "verified_at": "2026-03-17T10:00:00Z",
+        "verified_by": "019b0000-0003-71b1-81bd-22ce04c2228b"
+      }
     }
   ],
   "sectors": [

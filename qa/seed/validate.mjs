@@ -60,6 +60,17 @@ for (const u of dataset.users) {
   if (u.recovery_codes && (u.recovery_codes.length !== 10 || new Set(u.recovery_codes).size !== 10 || !u.recovery_codes.every((c) => /^[a-z2-7]{4}-[a-z2-7]{4}-[a-z2-7]{4}$/.test(c)))) fail(`invalid recovery codes for ${u.pseudonym}`)
   if (u.totp_secret && !/^[A-Z2-7]{32}$/.test(u.totp_secret)) fail(`invalid totp_secret for ${u.pseudonym}`)
 }
+const CARD_STATES = ['not_required', 'missing', 'submitted', 'verified', 'requested']
+for (const u of dataset.users) {
+  const c = u.membership_card
+  if (!c) continue
+  if (!CARD_STATES.includes(c.state)) fail(`invalid card state for ${u.pseudonym}`)
+  if (c.resubmit_reason && !['unreadable', 'invalid', 'expired'].includes(c.resubmit_reason)) fail(`invalid card reason for ${u.pseudonym}`)
+  if (!['not_required', 'missing', 'requested'].includes(c.state) && !c.file) fail(`card file missing for ${u.pseudonym}`)
+  if (c.file && !existsSync(join(here, c.file))) fail(`card file not found: ${c.file}`)
+  if (c.verified_by && !userIds.has(c.verified_by)) fail(`unknown card verifier for ${u.pseudonym}`)
+  for (const k of ['submitted_at', 'requested_at', 'verified_at']) if (c[k] && !ISO.test(c[k])) fail(`invalid card ${k} for ${u.pseudonym}`)
+}
 const photoIds = new Set(dataset.photos.map((p) => p.id))
 for (const p of dataset.photos) {
   if (!obsIds.has(p.observation_id) || !userIds.has(p.author_id)) fail(`dangling photo ${p.id}`)
@@ -87,6 +98,12 @@ if (user('obs_attente').registration_note !== 'Bénévole fictif du groupe local
 if (user('obs_refuse').status_reason !== 'Compte de test refusé') fail('obs_refuse status_reason')
 const ageDays = (p) => (Date.parse('2026-06-15T10:00:00Z') - Date.parse(user(p).created_at)) / 86400e3
 if (Math.round(ageDays('obs_attente_vieux')) !== 20) fail('obs_attente_vieux must be 20 days old at the seed clock')
+const cardOf = (p) => user(p)?.membership_card
+for (const [p, st, status] of [['obs_carte', 'submitted', 'pending'], ['obs_sans_carte', 'missing', 'pending'], ['obs_carte_demandee', 'requested', 'pending'], ['obs_carte_active', 'submitted', 'active'], ['obs_carte_expiree', 'verified', 'active']]) {
+  if (cardOf(p)?.state !== st || user(p).status !== status) fail(`${p} must be ${status} with card ${st}`)
+}
+if (cardOf('obs_carte_demandee').resubmit_reason !== 'unreadable') fail('obs_carte_demandee reason')
+if (dataset.users.some((u) => u.membership_card && u.pseudonym.startsWith('obs_') && !u.pseudonym.startsWith('obs_carte') && u.pseudonym !== 'obs_sans_carte')) fail('existing accounts must stay without membership_card')
 if (dataset.reports.filter((r) => r.target_id === ids.PHOTO_BRUNO_1).length !== 2) fail('PHOTO_BRUNO_1 must have 2 reports')
 const byPseudonym = (p) => dataset.users.find((u) => u.pseudonym === p).id
 const countBy = (p) => dataset.observations.filter((o) => o.author_id === byPseudonym(p)).length
