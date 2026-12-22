@@ -119,3 +119,13 @@ test('a step declared « Non automatisé » is exempt and others are still requi
   const strict = checkCoverage({ parcoursText: text.replace('Non automatisé : 2 (raison).', ''), root, only: 'web' })
   assert.ok(strict.errors.some((e) => e.includes('P02.02')))
 })
+
+test('lettered steps are matched with their two-digit id', () => {
+  const lettered = doc.replace('| 2 | Choisir', '| 1b | Aide | Texte | `auth.login.screen` |\n| 2 | Choisir')
+  const p = parseParcours(lettered)
+  assert.deepEqual(p.scenarios[0].steps.map((s) => s.id), ['P01.01', 'P01.01b', 'P01.02'])
+  const missing = checkCoverage({ parcoursText: lettered, root: tree(good) })
+  assert.ok(missing.errors.some((e) => e.startsWith('(3)') && e.includes('P01.01b')))
+  const root = tree({ ...good, 'app/integration_test/p01_test.dart': "qaStep(t, 'P01.01', 'a'); qaBug(t, 'P01.01b', 'x', 'y', () {}); qaStep(t, 'P01.02', 'b');" })
+  assert.deepEqual(checkCoverage({ parcoursText: lettered, root }).errors, [])
+})

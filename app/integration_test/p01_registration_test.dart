@@ -8,7 +8,6 @@ void main() {
 
   testWidgets('P01 Inscription et consentement', (tester) async {
     final run = uniqueRun();
-    final email = 'qa_$run@example.test';
     final pseudonym = 'qa_$run';
     await launchApp(tester);
 
@@ -23,23 +22,16 @@ void main() {
       await waitFor(tester, byQa('auth.register.screen'));
     });
 
-    await qaStep(tester, 'P01.03', 'Saisir email, pseudonyme et mot de passe trop court', () async {
-      await enterQa(tester, 'auth.register.email', email);
+    await qaStep(tester, 'P01.03', 'Saisir pseudonyme et mot de passe trop court', () async {
       await enterQa(tester, 'auth.register.pseudonym', pseudonym);
       await enterQa(tester, 'auth.register.password', 'court');
-      await expectTextIn(
-        tester,
-        'auth.register.password',
-        contains('10 caractères minimum'),
-      );
+      await expectFieldText(tester, 'auth.register.password', contains('10 caractères minimum'));
       expect(await enabled(tester, 'auth.register.submit'), isFalse);
     });
 
     await qaStep(tester, 'P01.04', 'Remplacer le mot de passe par un mot de passe valide', () async {
       await enterQa(tester, 'auth.register.password', qaPassword);
-      await tester.pump(const Duration(milliseconds: 200));
-      await expectTextIn(tester, 'auth.register.password', isNot(contains('10 caractères minimum')),
-      );
+      await expectFieldText(tester, 'auth.register.password', isNot(contains('10 caractères minimum')));
       expect(await enabled(tester, 'auth.register.submit'), isFalse);
     });
 
@@ -49,32 +41,32 @@ void main() {
       await expectTextIn(tester, 'privacy.policy.version', matches(RegExp(r'\d{4}-\d{2}-\d{2}')));
     });
 
-    await qaStep(tester, 'P01.06', 'Revenir et cocher le consentement', () async {
+    await qaStep(tester, 'P01.06', 'Revenir et cocher le consentement puis les règles', () async {
       await goBack(tester);
       await waitFor(tester, byQa('auth.register.screen'));
-      await tapQa(tester, 'auth.register.consent');
-      await tester.pump(const Duration(milliseconds: 200));
+      await setSwitch(tester, 'auth.register.consent', true);
+      expect(await enabled(tester, 'auth.register.submit'), isFalse);
+      await setSwitch(tester, 'auth.register.rules', true);
       expect(await enabled(tester, 'auth.register.submit'), isTrue);
     });
 
-    await qaStep(tester, 'P01.07', 'Créer le compte', () async {
+    await qaStep(tester, 'P01.07', 'Créer le compte : codes de secours puis attente', () async {
       await tapQa(tester, 'auth.register.submit');
-      await waitFor(tester, byQa('shell.nav.map'));
+      await waitFor(tester, byQa('auth.recovery_codes.screen'));
+      await setSwitch(tester, 'auth.recovery_codes.confirm', true);
+      await tapQa(tester, 'auth.recovery_codes.continue');
+      await waitFor(tester, byQa('pending.status'));
     });
 
     await qaStep(tester, 'P01.08', 'Se déconnecter puis réinscrire le même pseudonyme', () async {
       await logoutViaSettings(tester);
       await tapQa(tester, 'auth.login.to_register');
-      await enterQa(tester, 'auth.register.email', 'qa_${run}_bis@example.test');
       await enterQa(tester, 'auth.register.pseudonym', pseudonym);
       await enterQa(tester, 'auth.register.password', qaPassword);
-      await tapQa(tester, 'auth.register.consent');
+      await setSwitch(tester, 'auth.register.consent', true);
+      await setSwitch(tester, 'auth.register.rules', true);
       await tapQa(tester, 'auth.register.submit');
-      await expectTextIn(
-        tester,
-        'auth.error',
-        contains('Ce pseudonyme est déjà pris'),
-      );
+      await expectTextIn(tester, 'auth.error', contains('Ce pseudonyme est déjà pris'));
     });
     qaFinish();
   });

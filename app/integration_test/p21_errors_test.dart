@@ -28,7 +28,7 @@ void main() {
         ),
       ],
     );
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
 
     await qaStep(tester, 'P21.01', 'GPS refusé : + Observation', () async {
       await tapQa(tester, 'capture.fab');
@@ -50,15 +50,16 @@ void main() {
       expect(await enabled(tester, 'capture.save'), isTrue);
     });
 
-    await qaStep(tester, 'P21.03', 'Effectif 0', () async {
-      await enterQa(tester, 'capture.count', '0');
-      await expectTextIn(tester, 'capture.validation_error', contains('Au moins 1'));
-      expect(await enabled(tester, 'capture.save'), isFalse);
+    await qaStep(tester, 'P21.03', 'Effectif 1000 borné à 999', () async {
+      await enterQa(tester, 'capture.count', '1000');
+      expect(fieldValue(tester, 'capture.count'), '999');
+      await expectAbsent(tester, 'capture.validation_error');
+      expect(await enabled(tester, 'capture.save'), isTrue);
     });
 
     await qaStep(tester, 'P21.04', 'Marque alaire de 20 caractères', () async {
       await enterQa(tester, 'capture.count', '1');
-      await chooseOption(tester, 'capture.tag_status', 'capture.tag_status.option.read');
+      await chooseOption(tester, 'capture.tag_status', 'read');
       await enterQa(tester, 'capture.wing_tag_code', 'ABCDEFGHIJKLMNOPQRST');
       await expectTextIn(tester, 'capture.validation_error', contains('16 caractères maximum'));
     });
@@ -78,13 +79,13 @@ void main() {
         'capture.validation_error',
         contains('La date ne peut pas être dans le futur'),
       );
-      await goBack(tester);
+      await tapQa(tester, 'capture.close');
       await waitFor(tester, byQa('shell.nav.map'));
     });
 
     await qaStep(tester, 'P21.06', 'Jeton d\'accès expiré : Mes saisies reste affiché', () async {
       final api = QaApi();
-      await api.login(tester, 'alice@example.test');
+      await api.login(tester, 'obs_alice');
       await waitTokenExpired(tester, api);
       await tapQa(tester, 'shell.nav.mine');
       await waitFor(tester, byQa('mine.list'));
@@ -95,11 +96,11 @@ void main() {
       fakeLocation(tester).setPermission(LocationPermissionState.granted);
       await setOnline(tester, false);
       final id = await quickCapture(tester);
-      await expectTextIn(tester, 'shell.sync_badge', contains('1'));
+      await expectPending(tester, 1);
       final refresh = await refreshTokenOf(tester);
       final api = QaApi();
       await api.post(tester, '/api/v1/auth/logout', {'refresh_token': refresh}, authenticated: false);
-      await api.login(tester, 'alice@example.test');
+      await api.login(tester, 'obs_alice');
       await waitTokenExpired(tester, api);
       await setOnline(tester, true);
       final syncNow = byQa('shell.sync_now');
@@ -117,11 +118,11 @@ void main() {
       }
       await waitFor(tester, byQa('auth.login.screen'));
       await waitFor(tester, byQa('auth.session_expired'));
-      await loginFromLoginScreen(tester, 'alice@example.test');
+      await loginFromLoginScreen(tester, 'obs_alice');
       await waitFor(tester, byQa('shell.nav.map'));
-      await expectTextIn(tester, 'shell.sync_badge', equals('0'), timeout: const Duration(seconds: 20));
+      await expectPending(tester, 0, timeout: const Duration(seconds: 20) * (qaWait().inSeconds ~/ 10));
       final fresh = QaApi();
-      await fresh.login(tester, 'alice@example.test');
+      await fresh.login(tester, 'obs_alice');
       final server = await observationOnServer(tester, fresh, id);
       expect(server['id'], id);
     });
@@ -129,10 +130,10 @@ void main() {
     await qaStep(tester, 'P21.08', 'Réseau coupé : connexion', () async {
       await logoutViaSettings(tester);
       await setOnline(tester, false);
-      await loginFromLoginScreen(tester, 'alice@example.test');
+      await loginFromLoginScreen(tester, 'obs_alice');
       await expectTextIn(tester, 'auth.error', contains('Pas de connexion réseau'));
       await setOnline(tester, true);
-      await loginFromLoginScreen(tester, 'alice@example.test');
+      await loginFromLoginScreen(tester, 'obs_alice');
       await waitFor(tester, byQa('shell.nav.map'));
     });
 
@@ -141,7 +142,7 @@ void main() {
       await quickCapture(tester);
       await tapQa(tester, 'shell.sync_now');
       await expectTextIn(tester, 'sync.status', contains('Synchro impossible, nouvel essai plus tard'));
-      await expectTextIn(tester, 'shell.sync_badge', isNot(contains('0')));
+      expect(pendingCount(tester), greaterThan(0));
     });
     qaFinish();
   });

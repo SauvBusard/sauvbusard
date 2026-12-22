@@ -16,7 +16,7 @@ Future<({int observations, int nests})> countsAfter(
   WidgetTester tester,
   bool Function(({int observations, int nests}) c) accept,
 ) async {
-  final deadline = DateTime.now().add(waitTimeout);
+  final deadline = DateTime.now().add(qaWait());
   while (true) {
     await tester.pump(const Duration(milliseconds: 150));
     final c = counts(tester);
@@ -35,7 +35,7 @@ void main() {
     final dataset = jsonDecode(File('${Directory.current.path}/../qa/seed/dataset.json').readAsStringSync()) as Map<String, dynamic>;
     final protectedNests = (dataset['nests'] as List).where((n) => (n as Map)['status'] == 'protected' && n['species'] != 'pygargus').length;
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
     late ({int observations, int nests}) initial;
 
     await qaStep(tester, 'P08.01', 'Onglet Carte : marqueurs et regroupement', () async {
@@ -88,7 +88,7 @@ void main() {
       await countsAfter(tester, (c) => c.nests == protectedNests);
     });
 
-    await qaStep(tester, 'P08.05', 'Activer Secteurs', () async {
+    await qaBug(tester, 'P08.05', 'Activer Secteurs', 'sector-name-hidden', () async {
       await tapQa(tester, 'map.layer.sectors');
       await tester.pump(const Duration(milliseconds: 500));
       await tapQa(tester, 'map.legend.toggle');

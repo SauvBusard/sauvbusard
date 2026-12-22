@@ -46,6 +46,7 @@ node_modules/
 /app/ios/**/xcuserdata/
 /app/linux/flutter/ephemeral/
 /app/assets/qa/*.jpg
+/app/assets/qa/*.mp4
 *.jks
 *.keystore
 *.p12
@@ -56,3 +57,4 @@ AuthKey_*.p8
 /app/ios/fastlane/report.xml
 /app/ios/fastlane/README.md
 .claude/worktrees/
+/qa/media/generated/

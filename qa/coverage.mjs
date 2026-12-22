@@ -58,9 +58,9 @@ export function parseParcours(text) {
     if (section.startsWith('2.')) for (const k of backticked) appKeys.add(k)
     if (current && section.startsWith('1.')) {
       const cells = line.split('|').map((c) => c.trim())
-      if (cells.length >= 5 && /^\d+$/.test(cells[1])) {
+      if (cells.length >= 5 && /^\d+[a-z]?$/.test(cells[1])) {
         const keys = [...cells[cells.length - 2].matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((t) => KEY_SHAPE.test(t))
-        current.steps.push({ id: `${current.id}.${cells[1].padStart(2, '0')}`, keys })
+        current.steps.push({ id: `${current.id}.${cells[1].replace(/^\d+/, (d) => d.padStart(2, '0'))}`, keys })
         const isWeb = current.targets.includes('web')
         const isApp = current.targets.includes('app')
         for (const k of keys) {
@@ -102,7 +102,7 @@ export function collectCodeKeys(root) {
 }
 
 export function collectAutomatedSteps(root) {
-  const stepLiteral = /['"](P\d+\.\d{2})['"]/g
+  const stepLiteral = /['"](P\d+\.\d{2}[a-z]?)['"]/g
   const collect = (dir, accept) => {
     const ids = new Set()
     for (const file of walk(dir, accept)) for (const m of readFileSync(file, 'utf8').matchAll(stepLiteral)) ids.add(m[1])

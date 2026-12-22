@@ -21,10 +21,10 @@ void main() {
     final brunoPoint = LatLng((bruno['lat'] as num).toDouble(), (bruno['lon'] as num).toDouble());
 
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
 
     await qaStep(tester, 'P20.01', 'Alice : NEST_BRUNO sur la carte', () async {
-      final seen = await pointOnServer(tester, 'alice@example.test', '/api/v1/nests/${ids['NEST_BRUNO']}');
+      final seen = await pointOnServer(tester, 'obs_alice', '/api/v1/nests/${ids['NEST_BRUNO']}');
       await selectMarkerOnMap(tester, ids['NEST_BRUNO']!, seen, zoom: 16);
       await expectTextIn(tester, 'map.popup', contains('floutée'));
     });
@@ -42,7 +42,7 @@ void main() {
     await qaStep(tester, 'P20.03', 'coord_chloe ouvre NEST_BRUNO', () async {
       await goBack(tester);
       await logoutViaSettings(tester);
-      await loginFromLoginScreen(tester, 'chloe@example.test');
+      await loginFromLoginScreen(tester, 'coord_chloe');
       await waitFor(tester, byQa('shell.nav.map'));
       await selectMarkerOnMap(tester, ids['NEST_BRUNO']!, brunoPoint, zoom: 16);
       await tapQa(tester, 'map.popup.open');
@@ -54,7 +54,7 @@ void main() {
 
     await qaStep(tester, 'P20.04', 'Chloé ouvre un nid hors secteur', () async {
       await goBack(tester);
-      final seen = await pointOnServer(tester, 'chloe@example.test', '/api/v1/nests/${outside['id']}');
+      final seen = await pointOnServer(tester, 'coord_chloe', '/api/v1/nests/${outside['id']}');
       await selectMarkerOnMap(tester, outside['id'] as String, seen, zoom: 16);
       await tapQa(tester, 'map.popup.open');
       await waitFor(tester, byQa('nest_detail.screen'));
@@ -64,8 +64,7 @@ void main() {
     await qaStep(tester, 'P20.05', 'admin_dan : journal d\'accès', () async {
       await goBack(tester);
       await logoutViaSettings(tester);
-      await loginFromLoginScreen(tester, 'dan@example.test');
-      await waitFor(tester, byQa('shell.nav.map'));
+      await loginAs(tester, 'admin_dan');
       await tapQa(tester, 'shell.nav.settings');
       await tapQa(tester, 'settings.audit');
       await waitFor(tester, byQa('audit.item.0'));
@@ -74,7 +73,7 @@ void main() {
 
     await qaStep(tester, 'P20.06', 'Alice : export exact refusé', () async {
       final api = QaApi();
-      await api.login(tester, 'alice@example.test');
+      await api.login(tester, 'obs_alice');
       try {
         await api.get(tester, '/api/v1/exports/nests.csv?exact=true');
         fail('export exact accordé à un observateur');

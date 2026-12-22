@@ -11,7 +11,7 @@ void main() {
   testWidgets('P18 Export RGPD', (tester) async {
     final ids = loadIds();
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
 
     await qaStep(tester, 'P18.01', 'Télécharger mes données', () async {
       await tapQa(tester, 'shell.nav.settings');
@@ -24,7 +24,8 @@ void main() {
       final file = await waitSharedFile(tester, 'sauvbusard-export.json');
       final text = file.readAsStringSync();
       final json = jsonDecode(text) as Map<String, dynamic>;
-      expect((json['user'] as Map)['email'], 'alice@example.test');
+      expect((json['user'] as Map)['pseudonym'], 'obs_alice');
+      expect((json['user'] as Map).containsKey('email'), isFalse);
       expect(json['consents'] as List, isNotEmpty);
       final observations = json['observations'] as List;
       expect(observations.length, greaterThanOrEqualTo(6));
@@ -33,8 +34,9 @@ void main() {
       for (final o in observations) {
         expect((o as Map)['author_id'], ids['USER_ALICE']);
       }
-      for (final other in ['bruno', 'chloe', 'dan', 'novice', 'ancien', 'partant']) {
-        expect(text, isNot(contains('$other@example.test')));
+      expect(text, isNot(contains('@example.test')));
+      for (final other in ['obs_bruno', 'coord_chloe', 'admin_dan', 'obs_novice', 'obs_ancien', 'obs_partant']) {
+        expect(text, isNot(contains(other)), reason: other);
       }
     });
     qaFinish();

@@ -10,7 +10,10 @@ rtk qa/run.sh                      # app, web
 rtk qa/run.sh --only web
 rtk qa/run.sh --scenario P12
 rtk qa/run.sh --allow-missing-tests
+rtk qa/run.sh --only app --scenario P24
 ```
+
+Variables utiles pour la cible app : `QA_SERVER_PROFILE=debug` (serveur compilé en debug), `QA_SERVER_BIN` (binaire déjà compilé), `QA_SKIP_GEN=1` (saute `app/tool/gen.sh` quand le code généré est à jour), `QA_WAIT_SCALE=3` (multiplie les attentes des tests, machine chargée).
 
 Sortie : `qa/artifacts/<run>/` (`report.md`, `report.json`, captures par cible, `server.log`), lien `qa/artifacts/latest`.
 
@@ -22,6 +25,7 @@ Sortie : `qa/artifacts/<run>/` (`report.md`, `report.json`, captures par cible, 
 - `static-server.mjs` : serveur statique (build du site).
 - `playwright.config.ts` : projet `web` (tests marqués `@web`), specs dans `web/e2e/`.
 - `seed/` : jeu de données fictif, voir `seed/README.md`.
+- `media/generate.sh` : produit avec `ffmpeg` et ImageMagick les clips `app/assets/qa/harrier_clip*.mp4` et les fichiers non conformes de `qa/media/generated/` (ignorés par git), appelé par `run.sh` avant la cible app.
 - `BUGS.md` : registre des bugs trouvés par la boucle QA.
 
 ## Le livre de scénarios reste vivant

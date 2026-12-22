@@ -37,7 +37,7 @@ void main() {
 
   testWidgets('P12 Fiche de nid : cycle complet', (tester) async {
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
 
     await qaStep(tester, 'P12.01', 'Onglet Nids puis « + Nid »', () async {
       await tapQa(tester, 'shell.nav.nests');
@@ -57,11 +57,11 @@ void main() {
     });
 
     await qaStep(tester, 'P12.02', 'Renseigner la fiche et enregistrer', () async {
-      await chooseOption(tester, 'nest_form.species', 'nest_form.species.option.pygargus');
+      await chooseOption(tester, 'nest_form.species', 'pygargus');
       await enterQa(tester, 'nest_form.commune_insee', '54528');
       await enterQa(tester, 'nest_form.lieu_dit', 'Le Grand Champ');
       await enterQa(tester, 'nest_form.local_code', 'A-01');
-      await chooseOption(tester, 'nest_form.habitat', 'nest_form.habitat.option.BLE');
+      await chooseOption(tester, 'nest_form.habitat', 'BLE');
       await expectTextIn(tester, 'nest_form.habitat', contains('Blé (non barbu)'));
       await saveForm(tester);
       await expectTextIn(tester, 'nest_detail.status', contains('Nid supposé'));
@@ -91,7 +91,7 @@ void main() {
       await openEdit(tester);
       await setSwitch(tester, 'nest_form.drone_used', true);
       await enterQa(tester, 'nest_form.drone_flights', '2');
-      await chooseOption(tester, 'nest_form.farmer_agreement', 'nest_form.farmer_agreement.option.yes');
+      await chooseOption(tester, 'nest_form.farmer_agreement', 'yes');
       await pickDate(tester, 'nest_form.farmer_contacted_on', '14/06/2026');
       await enterQa(tester, 'nest_form.farmer_contact', 'Agriculteur Fictif');
       await setSwitch(tester, 'nest_form.stakes', true);
@@ -107,7 +107,7 @@ void main() {
 
     await qaStep(tester, 'P12.07', 'Protection et déplacements', () async {
       await openEdit(tester);
-      await chooseOption(tester, 'nest_form.protection_method', 'nest_form.protection_method.option.CAG');
+      await chooseOption(tester, 'nest_form.protection_method', 'CAG');
       await pickDate(tester, 'nest_form.protection_installed_on', '15/06/2026');
       await tapQa(tester, 'nest_form.move.add');
       await enterQa(tester, 'nest_form.move.0', '15');
@@ -141,7 +141,7 @@ void main() {
       await waitFor(tester, byQa('chick_form.screen'));
       await enterQa(tester, 'chick_form.ring_number', 'FRP-0100');
       await enterQa(tester, 'chick_form.weight_g', '250');
-      await chooseOption(tester, 'chick_form.sex', 'chick_form.sex.option.female_probable');
+      await chooseOption(tester, 'chick_form.sex', 'female_probable');
       await enterQa(tester, 'chick_form.wing_mm', '98');
       await pickDate(tester, 'chick_form.ringed_on', '15/06/2026');
       await expectTextIn(tester, 'chick_form.age_preview', allOf(contains('14 jours'), contains('01/06/2026')));
@@ -159,7 +159,7 @@ void main() {
       await enterQa(tester, 'nest_form.fledged_after_harvest', '1');
       await pickDate(tester, 'nest_form.fledging_on', '30/06/2026');
       await pickDate(tester, 'nest_form.harvest_on', '10/07/2026');
-      await chooseOption(tester, 'nest_form.harvest_precision', 'nest_form.harvest_precision.option.before');
+      await chooseOption(tester, 'nest_form.harvest_precision', 'before');
       await expectTextIn(tester, 'nest_form.fledged_total', contains('3'));
       await saveForm(tester);
     });

@@ -112,6 +112,7 @@ server_env() {
   export ACCESS_TOKEN_TTL_S=5
   export AUTH_RATE_LIMIT_PER_MIN=1000
   export PRIVACY_CONTACT_EMAIL=privacy@example.test
+  export SUPPORT_CONTACT=support@example.test
   export CORS_ORIGINS="http://127.0.0.1:$WEB_PORT"
   export RUST_LOG="${RUST_LOG:-info}"
 }
@@ -200,7 +201,8 @@ playwright_run() {
 }
 
 target_app() {
-  [[ -x "$ROOT/app/tool/gen.sh" ]] && "$ROOT/app/tool/gen.sh"
+  [[ -x "$ROOT/app/tool/gen.sh" ]] && { [[ -n "${QA_SKIP_GEN:-}" ]] || "$ROOT/app/tool/gen.sh"; }
+  "$QA/media/generate.sh" "$ROOT/app/assets/qa" "$QA/media/generated"
   local name_args=()
   [[ -n "$scenario" ]] && name_args=(--name "$scenario")
   local mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
@@ -210,7 +212,11 @@ target_app() {
   local status=0 file
   for file in "$ROOT"/app/integration_test/p*_test.dart; do
     if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$file"; then continue; fi
+    case "$(basename "$file" _test.dart)" in
+      p25_video_quota*) export VIDEO_QUOTA_BYTES_PER_USER=6000000 ;;
+    esac
     fresh_server "app-$(basename "$file" _test.dart)"
+    unset VIDEO_QUOTA_BYTES_PER_USER
     (
       cd "$ROOT/app"
       QA_ARTIFACTS_DIR="$run_dir" xvfb-run -a -s "-screen 0 1280x1024x24" \

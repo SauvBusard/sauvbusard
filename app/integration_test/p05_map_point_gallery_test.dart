@@ -13,7 +13,7 @@ void main() {
 
   testWidgets('P05 Point déplacé sur la carte et photo de galerie', (tester) async {
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
     late ({double lat, double lon}) chosen;
 
     await qaStep(tester, 'P05.01', 'Ouvrir « Ajuster sur la carte »', () async {
@@ -67,7 +67,7 @@ void main() {
       await tapQa(tester, 'capture.photo.source.gallery');
       await waitFor(tester, byQa('photo_editor.screen'));
       await waitGone(tester, find.text('Traitement de la photo…'));
-      await tapQa(tester, 'photo_editor.done');
+      await tapQa(tester, 'photo_editor.done_bar');
       await waitFor(tester, byQa('capture.photo.thumb.0'));
     });
 
@@ -76,7 +76,7 @@ void main() {
       await tapQa(tester, 'capture.photo.source.gallery');
       await waitFor(tester, byQa('photo_editor.screen'));
       await waitGone(tester, find.text('Traitement de la photo…'));
-      await tapQa(tester, 'photo_editor.done');
+      await tapQa(tester, 'photo_editor.done_bar');
       await waitFor(tester, byQa('capture.photo.thumb.1'));
       await tapQa(tester, 'capture.photo.remove.1');
       await waitGone(tester, byQa('capture.photo.thumb.1'));
@@ -88,6 +88,7 @@ void main() {
       await tapQa(tester, 'capture.save');
       await waitFor(tester, byQa('capture.saved'));
       final id = await newObservationId(tester, before);
+      await waitToastGone(tester);
       await tapQa(tester, 'shell.nav.mine');
       await tapQa(tester, 'mine.item.$id');
       await waitFor(tester, byQa('obs_detail.screen'));

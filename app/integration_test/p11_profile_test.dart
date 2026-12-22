@@ -23,7 +23,7 @@ void main() {
   testWidgets('P11 Profil public et recommandation', (tester) async {
     final ids = loadIds();
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
     late int initial;
 
     await qaStep(tester, 'P11.01', 'Ouvrir le profil de l\'auteur', () async {

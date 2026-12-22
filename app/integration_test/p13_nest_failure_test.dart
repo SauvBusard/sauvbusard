@@ -23,12 +23,13 @@ void main() {
 
   testWidgets('P13 Nid en échec', (tester) async {
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
     late Set<String> before;
 
     await qaStep(tester, 'P13.01', 'Nouveau nid, localisé, protégé (clôture électrique)', () async {
       await tapQa(tester, 'shell.nav.nests');
       await waitFor(tester, byQa('nests.new'));
+      await tapQa(tester, 'nests.filter.all');
       await settle(tester);
       before = nestItemKeys();
       await tapQa(tester, 'nests.new');
@@ -39,7 +40,7 @@ void main() {
       await transition(tester, 'located');
       await tapQa(tester, 'nest_detail.edit');
       await waitFor(tester, byQa('nest_form.screen'));
-      await chooseOption(tester, 'nest_form.protection_method', 'nest_form.protection_method.option.CEL');
+      await chooseOption(tester, 'nest_form.protection_method', 'CEL', viaSheet: true);
       tick(tester);
       await tapQa(tester, 'nest_form.save');
       await waitFor(tester, byQa('nest_detail.screen'));
@@ -60,11 +61,21 @@ void main() {
     });
 
     await qaStep(tester, 'P13.04', 'Supprimer et confirmer', () async {
+      await tapQa(tester, 'nest_detail.more');
       await tapQa(tester, 'nest_detail.delete');
       await tapQa(tester, 'nest_detail.delete.confirm');
       await waitFor(tester, byQa('nests.new'));
+      await expectTextIn(tester, 'nest_detail.toast', contains('Nid mis à la corbeille'));
+      await tapQa(tester, 'nests.filter.all');
       await settle(tester);
       expect(nestItemKeys(), before);
+    });
+
+    await qaStep(tester, 'P13.05', 'Annuler la suppression', () async {
+      await tapToastAction(tester, 'nest_detail.undo');
+      await tapQa(tester, 'nests.filter.all');
+      await settle(tester);
+      expect(nestItemKeys().length, before.length + 1);
     });
     qaFinish();
   });
