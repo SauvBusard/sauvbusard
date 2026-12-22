@@ -1,4 +1,5 @@
 use super::accounts::blocked_for;
+use super::client_ip::resolve_client;
 use crate::app::AppState;
 use crate::domain::actor::{Actor, load_actor};
 use crate::error::{ApiError, FieldError};
@@ -136,22 +137,24 @@ impl FromRequestParts<AppState> for ClientIp {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
-        if state.config.trust_forwarded_for
-            && let Some(ip) = parts
-                .headers
-                .get("x-forwarded-for")
-                .and_then(|v| v.to_str().ok())
-                .and_then(|v| v.split(',').next_back())
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-        {
-            return Ok(ClientIp(ip));
-        }
-        let ip = parts
-            .extensions
-            .get::<ConnectInfo<SocketAddr>>()
-            .map(|c| c.0.ip().to_string())
-            .unwrap_or_else(|| "unknown".into());
+        let peer = ConnectInfo::<SocketAddr>::from_request_parts(parts, state)
+            .await
+            .ok()
+            .map(|c| c.0.ip());
+        let policy = &state.client_ip_policy;
+        let forwarded: Vec<&str> = parts
+            .headers
+            .get_all("x-forwarded-for")
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .collect();
+        let client_header = policy
+            .header()
+            .and_then(|h| parts.headers.get(h))
+            .and_then(|v| v.to_str().ok());
+        let ip = resolve_client(policy, peer, &forwarded, client_header)
+            .map_or_else(|| "unknown".to_string(), |ip| ip.to_string());
+        tracing::debug!(client = %ip, "client address resolved");
         Ok(ClientIp(ip))
     }
 }

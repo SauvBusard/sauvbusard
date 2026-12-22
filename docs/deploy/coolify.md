@@ -65,6 +65,7 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `PUBLIC_SITE_URL` | optionnelle | Défaut `https://bird.bb-bbb.com` ; devient `CORS_ORIGINS`. |
 | `PUBLIC_API_URL` | optionnelle, **build** et exécution | Défaut `https://api-bird.bb-bbb.com` ; compilée dans le site et reprise par l'en-tête `Content-Security-Policy` du conteneur web (`connect-src`, `media-src`). Un changement impose un nouveau build. |
 | `PUBLIC_SNAPSHOT_URL` | optionnelle, **build** et exécution | Défaut `<PUBLIC_API_URL>/snapshot/` ; ajoutée au `connect-src` de la CSP. |
+| `TRUSTED_PROXIES`, `CLIENT_IP_HEADER` | optionnelles, **à renseigner** | Adresse cliente des limites de débit. Vides par défaut : voir section 4 bis. |
 | `BLUR_GRID_M`, `SNAPSHOT_INTERVAL_H`, `AUTH_RATE_LIMIT_PER_MIN`, `RUST_LOG` | optionnelles | Défauts : 5000, 24, 10, `info`. |
 | `WEB_SESSION_TTL_H`, `WEB_SESSION_REMEMBER_DAYS` | optionnelles | Durée absolue d'une session web sans « Rester connecté » (24 h) et durée glissante avec (30 jours). |
 | `MEDIA_UPLOAD_TTL_H`, `MEDIA_URL_TTL_S` | optionnelles | Délai avant abandon d'un envoi de vidéo en cours (24 h) ; validité des URL signées de lecture (3600 s). |
@@ -74,6 +75,20 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `SOURCE_COMMIT` | fournie par Coolify | Commit déployé, passé en argument de build `SAUVBUSARD_GIT_SHA` du serveur (version affichée par l'administration : `<version>+<commit>`). `unknown` hors Coolify. |
 | `PHOTO_BUCKET`, `BACKUP_LOCAL_BUCKET` | optionnelles | Défauts `sauvbusard-photos`, `sauvbusard-backup`. |
 | `BACKUP_S3_*` | optionnelles | Voir section 7 (sauvegarde hors site). |
+
+### 4 bis. Adresse du visiteur (limites de débit)
+
+Le serveur ne garde jamais l'adresse d'un visiteur (mémoire seulement, pour les limites de débit). Elle est résolue ainsi : point de départ, l'adresse du pair TCP ; si ce pair est dans `TRUSTED_PROXIES`, `X-Forwarded-For` est remonté de droite à gauche tant que le saut courant est de confiance, et le premier saut hors liste est le client. `CLIENT_IP_HEADER` (ex. `CF-Connecting-IP`) n'est lu que si toute la chaîne (pair et chaque entrée de `X-Forwarded-For`) est dans `TRUSTED_PROXIES`, c'est-à-dire si la requête est vraiment passée par le tunnel ; une requête arrivée directement en IPv6 sur Traefik porte un `X-Forwarded-For` avec l'adresse du visiteur, hors liste, donc l'en-tête forgé est ignoré. Les adresses IPv6 sont regroupées par /64 (un visiteur en contrôle un bloc entier), les IPv4 restent exactes, `::ffff:a.b.c.d` est ramené à `a.b.c.d`.
+
+Comportement par défaut (les deux variables vides) : aucune confiance, l'adresse retenue est celle du pair TCP, donc la vue de Traefik (son adresse sur le réseau Docker). Aucun en-tête ne peut être falsifié, mais tous les visiteurs partagent alors un seul compteur (10 connexions par minute pour tout le site). Le conteneur ne fait pas confiance par défaut à la plage Docker de Traefik : elle varie d'une installation à l'autre, et une plage trop large étendrait la confiance à d'autres conteneurs ; c'est donc au propriétaire de la déclarer.
+
+Valeurs à saisir pour la chaîne Cloudflare, `cloudflared`, Traefik :
+
+1. Plage du réseau Docker de Coolify (adresse de Traefik vue par le serveur) : sur l'hôte Coolify, `docker network inspect coolify --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'` (ou le réseau de la ressource, `docker inspect <conteneur server> --format '{{json .NetworkSettings.Networks}}'`).
+2. Adresse LAN de l'hôte `cloudflared` (LXC 104), celle que Traefik voit comme pair : `ip -4 addr` dans le conteneur du tunnel, ou la ligne de `docker logs coolify-proxy` du premier accès.
+3. `TRUSTED_PROXIES=<plage Docker>,<adresse LAN de cloudflared>` (par exemple `172.18.0.0/16,192.168.1.20`) et `CLIENT_IP_HEADER=CF-Connecting-IP`. Ajouter l'adresse de HAProxy seulement pour que les accès depuis le réseau local passent aussi par ce chemin (ils n'ont pas `CF-Connecting-IP` : l'adresse retenue est alors celle de HAProxy).
+
+Vérifier après le déploiement : au démarrage, le journal du serveur contient `client address policy` avec `trusted_proxies=[...] client_ip_header=...` (configuration seulement, jamais d'adresse de visiteur). Pour confirmer la résolution : `RUST_LOG=info,sauvbusard_server=debug` temporairement, une requête `POST /api/v1/auth/login` avec un mauvais mot de passe depuis deux réseaux différents, et lire les lignes `client address resolved` (niveau debug uniquement) ; elles doivent donner deux adresses différentes, la vôtre et non celle de `cloudflared` ou de Traefik. Remettre `RUST_LOG` ensuite. Test sans journal : 11 connexions ratées de suite depuis un réseau donnent 429, et une connexion depuis un autre réseau (téléphone en 4G) passe encore.
 
 Attention : `SERVICE_PASSWORD_64_SNAPSHOTSALT` doit rester stable (changer le sel change tous les pseudonymes `observer_pid` publiés) ; `SERVICE_PASSWORD_64_JWT` invalide les sessions s'il change (les utilisateurs se reconnectent). `SERVICE_PASSWORD_S3KEY` / `SERVICE_PASSWORD_64_S3SECRET` : si l'un change, changer les deux (Garage ne permet pas de recréer une clé supprimée avec le même identifiant, et `s3-init` échoue volontairement si le secret diffère pour un identifiant existant). Les anciennes clés restent valables dans Garage, sans conséquence.
 

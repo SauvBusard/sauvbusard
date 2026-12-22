@@ -98,8 +98,10 @@ pub struct Config {
     pub cors_origins: Vec<String>,
     #[arg(long, env = "AUTH_RATE_LIMIT_PER_MIN", default_value_t = 10)]
     pub auth_rate_limit_per_min: u32,
-    #[arg(long, env = "TRUST_FORWARDED_FOR", default_value_t = false)]
-    pub trust_forwarded_for: bool,
+    #[arg(long, env = "TRUSTED_PROXIES", value_delimiter = ',')]
+    pub trusted_proxies: Vec<String>,
+    #[arg(long, env = "CLIENT_IP_HEADER")]
+    pub client_ip_header: Option<String>,
     #[arg(long, env = "ACCOUNT_SECRETS_KEY", hide_env_values = true)]
     pub account_secrets_key: Option<String>,
     #[arg(long, env = "REGISTRATION_OPEN", default_value_t = true, action = clap::ArgAction::Set)]
@@ -163,6 +165,10 @@ impl Config {
         if self.media_upload_ttl_h == 0 || self.media_url_ttl_s == 0 {
             return Err("MEDIA_UPLOAD_TTL_H and MEDIA_URL_TTL_S must be positive".into());
         }
+        crate::auth::client_ip::ClientIpPolicy::parse(
+            &self.trusted_proxies,
+            self.client_ip_header.as_deref(),
+        )?;
         self.validate_account_settings()
     }
 

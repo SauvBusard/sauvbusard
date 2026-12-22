@@ -1,3 +1,4 @@
+use crate::auth::client_ip::ClientIpPolicy;
 use crate::auth::crypto::AccountKeys;
 use crate::auth::limiter::RateLimiter;
 use crate::auth::mfa::Challenges;
@@ -27,6 +28,7 @@ pub struct AppState {
     pub photos: Arc<dyn PhotoStore>,
     pub reference: Arc<Value>,
     pub limiter: Arc<RateLimiter>,
+    pub client_ip_policy: Arc<ClientIpPolicy>,
     pub clock: Arc<Clock>,
     pub keys: Option<Arc<AccountKeys>>,
     pub challenges: Arc<Challenges>,
@@ -44,6 +46,10 @@ impl AppState {
             .as_deref()
             .and_then(|k| AccountKeys::from_base64(k).ok())
             .map(Arc::new);
+        let client_ip_policy = Arc::new(ClientIpPolicy::lenient(
+            &config.trusted_proxies,
+            config.client_ip_header.as_deref(),
+        ));
         let clock = Arc::new(Clock::default());
         let signer = Arc::new(UrlSigner::new(
             config.jwt_secret_bytes(),
@@ -56,6 +62,7 @@ impl AppState {
             photos,
             reference: Arc::new(reference),
             limiter: Arc::new(RateLimiter::new()),
+            client_ip_policy,
             clock,
             keys,
             challenges: Arc::new(Challenges::default()),

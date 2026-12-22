@@ -84,7 +84,7 @@ Gravité : critique, haute, moyenne, basse, info. Statut : corrigé, accepté (a
 
 ### Info
 
-- `TRUST_FORWARDED_FOR=true` dans le compose : le port de l'application ne doit pas être joignable sans Traefik, sinon `X-Forwarded-For` devient falsifiable.
+- `TRUSTED_PROXIES` et `CLIENT_IP_HEADER` (vides par défaut) : seuls les sauts déclarés de confiance sont crus ; un pair hors liste ne peut pas changer son adresse par des en-têtes. Le port de l'application ne doit tout de même pas être joignable sans Traefik si sa plage est déclarée de confiance.
 - Tout le SQL dynamique passe par des listes blanches (tris de `listing.rs` et `admin_users.rs`, noms de tables tirés d'énumérations) ou par des paramètres liés.
 - Corps d'erreur : `ApiError::internal` journalise et renvoie `internal` sans détail.
 - Votes, `departement_code`, `region_code` et `sector_id` restent visibles et filtrables sur les lignes floutées : ils sont publics dans le snapshot ; un secteur plus petit qu'une maille affinerait la position (les secteurs sont créés par les admins, à garder plus grands que `BLUR_GRID_M`).
