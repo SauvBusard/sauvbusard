@@ -25,6 +25,8 @@ test('P38 Tableaux denses et vues enregistrées @web-mock', async ({ page, mock,
     await T(page, 'grid.columns').click()
     await T(page, 'grid.columns.option.score').uncheck()
     await T(page, 'grid.columns.option.ring_number').check()
+    const showAll = T(page, 'grid.columns.show_all')
+    if (await showAll.isVisible()) await showAll.click()
     const up = page.getByRole('button', { name: 'Monter la colonne Bague' })
     for (let i = 0; i < 12; i++) {
       const order = await page.locator('[role="columnheader"]').allInnerTexts()
@@ -85,6 +87,7 @@ test('P38 Tableaux denses et vues enregistrées @web-mock', async ({ page, mock,
   await step('P38.08', 'Exporter CSV', async () => {
     const shown = (await T(page, 'grid.rowcount').innerText()).match(/\d+/)![0]
     const file = await download(page, () => T(page, 'grid.export_csv').click())
+    expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/)
     const lines = readText(file.path).replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.length > 0)
     expect(lines[0]).toMatch(/^"?id"?[,;]/)
     expect(lines[0]).toContain('Bague')

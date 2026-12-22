@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gateFor, SessionManager, type SessionDeps, type SessionSnapshot } from './manager';
+import { hasUnsavedWork, registerUnsaved } from './unsaved';
 import type { Me, TokenPair } from './types';
 
 type Handler = (call: { init: RequestInit; index: number; body: any }) => Response | Promise<Response>;
@@ -644,6 +645,49 @@ describe('expiry with unsaved work', () => {
     expect(tokenSeen).toEqual(['Bearer first', 'Bearer fresh']);
     expect(r.manager.reauthPending).toBe(false);
     expect(r.fetch.count('/observations')).toBe(2);
+  });
+
+  it('opens the re-login for a clean form whose save is in flight, and replays the save once', async () => {
+    let saving = false;
+    const off = registerUnsaved(() => false, () => saving);
+    const seen: string[] = [];
+    const r = rig(
+      {
+        '/auth/login': () => json(200, pair('u1', 'fresh', 900)),
+        '/auth/refresh': ({ index }) => (index === 0 ? json(200, pair('u1', 'first', 1)) : expired()),
+        '/observations': ({ init }) => {
+          seen.push(new Headers(init.headers).get('Authorization') ?? '');
+          return seen.length === 1 ? json(401, { code: 'token_expired', title: 't', status: 401 }) : json(201, { id: 'o1' });
+        },
+      },
+      { hasUnsavedWork },
+    );
+    await r.manager.resume();
+    saving = true;
+    const sending = r.manager.authorizedFetch(`${API}/observations`, { method: 'POST', body: '{}' });
+    await settle();
+    expect(r.manager.reauthPending).toBe(true);
+    expect(r.signedOut).toEqual([]);
+    await r.manager.reauthLogin('pseudo-u1', 'pw', true);
+    expect((await sending).status).toBe(201);
+    expect(r.fetch.count('/observations')).toBe(2);
+    expect(seen).toEqual(['Bearer first', 'Bearer fresh']);
+    off();
+  });
+
+  it('signs out when a finished save left nothing dirty or in flight', async () => {
+    const off = registerUnsaved(() => false, () => false);
+    const r = rig(
+      {
+        '/auth/refresh': ({ index }) => (index === 0 ? json(200, pair('u1', 'first', 1)) : expired()),
+        '/observations': () => json(401, { code: 'token_expired', title: 't', status: 401 }),
+      },
+      { hasUnsavedWork },
+    );
+    await r.manager.resume();
+    await r.manager.authorizedFetch(`${API}/observations`);
+    expect(r.signedOut).toEqual(['expired']);
+    off();
   });
 
   it('signs out as before when nothing is unsaved', async () => {

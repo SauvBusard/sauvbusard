@@ -7,6 +7,7 @@ use crate::domain::reference::NEST_STATUSES;
 use crate::domain::spec::{self, Obj, Spec, row_json, valid_id};
 use crate::domain::store::{photo_json, video_json};
 use crate::error::{ApiError, ApiResult, FieldError};
+use crate::routes::util::stale_with_editor;
 use crate::trash::{self, Kind};
 use axum::Json;
 use axum::extract::State;
@@ -73,6 +74,13 @@ fn spec_of(kind: Kind) -> Option<&'static Spec> {
         Kind::Chick => Some(spec::chick()),
         _ => None,
     }
+}
+
+fn kind_of(op: &Value) -> Kind {
+    op.get("type")
+        .and_then(Value::as_str)
+        .and_then(Kind::parse)
+        .unwrap_or(Kind::Observation)
 }
 
 fn changes_of(op: &Value) -> ApiResult<Obj> {
@@ -288,6 +296,17 @@ pub async fn batch(
             Ok((status, record)) => {
                 let mut r = json!({ "index": index, "id": id, "status": status });
                 if let Some(rec) = record {
+                    if status == "stale"
+                        && let Some(sp) = spec_of(kind_of(op))
+                    {
+                        let e = stale_with_editor(&state, &actor, &None, sp.table, id, rec.clone())
+                            .await?;
+                        let mut problem = e.problem();
+                        if let Some(o) = problem.as_object_mut() {
+                            o.remove("server_record");
+                        }
+                        r["error"] = problem;
+                    }
                     r["record"] = rec;
                 }
                 results.push(r);

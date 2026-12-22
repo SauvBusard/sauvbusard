@@ -77,7 +77,7 @@
   const fixes = $derived(reference ? proposeFixes(rows, reference) : []);
   const unplaced = $derived(rowsWithoutPosition(rows));
   const dirty = $derived(rows.some((r) => !isBlank(r)));
-  trackUnsaved(() => dirty);
+  trackUnsaved(() => dirty, () => saving);
   const validRows = $derived(rows.filter((r, i) => validations[i]?.record && !Object.values(r.serverErrors).some(Boolean) && !r.rowError));
 
   function addRows(imported: SeriesRow[]) {

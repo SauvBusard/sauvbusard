@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guardedPop, hasUnsavedWork, registerUnsaved } from './unsaved';
+import { guardedPop, hasLeavingWork, hasUnsavedWork, registerUnsaved } from './unsaved';
 
 describe('unsaved registry', () => {
   it('is true while any registered source is dirty and stops after unregistering', () => {
@@ -16,6 +16,30 @@ describe('unsaved registry', () => {
     expect(hasUnsavedWork()).toBe(true);
     offA();
     expect(hasUnsavedWork()).toBe(false);
+  });
+});
+
+describe('in-flight work', () => {
+  it('counts for the session but not for the leaving guard', () => {
+    let dirty = true;
+    let saving = false;
+    const off = registerUnsaved(() => dirty, () => saving);
+    expect(hasUnsavedWork()).toBe(true);
+    expect(hasLeavingWork()).toBe(true);
+    saving = true;
+    expect(hasUnsavedWork()).toBe(true);
+    expect(hasLeavingWork()).toBe(false);
+    dirty = false;
+    saving = false;
+    expect(hasUnsavedWork()).toBe(false);
+    expect(hasLeavingWork()).toBe(false);
+    off();
+  });
+  it('an upload with a clean form still protects the session', () => {
+    const off = registerUnsaved(() => false, () => true);
+    expect(hasUnsavedWork()).toBe(true);
+    expect(hasLeavingWork()).toBe(false);
+    off();
   });
 });
 

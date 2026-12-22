@@ -1,5 +1,5 @@
 import { registerUnsaved } from './unsaved';
 
-export function trackUnsaved(active: () => boolean): void {
-  $effect(() => registerUnsaved(active));
+export function trackUnsaved(dirty: () => boolean, inFlight: () => boolean = () => false): void {
+  $effect(() => registerUnsaved(dirty, inFlight));
 }

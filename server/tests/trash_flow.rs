@@ -786,6 +786,27 @@ async fn trashed_media_still_counts_in_the_video_quota_until_purged() {
 }
 
 #[tokio::test]
+async fn trashed_photos_still_count_in_the_photo_usage_until_purged() {
+    let app = app().await;
+    let (_, me) = app.get("/me", ALICE).await;
+    assert_eq!(me["photo_bytes_used"], 0);
+    let photo = uid(8008);
+    app.insert_photo(&photo, Some(OBS_PLAIN), None, ALICE).await;
+    let (_, me) = app.get("/me", ALICE).await;
+    assert_eq!(me["photo_bytes_used"], 100);
+    sqlx::query("UPDATE photos SET deleted_at = '2026-12-09T10:00:00.000Z' WHERE id = ?")
+        .bind(&photo)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    let (_, me) = app.get("/me", ALICE).await;
+    assert_eq!(me["photo_bytes_used"], 100);
+    assert_eq!(app.delete("/me/trash", ALICE).await, StatusCode::NO_CONTENT);
+    let (_, me) = app.get("/me", ALICE).await;
+    assert_eq!(me["photo_bytes_used"], 0);
+}
+
+#[tokio::test]
 async fn deleting_someone_elses_nest_as_admin_requires_a_two_factor_session_and_is_audited() {
     let app = app().await;
     let t = app.token_without_mfa(ADMIN);

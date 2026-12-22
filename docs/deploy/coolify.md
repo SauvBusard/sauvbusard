@@ -11,7 +11,7 @@ Pile complète (API, photos, sauvegarde, sites) déployée depuis `docker-compos
 | `db-restore` | Restaure la base depuis la réplique si le volume `data` est vide, tâche unique | non | |
 | `backup` | Litestream : réplique continue de la base SQLite | non | |
 
-Le fichier compose ne publie aucun port hôte et ne gère pas le TLS : le proxy Traefik de Coolify termine HTTPS et route par domaine.
+Le fichier compose ne publie aucun port hôte et ne gère pas le TLS : le proxy Traefik de Coolify termine HTTPS et route par domaine. Le serveur et le conteneur `web` envoient tous deux `Strict-Transport-Security: max-age=31536000` (sans `includeSubDomains`, pour ne pas toucher aux autres sous-domaines de `bb-bbb.com`).
 
 Les envois de vidéos en cours (`MEDIA_UPLOAD_DIR=/data/uploads`) sont écrits sur disque local, dans le volume `data` : ils survivent à un redémarrage du serveur et l'app reprend là où elle s'était arrêtée. Ils ne sont jamais envoyés vers S3 avant validation complète.
 
@@ -90,23 +90,25 @@ openssl rand -hex 16   # identifiant de clé S3
 - **Dépôt public sans app / clé de déploiement** : onglet **Webhooks**, copier l'URL « GitHub » des webhooks Git manuels, saisir un secret long aléatoire (`openssl rand -hex 32`) dans « GitHub Webhook Secret », puis dans GitHub : dépôt, **Settings**, **Webhooks**, **Add webhook** (URL copiée, même secret, type `application/json`, événement « Push » uniquement). Puis activer « Deploy on push ».
 - Protéger `main` (PR obligatoires et CI verte) : un push sur `main` met en production.
 
-Le premier build compile le serveur Rust, le module jpegli WebAssembly (image `emscripten/emsdk` épinglée) et le site Vite : prévoir plusieurs minutes. Les builds suivants réutilisent le cache Docker par couche (module jpegli tant que `web/wasm/jpegli/` ne change pas, dépendances pnpm séparées du code source). Comme `SOURCE_COMMIT` change à chaque commit, l'étape `cargo build` du serveur est refaite à chaque déploiement.
+Le premier build compile le serveur Rust, le module jpegli WebAssembly (image `emscripten/emsdk` épinglée) et le site Vite : prévoir plusieurs minutes. Les builds suivants réutilisent le cache Docker par couche (module jpegli tant que `web/wasm/jpegli/` ne change pas, dépendances pnpm séparées du code source). Comme `SOURCE_COMMIT` change à chaque commit, l'étape `cargo build` du serveur est refaite à chaque déploiement (environ une minute avec le cache de compilation BuildKit si Coolify le conserve, trois minutes à froid).
 
 La CI (`ci.yml`, jobs `docker-compose` et `docker-build`) valide `docker-compose.yml` et construit les deux images quand `deploy/**`, un Dockerfile, le compose ou un fichier de verrouillage change, avant la fusion sur `main`.
 
 ## 6. Premier démarrage
 
 1. **Deploy**. Suivre les logs : `s3-init` affiche `layout applied`, `key imported`, `bucket … ready` puis se termine ; `db-restore` affiche `no matching backups found` (base neuve) ; `server` devient sain.
-2. Créer le premier compte administrateur. Le conteneur du serveur est « distroless » (aucun shell) : le terminal web de Coolify ne fonctionne pas pour lui. Se connecter en SSH à l'hôte Coolify :
+2. Créer le premier compte administrateur. Le conteneur du serveur est « distroless » (aucun shell) : le terminal web de Coolify ne fonctionne pas pour lui. Se connecter en SSH à l'hôte Coolify. La commande n'a ni email ni nom d'utilisateur de connexion : l'identifiant est le pseudonyme. Passer le mot de passe par l'entrée standard (`-i` et `--password-stdin`) pour qu'il n'apparaisse ni dans la liste des processus ni dans l'historique du shell :
 
    ```bash
-   docker exec "$(docker ps --format '{{.Names}}' | grep '^server-')" \
-     /usr/local/bin/sauvbusard-server create-admin \
-     --email admin@example.test --pseudonym <pseudonyme> --password '<mot de passe de 10 caractères minimum>'
+   read -rs -p 'Mot de passe (10 caractères minimum) : ' PW; echo
+   printf '%s\n' "$PW" | docker exec -i "$(docker ps --format '{{.Names}}' | grep '^server-')" \
+     /usr/local/bin/sauvbusard-server create-admin --pseudonym <pseudonyme> --password-stdin
+   unset PW
    ```
 
-   Utiliser l'adresse et le mot de passe réels ; l'historique du shell les conserve (préfixer la commande par un espace si `HISTCONTROL=ignorespace`, ou purger l'historique).
-3. Vérifications :
+   La commande affiche l'identifiant du compte puis 10 codes de secours, montrés une seule fois : les noter dans le gestionnaire de mots de passe. Le serveur lit `ACCOUNT_SECRETS_KEY` dans l'environnement du conteneur ; aucune option supplémentaire n'est nécessaire.
+3. Activer la double authentification de l'administrateur (obligatoire pour toute route d'administration) : ouvrir `https://bird.bb-bbb.com/`, se connecter avec le pseudonyme, aller dans **Compte** puis **Sécurité** (`/compte/securite`), saisir le mot de passe, scanner le QR code (ou saisir la clé) dans une application TOTP, puis saisir le premier code. La session passe en 2FA et la section **Administration** devient utilisable ; les inscriptions en attente s'y valident. Mot de passe oublié ou 2FA perdue : `reset-password --pseudonym <p>` et `reset-2fa --pseudonym <p>` se lancent de la même façon (`docker exec`).
+4. Vérifications :
 
    ```bash
    curl -fsS https://api-bird.bb-bbb.com/api/v1/health            # {"db":"ok","status":"ok",...}
@@ -116,8 +118,8 @@ La CI (`ci.yml`, jobs `docker-compose` et `docker-build`) valide `docker-compose
    curl -fsS https://bird.bb-bbb.com/legal.json                   # contact RGPD relayé depuis l'API
    ```
 
-   Ouvrir `https://bird.bb-bbb.com/` : le site charge le snapshot depuis l'API (CORS limité à `PUBLIC_SITE_URL`). Se connecter avec le compte créé.
-4. Pointer les builds mobiles sur l'API : `API_BASE_URL=https://api-bird.bb-bbb.com` dans le workflow de release des apps.
+   Ouvrir `https://bird.bb-bbb.com/` : le site charge le snapshot depuis l'API (CORS limité à `PUBLIC_SITE_URL`). Se connecter avec le compte créé. Le cookie de session (`sb_refresh`) est posé par `api-bird.bb-bbb.com` (`Secure`, `HttpOnly`, `SameSite=Strict`, chemin `/api/v1/auth`) : les deux noms partageant le domaine enregistrable `bb-bbb.com`, le navigateur le renvoie depuis le site. Si le site et l'API étaient sur deux domaines différents, la connexion cesserait de fonctionner.
+5. Pointer les builds mobiles sur l'API : `API_BASE_URL=https://api-bird.bb-bbb.com` dans le workflow de release des apps.
 
 ## 7. Sauvegarde et restauration
 

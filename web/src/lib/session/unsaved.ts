@@ -1,12 +1,23 @@
-const sources = new Set<() => boolean>();
+interface Source {
+  dirty: () => boolean;
+  inFlight: () => boolean;
+}
 
-export function registerUnsaved(source: () => boolean): () => void {
+const sources = new Set<Source>();
+
+export function registerUnsaved(dirty: () => boolean, inFlight: () => boolean = () => false): () => void {
+  const source = { dirty, inFlight };
   sources.add(source);
   return () => sources.delete(source);
 }
 
 export function hasUnsavedWork(): boolean {
-  for (const source of sources) if (source()) return true;
+  for (const source of sources) if (source.dirty() || source.inFlight()) return true;
+  return false;
+}
+
+export function hasLeavingWork(): boolean {
+  for (const source of sources) if (source.dirty() && !source.inFlight()) return true;
   return false;
 }
 

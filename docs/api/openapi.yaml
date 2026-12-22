@@ -2833,6 +2833,7 @@ components:
         accepted_privacy_policy_version: { type: [string, 'null'], description: 'Latest accepted version' }
         consent_required: { type: boolean, description: 'True when the current policy version is not accepted; the app blocks until POST /me/consents' }
         video_bytes_used: { type: integer, readOnly: true, description: 'Bytes counted against the video quota (videos and posters, unfinished uploads by declared size)' }
+        photo_bytes_used: { type: integer, readOnly: true, description: 'Bytes counted against the photo quota (all photos of the caller, trash included, as the upload check counts them)' }
     MePatch:
       type: object
       properties:
@@ -3352,7 +3353,7 @@ components:
               index: { type: integer }
               id: { type: string, format: uuid }
               status: { type: string, enum: [applied, stale, forbidden, invalid, not_found] }
-              error: { $ref: '#/components/schemas/Problem' }
+              error: { $ref: '#/components/schemas/Problem', description: 'Problem for refused operations. For stale, a reduced Problem (code, updated_at, updated_by_pseudonym with the same visibility rule as the 412 of the PUT routes, no server_record)' }
               record: { type: object, description: 'Read schema of the entity after the operation, or the current version for stale; absent after purge' }
     SearchResult:
       type: object

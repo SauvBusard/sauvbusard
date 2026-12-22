@@ -4,6 +4,7 @@
   import { DEFAULT_LIMITS, type MediaLimits, type Remaining } from './limits';
   import { UP } from './ids';
   import { installLeaveGuard } from './leaveGuard';
+  import { trackUnsaved } from '../session/useUnsaved.svelte';
   import PhotoEditor from './PhotoEditor.svelte';
   import type { MediaQueue } from './queue.svelte';
   import UploadItem from './UploadItem.svelte';
@@ -37,6 +38,8 @@
   const done = $derived(queue.items.filter((i) => i.status === 'done').length);
   const photoTotal = $derived(queue.items.filter((i) => i.kind === 'photo' && i.status !== 'error').length);
   const videoTotal = $derived(queue.items.filter((i) => i.kind === 'video' && i.status !== 'error').length);
+
+  trackUnsaved(() => false, () => queue.uploading);
 
   onMount(() => {
     const stopGuard = installLeaveGuard(() => queue.uploading);

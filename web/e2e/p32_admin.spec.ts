@@ -154,6 +154,7 @@ test('P32 Administration @web-mock', async ({ page, mock, step }) => {
     await expect(T(page, 'admin.audit.detail')).toBeVisible()
     await page.keyboard.press('Escape')
     const file = await download(page, () => T(page, 'admin.audit.export_csv').click())
+    expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/)
     expect(readText(file.path).split(/\r?\n/).length).toBeGreaterThan(2)
   })
 

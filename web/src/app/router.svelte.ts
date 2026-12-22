@@ -1,7 +1,7 @@
 import { config } from './config';
 import { normalizeUrl } from '../lib/url';
 import { compile, matchPath, normalizePath, type Match } from './match';
-import { guardedPop, hasUnsavedWork, LEAVE_MESSAGE } from '../lib/session/unsaved';
+import { guardedPop, hasLeavingWork, LEAVE_MESSAGE } from '../lib/session/unsaved';
 import { ROUTES } from './routes';
 
 const compiled = compile(ROUTES);
@@ -39,7 +39,7 @@ let shownUrl = `${window.location.pathname}${window.location.search}`;
 
 export function installRouter(): () => void {
   const onPop = () => {
-    const verdict = guardedPop(hasUnsavedWork(), () => window.confirm(LEAVE_MESSAGE));
+    const verdict = guardedPop(hasLeavingWork(), () => window.confirm(LEAVE_MESSAGE));
     if (verdict === 'stay') {
       window.history.pushState(window.history.state, '', shownUrl);
       return;
@@ -48,7 +48,7 @@ export function installRouter(): () => void {
     update();
   };
   const onBeforeUnload = (event: BeforeUnloadEvent) => {
-    if (!hasUnsavedWork()) return;
+    if (!hasLeavingWork()) return;
     event.preventDefault();
     event.returnValue = '';
   };
