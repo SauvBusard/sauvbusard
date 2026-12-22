@@ -16,6 +16,7 @@
 | B12 | P51.17 (web) `artifacts/<run>/web/P51.17.png` | Le détail de « Compte validé » dans le journal affiche « Membership card : verified » (anglais, clé brute) | `auditDetail` n'avait ni libellé ni valeurs pour la clé `membership_card` ajoutée par le serveur au détail de `user_approved` | `web/src/features/admin/auditDetail.ts`, `web/src/features/admin/auditDetail.test.ts` | corrigé |
 | B13 | P51.23 (web, 390) `artifacts/<run>/web/P51.23.png` | La visionneuse de carte ne passe pas en plein écran sous 720 px (358 × 780 dans une fenêtre de 390 × 844, marges de 16 px), contrairement à `docs/design/web.md` §14 | la règle `@media (max-width: 720px)` de `CardViewerShell.svelte` (sélecteur `dialog[data-testid=…]`) est moins spécifique que `.dialog` de `Dialog.svelte` et ne s'applique jamais | `web/src/features/auth/CardViewerShell.svelte` | corrigé |
 | B14 | P48.07 (web-mock) | « Le plus ancien attend depuis 40 jours » échoue dès le lendemain de `BASE_NOW` (41 jours le 22/12/2026) | le test comparait à une valeur figée alors que la page calcule l'âge avec l'horloge réelle | `web/e2e/p48_server_fields.spec.ts` | corrigé |
+| B15 | P42.02 (web) | « ligne n=5 » introuvable une fois sur deux (échec en moins de 20 s) | le test lisait les lignes du tableau dès que celui-ci était visible, avant l'arrivée des données | `web/e2e/p42_analysis_advanced.spec.ts` (attente par `expect.poll`) | corrigé |
 
 ## Ambiguïtés du livre (docs/qa/parcours.md)
 
