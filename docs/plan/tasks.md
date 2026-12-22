@@ -73,7 +73,7 @@ Projet **SauvBusard**, mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (associa
 | 5 | T26 | Scénarios QA médias | `qa/**`, `app/integration_test/**` sauf `store/` | T21 (T22, T25 pour exécuter) | sonnet | non |
 | 5 | T27 | Image et déploiement médias | `server/Dockerfile`, `docs/release/**` (partie déploiement), compose de déploiement s'il existe | T22 | sonnet | non |
 | 6 | T28 | Serveur comptes sans email, validation, 2FA, suppression programmée | `server/**` (dégel ciblé : `auth/`, `routes/{auth,me,admin}.rs`, `config.rs`, `cli.rs`, `seed.rs`, `retention/`, `migrations/0003_accounts.sql`), `server/tests/accounts_*.rs` | T22 | sonnet | oui |
-| 6 | T29 | jpegli WebAssembly (pour le site web de bureau) | `app/packages/busard_media/wasm/**` (sortie dans `web/public/jpegli/`, non versionnée) ; `.github/**` et image web via le lead | T24 | opus | oui |
+| 6 | T29 | jpegli WebAssembly (pour le site web de bureau) | `web/wasm/jpegli/**` (sortie dans `web/public/jpegli/`, non versionnée) ; `.github/**` et image web via le lead | T24 | opus | oui |
 | 6 | T30 | Serveur corbeille et administration | `server/**` (dégel ciblé : `domain/`, `routes/{trash,admin,photos,videos}.rs`, `retention/`, `exports/`, `snapshot/`, `stats/`), `server/tests/{trash,admin}_*.rs` | T28 | sonnet | oui |
 | 6 | T31 | App comptes, 2FA, suppression programmée | `app/lib/features/{auth,settings}/**`, `app/lib/core/sync/**`, i18n `{auth,settings,sync}` ; `app/lib/core/{api,auth}/**` et `pubspec.yaml` via le lead | T28, T25 | sonnet | oui |
 | 6 | T32 | App corbeille | `app/lib/features/{observations,nests,capture}/**` (suppressions), `app/lib/features/settings/trash/**`, i18n | T30, T31 | sonnet | oui |
@@ -118,6 +118,41 @@ Peut démarrer tout de suite (vague 8) : T60 (souches des contrats livrées en p
 Gelé après la vague 1 (changement via le lead uniquement) :
 - app : `pubspec.yaml`, `analysis_options.yaml`, config slang, `lib/main.dart`, `lib/bootstrap.dart`, `lib/app/**` (dont `routes.dart`), `lib/core/**` sauf `lib/core/sync/**`, plateformes `android/ ios/ linux/` (sauf fastlane T08 et icônes T14 ; `web/` supprimée par T73), `tool/gen.sh`.
 - server : tout sauf les dossiers de T09 ; T01 crée ces modules en souches (routes enregistrées, réponse `501`).
+
+## 3 bis. État d'avancement
+
+Établi le 2026-12-22 depuis `git log origin/main..origin/feat/contract-v2` (181 commits) et le code ; détail des demandes ouvertes : `docs/plan/requests/STATUS.md`. « Fait » = livré dans `feat/contract-v2`, vérifications de la tâche vertes à sa livraison ; ce n'est pas une validation de bout en bout.
+
+| Tâches | État | Remarque |
+|---|---|---|
+| T01 à T11, T14 | fait | sur `main` |
+| T12, T16, T17.x | partiel | QA automatisée P00 à P23 sur `main` (commit `601d9f7`), bugs consignés dans `qa/BUGS.md` ; boucle de correction non terminée |
+| T13, T15, T18 | non commencé | captures des stores (pas de `store/generate.sh`), snapshot réel (l'échantillon `web/public/sample-snapshot/` est toujours en place), répétition de publication |
+| T22, T23, T25, T27 | fait | médias serveur, app, déploiement |
+| T24 | fait, mesures et iOS non vérifiés | pas de mesure sur téléphone ; compilation iOS du plugin à vérifier par `iOS check` |
+| T26, T34, T38 | partiel | scénarios écrits dans `docs/qa/parcours.md` ; automatisation côté app non terminée |
+| T28, T30, T35 | fait | comptes et 2FA, corbeille et administration, modération |
+| T29 | fait | `web/wasm/jpegli/` ; mesures Chromium seulement |
+| T31, T32, T36 | fait | comptes, corbeille, signalement et masquage dans l'app ; modération hors ligne gardée dans `prefs`, pas dans l'outbox |
+| T33, T37 | absorbées | par T67 et T68 |
+| T39, T40, T41, T42 | fait | contrat du web de bureau, design de l'app, retrait de Flutter web, jeu QA v2 |
+| T51, T53, T54, T55, T56, T57, T58 | fait | refonte de l'app et icônes |
+| T52 | en cours | harnais `app/integration_test` pas encore réaligné sur la nouvelle coque (voir `requests/T51.md`, `T53.md`) |
+| T60 à T69, T72, T73 | fait | web de bureau, API de bureau, retrait de la cible web de l'app |
+| T70 | partiel | scénarios web écrits, P41 étapes 6 à 8 jamais exécutées (Chrome absent), écarts produit listés dans `requests/T70.md` |
+| T71 | partiel | CI, compose, README et docs de déploiement mis à jour ; reste le déploiement réel |
+
+Reste à faire pour une version 2 publiable :
+
+1. Harnais QA de l'app (T52) réaligné sur la nouvelle coque et les nouveaux écrans, puis `qa/run.sh --only app`.
+2. QA complète verte : `qa/run.sh` (app, web, web-mock), y compris P41 étapes vidéo sur Chrome stable ; corriger les entrées ouvertes de `qa/BUGS.md` et les écarts produit de `requests/T70.md`.
+3. Un run du workflow `iOS check` (plugin `busard_media`, `video_player`, micro, ITSAppUsesNonExemptEncryption), groupé.
+4. Captures des stores (T13) sur le design v2.
+5. Répétition de publication sans envoi (T18) : `Release — apps` et `Release — server`.
+6. Déploiement Coolify réel (variables de `docs/deploy/coolify.md`, `PRIVACY_CONTACT_EMAIL`), puis vérification du site et de l'app contre la production : rien n'a encore été exécuté contre un serveur déployé.
+7. Compte de démonstration pour la revue des stores (identifiants à créer par le propriétaire, jamais dans le dépôt).
+8. Mesures sur appareil : encodage jpegli et transcodage 30 s sur un téléphone Android de milieu de gamme, taille de l'APK release.
+9. Snapshot réel pour le site (T15) à la place de l'échantillon.
 
 ## 4. Tâches
 
@@ -414,11 +449,11 @@ Vérifications : comme T01, plus `rtk npx @redocly/cli lint docs/api/openapi.yam
 
 ### T29 jpegli WebAssembly — vague 6, opus
 
-Redirigée par la vague 8 : le module sert le site web de bureau, plus l'app Flutter. Livrables (architecture §9.1.6) : `app/packages/busard_media/wasm/build.sh` (image `emscripten/emsdk` épinglée par empreinte, commits jpegli et Highway identiques au mobile, options de reproductibilité, option `--out`) qui écrit `jpegli.wasm` et `jpegli.mjs` dans `web/public/jpegli/` (non versionnés) ; interface du module documentée pour le worker de T64 (`web/src/lib/media/jpegli.worker.ts`) ; demande au lead (fichiers `.github/` et image web) : étape de construction avec cache dans les jobs web et qa, étape Docker dans l'image web, contrôle du budget (≤ 600 Kio brut, ≤ 250 Kio brotli) et de la reproductibilité (deux constructions, même SHA-256). Mesures consignées dans le README du plugin : taille du module, temps d'encodage 2048 px dans Chromium, Firefox et Safari, écart de taille avec la version mobile (attendu : identique à quelques octets près).
+Redirigée par la vague 8 : le module sert le site web de bureau, plus l'app Flutter. Livrables (architecture §9.1.6) : `web/wasm/jpegli/build.sh` (image `emscripten/emsdk` épinglée par empreinte, commits jpegli et Highway épinglés dans le script, options de reproductibilité, argument de sortie) qui écrit `jpegli.wasm` et `jpegli.mjs` dans `web/public/jpegli/` (non versionnés) ; interface du module documentée pour le worker de T64 (`web/src/lib/media/jpegli.worker.ts`) ; demande au lead (fichiers `.github/` et image web) : étape de construction avec cache dans les jobs web et qa, étape Docker dans l'image web, contrôle du budget (≤ 600 Kio brut, ≤ 250 Kio brotli) (la vérification de reproductibilité « deux constructions, même SHA-256 » n'est pas dans la CI actuelle). Mesures consignées dans le README du plugin : taille du module, temps d'encodage 2048 px dans Chromium, Firefox et Safari, écart de taille avec la version mobile (attendu : identique à quelques octets près).
 
 Vérifications :
 ```bash
-rtk app/packages/busard_media/wasm/build.sh --out web/public/jpegli && sha256sum web/public/jpegli/jpegli.wasm
+rtk web/wasm/jpegli/docker-build.sh && sha256sum web/public/jpegli/jpegli.wasm
 cd web && rtk pnpm build
 rtk qa/run.sh --only web --scenario P41
 ```
