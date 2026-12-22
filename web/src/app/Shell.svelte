@@ -28,7 +28,7 @@
   import ConflictDialog from '../lib/data/ConflictDialog.svelte';
   import ReauthDialog from './ReauthDialog.svelte';
   import PanelHost from './PanelHost.svelte';
-  import { prefs, resolvedTheme, setSidebarCollapsed, toggleTheme } from './prefs.svelte';
+  import { prefs, resolvedTheme, setSidebarCollapsed, sidebarCollapsed, toggleTheme } from './prefs.svelte';
   import { href, navigate } from './router.svelte';
   import { ROUTES } from './routes';
   import { SHELL } from './testids';
@@ -45,19 +45,20 @@
   let overlayOpen = $state(false);
   let cardBannerHidden = $state(false);
   const nav = $derived(buildNav(ROUTES, ctx));
-  const collapsed = $derived(layout.phone ? false : layout.compact ? true : prefs.sidebarCollapsed);
+  const collapsed = $derived(sidebarCollapsed(layout.phone, layout.compact, prefs.sidebar));
   const showSidebar = $derived(!layout.phone || overlayOpen);
   const me = $derived(session.me);
   const dark = $derived(prefs.theme && prefs.systemDark !== undefined && resolvedTheme() === 'dark');
 
   $effect(() => {
     void ctx.path;
+    void layout.phone;
     overlayOpen = false;
   });
 
   export function toggleSidebar() {
-    if (layout.phone || layout.compact) overlayOpen = !overlayOpen;
-    else setSidebarCollapsed(!prefs.sidebarCollapsed);
+    if (layout.phone) overlayOpen = !overlayOpen;
+    else setSidebarCollapsed(!collapsed);
   }
 
   const accountItems = $derived<MenuItem[]>([
