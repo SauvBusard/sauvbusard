@@ -20,6 +20,8 @@ val keystorePath = signingValue("storeFile", "ANDROID_KEYSTORE_PATH")
 val keystorePassword = signingValue("storePassword", "ANDROID_KEYSTORE_PASSWORD")
 val signingKeyAlias = signingValue("keyAlias", "ANDROID_KEY_ALIAS")
 val signingKeyPassword = signingValue("keyPassword", "ANDROID_KEY_PASSWORD")
+// AGP rejects an app bundle build when ABI splits are enabled
+val buildsBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
 val hasReleaseKey = keystorePath != null && keystorePassword != null &&
     signingKeyAlias != null && signingKeyPassword != null
 
@@ -54,7 +56,7 @@ android {
 
     splits {
         abi {
-            isEnable = true
+            isEnable = !buildsBundle
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86_64")
             isUniversalApk = true
