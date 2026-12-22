@@ -11,6 +11,7 @@ abstract final class TrashKeys {
   static const purgeConfirm = 'trash.purge.confirm';
   static const purgeCancel = 'trash.purge.cancel';
   static const undo = 'trash.undo';
+  static const toast = 'trash.toast';
 
   static String thumb(String id) => 'trash.item.$id.thumb';
   static String item(String id) => 'trash.item.$id';

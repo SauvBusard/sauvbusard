@@ -230,9 +230,8 @@ void main() {
       await enterQa(tester, 'chick_form.wing_mm', '300');
       await waitFor(tester, byQa('chick_form.age_preview'));
       await expectTextIn(tester, 'chick_form.age_preview', contains('Hors de la table'));
-      await tester.tap(find.byIcon(Icons.close_rounded).last);
-      await tester.pump(const Duration(milliseconds: 400));
-      if (byQa('chick_form.screen').evaluate().isNotEmpty) await goBack(tester);
+      await tapQa(tester, 'shell.close');
+      await waitGone(tester, byQa('chick_form.screen'));
       await waitFor(tester, byQa('nest_detail.screen'));
     });
 

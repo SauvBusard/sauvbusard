@@ -34,6 +34,7 @@ void main() {
     await qaStep(tester, 'P24.02', 'Caméra : progression puis vignette', () async {
       await tapQa(tester, 'capture.video.source.camera');
       await waitFor(tester, byQa('capture.video.thumb'));
+      await waitGone(tester, byQa('capture.video.progress'));
       await expectAbsent(tester, 'capture.video.progress');
       expect(find.text('0:12'), findsOneWidget);
     });
@@ -130,7 +131,13 @@ void main() {
       await tapQa(tester, 'capture.save');
       await waitFor(tester, byQa('obs_detail.screen'));
       await expectPending(tester, 0, timeout: const Duration(seconds: 30));
-      final (status, _) = await bruno.raw(tester, 'GET', '/api/v1/videos/${video['id']}');
+      final deadline = DateTime.now().add(qaWait());
+      var status = 0;
+      while (true) {
+        (status, _) = await bruno.raw(tester, 'GET', '/api/v1/videos/${video['id']}');
+        if (status == 404 || DateTime.now().isAfter(deadline)) break;
+        await tester.pump(const Duration(milliseconds: 500));
+      }
       expect(status, 404, reason: 'serveur : vidéo encore servie');
       final trash = await alice.get(tester, '/api/v1/me/trash') as Map<String, dynamic>;
       expect(
@@ -139,7 +146,7 @@ void main() {
       );
     });
 
-    await qaBug(tester, 'P24.10b', 'La fiche ne montre plus la vidéo retirée', 'video-removed-still-shown', () async {
+    await qaStep(tester, 'P24.10b', 'La fiche ne montre plus la vidéo retirée', () async {
       await waitGone(tester, byQa('obs_detail.video.0'));
     });
     qaFinish();

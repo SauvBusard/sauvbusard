@@ -70,6 +70,10 @@ class VideoUploader {
       db.videosLocal,
     )..where((v) => v.deletedAt.isNotNull() & v.readyAt.isNotNull())).get();
     for (final video in removals) {
+      final current = await (db.select(
+        db.videosLocal,
+      )..where((v) => v.id.equals(video.id))).getSingleOrNull();
+      if (current == null || current.deletedAt == null) continue;
       try {
         await api.deleteVideo(video.id);
       } on ApiException catch (e) {

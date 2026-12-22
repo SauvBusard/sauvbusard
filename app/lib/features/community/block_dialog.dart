@@ -28,9 +28,17 @@ Future<bool> confirmAndBlock(
   final outcome = await ref.read(blocksProvider.notifier).block(userId, pseudonym);
   if (!context.mounted) return outcome != BlockOutcome.failed;
   if (outcome == BlockOutcome.failed) {
-    SbToast.show(context, message: t.moderation.block.failed);
+    SbToast.show(
+      context,
+      message: t.moderation.block.failed,
+      qaKey: CommunityKeys.blockToast,
+    );
     return false;
   }
-  SbToast.show(context, message: t.moderation.block.done);
+  SbToast.show(
+    context,
+    message: t.moderation.block.done,
+    qaKey: CommunityKeys.blockToast,
+  );
   return true;
 }

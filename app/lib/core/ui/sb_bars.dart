@@ -77,18 +77,21 @@ class SbAppBar extends StatelessWidget {
         children: [
           if (leading != SbLeading.none)
             sbQa(
-              leadingQaKey,
-              SbPressable(
-                onTap: onLeading,
-                radius: 24,
-                semanticLabel: leadingLabel,
-                excludeChildSemantics: true,
-                child: SizedBox(
-                  width: sb.target,
-                  height: sb.target,
-                  child: Icon(
-                    leading == SbLeading.back ? Icons.arrow_back_rounded : Icons.close_rounded,
-                    color: c.ink,
+              leading == SbLeading.back ? 'shell.back' : 'shell.close',
+              sbQa(
+                leadingQaKey,
+                SbPressable(
+                  onTap: onLeading,
+                  radius: 24,
+                  semanticLabel: leadingLabel,
+                  excludeChildSemantics: true,
+                  child: SizedBox(
+                    width: sb.target,
+                    height: sb.target,
+                    child: Icon(
+                      leading == SbLeading.back ? Icons.arrow_back_rounded : Icons.close_rounded,
+                      color: c.ink,
+                    ),
                   ),
                 ),
               ),

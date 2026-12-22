@@ -128,7 +128,10 @@ class MediaRepository {
     await sync.syncNow();
   }
 
-  Future<bool> restorePhoto(String id) async {
+  Future<bool> restorePhoto(
+    String id, {
+    PhotosLocalCompanion? ifAbsent,
+  }) async {
     final local = await (db.select(
       db.photosLocal,
     )..where((p) => p.id.equals(id))).getSingleOrNull();
@@ -138,10 +141,15 @@ class MediaRepository {
       );
       return true;
     }
-    return _restoreRemote(TrashType.photo, id);
+    if (!await _restoreRemote(TrashType.photo, id)) return false;
+    if (ifAbsent != null) await db.into(db.photosLocal).insert(ifAbsent);
+    return true;
   }
 
-  Future<bool> restoreVideo(String id) async {
+  Future<bool> restoreVideo(
+    String id, {
+    VideosLocalCompanion? ifAbsent,
+  }) async {
     final local = await (db.select(
       db.videosLocal,
     )..where((v) => v.id.equals(id))).getSingleOrNull();
@@ -151,7 +159,9 @@ class MediaRepository {
       );
       return true;
     }
-    return _restoreRemote(TrashType.video, id);
+    if (!await _restoreRemote(TrashType.video, id)) return false;
+    if (ifAbsent != null) await db.into(db.videosLocal).insert(ifAbsent);
+    return true;
   }
 
   Future<bool> _restoreRemote(TrashType type, String id) async {

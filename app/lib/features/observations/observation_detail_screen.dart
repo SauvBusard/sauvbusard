@@ -816,6 +816,7 @@ class _VideoManager extends ConsumerWidget {
       message: ok
           ? t.observations.media.deleted
           : t.observations.media.delete_failed,
+      qaKey: TrashKeys.toast,
       actionLabel: ok ? t.observations.delete.undo : null,
       actionQaKey: TrashKeys.undo,
       onAction: () => controller.restoreVideo(video.id),

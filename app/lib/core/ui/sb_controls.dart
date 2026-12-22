@@ -614,7 +614,10 @@ class _SbTextFieldState extends State<SbTextField> {
                 child: Icon(Icons.error_outline_rounded, size: 16, color: c.danger),
               ),
               Expanded(
-                child: Text(widget.errorText!, style: sb.text.caption.copyWith(color: c.danger)),
+                child: sbQa(
+                  widget.qaKey == null ? null : '${widget.qaKey}.error',
+                  Text(widget.errorText!, style: sb.text.caption.copyWith(color: c.danger)),
+                ),
               ),
             ],
           ),
@@ -743,15 +746,18 @@ class SbPickerField extends StatelessWidget {
             ),
           ),
           if (!empty && onClear != null)
-            SbPressable(
-              onTap: onClear,
-              radius: 24,
-              semanticLabel: clearLabel,
-              excludeChildSemantics: true,
-              child: SizedBox(
-                width: sb.target,
-                height: sb.target,
-                child: Icon(Icons.close_rounded, size: 20, color: c.inkMuted),
+            sbQa(
+              qaKey == null ? null : '$qaKey.clear',
+              SbPressable(
+                onTap: onClear,
+                radius: 24,
+                semanticLabel: clearLabel,
+                excludeChildSemantics: true,
+                child: SizedBox(
+                  width: sb.target,
+                  height: sb.target,
+                  child: Icon(Icons.close_rounded, size: 20, color: c.inkMuted),
+                ),
               ),
             ),
         ],

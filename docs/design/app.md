@@ -1066,6 +1066,11 @@ Principe : **toutes les clés existantes sont conservées** (liste de `app/lib/f
 | `shell.sync_now` | icône seule | puce (icône + libellé + pastille) | aucun |
 | `sync.status` | texte du bandeau d'état | libellé de la puce (« À jour », « Envoi… », « Hors ligne ») ou bandeau d'échec (« Synchro impossible, nouvel essai plus tard ») | aucun (texte identique) |
 | `shell.offline_banner` | bandeau rouge permanent | bandeau calme ; sur la carte replié dans la puce « Hors ligne » qui reprend la clé (§ 6.4) | aucun ; T52 vérifie P06 |
+| `shell.back`, `shell.close` | aucune clé sur le bouton de tête de `SbAppBar` | clé par défaut du bouton retour (flèche) ou fermeture (croix) quand l'écran ne passe pas son propre `leadingQaKey` | `goBack` les utilise au lieu des icônes |
+| `<champ>.error` | texte de validation de `SbTextField` sans clé | `SbTextField` pose `<qaKey>.error` sur son texte d'erreur (ex. `auth.register.password.error`) | P01 |
+| `<champ>.clear` | bouton « effacer » de `SbPickerField` sans clé | `<qaKey>.clear` (ex. `nest_form.first_visit_on.clear`) | aucun |
+| `trash.toast`, `block.toast` | message sans clé | message de la suppression d'une saisie ou d'une vidéo (`trash.toast`, action `trash.undo`) et du masquage d'un utilisateur (`block.toast`) | P31 |
+| `deletion.erase_now.dialog.confirm`, `.cancel` | dialogue de confirmation sans clé | boutons « Effacer » et « Annuler » du dialogue ouvert par `deletion.erase_now` | P31.10 |
 | `capture.species`, `capture.sex`, `capture.behaviour`, `capture.tag_status` | champ qui ouvre une feuille | en-tête inerte « Libellé · Valeur » | `chooseOption` n'appuie sur le champ que si l'option n'est pas visible ; `expectTextIn` inchangé |
 | `capture.species.option.macrourus`, `.maillardi` | dans la feuille | derrière « + Pâle, Maillard » (`capture.species.more`) | `chooseOption` : si l'option est absente, appuyer `capture.species.more` |
 | `map.legend.toggle` / `map.legend.panel` | bouton + panneau de liste | bouton « Filtres » + panneau non modal | aucun : la bascule reste au même endroit, le panneau ne bloque pas la carte |

@@ -28,7 +28,7 @@ import 'package:path_provider/path_provider.dart' show getTemporaryDirectory;
 import 'package:sauvbusard/core/db/database.dart' show AppDatabase;
 import 'package:sauvbusard/core/db/db_provider.dart';
 import 'package:sauvbusard/core/sync/sync_engine.dart' show syncPhaseProvider;
-import 'package:sauvbusard/core/ui/ui.dart' show SbPressable, SbTextField;
+import 'package:sauvbusard/core/ui/ui.dart' show SbPressable;
 import 'qa_step.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 
@@ -121,12 +121,12 @@ Future<void> setOnline(WidgetTester tester, bool online) async {
 }
 
 Future<void> goBack(WidgetTester tester) async {
-  await waitFor(tester, find.byWidgetPredicate(
-    (w) => w is Icon && (w.icon == Icons.arrow_back_rounded || w.icon == Icons.close_rounded),
-  ));
-  final arrow = find.byIcon(Icons.arrow_back_rounded);
-  final back = arrow.evaluate().isNotEmpty ? arrow : find.byIcon(Icons.close_rounded);
-  await tester.tap(back.last);
+  final leading = find.byWidgetPredicate((w) {
+    final k = w.key;
+    return k is ValueKey<String> && (k.value == 'shell.back' || k.value == 'shell.close');
+  });
+  await waitFor(tester, leading);
+  await tester.tap(leading.last);
   await tester.pump(const Duration(milliseconds: 400));
 }
 
@@ -147,36 +147,6 @@ String textIn(WidgetTester tester, String key) {
       .map((e) => (e.widget as Text).data ?? (e.widget as Text).textSpan?.toPlainText() ?? '')
       .where((t) => t.isNotEmpty)
       .join(' ');
-}
-
-String fieldText(WidgetTester tester, String key) {
-  final owner = find.ancestor(of: byQa(key), matching: find.byType(SbTextField));
-  final texts = find.descendant(of: owner.first, matching: find.byType(Text));
-  return texts
-      .evaluate()
-      .map((e) => (e.widget as Text).data ?? '')
-      .where((t) => t.isNotEmpty)
-      .join(' ');
-}
-
-Future<void> expectFieldText(
-  WidgetTester tester,
-  String key,
-  Matcher matcher, {
-  Duration? timeout,
-}) async {
-  timeout ??= qaWait();
-  await revealQa(tester, key);
-  final deadline = DateTime.now().add(timeout);
-  while (true) {
-    final current = fieldText(tester, key);
-    if (matcher.matches(current, <dynamic, dynamic>{})) return;
-    if (DateTime.now().isAfter(deadline)) {
-      expect(current, matcher, reason: key);
-      return;
-    }
-    await tester.pump(const Duration(milliseconds: 100));
-  }
 }
 
 String fieldValue(WidgetTester tester, String key) {
@@ -378,7 +348,7 @@ void dismissToast(WidgetTester tester) {
 
 Future<void> logoutViaSettings(WidgetTester tester) async {
   for (var i = 0; i < 4 && byQa('shell.nav.settings').evaluate().isEmpty; i++) {
-    if (find.byIcon(Icons.arrow_back_rounded).evaluate().isEmpty) break;
+    if (byQa('shell.back').evaluate().isEmpty) break;
     await goBack(tester);
   }
   await tapQa(tester, 'shell.nav.settings');
@@ -772,7 +742,7 @@ Future<String> nextTotp(WidgetTester tester, String secret) async {
   while (true) {
     final current = DateTime.now().millisecondsSinceEpoch ~/ 30000;
     final last = _lastTotpStep[secret] ?? 0;
-    final step = last + 1 > current - 1 ? last + 1 : current - 1;
+    final step = last + 1 > current ? last + 1 : current;
     if (step <= current + 1) {
       _lastTotpStep[secret] = step;
       return totpAt(secret, step);

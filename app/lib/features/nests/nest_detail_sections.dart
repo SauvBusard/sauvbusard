@@ -1261,11 +1261,14 @@ class MediaGroup extends ConsumerWidget {
               child: Align(
                 alignment: Alignment.topRight,
                 child: QaId(
-                  NestsKeys.photoViewerClose,
-                  child: IconButton(
-                    tooltip: t.common.close,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded, color: Color(0xFFFFFFFF)),
+                  'shell.close',
+                  child: QaId(
+                    NestsKeys.photoViewerClose,
+                    child: IconButton(
+                      tooltip: t.common.close,
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded, color: Color(0xFFFFFFFF)),
+                    ),
                   ),
                 ),
               ),

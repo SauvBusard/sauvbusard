@@ -46,6 +46,8 @@ class _DeletionScreenState extends ConsumerState<DeletionScreen> {
       confirmLabel: t.auth.deletion.now_confirm,
       cancelLabel: t.common.cancel,
       destructive: true,
+      confirmQaKey: AuthKeys.deletionNowDialogConfirm,
+      cancelQaKey: AuthKeys.deletionNowDialogCancel,
     );
     if (!confirmed || !mounted) return;
     final done = await showSbSheet<bool>(

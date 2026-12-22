@@ -179,7 +179,7 @@ void main() {
       await expectAbsent(tester, 'nest_detail.video.add');
     });
 
-    await qaBug(tester, 'P25.09b', 'Nid : supprimer une vidéo puis annuler', 'nest-video-undo-not-restored', () async {
+    await qaStep(tester, 'P25.09b', 'Nid : supprimer une vidéo puis annuler', () async {
       await expectPending(tester, 0, timeout: const Duration(seconds: 40));
       tick(tester);
       await tapQa(tester, 'nest_detail.video.1.delete');
