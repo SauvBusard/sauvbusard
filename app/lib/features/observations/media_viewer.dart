@@ -97,16 +97,19 @@ class _ViewerBar extends StatelessWidget {
           child: Row(
             children: [
               QaId(
-                closeKey,
-                child: SbPressable(
-                  onTap: onClose,
-                  radius: 24,
-                  semanticLabel: t.observations.viewer.close,
-                  excludeChildSemantics: true,
-                  child: const SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Icon(Icons.close_rounded, color: Colors.white),
+                'shell.close',
+                child: QaId(
+                  closeKey,
+                  child: SbPressable(
+                    onTap: onClose,
+                    radius: 24,
+                    semanticLabel: t.observations.viewer.close,
+                    excludeChildSemantics: true,
+                    child: const SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Icon(Icons.close_rounded, color: Colors.white),
+                    ),
                   ),
                 ),
               ),
