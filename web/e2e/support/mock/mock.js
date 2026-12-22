@@ -57,7 +57,7 @@ const problemTitle = {
   unauthorized: 'Authentification requise', forbidden: 'Accès refusé', not_found: 'Introuvable', stale: 'Version périmée', validation: 'Données invalides',
   invalid_credentials: 'Identifiants invalides', refresh_invalid: 'Session expirée', mfa_invalid: 'Code invalide', internal: 'Erreur interne',
   account_suspended: 'Compte suspendu', account_rejected: 'Compte refusé', pseudonym_taken: 'Pseudonyme déjà pris', invalid_transition: 'Transition interdite',
-  media_limit_reached: 'Nombre maximal de médias atteint', recovery_invalid: 'Code de récupération invalide',
+  media_limit_reached: 'Nombre maximal de médias atteint', photo_quota_exceeded: 'Quota de photos atteint', recovery_invalid: 'Code de récupération invalide',
 };
 
 const crcTable = (() => {
@@ -211,7 +211,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       totp_enabled: u.totp_enabled, mfa_session: u.totp_enabled && u.mfaSession !== false, recovery_codes_remaining: u.recovery_codes_remaining, deletion_due_at: u.deletion_due_at,
       pending_approvals: admin ? state.users.filter((x) => x.status === 'pending').length : null,
       open_reports: admin ? openReportGroups().length : null,
-      accepted_terms_version: u.accepted_terms_version, terms_required: u.accepted_terms_version !== '2026-12-21', video_bytes_used: 0,
+      accepted_terms_version: u.accepted_terms_version, terms_required: u.accepted_terms_version !== '2026-12-21', video_bytes_used: u.video_bytes_used ?? 0,
     };
   };
 
@@ -346,11 +346,11 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (!rec.deleted_at) return;
       out.push({
         type, id: rec.id, author_id: rec.author_id ?? null, author_pseudonym: byId(rec.author_id)?.pseudonym ?? null, label, deleted_at: rec.deleted_at,
-        purge_at: new Date(Date.parse(rec.deleted_at) + 90 * 86400000).toISOString(), parent_type: null, parent_id: null, ...extra,
+        purge_at: new Date(Date.parse(rec.deleted_at) + 90 * 86400000).toISOString(), parent_type: null, parent_id: null, children_count: 0, ...extra,
       });
     };
     for (const o of state.observations) add('observation', o, `Observation du ${o.observed_at.slice(0, 10)} (${TABLES.species.find((s) => s.code === o.species)?.label_fr})`);
-    for (const n of state.nests) add('nest', n, `Nid ${n.national_code ?? n.id.slice(0, 8)}`);
+    for (const n of state.nests) add('nest', n, `Nid ${n.national_code ?? n.id.slice(0, 8)}`, { children_count: state.visits.filter((v) => v.nest_id === n.id).length + state.chicks.filter((c) => c.nest_id === n.id).length });
     for (const v of state.visits) add('nest_visit', v, `Visite du ${v.visited_at.slice(0, 10)}`, { parent_type: 'nest', parent_id: v.nest_id });
     for (const c of state.chicks) add('nest_chick', c, `Poussin ${c.ring_number ?? ''}`, { parent_type: 'nest', parent_id: c.nest_id });
     for (const p of state.photos) add('photo', p, 'Photo', { bytes: p.bytes, url_thumb: `/api/v1/photos/${p.id}?size=thumb`, parent_type: p.observation_id ? 'observation' : 'nest', parent_id: p.observation_id ?? p.nest_id });
@@ -545,6 +545,25 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     }
     if (p === '/me/deletion/confirm' && method === 'POST') return auth() ? noContent() : undefined;
     if (p === '/me/recovery-codes' && method === 'POST') return auth() ? json(200, { recovery_codes: recoveryCodes() }) : undefined;
+    if (p === '/me/sessions' && method === 'GET') {
+      if (!auth()) return;
+      state.sessions ??= {};
+      state.sessions[current.id] ??= [
+        { id: `s-${current.id}-1`, current: true, device: 'Chrome sur Linux', web: true, created_at: iso(BASE_NOW - 2 * 3600000), last_used_at: now() },
+        { id: `s-${current.id}-2`, current: false, device: 'Firefox sur Windows', web: true, created_at: iso(BASE_NOW - 3 * 86400000), last_used_at: iso(BASE_NOW - 86400000) },
+        { id: `s-${current.id}-3`, current: false, device: 'Application mobile', web: false, created_at: iso(BASE_NOW - 9 * 86400000), last_used_at: iso(BASE_NOW - 5 * 86400000) },
+      ];
+      return json(200, state.sessions[current.id]);
+    }
+    if ((m = /^\/me\/sessions\/([^/]+)$/.exec(p)) && method === 'DELETE') {
+      if (!auth()) return;
+      const list = state.sessions?.[current.id] ?? [];
+      const target = list.find((x) => x.id === m[1]);
+      if (!target) return problem(404, 'not_found');
+      state.sessions[current.id] = list.filter((x) => x.id !== m[1]);
+      if (target.current) current = null;
+      return noContent();
+    }
     if (p === '/me/2fa/setup' && method === 'POST') return auth() ? json(200, { secret: 'JBSWY3DPEHPK3PXP', otpauth_uri: `otpauth://totp/SauvBusard:${current.pseudonym}?secret=JBSWY3DPEHPK3PXP&issuer=SauvBusard` }) : undefined;
     if (p === '/me/2fa/enable' && method === 'POST') {
       if (!auth()) return;
@@ -654,10 +673,11 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       }
       if (method === 'PUT') {
         const inm = unquote(headers['if-match']);
-        if (inm && inm !== o.updated_at) return problem(412, 'stale', 'Cette fiche a été modifiée ailleurs.', { server_record: obsProject(o) });
+        if (inm && inm !== o.updated_at) return problem(412, 'stale', 'Cette fiche a été modifiée ailleurs.', { server_record: obsProject(o), updated_at: o.updated_at, updated_by_pseudonym: byId(o.updated_by_id)?.pseudonym ?? null });
         const bad = validateObs({ ...o, ...body });
         if (bad) return bad(problem);
         patchObs(o, body);
+        o.updated_by_id = current.id;
         return json(200, obsProject(o), { ETag: `"${o.updated_at}"` });
       }
     }
@@ -697,7 +717,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       }
       if (method === 'PUT') {
         const inm = unquote(headers['if-match']);
-        if (inm && inm !== n.updated_at) return problem(412, 'stale', undefined, { server_record: nestProject(n) });
+        if (inm && inm !== n.updated_at) return problem(412, 'stale', undefined, { server_record: nestProject(n), updated_at: n.updated_at, updated_by_pseudonym: byId(n.updated_by_id)?.pseudonym ?? null });
         const err = patchNest(n, body);
         if (err) return problem(err.status, err.code, err.detail);
         return json(200, nestProject(n), { ETag: `"${n.updated_at}"` });
@@ -756,6 +776,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (!canEdit(current, parent)) return problem(403, 'forbidden');
       const existing = state.photos.find((x) => x.id === fields.id);
       if (existing) return json(200, photoJson(existing));
+      const quota = state.photoQuota ?? 52428800;
+      if (state.photos.filter((x) => x.author_id === current.id).reduce((t, x) => t + x.bytes, 0) + (files.file?.length ?? 0) > quota) return problem(409, 'photo_quota_exceeded');
       const max = parentObs ? 6 : 12;
       if (photosOf(parentObs ? 'observation' : 'nest', parent.id).length >= max) return problem(422, 'media_limit_reached');
       const dims = jpegSize(files.file) ?? { width: 2048, height: 1365 };
@@ -867,7 +889,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       for (const u of state.users) byStatus[u.status] = (byStatus[u.status] ?? 0) + 1;
       const dead = { inactive: state.users.filter(isInactive).length, pending_stale: state.users.filter(isPendingStale).length, never_synced: state.users.filter(isNeverSynced).length };
       return json(200, {
-        users_by_status: byStatus, pending_count: state.users.filter((u) => u.status === 'pending').length, open_reports: openReportGroups().length,
+        users_by_status: byStatus, pending_count: state.users.filter((u) => u.status === 'pending').length, oldest_pending_at: state.users.filter((u) => u.status === 'pending').map((u) => u.created_at).sort()[0] ?? null, open_reports: openReportGroups().length,
         deletion_pending_count: state.users.filter((u) => u.deletion_due_at).length, dead_counts: dead, trash_items: trashItems().length,
         media_bytes: state.photos.filter((x) => !x.deleted_at).reduce((s, x) => s + x.bytes, 0) + 612_000_000, media_cap_bytes: 20 * 1024 ** 3, database_bytes: 38_400_000,
       });
@@ -974,6 +996,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (q.get('actor_id')) items = items.filter((e) => e.actor_id === q.get('actor_id'));
       if (q.get('from')) items = items.filter((e) => e.day >= q.get('from'));
       if (q.get('to')) items = items.filter((e) => e.day <= q.get('to'));
+      if (q.get('entity_id') && !q.get('entity_type')) return problem(422, 'validation');
+      if (q.get('entity_type')) items = items.filter((e) => e.entity_type === q.get('entity_type') && (!q.get('entity_id') || e.entity_id === q.get('entity_id')));
       return json(200, page(items, 50));
     }
     if (p === '/admin/snapshot/refresh' && method === 'POST') return admin() ? json(202, { status: 'queued' }) : undefined;
@@ -1020,6 +1044,15 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
 
     if (p === '/exports/nests.csv') {
       if (!auth()) return;
+      if (q.get('nest_id') && q.get('exact') === 'true') {
+        const one = state.nests.find((n) => n.id === q.get('nest_id'));
+        if (!one || one.deleted_at) return problem(404, 'not_found');
+        if (!canSeeExact(current, one)) return problem(403, 'forbidden');
+        const at = now();
+        state.audit.push({ actor_id: current.id, actor_pseudonym: current.pseudonym, entity_type: 'nest', entity_id: one.id, day: at.slice(0, 10), first_at: at, last_at: at, count: 1 });
+        state.audit.push({ actor_id: current.id, actor_pseudonym: current.pseudonym, entity_type: 'export', entity_id: `nests.csv:nest_id=${one.id}`, day: at.slice(0, 10), first_at: at, last_at: at, count: 1 });
+        return csv('nids.csv', ['id', 'code_national', 'espece', 'annee', 'statut', 'lat', 'lon', 'commune_insee', 'lieu_dit', 'oeufs', 'poussins_max', 'envolés'], [[one.id, one.national_code, one.species, one.season_year, one.status, one.lat, one.lon, one.commune_insee, one.lieu_dit, one.eggs_count, one.chicks_max, one.fledged_total]]);
+      }
       let items = state.nests.filter((n) => !n.deleted_at && canSeeExact(current, n));
       if (q.get('year')) items = items.filter((n) => n.season_year === Number(q.get('year')));
       if (q.get('sector_id')) items = items.filter((n) => n.sector_id === q.get('sector_id'));
@@ -1036,7 +1069,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     return problem(404, 'not_found', `Route non simulée : ${method} ${p}`);
 
     function tokenPair() {
-      return { access_token: `t-${current.id}`, refresh_token: null, token_type: 'Bearer', expires_in: 900, user: meOf(current) };
+      return { access_token: `t-${current.id}`, refresh_token: null, token_type: 'Bearer', expires_in: state.tokenTtl ?? 900, user: meOf(current) };
     }
     function filterObs() {
       let items = state.observations.filter((o) => !o.deleted_at);
@@ -1107,7 +1140,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
         photo_max_long_side: 2048, photo_min_short_side: 64, photo_max_bytes: 1572864, thumb_max_long_side: 400, thumb_max_bytes: 102400, photo_max_per_observation: 6, photo_max_per_nest: 12,
         video_max_long_side: 1920, video_max_short_side: 1080, video_max_fps: 30, video_min_duration_ms: 1000, video_max_duration_ms: 30000, video_target_bitrate_bps: 3000000,
         video_max_bitrate_bps: 4000000, video_max_bytes: 16777216, video_audio: false, video_max_per_observation: 1, video_max_per_nest: 2, video_chunk_bytes: 1048576,
-        poster_max_long_side: 1280, poster_max_bytes: 307200, video_quota_bytes_per_user: 268435456,
+        poster_max_long_side: 1280, poster_max_bytes: 307200, video_quota_bytes_per_user: 268435456, photo_quota_bytes_per_user: state.photoQuota ?? 52428800,
       },
       registration_open: true, terms_version: '2026-12-21', support_contact: 'support@example.test', moderation_response_hours: 24, trash_days: 90, account_deletion_grace_days: 28,
       report_reasons: TABLES.report_reasons, species: TABLES.species, sexes: TABLES.sexes, breeding_indices: TABLES.breeding_indices, tag_statuses: TABLES.tag_statuses,
@@ -1125,7 +1158,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   }
   function sectorFeature(s) {
-    return { type: 'Feature', id: s.id, geometry: s.geometry, properties: { name: s.name, coordinator_pseudonyms: state.users.filter((u) => u.coordinator_sector_ids.includes(s.id)).map((u) => u.pseudonym) } };
+    return { type: 'Feature', id: s.id, geometry: s.geometry, properties: { name: s.name, season_year: 2026, season_nest_count: state.nests.filter((n) => !n.deleted_at && n.sector_id === s.id && n.season_year === 2026).length, coordinator_pseudonyms: state.users.filter((u) => u.coordinator_sector_ids.includes(s.id)).map((u) => u.pseudonym) } };
   }
   function sectorCollection() {
     return { type: 'FeatureCollection', features: SECTORS_STATE.map(sectorFeature) };

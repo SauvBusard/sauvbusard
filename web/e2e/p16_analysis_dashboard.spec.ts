@@ -36,6 +36,7 @@ test('P16 Données ouvertes : tableau de bord @web', async ({ page, step }) => {
 
   await step('P16.04', 'Exporter PNG de la phénologie', async () => {
     const file = await download(page, () => tid(page, 'analysis.chart.phenology.export_png').click())
+    expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.png$/)
     expect(file.size).toBeGreaterThan(0)
     expect(isPng(file.path)).toBe(true)
   })
@@ -48,6 +49,7 @@ test('P16 Données ouvertes : tableau de bord @web', async ({ page, step }) => {
     await expect(table).toBeVisible()
     await expect(table.locator('tbody tr').first()).toBeVisible()
     const file = await download(page, () => tid(page, 'analysis.chart.success_habitat.export_csv').click())
+    expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/)
     const lines = readText(file.path).replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.length > 0)
     expect(lines.length).toBeGreaterThan(1)
     await expect(table.locator('tbody tr')).toHaveCount(lines.length - 1)

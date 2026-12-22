@@ -97,6 +97,7 @@ test('P42 Analyse avancée @web', async ({ page, step }) => {
     for (const mode of ['departements', 'mailles']) {
       await tid(page, `analysis.map.mode.${mode}`).locator('xpath=..').click()
       const file = await download(page, () => tid(page, 'analysis.map.card.export_png').click())
+      expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.png$/)
       expect(file.size).toBeGreaterThan(1000)
       expect(isPng(file.path)).toBe(true)
     }
@@ -146,6 +147,7 @@ test('P42 Analyse avancée @web', async ({ page, step }) => {
     await page.goto('/analyse/effort')
     await expect(tid(page, 'analysis.chart.effort_index')).toBeVisible({ timeout: 60_000 })
     const png = await download(page, () => tid(page, 'analysis.chart.effort_index.export_png').click())
+    expect(png.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.png$/)
     expect(png.size).toBeGreaterThan(0)
     expect(isPng(png.path)).toBe(true)
     const dims = await import('node:fs').then((fs) => {
@@ -154,6 +156,7 @@ test('P42 Analyse avancée @web', async ({ page, step }) => {
     })
     expect(dims.w).toBeGreaterThan(800)
     const csv = await download(page, () => tid(page, 'analysis.chart.effort_index.export_csv').click())
+    expect(csv.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/)
     expect(readText(csv.path).length).toBeGreaterThan(10)
   })
 

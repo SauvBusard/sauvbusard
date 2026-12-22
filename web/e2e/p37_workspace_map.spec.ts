@@ -186,6 +186,7 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
 
   await step('P37.12', 'Exporter PNG de la carte', async () => {
     const file = await download(page, () => T(page, 'ws.export_png').click())
+    expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.png$/)
     expect(file.size).toBeGreaterThan(0)
     expect(isPng(file.path)).toBe(true)
   })

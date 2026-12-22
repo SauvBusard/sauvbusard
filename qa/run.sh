@@ -241,6 +241,25 @@ chrome_available() {
   [[ -x /opt/google/chrome/chrome ]] || command -v google-chrome >/dev/null 2>&1
 }
 
+docker_available() {
+  command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1
+}
+
+csp_stage() {
+  [[ -z "$scenario" ]] || return 0
+  if [[ "${QA_SKIP_CSP:-0}" == 1 ]]; then
+    echo "QA_SKIP_CSP=1 : vérification CSP ignorée" >&2
+    return 0
+  fi
+  if ! docker_available; then
+    echo "Docker absent ou arrêté : vérification CSP ignorée (web/scripts/csp-check.sh)" >&2
+    return 0
+  fi
+  echo "== csp =="
+  CSP_JPEGLI_DIR="$ROOT/web/public/jpegli" "$ROOT/web/scripts/csp-check.sh" 2>&1 | tee "$run_dir/web/csp.log"
+  return "${PIPESTATUS[0]}"
+}
+
 target_web() {
   fresh_server web
   if [[ -n "${QA_SNAPSHOT_DIR:-}" ]]; then
@@ -257,6 +276,7 @@ target_web() {
   local status=0
   playwright_run web '@web([^-]|$)' || status=$?
   playwright_run web-mock '@web-mock' || status=$?
+  csp_stage || status=$?
   if chrome_available; then
     playwright_run web-chrome '@web-chrome' || status=$?
   else
