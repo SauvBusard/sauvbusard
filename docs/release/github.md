@@ -120,30 +120,22 @@ Les valeurs viennent du propriétaire (fichiers locaux) ; l'agent ne les connaî
 | `SNAPSHOT_URL` | dépôt (`https://github.com/SauvBusard/sauvbusard/settings/variables/actions` > « New repository variable ») | URL publique du dossier du snapshot de données ouvertes |
 | `PRIVACY_CONTACT_EMAIL` | dépôt | email de contact RGPD, même valeur que la configuration du serveur (fournie par le propriétaire) |
 
-`GITHUB_TOKEN` suffit pour GHCR, Pages, les releases et la PR de la source SideStore : aucun jeton personnel.
+`GITHUB_TOKEN` suffit pour Pages, les releases et la PR de la source SideStore : aucun jeton personnel.
 
 Vérifier : la page de l'environnement `release` liste les 12 secrets et `API_BASE_URL` ; la page des variables du dépôt liste `SNAPSHOT_URL` et `PRIVACY_CONTACT_EMAIL`. Les valeurs ne sont jamais affichées : c'est normal.
 
-## 8. Épingler les deux workflows de release
+## 8. Épingler le workflow de release
 
 Possible après le premier push (les workflows doivent exister sur `main`). Limite GitHub : 5 workflows épinglés par dépôt.
 
 1. Ouvrir `https://github.com/SauvBusard/sauvbusard/actions`.
 2. Dans la colonne de gauche, repérer « Release — apps ». Passer la souris dessus : un menu « … » apparaît à droite du nom. Cliquer « … » puis « Pin workflow » (libellé à confirmer à l'écran ; sinon chercher l'entrée contenant « Pin »).
-3. Répéter pour « Release — server ».
 
-Vérifier : les deux workflows apparaissent dans le bloc « Pinned » en haut de la colonne de gauche, avec leur nom exact.
+Vérifier : le workflow apparaît dans le bloc « Pinned » en haut de la colonne de gauche, avec son nom exact.
 
-## 9. Paquet GHCR public
+## 9. Serveur et site
 
-Après la première exécution réussie de « Release — server » :
-
-1. Ouvrir `https://github.com/orgs/SauvBusard/packages`. Si le paquet `sauvbusard-server` n'apparaît pas, vérifier que l'organisation autorise les paquets publics : `https://github.com/organizations/SauvBusard/settings/packages` > « Package creation » > cocher « Public ».
-2. Ouvrir `sauvbusard-server` > « Package settings » (colonne de droite).
-3. « Connect repository » : choisir `SauvBusard/sauvbusard` si ce n'est pas déjà lié.
-4. Section « Danger Zone » > « Change package visibility » > « Public » > saisir le nom du paquet pour confirmer.
-
-Vérifier : `docker pull ghcr.io/sauvbusard/sauvbusard-server:latest` fonctionne sans être connecté.
+Aucune image n'est publiée : Coolify construit le serveur et le site depuis `docker-compose.yml` à chaque push sur `main` (`docs/deploy/coolify.md`).
 
 ## 10. Après chaque release « apps »
 

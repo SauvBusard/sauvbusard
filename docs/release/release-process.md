@@ -1,10 +1,10 @@
 # Processus de publication
 
-Les deux workflows de release se lancent à la main depuis l'onglet Actions de `https://github.com/SauvBusard/sauvbusard/actions` (épinglés en haut de la colonne de gauche, voir `github.md` §8). Une vraie publication ne s'exécute que sur `main` et attend l'approbation de l'environnement `release`.
+Le workflow de release « Release — apps » se lance à la main depuis l'onglet Actions de `https://github.com/SauvBusard/sauvbusard/actions` (épinglé en haut de la colonne de gauche, voir `github.md` §8). Une vraie publication ne s'exécute que sur `main` et attend l'approbation de l'environnement `release`.
 
-Les deux workflows ont une case `dry_run`, cochée par défaut : elle construit et signe comme une release, dépose les fichiers en artefacts de l'exécution, et ne crée ni release, ni tag, ni envoi vers Google Play, TestFlight ou GHCR. Décocher `dry_run` est le seul geste qui publie.
+Il a une case `dry_run`, cochée par défaut : elle construit et signe comme une release, dépose les fichiers en artefacts de l'exécution, et ne crée ni release, ni tag, ni envoi vers Google Play ou TestFlight. Décocher `dry_run` est le seul geste qui publie.
 
-Le serveur et le site sont déployés par Coolify à chaque push sur `main` (`docs/deploy/coolify.md`), pas par ces workflows. « Release — server » ne publie qu'une image GHCR que Coolify n'utilise pas (`docker-compose.yml` construit depuis `server/Dockerfile`) : il peut être supprimé sans effet sur la production (proposition ouverte).
+Le serveur et le site sont déployés par Coolify à chaque push sur `main` (`docs/deploy/coolify.md`), qui construit les images depuis `docker-compose.yml` : il n'y a pas de workflow de release pour eux, et aucune image n'est publiée dans un registre.
 
 ## Procédure d'une vraie release des applications
 
@@ -26,7 +26,6 @@ gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main \
 
 ```bash
 gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main -f version=0.0.1 -f build_number=1 -f dry_run=true
-gh workflow run release-server.yml -R SauvBusard/sauvbusard --ref main -f version=0.0.1 -f dry_run=true
 ```
 
 - `platforms=android` ne lance que le travail Linux ; `platforms=ios` que le travail macOS (les exécuteurs macOS sont rares : un seul à la fois, seulement si `app/ios/**` ou les plugins natifs ont changé, ou avant une release).
@@ -41,13 +40,6 @@ gh workflow run release-server.yml -R SauvBusard/sauvbusard --ref main -f versio
 3. Ouvrir l'exécution qui apparaît (rafraîchir la page) ; tant que l'état est « Waiting », cliquer « Review deployments » > cocher `release` > « Approve and deploy » (une seule validation couvre tous les travaux en attente de l'exécution).
 4. Attendre la fin ; en cas d'échec, ouvrir le travail rouge, lire l'étape en erreur, ne pas relancer en boucle.
 
-### « Release — server »
-
-| Champ | Valeur |
-|---|---|
-| `version` | `X.Y.Z` |
-
-Résultat : image multi-architecture `ghcr.io/sauvbusard/sauvbusard-server:X.Y.Z` et `:latest`, avec attestation de provenance. Vérifier : onglet Packages de l'organisation, deux plateformes (`linux/amd64`, `linux/arm64`) ; `docker buildx imagetools inspect ghcr.io/sauvbusard/sauvbusard-server:X.Y.Z`. Déployer ensuite l'image chez l'hébergeur (hors périmètre de ce dépôt) et vérifier `GET /health` de l'API.
 
 ### Application de bureau (navigateur)
 
