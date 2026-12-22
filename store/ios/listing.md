@@ -65,4 +65,4 @@ Points de vigilance :
 
 ## Captures
 
-Voir `store/README.md` (tailles) ; fichiers dans `store/screenshots/ios/`.
+Voir `store/README.md` (tailles, commande de génération) ; fichiers dans `store/screenshots/ios/`. Saisie : `ios/connect.md`.

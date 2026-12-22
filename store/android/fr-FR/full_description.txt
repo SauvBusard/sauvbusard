@@ -5,6 +5,7 @@ Projet libre et gratuit, mené en partenariat avec la LPO Meurthe-et-Moselle, Me
 COMPTE SANS E-MAIL
 • Connexion par pseudonyme : aucune adresse e-mail n'est demandée.
 • Chaque nouveau compte est validé par un administrateur de l'association avant d'accéder aux données.
+• À l'inscription, une photo de votre carte d'adhérent LPO est demandée pour vérifier l'adhésion : seuls les administrateurs de l'association la voient, et elle est effacée avec votre compte.
 • Double authentification facultative et codes de secours pour récupérer l'accès.
 
 SAISIE SUR LE TERRAIN
