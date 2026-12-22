@@ -364,7 +364,9 @@ csp_stage() {
     return 0
   fi
   echo "== csp =="
-  CSP_JPEGLI_DIR="$ROOT/web/public/jpegli" "$ROOT/web/scripts/csp-check.sh" 2>&1 | tee "$run_dir/web/csp.log"
+  local jpegli="$ROOT/web/public/jpegli"
+  [[ -d "$jpegli" || ! -d "${QA_WEB_DIST:-}/jpegli" ]] || jpegli="$QA_WEB_DIST/jpegli"
+  CSP_JPEGLI_DIR="$jpegli" "$ROOT/web/scripts/csp-check.sh" 2>&1 | tee "$run_dir/web/csp.log"
   return "${PIPESTATUS[0]}"
 }
 
