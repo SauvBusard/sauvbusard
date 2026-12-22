@@ -392,9 +392,15 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
         actor.mfa,
     )
     .await?;
+    let card_stored: bool =
+        sqlx::query_scalar("SELECT membership_card_key IS NOT NULL FROM users WHERE id = ?")
+            .bind(&actor.id)
+            .fetch_one(&mut *conn)
+            .await?;
     let body = json!({
         "generated_at": time::now(),
         "user": user,
+        "membership_card_url": card_stored.then_some("/api/v1/me/membership-card"),
         "consents": consents,
         "terms_acceptances": terms,
         "reports": reports,

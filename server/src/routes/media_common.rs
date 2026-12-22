@@ -149,7 +149,7 @@ pub async fn check_storage(
         return Ok(());
     }
     let used: i64 = sqlx::query_scalar(
-        "SELECT (SELECT COALESCE(SUM(bytes), 0) FROM photos) + (SELECT COALESCE(SUM(bytes + poster_bytes), 0) FROM videos)",
+        "SELECT (SELECT COALESCE(SUM(bytes), 0) FROM photos) + (SELECT COALESCE(SUM(bytes + poster_bytes), 0) FROM videos) + (SELECT COALESCE(SUM(membership_card_bytes), 0) FROM users)",
     )
     .fetch_one(conn)
     .await?;

@@ -37,6 +37,7 @@ pub fn build_reference(config: &Config) -> Value {
         "privacy_contact_email": config.privacy_contact_email,
         "blur_grid_m": config.blur_grid_m,
         "registration_open": config.registration_open,
+        "membership_card": crate::media::membership_card_policy(config),
         "terms_version": config.terms_version,
         "support_contact": config.support_contact(),
         "moderation_response_hours": crate::moderation::RESPONSE_HOURS,

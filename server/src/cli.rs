@@ -98,6 +98,7 @@ pub async fn run(cli: Cli) -> BoxResult {
                     role: "admin",
                     status: "active",
                     registration_note: None,
+                    membership_card_state: "not_required",
                     created_at: &now,
                 },
             )

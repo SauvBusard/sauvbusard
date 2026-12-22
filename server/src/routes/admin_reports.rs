@@ -324,6 +324,7 @@ pub async fn resolve(
                     reason: &req.reason,
                     target: (target.as_str(), &req.target_id),
                 }),
+                false,
             )
             .await?;
             suspended = true;

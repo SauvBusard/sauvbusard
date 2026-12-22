@@ -167,7 +167,7 @@ pub async fn security_events(
 ) -> ApiResult<Json<Value>> {
     let since = time::fmt(state.clock.now() - chrono::Duration::days(365));
     let rows = sqlx::query(
-        "SELECT kind, at, actor_id, reason, target_type, target_id FROM account_events WHERE user_id = ? AND at >= ? ORDER BY at DESC, rowid DESC",
+        "SELECT kind, at, actor_id, reason, target_type, target_id, membership_card_reason FROM account_events WHERE user_id = ? AND at >= ? ORDER BY at DESC, rowid DESC",
     )
     .bind(&actor.id)
     .bind(since)
@@ -182,7 +182,12 @@ pub async fn security_events(
                     "at": r.get::<String, _>("at"),
                     "by_admin": by.is_some_and(|a| a != actor.id),
                 });
-                for key in ["reason", "target_type", "target_id"] {
+                for key in [
+                    "reason",
+                    "target_type",
+                    "target_id",
+                    "membership_card_reason",
+                ] {
                     if let Some(v) = r.get::<Option<String>, _>(key) {
                         event[key] = Value::String(v);
                     }

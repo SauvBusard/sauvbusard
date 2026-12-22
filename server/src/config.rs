@@ -82,7 +82,7 @@ pub struct Config {
     pub snapshot_salt: Option<String>,
     #[arg(long, env = "BLUR_GRID_M", default_value_t = 5000)]
     pub blur_grid_m: u32,
-    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-01")]
+    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-22")]
     pub privacy_policy_version: String,
     #[arg(long, env = "ACCESS_TOKEN_TTL_S", default_value_t = 900)]
     pub access_token_ttl_s: u64,
@@ -106,6 +106,8 @@ pub struct Config {
     pub account_secrets_key: Option<String>,
     #[arg(long, env = "REGISTRATION_OPEN", default_value_t = true, action = clap::ArgAction::Set)]
     pub registration_open: bool,
+    #[arg(long, env = "REGISTRATION_REQUIRES_MEMBERSHIP_CARD", default_value_t = true, action = clap::ArgAction::Set)]
+    pub registration_requires_membership_card: bool,
     #[arg(long, env = "ACCOUNT_DELETION_GRACE_DAYS", default_value_t = 28)]
     pub account_deletion_grace_days: u32,
     #[arg(long, env = "WEB_SESSION_TTL_H", default_value_t = 24)]

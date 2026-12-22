@@ -5,7 +5,7 @@ use crate::domain::nests::{self, Child};
 use crate::domain::observations::{self, Outcome};
 use crate::domain::time;
 use crate::media::jpeg::{Role, sanitize};
-use crate::photos::{full_key, thumb_key};
+use crate::photos::{full_key, membership_card_key, thumb_key};
 use crate::routes::admin::{insert_sector, parse_sector};
 use crate::trash::{Kind, bump_parent};
 use serde_json::{Map, Value};
@@ -39,6 +39,71 @@ fn entity_body(item: &Value) -> Result<(String, Value), String> {
     m.entry("updated_at").or_insert(updated.clone());
     m.entry("created_at").or_insert(updated);
     Ok((author, Value::Object(m)))
+}
+
+async fn seed_card(state: &AppState, id: &str, card: &Value, base: &Path) -> Result<(), String> {
+    let e = |x: String| format!("membership_card of {id}: {x}");
+    let card_state = str_of(card, "state").map_err(e)?;
+    if ![
+        "not_required",
+        "missing",
+        "submitted",
+        "verified",
+        "requested",
+    ]
+    .contains(&card_state)
+    {
+        return Err(e("invalid state".into()));
+    }
+    let reason = card.get("resubmit_reason").and_then(Value::as_str);
+    if reason.is_some_and(|r| !["unreadable", "invalid", "expired"].contains(&r)) {
+        return Err(e("invalid resubmit_reason".into()));
+    }
+    let current: Option<(String, Option<String>)> =
+        sqlx::query_as("SELECT membership_card_state, membership_card_key FROM users WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await
+            .map_err(|x| x.to_string())?;
+    match current {
+        Some((s, None)) if s == "not_required" => {}
+        _ => return Ok(()),
+    }
+    let (mut key, mut bytes) = (None, None);
+    if let Some(file) = card.get("file").and_then(Value::as_str) {
+        let path = base.join(file);
+        let raw = std::fs::read(&path).map_err(|x| e(format!("{}: {x}", path.display())))?;
+        let clean = tokio::task::spawn_blocking(move || sanitize(&raw, Role::Image))
+            .await
+            .map_err(|x| x.to_string())?
+            .map_err(|x| e(x.detail))?;
+        let k = membership_card_key();
+        bytes = Some(clean.bytes.len() as i64);
+        state.photos.put(&k, clean.bytes.into()).await.map_err(e)?;
+        key = Some(k);
+    } else if !matches!(card_state, "not_required" | "missing" | "requested") {
+        return Err(e("file is required for this state".into()));
+    }
+    let submitted_at = stamp(card, "submitted_at").or_else(|| key.is_some().then(time::now));
+    let verified_by = card.get("verified_by").and_then(Value::as_str);
+    sqlx::query(
+        "UPDATE users SET membership_card_state = ?, membership_card_key = ?, membership_card_bytes = ?,
+         membership_card_submitted_at = ?, membership_card_resubmit_reason = ?, membership_card_requested_at = ?,
+         membership_card_verified_at = ?, membership_card_verified_by = ? WHERE id = ?",
+    )
+    .bind(card_state)
+    .bind(key)
+    .bind(bytes)
+    .bind(submitted_at)
+    .bind(reason)
+    .bind(stamp(card, "requested_at"))
+    .bind(stamp(card, "verified_at"))
+    .bind(verified_by)
+    .bind(id)
+    .execute(&state.pool)
+    .await
+    .map_err(|x| x.to_string())?;
+    Ok(())
 }
 
 pub async fn run(state: &AppState, doc: &Value) -> Result<String, String> {
@@ -106,6 +171,7 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
                 role,
                 status,
                 registration_note: u.get("registration_note").and_then(Value::as_str),
+                membership_card_state: "not_required",
                 created_at: &created,
             },
         )
@@ -169,6 +235,11 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
             .map_err(|x| x.to_string())?;
         tx.commit().await.map_err(|x| x.to_string())?;
         counts[0] += 1;
+    }
+    for u in items(doc, "users") {
+        if let Some(card) = u.get("membership_card") {
+            seed_card(state, str_of(u, "id")?, card, base).await?;
+        }
     }
     for s in items(doc, "sectors") {
         let id = str_of(s, "id")?;
