@@ -870,3 +870,71 @@ async fn deleting_a_child_then_its_nest_back_to_back_never_shares_one_trash_stam
         assert_eq!(stamps, 0);
     }
 }
+
+async fn pull_row(app: &TestApp, key: &str, id: &str) -> Value {
+    let (_, pull) = app.get("/sync/pull", ALICE).await;
+    pull[key]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == id)
+        .unwrap_or_else(|| panic!("{key} {id} missing: {pull}"))
+        .clone()
+}
+
+#[tokio::test]
+async fn offline_deletions_sharing_one_client_instant_keep_the_child_out_of_the_nest_cascade() {
+    let app = app().await;
+    let same = time::offset_now(Duration::minutes(1));
+    let mut visit = pull_row(&app, "nest_visits", VISIT).await;
+    visit["deleted_at"] = json!(same);
+    visit["updated_at"] = json!(same);
+    let mut nest = pull_row(&app, "nests", NEST).await;
+    nest["deleted_at"] = json!(same);
+    nest["updated_at"] = json!(same);
+    for body in [json!({"nest_visits": [visit]}), json!({"nests": [nest]})] {
+        let (s, v) = app.post("/sync/push", ALICE, body).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["results"][0]["status"], "applied", "{v}");
+    }
+    let listed = trash_ids(&app, "/me/trash", ALICE).await;
+    assert!(
+        listed.contains(&VISIT.to_string()) && listed.contains(&NEST.to_string()),
+        "{listed:?}"
+    );
+    assert_eq!(
+        restore(&app, "nest", NEST, ALICE).await,
+        StatusCode::NO_CONTENT
+    );
+    let (_, n) = app.get(&format!("/nests/{NEST}"), ALICE).await;
+    assert_eq!(n["visits"].as_array().unwrap().len(), 0);
+    assert_eq!(
+        trash_ids(&app, "/me/trash", ALICE).await,
+        vec![VISIT.to_string()]
+    );
+}
+
+#[tokio::test]
+async fn a_child_pushed_deleted_under_a_trashed_nest_with_the_nest_stamp_stays_independent() {
+    let app = app().await;
+    app.delete(&format!("/nests/{NEST}"), ALICE).await;
+    let nest = pull_row(&app, "nests", NEST).await;
+    let mut chick = pull_row(&app, "nest_chicks", CHICK).await;
+    chick["deleted_at"] = nest["deleted_at"].clone();
+    chick["updated_at"] = json!(time::offset_now(Duration::minutes(1)));
+    let (_, v) = app
+        .post("/sync/push", ALICE, json!({"nest_chicks": [chick]}))
+        .await;
+    assert_eq!(v["results"][0]["status"], "applied", "{v}");
+    assert_eq!(
+        restore(&app, "nest", NEST, ALICE).await,
+        StatusCode::NO_CONTENT
+    );
+    let (_, n) = app.get(&format!("/nests/{NEST}"), ALICE).await;
+    assert_eq!(n["chicks"].as_array().unwrap().len(), 0);
+    assert!(
+        trash_ids(&app, "/me/trash", ALICE)
+            .await
+            .contains(&CHICK.to_string())
+    );
+}
