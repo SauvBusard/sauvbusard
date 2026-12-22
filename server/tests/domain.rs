@@ -374,3 +374,30 @@ async fn admin_sets_roles_and_sectors() {
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
 }
+
+#[tokio::test]
+async fn sectors_report_their_nests_of_the_current_season() {
+    use chrono::Datelike;
+    let app = TestApp::seeded().await;
+    let season = app.state.clock.now().year();
+    let (s, _, v) = app.anon(axum::http::Method::GET, "/sectors", None).await;
+    assert_eq!(s, StatusCode::OK);
+    let features = v["features"].as_array().unwrap();
+    assert!(!features.is_empty());
+    let mut total = 0;
+    for f in features {
+        let id = f["id"].as_str().unwrap();
+        let expected: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM nests WHERE sector_id = ? AND season_year = ? AND deleted_at IS NULL",
+        )
+        .bind(id)
+        .bind(season)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+        assert_eq!(f["properties"]["season_year"], season);
+        assert_eq!(f["properties"]["season_nest_count"], expected);
+        total += expected;
+    }
+    assert!(total > 0, "the seed has a nest in a sector this season");
+}

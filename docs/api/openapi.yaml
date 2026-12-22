@@ -1865,6 +1865,14 @@ paths:
         - name: actor_id
           in: query
           schema: { type: string, format: uuid }
+        - name: entity_type
+          in: query
+          description: 'Target filter. Alone: all entries of that type.'
+          schema: { type: string, enum: [observation, nest, export] }
+        - name: entity_id
+          in: query
+          description: 'Needs entity_type (422 otherwise). For `export`, the exact query string recorded.'
+          schema: { type: string }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -2474,12 +2482,13 @@ components:
         expires_at: { type: string, format: date-time }
     AdminSummary:
       type: object
-      required: [users_by_status, pending_count, open_reports, deletion_pending_count, dead_counts, trash_items, media_bytes, media_cap_bytes, database_bytes]
+      required: [users_by_status, pending_count, oldest_pending_at, open_reports, deletion_pending_count, dead_counts, trash_items, media_bytes, media_cap_bytes, database_bytes]
       properties:
         users_by_status:
           type: object
           additionalProperties: { type: integer }
         pending_count: { type: integer }
+        oldest_pending_at: { type: [string, 'null'], format: date-time, description: 'created_at of the oldest pending account, null when none: the client computes the age' }
         open_reports: { type: integer, description: 'Targets with open reports' }
         deletion_pending_count: { type: integer }
         dead_counts:
@@ -3464,9 +3473,11 @@ components:
         geometry: { $ref: '#/components/schemas/GeoJsonPolygon' }
         properties:
           type: object
-          required: [name, coordinator_pseudonyms]
+          required: [name, coordinator_pseudonyms, season_year, season_nest_count]
           properties:
             name: { type: string }
+            season_year: { type: integer, description: 'Current season: UTC year of the server clock' }
+            season_nest_count: { type: integer, description: 'Non-deleted nests of that season in the sector (same count as /stats)' }
             coordinator_pseudonyms:
               type: array
               items: { type: string }

@@ -70,6 +70,10 @@ pub async fn summary(
             .await?;
         dead.insert(kind.into(), json!(n));
     }
+    let oldest_pending_at: Option<String> =
+        sqlx::query_scalar("SELECT MIN(created_at) FROM users WHERE status = 'pending'")
+            .fetch_one(&mut *conn)
+            .await?;
     let media_bytes: i64 = sqlx::query_scalar(
         "SELECT (SELECT COALESCE(SUM(bytes), 0) FROM photos) + (SELECT COALESCE(SUM(bytes + poster_bytes), 0) FROM videos)",
     )
@@ -78,6 +82,7 @@ pub async fn summary(
     Ok(Json(json!({
         "users_by_status": by_status,
         "pending_count": by_status["pending"],
+        "oldest_pending_at": oldest_pending_at,
         "open_reports": open_reports,
         "deletion_pending_count": deletion_pending,
         "dead_counts": dead,
