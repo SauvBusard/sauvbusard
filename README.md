@@ -179,6 +179,7 @@ qa/run.sh --only app|web
 | Référence métier | [`docs/domain/reference.md`](docs/domain/reference.md) |
 | API | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) |
 | Données d'analyse et indicateurs | [`docs/analytics.md`](docs/analytics.md) |
+| Guide SQL pour assistants IA | [`docs/ai/sql-guide.md`](docs/ai/sql-guide.md) |
 | Confidentialité | [`docs/privacy.md`](docs/privacy.md) |
 | Parcours QA | [`docs/qa/parcours.md`](docs/qa/parcours.md), [runbook](docs/qa/agent-runbook.md) |
 | Publication | [`docs/release/`](docs/release/) |

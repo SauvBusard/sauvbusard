@@ -16,6 +16,7 @@ export const SHORTCUTS: { group: string; rows: ShortcutRow[] }[] = [
       { keys: 'g m', label: 'Aller à la photothèque' },
       { keys: 'g a', label: 'Aller à l’analyse' },
       { keys: 'g s', label: 'Aller à l’atelier SQL' },
+      { keys: 'g i', label: 'Aller à l’aide IA pour le SQL' },
       { keys: 'g d', label: 'Aller aux jeux de données' },
       { keys: 'g v', label: 'Aller aux validations (admin)' },
       { keys: 'g r', label: 'Aller aux signalements (admin)' },

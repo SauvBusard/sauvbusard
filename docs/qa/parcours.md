@@ -976,6 +976,22 @@ Clés de l'app déjà posées dans `app/lib` et à placer dans les étapes ci-de
 | 11 | Voir ma carte | `membership_card.viewer.error` absent | `shell.nav.settings`, `settings.membership_card`, `membership_card.screen`, `membership_card.replace`, `membership_card.replace.confirm`, `membership_card.replace.cancel`, `membership_card.view`, `membership_card.viewer`, `membership_card.viewer.close` |
 | 12 | Politique de confidentialité : section carte | Étape réussie | `settings.privacy_policy`, `privacy.screen` |
 
+### P55 Aide IA pour le SQL — web
+
+Membre ou visiteur de l'analyse, sans connexion requise pour la page ; fichiers statiques servis par le site construit.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Barre latérale « Aide IA » | `/analyse/aide-ia`, date du snapshot, rappel de ne jamais coller de localisation de nid dans un assistant, section « Serveur MCP » absente tant qu'aucune configuration n'est livrée | `sidebar.item.ai_help`, `ai.screen`, `ai.snapshot_date`, `ai.privacy_notice`, `ai.mcp` |
+| 2 | « Copier le guide pour mon assistant » | Le presse-papiers contient le guide complet (identique à `/llms-full.txt`) | `ai.copy_guide` |
+| 3 | Saisir une question, « Copier le contexte + ma question » | Guide, date du snapshot et question copiés, aucune coordonnée | `ai.question`, `ai.copy_context` |
+| 4 | Lire les tables | Sept tables avec colonnes et types, au moins 20 exemples | `ai.table.nests`, `ai.examples` |
+| 5 | « Copier » l'exemple E02 | Requête copiée | `ai.example.E02.copy` |
+| 6 | « Ouvrir dans l'éditeur » sur E02, `Ctrl+Entrée` | L'éditeur contient la requête, le résultat a autant de lignes que de couples saison-espèce de `qa/seed/dataset.json` | `ai.example.E02.open`, `sql.editor`, `sql.result.rowcount` |
+| 7 | Requête `SELECT nope FROM nests` | Erreur, « Copier pour mon assistant » apparaît et copie guide, requête et message DuckDB | `sql.error`, `sql.ai_copy_error` |
+| 8 | Bouton « Aide IA » de l'atelier, puis `g` `i` depuis `/sql` ; aide des raccourcis | La page d'aide s'ouvre, le raccourci est listé | `sql.ai_help`, `shortcuts.dialog` |
+| 9 | `GET /llms.txt`, `/llms-full.txt`, `/ai/schema.json` | 200, `text/plain; charset=utf-8` ou `application/json`, `Access-Control-Allow-Origin: *` ; absent des autres fichiers | `ai.link.llms.txt` |
+
 ### Automatisation web (T70)
 
 Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`), `web-mock` (site statique et API simulée par `web/e2e/support/mock/`, étiquette `@web-mock`), `web-chrome` (Google Chrome, étiquette `@web-chrome`). `qa/run.sh --only web` lance les trois (Chrome ignoré s'il est absent) ; `qa/run.sh --only web-mock` ne demande ni serveur ni seed.
@@ -1000,6 +1016,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P49 | `p49_session_guards.spec.ts` | `web-mock` | automatisé ; `step.bug` P49.4b |
 | P50 | `p50_exact_sheet.spec.ts` | `web` | automatisé |
 | P54 | `p54_members_only_data.spec.ts` (`web-mock`), `p54_real_snapshot.spec.ts` (`web`, étapes 30 à 33) | | automatisé |
+| P55 | `p55_ai_guide.spec.ts` | `web-mock` | automatisé ; le guide `docs/ai/sql-guide.md` est vérifié à part par `pnpm run test:duckdb` (colonnes et exemples exécutés sur le snapshot) |
 | P51 | `p51_membership_card.spec.ts` | `web` (étapes 1 à 27, dont 8b), `web-mock` (étapes 28 à 31) | automatisé ; nécessite `QA_PHOTO_DIR` (posé par `qa/run.sh`) |
 | P53 | `server/tests/members_only.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
 
@@ -1138,6 +1155,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : rôles, floutage, recherche limitée, export sans contact, obligation 2FA, audit des accès exacts | P45 |
 | Web : clavier seul, focus, mouvement réduit, thème sombre, 1024 et 390 px, zoom 200 %, noms accessibles | P46 |
 | Contact publié | P33 |
+| Web : aide IA pour le SQL, guide copiable, exemples ouverts dans l'éditeur, copie de l'erreur, `/llms.txt`, `/llms-full.txt`, `/ai/schema.json` | P55 |
 | Carte d'adhérent LPO : envoi à l'inscription et après, retouche, états, visionneuse administrateur, validation refusée sans carte, demande de nouvelle carte, remplacement, vérification, bandeau, confidentialité, effacement avec le compte | P01, P28, P36, P51, P52 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.

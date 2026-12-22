@@ -36,6 +36,7 @@ on:
       - 'web/**'
       - 'qa/**'
       - 'docs/api/openapi.yaml'
+      - 'docs/ai/**'
       - '.github/actions/**'
       - '.github/workflows/qa.yml'
   push:
@@ -46,6 +47,7 @@ on:
       - 'web/**'
       - 'qa/**'
       - 'docs/api/openapi.yaml'
+      - 'docs/ai/**'
       - '.github/actions/**'
       - '.github/workflows/qa.yml'
 
@@ -106,6 +108,8 @@ jobs:
               - 'server/**'
               - 'qa/**'
               - 'docs/api/openapi.yaml'
+              - 'docs/ai/**'
+      - 'docs/ai/**'
               - '.github/actions/**'
               - '.github/workflows/qa.yml'
       - uses: ./.github/actions/qa-node

@@ -13,6 +13,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
 COPY web/ ./
 RUN rm -rf public/sample-snapshot
 COPY docs/api/openapi.yaml /w/docs/api/openapi.yaml
+COPY docs/ai/sql-guide.md /w/docs/ai/sql-guide.md
 COPY --from=jpegli /out/ ./public/jpegli/
 COPY brand/partners/lpo-54-55-88.png ./public/partners/lpo-54-55-88.png
 ARG PUBLIC_API_URL=https://api-bird.bb-bbb.com
