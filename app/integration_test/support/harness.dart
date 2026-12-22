@@ -742,7 +742,7 @@ Future<String> nextTotp(WidgetTester tester, String secret) async {
   while (true) {
     final current = DateTime.now().millisecondsSinceEpoch ~/ 30000;
     final last = _lastTotpStep[secret] ?? 0;
-    final step = last + 1 > current - 1 ? last + 1 : current - 1;
+    final step = last + 1 > current ? last + 1 : current;
     if (step <= current + 1) {
       _lastTotpStep[secret] = step;
       return totpAt(secret, step);
