@@ -70,4 +70,4 @@ Points de vigilance, à trancher par le propriétaire avant de valider :
 
 ## Captures et visuels
 
-Voir `store/README.md` (tailles) ; fichiers dans `store/screenshots/android/`.
+Voir `store/README.md` (tailles, commande de génération) ; fichiers dans `store/screenshots/android/`. Saisie : `android/console.md`.
