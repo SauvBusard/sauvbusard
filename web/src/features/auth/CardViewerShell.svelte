@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import MinusIcon from '@lucide/svelte/icons/minus';
   import PlusIcon from '@lucide/svelte/icons/plus';
   import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
@@ -52,8 +52,9 @@
     if (!open) return;
     view = { ...FIT };
     announce = '';
-    void image.load(path);
-    return () => image.release();
+    const source = path;
+    untrack(() => void image.load(source));
+    return () => untrack(() => image.release());
   });
 
   const odd = $derived(view.turns % 2 === 1);

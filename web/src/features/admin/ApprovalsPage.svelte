@@ -62,15 +62,15 @@
   const viewerUser = $derived(rows.find((u) => u.id === viewerId) ?? null);
 
   const columns: ColumnDef<AdminUser>[] = [
-    col('pseudonym', 'Pseudonyme', 150, (u) => u.pseudonym, { rich: true }),
-    col('created', 'Inscrit le', 100, (u) => u.created_at, { text: (u) => formatDate(u.created_at) }),
+    col('pseudonym', 'Pseudonyme', 140, (u) => u.pseudonym, { rich: true }),
+    col('created', 'Inscrit le', 96, (u) => u.created_at, { text: (u) => formatDate(u.created_at) }),
     col('wait', 'Attente', 80, (u) => ageDays(u.created_at), { align: 'end', rich: true, text: (u) => `${formatInt(ageDays(u.created_at))} j` }),
-    col('card', 'Carte', 190, (u) => u.membership_card.state, { rich: true, text: (u) => u.membership_card.state }),
-    col('note', 'Note de présentation', 220, (u) => u.registration_note, { text: (u) => u.registration_note || '–' }),
-    col('actions', 'Actions', 360, () => null, { rich: true, text: () => '' }),
+    col('card', 'Carte', 170, (u) => u.membership_card.state, { rich: true, text: (u) => u.membership_card.state }),
+    col('note', 'Note de présentation', 140, (u) => u.registration_note, { text: (u) => u.registration_note || '–' }),
+    col('actions', 'Actions', 330, () => null, { rich: true, text: () => '' }),
   ];
   const grid = createGrid(() => columns);
-  const visible = $derived(width < 768 ? ['pseudonym', 'card', 'actions'] : grid.visible);
+  const visible = $derived(width < 768 ? ['pseudonym', 'card', 'actions'] : width < 1280 ? grid.visible.filter((id) => id !== 'created') : grid.visible);
 
   $effect(() => {
     const data = query.data;
