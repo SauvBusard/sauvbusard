@@ -48,7 +48,9 @@ impl Upload<'_> {
 
 async fn slow_upload(addr: SocketAddr, up: &Upload<'_>) -> (u16, Value) {
     let mut s = TcpStream::connect(addr).await.unwrap();
-    s.write_all(up.head(up.body.len()).as_bytes()).await.unwrap();
+    s.write_all(up.head(up.body.len()).as_bytes())
+        .await
+        .unwrap();
     for chunk in up.body.chunks(16 * 1024) {
         tokio::time::timeout(Duration::from_secs(10), s.write_all(chunk))
             .await
