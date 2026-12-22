@@ -1,4 +1,5 @@
 use crate::app::AppState;
+use crate::auth::extract::SnapshotUser;
 use crate::config::Config;
 use crate::domain::actor::Actor;
 use crate::domain::reference::{
@@ -262,7 +263,7 @@ pub async fn generate(pool: &SqlitePool, config: &Config, out: &Path) -> Result<
     let manifest = json!({
         "generated_at": Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
         "schema_version": 1,
-        "licence": "ODbL-1.0",
+        "access": "members",
         "attribution": ATTRIBUTION,
         "blur_grid_m": config.blur_grid_m,
         "files": files,
@@ -280,7 +281,7 @@ pub fn spawn_scheduler(state: AppState) {
         .as_deref()
         .is_none_or(str::is_empty)
     {
-        tracing::warn!("SNAPSHOT_SALT is not set: the public snapshot is not generated");
+        tracing::warn!("SNAPSHOT_SALT is not set: the snapshot is not generated");
         return;
     }
     tokio::spawn(async move {
@@ -299,7 +300,8 @@ pub fn spawn_scheduler(state: AppState) {
     });
 }
 
-const CACHE_CONTROL: &str = "public, max-age=300, must-revalidate";
+const CACHE_CONTROL: &str = "private, max-age=300, must-revalidate";
+const DOWNLOADS_PER_MIN: u32 = 300;
 
 fn etag_of(bytes: &[u8]) -> String {
     let hex: String = Sha256::digest(bytes)
@@ -364,9 +366,18 @@ fn header_str(headers: &HeaderMap, name: header::HeaderName) -> Option<&str> {
 
 async fn serve_file(
     State(state): State<AppState>,
+    SnapshotUser(actor): SnapshotUser,
     UrlPath(name): UrlPath<String>,
     req_headers: HeaderMap,
 ) -> ApiResult<Response> {
+    state
+        .limiter
+        .check(
+            &format!("snapshot:{}", actor.id),
+            DOWNLOADS_PER_MIN,
+            Duration::from_secs(60),
+        )
+        .map_err(ApiError::rate_limited)?;
     let media_type = if name == "manifest.json" {
         "application/json"
     } else {
@@ -416,6 +427,11 @@ async fn serve_file(
         (_, ByteRange::Full) => (StatusCode::OK, bytes).into_response(),
     };
     let status = res.status();
+    if status.is_success() {
+        let mut conn = state.pool.acquire().await?;
+        crate::domain::store::audit(&mut conn, &actor, "export", &format!("snapshot/{name}"))
+            .await?;
+    }
     let headers = res.headers_mut();
     if status.is_success()
         && let Ok(v) = HeaderValue::from_str(&content_type)
@@ -431,12 +447,8 @@ async fn serve_file(
     );
     headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
     headers.insert(
-        header::ACCESS_CONTROL_ALLOW_ORIGIN,
-        HeaderValue::from_static("*"),
-    );
-    headers.insert(
-        header::ACCESS_CONTROL_EXPOSE_HEADERS,
-        HeaderValue::from_static("ETag, Content-Range, Accept-Ranges, Content-Length"),
+        header::VARY,
+        HeaderValue::from_static("Authorization, Origin"),
     );
     Ok(res)
 }

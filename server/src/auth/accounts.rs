@@ -162,8 +162,9 @@ pub async fn revoke_all_families(
     )
     .bind(at)
     .bind(user_id)
-    .execute(conn)
+    .execute(&mut *conn)
     .await?;
+    super::pat::revoke_all(conn, user_id, at).await?;
     Ok(())
 }
 

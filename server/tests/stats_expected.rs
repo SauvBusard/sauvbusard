@@ -1,6 +1,5 @@
 mod common;
 
-use axum::http::Method;
 use common::TestApp;
 use sauvbusard_server::seed;
 use serde_json::Value;
@@ -46,7 +45,7 @@ fn without_names(mut v: Value) -> Value {
 }
 
 async fn fetch(app: &TestApp, path: &str) -> Value {
-    let (status, _, body) = app.anon(Method::GET, path, None).await;
+    let (status, _, body) = app.member_get(path).await;
     assert_eq!(status, 200, "{path}: {body}");
     body
 }
@@ -162,18 +161,14 @@ async fn phenology_and_effort_are_consistent_with_summary() {
 #[tokio::test]
 async fn invalid_parameters_are_rejected_and_results_are_cached() {
     let app = TestApp::seeded().await;
-    let (status, _, body) = app.anon(Method::GET, "/stats/areas", None).await;
+    let (status, _, body) = app.member_get("/stats/areas").await;
     assert_eq!(status, 422);
     assert_eq!(body["code"], "validation");
-    let (status, _, _) = app
-        .anon(Method::GET, "/stats/areas?level=commune", None)
-        .await;
+    let (status, _, _) = app.member_get("/stats/areas?level=commune").await;
     assert_eq!(status, 422);
-    let (status, _, _) = app
-        .anon(Method::GET, "/stats/summary?species=dodo", None)
-        .await;
+    let (status, _, _) = app.member_get("/stats/summary?species=dodo").await;
     assert_eq!(status, 422);
-    let (status, _, _) = app.anon(Method::GET, "/stats/summary?year=abc", None).await;
+    let (status, _, _) = app.member_get("/stats/summary?year=abc").await;
     assert_eq!(status, 422);
 
     sauvbusard_server::stats::clear_cache();

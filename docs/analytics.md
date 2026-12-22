@@ -1,8 +1,24 @@
-# Données ouvertes et analyse
+# Données d'analyse (réservées aux membres)
 
-La partie publique du site `web/` (analyse `/analyse/*`, atelier `/sql`, téléchargements `/donnees`) charge le snapshot public dans DuckDB-WASM et n'appelle jamais l'API authentifiée, que l'utilisateur soit connecté ou non ; l'espace de travail authentifié du même site lit l'API (`docs/design/web-product.md`). Le snapshot est produit par le serveur (`sauvbusard-server snapshot --out <dir>`, ou automatiquement dans `SNAPSHOT_DIR`, servi sous `/snapshot/`). Licence des données : ODbL 1.0, attribution « Contributeurs SauvBusard ».
+Décision du propriétaire du 2026-12-22 : les données ne sont pas ouvertes. La localisation des nids, même floutée, pourrait servir à les détruire ; le snapshot, les statistiques et les exports sont donc réservés aux comptes validés et actifs de l'association. Aucune licence n'est accordée sur les données : « données réservées aux membres validés de l'association ». Le code reste sous licence MIT.
 
-## 1. Règles de publication
+Les pages d'analyse du site `web/` (analyse `/analyse/*`, atelier `/sql`, téléchargements `/donnees`) chargent le snapshot dans DuckDB-WASM avec le jeton d'accès de la session ; l'espace de travail du même site lit l'API (`docs/design/web-product.md`). Le snapshot est produit par le serveur (`sauvbusard-server snapshot --out <dir>`, ou automatiquement dans `SNAPSHOT_DIR`, servi sous `/snapshot/`).
+
+## 0. Accès
+
+| Qui | Snapshot `/snapshot/*` | `/stats/*`, `/exports/*`, `GET /sectors` |
+|---|---|---|
+| Anonyme, jeton absent, invalide, expiré ou révoqué | 401 `unauthorized` | 401 `unauthorized` |
+| Compte en attente, refusé, suspendu, en délai de suppression | 403 (`account_pending`, `account_rejected`, `account_suspended`, `account_deletion_pending`) | 403, mêmes codes |
+| Compte actif (observateur, coordinateur, admin) | 200 / 206 / 304 | 200 |
+
+- Authentification : `Authorization: Bearer <jeton>`, jeton d'accès de la session (JWT, 15 min, renouvelé par le site) ou jeton d'accès personnel (`sbp_…`) créé dans « Compte > Jetons d'accès » (`POST /me/tokens`, `docs/architecture.md` §8.8). Un jeton personnel ne sert qu'au snapshot (`GET`, `HEAD`) : pour un serveur MCP local, un notebook ou un script. Exemple : `curl -H "Authorization: Bearer $SAUVBUSARD_TOKEN" https://api-bird.bb-bbb.com/snapshot/manifest.json`.
+- En-têtes : `Cache-Control: private, max-age=300, must-revalidate`, `Vary: Authorization, Origin`, `ETag` fort, `Range`/`If-Range`, `If-None-Match`. CORS limité à `CORS_ORIGINS`.
+- 300 requêtes par minute et par compte. Chaque téléchargement (200 ou 206) est journalisé dans `access_audit` (`export`, `snapshot/<fichier>`, première fois par compte, fichier et jour) ; les exports aussi (`exports/<fichier>?<filtres>`). Conservation 1 an, consultable par les admins (`/admin/audit`).
+- Les fichiers de référence (`departements.*`, `species.csv`, `codes.csv`) suivent la même règle : rien ne dépend de leur publicité et `GET /reference` donne déjà ces listes sans compte.
+- Le répertoire du snapshot ne doit jamais être publié ailleurs (GitHub Releases, Pages, partage de fichiers).
+
+## 1. Règles de contenu (floutage et pseudonymisation)
 
 - Aucune donnée personnelle : ni email, ni pseudonyme, ni nom affiché, ni contact agriculteur, ni notes libres, ni remarques, ni lieu-dit, ni commune, ni code national (il contient l'INSEE de la commune).
 - `observer_pid` : `hex(HMAC-SHA256(SNAPSHOT_SALT, user_id))[0..12]`, stable d'un snapshot à l'autre, non relié à l'id applicatif. Vide pour les données anonymisées (compte supprimé).
@@ -11,11 +27,11 @@ La partie publique du site `web/` (analyse `/analyse/*`, atelier `/sql`, téléc
 - Lignes supprimées (`deleted_at`) exclues.
 - Aucun média : ni photo, ni vidéo, ni affiche, ni URL de média. Seul le nombre de photos (`photo_count`) est publié ; le nombre de vidéos ne l'est pas (schema_version 1 inchangé).
 - Fichiers CSV : UTF-8 sans BOM, séparateur `,`, en-tête, guillemets RFC 4180, booléens `true`/`false`, vide = NULL, dates `YYYY-MM-DD`.
-- Les mêmes règles s'appliquent aux exports publics de l'API (`/exports/*`).
+- Les mêmes règles s'appliquent aux exports de l'API (`/exports/*`).
 
 ## 2. Fichiers du snapshot (schema_version 1)
 
-`manifest.json` : voir `SnapshotManifest` dans `docs/api/openapi.yaml`.
+`manifest.json` : voir `SnapshotManifest` dans `docs/api/openapi.yaml` (`access: "members"` remplace l'ancien champ `licence`).
 
 ### observations.csv
 
@@ -46,7 +62,7 @@ La partie publique du site `web/` (analyse `/analyse/*`, atelier `/sql`, téléc
 | score | DOUBLE | Wilson |
 | photo_count | INTEGER | |
 
-### nests.csv (bordereau public)
+### nests.csv (bordereau flouté)
 
 Colonnes dans cet ordre : `nest_id` VARCHAR, `season_year` INTEGER, `species` VARCHAR, `sheet_type` VARCHAR, `nest_type` VARCHAR, `status` VARCHAR, `lat` DOUBLE, `lon` DOUBLE (toujours floutés), `region_code` VARCHAR, `departement_code` VARCHAR, `sector_id` VARCHAR, `pair_found_on` DATE, `nest_found_on` DATE, `first_visit_on` DATE, `laying_estimated_on` DATE, `fledging_on` DATE, `harvest_on` DATE, `harvest_precision` VARCHAR, `brood_stage_first_visit` VARCHAR, `drone_used` BOOLEAN, `drone_flights` INTEGER, `eggs_count` INTEGER, `laying_code` VARCHAR, `eggs_unhatched` INTEGER, `chicks_max` INTEGER, `chicks_dead_in_nest` INTEGER, `chicks_missing` INTEGER, `chicks_ringed` INTEGER, `fledged_before_harvest` INTEGER, `fledged_after_harvest` INTEGER, `fledged_total` INTEGER, `fledged_ringed` INTEGER, `dead_after_fledging` INTEGER, `habitat` VARCHAR, `protection_method` VARCHAR, `stakes` BOOLEAN, `protection_installed_on` DATE, `protection_removed_on` DATE, `protection_moves_count` INTEGER, `protection_moves_total_m` INTEGER, `male_identity` VARCHAR, `male_tag_code` VARCHAR, `male_ring` VARCHAR, `male_melanistic` BOOLEAN, `female_identity` VARCHAR, `female_tag_code` VARCHAR, `female_ring` VARCHAR, `female_melanistic` BOOLEAN, `farmer_agreement` VARCHAR, `observer_pid` VARCHAR.
 
@@ -71,7 +87,7 @@ L'export coordinateur `exact=true` (API) insère après `nest_id` : `national_co
 
 Tables créées par `web/` au chargement : `observations`, `nests`, `nest_visits`, `chicks`, `departements`, `species`, `codes` (nom du fichier sans extension).
 
-Pour le développement et les tests, `web/public/sample-snapshot/` contient un snapshot factice au même format, produit par `sauvbusard-server snapshot` sur `qa/seed/dataset.json`.
+Pour le développement et les tests, `web/public/sample-snapshot/` contient un snapshot factice au même format, produit par `sauvbusard-server snapshot` sur `qa/seed/dataset.json` ; il ne doit pas être servi en production.
 
 ## 3. Idées d'analyses (tableaux de bord du site)
 
@@ -174,14 +190,14 @@ WHERE a.season_year = 2026
 GROUP BY a.departement_code, a.nids, a.jeunes ORDER BY a.departement_code;
 ```
 
-## 5. Site web : pages publiques d'analyse
+## 5. Site web : pages d'analyse (membres validés)
 
 Écrans et maquettes : `docs/design/web-product.md` §7.10 et §7.11.
 
 - `/analyse` tableau de bord croisé : filtres globaux (saison, espèces, région, département, secteur) ; tuiles du bilan (idée 1) avec écart à la moyenne des 3 saisons précédentes ; phénologie ; carte (mailles, départements, secteurs) ; succès par culture et par protection ; un clic ou une brosse sur un graphe filtre les autres.
 - `/analyse/phenologie` (idées 3, 4), `/analyse/reproduction` (5 à 8, 16, 18), `/analyse/effort` (9), `/analyse/comparaison` (12), `/analyse/marques` (10, 13, 14), `/analyse/qualite` (17). Les idées 2 (densité), 11 (âge des poussins contre ponte estimée) et 15 (accord agriculteur, délai de protection, par secteur) sont des graphes de ces pages (carte de densité au tableau de bord, 11 dans Reproduction, 15 dans Reproduction).
 - `/sql` : éditeur CodeMirror avec complétion du schéma, arbre du schéma, résultats en tableau virtualisé, graphe rapide Observable Plot, historique local, requêtes enregistrées (`/me/views` si connecté), exemples ci-dessus préchargés, chargement d'un fichier CSV local (en mémoire de l'onglet seulement), exports CSV, Parquet et PNG. DuckDB tourne dans un Web Worker ; 100 000 lignes affichées au plus ; bouton d'annulation ; la requête est encodée dans l'URL (`#q=`) pour être partagée.
-- `/donnees` : téléchargement des fichiers, licence ; `/donnees/dictionnaire` : dictionnaire des colonnes (cette page).
+- `/donnees` : téléchargement des fichiers (compte actif) et rappel des conditions d'usage (données réservées aux membres, ne pas les republier) ; `/donnees/dictionnaire` : dictionnaire des colonnes (cette page).
 - Chaque tableau s'exporte en CSV, chaque graphe et la carte en PNG (titre, filtres, n et date des données incrustés) ; chaque graphe a une vue « Tableau » équivalente.
 - Toutes les vues portent leur état dans l'URL (`docs/design/web-product.md` §2.6).
 - `VITE_SNAPSHOT_URL` (défaut `./sample-snapshot/`) indique la base des fichiers.

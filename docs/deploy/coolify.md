@@ -57,7 +57,7 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `PRIVACY_CONTACT_EMAIL` | **à saisir** (obligatoire) | Adresse de contact RGPD exposée par `GET /api/v1/reference`. Le déploiement est bloqué tant qu'elle est vide. Ne jamais la mettre dans le dépôt. |
 | `SERVICE_PASSWORD_64_JWT` | générée (64 caractères) | `JWT_SECRET` du serveur (32 octets minimum). |
 | `SERVICE_REALBASE64_32_ACCOUNTSECRETS` | générée (32 octets en base64) | `ACCOUNT_SECRETS_KEY` : chiffre les secrets 2FA et les codes de secours. À sauvegarder hors du serveur : si elle est perdue ou change, toutes les doubles authentifications et tous les codes de secours deviennent invalides. |
-| `SERVICE_PASSWORD_64_SNAPSHOTSALT` | générée (64 caractères) | `SNAPSHOT_SALT` : sel des pseudonymes d'observateurs des données ouvertes. |
+| `SERVICE_PASSWORD_64_SNAPSHOTSALT` | générée (64 caractères) | `SNAPSHOT_SALT` : sel des pseudonymes d'observateurs du snapshot (réservé aux membres). |
 | `SERVICE_HEX_64_GARAGERPC` | générée (64 caractères hexadécimaux) | Secret RPC de Garage (format imposé : 32 octets en hex). |
 | `SERVICE_PASSWORD_S3KEY` | générée (32 caractères) | Identifiant de clé S3 ; Garage accepte tout identifiant alphanumérique de 8 caractères ou plus et `s3-init` l'importe. |
 | `SERVICE_PASSWORD_64_S3SECRET` | générée (64 caractères) | Secret de la clé S3. |
@@ -128,13 +128,15 @@ La CI (`ci.yml`, jobs `docker-compose` et `docker-build`) valide `docker-compose
 
    ```bash
    curl -fsS https://api-bird.bb-bbb.com/api/v1/health            # {"db":"ok","status":"ok",...}
-   curl -fsS https://api-bird.bb-bbb.com/snapshot/manifest.json   # snapshot public
+   curl -sS -o /dev/null -w '%{http_code}\n' https://api-bird.bb-bbb.com/snapshot/manifest.json   # 401 : snapshot réservé aux membres
+   curl -sS -o /dev/null -w '%{http_code}\n' https://api-bird.bb-bbb.com/api/v1/stats/summary      # 401
+   curl -fsS -H "Authorization: Bearer $SAUVBUSARD_TOKEN" https://api-bird.bb-bbb.com/snapshot/manifest.json   # 200 avec un jeton personnel d'un compte actif
    curl -fsSI https://bird.bb-bbb.com/                            # 200 text/html
    curl -fsSI https://bird.bb-bbb.com/app/                        # 308 vers /
    curl -fsS https://bird.bb-bbb.com/legal.json                   # contact RGPD relayé depuis l'API
    ```
 
-   Ouvrir `https://bird.bb-bbb.com/` : le site charge le snapshot depuis l'API (CORS limité à `PUBLIC_SITE_URL`). Se connecter avec le compte créé. Le cookie de session (`sb_refresh`) est posé par `api-bird.bb-bbb.com` (`Secure`, `HttpOnly`, `SameSite=Strict`, chemin `/api/v1/auth`) : les deux noms partageant le domaine enregistrable `bb-bbb.com`, le navigateur le renvoie depuis le site. Si le site et l'API étaient sur deux domaines différents, la connexion cesserait de fonctionner.
+   Ouvrir `https://bird.bb-bbb.com/` : sans connexion, aucune donnée ne s'affiche ; une fois connecté avec un compte actif, le site charge le snapshot depuis l'API avec le jeton de la session (CORS limité à `PUBLIC_SITE_URL`, `Cache-Control: private`). Se connecter avec le compte créé. Le cookie de session (`sb_refresh`) est posé par `api-bird.bb-bbb.com` (`Secure`, `HttpOnly`, `SameSite=Strict`, chemin `/api/v1/auth`) : les deux noms partageant le domaine enregistrable `bb-bbb.com`, le navigateur le renvoie depuis le site. Si le site et l'API étaient sur deux domaines différents, la connexion cesserait de fonctionner.
 6. Pointer les builds mobiles sur l'API : `API_BASE_URL=https://api-bird.bb-bbb.com` dans le workflow de release des apps.
 
 ## 7. Sauvegarde et restauration
