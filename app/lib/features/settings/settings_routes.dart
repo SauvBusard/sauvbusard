@@ -5,6 +5,7 @@ import 'audit_screen.dart';
 import 'blocked_screen.dart';
 import 'delete_account_screen.dart';
 import 'edit_profile_screen.dart';
+import 'my_reports_screen.dart';
 import 'security_journal_screen.dart';
 import 'security_screen.dart';
 import 'settings_screen.dart';
@@ -19,6 +20,7 @@ List<RouteBase> settingsRoutes() => [
   _page('/settings/security', (_, _) => const SecurityScreen()),
   _page('/settings/security/journal', (_, _) => const SecurityJournalScreen()),
   _page('/settings/blocked', (_, _) => const BlockedScreen()),
+  _page('/settings/reports', (_, _) => const MyReportsScreen()),
   _page('/settings/delete', (_, _) => const DeleteAccountScreen()),
   _page('/settings/audit', (_, _) => const AuditScreen()),
   _page('/about', (_, _) => const AboutScreen()),

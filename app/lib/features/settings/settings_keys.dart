@@ -21,8 +21,10 @@ abstract final class SettingsKeys {
   static const audit = 'settings.audit';
   static const security = 'settings.security';
   static const blockedUsers = 'settings.blocked_users';
+  static const myReports = 'settings.my_reports';
   static const trash = 'settings.trash';
   static const aboutScreen = 'about.screen';
+  static const aboutLicenses = 'about.licenses';
   static const aboutSupportContact = 'about.support_contact';
 
   static const deleteScreen = 'delete.screen';
@@ -83,6 +85,14 @@ abstract final class SettingsKeys {
   static const blockedError = 'blocked.error';
   static const blockedOffline = 'blocked.offline';
 
+  static const reportsScreen = 'reports.screen';
+  static const reportsEmpty = 'reports.empty_state';
+  static const reportsError = 'reports.error';
+  static const reportsOffline = 'reports.offline';
+  static const reportsMore = 'reports.more';
+
+  static String reportItem(String id) => 'reports.item.$id';
+  static String reportStatus(String id) => 'reports.item.$id.status';
   static String blockedItem(String id) => 'blocked.item.$id';
   static String blockedUnblock(String id) => 'blocked.item.$id.unblock';
 }

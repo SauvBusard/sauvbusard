@@ -11,6 +11,7 @@ import '../../core/auth/session.dart';
 import '../../core/db/database.dart';
 import '../../core/db/db_provider.dart';
 import '../../core/device/providers.dart';
+import '../../core/sync/media_repository.dart';
 import 'observation_view.dart';
 
 enum VoteFailure { offline, own, limit, generic }
@@ -62,16 +63,24 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
   final String id;
   StreamSubscription<Observation?>? _rowSub;
   StreamSubscription<List<PhotosLocalData>>? _photoSub;
+  StreamSubscription<List<VideosLocalData>>? _videoSub;
   bool _hasLocal = false;
 
   @override
   ObservationDetailState build() {
     final dao = ref.read(observationsDaoProvider);
     _rowSub = dao.watchById(id).listen((_) => _refreshLocal());
-    _photoSub = dao.watchPhotos(id).listen((_) => _refreshLocal());
+    final media = ref.read(mediaRepositoryProvider);
+    _photoSub = media
+        .watchPhotos(observationId: id)
+        .listen((_) => _refreshLocal());
+    _videoSub = media
+        .watchVideos(observationId: id)
+        .listen((_) => _refreshLocal());
     ref.onDispose(() {
       _rowSub?.cancel();
       _photoSub?.cancel();
+      _videoSub?.cancel();
     });
     Future<void>.microtask(_init);
     return const ObservationDetailState();
@@ -94,8 +103,9 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
     }
     _hasLocal = true;
     final photos = await dao.photos(id);
+    final videos = await dao.videos(id);
     state = state.copyWith(
-      view: _withExtras(ObservationView.fromLocal(row, photos)),
+      view: _withExtras(ObservationView.fromLocal(row, photos, videos)),
     );
   }
 
@@ -144,14 +154,21 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
   }
 
   ObservationView? _remoteExtras;
+  final _removedVideos = <String>{};
 
   ObservationView? _withExtras(ObservationView? local) {
     final extras = _remoteExtras;
     if (local == null || extras == null) return local;
     final review = {for (final p in extras.photos) p.id: p.underReview};
+    final videoReview = {for (final v in extras.videos) v.id: v.underReview};
+    final known = {for (final v in local.videos) v.id};
     return local.copyWith(
       underReview: extras.underReview,
-      videos: extras.videos,
+      videos: [
+        for (final v in local.videos) v.withReview(videoReview[v.id] ?? false),
+        for (final v in extras.videos)
+          if (!known.contains(v.id) && !_removedVideos.contains(v.id)) v,
+      ],
       photos: [
         for (final p in local.photos) p.withReview(review[p.id] ?? false),
       ],
@@ -214,11 +231,29 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
     }
   }
 
+  Future<bool> restoreVideo(String videoId) async {
+    final ok = await ref.read(mediaRepositoryProvider).restoreVideo(videoId);
+    if (ok) {
+      _removedVideos.remove(videoId);
+      await _refreshLocal();
+      if (!_hasLocal) await _fetchRemote();
+    }
+    return ok;
+  }
+
   Future<bool> deleteVideo(String videoId) async {
+    final db = ref.read(appDatabaseProvider);
+    final isLocal = await (db.select(
+      db.videosLocal,
+    )..where((v) => v.id.equals(videoId))).getSingleOrNull();
+    if (isLocal != null) {
+      _removedVideos.add(videoId);
+      await ref.read(mediaRepositoryProvider).deleteVideo(videoId);
+      await _refreshLocal();
+      return true;
+    }
     try {
-      await ref
-          .read(apiClientProvider)
-          .delete('/videos/$videoId', (d) => d);
+      await ref.read(apiClientProvider).delete('/videos/$videoId', (d) => d);
     } on ApiException {
       return false;
     }
@@ -236,17 +271,8 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
 }
 
 Future<void> restoreObservation(ProviderContainer ref, String id) async {
-  final dao = ref.read(observationsDaoProvider);
-  final row = await dao.byId(id);
-  if (row == null) return;
   final now = ref.read(clockProvider).now().toUtc();
-  await dao.saveLocal(
-    row.toCompanion(true).copyWith(
-      deletedAt: const Value(null),
-      updatedAt: Value(now),
-    ),
-    now: now,
-  );
+  await ref.read(observationsDaoProvider).restore(id, now);
 }
 
 final observationDetailProvider = NotifierProvider.autoDispose

@@ -17,6 +17,8 @@ import '../../i18n/strings.g.dart';
 import '../community/block_dialog.dart';
 import '../community/moderation.dart';
 import '../community/report_sheet.dart';
+import '../settings/trash/trash_keys.dart';
+import 'media_sync.dart';
 import 'media_viewer.dart';
 import 'observation_actions.dart';
 import 'observation_detail_controller.dart';
@@ -55,7 +57,13 @@ class ObservationDetailScreen extends ConsumerWidget {
                   SbOverflowMenu(
                     semanticLabel: t.observations.menu.label,
                     qaKey: ObservationsKeys.detailMore,
-                    entries: _menu(context, ref, view, own: own, hidden: hidden),
+                    entries: _menu(
+                      context,
+                      ref,
+                      view,
+                      own: own,
+                      hidden: hidden,
+                    ),
                   ),
               ],
             ),
@@ -251,7 +259,9 @@ class _DetailBody extends ConsumerWidget {
                         children: [
                           Text(
                             t.observations.sync_error_title,
-                            style: sb.text.label.copyWith(color: c.onDangerContainer),
+                            style: sb.text.label.copyWith(
+                              color: c.onDangerContainer,
+                            ),
                           ),
                           Text(
                             t.observations.sync_error(message: view.syncError!),
@@ -269,6 +279,7 @@ class _DetailBody extends ConsumerWidget {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: SbButton(
+                      qaKey: ObservationsKeys.detailSyncErrorEdit,
                       label: t.common.edit,
                       kind: SbButtonKind.dangerOutline,
                       onPressed: () =>
@@ -291,7 +302,9 @@ class _DetailBody extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    t.observations.duplicate_hint(count: state.duplicateIds.length),
+                    t.observations.duplicate_hint(
+                      count: state.duplicateIds.length,
+                    ),
                     style: sb.text.bodySmall.copyWith(color: c.onInfoContainer),
                   ),
                 ),
@@ -317,7 +330,10 @@ class _DetailBody extends ConsumerWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(speciesLabel(view.species), style: sb.text.headline),
+                child: Text(
+                  speciesLabel(view.species),
+                  style: sb.text.headline,
+                ),
               ),
             ),
           ],
@@ -402,7 +418,8 @@ class _DetailBody extends ConsumerWidget {
                   leading: const Icon(Icons.edit_outlined),
                   expanded: true,
                   qaKey: ObservationsKeys.detailEdit,
-                  onPressed: () => context.push('/observations/${view.id}/edit'),
+                  onPressed: () =>
+                      context.push('/observations/${view.id}/edit'),
                 ),
               ),
               const SizedBox(width: 12),
@@ -495,6 +512,14 @@ class _Hero extends ConsumerWidget {
               children: [
                 PhotoImage(photo: photos[i], full: true),
                 veil(photos[i].underReview),
+                if (!photos[i].sent)
+                  Positioned(
+                    left: 12,
+                    top: 12,
+                    child: PhotoWaitingPill(
+                      qaKey: ObservationsKeys.detailPhotoWaiting(i),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -512,7 +537,15 @@ class _Hero extends ConsumerWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                UrlImage(url: videos[j].urlPoster ?? videos[j].urlPosterThumb),
+                videos[j].posterBytes != null
+                    ? Image.memory(
+                        videos[j].posterBytes!,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                      )
+                    : UrlImage(
+                        url: videos[j].urlPoster ?? videos[j].urlPosterThumb,
+                      ),
                 Center(
                   child: QaId(
                     ObservationsKeys.detailVideoPlay(j),
@@ -567,7 +600,9 @@ class _WhenWhere extends ConsumerWidget {
       miniMap = SbMiniMap(
         height: 120,
         semanticLabel: coordinates,
-        accuracyRadius: accuracy != null && accuracy > 20 ? accuracy / 3.15 : null,
+        accuracyRadius: accuracy != null && accuracy > 20
+            ? accuracy / 3.15
+            : null,
         map: IgnorePointer(
           child: FlutterMap(
             options: MapOptions(
@@ -587,8 +622,7 @@ class _WhenWhere extends ConsumerWidget {
       children: [
         SbFact(
           label: t.observations.fields.date,
-          value:
-              '${SbFormat.longDate(local)}, ${SbFormat.time(local)}',
+          value: '${SbFormat.longDate(local)}, ${SbFormat.time(local)}',
         ),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -721,20 +755,31 @@ class _VideoManager extends ConsumerWidget {
       title: t.observations.groups.media,
       children: [
         for (var j = 0; j < videos.length; j++)
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Text(
-                  '${t.observations.video(n: j + 1)} · ${SbFormat.duration(videos[j].seconds)}',
-                  style: sb.text.body,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${t.observations.video(n: j + 1)} · ${SbFormat.duration(videos[j].seconds)}',
+                      style: sb.text.body,
+                    ),
+                  ),
+                  SbButton(
+                    label: t.common.delete,
+                    kind: SbButtonKind.dangerOutline,
+                    semanticLabel: t.observations.media.delete_video(n: j + 1),
+                    qaKey: ObservationsKeys.detailVideoDelete(j),
+                    onPressed: () => _delete(context, ref, videos[j], j),
+                  ),
+                ],
               ),
-              SbButton(
-                label: t.common.delete,
-                kind: SbButtonKind.dangerOutline,
-                semanticLabel: t.observations.media.delete_video(n: j + 1),
-                qaKey: ObservationsKeys.detailVideoDelete(j),
-                onPressed: () => _delete(context, ref, videos[j], j),
+              VideoSyncLine(
+                videoId: videos[j].id,
+                sent: videos[j].sent,
+                syncError: videos[j].syncError,
+                qaKey: ObservationsKeys.detailVideoSync(j),
               ),
             ],
           ),
@@ -765,11 +810,15 @@ class _VideoManager extends ConsumerWidget {
         .read(observationDetailProvider(view.id).notifier)
         .deleteVideo(video.id);
     if (!context.mounted) return;
+    final controller = ref.read(observationDetailProvider(view.id).notifier);
     SbToast.show(
       context,
       message: ok
           ? t.observations.media.deleted
           : t.observations.media.delete_failed,
+      actionLabel: ok ? t.observations.delete.undo : null,
+      actionQaKey: TrashKeys.undo,
+      onAction: () => controller.restoreVideo(video.id),
     );
   }
 }

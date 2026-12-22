@@ -17,6 +17,6 @@ String rateCaption({
   final finished = success + failed;
   if (finished == 0) return t.stats.rate.none;
   final of = rateOf(success, finished);
-  if (isSmallSample(finished)) return '$of \u00B7 ${t.stats.rate.small}';
+  if (isSmallSample(finished)) return of;
   return '${rateValue(rate)} \u00B7 $of';
 }

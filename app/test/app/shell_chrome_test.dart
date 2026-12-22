@@ -2,7 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/app/router.dart';
 import 'package:sauvbusard/app/shell.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/core/device/providers.dart';
+import 'package:sauvbusard/core/sync/sync_engine.dart';
+import 'package:sauvbusard/core/ui/sync_queue_sheet.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/capture/capture_keys.dart';
 import 'package:sauvbusard/features/settings/settings_keys.dart';
@@ -101,6 +105,66 @@ void main() {
     await app.open(tester, '/nests/new');
 
     expect(qa(CaptureKeys.fab), findsNothing);
+    await disposeApp(tester);
+  });
+
+  for (final path in ['/observations/$_someone', '/settings', '/nests/new', '/capture']) {
+    testWidgets('$path keeps the offline banner so a local save is never silent', (tester) async {
+      tester.view.physicalSize = const Size(420, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final app = FeatureApp(
+        db,
+        (options) async => (status: 404, body: <String, Object?>{}),
+        extra: [onlineProvider.overrideWith((ref) => Stream.value(false))],
+      );
+      await app.open(tester, path);
+
+      expect(qa(ShellKeys.offlineBanner), findsOneWidget);
+      expect(find.byType(SbNotice), findsOneWidget);
+      await disposeApp(tester);
+    });
+  }
+
+  testWidgets('online, pushed screens show no banner', (tester) async {
+    tester.view.physicalSize = const Size(420, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = FeatureApp(db, (options) async => (status: 404, body: <String, Object?>{}));
+    await app.open(tester, '/settings');
+    expect(qa(ShellKeys.offlineBanner), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('tapping the sync chip with items waiting opens the sending sheet', (tester) async {
+    tester.view.physicalSize = const Size(420, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await db.into(db.videosLocal).insert(
+      VideosLocalCompanion.insert(
+        id: 'v-refused',
+        syncError: const Value('video_too_long'),
+        createdAt: DateTime.utc(2026, 6, 15, 8),
+      ),
+    );
+    final app = FeatureApp(
+      db,
+      (options) async => (status: 404, body: <String, Object?>{}),
+      extra: [syncStatusProvider.overrideWith((ref) => Stream.value(1))],
+    );
+    await app.open(tester, '/mine');
+    await tester.tap(qa('shell.sync_now'));
+    await settle(tester);
+
+    expect(qa(SyncQueueKeys.sheet), findsOneWidget);
+    expect(
+      find.descendant(
+        of: qa(SyncQueueKeys.item('v-refused')),
+        matching: find.textContaining('Vidéo refusée'),
+      ),
+      findsOneWidget,
+    );
+    expect(qa(SyncQueueKeys.retry), findsOneWidget);
     await disposeApp(tester);
   });
 }

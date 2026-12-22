@@ -93,6 +93,14 @@ class SettingsScreen extends ConsumerWidget {
             title: s.section_community,
             children: [
               SbListRow(
+                qaKey: SettingsKeys.myReports,
+                leading: const Icon(Icons.flag_outlined),
+                title: s.my_reports,
+                subtitle: s.my_reports_hint,
+                chevron: true,
+                onTap: () => context.push('/settings/reports'),
+              ),
+              SbListRow(
                 qaKey: SettingsKeys.blockedUsers,
                 leading: const Icon(Icons.block_rounded),
                 title: s.blocked_users,

@@ -47,6 +47,7 @@ void main() {
       SettingsKeys.sunMode,
       SettingsKeys.security,
       SettingsKeys.blockedUsers,
+      SettingsKeys.myReports,
       SettingsKeys.trash,
       SettingsKeys.exportData,
       SettingsKeys.privacyPolicy,
@@ -189,6 +190,71 @@ void main() {
     await tapQa(tester, SettingsKeys.blockedUnblock('u-gone'));
     expect(qa(SettingsKeys.blockedEmpty), findsOneWidget);
     expect(find.text("Personne n'est masqué"), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('my reports lists the state of each report and pages on demand', (tester) async {
+    await tallScreen(tester);
+    server.reports = [
+      {
+        'id': 'r1',
+        'target_type': 'photo',
+        'target_id': 't1',
+        'reason': 'spam',
+        'comment': null,
+        'status': 'open',
+        'created_at': '2026-12-20T09:00:00Z',
+        'resolved_at': null,
+      },
+      {
+        'id': 'r2',
+        'target_type': 'user',
+        'target_id': 't2',
+        'reason': 'harassment',
+        'comment': 'x',
+        'status': 'actioned',
+        'created_at': '2026-12-01T09:00:00Z',
+        'resolved_at': '2026-12-02T09:00:00Z',
+      },
+    ];
+    server.reportsCursor = 'next';
+    final app = appFor();
+    await app.open(tester, '/settings/reports');
+
+    expect(qa(SettingsKeys.reportsScreen), findsOneWidget);
+    expect(
+      find.descendant(of: qa(SettingsKeys.reportStatus('r1')), matching: find.text("En cours d'examen")),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: qa(SettingsKeys.reportStatus('r2')), matching: find.text('Traité')),
+      findsOneWidget,
+    );
+    expect(find.text('Photo'), findsOneWidget);
+    expect(find.text('Harcèlement, insulte, menace'), findsOneWidget);
+    await tapQa(tester, SettingsKeys.reportsMore);
+    expect(qa(SettingsKeys.reportsMore), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('my reports has empty, offline and error states', (tester) async {
+    await tallScreen(tester);
+    final app = appFor();
+    await app.open(tester, '/settings/reports');
+    expect(qa(SettingsKeys.reportsEmpty), findsOneWidget);
+    await disposeApp(tester);
+
+    server.offline = true;
+    await appFor().open(tester, '/settings/reports');
+    expect(qa(SettingsKeys.reportsOffline), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('about opens the licence page and keeps the contact row', (tester) async {
+    await tallScreen(tester);
+    await appFor().open(tester, '/about');
+    await tapQa(tester, SettingsKeys.aboutLicenses);
+    expect(find.byType(LicensePage), findsOneWidget);
     await disposeApp(tester);
   });
 

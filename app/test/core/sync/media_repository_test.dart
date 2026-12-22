@@ -151,4 +151,26 @@ void main() {
     expect(await repository.watchPhotos(observationId: _obsId).first, isEmpty);
     expect(sync.calls, 1);
   });
+
+  test('restoring a video still in the local table clears deleted_at', () async {
+    await addVideo(readyAt: DateTime.utc(2026, 6, 15, 9));
+    await repository.deleteVideo(_videoId);
+    adapter.requests.clear();
+
+    expect(await repository.restoreVideo(_videoId), isTrue);
+
+    expect((await db.select(db.videosLocal).get()).single.deletedAt, isNull);
+    expect(adapter.requests, isEmpty);
+  });
+
+  test('restoring a media already deleted on the server uses the trash route', () async {
+    expect(await repository.restoreVideo(_videoId), isTrue);
+    expect(await repository.restorePhoto(_photoId), isTrue);
+
+    expect(adapter.requests.map((r) => '${r.method} ${r.uri.path}'), [
+      'POST /api/v1/trash/video/$_videoId/restore',
+      'POST /api/v1/trash/photo/$_photoId/restore',
+    ]);
+    expect(sync.calls, 2);
+  });
 }

@@ -19,7 +19,8 @@ class AboutScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sb = context.sb;
     final s = t.settings;
-    final contact = ref.watch(referenceProvider).value?.privacyContactEmail ?? '';
+    final contact =
+        ref.watch(referenceProvider).value?.privacyContactEmail ?? '';
     return QaId(
       SettingsKeys.aboutScreen,
       child: SettingsPage(
@@ -35,17 +36,33 @@ class AboutScreen extends ConsumerWidget {
                 width: 88,
                 height: 88,
                 excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => const SizedBox(width: 88, height: 88),
+                errorBuilder: (_, _, _) =>
+                    const SizedBox(width: 88, height: 88),
               ),
             ),
             const SizedBox(height: 12),
-            Text(t.shell.app_name, textAlign: TextAlign.center, style: sb.text.headline),
+            Text(
+              t.shell.app_name,
+              textAlign: TextAlign.center,
+              style: sb.text.headline,
+            ),
             const SizedBox(height: 16),
             Text(s.about_body, style: sb.text.body),
             const SizedBox(height: 24),
-            if (contact.isNotEmpty)
-              SettingsGroup(
-                children: [
+            SettingsGroup(
+              children: [
+                SbListRow(
+                  qaKey: SettingsKeys.aboutLicenses,
+                  leading: const Icon(Icons.description_outlined),
+                  title: s.about_licenses,
+                  subtitle: s.about_licenses_hint,
+                  chevron: true,
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: t.shell.app_name,
+                  ),
+                ),
+                if (contact.isNotEmpty)
                   SbListRow(
                     qaKey: SettingsKeys.aboutSupportContact,
                     leading: const Icon(Icons.mail_outline_rounded),
@@ -55,8 +72,8 @@ class AboutScreen extends ConsumerWidget {
                         .read(externalNavigatorProvider)
                         .open(Uri(scheme: 'mailto', path: contact)),
                   ),
-                ],
-              ),
+              ],
+            ),
             const SizedBox(height: 8),
             const Center(child: PartnerLogo(height: 72)),
           ],

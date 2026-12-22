@@ -1,4 +1,5 @@
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +9,7 @@ import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'map_keys.dart';
 import 'map_models.dart';
+import 'map_providers.dart';
 
 const markerBox = 48.0;
 const clusterBox = 52.0;
@@ -176,10 +178,13 @@ Marker exactMarker(
           behavior: HitTestBehavior.opaque,
           onTap: () => onItem(item),
           child: Center(
-            child: itemBadge(
-              item,
-              own: o != null && me != null && o.authorPseudonym == me,
-              unsynced: o != null && pending.contains(o.id),
+            child: PulseOnce(
+              id: item.id,
+              child: itemBadge(
+                item,
+                own: o != null && me != null && o.authorPseudonym == me,
+                unsynced: o != null && pending.contains(o.id),
+              ),
             ),
           ),
         ),
@@ -238,4 +243,66 @@ Widget clusterBuilder(BuildContext context, List<Marker> markers) {
     distribution: distribution,
     semanticLabel: t.map.marker.cluster(count: count),
   );
+}
+
+class PulseOnce extends ConsumerStatefulWidget {
+  const PulseOnce({super.key, required this.id, required this.child});
+
+  final String id;
+  final Widget child;
+
+  @override
+  ConsumerState<PulseOnce> createState() => _PulseOnceState();
+}
+
+class _PulseOnceState extends ConsumerState<PulseOnce>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ref.read(newMarkerProvider) == widget.id) _play();
+    });
+  }
+
+  void _play() {
+    final notifier = ref.read(newMarkerProvider.notifier);
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      notifier.clear(widget.id);
+      return;
+    }
+    _controller.forward().whenComplete(() {
+      if (mounted) notifier.clear(widget.id);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(newMarkerProvider, (_, next) {
+      if (next == widget.id && !_controller.isAnimating) {
+        _controller.reset();
+        _play();
+      }
+    });
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        final t = _controller.value;
+        final scale = 1 + 0.35 * (1 - (2 * t - 1) * (2 * t - 1));
+        return Transform.scale(scale: t == 0 ? 1 : scale, child: child);
+      },
+    );
+  }
 }

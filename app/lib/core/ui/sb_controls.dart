@@ -268,9 +268,11 @@ class SbStepper extends StatefulWidget {
     this.decrementLabel,
     this.errorText,
     this.qaKey,
+    this.onCleared,
   });
 
-  final int value;
+  final int? value;
+  final VoidCallback? onCleared;
   final ValueChanged<int> onChanged;
   final int min;
   final int max;
@@ -287,7 +289,7 @@ class SbStepper extends StatefulWidget {
 
 class _SbStepperState extends State<SbStepper> {
   late final TextEditingController _controller;
-  late int _value = widget.value;
+  late int? _value = widget.value;
   Timer? _hold;
   Timer? _repeat;
   bool _repeated = false;
@@ -295,7 +297,7 @@ class _SbStepperState extends State<SbStepper> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: '${widget.value}');
+    _controller = TextEditingController(text: _text(widget.value));
   }
 
   @override
@@ -303,7 +305,7 @@ class _SbStepperState extends State<SbStepper> {
     super.didUpdateWidget(old);
     _value = widget.value;
     if (int.tryParse(_controller.text) != widget.value) {
-      _controller.text = '${widget.value}';
+      _controller.text = _text(widget.value);
     }
   }
 
@@ -315,8 +317,12 @@ class _SbStepperState extends State<SbStepper> {
     super.dispose();
   }
 
+  static String _text(int? value) => value == null ? '' : '$value';
+
   void _step(int delta) {
-    final next = (_value + delta).clamp(widget.min, widget.max);
+    final current = _value;
+    final next = (current == null ? (delta > 0 ? 1 : 0) : current + delta)
+        .clamp(widget.min, widget.max);
     if (next != _value) {
       _value = next;
       widget.onChanged(next);
@@ -342,7 +348,9 @@ class _SbStepperState extends State<SbStepper> {
   Widget _button(BuildContext context, {required bool plus}) {
     final sb = context.sb;
     final size = widget.compact ? 40.0 : 56.0;
-    final enabled = plus ? widget.value < widget.max : widget.value > widget.min;
+    final value = widget.value;
+    final enabled =
+        value == null || (plus ? value < widget.max : value > widget.min);
     final c = sb.colors;
     final label = plus ? widget.incrementLabel : widget.decrementLabel;
     return sbQa(
@@ -392,8 +400,9 @@ class _SbStepperState extends State<SbStepper> {
     final valueStyle = widget.compact
         ? sb.text.titleSmall.copyWith(fontFeatures: const [FontFeature.tabularFigures()])
         : sb.text.metric;
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
     final field = SizedBox(
-      width: widget.compact ? 56 : 96,
+      width: (widget.compact ? 56 : 96) * scale,
       child: TextField(
         controller: _controller,
         textAlign: TextAlign.center,
@@ -422,10 +431,14 @@ class _SbStepperState extends State<SbStepper> {
         ),
         onChanged: (text) {
           final parsed = int.tryParse(text);
-          if (parsed != null) widget.onChanged(parsed.clamp(widget.min, widget.max));
+          if (parsed != null) {
+            widget.onChanged(parsed.clamp(widget.min, widget.max));
+          } else if (text.isEmpty) {
+            widget.onCleared?.call();
+          }
         },
         onTapOutside: (_) {
-          _controller.text = '${widget.value}';
+          _controller.text = _text(widget.value);
           FocusManager.instance.primaryFocus?.unfocus();
         },
       ),
@@ -435,7 +448,7 @@ class _SbStepperState extends State<SbStepper> {
       children: [
         _button(context, plus: false),
         SizedBox(width: widget.compact ? 4 : 12),
-        sbQa(widget.qaKey, Semantics(label: widget.label, value: '${widget.value}', child: field)),
+        sbQa(widget.qaKey, Semantics(label: widget.label, value: _text(widget.value), child: field)),
         SizedBox(width: widget.compact ? 4 : 12),
         _button(context, plus: true),
       ],
@@ -472,6 +485,7 @@ class SbTextField extends StatefulWidget {
     this.maxLength,
     this.counter = false,
     this.keyboardType,
+    this.inputFormatters,
     this.textInputAction,
     this.autofillHints,
     this.enabled = true,
@@ -497,6 +511,7 @@ class SbTextField extends StatefulWidget {
   final int? maxLength;
   final bool counter;
   final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
   final TextInputAction? textInputAction;
   final Iterable<String>? autofillHints;
   final bool enabled;
@@ -570,6 +585,7 @@ class _SbTextFieldState extends State<SbTextField> {
       maxLength: widget.maxLength,
       maxLengthEnforcement: MaxLengthEnforcement.enforced,
       keyboardType: widget.keyboardType,
+      inputFormatters: widget.inputFormatters,
       textInputAction: widget.textInputAction,
       autofillHints: widget.autofillHints,
       onChanged: widget.onChanged,

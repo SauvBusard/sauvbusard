@@ -94,10 +94,26 @@ void main() {
     expect(qa(NestsKeys.formWarning), findsNothing);
     await _enter(tester, NestsKeys.formEggsCount, '12');
     expect(qa(NestsKeys.formWarning), findsOneWidget);
-    expect(find.textContaining('Valeur inhabituelle'), findsOneWidget);
+    expect(find.textContaining('Valeur inhabituelle'), findsNWidgets(2));
+    expect(qa('${NestsKeys.formEggsCount}.warning'), findsOneWidget);
     expect(_saveEnabled(tester), isTrue);
     await _enter(tester, NestsKeys.formEggsCount, '4');
     expect(qa(NestsKeys.formWarning), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('numeric text fields keep digits only and blank counts stay blank', (tester) async {
+    await open(tester, '/nests/new');
+    await _enter(tester, NestsKeys.formSeasonYear, '20a2 6');
+    final field = tester.widget<EditableText>(
+      find.descendant(of: qa(NestsKeys.formSeasonYear), matching: find.byType(EditableText)),
+    );
+    expect(field.controller.text, '2026');
+    await _reveal(tester, NestsKeys.formEggsCount);
+    final eggs = tester.widget<EditableText>(
+      find.descendant(of: qa(NestsKeys.formEggsCount), matching: find.byType(EditableText)),
+    );
+    expect(eggs.controller.text, isEmpty);
     await disposeApp(tester);
   });
 

@@ -22,6 +22,7 @@ class ChartDef {
     required this.body,
     this.fixedHeight = false,
     this.seasonLegend = false,
+    this.smallSample = false,
   });
 
   final String name;
@@ -32,11 +33,15 @@ class ChartDef {
   final Widget body;
   final bool fixedHeight;
   final bool seasonLegend;
+  final bool smallSample;
 
   bool get isEmpty => rows.isEmpty;
 }
 
 const _maxBars = 8;
+
+bool _anySmall(Iterable<(int, int)> finished) =>
+    finished.any((f) => f.$1 + f.$2 > 0 && isSmallSample(f.$1 + f.$2));
 
 String _habitat(String? code) =>
     code == null ? t.stats.charts.not_filled : habitatLabel(code);
@@ -100,6 +105,7 @@ ChartDef _breakdown(
         ],
     ],
     body: HBarsChart(items: bars),
+    smallSample: _anySmall([for (final r in all) (r.nestsSuccess, r.nestsFailed)]),
   );
 }
 
@@ -231,6 +237,7 @@ List<ChartDef> buildCharts(StatsBundle data, StatsFilters filters, DateTime now)
           ),
       ],
     ),
+    smallSample: _anySmall([for (final r in speciesRows) (r.nestsSuccess, r.nestsFailed)]),
   );
 
   final years = ChartDef(
@@ -434,6 +441,17 @@ class _StatsCardState extends ConsumerState<StatsCard> {
                 child: ColoredBox(color: c.surface, child: body),
               ),
             ),
+            if (def.smallSample)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, right: 8),
+                child: QaId(
+                  StatsKeys.smallSample(def.name),
+                  child: Text(
+                    t.stats.rate.small_hint(n: smallSampleThreshold),
+                    style: sb.text.caption.copyWith(color: c.inkMuted),
+                  ),
+                ),
+              ),
             if (def.seasonLegend)
               const Padding(
                 padding: EdgeInsets.only(top: 8, bottom: 4),

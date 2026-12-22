@@ -51,6 +51,8 @@ class FakeServer {
   int remaining = 10;
   List<Map<String, Object?>> events = [];
   List<Map<String, Object?>> blocks = [];
+  List<Map<String, Object?>> reports = [];
+  String? reportsCursor;
   String password = 'Busard-QA-2026!';
   String goodCode = '123456';
   bool pseudonymTaken = false;
@@ -117,6 +119,15 @@ class FakeServer {
         return (status: 200, body: {'recovery_codes': recoveryCodes});
       case ('GET', '/me/security-events'):
         return (status: 200, body: events);
+      case ('GET', '/me/reports'):
+        final cursor = (options.uri as Uri).queryParameters['cursor'];
+        return (
+          status: 200,
+          body: {
+            'items': cursor == null ? reports : <Object?>[],
+            'next_cursor': cursor == null ? reportsCursor : null,
+          },
+        );
       case ('GET', '/me/blocks'):
         return (status: 200, body: blocks);
       case ('DELETE', '/me'):

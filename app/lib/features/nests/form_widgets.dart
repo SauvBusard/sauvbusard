@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,6 +59,7 @@ class FormText extends StatelessWidget {
       keyboardType: number
           ? TextInputType.number
           : (maxLines > 1 ? TextInputType.multiline : TextInputType.text),
+      inputFormatters: number ? [FilteringTextInputFormatter.digitsOnly] : null,
       onChanged: onChanged,
     );
   }
@@ -147,6 +149,7 @@ class FormCount extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.max = 999,
+    this.warning,
   });
 
   final String qaKey;
@@ -154,6 +157,7 @@ class FormCount extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final int max;
+  final String? warning;
 
   @override
   Widget build(BuildContext context) {
@@ -163,23 +167,47 @@ class FormCount extends StatelessWidget {
       compact: true,
       label: label,
       max: max,
-      value: int.tryParse(value.trim()) ?? 0,
+      value: int.tryParse(value.trim()),
       incrementLabel: t.nests.form_ui.increase(field: label),
       decrementLabel: t.nests.form_ui.decrease(field: label),
       onChanged: (v) => onChanged('$v'),
+      onCleared: () => onChanged(''),
     );
     final text = Text(label, style: sb.text.body);
-    if (sbTextScale(context) > 1.4) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [text, const SizedBox(height: 4), stepper],
-      );
-    }
-    return Row(
+    final Widget line = sbTextScale(context) > 1.4
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [text, const SizedBox(height: 4), stepper],
+          )
+        : Row(
+            children: [
+              Expanded(child: text),
+              const SizedBox(width: 12),
+              stepper,
+            ],
+          );
+    final note = warning;
+    if (note == null) return line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: text),
-        const SizedBox(width: 12),
-        stepper,
+        line,
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: sbQa(
+            '$qaKey.warning',
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.warning_amber_rounded, size: 16, color: sb.colors.warning),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(note, style: sb.text.caption.copyWith(color: sb.colors.ink)),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

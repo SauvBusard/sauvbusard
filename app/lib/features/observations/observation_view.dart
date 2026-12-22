@@ -10,6 +10,7 @@ class PhotoRef {
     this.urlThumb,
     this.urlFull,
     this.underReview = false,
+    this.sent = true,
   });
 
   final String id;
@@ -17,6 +18,7 @@ class PhotoRef {
   final String? urlThumb;
   final String? urlFull;
   final bool underReview;
+  final bool sent;
 
   PhotoRef withReview(bool value) => PhotoRef(
     id: id,
@@ -24,6 +26,7 @@ class PhotoRef {
     urlThumb: urlThumb,
     urlFull: urlFull,
     underReview: value,
+    sent: sent,
   );
 }
 
@@ -37,7 +40,20 @@ class VideoRef {
     this.contentUrl,
     this.uploading = false,
     this.underReview = false,
+    this.posterBytes,
+    this.syncError,
+    this.sent = true,
   });
+
+  factory VideoRef.fromRow(VideosLocalData v) => VideoRef(
+    id: v.id,
+    durationMs: v.durationMs,
+    urlPosterThumb: v.urlPosterThumb,
+    urlPoster: v.urlPoster,
+    posterBytes: v.poster ?? v.posterThumb,
+    syncError: v.syncError,
+    sent: v.readyAt != null,
+  );
 
   factory VideoRef.fromJson(Map<String, dynamic> json) => VideoRef(
     id: json['id'] as String,
@@ -56,6 +72,22 @@ class VideoRef {
   final String? contentUrl;
   final bool uploading;
   final bool underReview;
+  final Uint8List? posterBytes;
+  final String? syncError;
+  final bool sent;
+
+  VideoRef withReview(bool value) => VideoRef(
+    id: id,
+    durationMs: durationMs,
+    urlPosterThumb: urlPosterThumb,
+    urlPoster: urlPoster,
+    contentUrl: contentUrl,
+    uploading: uploading,
+    underReview: value,
+    posterBytes: posterBytes,
+    syncError: syncError,
+    sent: sent,
+  );
 
   int get seconds => (durationMs / 1000).round();
 }
@@ -96,8 +128,9 @@ class ObservationView {
 
   factory ObservationView.fromLocal(
     Observation o,
-    List<PhotosLocalData> photos,
-  ) => ObservationView(
+    List<PhotosLocalData> photos, [
+    List<VideosLocalData> videos = const [],
+  ]) => ObservationView(
     id: o.id,
     authorId: o.authorId,
     authorPseudonym: o.authorPseudonym,
@@ -128,8 +161,10 @@ class ObservationView {
           bytes: p.data,
           urlThumb: p.urlThumb,
           urlFull: p.urlFull,
+          sent: p.uploadedAt != null,
         ),
     ],
+    videos: [for (final v in videos) VideoRef.fromRow(v)],
     syncError: o.syncError,
     local: true,
   );
