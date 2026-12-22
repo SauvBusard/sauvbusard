@@ -19,9 +19,10 @@ Release : appeler le workflow depuis le workflow de release (`uses: ./.github/wo
 gh workflow run qa.yml --ref <branche>                                  # full, tout
 gh workflow run qa.yml --ref <branche> -f tier=smoke
 gh workflow run qa.yml --ref <branche> -f target=app -f scenario=P12    # un scénario (remplace la liste smoke)
-gh workflow run qa.yml --ref main -f ref=<branche-ou-sha>               # tester un autre ref
 gh pr edit <n> --add-label qa-full                                      # full sur une PR
 ```
+
+Pas d'entrée `ref` : un lancement manuel teste toujours la branche choisie par `--ref`, et ses caches restent dans la portée de cette branche. Lancer depuis `main` le code d'une autre branche écrirait des caches de `main` à partir de code non relu (empoisonnement de cache signalé par CodeQL).
 
 ## Étapes
 

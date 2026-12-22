@@ -123,6 +123,20 @@ Tests attendus (`server/tests/membership_card.rs`) : refus d'un envoi anonyme, d
 - Le tri `score` reste calculé en mémoire sur toutes les lignes filtrées (paires score/id seulement, quelques Mo pour 100 000 lignes), car le score de Wilson demande une racine carrée qu'offre SQLite seulement avec les fonctions mathématiques, absentes de la compilation embarquée.
 - Pas de revue dynamique (DAST) ni de fuzzing guidé par la couverture ; voir ci-dessous.
 
+## Analyse CodeQL
+
+`.github/workflows/security.yml` lance CodeQL (actions, javascript-typescript, rust) avec `.github/codeql/codeql-config.yml`, à chaque pull request, sur `main`, chaque semaine et à la demande (`gh workflow run security.yml --ref <branche>`). Le contrôle agrégé `CodeQL` d'une pull request est le check « code scanning » de GitHub : il échoue dès qu'une alerte nouvelle atteint le seuil du dépôt (Settings > Code security > Code scanning > « Check runs failure threshold », par défaut sécurité « High or higher »). Il n'est pas requis par la protection de `main` (seul `ci-ok` l'est) mais doit finir vert.
+
+Chemins exclus (`paths-ignore`) et raison : code de test seulement, qui utilise volontairement des clés, jetons et identifiants factices fixes et les affiche dans ses messages d'assertion :
+
+- `server/tests` (tests d'intégration Rust) ;
+- `web/e2e`, `**/*.test.ts`, `**/*.test.mjs`, `**/*.spec.ts` (tests Vitest et Playwright, dont `web/scripts/csp.spec.ts`) ;
+- `qa` (harnais QA, seed fictif, rapports) ;
+- `app/test`, `app/integration_test`, `app/packages/*/test`, `app/packages/*/integration_test` (Dart, non analysé aujourd'hui, exclu par avance) ;
+- `web/wasm/jpegli/test`.
+
+Tout le reste est analysé : `server/src` (y compris ses modules `#[cfg(test)]`), `web/src`, `web/scripts`, `brand`, `deploy`, `.github/workflows` et `.github/actions`. Le code généré est ignoré par git (`*.g.dart`, `web/dist`) et n'est donc pas analysé. Une alerte en code produit se corrige à la cause ; un faux positif se rend explicite dans le code ou se rejette dans l'interface avec une justification écrite.
+
 ## Rejouer les tests de mutation
 
 ```bash
