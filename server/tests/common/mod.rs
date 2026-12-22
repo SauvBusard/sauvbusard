@@ -47,6 +47,10 @@ pub fn config_args(dir: &std::path::Path, extra: &[&str]) -> Cli {
         ("--account-secrets-key", ACCOUNT_KEY.to_string()),
         ("--auth-rate-limit-per-min", "10000".to_string()),
         (
+            "--registration-requires-membership-card",
+            "false".to_string(),
+        ),
+        (
             "--privacy-contact-email",
             "privacy@example.test".to_string(),
         ),

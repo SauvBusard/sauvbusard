@@ -266,7 +266,10 @@ async fn the_event_log_filters_pages_and_never_exposes_secrets() {
         ),
         (Some("user"), Some(id.as_str()))
     );
-    assert_eq!(items[2]["detail"], json!({"reason": null}));
+    assert_eq!(
+        items[2]["detail"],
+        json!({"reason": null, "membership_card": "not_required"})
+    );
     assert!(!v.to_string().contains(code["code"].as_str().unwrap()));
 
     let (_, page) = app.get("/admin/events?limit=2", ADMIN).await;
