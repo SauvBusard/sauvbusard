@@ -5,7 +5,6 @@ import 'package:sauvbusard/app/router.dart';
 import 'package:sauvbusard/core/api/api_client.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
-import 'package:sauvbusard/core/db/db_provider.dart';
 import 'package:sauvbusard/core/sync/sync_engine.dart';
 
 import '../../features/auth/auth_support.dart';

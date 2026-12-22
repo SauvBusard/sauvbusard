@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/features/map/map_keys.dart';
 import 'package:sauvbusard/features/stats/stats_keys.dart';

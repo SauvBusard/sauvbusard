@@ -14,7 +14,6 @@ import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/auth/token_manager.dart';
 import 'package:sauvbusard/core/auth/token_store.dart';
 import 'package:sauvbusard/core/db/database.dart';
-import 'package:sauvbusard/core/db/db_provider.dart';
 import 'package:sauvbusard/core/device/file_sharer.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/features/map/map_providers.dart';
