@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
   import { onMount, tick, untrack } from 'svelte';
   import { navigate } from '../../app/router.svelte';
@@ -83,6 +84,7 @@
   const existing = $derived({ photos: record?.photos?.length ?? 0, videos: record?.videos?.length ?? 0 });
   const remaining = $derived(remainingFor('observation', existing, ref?.media_limits));
   const dirty = $derived(JSON.stringify(draft) !== baseline || queue.items.length > 0);
+  trackUnsaved(() => dirty && !saving);
   const sensitive = $derived(isSensitive(draft.breeding));
   const list = $derived(orderedErrors(errors));
 

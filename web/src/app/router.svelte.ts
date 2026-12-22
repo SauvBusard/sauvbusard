@@ -1,6 +1,7 @@
 import { config } from './config';
 import { normalizeUrl } from '../lib/url';
 import { compile, matchPath, normalizePath, type Match } from './match';
+import { guardedPop, hasUnsavedWork, LEAVE_MESSAGE } from '../lib/session/unsaved';
 import { ROUTES } from './routes';
 
 const compiled = compile(ROUTES);
@@ -29,13 +30,30 @@ export function navigate(to: string, options: { replace?: boolean; from?: string
   if (options.replace) window.history.replaceState(state, '', target);
   else window.history.pushState(state, '', target);
   const samePath = normalizePath(new URL(target, window.location.origin).pathname, config.base) === router.path;
+  shownUrl = `${window.location.pathname}${window.location.search}`;
   update();
   if (!samePath) window.scrollTo(0, 0);
 }
 
+let shownUrl = `${window.location.pathname}${window.location.search}`;
+
 export function installRouter(): () => void {
-  const onPop = () => update();
+  const onPop = () => {
+    const verdict = guardedPop(hasUnsavedWork(), () => window.confirm(LEAVE_MESSAGE));
+    if (verdict === 'stay') {
+      window.history.pushState(window.history.state, '', shownUrl);
+      return;
+    }
+    shownUrl = `${window.location.pathname}${window.location.search}`;
+    update();
+  };
+  const onBeforeUnload = (event: BeforeUnloadEvent) => {
+    if (!hasUnsavedWork()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  };
   const onUrl = () => {
+    shownUrl = `${window.location.pathname}${window.location.search}`;
     router.search = window.location.search;
   };
   const onClick = (event: MouseEvent) => {
@@ -53,10 +71,12 @@ export function installRouter(): () => void {
   normalizeUrl();
   window.addEventListener('popstate', onPop);
   window.addEventListener('popstate', normalizeUrl);
+  window.addEventListener('beforeunload', onBeforeUnload);
   window.addEventListener('sb:urlchange', onUrl);
   document.addEventListener('click', onClick);
   return () => {
     window.removeEventListener('popstate', onPop);
+    window.removeEventListener('beforeunload', onBeforeUnload);
     window.removeEventListener('popstate', normalizeUrl);
     window.removeEventListener('sb:urlchange', onUrl);
     document.removeEventListener('click', onClick);

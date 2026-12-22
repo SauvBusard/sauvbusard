@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { onMount, tick } from 'svelte';
   import { navigate } from '../../app/router.svelte';
   import { api, ApiError } from '../../lib/api';
@@ -46,6 +47,7 @@
   const queue = new MediaQueue({ remaining: () => remaining, photoMax: () => ref?.media_limits.photo_max_per_nest ?? 12 });
   const remaining = $derived(remainingFor('nest', { photos: 0, videos: 0 }, ref?.media_limits));
   const dirty = $derived(JSON.stringify(draft) !== baseline || queue.items.length > 0);
+  trackUnsaved(() => dirty && !saving);
   const list = $derived(orderedNestErrors(errors));
 
   const IDS: Partial<Record<NestField, string>> = {
