@@ -23,7 +23,7 @@ void main() {
   testWidgets('P11 Profil public et recommandation', (tester) async {
     final ids = loadIds();
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
     late int initial;
 
     await qaStep(tester, 'P11.01', 'Ouvrir le profil de l\'auteur', () async {
@@ -33,7 +33,7 @@ void main() {
       await waitFor(tester, byQa('profile.reputation'));
       await expectTextIn(tester, 'profile.screen', contains('obs_bruno'));
       await expectTextIn(tester, 'profile.screen', contains('Membre depuis'));
-      await expectTextIn(tester, 'profile.screen', contains('Observations'));
+      await expectTextIn(tester, 'profile.screen', contains('observations'));
       await expectTextIn(tester, 'profile.reputation', matches(RegExp(r'\d')));
       await waitFor(tester, byQa('profile.level'));
       initial = endorsements(tester);

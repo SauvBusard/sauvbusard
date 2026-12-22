@@ -9,6 +9,7 @@ if [[ ! -f "$env_file" ]]; then
     echo "SERVICE_PASSWORD_S3KEY=$(openssl rand -hex 16)"
     echo "SERVICE_PASSWORD_64_S3SECRET=$(openssl rand -hex 32)"
     echo "SERVICE_PASSWORD_64_JWT=$(openssl rand -hex 32)"
+    echo "SERVICE_REALBASE64_32_ACCOUNTSECRETS=$(openssl rand -base64 32)"
     echo "SERVICE_PASSWORD_64_SNAPSHOTSALT=$(openssl rand -hex 32)"
   } > "$env_file"
 fi

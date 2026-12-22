@@ -1,16 +1,27 @@
+import 'package:busard_media/busard_media.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/session.dart';
+import '../../core/device/photo_source.dart';
+import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
-import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
 import '../../core/reference/reference_repository.dart';
+import '../../core/ui/sync_status_chip.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
-import 'form_widgets.dart';
+import '../capture/media/capture_media.dart';
+import '../capture/media/video_error_text.dart';
+import '../capture/video_trim_screen.dart';
+import '../community/moderation.dart';
+import '../community/report_sheet.dart';
+import 'nest_detail_sections.dart';
+import 'nest_lifecycle.dart';
 import 'nest_record.dart';
 import 'nest_rules.dart';
+import 'nest_video_add.dart';
 import 'nests_keys.dart';
 import 'nests_providers.dart';
 
@@ -22,31 +33,112 @@ class NestDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(nestDetailProvider(id));
-    return Scaffold(
-      appBar: AppBar(title: Text(t.nests.detail_title)),
-      body: detail.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => Center(
-          child: QaId(
-            NestsKeys.detailUnavailable,
-            child: Text(t.nests.detail.unavailable),
+    final data = detail.value;
+    final me = ref.watch(currentUserProvider);
+    final editable = data != null && canEditNest(me, data.nest);
+    return Column(
+      children: [
+        SbAppBar(
+          title: t.nests.detail_title,
+          leading: SbLeading.back,
+          leadingLabel: t.common.back,
+          onLeading: () =>
+              context.canPop() ? context.pop() : context.go('/nests'),
+          actions: [
+            const SyncStatusChip(),
+            if (data != null && (editable || data.nest.authorId != me?.id))
+              SbOverflowMenu(
+                qaKey: NestsKeys.detailMore,
+                semanticLabel: t.nests.detail.more,
+                entries: [
+                  if (data.nest.authorId != me?.id)
+                    SbMenuEntry(
+                      qaKey: NestsKeys.detailReport,
+                      label: t.nests.detail.report_menu,
+                      icon: Icons.flag_outlined,
+                      onTap: () => showReportSheet(
+                        context,
+                        target: ReportTarget.nest,
+                        targetId: data.nest.id,
+                        authorId: data.nest.authorId,
+                        authorPseudonym: data.nest.authorPseudonym,
+                      ),
+                    ),
+                  if (editable)
+                    SbMenuEntry(
+                      qaKey: NestsKeys.detailDelete,
+                      label: t.nests.detail.delete_menu,
+                      icon: Icons.delete_outline_rounded,
+                      danger: true,
+                      onTap: () => _deleteNest(context, ref, data),
+                    ),
+                ],
+              ),
+          ],
+        ),
+        Expanded(
+          child: detail.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(16),
+              child: SbSkeleton(kind: SbSkeletonKind.card, count: 3),
+            ),
+            error: (_, _) => Padding(
+              padding: const EdgeInsets.all(16),
+              child: SbErrorState(
+                qaKey: NestsKeys.detailUnavailable,
+                retryQaKey: NestsKeys.retry,
+                title: t.nests.detail.unavailable,
+                retryLabel: t.nests.detail.retry,
+                onRetry: () => ref.invalidate(nestDetailProvider(id)),
+              ),
+            ),
+            data: (data) => data == null
+                ? SbEmptyState(
+                    illustration: SbIllustrationKind.offline,
+                    qaKey: NestsKeys.detailUnavailable,
+                    title: t.nests.detail.unavailable,
+                    message: t.nests.detail.unavailable_hint,
+                  )
+                : NestBody(data: data),
           ),
         ),
-        data: (data) => data == null
-            ? Center(
-                child: QaId(
-                  NestsKeys.detailUnavailable,
-                  child: Text(t.nests.detail.unavailable),
-                ),
-              )
-            : _NestBody(data: data),
-      ),
+      ],
     );
+  }
+
+  Future<void> _deleteNest(
+    BuildContext context,
+    WidgetRef ref,
+    NestDetailData data,
+  ) async {
+    final d = t.nests.detail;
+    final ok = await showSbConfirm(
+      context: context,
+      title: d.delete_title,
+      message: d.delete_body,
+      confirmLabel: t.common.delete,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+      confirmQaKey: NestsKeys.detailDeleteConfirm,
+    );
+    if (!ok || !context.mounted) return;
+    final actions = ref.read(nestActionsProvider);
+    await actions.deleteNest(data.nest.id);
+    if (!context.mounted) return;
+    SbToast.show(
+      context,
+      message: d.trash_nest,
+      actionLabel: d.undo,
+      qaKey: NestsKeys.toast,
+      actionQaKey: NestsKeys.undo,
+      onAction: () => actions.restoreNest(data.nest.id),
+    );
+    context.go('/nests');
   }
 }
 
-class _NestBody extends ConsumerWidget {
-  const _NestBody({required this.data});
+class NestBody extends ConsumerWidget {
+  const NestBody({super.key, required this.data});
 
   final NestDetailData data;
 
@@ -55,78 +147,59 @@ class _NestBody extends ConsumerWidget {
     WidgetRef ref,
     String target,
   ) async {
-    final failure = target == 'failed' || target == 'failed_protected';
-    var note = '';
-    final confirmed = await showDialog<bool>(
+    ScaffoldMessenger.of(context).clearSnackBars();
+    final result = await showSbSheet<({DateTime at, String note})>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          t.nests.detail.transition_confirm_title(
-            status: nestStatusLabel(target),
-          ),
-        ),
-        content: failure
-            ? QaId(
-                NestsKeys.transitionNote,
-                child: TextField(
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    labelText: t.nests.detail.transition_note_failure,
-                  ),
-                  onChanged: (v) => note = v,
-                ),
-              )
-            : null,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(t.common.cancel),
-          ),
-          QaId(
-            NestsKeys.transitionConfirm,
-            child: FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(t.nests.detail.confirm),
-            ),
-          ),
-        ],
+      title: t.nests.detail.transition_sheet_title(
+        status: nestStatusLabel(target),
       ),
+      builder: (_) => _TransitionSheet(target: target),
     );
-    if (confirmed != true) return;
-    await ref.read(nestActionsProvider).transition(
+    if (result == null) return;
+    await ref
+        .read(nestActionsProvider)
+        .transition(
           data,
           target,
-          note: failure ? note : null,
+          note: isFailureStatus(target) ? result.note : null,
+          at: result.at,
         );
   }
 
-  Future<bool> _confirmDelete(
-    BuildContext context, {
-    required String title,
-    String? body,
+  Future<void> _confirmThenDelete(
+    BuildContext context,
+    WidgetRef ref, {
     required String confirmKey,
+    required String title,
+    required String trashMessage,
+    required Future<void> Function() delete,
+    required Future<Object?> Function() restore,
   }) async {
-    final ok = await showDialog<bool>(
+    final ok = await showSbConfirm(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: body == null ? null : Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(t.common.cancel),
-          ),
-          QaId(
-            confirmKey,
-            child: FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(t.common.delete),
-            ),
-          ),
-        ],
-      ),
+      title: title,
+      message: t.nests.detail.delete_item_body,
+      confirmLabel: t.common.delete,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+      confirmQaKey: confirmKey,
     );
-    return ok == true;
+    if (!ok || !context.mounted) return;
+    await delete();
+    if (!context.mounted) return;
+    SbToast.show(
+      context,
+      message: trashMessage,
+      actionLabel: t.nests.detail.undo,
+      qaKey: NestsKeys.toast,
+      actionQaKey: NestsKeys.undo,
+      onAction: () async {
+        final result = await restore();
+        if (result == false && context.mounted) {
+          SbToast.show(context, message: t.nests.detail.restore_failed);
+        }
+      },
+    );
   }
 
   Future<void> _openForm(
@@ -138,402 +211,293 @@ class _NestBody extends ConsumerWidget {
     if (context.mounted) await context.push(path);
   }
 
+  Future<void> _addPhoto(BuildContext context, WidgetRef ref) async {
+    final d = t.nests.detail;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    final origin = await showSbSheet<PhotoOrigin>(
+      context: context,
+      title: d.photo_add,
+      builder: (sheetContext) => Column(
+        children: [
+          SbListRow(
+            qaKey: NestsKeys.photoSourceCamera,
+            title: d.photo_source_camera,
+            leading: const Icon(Icons.photo_camera_outlined),
+            onTap: () => Navigator.of(sheetContext).pop(PhotoOrigin.camera),
+          ),
+          SbListRow(
+            qaKey: NestsKeys.photoSourceGallery,
+            title: d.photo_source_gallery,
+            leading: const Icon(Icons.photo_library_outlined),
+            onTap: () => Navigator.of(sheetContext).pop(PhotoOrigin.gallery),
+          ),
+        ],
+      ),
+    );
+    if (origin == null || !context.mounted) return;
+    await ref.read(nestActionsProvider).ensureLocal(data);
+    try {
+      await ref.read(nestActionsProvider).addPhoto(data.nest.id, origin);
+    } on FormatException {
+      if (context.mounted) {
+        SbToast.show(context, message: d.photo_error);
+      }
+    }
+  }
+
+  Future<void> _addVideo(BuildContext context, WidgetRef ref) async {
+    final d = t.nests.detail;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    final origin = await showSbSheet<VideoOrigin>(
+      context: context,
+      title: d.video_add,
+      builder: (sheetContext) => Column(
+        children: [
+          SbListRow(
+            qaKey: NestsKeys.videoSourceCamera,
+            title: d.video_source_camera,
+            leading: const Icon(Icons.videocam_outlined),
+            onTap: () => Navigator.of(sheetContext).pop(VideoOrigin.camera),
+          ),
+          SbListRow(
+            qaKey: NestsKeys.videoSourceGallery,
+            title: d.video_source_gallery,
+            leading: const Icon(Icons.video_library_outlined),
+            onTap: () => Navigator.of(sheetContext).pop(VideoOrigin.gallery),
+          ),
+        ],
+      ),
+    );
+    if (origin == null || !context.mounted) return;
+    final picked = await ref.read(captureVideoSourceProvider).pick(origin);
+    if (picked == null || !context.mounted) return;
+    final adder = ref.read(nestVideoAdderProvider);
+    await ref.read(nestActionsProvider).ensureLocal(data);
+    try {
+      final probe = await adder.probe(picked.path);
+      var start = 0;
+      final limit = mediaSpec.videoMaxDurationMs + MediaSpec.durationToleranceMs;
+      if (probe.durationMs > limit) {
+        if (!context.mounted) return;
+        final chosen = await context.push<int>(
+          '/video-trim',
+          extra: VideoTrimArgs(path: picked.path, durationMs: probe.durationMs),
+        );
+        if (chosen == null) return;
+        start = chosen;
+      }
+      await adder.add(data.nest.id, picked.path, startMs: start, probe: probe);
+    } on VideoException catch (e) {
+      if (context.mounted && e.code != VideoErrorCode.cancelled) {
+        SbToast.show(context, message: videoErrorMessage(e.code.name));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        SbToast.show(context, message: videoErrorMessage('encoderFailed'));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(currentUserProvider);
     final nest = data.nest;
-    final theme = Theme.of(context);
+    final sb = context.sb;
+    final d = t.nests.detail;
     final editable = canEditNest(me, nest);
     final transitions = allowedTransitions(me, nest);
-    final nationalCode = nest.str('national_code');
-    final d = t.nests.detail;
     final base = '/nests/${nest.id}';
-    final contact = nest.str('farmer_contact');
-    final infoRows = <(String, String?)>[
-      (t.nests.fields.season_year, '${nest.seasonYear}'),
-      (t.nests.fields.sheet_type, sheetTypeLabel(nest.str('sheet_type') ?? 'NID')),
-      (t.nests.fields.nest_type, nestTypeLabel(nest.str('nest_type') ?? 'birth')),
-      (t.nests.fields.local_code, nest.str('local_code')),
-      (t.nests.fields.commune_insee, nest.str('commune_insee')),
-      (t.nests.fields.lieu_dit, nest.str('lieu_dit')),
-      (
-        t.nests.fields.habitat,
-        nest.str('habitat') == null ? null : habitatLabel(nest.str('habitat')!),
+    final now = ref.watch(clockProvider).now();
+    final blurKm =
+        ((ref.watch(referenceProvider).value?.blurGridM ?? 5000) / 1000)
+            .toStringAsFixed(0);
+    final media = ref.watch(nestMediaProvider(nest.id)).value ?? const NestMedia();
+    final showContact = canSeeFarmerContact(me, nest);
+    final actions = ref.read(nestActionsProvider);
+
+    final sections = <Widget>[
+      NestHeader(data: data, now: now, blurKm: blurKm),
+      NestMapCard(nest: nest, blurKm: blurKm),
+      NestLifecycleCard(data: data),
+      if (editable)
+        NextStepCard(
+          status: nest.status,
+          transitions: transitions,
+          onTransition: (s) => _transition(context, ref, s),
+        ),
+      LayingGroup(nest: nest),
+      VisitsGroup(
+        visits: data.visits,
+        editable: editable,
+        onAdd: () => _openForm(context, ref, '$base/visits/new'),
+        onEdit: (v) => _openForm(context, ref, '$base/visits/${v.id}/edit'),
+        onDelete: (v) => _confirmThenDelete(
+          context,
+          ref,
+          confirmKey: NestsKeys.itemDeleteConfirm,
+          title: d.delete_item_title,
+          trashMessage: d.trash_visit,
+          delete: () => actions.deleteVisit(v.id),
+          restore: () => actions.restoreVisit(v.id),
+        ),
       ),
-      (t.nests.fields.pair_found_on, _date(nest.str('pair_found_on'))),
-      (t.nests.fields.nest_found_on, _date(nest.str('nest_found_on'))),
-      (t.nests.fields.first_visit_on, _date(nest.str('first_visit_on'))),
-      (t.nests.fields.laying_estimated_on, _date(nest.str('laying_estimated_on'))),
-      (t.nests.fields.fledging_on, _date(nest.str('fledging_on'))),
-      (
-        t.nests.fields.harvest_on,
-        nest.str('harvest_on') == null
-            ? null
-            : '${_date(nest.str('harvest_on'))} (${datePrecisionLabel(nest.str('harvest_precision') ?? 'exact')})',
+      ChicksGroup(
+        chicks: data.chicks,
+        editable: editable,
+        onAdd: () => _openForm(context, ref, '$base/chicks/new'),
+        onEdit: (c) => _openForm(context, ref, '$base/chicks/${c.id}/edit'),
+        onDelete: (c) => _confirmThenDelete(
+          context,
+          ref,
+          confirmKey: NestsKeys.itemDeleteConfirm,
+          title: d.delete_item_title,
+          trashMessage: d.trash_chick,
+          delete: () => actions.deleteChick(c.id),
+          restore: () => actions.restoreChick(c.id),
+        ),
       ),
-      (t.nests.fields.brood_stage, nest.str('brood_stage_first_visit')),
-      (
-        t.nests.fields.drone_used,
-        nest.flag('drone_used')
-            ? '${nest.integer('drone_flights') ?? 0}'
-            : null,
-      ),
-      (t.nests.fields.eggs_count, nest.integer('eggs_count')?.toString()),
-      (t.nests.fields.chicks_max, nest.integer('chicks_max')?.toString()),
-      (
-        t.nests.fields.fledged_total_label,
-        nest.integer('fledged_total')?.toString(),
-      ),
-      (t.nests.fields.failure_cause, nest.str('failure_cause')),
-      (
-        t.nests.fields.protection_method,
-        protectionMethodLabel(nest.str('protection_method') ?? 'NON'),
-      ),
-      (
-        t.nests.fields.moves,
-        nest.moves.isEmpty ? null : '${nest.integer('protection_moves_total_m') ?? 0} m',
-      ),
-      (
-        t.nests.fields.male,
-        _adult(nest, 'male'),
-      ),
-      (
-        t.nests.fields.female,
-        _adult(nest, 'female'),
-      ),
-      (
-        t.nests.fields.farmer_agreement,
-        farmerAgreementLabel(nest.str('farmer_agreement') ?? 'pending'),
-      ),
-      (t.nests.fields.remarks, nest.str('remarks')),
+      if (ProtectionGroup.hasContent(nest)) ProtectionGroup(nest: nest),
+      if (!nest.blurred && (showContact || editable))
+        FarmerGroup(nest: nest, showContact: showContact),
+      if (!nest.blurred || media.photos.isNotEmpty || media.videos.isNotEmpty)
+        MediaGroup(
+          media: media,
+          editable: editable,
+          canDelete: (author) =>
+              author == null || author == me?.id || (me?.isAdmin ?? false),
+          onAddPhoto: () => _addPhoto(context, ref),
+          preparingVideo: ref.watch(
+            nestVideoPreparingProvider.select((m) => m[nest.id]),
+          ),
+          onAddVideo: () => _addVideo(context, ref),
+          onDeleteVideo: (video, _) => _confirmThenDelete(
+            context,
+            ref,
+            confirmKey: NestsKeys.videoDeleteConfirm,
+            title: d.video_delete_title,
+            trashMessage: d.trash_video,
+            delete: () => actions.deleteVideo(video.id),
+            restore: () => actions.restoreVideo(video, nest.id),
+          ),
+          onDeletePhoto: (photo, _) => _confirmThenDelete(
+            context,
+            ref,
+            confirmKey: NestsKeys.photoDeleteConfirm,
+            title: d.photo_delete_title,
+            trashMessage: d.trash_photo,
+            delete: () => actions.deletePhoto(photo, nest.id),
+            restore: () => actions.restorePhoto(photo, nest.id),
+          ),
+        ),
+      InfoGroups(nest: nest),
+      if (data.history.isNotEmpty)
+        SbCard(
+          padding: EdgeInsets.zero,
+          child: SbListRow(
+            qaKey: NestsKeys.history,
+            title: d.history_count(n: data.history.length),
+            chevron: true,
+            onTap: () => showSbSheet<void>(
+              context: context,
+              title: d.history_title,
+              builder: (_) => HistorySheet(events: data.history),
+            ),
+          ),
+        ),
+      if (editable)
+        SbButton(
+          qaKey: NestsKeys.detailEdit,
+          label: d.edit_button,
+          kind: SbButtonKind.tonal,
+          expanded: true,
+          leading: const Icon(Icons.edit_outlined),
+          onPressed: () => _openForm(context, ref, '$base/edit'),
+        ),
     ];
 
     return QaId(
       NestsKeys.detailScreen,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: codes.speciesColors[nest.species],
-                child: const Icon(Icons.egg, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  speciesLabel(nest.species),
-                  style: theme.textTheme.titleLarge,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          QaId(
-            NestsKeys.detailStatus,
-            child: Text(
-              nestStatusLabel(nest.status),
-              style: theme.textTheme.headlineSmall,
-            ),
-          ),
-          QaId(
-            NestsKeys.detailNextAction,
-            child: Text(
-              d.next_action(action: nextActionLabel(nest.status)),
-              style: theme.textTheme.titleMedium,
-            ),
-          ),
-          if (nationalCode != null || !nest.blurred)
-            QaId(
-              NestsKeys.detailNationalCode,
-              child: Text(
-                nationalCode == null
-                    ? d.national_code_pending
-                    : d.national_code(code: nationalCode),
-              ),
-            ),
-          const SizedBox(height: 8),
-          QaId(
-            NestsKeys.detailPrecision,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Chip(
-                avatar: Icon(
-                  nest.blurred ? Icons.blur_on : Icons.place,
-                  size: 18,
-                ),
-                label: Text(
-                  nest.blurred
-                      ? d.precision_blurred(
-                          km: ((ref.watch(referenceProvider).value?.blurGridM ?? 5000) / 1000)
-                              .toStringAsFixed(0),
-                        )
-                      : d.precision_exact,
-                ),
-              ),
-            ),
-          ),
-          if (nest.blurred) Text(d.blurred_hint),
-          if (contact != null)
-            QaId(
-              NestsKeys.detailFarmerContact,
-              child: Text(d.farmer_contact(contact: contact)),
-            ),
-          if (transitions.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(d.transitions, style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in transitions)
-                  QaId(
-                    NestsKeys.transition(s),
-                    child: OutlinedButton(
-                      onPressed: () => _transition(context, ref, s),
-                      child: Text(nestStatusLabel(s)),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 16),
-          Text(d.info, style: theme.textTheme.titleMedium),
-          const Divider(),
-          for (final row in infoRows)
-            if (row.$2 != null && row.$2!.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 4, child: Text(row.$1)),
-                    Expanded(
-                      flex: 5,
-                      child: Text(
-                        row.$2!,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          const SizedBox(height: 16),
-          Text(d.visits, style: theme.textTheme.titleMedium),
-          const Divider(),
-          if (data.visits.isEmpty) Text(d.no_visits),
-          for (var i = 0; i < data.visits.length; i++)
-            QaId(
-              NestsKeys.visit(i),
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  d.visit_line(
-                    date: displayDateTime.format(data.visits[i].visitedAt.toLocal()),
-                    eggs: '${data.visits[i].eggsSeen ?? '—'}',
-                    chicks: '${data.visits[i].chicksSeen ?? '—'}',
-                  ),
-                ),
-                subtitle: data.visits[i].notes == null ||
-                        data.visits[i].notes!.isEmpty
-                    ? null
-                    : Text(data.visits[i].notes!),
-                onTap: editable
-                    ? () => _openForm(
-                          context,
-                          ref,
-                          '$base/visits/${data.visits[i].id}/edit',
-                        )
-                    : null,
-                trailing: editable
-                    ? QaId(
-                        NestsKeys.visitDelete(i),
-                        child: IconButton(
-                          tooltip: d.delete_visit,
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () async {
-                            final ok = await _confirmDelete(
-                              context,
-                              title: d.delete_item_title,
-                              confirmKey: NestsKeys.itemDeleteConfirm,
-                            );
-                            if (ok) {
-                              await ref
-                                  .read(nestActionsProvider)
-                                  .deleteVisit(data.visits[i].id);
-                            }
-                          },
-                        ),
-                      )
-                    : null,
-              ),
-            ),
-          if (editable)
-            QaId(
-              NestsKeys.visitAdd,
-              child: OutlinedButton.icon(
-                onPressed: () => _openForm(context, ref, '$base/visits/new'),
-                icon: const Icon(Icons.add),
-                label: Text(d.add_visit),
-              ),
-            ),
-          const SizedBox(height: 16),
-          Text(d.chicks, style: theme.textTheme.titleMedium),
-          const Divider(),
-          if (data.chicks.isEmpty) Text(d.no_chicks),
-          for (var i = 0; i < data.chicks.length; i++)
-            QaId(
-              NestsKeys.chick(i),
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  d.chick_line(
-                    ring: data.chicks[i].ringNumber ?? '—',
-                    weight: data.chicks[i].weightG == null
-                        ? '—'
-                        : '${data.chicks[i].weightG} g',
-                    sex: chickSexLabel(data.chicks[i].sex),
-                  ),
-                ),
-                subtitle: data.chicks[i].ageDays == null
-                    ? null
-                    : Text(
-                        d.chick_age(
-                          days: '${data.chicks[i].ageDays}',
-                          date: formatIsoDate(data.chicks[i].birthOn),
-                        ),
-                      ),
-                onTap: editable
-                    ? () => _openForm(
-                          context,
-                          ref,
-                          '$base/chicks/${data.chicks[i].id}/edit',
-                        )
-                    : null,
-                trailing: editable
-                    ? QaId(
-                        NestsKeys.chickDelete(i),
-                        child: IconButton(
-                          tooltip: d.delete_chick,
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () async {
-                            final ok = await _confirmDelete(
-                              context,
-                              title: d.delete_item_title,
-                              confirmKey: NestsKeys.itemDeleteConfirm,
-                            );
-                            if (ok) {
-                              await ref
-                                  .read(nestActionsProvider)
-                                  .deleteChick(data.chicks[i].id);
-                            }
-                          },
-                        ),
-                      )
-                    : null,
-              ),
-            ),
-          if (editable)
-            QaId(
-              NestsKeys.chickAdd,
-              child: OutlinedButton.icon(
-                onPressed: () => _openForm(context, ref, '$base/chicks/new'),
-                icon: const Icon(Icons.add),
-                label: Text(d.add_chick),
-              ),
-            ),
-          const SizedBox(height: 16),
-          QaId(
-            NestsKeys.history,
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: Text(d.history, style: theme.textTheme.titleMedium),
-              children: [
-                for (var i = 0; i < data.history.length; i++)
-                  QaId(
-                    NestsKeys.historyEvent(i),
-                    child: ListTile(
-                      dense: true,
-                      title: Text(_event(data.history[i])),
-                      subtitle: _eventSubtitle(data.history[i]),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (editable) ...[
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                QaId(
-                  NestsKeys.detailEdit,
-                  child: FilledButton.icon(
-                    onPressed: () => _openForm(context, ref, '$base/edit'),
-                    icon: const Icon(Icons.edit),
-                    label: Text(d.edit),
-                  ),
-                ),
-                QaId(
-                  NestsKeys.detailDelete,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final ok = await _confirmDelete(
-                        context,
-                        title: d.delete_title,
-                        body: d.delete_body,
-                        confirmKey: NestsKeys.detailDeleteConfirm,
-                      );
-                      if (!ok) return;
-                      await ref.read(nestActionsProvider).deleteNest(nest.id);
-                      if (context.mounted) context.go('/nests');
-                    },
-                    icon: const Icon(Icons.delete_outline),
-                    label: Text(d.delete),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 32),
-        ],
+      child: ListView.separated(
+        padding: EdgeInsets.fromLTRB(sb.margin, 16, sb.margin, 32),
+        itemCount: sections.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 16),
+        itemBuilder: (_, i) => sections[i],
       ),
     );
   }
+}
 
-  String? _date(String? iso) => iso == null ? null : formatIsoDate(iso);
+class _TransitionSheet extends StatefulWidget {
+  const _TransitionSheet({required this.target});
 
-  String? _adult(NestRecord nest, String who) {
-    final identity = nest.str('${who}_identity');
-    if (identity == null || identity == 'unknown') return null;
-    final parts = [
-      adultIdentityLabel(identity),
-      ?nest.str('${who}_tag_code'),
-      ?nest.str('${who}_ring'),
-    ];
-    return parts.join(' · ');
-  }
+  final String target;
 
-  String _event(StatusEvent e) {
-    final date = displayDateTime.format(e.changedAt.toLocal());
-    final to = nestStatusLabel(e.to);
-    final from = e.from;
-    return from == null
-        ? t.nests.detail.history_created(date: date, to: to)
-        : t.nests.detail.history_event(
-            date: date,
-            from: nestStatusLabel(from),
-            to: to,
-          );
-  }
+  @override
+  State<_TransitionSheet> createState() => _TransitionSheetState();
+}
 
-  Widget? _eventSubtitle(StatusEvent e) {
-    final parts = [
-      ?e.actorPseudonym,
-      if (e.note != null && e.note!.isNotEmpty) e.note!,
-    ];
-    return parts.isEmpty ? null : Text(parts.join(' · '));
+class _TransitionSheetState extends State<_TransitionSheet> {
+  DateTime? _date;
+  String _note = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final d = t.nests.detail;
+    final failure = isFailureStatus(widget.target);
+    final today = DateTime.now();
+    final shown = _date ?? today;
+    final isToday =
+        shown.year == today.year &&
+        shown.month == today.month &&
+        shown.day == today.day;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SbPickerField(
+          qaKey: NestsKeys.transitionDate,
+          label: d.transition_date,
+          value: isToday
+              ? '${d.transition_today} · ${SbFormat.date(shown)}'
+              : SbFormat.date(shown),
+          leading: const Icon(Icons.event_rounded),
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: shown,
+              firstDate: DateTime(2000),
+              lastDate: today,
+            );
+            if (picked != null) setState(() => _date = picked);
+          },
+        ),
+        const SizedBox(height: 12),
+        if (failure) ...[
+          SbTextField(
+            qaKey: NestsKeys.transitionNote,
+            label: d.transition_note_failure,
+            maxLines: 3,
+            onChanged: (v) => _note = v,
+          ),
+          const SizedBox(height: 12),
+        ],
+        SbButton(
+          qaKey: NestsKeys.transitionConfirm,
+          label: d.confirm,
+          expanded: true,
+          onPressed: () {
+            final at = _date == null || isToday
+                ? DateTime.now()
+                : DateTime(
+                    shown.year,
+                    shown.month,
+                    shown.day,
+                    today.hour,
+                    today.minute,
+                  );
+            Navigator.of(context).pop((at: at.toUtc(), note: _note));
+          },
+        ),
+      ],
+    );
   }
 }

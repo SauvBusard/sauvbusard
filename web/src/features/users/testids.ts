@@ -1,0 +1,16 @@
+export const TID = {
+  panel: 'user.panel',
+  screen: 'user.screen',
+  loading: 'user.loading',
+  error: 'user.error',
+  notFound: 'user.not_found',
+  reputation: 'user.reputation',
+  endorse: 'user.endorse',
+  endorseCount: 'user.endorse_count',
+  more: 'user.more',
+  report: 'user.report',
+  block: 'user.block',
+  blocked: 'user.blocked',
+  unblock: 'user.unblock',
+  observations: 'user.observations',
+} as const;

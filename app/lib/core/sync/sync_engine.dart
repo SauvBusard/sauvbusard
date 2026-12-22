@@ -5,15 +5,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
 import '../../i18n/strings.g.dart';
+import '../api/models.dart';
 import '../auth/session.dart';
 import '../db/db_provider.dart';
 import '../device/providers.dart';
 import '../qa/qa_id.dart';
 import 'sync_service.dart';
+import 'video_progress.dart';
 
 enum SyncPhase { idle, syncing, upToDate, failed }
 
-enum SyncNotice { conflict }
+enum SyncNotice { conflict, photoRefused }
 
 abstract class SyncEngine {
   Future<void> syncNow();
@@ -41,14 +43,11 @@ void showSyncNotice(SyncNotice notice) {
   if (context == null) return;
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
-  messenger.showSnackBar(
-    SnackBar(
-      content: QaId(
-        'sync.conflict_notice',
-        child: Text(t.sync.conflict_notice),
-      ),
-    ),
-  );
+  final (key, text) = switch (notice) {
+    SyncNotice.conflict => ('sync.conflict_notice', t.sync.conflict_notice),
+    SyncNotice.photoRefused => ('sync.photo_refused', t.sync.photo_refused),
+  };
+  messenger.showSnackBar(SnackBar(content: QaId(key, child: Text(text))));
 }
 
 final syncServiceProvider = Provider<SyncService>((ref) {
@@ -58,11 +57,18 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     clock: ref.watch(clockProvider),
     canSync: () {
       final session = ref.read(sessionProvider);
-      return session is SessionSignedIn && !session.consentRequired;
+      return session is SessionSignedIn &&
+          !session.consentRequired &&
+          !session.user.termsRequired &&
+          !session.user.isPending &&
+          !session.user.deletionPending;
     },
     isOnline: () => ref.read(connectivityProvider).isOnline(),
     onPhase: (phase) => ref.read(syncPhaseProvider.notifier).set(phase),
     onNotice: showSyncNotice,
+    onVideoProgress: (id, progress) =>
+        ref.read(videoUploadProgressProvider.notifier).update(id, progress),
+    onTermsRequired: () => ref.read(sessionProvider.notifier).refreshMe(),
   );
   ref.onDispose(service.dispose);
   return service;
@@ -84,6 +90,13 @@ final syncCoordinatorProvider = Provider<void>((ref) {
       timer = Timer(debounce, () => engine.syncNow());
     }
     lastCount = count;
+  });
+  ref.listen(currentUserProvider, (previous, next) {
+    bool waits(Me? user) =>
+        user == null || user.isPending || user.deletionPending || user.termsRequired;
+    final wasWaiting = previous == null || waits(previous);
+    final waiting = waits(next);
+    if (wasWaiting && !waiting) engine.syncNow();
   });
   ref.listen(onlineProvider, (previous, next) {
     if (previous?.value == false && next.value == true) engine.syncNow();

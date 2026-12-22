@@ -113,10 +113,12 @@ pub async fn endorse(
         return Err(ApiError::forbidden("self_endorsement"));
     }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE id = ?")
-        .bind(&id)
-        .fetch_one(&mut *tx)
-        .await?;
+    let exists: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM users WHERE id = ? AND status = 'active' AND deletion_due_at IS NULL",
+    )
+    .bind(&id)
+    .fetch_one(&mut *tx)
+    .await?;
     if exists == 0 {
         return Err(ApiError::not_found());
     }

@@ -1,0 +1,13 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "nom": "Sud", "code": "S1" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[5.55, 48.45], [5.95, 48.45], [5.95, 48.2], [5.55, 48.2], [5.55, 48.45]]]
+      }
+    }
+  ]
+}

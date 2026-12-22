@@ -1,0 +1,60 @@
+import type { RouteDef } from '../../app/types';
+
+export const routes: RouteDef[] = [
+  {
+    path: '/compte',
+    load: () => import('./AccountPage.svelte'),
+    title: 'Mon compte',
+    crumbs: [{ label: 'Mon compte' }],
+    access: 'user',
+    allowWhenBlocked: true,
+  },
+  {
+    path: '/compte/securite',
+    load: () => import('./SecurityPage.svelte'),
+    title: 'Sécurité',
+    crumbs: [{ label: 'Mon compte', path: '/compte' }, { label: 'Sécurité' }],
+    access: 'user',
+    allowWhenBlocked: true,
+  },
+  {
+    path: '/compte/preferences',
+    load: () => import('./PreferencesPage.svelte'),
+    title: 'Préférences',
+    crumbs: [{ label: 'Mon compte', path: '/compte' }, { label: 'Préférences' }],
+    access: 'user',
+    allowWhenBlocked: true,
+  },
+  {
+    path: '/compte/vues',
+    load: () => import('./ViewsPage.svelte'),
+    title: 'Vues enregistrées',
+    crumbs: [{ label: 'Mon compte', path: '/compte' }, { label: 'Vues enregistrées' }],
+    access: 'user',
+    allowWhenBlocked: true,
+  },
+  {
+    path: '/compte/signalements',
+    load: () => import('./ReportsPage.svelte'),
+    title: 'Mes signalements',
+    crumbs: [{ label: 'Mon compte', path: '/compte' }, { label: 'Mes signalements' }],
+    access: 'user',
+    allowWhenBlocked: true,
+  },
+  {
+    path: '/compte/masques',
+    load: () => import('./BlockedPage.svelte'),
+    title: 'Utilisateurs masqués',
+    crumbs: [{ label: 'Mon compte', path: '/compte' }, { label: 'Utilisateurs masqués' }],
+    access: 'user',
+    allowWhenBlocked: true,
+  },
+  {
+    path: '/compte/donnees',
+    load: () => import('./DataPage.svelte'),
+    title: 'Mes données',
+    crumbs: [{ label: 'Mon compte', path: '/compte' }, { label: 'Mes données' }],
+    access: 'user',
+    allowWhenBlocked: true,
+  },
+];

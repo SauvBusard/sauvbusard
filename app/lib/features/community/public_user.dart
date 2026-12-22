@@ -13,6 +13,7 @@ class PublicUser {
     required this.reputation,
     required this.reputationLevel,
     required this.endorsedByMe,
+    this.blockedByMe = false,
   });
 
   factory PublicUser.fromJson(Map<String, dynamic> json) {
@@ -31,6 +32,7 @@ class PublicUser {
       reputation: intOf('reputation'),
       reputationLevel: json['reputation_level'] as String? ?? 'new',
       endorsedByMe: json['endorsed_by_me'] as bool? ?? false,
+      blockedByMe: json['blocked_by_me'] as bool? ?? false,
     );
   }
 
@@ -47,9 +49,31 @@ class PublicUser {
   final int reputation;
   final String reputationLevel;
   final bool endorsedByMe;
+  final bool blockedByMe;
 
-  String get memberSinceLabel {
+  PublicUser withBlocked(bool value) => PublicUser(
+    id: id,
+    pseudonym: pseudonym,
+    displayName: displayName,
+    role: role,
+    memberSince: memberSince,
+    observationCount: observationCount,
+    nestCount: nestCount,
+    votesUpReceived: votesUpReceived,
+    votesDownReceived: votesDownReceived,
+    endorsementCount: endorsementCount,
+    reputation: reputation,
+    reputationLevel: reputationLevel,
+    endorsedByMe: value ? false : endorsedByMe,
+    blockedByMe: value,
+  );
+
+  DateTime? get memberSinceDate {
     final parts = memberSince.split('-');
-    return parts.length == 2 ? '${parts[1]}/${parts[0]}' : memberSince;
+    if (parts.length != 2) return null;
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    if (year == null || month == null || month < 1 || month > 12) return null;
+    return DateTime(year, month);
   }
 }

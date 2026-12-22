@@ -10,13 +10,34 @@ pub async fn public_user(
     viewer: &Actor,
 ) -> Result<Option<Value>, sqlx::Error> {
     let Some(u) =
-        sqlx::query("SELECT id, pseudonym, display_name, role, created_at FROM users WHERE id = ?")
+        sqlx::query("SELECT id, pseudonym, display_name, role, created_at FROM users WHERE id = ? AND deletion_due_at IS NULL AND (status = 'active' OR ?)")
             .bind(id)
+            .bind(viewer.is_admin())
             .fetch_optional(&mut *conn)
             .await?
     else {
         return Ok(None);
     };
+    if crate::moderation::is_blocked(conn, &viewer.id, Some(id)).await? {
+        let (score, level) = reputation(0, 0, 0);
+        let created: String = u.get("created_at");
+        return Ok(Some(json!({
+            "id": u.get::<String, _>("id"),
+            "pseudonym": crate::moderation::HIDDEN_PSEUDONYM,
+            "display_name": Value::Null,
+            "role": u.get::<String, _>("role"),
+            "member_since": &created[..7],
+            "observation_count": 0,
+            "nest_count": 0,
+            "votes_up_received": 0,
+            "votes_down_received": 0,
+            "endorsement_count": 0,
+            "reputation": score,
+            "reputation_level": level,
+            "endorsed_by_me": false,
+            "blocked_by_me": true,
+        })));
+    }
     let obs: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM observations WHERE author_id = ? AND deleted_at IS NULL",
     )
@@ -71,5 +92,6 @@ pub async fn public_user(
         "reputation": score,
         "reputation_level": level,
         "endorsed_by_me": mine > 0,
+        "blocked_by_me": false,
     })))
 }

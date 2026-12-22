@@ -1,15 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/brand/partner_logo.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import 'auth_layout.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final sb = context.sb;
     return Scaffold(
+      backgroundColor: sb.colors.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -18,18 +21,23 @@ class SplashScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.visibility,
-                      size: 72,
-                      color: theme.colorScheme.primary,
+                    Image.asset(
+                      emblemAsset,
+                      width: 96,
+                      height: 96,
+                      excludeFromSemantics: true,
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      t.shell.app_name,
-                      style: theme.textTheme.headlineMedium,
-                    ),
+                    const SizedBox(height: 16),
+                    Text(t.shell.app_name, style: sb.text.headline),
                     const SizedBox(height: 24),
-                    const CircularProgressIndicator(),
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: sb.colors.primary,
+                      ),
+                    ),
                   ],
                 ),
               ),

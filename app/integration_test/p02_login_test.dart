@@ -10,29 +10,21 @@ void main() {
     await launchApp(tester);
 
     await qaStep(tester, 'P02.01', 'Mauvais mot de passe', () async {
-      await loginFromLoginScreen(
-        tester,
-        'alice@example.test',
-        password: 'mauvais-mdp-123',
-      );
-      await expectTextIn(
-        tester,
-        'auth.error',
-        contains('Email ou mot de passe incorrect'),
-      );
+      await loginFromLoginScreen(tester, 'obs_alice', password: 'mauvais-mdp-123');
+      await expectTextIn(tester, 'auth.error', contains('Pseudonyme ou mot de passe incorrect'));
     });
 
     await qaStep(tester, 'P02.02', 'Bon mot de passe', () async {
       await enterQa(tester, 'auth.login.password', qaPassword);
       expect(fieldValue(tester, 'auth.login.password'), qaPassword);
-      expect(fieldValue(tester, 'auth.login.email'), 'alice@example.test');
+      expect(fieldValue(tester, 'auth.login.email'), 'obs_alice');
       await tapQa(tester, 'auth.login.submit');
       await waitFor(tester, byQa('shell.nav.map'));
     });
 
     await qaStep(tester, 'P02.03', 'Se connecter avec un compte à re-consentir', () async {
       await logoutViaSettings(tester);
-      await loginFromLoginScreen(tester, 'ancien@example.test');
+      await loginFromLoginScreen(tester, 'obs_ancien');
       await waitFor(tester, byQa('consent.screen'));
       expect(find.text('Nouvelle politique de confidentialité'), findsWidgets);
     });
@@ -41,7 +33,7 @@ void main() {
       await tapQa(tester, 'consent.accept');
       await waitFor(tester, byQa('shell.nav.map'));
       await logoutViaSettings(tester);
-      await loginFromLoginScreen(tester, 'ancien@example.test');
+      await loginFromLoginScreen(tester, 'obs_ancien');
       await waitFor(tester, byQa('shell.nav.map'));
       expect(byQa('consent.screen'), findsNothing);
     });

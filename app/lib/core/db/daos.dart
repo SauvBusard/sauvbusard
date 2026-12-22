@@ -60,7 +60,7 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   }
 }
 
-@DriftAccessor(tables: [Observations, PhotosLocal, Outbox])
+@DriftAccessor(tables: [Observations, PhotosLocal, VideosLocal, Outbox])
 class ObservationsDao extends DatabaseAccessor<AppDatabase>
     with _$ObservationsDaoMixin {
   ObservationsDao(super.db);
@@ -69,6 +69,8 @@ class ObservationsDao extends DatabaseAccessor<AppDatabase>
     ObservationsCompanion row, {
     List<PhotosLocalCompanion> newPhotos = const [],
     List<String> removedPhotoIds = const [],
+    List<VideosLocalCompanion> newVideos = const [],
+    List<String> removedVideoIds = const [],
     required DateTime now,
   }) {
     return transaction(() async {
@@ -76,6 +78,21 @@ class ObservationsDao extends DatabaseAccessor<AppDatabase>
       final id = row.id.value;
       for (final photo in newPhotos) {
         await into(photosLocal).insertOnConflictUpdate(photo);
+      }
+      for (final video in newVideos) {
+        await into(videosLocal).insertOnConflictUpdate(video);
+      }
+      for (final videoId in removedVideoIds) {
+        final existing = await (select(videosLocal)
+              ..where((v) => v.id.equals(videoId)))
+            .getSingleOrNull();
+        if (existing == null) continue;
+        if (existing.readyAt == null) {
+          await (delete(videosLocal)..where((v) => v.id.equals(videoId))).go();
+        } else {
+          await (update(videosLocal)..where((v) => v.id.equals(videoId)))
+              .write(VideosLocalCompanion(deletedAt: Value(now.toUtc())));
+        }
       }
       for (final photoId in removedPhotoIds) {
         final existing = await (select(photosLocal)
@@ -98,6 +115,18 @@ class ObservationsDao extends DatabaseAccessor<AppDatabase>
       await (update(observations)..where((o) => o.id.equals(id))).write(
         ObservationsCompanion(
           deletedAt: Value(now.toUtc()),
+          updatedAt: Value(now.toUtc()),
+        ),
+      );
+      await db.outboxDao.enqueue(OutboxEntity.observation, id, now);
+    });
+  }
+
+  Future<void> restore(String id, DateTime now) {
+    return transaction(() async {
+      await (update(observations)..where((o) => o.id.equals(id))).write(
+        ObservationsCompanion(
+          deletedAt: const Value(null),
           updatedAt: Value(now.toUtc()),
         ),
       );
@@ -151,9 +180,22 @@ class ObservationsDao extends DatabaseAccessor<AppDatabase>
         .get();
   }
 
+  Future<List<VideosLocalData>> videos(String observationId) {
+    return (select(videosLocal)
+          ..where(
+            (v) => v.observationId.equals(observationId) & v.deletedAt.isNull(),
+          )
+          ..orderBy([(v) => OrderingTerm.asc(v.createdAt)]))
+        .get();
+  }
+
   Future<void> markPhotoUploaded(String id, DateTime now) {
     return (update(photosLocal)..where((p) => p.id.equals(id))).write(
-      PhotosLocalCompanion(uploadedAt: Value(now.toUtc()), data: const Value(null)),
+      PhotosLocalCompanion(
+        uploadedAt: Value(now.toUtc()),
+        data: const Value(null),
+        thumb: const Value(null),
+      ),
     );
   }
 }
@@ -192,6 +234,42 @@ class NestsDao extends DatabaseAccessor<AppDatabase> with _$NestsDaoMixin {
         ),
       );
       await db.outboxDao.enqueue(OutboxEntity.nest, id, now);
+    });
+  }
+
+  Future<void> restoreNest(String id, DateTime now) {
+    return transaction(() async {
+      await (update(nests)..where((n) => n.id.equals(id))).write(
+        NestsCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(now.toUtc()),
+        ),
+      );
+      await db.outboxDao.enqueue(OutboxEntity.nest, id, now);
+    });
+  }
+
+  Future<void> restoreVisit(String id, DateTime now) {
+    return transaction(() async {
+      await (update(nestVisits)..where((v) => v.id.equals(id))).write(
+        NestVisitsCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(now.toUtc()),
+        ),
+      );
+      await db.outboxDao.enqueue(OutboxEntity.nestVisit, id, now);
+    });
+  }
+
+  Future<void> restoreChick(String id, DateTime now) {
+    return transaction(() async {
+      await (update(nestChicks)..where((c) => c.id.equals(id))).write(
+        NestChicksCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(now.toUtc()),
+        ),
+      );
+      await db.outboxDao.enqueue(OutboxEntity.nestChick, id, now);
     });
   }
 

@@ -1,60 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../i18n/strings.g.dart';
+import '../../core/ui/ui.dart';
 import 'observation_detail_controller.dart';
 import 'observation_view.dart';
 
-class ObservationPhoto extends ConsumerWidget {
-  const ObservationPhoto({
+class PhotoImage extends ConsumerWidget {
+  const PhotoImage({
     super.key,
     required this.photo,
-    required this.height,
-    required this.index,
-  });
-
-  final PhotoRef photo;
-  final double height;
-  final int index;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return InkWell(
-      onTap: () => showDialog<void>(
-        context: context,
-        builder: (_) => Dialog(
-          child: InteractiveViewer(
-            child: _PhotoContent(photo: photo, full: true, fit: BoxFit.contain),
-          ),
-        ),
-      ),
-      child: Semantics(
-        label: t.observations.photo(n: index + 1),
-        image: true,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: SizedBox(
-            height: height,
-            child: AspectRatio(
-              aspectRatio: 4 / 3,
-              child: _PhotoContent(
-                photo: photo,
-                full: false,
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PhotoContent extends ConsumerWidget {
-  const _PhotoContent({
-    required this.photo,
-    required this.full,
-    required this.fit,
+    this.full = false,
+    this.fit = BoxFit.cover,
   });
 
   final PhotoRef photo;
@@ -65,15 +21,56 @@ class _PhotoContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bytes = photo.bytes;
     if (bytes != null) {
-      return Image.memory(bytes, fit: fit, cacheWidth: full ? null : 480);
+      return Image.memory(
+        bytes,
+        fit: fit,
+        cacheWidth: full ? null : 960,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => const _BrokenImage(),
+      );
     }
-    final url = full ? (photo.urlFull ?? photo.urlThumb) : photo.urlThumb;
-    if (url == null) return const Icon(Icons.image_not_supported_outlined);
-    final loaded = ref.watch(photoBytesProvider(url));
+    final url = full
+        ? (photo.urlFull ?? photo.urlThumb)
+        : (photo.urlThumb ?? photo.urlFull);
+    return UrlImage(url: url, fit: fit);
+  }
+}
+
+class UrlImage extends ConsumerWidget {
+  const UrlImage({super.key, required this.url, this.fit = BoxFit.cover});
+
+  final String? url;
+  final BoxFit fit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final address = url;
+    if (address == null) return const _BrokenImage();
+    final loaded = ref.watch(photoBytesProvider(address));
     return loaded.when(
-      data: (data) => Image.memory(data, fit: fit),
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => const Icon(Icons.image_not_supported_outlined),
+      data: (data) => Image.memory(
+        data,
+        fit: fit,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => const _BrokenImage(),
+      ),
+      loading: () => ColoredBox(color: context.sb.colors.surfaceSunken),
+      error: (_, _) => const _BrokenImage(),
+    );
+  }
+}
+
+class _BrokenImage extends StatelessWidget {
+  const _BrokenImage();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sb.colors;
+    return ColoredBox(
+      color: c.surfaceSunken,
+      child: Center(
+        child: Icon(Icons.image_not_supported_outlined, color: c.inkMuted),
+      ),
     );
   }
 }

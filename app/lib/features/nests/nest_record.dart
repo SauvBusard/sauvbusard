@@ -32,6 +32,9 @@ class NestRecord {
   String? get authorId => json['author_id'] as String?;
   String? get sectorId => json['sector_id'] as String?;
   bool get blurred => json['location_precision'] == 'blurred';
+  bool get authorHidden => json['author_hidden'] == true;
+  bool get underReview => json['under_review'] == true;
+  String? get authorPseudonym => json['author_pseudonym'] as String?;
   double get lat => (json['lat'] as num).toDouble();
   double get lon => (json['lon'] as num).toDouble();
 

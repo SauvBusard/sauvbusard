@@ -29,7 +29,7 @@ void main() {
   testWidgets('P15 Export CSV', (tester) async {
     final ids = loadIds();
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
 
     await qaStep(tester, 'P15.01', 'Télécharger les observations (CSV)', () async {
       await tapQa(tester, 'shell.nav.stats');

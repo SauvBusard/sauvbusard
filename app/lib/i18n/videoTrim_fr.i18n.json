@@ -1,0 +1,11 @@
+{
+  "title": "Choisir le passage",
+  "intro": "Cette vidéo dure plus de 30 secondes. Faites glisser le cadre pour choisir le passage conservé.",
+  "window": "Passage conservé",
+  "window_value": "de $start à $end",
+  "total": "Durée de la vidéo : $total",
+  "window_semantic": "Passage conservé de $start à $end, $seconds secondes",
+  "confirm": "Utiliser ce passage",
+  "cancel": "Annuler",
+  "frame_failed": "Image indisponible"
+}

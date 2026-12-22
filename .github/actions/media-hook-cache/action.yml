@@ -1,0 +1,17 @@
+name: busard_media hook cache
+description: Cache the pinned jpegli and Highway archives and the native build output of the busard_media build hook
+
+inputs:
+  scope:
+    description: Cache key suffix, one per job type
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          app/.dart_tool/hooks_runner
+          app/packages/busard_media/.dart_tool/hooks_runner
+        key: busard-media-hook-${{ inputs.scope }}-${{ runner.os }}-${{ hashFiles('app/packages/busard_media/hook/build.dart', 'app/packages/busard_media/native/**') }}

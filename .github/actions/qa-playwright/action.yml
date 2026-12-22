@@ -1,0 +1,14 @@
+name: QA Playwright browsers
+description: Install the cached Chromium and its system dependencies
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: playwright
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('qa/pnpm-lock.yaml') }}
+    - if: steps.playwright.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm -C qa exec playwright install chromium

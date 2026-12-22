@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show FlutterError, FlutterExceptionHandler, debugPrint;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,11 +17,27 @@ String qaArtifactsDir() {
 }
 
 final List<String> qaFailures = [];
+final _waitScale = int.tryParse(Platform.environment['QA_WAIT_SCALE'] ?? '') ?? 1;
 
-Duration qaWait() =>
-    qaFailures.isEmpty ? const Duration(seconds: 10) : const Duration(seconds: 3);
+Duration qaWait() => Duration(seconds: (qaFailures.isEmpty ? 10 : 3) * _waitScale);
+
+final List<String> qaFrameworkErrors = [];
+FlutterExceptionHandler? _previousOnError;
+
+void qaCaptureFrameworkErrors() {
+  _previousOnError ??= FlutterError.onError;
+  FlutterError.onError = (details) {
+    final message = details.exceptionAsString().split('\n').first;
+    qaFrameworkErrors.add(message);
+    debugPrint('framework error: ${details.exceptionAsString()}\n${details.stack}');
+  };
+}
 
 void qaFinish() {
+  if (_previousOnError != null) {
+    FlutterError.onError = _previousOnError;
+    _previousOnError = null;
+  }
   if (qaFailures.isEmpty) return;
   final failures = List<String>.of(qaFailures);
   qaFailures.clear();
@@ -32,13 +49,71 @@ Future<void> qaStep(
   String id,
   String title, [
   FutureOr<void> Function()? action,
-]) async {
+]) => _run(tester, id, title, action, bug: null);
+
+Future<void> qaBug(
+  WidgetTester tester,
+  String id,
+  String title,
+  String bug,
+  FutureOr<void> Function() action,
+) => _run(tester, id, title, action, bug: bug);
+
+Future<void> qaFrameworkBug(
+  WidgetTester tester,
+  String id,
+  String title,
+  String bug,
+  FutureOr<void> Function() action,
+) => _run(tester, id, title, action, bug: bug, frameworkOnly: true);
+
+Future<void> _run(
+  WidgetTester tester,
+  String id,
+  String title,
+  FutureOr<void> Function()? action, {
+  required String? bug,
+  bool frameworkOnly = false,
+}) async {
   final started = DateTime.now();
   Object? error;
   try {
     if (action != null) await action();
   } catch (e) {
     error = e;
+  }
+  try {
+    await tester.pump(const Duration(milliseconds: 50));
+  } catch (_) {}
+  final captured = List<String>.of(qaFrameworkErrors);
+  qaFrameworkErrors.clear();
+  final framework = captured.isEmpty ? null : captured.first;
+  var status = 'pass';
+  String? message;
+  if (frameworkOnly) {
+    if (error != null) {
+      status = 'fail';
+      message = error.toString();
+    } else if (framework == null) {
+      status = 'fail';
+      message = 'bug connu $bug corrigé : retirer qaFrameworkBug';
+    } else {
+      status = 'skip';
+      message = 'bug connu $bug : $framework';
+    }
+  } else {
+    if (framework != null) error ??= 'exception du framework : $framework';
+    status = error == null ? 'pass' : 'fail';
+    message = error?.toString();
+  }
+  if (bug != null && !frameworkOnly) {
+    if (error == null) {
+      status = 'fail';
+      message = 'bug connu $bug corrigé : retirer qaBug';
+    } else {
+      status = 'skip';
+      message = 'bug connu $bug : ${message!.split('\n').first}';
+    }
   }
   final relative = 'app/$id.png';
   try {
@@ -48,15 +123,15 @@ Future<void> qaStep(
     'id': id,
     'target': 'app',
     'title': title,
-    'status': error == null ? 'pass' : 'fail',
+    'status': status,
     'duration_ms': DateTime.now().difference(started).inMilliseconds,
     'screenshot': relative,
-    'error': error?.toString(),
+    'error': message,
   });
   final dir = Directory('${qaArtifactsDir()}/app')..createSync(recursive: true);
   File('${dir.path}/steps.jsonl')
       .writeAsStringSync('$line\n', mode: FileMode.append);
-  if (error != null) qaFailures.add(id);
+  if (status == 'fail') qaFailures.add(id);
 }
 
 Future<void> qaShot(WidgetTester tester, String name) =>

@@ -5,9 +5,7 @@ import { expect } from '@playwright/test'
 export const tid = (page: Page, id: string) => page.getByTestId(id)
 
 export async function download(page: Page, click: () => Promise<void>): Promise<{ name: string; path: string; size: number }> {
-  const waiting = page.waitForEvent('download')
-  await click()
-  const d: Download = await waiting
+  const [d]: [Download, void] = await Promise.all([page.waitForEvent('download'), click()])
   const path = await d.path()
   return { name: d.suggestedFilename(), path, size: statSync(path).size }
 }

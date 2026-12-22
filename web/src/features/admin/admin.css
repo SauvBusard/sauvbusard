@@ -1,0 +1,56 @@
+.adm-page {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  max-width: 1280px;
+  min-width: 0;
+}
+.adm-page > * {
+  min-width: 0;
+}
+.adm-toolbar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.adm-toolbar .grow {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+.adm-toolbar .sel {
+  min-width: 160px;
+}
+.adm-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.adm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  font: var(--text-sm);
+}
+.adm-warn {
+  color: var(--warning-text);
+}
+.adm-danger {
+  color: var(--danger);
+}
+.adm-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  font: var(--text-md);
+}
+.adm-dl dt {
+  color: var(--text-muted);
+}
+.adm-dl dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

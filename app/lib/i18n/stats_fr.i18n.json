@@ -7,7 +7,9 @@
     "all_areas": "Toutes les zones",
     "species": "Espèce",
     "all_species": "Toutes les espèces",
-    "summary": "$year · $area · $species"
+    "summary": "$year · $area · $species",
+    "reset": "Réinitialiser les filtres",
+    "sheet_title": "Filtrer par $name"
   },
   "tiles": {
     "pairs_observed": "Couples observés",
@@ -51,9 +53,34 @@
       "label": "Libellé",
       "year": "Année",
       "month": "Mois",
-      "success_rate": "Réussite"
+      "success_rate": "Réussite",
+      "species": "Espèce",
+      "pairs": "Couples"
     },
-    "not_filled": "Non renseigné"
+    "not_filled": "Non renseigné",
+    "messages": {
+      "phenology": "Nombre par semaine, du premier au dernier relevé",
+      "areas": "Nids suivis par département",
+      "habitats": "Nids suivis par culture d'accueil",
+      "protections": "Nids suivis par mode de protection",
+      "years": "Jeunes à l'envol par saison",
+      "effort": "Observations par mois",
+      "species": "Couples observés par espèce"
+    },
+    "species": "Espèces",
+    "see_data": "Voir les données",
+    "data_title": "$chart : données",
+    "export_png_label": "Exporter « $chart » en PNG",
+    "others": "Autres",
+    "week_short": "sem. $n",
+    "png_footer": "SauvBusard · LPO 54-55-88",
+    "png_date": "Exporté le $date",
+    "current_season": "saison en cours",
+    "tooltip": "$label : $value",
+    "empty_hint": "Essayez une autre année ou toutes les zones.",
+    "series_short": {
+      "breeding_observations": "Reproduction"
+    }
   },
   "months(map)": {
     "1": "janv.",
@@ -77,5 +104,28 @@
     "nests": "Bordereau des nids (CSV)",
     "hint": "Données publiques : positions floutées, observateurs pseudonymisés.",
     "error": "Export impossible"
+  },
+  "heading": "Statistiques",
+  "sections": {
+    "nests": "Nids",
+    "effort": "Activité",
+    "charts": "Graphiques"
+  },
+  "tiles_short": {
+    "nests_located": "Localisés",
+    "nests_with_intervention": "Avec intervention",
+    "nests_success": "Succès",
+    "nests_failed": "Échecs"
+  },
+  "hero": {
+    "protection": "dont $n grâce à la protection",
+    "no_protection": "Aucun envol grâce à la protection"
+  },
+  "rate": {
+    "of_one": "$success nid sur $total",
+    "of_other": "$success nids sur $total",
+    "small": "petit échantillon",
+    "none": "Aucun nid terminé",
+    "small_hint": "Moins de $n nids terminés : à lire avec prudence."
   }
 }

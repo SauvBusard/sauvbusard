@@ -9,6 +9,7 @@ import '../../core/db/database.dart';
 import '../../core/db/db_provider.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'form_widgets.dart';
 import 'nest_rules.dart';
@@ -36,6 +37,9 @@ class _VisitFormScreenState extends ConsumerState<VisitFormScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ScaffoldMessenger.of(context).clearSnackBars();
+    });
     _load();
   }
 
@@ -113,11 +117,19 @@ class _VisitFormScreenState extends ConsumerState<VisitFormScreen> {
           now: now,
         );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(t.nests.visit.saved)),
-    );
+    SbToast.show(context, message: t.nests.visit.saved);
     context.pop();
   }
+
+  PreferredSizeWidget _bar(String title) => SbAppBar.preferred(
+        context,
+        SbAppBar(
+          title: title,
+          leading: SbLeading.close,
+          onLeading: () => context.pop(),
+          leadingLabel: t.common.close,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -126,49 +138,50 @@ class _VisitFormScreenState extends ConsumerState<VisitFormScreen> {
         : t.nests.visit_edit_title;
     if (_loading) {
       return Scaffold(
-        appBar: AppBar(title: Text(title)),
-        body: const Center(child: CircularProgressIndicator()),
+        appBar: _bar(title),
+        body: const Padding(
+          padding: EdgeInsets.all(16),
+          child: SbSkeleton(kind: SbSkeletonKind.list, count: 3),
+        ),
       );
     }
+    final sb = context.sb;
     final errors = _errors();
     final f = t.nests.visit;
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: _bar(title),
       body: QaId(
         NestsKeys.visitScreen,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(sb.margin, 16, sb.margin, 32),
           children: [
-            QaId(
-              NestsKeys.visitVisitedAt,
-              child: InkWell(
-                onTap: _pickDateTime,
-                child: InputDecorator(
-                  decoration: InputDecoration(
-                    labelText: f.visited_at,
-                    suffixIcon: const Icon(Icons.event),
-                  ),
-                  child: Text(displayDateTime.format(_visitedAt)),
-                ),
-              ),
+            SbPickerField(
+              qaKey: NestsKeys.visitVisitedAt,
+              label: f.visited_at,
+              value: displayDateTime.format(_visitedAt),
+              leading: const Icon(Icons.event_rounded),
+              errorText: _visitedAt.isAfter(
+                ref.read(clockProvider).now().add(const Duration(minutes: 5)),
+              )
+                  ? f.future
+                  : null,
+              onTap: _pickDateTime,
             ),
-            const SizedBox(height: 12),
-            FormText(
+            const SizedBox(height: 20),
+            FormCount(
               qaKey: NestsKeys.visitEggsSeen,
               label: f.eggs_seen,
               value: _eggs,
-              number: true,
               onChanged: (v) => setState(() => _eggs = v),
             ),
             const SizedBox(height: 12),
-            FormText(
+            FormCount(
               qaKey: NestsKeys.visitChicksSeen,
               label: f.chicks_seen,
               value: _chicks,
-              number: true,
               onChanged: (v) => setState(() => _chicks = v),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
             FormText(
               qaKey: NestsKeys.visitNotes,
               label: f.notes,
@@ -176,34 +189,19 @@ class _VisitFormScreenState extends ConsumerState<VisitFormScreen> {
               maxLines: 4,
               onChanged: (v) => setState(() => _notes = v),
             ),
-            if (errors.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              QaId(
-                NestsKeys.visitValidationError,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final e in errors)
-                      Text(
-                        e,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 24),
-            QaId(
-              NestsKeys.visitSave,
-              child: FilledButton.icon(
-                onPressed: errors.isEmpty && !_saving ? _save : null,
-                icon: const Icon(Icons.check),
-                label: Text(t.common.save),
-              ),
-            ),
           ],
+        ),
+      ),
+      bottomNavigationBar: SbStickyActionBar(
+        reason: errors.isEmpty ? null : errors.join('\n'),
+        reasonQaKey: NestsKeys.visitValidationError,
+        primary: SbButton(
+          qaKey: NestsKeys.visitSave,
+          label: t.common.save,
+          expanded: true,
+          leading: const Icon(Icons.check_rounded),
+          loading: _saving,
+          onPressed: errors.isEmpty && !_saving ? _save : null,
         ),
       ),
     );

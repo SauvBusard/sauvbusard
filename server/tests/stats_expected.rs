@@ -11,7 +11,13 @@ async fn qa_app() -> TestApp {
     let app = TestApp::with_args(SALT).await;
     let path = format!("{}/../qa/seed/dataset.json", env!("CARGO_MANIFEST_DIR"));
     let doc: Value = serde_json::from_slice(&std::fs::read(path).expect("dataset")).expect("json");
-    seed::run(&app.state, &doc).await.expect("seed");
+    seed::run_in(
+        &app.state,
+        &doc,
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../qa/seed"),
+    )
+    .await
+    .expect("seed");
     app
 }
 

@@ -5,14 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/api/models.dart';
+import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/db/app_prefs.dart';
-import '../../core/api/problem.dart';
-import '../../core/qa/qa_id.dart';
+import '../../core/reference/labels.dart';
 import '../../core/ui/share_feedback.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
-import 'edit_profile_dialog.dart';
+import 'membership_card_screen.dart';
 import 'settings_keys.dart';
+import 'settings_page.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -22,144 +25,176 @@ class SettingsScreen extends ConsumerWidget {
     final prefs = ref.watch(appPrefsProvider);
     final notifier = ref.read(appPrefsProvider.notifier);
     final user = ref.watch(currentUserProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(t.settings.title)),
-      body: ListView(
+    final s = t.settings;
+    return SettingsPage(
+      title: s.title,
+      parent: '/map',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (user != null)
-            ListTile(
-              leading: const Icon(Icons.person),
-              title: Text(t.settings.account(pseudonym: user.pseudonym)),
-            ),
-          QaId(
-            SettingsKeys.publicProfile,
-            child: ListTile(
-              leading: const Icon(Icons.badge_outlined),
-              title: Text(t.settings.public_profile),
-              onTap: user == null
-                  ? null
-                  : () => context.push('/users/${user.id}'),
-            ),
+          if (user != null) _Header(user: user),
+          SettingsGroup(
+            title: s.section_account,
+            children: [
+              SbListRow(
+                qaKey: SettingsKeys.editProfile,
+                leading: const Icon(Icons.edit_outlined),
+                title: s.edit_profile,
+                chevron: true,
+                onTap: user == null ? null : () => context.push('/settings/profile'),
+              ),
+            ],
           ),
-          QaId(
-            SettingsKeys.editProfile,
-            child: ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(t.settings.edit_profile),
-              onTap: user == null ? null : () => _editProfile(context, ref),
-            ),
+          SettingsGroup(
+            title: s.section_entry,
+            children: [
+              SbListRow(
+                qaKey: SettingsKeys.rememberLast,
+                leading: const Icon(Icons.history_rounded),
+                title: s.remember_last,
+                subtitle: s.remember_last_hint,
+                switchValue: prefs.rememberLast,
+                onSwitch: notifier.setRememberLast,
+              ),
+            ],
           ),
-          const Divider(),
-          QaId(
-            SettingsKeys.rememberLast,
-            child: SwitchListTile(
-              title: Text(t.settings.remember_last),
-              value: prefs.rememberLast,
-              onChanged: notifier.setRememberLast,
-            ),
+          SettingsGroup(
+            title: s.section_display,
+            children: [
+              _ThemeRow(
+                value: prefs.themeMode,
+                sun: prefs.sunMode,
+                onChanged: notifier.setThemeMode,
+              ),
+              SbListRow(
+                qaKey: SettingsKeys.sunMode,
+                leading: const Icon(Icons.wb_sunny_outlined),
+                title: s.sun_mode,
+                subtitle: s.sun_mode_hint,
+                trailing: const _SunPreview(),
+                switchValue: prefs.sunMode,
+                onSwitch: notifier.setSunMode,
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.settings.theme,
-                  style: Theme.of(context).textTheme.labelLarge,
+          SettingsGroup(
+            title: s.section_security,
+            children: [
+              SbListRow(
+                qaKey: SettingsKeys.security,
+                leading: const Icon(Icons.shield_outlined),
+                title: s.security,
+                subtitle: (user?.totpEnabled ?? false) ? s.security_on : s.security_off,
+                chevron: true,
+                onTap: () => context.push('/settings/security'),
+              ),
+              if (user?.membershipCard.isRequired ?? false)
+                SbListRow(
+                  qaKey: SettingsKeys.membershipCard,
+                  leading: const Icon(Icons.badge_outlined),
+                  title: s.membership_card,
+                  subtitle: membershipCardStatusText(user!.membershipCard),
+                  chevron: true,
+                  onTap: () => context.push('/settings/membership-card'),
                 ),
-                const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: 'system',
-                      label: QaId(
-                        SettingsKeys.themeSystem,
-                        child: Text(t.settings.theme_system),
-                      ),
-                    ),
-                    ButtonSegment(
-                      value: 'light',
-                      label: QaId(
-                        SettingsKeys.themeLight,
-                        child: Text(t.settings.theme_light),
-                      ),
-                    ),
-                    ButtonSegment(
-                      value: 'dark',
-                      label: QaId(
-                        SettingsKeys.themeDark,
-                        child: Text(t.settings.theme_dark),
-                      ),
-                    ),
-                  ],
-                  selected: {prefs.themeMode},
-                  onSelectionChanged: (s) => notifier.setThemeMode(s.first),
+            ],
+          ),
+          SettingsGroup(
+            title: s.section_community,
+            children: [
+              SbListRow(
+                qaKey: SettingsKeys.myReports,
+                leading: const Icon(Icons.flag_outlined),
+                title: s.my_reports,
+                subtitle: s.my_reports_hint,
+                chevron: true,
+                onTap: () => context.push('/settings/reports'),
+              ),
+              SbListRow(
+                qaKey: SettingsKeys.blockedUsers,
+                leading: const Icon(Icons.block_rounded),
+                title: s.blocked_users,
+                chevron: true,
+                onTap: () => context.push('/settings/blocked'),
+              ),
+            ],
+          ),
+          SettingsGroup(
+            title: s.section_data,
+            children: [
+              SbListRow(
+                qaKey: SettingsKeys.trash,
+                leading: const Icon(Icons.delete_outline_rounded),
+                title: s.trash,
+                subtitle: s.trash_hint,
+                chevron: true,
+                onTap: () => context.push('/settings/trash'),
+              ),
+              SbListRow(
+                qaKey: SettingsKeys.exportData,
+                leading: const Icon(Icons.file_download_outlined),
+                title: s.export_data,
+                subtitle: s.export_data_hint,
+                chevron: true,
+                onTap: () => _export(context, ref),
+              ),
+            ],
+          ),
+          if (user?.isAdmin ?? false)
+            SettingsGroup(
+              title: s.section_admin,
+              children: [
+                SbListRow(
+                  qaKey: SettingsKeys.audit,
+                  leading: const Icon(Icons.fact_check_outlined),
+                  title: s.audit_open,
+                  subtitle: s.audit_hint,
+                  chevron: true,
+                  onTap: () => context.push('/settings/audit'),
                 ),
               ],
             ),
-          ),
-          QaId(
-            SettingsKeys.sunMode,
-            child: SwitchListTile(
-              title: Text(t.settings.sun_mode),
-              subtitle: Text(t.settings.sun_mode_hint),
-              value: prefs.sunMode,
-              onChanged: notifier.setSunMode,
-            ),
-          ),
-          const Divider(),
-          QaId(
-            SettingsKeys.exportData,
-            child: ListTile(
-              leading: const Icon(Icons.download_outlined),
-              title: Text(t.settings.export_data),
-              subtitle: Text(t.settings.export_data_hint),
-              onTap: () => _export(context, ref),
-            ),
-          ),
-          QaId(
-            SettingsKeys.deleteAccount,
-            child: ListTile(
-              leading: const Icon(Icons.person_remove_outlined),
-              title: Text(t.settings.delete_account),
-              onTap: () => context.push('/settings/delete'),
-            ),
-          ),
-          if (user?.isAdmin ?? false)
-            QaId(
-              SettingsKeys.audit,
-              child: ListTile(
-                leading: const Icon(Icons.fact_check_outlined),
-                title: Text(t.settings.audit_open),
-                onTap: () => context.push('/settings/audit'),
+          SettingsGroup(
+            title: s.section_help,
+            children: [
+              SbListRow(
+                qaKey: SettingsKeys.privacyPolicy,
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: s.privacy_policy,
+                chevron: true,
+                onTap: () => context.push('/privacy'),
               ),
-            ),
-          const Divider(),
-          QaId(
-            SettingsKeys.privacyPolicy,
-            child: ListTile(
-              leading: const Icon(Icons.privacy_tip_outlined),
-              title: Text(t.settings.privacy_policy),
-              onTap: () => context.push('/privacy'),
-            ),
+              SbListRow(
+                qaKey: SettingsKeys.rules,
+                leading: const Icon(Icons.gavel_rounded),
+                title: s.rules,
+                chevron: true,
+                onTap: () => context.push('/rules'),
+              ),
+              SbListRow(
+                qaKey: SettingsKeys.about,
+                leading: const Icon(Icons.info_outline_rounded),
+                title: s.about,
+                chevron: true,
+                onTap: () => context.push('/about'),
+              ),
+            ],
           ),
-          QaId(
-            SettingsKeys.about,
-            child: ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: Text(t.settings.about),
-              onTap: () => context.push('/about'),
-            ),
+          SbButton(
+            qaKey: SettingsKeys.logout,
+            label: s.logout,
+            kind: SbButtonKind.outline,
+            expanded: true,
+            leading: const Icon(Icons.logout_rounded),
+            onPressed: () => ref.read(sessionProvider.notifier).logout(),
           ),
-          const Divider(),
-          QaId(
-            SettingsKeys.logout,
-            child: ListTile(
-              leading: const Icon(Icons.logout),
-              title: Text(t.settings.logout),
-              onTap: () => ref.read(sessionProvider.notifier).logout(),
-            ),
+          const SizedBox(height: 8),
+          SbListRow(
+            qaKey: SettingsKeys.deleteAccount,
+            leading: const Icon(Icons.person_remove_outlined),
+            title: s.delete_account,
+            danger: true,
+            onTap: () => context.push('/settings/delete'),
           ),
         ],
       ),
@@ -168,9 +203,7 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _export(BuildContext context, WidgetRef ref) async {
     try {
-      final json = await ref
-          .read(apiClientProvider)
-          .get('/me/export', (d) => d);
+      final json = await ref.read(apiClientProvider).get('/me/export', (d) => d);
       final bytes = Uint8List.fromList(
         utf8.encode(const JsonEncoder.withIndent('  ').convert(json)),
       );
@@ -184,23 +217,155 @@ class SettingsScreen extends ConsumerWidget {
       );
     } on ApiException catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e.isNetwork ? t.common.error_network : t.settings.export_failed,
-          ),
-        ),
+      SbToast.show(
+        context,
+        message: e.isNetwork ? t.common.error_network : t.settings.export_failed,
       );
     }
   }
+}
 
-  Future<void> _editProfile(BuildContext context, WidgetRef ref) async {
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (_) => const EditProfileDialog(),
+class _Header extends StatelessWidget {
+  const _Header({required this.user});
+
+  final Me user;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final display = user.displayName;
+    final stacked = sbTextScale(context) > 1.3;
+    final avatar = SbAvatar(name: user.pseudonym, size: 72, semanticLabel: user.pseudonym);
+    final identity = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          user.pseudonym,
+          style: sb.text.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        Text(
+          display == null || display.isEmpty
+              ? roleLabel(user.role)
+              : '${roleLabel(user.role)} \u00B7 $display',
+          style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted),
+        ),
+      ],
     );
-    if (saved != true || !context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(t.settings.profile.saved)));
+    final profile = Align(
+      alignment: Alignment.centerLeft,
+      child: SbButton(
+        qaKey: SettingsKeys.publicProfile,
+        label: t.settings.public_profile,
+        kind: SbButtonKind.tonal,
+        leading: const Icon(Icons.person_outline_rounded),
+        onPressed: () => context.push('/users/${user.id}'),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [avatar, const SizedBox(height: 12), identity, const SizedBox(height: 12), profile],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    avatar,
+                    const SizedBox(width: 16),
+                    Expanded(child: identity),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                profile,
+              ],
+            ),
+    );
+  }
+}
+
+class _ThemeRow extends StatelessWidget {
+  const _ThemeRow({required this.value, required this.sun, required this.onChanged});
+
+  final String value;
+  final bool sun;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final s = t.settings;
+    SbChoice<String> choice(String code, String label) =>
+        SbChoice(value: code, label: label, enabled: !sun);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(sb.margin, 12, sb.margin, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(s.theme, style: sb.text.label),
+          const SizedBox(height: 8),
+          SbSegmented<String>(
+            groupLabel: s.theme,
+            value: value,
+            onChanged: onChanged,
+            optionQaKey: (c) => 'settings.theme.${c.value}',
+            choices: [
+              choice('system', s.theme_system),
+              choice('light', s.theme_light),
+              choice('dark', s.theme_dark),
+            ],
+          ),
+          if (sun) ...[
+            const SizedBox(height: 8),
+            Text(
+              s.theme_sun_note,
+              style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SunPreview extends StatelessWidget {
+  const _SunPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    final sunColors = SbTheme.of(SbMode.sun).colors;
+    return Semantics(
+      label: t.settings.sun_preview,
+      image: true,
+      excludeSemantics: true,
+      child: Container(
+        width: 44,
+        height: 36,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: sunColors.background,
+          borderRadius: BorderRadius.circular(SbRadius.xs),
+          border: Border.all(color: sunColors.lineStrong, width: 2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(width: 22, height: 3, color: sunColors.ink),
+            Container(
+              height: 9,
+              decoration: BoxDecoration(
+                color: sunColors.primary,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -20,6 +20,8 @@ abstract final class MapKeys {
   static const popup = 'map.popup';
   static const popupOpen = 'map.popup.open';
   static const popupClose = 'map.popup.close';
+  static const filterReset = 'map.filter.reset';
+  static const stackSheet = 'map.stack.sheet';
 
   static const joinScreen = 'join.screen';
   static const joinDistance = 'join.distance';
@@ -28,6 +30,7 @@ abstract final class MapKeys {
   static const joinExternalOpened = 'join.external_opened';
 
   static String marker(String id) => 'map.marker.$id';
+  static String stackItem(String id) => 'map.stack.item.$id';
   static String layerSpecies(String code) => 'map.layer.species.$code';
   static String layerNestStatus(String status) =>
       'map.layer.nest_status.$status';

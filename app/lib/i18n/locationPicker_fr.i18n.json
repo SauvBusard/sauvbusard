@@ -1,5 +1,6 @@
 {
   "title": "Choisir la position",
   "confirm": "Valider ce point",
-  "recenter": "Recentrer sur ma position"
+  "recenter": "Recentrer sur ma position",
+  "coords_label": "Coordonnées du point"
 }

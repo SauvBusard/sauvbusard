@@ -1,3 +1,5 @@
+addr: "0.0.0.0:9090"
+
 dbs:
   - path: /data/busard.db
     replica:

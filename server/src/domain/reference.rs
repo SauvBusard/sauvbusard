@@ -268,3 +268,18 @@ pub fn reputation(up: i64, down: i64, endorsements: i64) -> (i64, &'static str) 
     };
     (score, level)
 }
+
+pub const RESUBMIT_REASONS: Codes = &[
+    (
+        "unreadable",
+        "Carte illisible (floue, coupée ou avec un reflet)",
+    ),
+    (
+        "invalid",
+        "Carte non valide (autre association ou autre document)",
+    ),
+    (
+        "expired",
+        "Carte expirée : envoyez la carte de l'année en cours",
+    ),
+];

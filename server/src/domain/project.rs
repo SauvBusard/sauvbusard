@@ -25,6 +25,15 @@ pub fn is_sensitive_observation(m: &Obj) -> bool {
     int(m, "breeding_index").unwrap_or(0) >= 3
 }
 
+pub fn observation_exact(
+    viewer: &Actor,
+    breeding_index: i64,
+    author: Option<&str>,
+    sector: Option<&str>,
+) -> bool {
+    breeding_index < 3 || viewer.is_author(author) || viewer.privileged_on(sector)
+}
+
 pub struct Projection {
     pub exact: bool,
     pub audit: bool,
@@ -35,7 +44,12 @@ pub fn observation(m: &mut Obj, viewer: &Actor, grid_m: f64) -> Projection {
     let author = str_of(m, "author_id").map(str::to_owned);
     let sector = str_of(m, "sector_id").map(str::to_owned);
     let is_author = viewer.is_author(author.as_deref());
-    let exact = !sensitive || is_author || viewer.privileged_on(sector.as_deref());
+    let exact = observation_exact(
+        viewer,
+        int(m, "breeding_index").unwrap_or(0),
+        author.as_deref(),
+        sector.as_deref(),
+    );
     if !exact {
         blur_coords(m, grid_m);
         m.insert("notes".into(), Value::String(String::new()));

@@ -9,17 +9,21 @@ import '../features/nests/nests_routes.dart';
 import '../features/observations/observations_routes.dart';
 import '../features/settings/settings_routes.dart';
 import '../features/stats/stats_routes.dart';
+import 'gallery.dart';
 import 'shell.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
-List<RouteBase> buildRoutes() => [
+List<RouteBase> buildRoutes({bool gallery = false}) => [
+      if (gallery)
+        GoRoute(path: '/gallery', builder: (context, state) => const GalleryScreen()),
       ...authRoutes(),
       ...captureRoutes(),
       ShellRoute(
         builder: (context, state, child) =>
             AppShell(location: state.uri.path, child: child),
         routes: [
+          ...pendingRoutes(),
           ...mapRoutes(),
           ...observationsRoutes(),
           ...nestsRoutes(),

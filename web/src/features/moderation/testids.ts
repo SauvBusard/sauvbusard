@@ -1,0 +1,48 @@
+export const TID = {
+  nav: 'admin.nav.reports',
+  screen: 'admin.reports.screen',
+  list: 'admin.reports.list',
+  empty: 'admin.reports.empty',
+  error: 'admin.reports.error',
+  detail: 'admin.reports.detail',
+  placeholder: 'admin.reports.placeholder',
+  back: 'admin.reports.back',
+  more: 'admin.reports.more',
+  preview: 'admin.reports.preview',
+  reason: 'admin.reports.reason',
+  note: 'admin.reports.note',
+  filter: {
+    status: 'admin.reports.filter.status',
+    reason: 'admin.reports.filter.reason',
+    type: 'admin.reports.filter.type',
+  },
+  group: (type: string, id: string) => `admin.reports.group.${type}.${id}`,
+  age: (type: string, id: string) => `admin.reports.group.${type}.${id}.age`,
+  reporters: (type: string, id: string) => `admin.reports.group.${type}.${id}.reporters`,
+  underReview: (type: string, id: string) => `admin.reports.group.${type}.${id}.under_review`,
+  state: (type: string, id: string) => `admin.reports.group.${type}.${id}.state`,
+  resolution: (type: string, id: string) => `admin.reports.group.${type}.${id}.resolution`,
+  dismiss: (type: string, id: string) => `admin.reports.dismiss.${type}.${id}`,
+  trash: (type: string, id: string) => `admin.reports.trash.${type}.${id}`,
+  suspend: (type: string, id: string) => `admin.reports.suspend.${type}.${id}`,
+  trashSuspend: (type: string, id: string) => `admin.reports.trash_suspend.${type}.${id}`,
+} as const;
+
+export const MOD = {
+  report: {
+    dialog: 'mod.report.dialog',
+    reason: (code: string) => `mod.report.reason.${code}`,
+    comment: 'mod.report.comment',
+    counter: 'mod.report.comment.counter',
+    error: 'mod.report.error',
+    submit: 'mod.report.submit',
+    done: 'mod.report.done',
+    blockToo: 'mod.report.block_too',
+    close: 'mod.report.close',
+  },
+  block: {
+    dialog: 'mod.block.dialog',
+    confirm: 'mod.block.confirm',
+    cancel: 'mod.block.cancel',
+  },
+} as const;

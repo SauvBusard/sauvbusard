@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const TARGETS = ['app', 'web-app', 'web']
+export const TARGETS = ['app', 'web']
 
 export function parseJsonl(text, target) {
   const steps = []

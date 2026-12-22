@@ -43,23 +43,23 @@ void main() {
 
   testWidgets('P22 Conflit entre deux appareils', (tester) async {
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
     final api = QaApi();
-    await api.login(tester, 'alice@example.test');
+    await api.login(tester, 'obs_alice');
     final base = DateTime.parse('2026-06-15T10:00:00+02:00');
     late String id;
 
     await qaStep(tester, 'P22.01', 'Créer une observation synchronisée', () async {
       id = await quickCapture(tester);
       await observationOnServer(tester, api, id);
-      await expectTextIn(tester, 'shell.sync_badge', equals('0'), timeout: const Duration(seconds: 15));
+      await expectPending(tester, 0, timeout: const Duration(seconds: 15) * (qaWait().inSeconds ~/ 10));
     });
 
     await qaStep(tester, 'P22.02', 'Hors ligne : effectif 4 à 10:05', () async {
       await setOnline(tester, false);
       fixedClock(tester).set(base.add(const Duration(minutes: 5)));
       await editCount(tester, id, '4');
-      await expectTextIn(tester, 'shell.sync_badge', equals('1'));
+      await expectPending(tester, 1);
     });
 
     await qaStep(tester, 'P22.03', 'Appareil B : effectif 7 à 10:10', () async {
@@ -70,7 +70,7 @@ void main() {
 
     await qaStep(tester, 'P22.04', 'Réseau rétabli : la version la plus récente gagne', () async {
       await setOnline(tester, true);
-      await waitFor(tester, byQa('sync.conflict_notice'));
+      await waitQueuedToast(tester, 'sync.conflict_notice');
       await expectTextIn(tester, 'sync.conflict_notice', contains('Saisie modifiée sur un autre appareil : la version la plus récente est conservée'),
       );
       await waitServerCount(tester, api, id, 7);
@@ -80,7 +80,7 @@ void main() {
       await tapQa(tester, 'obs_detail.edit');
       await waitFor(tester, byQa('capture.count'));
       expect(fieldValue(tester, 'capture.count'), '7');
-      await goBack(tester);
+      await tapQa(tester, 'capture.close');
       await goBack(tester);
     });
 

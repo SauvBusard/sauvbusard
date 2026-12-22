@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/qa/qa_id.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'settings_keys.dart';
+import 'settings_page.dart';
 
 class AuditEntry {
   const AuditEntry({
@@ -87,57 +89,59 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sb = context.sb;
     return QaId(
       SettingsKeys.auditScreen,
-      child: Scaffold(
-        appBar: AppBar(title: Text(t.settings.audit_title)),
-        body: ListView(
+      child: SettingsPage(
+        title: t.settings.audit_title,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(t.settings.audit.intro),
+            Text(
+              t.settings.audit.intro,
+              style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted),
             ),
-            for (var i = 0; i < _items.length; i++)
-              QaId(
-                SettingsKeys.auditItem(i),
-                child: ListTile(
-                  title: Text(
-                    '${_items[i].actor} – ${_entityLabel(_items[i].entityType)} ${_items[i].entityId}',
-                  ),
-                  subtitle: Text(_items[i].day),
-                ),
+            const SizedBox(height: 16),
+            if (_items.isNotEmpty)
+              SettingsGroup(
+                children: [
+                  for (var i = 0; i < _items.length; i++)
+                    SbListRow(
+                      qaKey: SettingsKeys.auditItem(i),
+                      leading: const Icon(Icons.visibility_outlined),
+                      title:
+                          '${_items[i].actor} \u2013 ${_entityLabel(_items[i].entityType)} ${_items[i].entityId}',
+                      subtitle: _items[i].day,
+                    ),
+                ],
               ),
             if (!_loading && !_failed && _items.isEmpty)
-              QaId(
-                SettingsKeys.auditEmpty,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(t.settings.audit.empty),
+              SizedBox(
+                height: 280,
+                child: SbEmptyState(
+                  qaKey: SettingsKeys.auditEmpty,
+                  icon: Icons.fact_check_outlined,
+                  title: t.settings.audit.empty,
                 ),
               ),
             if (_failed)
-              QaId(
-                SettingsKeys.auditError,
-                child: ListTile(
-                  leading: const Icon(Icons.error_outline),
-                  title: Text(t.common.error_generic),
-                  trailing: TextButton(
-                    onPressed: _load,
-                    child: Text(t.common.retry),
-                  ),
-                ),
+              SbErrorState(
+                qaKey: SettingsKeys.auditError,
+                title: t.common.error_generic,
+                retryLabel: t.common.retry,
+                onRetry: _load,
               ),
             if (_loading)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: CircularProgressIndicator()),
-              ),
+              const SbSkeleton(kind: SbSkeletonKind.list, count: 4),
             if (!_loading && _cursor != null)
-              QaId(
-                SettingsKeys.auditMore,
-                child: TextButton(
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SbButton(
+                  qaKey: SettingsKeys.auditMore,
+                  label: t.settings.audit.more,
+                  kind: SbButtonKind.outline,
+                  expanded: true,
                   onPressed: _load,
-                  child: Text(t.settings.audit.more),
                 ),
               ),
           ],

@@ -1,0 +1,21 @@
+{
+  "source": "docs/design/app.md §2.4 and §2.5; to be generated from brand/tokens.json",
+  "species": {
+    "pygargus": { "abbr": "BC", "light": "#1F5FA6", "dark": "#7DB3F0" },
+    "cyaneus": { "abbr": "BSM", "light": "#0F7A5C", "dark": "#5CCB9F" },
+    "aeruginosus": { "abbr": "BDR", "light": "#B8461B", "dark": "#F39468" },
+    "macrourus": { "abbr": "BP", "light": "#8E4585", "dark": "#D99ACB" },
+    "maillardi": { "abbr": "BM", "light": "#6F5B2E", "dark": "#CDB57A" },
+    "unknown": { "abbr": "B?", "light": "#5E6A72", "dark": "#A9B4BB" }
+  },
+  "nestStatus": {
+    "suspected": { "fill": "#FFFFFF", "stroke": "#5E6A72", "glyph": "#5E6A72", "shape": "hollow-dashed" },
+    "located": { "fill": "#F2B632", "stroke": "#0F1A21", "glyph": "#0F1A21", "shape": "filled" },
+    "marked": { "fill": "#A65800", "stroke": "#A65800", "glyph": "#FFFFFF", "shape": "filled-dot" },
+    "protected": { "fill": "#14503F", "stroke": "#14503F", "glyph": "#FFFFFF", "shape": "filled" },
+    "fledged": { "fill": "#155E75", "stroke": "#155E75", "glyph": "#FFFFFF", "shape": "filled" },
+    "fledged_cleared": { "fill": "#155E75", "stroke": "#155E75", "glyph": "#FFFFFF", "shape": "hollow" },
+    "failed_protected": { "fill": "#B3261E", "stroke": "#B3261E", "glyph": "#FFFFFF", "shape": "struck" },
+    "failed": { "fill": "#5C1A14", "stroke": "#5C1A14", "glyph": "#FFFFFF", "shape": "hollow-struck" }
+  }
+}

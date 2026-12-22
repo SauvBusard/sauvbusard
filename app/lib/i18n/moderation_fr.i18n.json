@@ -1,0 +1,49 @@
+{
+  "report_title(map)": {
+    "observation": "Signaler cette observation",
+    "nest": "Signaler cette fiche de nid",
+    "photo": "Signaler cette photo",
+    "video": "Signaler cette vidéo",
+    "user": "Signaler cet utilisateur"
+  },
+  "reasons(map)": {
+    "inappropriate": "Contenu choquant ou inapproprié",
+    "harassment": "Harcèlement, insulte, menace",
+    "personal_data": "Personne, plaque ou donnée personnelle",
+    "false_data": "Donnée fausse ou canular",
+    "spam": "Publicité, hors sujet",
+    "other": "Autre"
+  },
+  "comment": "Commentaire (obligatoire pour « Autre »)",
+  "comment_error": "Précisez le motif",
+  "comment_counter": "$count/$max",
+  "submit": "Envoyer",
+  "sending": "Envoi…",
+  "done_title": "Signalement envoyé",
+  "done": "Signalement envoyé. Un administrateur l'examinera sous 24 h.",
+  "queued": "Signalement enregistré, envoi à la prochaine synchro",
+  "block_too": "Masquer aussi cet utilisateur",
+  "blocked_too": "Utilisateur masqué",
+  "close": "Fermer",
+  "failed": "Signalement impossible pour le moment",
+  "limit": "Limite de signalements atteinte pour aujourd'hui",
+  "own": "Vous ne pouvez pas signaler votre propre contenu",
+  "block": {
+    "title": "Masquer cet utilisateur ?",
+    "body": "Vous ne verrez plus ses photos, vidéos ni notes. Ses observations et ses nids restent sur la carte. Il n'en sera pas informé.",
+    "confirm": "Masquer",
+    "cancel": "Annuler",
+    "done": "Utilisateur masqué",
+    "failed": "Masquage impossible pour le moment",
+    "offline": "Hors ligne : le masquage nécessite une connexion"
+  },
+  "unblock": {
+    "action": "Ne plus masquer",
+    "done": "Utilisateur de nouveau visible",
+    "failed": "Action impossible pour le moment"
+  },
+  "blocked": {
+    "title": "Vous avez masqué cet utilisateur",
+    "message": "Ses photos, vidéos et notes ne s'affichent pas."
+  }
+}

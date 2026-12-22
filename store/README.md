@@ -12,7 +12,7 @@ Index pour l'agent navigateur (« Claude dans Chrome ») et pour les humains. Le
 | `android/fr-FR/short_description.txt` | Brève description |
 | `android/fr-FR/full_description.txt` | Description complète |
 | `android/fr-FR/changelogs/default.txt` | Notes de version de la version envoyée (« Ce qui change dans cette version ») |
-| `android/listing.md` | Catégorie, contact, politique de confidentialité, classification, sécurité des données, public cible |
+| `android/listing.md` | Catégorie, contact, politique de confidentialité, accès à l'app, classification, sécurité des données, public cible |
 | `screenshots/android/phone/` | Captures d'écran du téléphone |
 | `screenshots/android/tablet7/` | Captures d'écran de la tablette 7 pouces |
 | `screenshots/android/tablet10/` | Captures d'écran de la tablette 10 pouces |
@@ -32,7 +32,7 @@ Index pour l'agent navigateur (« Claude dans Chrome ») et pour les humains. Le
 | `ios/fr-FR/support_url.txt` | Version > URL d'assistance |
 | `ios/fr-FR/marketing_url.txt` | Version > URL marketing |
 | `ios/fr-FR/privacy_url.txt` | Informations sur l'app > URL de la politique de confidentialité |
-| `ios/listing.md` | Catégorie, classification d'âge, confidentialité de l'app, revue |
+| `ios/listing.md` | Catégorie, classification d'âge, confidentialité de l'app, notes de revue |
 | `screenshots/ios/iphone-6.9/` | Version > Aperçus et captures d'écran > iPhone 6,9 pouces |
 | `screenshots/ios/iphone-6.5/` | Version > Aperçus et captures d'écran > iPhone 6,5 pouces |
 | `screenshots/ios/ipad-13/` | Version > Aperçus et captures d'écran > iPad 13 pouces |

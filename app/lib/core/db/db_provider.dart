@@ -10,10 +10,6 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final config = ref.watch(appConfigProvider);
   final connection = driftDatabase(
     name: 'sauvbusard',
-    web: DriftWebOptions(
-      sqlite3Wasm: Uri.parse('sqlite3.wasm'),
-      driftWorker: Uri.parse('drift_worker.js'),
-    ),
     native: config.fakeDevice
         ? DriftNativeOptions(
             shareAcrossIsolates: false,

@@ -20,6 +20,7 @@ class Problem {
     this.detail,
     this.errors = const [],
     this.serverRecord,
+    this.uploadOffset,
   });
 
   factory Problem.fromJson(Map<String, dynamic> json) => Problem(
@@ -40,6 +41,17 @@ class Problem {
   final String? detail;
   final List<FieldError> errors;
   final Map<String, dynamic>? serverRecord;
+  final int? uploadOffset;
+
+  Problem withUploadOffset(int? offset) => Problem(
+    status: status,
+    code: code,
+    title: title,
+    detail: detail,
+    errors: errors,
+    serverRecord: serverRecord,
+    uploadOffset: offset,
+  );
 }
 
 enum ApiFailureKind { network, problem, unexpected }
@@ -72,7 +84,10 @@ class ApiException implements Exception {
 ApiException apiExceptionFromResponse(Response<dynamic> response) {
   final data = response.data;
   if (data is Map<String, dynamic> && data['code'] is String) {
-    return ApiException.problem(Problem.fromJson(data));
+    final offset = int.tryParse(response.headers.value('upload-offset') ?? '');
+    return ApiException.problem(
+      Problem.fromJson(data).withUploadOffset(offset),
+    );
   }
   return ApiException.problem(
     Problem(status: response.statusCode ?? 0, code: 'internal'),

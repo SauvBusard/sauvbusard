@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod media;
+
 use axum::Router;
 use axum::body::Body;
 use axum::extract::connect_info::MockConnectInfo;
@@ -25,6 +27,8 @@ pub const OBS_PLAIN: &str = "01900000-0000-7000-8000-000000000202";
 pub const OBS_BOB: &str = "01900000-0000-7000-8000-000000000211";
 pub const PASSWORD: &str = "fixture-password-1";
 pub const SECRET: &str = "test-secret-test-secret-test-secret-0000";
+pub const ACCOUNT_KEY: &str = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
+pub const TOTP_SECRET: &[u8] = b"12345678901234567890";
 
 pub struct TestApp {
     pub state: AppState,
@@ -38,8 +42,14 @@ pub fn config_args(dir: &std::path::Path, extra: &[&str]) -> Cli {
     let defaults = [
         ("--database-url", db),
         ("--photo-dir", photos),
+        ("--media-upload-dir", format!("{}/uploads", dir.display())),
         ("--jwt-secret", SECRET.to_string()),
+        ("--account-secrets-key", ACCOUNT_KEY.to_string()),
         ("--auth-rate-limit-per-min", "10000".to_string()),
+        (
+            "--registration-requires-membership-card",
+            "false".to_string(),
+        ),
         (
             "--privacy-contact-email",
             "privacy@example.test".to_string(),
@@ -66,6 +76,9 @@ impl TestApp {
         let cli = config_args(dir.path(), extra);
         let pool = db::connect(&cli.config.database_url).await.expect("db");
         db::migrate(&pool).await.expect("migrate");
+        sauvbusard_server::geo::sync_blur(&pool, f64::from(cli.config.blur_grid_m))
+            .await
+            .expect("blur");
         let store = photos::from_config(&cli.config).expect("photos");
         let state = AppState::new(pool, cli.config, store);
         let router = routes::app(state.clone())
@@ -101,7 +114,70 @@ impl TestApp {
             COORD => "coordinator",
             _ => "observer",
         };
-        token::issue_access(SECRET.as_bytes(), user_id, role, 900).expect("token")
+        token::issue_access(SECRET.as_bytes(), user_id, role, user_id == ADMIN, "", 900)
+            .expect("token")
+    }
+
+    pub fn token_without_mfa(&self, user_id: &str) -> String {
+        let role = match user_id {
+            ADMIN => "admin",
+            COORD => "coordinator",
+            _ => "observer",
+        };
+        token::issue_access(SECRET.as_bytes(), user_id, role, false, "", 900).expect("token")
+    }
+
+    pub async fn count(&self, sql: &str) -> i64 {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(sql.to_string()))
+            .fetch_one(&self.state.pool)
+            .await
+            .expect("count")
+    }
+
+    pub async fn insert_photo(
+        &self,
+        id: &str,
+        observation: Option<&str>,
+        nest: Option<&str>,
+        author: &str,
+    ) {
+        use sauvbusard_server::photos::{full_key, thumb_key};
+        sqlx::query("INSERT INTO photos (id, observation_id, nest_id, author_id, width, height, bytes, created_at) VALUES (?, ?, ?, ?, 10, 10, 100, '2026-05-14T10:00:00.000Z')")
+            .bind(id)
+            .bind(observation)
+            .bind(nest)
+            .bind(author)
+            .execute(&self.state.pool)
+            .await
+            .expect("photo");
+        for key in [full_key(id), thumb_key(id)] {
+            self.state
+                .photos
+                .put(&key, bytes::Bytes::from_static(b"jpeg"))
+                .await
+                .expect("put");
+        }
+    }
+
+    pub async fn insert_video(
+        &self,
+        id: &str,
+        observation: &str,
+        author: &str,
+        bytes: i64,
+        poster: i64,
+    ) {
+        sqlx::query("INSERT INTO videos (id, observation_id, author_id, status, bytes, received_bytes, sha256, width, height, rotation, duration_ms, frame_rate, codec, poster_width, poster_height, poster_bytes, created_at, updated_at, ready_at) VALUES (?, ?, ?, 'ready', ?, ?, ?, 640, 480, 0, 5000, 25.0, 'h264', 320, 240, ?, '2026-05-14T10:00:00.000Z', '2026-05-14T10:00:00.000Z', '2026-05-14T10:00:00.000Z')")
+            .bind(id)
+            .bind(observation)
+            .bind(author)
+            .bind(bytes)
+            .bind(bytes)
+            .bind("0".repeat(64))
+            .bind(poster)
+            .execute(&self.state.pool)
+            .await
+            .expect("video");
     }
 
     pub async fn send(
@@ -152,6 +228,35 @@ impl TestApp {
         (status, headers, bytes)
     }
 
+    pub async fn send_h(
+        &self,
+        method: Method,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: Option<Value>,
+    ) -> (StatusCode, HeaderMap, Value) {
+        let mut req = Request::builder().method(method).uri(path);
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        let req = match body {
+            Some(b) => req
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(b.to_string())),
+            None => req.body(Body::empty()),
+        }
+        .expect("request");
+        let res = self.router.clone().oneshot(req).await.expect("response");
+        let status = res.status();
+        let headers = res.headers().clone();
+        let bytes = res.into_body().collect().await.expect("body").to_bytes();
+        (
+            status,
+            headers,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
+    }
+
     pub async fn get(&self, path: &str, user: &str) -> (StatusCode, Value) {
         let t = self.token(user);
         let (s, _, v) = self
@@ -198,20 +303,64 @@ impl TestApp {
             .await
     }
 
-    pub async fn register(&self, email: &str, pseudonym: &str) -> (StatusCode, Value) {
+    pub async fn register(&self, pseudonym: &str) -> (StatusCode, Value) {
         let (s, _, v) = self
             .anon(
                 Method::POST,
                 "/auth/register",
                 Some(json!({
-                    "email": email,
                     "pseudonym": pseudonym,
                     "password": PASSWORD,
                     "accepted_privacy_policy_version": self.state.config.privacy_policy_version,
+                    "accepted_terms_version": self.state.config.terms_version,
                 })),
             )
             .await;
         (s, v)
+    }
+
+    pub async fn register_active(&self, pseudonym: &str) -> (StatusCode, Value) {
+        let (s, v) = self.register(pseudonym).await;
+        self.set_status(v["user"]["id"].as_str().expect("id"), "active")
+            .await;
+        (s, v)
+    }
+
+    pub async fn set_status(&self, user_id: &str, status: &str) {
+        sqlx::query("UPDATE users SET status = ? WHERE id = ?")
+            .bind(status)
+            .bind(user_id)
+            .execute(&self.state.pool)
+            .await
+            .expect("status");
+    }
+
+    pub async fn login(&self, pseudonym: &str, password: &str) -> (StatusCode, HeaderMap, Value) {
+        self.anon(
+            Method::POST,
+            "/auth/login",
+            Some(json!({"login": pseudonym, "password": password})),
+        )
+        .await
+    }
+
+    pub async fn bearer(
+        &self,
+        method: Method,
+        path: &str,
+        token: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, HeaderMap, Value) {
+        self.send(method, &format!("/api/v1{path}"), Some(token), body)
+            .await
+    }
+
+    pub fn totp(&self, secret: &[u8], offset_steps: i64) -> String {
+        use sauvbusard_server::auth::crypto::{totp_code, totp_step};
+        totp_code(
+            secret,
+            totp_step(self.state.clock.now().timestamp()) + offset_steps,
+        )
     }
 }
 
@@ -262,4 +411,82 @@ pub fn nest(id: &str, updated_at: &str) -> Value {
 
 pub fn uid(n: u32) -> String {
     format!("01900000-0000-7000-8000-{n:012}")
+}
+
+pub const PHOTO_BOB: &str = "01900000-0000-7000-8000-000000000611";
+pub const PHOTO_ALICE: &str = "01900000-0000-7000-8000-000000000612";
+pub const VIDEO_BOB: &str = "01900000-0000-7000-8000-000000000621";
+
+impl TestApp {
+    pub async fn active_user(&self, pseudonym: &str) -> (String, String) {
+        let (_, v) = self.register_active(pseudonym).await;
+        (
+            v["user"]["id"].as_str().expect("id").to_string(),
+            v["access_token"].as_str().expect("token").to_string(),
+        )
+    }
+
+    pub async fn report_as(
+        &self,
+        token: &str,
+        id: &str,
+        target_type: &str,
+        target_id: &str,
+        reason: &str,
+    ) -> (StatusCode, Value) {
+        let (s, _, v) = self
+            .bearer(
+                Method::POST,
+                "/reports",
+                token,
+                Some(json!({"id": id, "target_type": target_type, "target_id": target_id, "reason": reason})),
+            )
+            .await;
+        (s, v)
+    }
+
+    pub async fn report_from(
+        &self,
+        user: &str,
+        n: u32,
+        target_type: &str,
+        target_id: &str,
+    ) -> (StatusCode, Value) {
+        let t = self.token(user);
+        self.report_as(&t, &uid(70000 + n), target_type, target_id, "inappropriate")
+            .await
+    }
+
+    pub async fn photo_status(&self, id: &str, token: &str) -> StatusCode {
+        self.bearer(
+            Method::GET,
+            &format!("/photos/{id}?size=thumb"),
+            token,
+            None,
+        )
+        .await
+        .0
+    }
+
+    pub async fn resolve(
+        &self,
+        target_type: &str,
+        target_id: &str,
+        decision: &str,
+    ) -> (StatusCode, Value) {
+        self.post(
+            "/admin/reports/resolve",
+            ADMIN,
+            json!({"target_type": target_type, "target_id": target_id, "decision": decision, "reason": "inappropriate"}),
+        )
+        .await
+    }
+
+    pub async fn status_of(&self, user: &str) -> String {
+        sqlx::query_scalar("SELECT status FROM users WHERE id = ?")
+            .bind(user)
+            .fetch_one(&self.state.pool)
+            .await
+            .expect("status")
+    }
 }

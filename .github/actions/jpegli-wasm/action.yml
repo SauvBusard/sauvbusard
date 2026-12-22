@@ -1,0 +1,28 @@
+name: jpegli WebAssembly
+description: Restore web/public/jpegli from cache or build it with the pinned emsdk image, then check the size budget
+
+runs:
+  using: composite
+  steps:
+    - id: image
+      shell: bash
+      run: |
+        ref="$(grep -m1 -oE 'emscripten/emsdk:[^ ]+' deploy/web/Dockerfile)"
+        echo "ref=$ref" >> "$GITHUB_OUTPUT"
+        echo "id=$(printf '%s' "$ref" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: web/public/jpegli
+        key: jpegli-wasm-${{ steps.image.outputs.id }}-${{ hashFiles('web/wasm/jpegli/build.sh', 'web/wasm/jpegli/glue.cc') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        IMAGE: ${{ steps.image.outputs.ref }}
+      run: |
+        mkdir -p web/public/jpegli
+        docker run --rm --user "$(id -u):$(id -g)" -e JOBS=4 -e HOME=/tmp \
+          -v "$PWD/web/wasm/jpegli:/work:ro" -v "$PWD/web/public/jpegli:/out" \
+          "$IMAGE" /work/build.sh /out
+    - shell: bash
+      run: node web/wasm/jpegli/budget.mjs web/public/jpegli

@@ -2,13 +2,24 @@
   "app_name": "SauvBusard",
   "nav": {
     "map": "Carte",
-    "mine": "Mes saisies",
+    "mine": "Saisies",
     "nests": "Nids",
     "stats": "Stats",
-    "settings": "Réglages"
+    "settings": "Réglages",
+    "home": "Accueil"
   },
   "offline_banner": "Hors ligne – vos saisies seront envoyées plus tard",
   "sync_now": "Synchroniser",
-  "add_observation": "Observation",
-  "splash_loading": "Démarrage…"
+  "splash_loading": "Démarrage…",
+  "observe": "Observer",
+  "avatar_label": "Mon compte et réglages",
+  "sync_chip_hint": "Synchroniser maintenant",
+  "admin_dismiss": "Fermer",
+  "admin_pending_one": "1 compte en attente",
+  "admin_pending_many": "$count comptes en attente",
+  "admin_reports_one": "1 signalement",
+  "admin_reports_many": "$count signalements",
+  "card_banner": "Un administrateur demande une nouvelle carte d'adhérent : $reason.",
+  "card_banner_send": "Envoyer",
+  "card_banner_later": "Plus tard"
 }

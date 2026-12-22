@@ -408,3 +408,87 @@ async fn exports_need_the_snapshot_salt() {
             .is_some_and(|d| d.contains("SNAPSHOT_SALT"))
     );
 }
+
+#[tokio::test]
+async fn exact_nest_export_can_target_one_nest_the_caller_may_see() {
+    let app = app().await;
+    let mut outside = nest(&uid(950), "2026-06-01T00:00:00.000Z");
+    outside["lat"] = Value::from(48.17234);
+    outside["lon"] = Value::from(6.45123);
+    outside["lieu_dit"] = Value::from("Lieu-dit hors secteur");
+    let (status, _) = app.post("/nests", ALICE, outside).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let inside: String = sqlx::query_scalar(
+        "SELECT id FROM nests WHERE sector_id IN (SELECT sector_id FROM sector_coordinators WHERE user_id = ?) AND deleted_at IS NULL",
+    )
+    .bind(COORD)
+    .fetch_one(&app.state.pool)
+    .await
+    .expect("nest in the coordinator sector");
+    let outside_id = uid(950);
+
+    let coord = app.token(COORD);
+    let path = |id: &str| format!("/api/v1/exports/nests.csv?exact=true&nest_id={id}");
+    let (status, _, bytes) = app
+        .send_raw(Method::GET, &path(&outside_id), Some(&coord), None)
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "{}",
+        String::from_utf8_lossy(&bytes)
+    );
+    let (status, _, _) = app
+        .send_raw(Method::GET, &path(&uid(951)), Some(&coord), None)
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let observer = app.token(ALICE);
+    let (status, _, _) = app
+        .send_raw(Method::GET, &path(&inside), Some(&observer), None)
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let (status, _, bytes) = app
+        .send_raw(Method::GET, &path(&inside), Some(&coord), None)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (header, rows) = parse_csv(&bytes);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0][col(&header, "nest_id")], inside);
+    assert_eq!(rows[0][col(&header, "lieu_dit")], "Lieu-dit fictif");
+
+    let admin = app.token(ADMIN);
+    let (status, _, bytes) = app
+        .send_raw(Method::GET, &path(&outside_id), Some(&admin), None)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (header, rows) = parse_csv(&bytes);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0][col(&header, "lieu_dit")], "Lieu-dit hors secteur");
+
+    let audited: Vec<(String, String)> = sqlx::query_as(
+        "SELECT actor_id, entity_id FROM access_audit WHERE entity_type = 'nest' AND entity_id IN (?, ?) ORDER BY actor_id",
+    )
+    .bind(&inside)
+    .bind(&outside_id)
+    .fetch_all(&app.state.pool)
+    .await
+    .expect("audit");
+    assert_eq!(
+        audited,
+        vec![
+            (ADMIN.to_string(), outside_id.clone()),
+            (COORD.to_string(), inside.clone())
+        ]
+    );
+
+    let (header, rows, _) = csv_of(
+        &app,
+        &format!("/exports/nests.csv?nest_id={inside}&year=2026"),
+        None,
+    )
+    .await;
+    assert_eq!(header, nest_columns(false));
+    assert!(rows.len() >= 2, "the public export ignores nest_id");
+    assert!(!header.contains(&"lieu_dit".to_string()));
+}

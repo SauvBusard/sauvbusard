@@ -2,24 +2,37 @@ SauvBusard aide les bénévoles à recenser les busards et à suivre leurs nids 
 
 Projet libre et gratuit, mené en partenariat avec la LPO Meurthe-et-Moselle, Meuse, Vosges (association locale de la LPO).
 
+COMPTE SANS E-MAIL
+• Connexion par pseudonyme : aucune adresse e-mail n'est demandée.
+• Chaque nouveau compte est validé par un administrateur de l'association avant d'accéder aux données.
+• Double authentification facultative et codes de secours pour récupérer l'accès.
+
 SAISIE SUR LE TERRAIN
 • Enregistrez une observation en quelques gestes : espèce, sexe et âge, comportement (indice de reproduction de 1 à 9), marquage, individu mélanique, effectif, notes.
 • Position par GPS ou en déplaçant un point sur la carte.
-• Ajoutez des photos depuis l'appareil ou la galerie et retouchez-les (recadrage, rotation, luminosité).
+• Ajoutez des photos et de courtes vidéos silencieuses (30 secondes), depuis l'appareil ou la galerie.
 • Hors ligne, tout est enregistré sur l'appareil puis envoyé automatiquement au retour du réseau.
+• Contenu supprimé par erreur : corbeille de 90 jours.
 
 FICHES DE NID
 • Suivez le cycle de vie d'un nid, de « nid supposé » jusqu'à l'envol des jeunes ou l'échec.
-• Notez les visites, la ponte, les poussins (avec une estimation d'âge à partir de la longueur d'aile pliée), la protection mise en place et l'accord de l'agriculteur.
+• Notez les visites, la ponte, les poussins, la protection mise en place et l'accord de l'agriculteur.
 
 CARTE ET COMMUNAUTÉ
 • Consultez la carte des observations et des nids avec filtres et légende par espèce.
 • Rejoignez une observation avec l'application de navigation de votre choix.
 • Votez sur les observations et recommandez d'autres bénévoles.
+• Signalez un contenu ou un utilisateur, ou masquez un utilisateur, en deux appuis.
+
+RÈGLES ET MODÉRATION
+• Les règles de la communauté sont acceptées à l'inscription : tolérance zéro pour les contenus choquants ou abusifs.
+• Les signalements sont examinés par l'équipe, premier examen sous 24 h ; le contenu peut être retiré et le compte suspendu.
+• Règles, contact et recours : sauvbusard.github.io/sauvbusard/rules/
 
 STATISTIQUES ET DONNÉES OUVERTES
 • Tableaux de bord, export des graphiques en image et export des données en CSV.
-• Les données publiques sont pseudonymisées et publiées sous licence ODbL ; un site d'analyse permet de les explorer.
+• Les données publiques sont pseudonymisées et publiées sous licence ODbL.
+• Une application de bureau (bird.bb-bbb.com) permet l'analyse approfondie et l'administration.
 
 RESPECT DE LA VIE PRIVÉE ET DES ESPÈCES
 • Les positions sensibles (nids, indices de reproduction à partir de 3) sont floutées pour le public.

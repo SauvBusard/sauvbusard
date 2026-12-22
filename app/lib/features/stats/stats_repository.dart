@@ -16,6 +16,7 @@ class StatsFiltersNotifier extends Notifier<StatsFilters> {
   void setYear(int? year) => state = state.copyWith(year: year);
   void setArea(String area) => state = state.copyWith(area: area);
   void setSpecies(String? species) => state = state.copyWith(species: species);
+  void reset() => state = const StatsFilters();
 }
 
 final statsFiltersProvider =
@@ -91,6 +92,10 @@ class StatsRepository {
       totals: SummaryRow(
         (results[0] as Map<String, dynamic>)['totals'] as Map<String, dynamic>,
       ),
+      species: [
+        for (final r in ((results[0] as Map<String, dynamic>)['species'] as List<dynamic>? ?? const []))
+          SpeciesRow(r as Map<String, dynamic>),
+      ],
       areas: rows(results[1], AreaRow.new),
       years: rows(results[2], YearRow.new),
       phenology: rows(results[3], WeekRow.new),

@@ -28,6 +28,7 @@ class MapObservation {
     required this.breedingIndex,
     required this.count,
     this.authorPseudonym,
+    this.sex,
     this.score = 0,
     this.blurred = false,
   });
@@ -41,6 +42,7 @@ class MapObservation {
     breedingIndex: (json['breeding_index'] as num?)?.toInt() ?? 1,
     count: (json['count'] as num?)?.toInt() ?? 1,
     authorPseudonym: json['author_pseudonym'] as String?,
+    sex: json['sex'] as String?,
     score: (json['score'] as num?)?.toDouble() ?? 0,
     blurred: json['location_precision'] == 'blurred',
   );
@@ -54,6 +56,7 @@ class MapObservation {
     breedingIndex: o.breedingIndex,
     count: o.count,
     authorPseudonym: o.authorPseudonym,
+    sex: o.sex,
     score: o.score,
     blurred: o.locationPrecision == 'blurred',
   );
@@ -66,6 +69,7 @@ class MapObservation {
   final int breedingIndex;
   final int count;
   final String? authorPseudonym;
+  final String? sex;
   final double score;
   final bool blurred;
 }
@@ -145,6 +149,21 @@ class MapSector {
     );
   }
 
+  LatLng get labelPoint {
+    final points = rings.first;
+    var south = points.first.latitude;
+    var north = south;
+    var west = points.first.longitude;
+    var east = west;
+    for (final p in points) {
+      if (p.latitude < south) south = p.latitude;
+      if (p.latitude > north) north = p.latitude;
+      if (p.longitude < west) west = p.longitude;
+      if (p.longitude > east) east = p.longitude;
+    }
+    return LatLng((south + north) / 2, (west + east) / 2);
+  }
+
   final String id;
   final String name;
   final List<List<LatLng>> rings;
@@ -216,6 +235,10 @@ class MapFilters {
   }
 
   static const _keep = Object();
+
+  bool get hasLayerFilters =>
+      hiddenSpecies.isNotEmpty ||
+      nestStatuses.length != codes.nestStatuses.length;
 }
 
 @immutable

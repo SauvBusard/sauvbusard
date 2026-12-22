@@ -7,7 +7,6 @@ import 'package:sauvbusard/i18n/strings.g.dart';
 
 Me _me(String id, {String role = 'observer', List<String> sectors = const []}) => Me(
       id: id,
-      email: '$id@example.test',
       pseudonym: id,
       displayName: null,
       role: role,

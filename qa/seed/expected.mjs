@@ -103,6 +103,78 @@ function breakdown(field, year, f = {}) {
     .sort((a, b) => b.nests - a.nests || String(a.code).localeCompare(String(b.code)))
 }
 
+const Z = 1.96
+const MIN_N = 5
+const r3 = (v) => (v === null ? null : Number(v.toFixed(3)))
+const r2 = (v) => (v === null ? null : Number(v.toFixed(2)))
+const r1 = (v) => (v === null ? null : Number(v.toFixed(1)))
+
+function wilson(k, n) {
+  if (n === 0) return { low: null, high: null }
+  const p = k / n
+  const d = 1 + (Z * Z) / n
+  const c = (p + (Z * Z) / (2 * n)) / d
+  const h = (Z * Math.sqrt((p * (1 - p)) / n + (Z * Z) / (4 * n * n))) / d
+  return { low: Math.max(0, c - h), high: Math.min(1, c + h) }
+}
+
+function byar(k) {
+  const low = k <= 0 ? 0 : k * Math.pow(1 - 1 / (9 * k) - Z / (3 * Math.sqrt(k)), 3)
+  const k1 = k + 1
+  return { low: Math.max(0, low), high: k1 * Math.pow(1 - 1 / (9 * k1) + Z / (3 * Math.sqrt(k1)), 3) }
+}
+
+const parisDay = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso))
+
+function intervalRows(year, f = {}) {
+  return breakdown('habitat', year, f).map((h) => {
+    const n = h.nests_success + h.nests_failed
+    const w = wilson(h.nests_success, n)
+    return { code: h.code, finished: n, success_rate: h.success_rate, low: r3(w.low), high: r3(w.high), small: n < MIN_N }
+  })
+}
+
+function effortRows(key) {
+  const out = {}
+  for (const dep of [...new Set(observations.map((o) => o[key]).filter(Boolean))].sort()) {
+    out[dep] = [...new Set(observations.map((o) => o.year))].sort().map((year) => {
+      const os = observations.filter((o) => o[key] === dep && o.year === year && o.author_id)
+      const days = new Set(os.map((o) => `${o.author_id}|${parisDay(o.observed_at)}`)).size
+      const k = os.length
+      const b = byar(k)
+      return { year, k, days, index: days > 0 ? r2((k / days) * 100) : null, low: days > 0 ? r2((b.low / days) * 100) : null, high: days > 0 ? r2((b.high / days) * 100) : null }
+    })
+  }
+  return out
+}
+
+function compareRows(year) {
+  const out = {}
+  const deps = [...new Set(nests.map((n) => n.departement).filter(Boolean))].sort()
+  const eff = effortRows('departement')
+  for (const dep of deps) {
+    const rows = [...new Set(nests.filter((n) => n.departement === dep).map((n) => n.season_year))].sort().map((y) => {
+      const ns = nests.filter((n) => n.departement === dep && n.season_year === y)
+      const row = speciesRow(null, ns, [])
+      return { year: y, nests: ns.length, finished: row.nests_success + row.nests_failed, rate: row.success_rate === null ? null : row.nests_success / (row.nests_success + row.nests_failed), fledged: row.fledged_total }
+    })
+    const baseline = (pick, list) => {
+      const vals = list.filter((r) => r.year < year && r.year >= year - 3).map(pick).filter((v) => v !== null)
+      return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null
+    }
+    const cur = rows.find((r) => r.year === year)
+    const effList = (eff[dep] ?? []).filter((r) => r.days > 0).map((r) => ({ year: r.year, v: (r.k / r.days) * 100 }))
+    const effCur = effList.find((r) => r.year === year)
+    out[dep] = {
+      nests: { value: cur?.nests ?? null, baseline: r3(baseline((r) => r.nests, rows)) },
+      rate: { value: r3(cur?.rate ?? null), baseline: r3(baseline((r) => r.rate, rows)) },
+      fledged: { value: cur?.fledged ?? null, baseline: r3(baseline((r) => r.fledged, rows)) },
+      effort: { value: r1(effCur?.v ?? null), baseline: r1(baseline((r) => r.v, effList.map((r) => ({ ...r, year: r.year })))) }
+    }
+  }
+  return out
+}
+
 const cases = [
   ['y2026', 2026, {}],
   ['y2025', 2025, {}],
@@ -124,6 +196,9 @@ const expected = {
   },
   years: { all: yearRows(), d54: yearRows({ departement: '54' }), cyaneus: yearRows({ species: ['cyaneus'] }) },
   habitats: Object.fromEntries(cases.filter(([k]) => !k.includes('cyaneus')).map(([k, y, f]) => [k, breakdown('habitat', y, f)])),
+  intervals: Object.fromEntries(cases.filter(([k]) => !k.includes('cyaneus')).map(([k, y, f]) => [k, intervalRows(y, f)])),
+  compare: { 'departement.y2026': compareRows(2026) },
+  effort: { departement: effortRows('departement') },
   protections: Object.fromEntries(cases.filter(([k]) => !k.includes('cyaneus')).map(([k, y, f]) => [k, breakdown('protection_method', y, f)]))
 }
 

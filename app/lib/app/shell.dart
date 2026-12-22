@@ -1,11 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/api/models.dart';
+import '../core/auth/session.dart';
 import '../core/device/providers.dart';
-import '../core/qa/qa_id.dart';
 import '../core/sync/sync_engine.dart';
+import '../core/ui/offline_strip.dart';
+import '../core/ui/sync_status_chip.dart';
+import '../core/ui/ui.dart';
 import '../features/capture/capture_keys.dart';
+import '../features/settings/membership_card_banner.dart';
+import '../features/settings/security_banner.dart';
 import '../i18n/strings.g.dart';
 
 abstract final class ShellKeys {
@@ -14,184 +22,233 @@ abstract final class ShellKeys {
   static const navNests = 'shell.nav.nests';
   static const navStats = 'shell.nav.stats';
   static const navSettings = 'shell.nav.settings';
-  static const offlineBanner = 'shell.offline_banner';
-  static const syncBadge = 'shell.sync_badge';
-  static const syncNow = 'shell.sync_now';
-  static const syncStatus = 'sync.status';
+  static const navHome = 'pending.screen';
+  static const offlineBanner = SyncChipKeys.offlineBanner;
+  static const syncBadge = SyncChipKeys.syncBadge;
+  static const syncNow = SyncChipKeys.syncNow;
+  static const syncStatus = SyncChipKeys.syncStatus;
+  static const adminPendingBanner = 'shell.admin_pending_banner';
+  static const adminReportsBanner = 'admin.reports_banner';
+  static const adminBannerDismiss = 'shell.admin_banner.dismiss';
 }
 
-const _tabs = <({String path, String key, IconData icon})>[
-  (path: '/map', key: ShellKeys.navMap, icon: Icons.map_outlined),
-  (path: '/mine', key: ShellKeys.navMine, icon: Icons.list_alt),
-  (path: '/nests', key: ShellKeys.navNests, icon: Icons.egg_outlined),
-  (path: '/stats', key: ShellKeys.navStats, icon: Icons.bar_chart),
-  (path: '/settings', key: ShellKeys.navSettings, icon: Icons.settings_outlined),
-];
+const _tabPaths = ['/map', '/mine', '/nests', '/stats'];
 
-int tabIndexFor(String location) {
+enum ShellChrome { tab, detail, fullscreen }
+
+final _fullscreenPaths = RegExp(
+  r'^/(nests/(new|[^/]+/(edit|visits|chicks))|observations/[^/]+/edit)(/|$)',
+);
+
+ShellChrome chromeFor(String location) {
+  if (_fullscreenPaths.hasMatch(location)) return ShellChrome.fullscreen;
+  if (_tabPaths.contains(location) || location == '/pending') {
+    return ShellChrome.tab;
+  }
+  return ShellChrome.detail;
+}
+
+int? tabIndexFor(String location) {
   if (location.startsWith('/observations') || location.startsWith('/join')) {
     return 1;
   }
-  for (var i = 0; i < _tabs.length; i++) {
-    if (location.startsWith(_tabs[i].path)) return i;
+  for (var i = 0; i < _tabPaths.length; i++) {
+    if (location.startsWith(_tabPaths[i])) return i;
   }
-  if (location.startsWith('/about')) return 4;
-  return 0;
+  return null;
 }
 
-String _tabLabel(int index) => switch (index) {
-      0 => t.shell.nav.map,
-      1 => t.shell.nav.mine,
-      2 => t.shell.nav.nests,
-      3 => t.shell.nav.stats,
-      _ => t.shell.nav.settings,
-    };
-
-class AppShell extends ConsumerWidget {
-  const AppShell({super.key, required this.location, required this.child});
+class AppShell extends ConsumerStatefulWidget {
+  const AppShell({
+    super.key,
+    required this.location,
+    required this.child,
+    this.pendingAccount = false,
+  });
 
   final String location;
   final Widget child;
+  final bool pendingAccount;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final index = tabIndexFor(location);
-    final showFab = location == '/map' || location == '/mine';
-    return Scaffold(
-      body: Column(
-        children: [
-          const _StatusStrip(),
-          Expanded(child: child),
-        ],
-      ),
-      floatingActionButton: showFab
-          ? QaId(
-              CaptureKeys.fab,
-              child: FloatingActionButton.extended(
-                heroTag: 'capture-fab',
-                onPressed: () => context.push('/capture'),
-                icon: const Icon(Icons.add),
-                label: Text(t.shell.add_observation),
-              ),
-            )
-          : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) => context.go(_tabs[i].path),
-        destinations: [
-          for (var i = 0; i < _tabs.length; i++)
-            QaId(
-              _tabs[i].key,
-              child: NavigationDestination(
-                icon: Icon(_tabs[i].icon),
-                label: _tabLabel(i),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _StatusStrip extends ConsumerWidget {
-  const _StatusStrip();
+class _AppShellState extends ConsumerState<AppShell> {
+  Timer? _collapse;
+  bool _offlineCollapsed = false;
+  bool _adminDismissed = false;
+
+  bool get _onMap => widget.location == '/map';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+  void dispose() {
+    _collapse?.cancel();
+    super.dispose();
+  }
+
+  void _trackOffline(bool offline) {
+    if (!offline || !_onMap) {
+      _collapse?.cancel();
+      _collapse = null;
+      if (_offlineCollapsed) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _offlineCollapsed = false);
+        });
+      }
+      return;
+    }
+    if (_offlineCollapsed || _collapse != null) return;
+    _collapse = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _offlineCollapsed = true);
+    });
+  }
+
+  List<SbNavItem> _items(bool pending) => pending
+      ? [
+          SbNavItem(
+            label: t.shell.nav.home,
+            icon: Icons.home_outlined,
+            selectedIcon: Icons.home_rounded,
+            qaKey: ShellKeys.navHome,
+          ),
+          SbNavItem(
+            label: t.shell.nav.mine,
+            icon: Icons.list_alt_rounded,
+            qaKey: ShellKeys.navMine,
+          ),
+        ]
+      : [
+          SbNavItem(
+            label: t.shell.nav.map,
+            icon: Icons.map_outlined,
+            selectedIcon: Icons.map_rounded,
+            qaKey: ShellKeys.navMap,
+          ),
+          SbNavItem(
+            label: t.shell.nav.mine,
+            icon: Icons.list_alt_rounded,
+            qaKey: ShellKeys.navMine,
+          ),
+          SbNavItem(
+            label: t.shell.nav.nests,
+            icon: Icons.egg_outlined,
+            selectedIcon: Icons.egg_rounded,
+            qaKey: ShellKeys.navNests,
+          ),
+          SbNavItem(
+            label: t.shell.nav.stats,
+            icon: Icons.bar_chart_rounded,
+            qaKey: ShellKeys.navStats,
+          ),
+        ];
+
+  SbNotice? _adminNotice(Me? user) {
+    if (_adminDismissed || !_onMap || user == null || !user.isAdmin) return null;
+    final approvals = user.pendingApprovals ?? 0;
+    final reports = user.openReports ?? 0;
+    if (approvals == 0 && reports == 0) return null;
+    final origin = ref.read(appConfigProvider).origin;
+    void open(String path) =>
+        ref.read(externalNavigatorProvider).open(Uri.parse('$origin$path'));
+    return SbNotice(
+      message: '',
+      kind: SbNoticeKind.warning,
+      icon: Icons.admin_panel_settings_outlined,
+      onDismiss: () => setState(() => _adminDismissed = true),
+      dismissLabel: t.shell.admin_dismiss,
+      dismissQaKey: ShellKeys.adminBannerDismiss,
+      segments: [
+        if (approvals > 0)
+          SbNoticeAction(
+            label: approvals == 1 ? t.shell.admin_pending_one : t.shell.admin_pending_many(count: approvals),
+            onTap: () => open('/admin/validations'),
+            qaKey: ShellKeys.adminPendingBanner,
+          ),
+        if (reports > 0)
+          SbNoticeAction(
+            label: reports == 1 ? t.shell.admin_reports_one : t.shell.admin_reports_many(count: reports),
+            onTap: () => open('/admin/signalements'),
+            qaKey: ShellKeys.adminReportsBanner,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final online = ref.watch(onlineProvider).value ?? true;
-    final pending = ref.watch(syncStatusProvider).value ?? 0;
     final phase = ref.watch(syncPhaseProvider);
-    final statusText = switch (phase) {
-      SyncPhase.upToDate => t.sync.up_to_date,
-      SyncPhase.syncing => t.sync.syncing,
-      SyncPhase.failed => t.sync.failed,
-      SyncPhase.idle => null,
-    };
-    return Material(
-      color: theme.colorScheme.surfaceContainer,
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      t.shell.app_name,
-                      style: theme.textTheme.titleMedium,
+    final user = ref.watch(currentUserProvider);
+    _trackOffline(!online);
+
+    final failed = phase == SyncPhase.failed;
+    final collapsedOffline = !online && _offlineCollapsed && _onMap && !failed;
+    final chip = SyncStatusChip(collapsedOffline: collapsedOffline);
+
+    final notice = failed
+        ? SbNotice(
+            message: t.sync.failed,
+            kind: SbNoticeKind.error,
+            qaKey: ShellKeys.syncStatus,
+            action: SbNoticeAction(
+              label: t.common.retry,
+              onTap: () => ref.read(syncEngineProvider).syncNow(),
+            ),
+          )
+        : (!online && !collapsedOffline)
+        ? SbNotice(
+            message: t.shell.offline_banner,
+            kind: SbNoticeKind.info,
+            qaKey: ShellKeys.offlineBanner,
+          )
+        : null;
+
+    final selected = tabIndexFor(widget.location);
+    final pendingAccount = widget.pendingAccount || (user?.isPending ?? false);
+    final items = _items(pendingAccount);
+    final paths = pendingAccount ? const ['/pending', '/mine'] : _tabPaths;
+
+    final chrome = chromeFor(widget.location);
+
+    return Scaffold(
+      body: chrome == ShellChrome.tab
+          ? Column(
+              children: [
+                SbAppBar(
+                  title: t.shell.app_name,
+                  actions: [
+                    chip,
+                    const SizedBox(width: 4),
+                    SbAvatarButton(
+                      name: user?.pseudonym,
+                      semanticLabel: t.shell.avatar_label,
+                      onTap: () => context.push('/settings'),
+                      qaKey: ShellKeys.navSettings,
                     ),
-                  ),
-                  if (statusText != null)
-                    Flexible(
-                      child: QaId(
-                        ShellKeys.syncStatus,
-                        child: Text(
-                          statusText,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 8),
-                  QaId(
-                    ShellKeys.syncBadge,
-                    child: Badge(
-                      isLabelVisible: true,
-                      label: Text('$pending'),
-                      backgroundColor: pending == 0
-                          ? theme.colorScheme.outline
-                          : theme.colorScheme.secondary,
-                      textColor: pending == 0
-                          ? theme.colorScheme.surface
-                          : theme.colorScheme.onSecondary,
-                      child: const Icon(Icons.cloud_sync_outlined),
-                    ),
-                  ),
-                  QaId(
-                    ShellKeys.syncNow,
-                    child: IconButton(
-                      tooltip: t.shell.sync_now,
-                      onPressed: () => ref.read(syncEngineProvider).syncNow(),
-                      icon: const Icon(Icons.sync),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
+                SbNoticeStack(
+                  notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _adminNotice(user)],
+                ),
+                Expanded(child: widget.child),
+              ],
+            )
+          : OfflineStrip(child: widget.child),
+      bottomNavigationBar: chrome == ShellChrome.fullscreen
+          ? null
+          : SbNavBar(
+              leading: pendingAccount ? items : items.sublist(0, 2),
+              trailing: pendingAccount ? const [] : items.sublist(2),
+              selectedIndex: pendingAccount ? (selected == 1 ? 1 : 0) : selected,
+              onSelected: (i) => context.go(paths[i]),
+              capture: SbCaptureButton(
+                label: t.shell.observe,
+                qaKey: CaptureKeys.fab,
+                onPressed: () => context.push('/capture'),
+                onLongPress: () => context.push('/capture?repeat=1'),
               ),
             ),
-            if (!online)
-              QaId(
-                ShellKeys.offlineBanner,
-                child: Container(
-                  width: double.infinity,
-                  color: theme.colorScheme.errorContainer,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.cloud_off,
-                        size: 18,
-                        color: theme.colorScheme.onErrorContainer,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          t.shell.offline_banner,
-                          style: TextStyle(
-                            color: theme.colorScheme.onErrorContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

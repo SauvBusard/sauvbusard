@@ -86,6 +86,51 @@ pub async fn place(
     })
 }
 
+pub fn blur_columns(vals: &mut serde_json::Map<String, Value>, grid_m: f64) {
+    let at = |k: &str| vals.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+    let (lat, lon) = blur(at("lat"), at("lon"), grid_m);
+    vals.insert("blur_lat".into(), Value::from(lat));
+    vals.insert("blur_lon".into(), Value::from(lon));
+}
+
+pub async fn sync_blur(pool: &sqlx::SqlitePool, grid_m: f64) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let stored: Option<f64> = sqlx::query_scalar("SELECT grid_m FROM blur_state WHERE id = 1")
+        .fetch_optional(&mut *tx)
+        .await?;
+    let all = stored != Some(grid_m);
+    for table in ["observations", "nests"] {
+        let filter = if all {
+            ""
+        } else {
+            " WHERE blur_lat IS NULL OR blur_lon IS NULL"
+        };
+        let rows: Vec<(String, f64, f64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT id, lat, lon FROM {table}{filter}"
+        )))
+        .fetch_all(&mut *tx)
+        .await?;
+        for (id, lat, lon) in rows {
+            let (blat, blon) = blur(lat, lon, grid_m);
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE {table} SET blur_lat = ?, blur_lon = ? WHERE id = ?"
+            )))
+            .bind(blat)
+            .bind(blon)
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
+    sqlx::query(
+        "INSERT INTO blur_state (id, grid_m) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET grid_m = excluded.grid_m",
+    )
+    .bind(grid_m)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await
+}
+
 pub fn haversine_m(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     let r = 6_371_000.0;
     let (p1, p2) = (lat1.to_radians(), lat2.to_radians());

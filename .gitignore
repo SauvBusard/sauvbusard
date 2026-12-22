@@ -45,8 +45,8 @@ node_modules/
 /app/ios/Flutter/flutter_export_environment.sh
 /app/ios/**/xcuserdata/
 /app/linux/flutter/ephemeral/
-/app/web/flutter_service_worker.js
 /app/assets/qa/*.jpg
+/app/assets/qa/*.mp4
 *.jks
 *.keystore
 *.p12
@@ -57,3 +57,4 @@ AuthKey_*.p8
 /app/ios/fastlane/report.xml
 /app/ios/fastlane/README.md
 .claude/worktrees/
+/qa/media/generated/

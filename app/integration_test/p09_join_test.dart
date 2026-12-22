@@ -17,7 +17,7 @@ void main() {
   testWidgets('P09 Rejoindre une observation', (tester) async {
     final ids = loadIds();
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
     late double before;
 
     await qaStep(tester, 'P09.01', 'Détail OBS_BRUNO_PUBLIC puis Rejoindre', () async {
@@ -55,7 +55,7 @@ void main() {
 
     await qaStep(tester, 'P09.04', 'OBS_BRUNO_SENSIBLE : position floutée', () async {
       if (byQa('map.popup.close').evaluate().isNotEmpty) await tapQa(tester, 'map.popup.close');
-      final blurred = await pointOnServer(tester, 'alice@example.test', '/api/v1/observations/${ids['OBS_BRUNO_SENSIBLE']}');
+      final blurred = await pointOnServer(tester, 'obs_alice', '/api/v1/observations/${ids['OBS_BRUNO_SENSIBLE']}');
       await openObservationFromMap(tester, ids['OBS_BRUNO_SENSIBLE']!, blurred, zoom: 18);
       await expectTextIn(tester, 'obs_detail.precision', contains('Position floutée (~5 km)'));
       await expectAbsent(tester, 'obs_detail.join');

@@ -1,124 +1,142 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/qa/qa_id.dart';
-import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'map_keys.dart';
-import 'map_models.dart';
+import 'map_markers.dart';
 
-final _format = DateFormat('dd/MM/yyyy HH:mm');
-
-class MapPopup extends ConsumerWidget {
-  const MapPopup.observation({
+class MapPopup extends StatelessWidget {
+  const MapPopup({
     super.key,
-    required MapObservation this.observation,
+    required this.item,
     required this.blurGridM,
     required this.onClose,
-  }) : nest = null;
+    this.own = false,
+  });
 
-  const MapPopup.nest({
-    super.key,
-    required MapNest this.nest,
-    required this.blurGridM,
-    required this.onClose,
-  }) : observation = null;
-
-  final MapObservation? observation;
-  final MapNest? nest;
+  final MapItem item;
   final int blurGridM;
   final VoidCallback onClose;
+  final bool own;
+
+  String _meta() {
+    final o = item.observation;
+    if (o != null) {
+      return [
+        if (o.sex != null) sexLabel(o.sex!),
+        t.map.popup.index(index: o.breedingIndex),
+        SbFormat.dateTime(o.observedAt.toLocal()),
+      ].join(' · ');
+    }
+    final n = item.nest!;
+    return '${nestStatusLabel(n.status)} · ${t.map.popup.season(year: n.seasonYear)}';
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final o = observation;
-    final n = nest;
-    final species = o?.species ?? n!.species;
-    final blurred = o?.blurred ?? n!.blurred;
-    final pseudonym = o?.authorPseudonym ?? n?.authorPseudonym;
-    final lines = <String>[
-      if (o != null) _format.format(o.observedAt.toLocal()),
-      if (n != null) '${nestStatusLabel(n.status)} · ${n.seasonYear}',
-      if (pseudonym != null) t.map.popup.by(pseudonym: pseudonym),
-      if (o != null) t.map.popup.score(score: o.score.toStringAsFixed(2)),
-    ];
-    return QaId(
-      MapKeys.popup,
-      child: Card(
-        elevation: 6,
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final c = sb.colors;
+    final o = item.observation;
+    final author = item.author;
+    final title = o == null
+        ? '${t.map.popup.nest} · ${speciesLabel(item.species)}'
+        : speciesLabel(item.species);
+    final km = (blurGridM / 1000).toStringAsFixed(0);
+    return SbCard(
+      floating: true,
+      qaKey: MapKeys.popup,
+      padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 14,
-                    backgroundColor: codes.speciesColors[species],
-                    child: Icon(
-                      n == null ? Icons.visibility : Icons.egg,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '${n == null ? '' : '${t.map.popup.nest} · '}${speciesLabel(species)}',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  QaId(
-                    MapKeys.popupClose,
-                    child: IconButton(
-                      tooltip: t.map.popup.close,
-                      icon: const Icon(Icons.close),
-                      onPressed: onClose,
-                    ),
-                  ),
-                ],
+              itemBadge(item, own: own),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(title, style: sb.text.title),
+                ),
               ),
-              for (final line in lines) Text(line),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Chip(
-                    avatar: Icon(
-                      blurred ? Icons.blur_on : Icons.place,
-                      size: 18,
-                    ),
-                    label: Text(
-                      blurred
-                          ? t.map.popup.blurred(
-                              km: (blurGridM / 1000).toStringAsFixed(0),
-                            )
-                          : t.map.popup.exact,
-                    ),
+              QaId(
+                MapKeys.popupClose,
+                child: SbPressable(
+                  onTap: onClose,
+                  radius: 24,
+                  semanticLabel: t.map.popup.close,
+                  excludeChildSemantics: true,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Icon(Icons.close_rounded, color: c.ink),
                   ),
-                  QaId(
-                    MapKeys.popupOpen,
-                    child: FilledButton(
-                      onPressed: () => context.push(
-                        o != null ? '/observations/${o.id}' : '/nests/${n!.id}',
-                      ),
-                      child: Text(t.map.popup.open),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.only(right: 12, top: 4),
+            child: Text(_meta(), style: sb.text.body),
+          ),
+          if (author != null || o != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 12, top: 4),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  if (author != null)
+                    Text(
+                      t.map.popup.by(pseudonym: author),
+                      style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                    ),
+                  if (author != null && o != null)
+                    Text(
+                      '·',
+                      style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                    ),
+                  if (o != null)
+                    Text(
+                      t.map.popup.score(score: SbFormat.decimal(o.score)),
+                      style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                    ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(right: 12, top: 8),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                item.blurred
+                    ? SbStatusPill(
+                        tone: SbTone.info,
+                        sbIcon: SbIcons.blurCell,
+                        label: t.map.popup.blurred(km: km),
+                      )
+                    : SbStatusPill(
+                        icon: Icons.place_outlined,
+                        label: t.map.popup.exact,
+                      ),
+                SbButton(
+                  qaKey: MapKeys.popupOpen,
+                  label: t.map.popup.open,
+                  leading: const Icon(Icons.chevron_right_rounded),
+                  onPressed: () => context.push(
+                    o != null ? '/observations/${o.id}' : '/nests/${item.id}',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

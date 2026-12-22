@@ -6,7 +6,7 @@
 
 **Recenser les busards, suivre leurs nids, protéger les nichées.**
 
-App de terrain hors ligne, API et site d'analyse des données ouvertes.
+App de terrain hors ligne, API, application de bureau et analyse des données ouvertes.
 
 [![CI](https://github.com/SauvBusard/sauvbusard/actions/workflows/ci.yml/badge.svg)](https://github.com/SauvBusard/sauvbusard/actions/workflows/ci.yml)
 [![Security](https://github.com/SauvBusard/sauvbusard/actions/workflows/security.yml/badge.svg)](https://github.com/SauvBusard/sauvbusard/actions/workflows/security.yml)
@@ -42,7 +42,8 @@ Le projet est mené avec **LPO Meurthe-et-Moselle, Meuse, Vosges** (association 
 
 - **Observation en quelques secondes** : point GPS, date et heure, espèce, sexe, comportement, marquage ; les champs obligatoires ont une valeur par défaut.
 - **Hors ligne d'abord** : tout se saisit sans réseau, la synchronisation part au retour de la connexion.
-- **Photos** : appareil ou galerie, recadrage, indice de reproduction de 1 à 9 par photo, métadonnées EXIF retirées.
+- **Indice de reproduction** de 0 à 9 par observation, avec aide à la saisie.
+- **Photos et vidéos** : photos réencodées sur l'appareil (JPEG, côté long 2048 px au plus), vidéos de 30 s au plus et sans son ; EXIF, GPS et autres métadonnées retirés sur l'appareil puis par le serveur.
 - **Position ajustable** : placer ou déplacer le point sur la carte.
 - **Fiches de nid** : visites, poussins avec âge estimé depuis la longueur de l'aile pliée, protections posées, historique des statuts de « suspecté » à « envolé ».
 
@@ -52,17 +53,19 @@ Le projet est mené avec **LPO Meurthe-et-Moselle, Meuse, Vosges** (association 
 - **Rejoindre une observation** : distance, cap, ouverture dans l'app de navigation du téléphone.
 - **Confiance** : votes sur les observations, recommandations entre observateurs.
 - **Rôles** : observateur, coordinateur de secteur, administrateur.
+- **Modération** : règles de la communauté acceptées à l'inscription, signalement d'un contenu ou d'un compte, masquage d'un utilisateur, examen par un administrateur.
+- **Corbeille** de 90 jours avec restauration.
 
 ### Pour l'analyse
 
 - **Statistiques dans l'app** : tuiles et graphiques par année, zone et espèce, exportables en PNG et CSV.
-- **Site d'analyse** : tableau de bord, phénologie, succès des nids, historique des marques alaires.
+- **Application de bureau** : espace de travail (carte et tableaux synchronisés, saisie, médias), analyse des données ouvertes (tableau de bord, phénologie, succès des nids, marques alaires), administration et modération.
 - **Vos propres requêtes** : un éditeur SQL interroge les données publiques directement dans le navigateur, sans serveur.
 
 <p align="center">
   <img src="docs/assets/web-dashboard.png" alt="Tableau de bord du site d'analyse : tuiles de synthèse et carte des observations et des nids du Grand Est" width="860">
   <br>
-  <sub>Site d'analyse, avec le jeu de données fictif du parcours QA.</sub>
+  <sub>Capture d'une version antérieure du site d'analyse, avec le jeu de données fictif du parcours QA.</sub>
 </p>
 
 ## Espèces suivies
@@ -77,7 +80,7 @@ Busard cendré, busard Saint-Martin, busard des roseaux, busard pâle, et « bus
 | Android | APK des releases GitHub, mises à jour par [Obtainium](docs/install/obtainium.md) | à la première release |
 | iOS | App Store | à venir |
 | iOS | IPA des releases GitHub, installée par [SideStore](docs/install/sidestore.md) | à la première release |
-| Web | app sur `bird.bb-bbb.com/app/`, site d'analyse sur `bird.bb-bbb.com` | au déploiement |
+| Navigateur (bureau) | application de bureau sur `https://bird.bb-bbb.com` (l'app Flutter n'existe pas sur le web) | au déploiement |
 
 ## Données ouvertes
 
@@ -93,8 +96,8 @@ Ouvrir les données ne doit jamais désigner un nid. L'export public :
 
 SauvBusard est conçu pour le RGPD, sans traceur ni publicité.
 
-- **Compte minimal** : une adresse e-mail et un pseudonyme.
-- **Vos droits dans l'app** : export de vos données, suppression du compte avec anonymisation ou effacement de vos contributions.
+- **Compte minimal** : un pseudonyme et un mot de passe, aucune adresse e-mail. Chaque compte est validé par un administrateur ; double authentification TOTP facultative (obligatoire pour l'administration) ; récupération par codes de secours.
+- **Vos droits dans l'app** : export de vos données, suppression du compte (délai de grâce de 28 jours) avec anonymisation ou effacement de vos contributions.
 - **Positions exactes réservées** : l'auteur, les coordinateurs du secteur et les administrateurs ; tous les autres voient une position floutée.
 - **Contacts d'agriculteurs** : visibles du seul auteur et des coordinateurs, jamais exportés.
 
@@ -105,7 +108,7 @@ Le détail des traitements, des durées de conservation et le contact figurent d
 ```mermaid
 flowchart LR
   subgraph Terrain
-    app["App Flutter<br>Android · iOS · web<br>base locale SQLite"]
+    app["App Flutter<br>Android · iOS<br>base locale SQLite"]
   end
   subgraph Serveur
     api["API Rust (axum)<br>SQLite"]
@@ -113,7 +116,7 @@ flowchart LR
     snap["Export public<br>flouté, sans donnée personnelle"]
   end
   subgraph Analyse
-    web["Site Svelte<br>DuckDB-WASM"]
+    web["Application de bureau Svelte<br>DuckDB-WASM"]
   end
   app <-- "synchronisation" --> api
   api --> photos
@@ -123,9 +126,9 @@ flowchart LR
 
 | Dossier | Rôle | Pile |
 |---|---|---|
-| [`app/`](app/) | App Android, iOS et web : saisie hors ligne, carte, nids, statistiques | Flutter, Riverpod, drift |
+| [`app/`](app/) | App Android et iOS : saisie hors ligne, carte, nids, statistiques | Flutter, Riverpod, drift |
 | [`server/`](server/) | API REST, synchronisation, photos, floutage, exports, export public | Rust, axum, sqlx, SQLite |
-| [`web/`](web/) | Site d'analyse des données ouvertes | Svelte 5, DuckDB-WASM, MapLibre |
+| [`web/`](web/) | Application de bureau (navigateur) : analyse des données ouvertes, administration | Svelte 5, DuckDB-WASM, MapLibre |
 | [`qa/`](qa/) | Parcours QA automatisé de bout en bout | Playwright, `integration_test` |
 | [`brand/`](brand/) | Logo, icônes, logo partenaire | SVG |
 | [`store/`](store/) | Fiches des stores, source SideStore | texte, JSON |
@@ -133,7 +136,7 @@ flowchart LR
 Quelques choix expliqués :
 
 - **Un serveur en un seul binaire** : Rust et SQLite tiennent dans quelques dizaines de Mo de mémoire, les requêtes SQL sont vérifiées à la compilation. Voir [`docs/architecture.md`](docs/architecture.md).
-- **Hébergement simple, gratuit au départ, souverain ensuite** : GitHub pour le code, la CI, les Pages et l'image Docker ; l'API démarre sur une offre gratuite et migre vers un VPS européen sans changer d'image. Voir [`docs/research/hosting.md`](docs/research/hosting.md).
+- **Hébergement** : GitHub pour le code, la CI, les Pages du site public et l'image Docker du serveur ; l'API et l'application de bureau sont déployées par Coolify depuis `docker-compose.yml`. Voir [`docs/deploy/coolify.md`](docs/deploy/coolify.md) et, pour l'étude initiale, [`docs/research/hosting.md`](docs/research/hosting.md).
 - **Pas de modèle d'IA embarqué en v1** : aucun modèle ouvert ne sépare de façon fiable les espèces, âges et sexes de busards ; l'app embarque des aides simples (contrôle de flou, doublons, âge des poussins). Voir [`docs/research/offline-ai.md`](docs/research/offline-ai.md).
 
 ## Développer
@@ -154,17 +157,18 @@ cd web && pnpm install && pnpm dev
 Vérifier avant de proposer un changement :
 
 ```bash
-cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
-cd app && flutter analyze && flutter test
-cd web && pnpm check && pnpm test
+cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check
+cd app && ./tool/gen.sh && flutter analyze && flutter test
+cd web && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build
+qa/run.sh --only app|web
 ```
 
 ### Qualité
 
 - **Parcours QA vivant** : chaque fonctionnalité visible a son scénario dans [`docs/qa/parcours.md`](docs/qa/parcours.md), rejoué comme le ferait un humain par `qa/run.sh`. Une fonctionnalité sans scénario n'est pas terminée.
 - **CI ciblée** : seuls les composants touchés sont construits et testés.
-- **Sécurité** : CodeQL, OSV-Scanner et Trivy à chaque changement ; dépendances suivies par Dependabot ; actions épinglées par SHA.
-- **Releases manuelles** : deux workflows lancés à la main publient les apps et le serveur ; le site et l'app web se déploient seuls. Voir [`docs/release/release-process.md`](docs/release/release-process.md).
+- **Sécurité** : CodeQL, OSV-Scanner, Trivy et gitleaks ; dépendances suivies par Dependabot ; actions épinglées par SHA.
+- **Releases manuelles** : deux workflows lancés à la main publient les apps et le serveur ; l'application de bureau (`web/`) et l'API sont déployées par Coolify à chaque push sur `main`. Voir [`docs/release/release-process.md`](docs/release/release-process.md).
 
 ## Documentation
 

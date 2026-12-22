@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/strings.g.dart';
 import '../device/providers.dart';
-import '../qa/qa_id.dart';
+import 'sb_overlays.dart';
 
 Future<void> shareFile(
   BuildContext context,
@@ -20,9 +20,9 @@ Future<void> shareFile(
         mimeType: mimeType,
       );
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: QaId('share.done', child: Text(t.common.share_done(name: filename))),
-    ),
+  SbToast.show(
+    context,
+    message: t.common.share_done(name: filename),
+    qaKey: 'share.done',
   );
 }

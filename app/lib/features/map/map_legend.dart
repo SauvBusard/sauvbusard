@@ -1,12 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/qa/qa_id.dart';
 import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'map_keys.dart';
-import 'map_models.dart';
 import 'map_providers.dart';
 
 class MapLegendPanel extends ConsumerWidget {
@@ -18,113 +17,213 @@ class MapLegendPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filters = ref.watch(mapFiltersProvider);
     final notifier = ref.read(mapFiltersProvider.notifier);
-    final theme = Theme.of(context);
-    final allNests = filters.nestStatuses.length == codes.nestStatuses.length;
+    final sb = context.sb;
+    final c = sb.colors;
     final noNests = filters.nestStatuses.isEmpty;
-    return QaId(
-      MapKeys.legendPanel,
-      child: Card(
-        elevation: 4,
-        margin: EdgeInsets.zero,
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(12),
+    final km = (blurGridM / 1000).toStringAsFixed(0);
+    final large = MediaQuery.textScalerOf(context).scale(16) > 22;
+    final reset = SbButton(
+      qaKey: MapKeys.filterReset,
+      kind: SbButtonKind.text,
+      label: t.map.legend.reset,
+      onPressed: notifier.reset,
+    );
+    return SbPanel(
+      qaKey: MapKeys.legendPanel,
+      initialSize: 0.62,
+      title: t.map.legend.title,
+      action: large ? null : reset,
+      builder: (context, controller) => SingleChildScrollView(
+        controller: controller,
+        padding: EdgeInsets.fromLTRB(
+          sb.margin,
+          0,
+          sb.margin,
+          40 + 52 * MediaQuery.textScalerOf(context).scale(16) / 16,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(t.map.legend.title, style: theme.textTheme.titleMedium),
+            if (large) Align(alignment: Alignment.centerLeft, child: reset),
+            _SectionTitle(t.map.legend.species),
+            _ChipGrid([
+              for (final code in codes.species)
+                LegendChip(
+                  qaKey: MapKeys.layerSpecies(code),
+                  label: speciesLabel(code),
+                  on: !filters.hiddenSpecies.contains(code),
+                  leading: SbSpeciesBadge(species: code, size: 36),
+                  onTap: () => notifier.toggleSpecies(code),
+                ),
+            ]),
             const SizedBox(height: 8),
-            Text(t.map.legend.species, style: theme.textTheme.titleSmall),
-            for (final code in codes.species)
-              QaId(
-                MapKeys.layerSpecies(code),
-                child: CheckboxListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  value: !filters.hiddenSpecies.contains(code),
-                  onChanged: (_) => notifier.toggleSpecies(code),
-                  secondary: CircleAvatar(
-                    radius: 14,
-                    backgroundColor: codes.speciesColors[code],
-                    child: Text(
-                      codes.speciesAbbr[code]!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  title: Text(speciesLabel(code)),
-                ),
-              ),
-            const Divider(),
-            QaId(
-              MapKeys.layerNests,
-              child: CheckboxListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                tristate: true,
-                value: allNests ? true : (noNests ? false : null),
-                onChanged: (_) => notifier.setAllNests(noNests || !allNests),
-                secondary: const Icon(Icons.egg),
-                title: Text(t.map.legend.nests),
-                subtitle: Text(t.map.legend.nest_marker),
-              ),
+            SbListRow(
+              qaKey: MapKeys.layerNests,
+              title: t.map.legend.nests,
+              switchValue: !noNests,
+              onSwitch: notifier.setAllNests,
             ),
-            for (final status in codes.nestStatuses)
-              QaId(
-                MapKeys.layerNestStatus(status),
-                child: CheckboxListTile(
-                  dense: true,
-                  contentPadding: const EdgeInsets.only(left: 24),
-                  value: filters.nestStatuses.contains(status),
-                  onChanged: (_) => notifier.toggleNestStatus(status),
-                  secondary: Container(
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      color: nestStatusColors[status],
-                      borderRadius: BorderRadius.circular(5),
-                    ),
+            _ChipGrid([
+              for (final status in codes.nestStatuses)
+                LegendChip(
+                  qaKey: MapKeys.layerNestStatus(status),
+                  label: nestStatusLabel(status),
+                  on: filters.nestStatuses.contains(status),
+                  leading: SbNestBadge(
+                    status: status,
+                    size: 36,
+                    reduceFinal: false,
                   ),
-                  title: Text(nestStatusLabel(status)),
+                  onTap: () => notifier.toggleNestStatus(status),
                 ),
-              ),
-            const Divider(),
-            QaId(
-              MapKeys.layerSectors,
-              child: CheckboxListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                value: filters.sectors,
-                onChanged: (v) => notifier.setSectors(v ?? false),
-                secondary: Icon(
-                  Icons.crop_square,
-                  color: theme.colorScheme.primary,
-                ),
-                title: Text(t.map.legend.sectors),
-              ),
+            ]),
+            const SizedBox(height: 8),
+            _SectionTitle(t.map.legend.layers),
+            SbListRow(
+              qaKey: MapKeys.layerSectors,
+              title: t.map.legend.sectors,
+              leading: Icon(Icons.crop_square_rounded, color: c.primary),
+              switchValue: filters.sectors,
+              onSwitch: notifier.setSectors,
             ),
-            QaId(
-              MapKeys.layerBlurCells,
-              child: CheckboxListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                value: filters.blurCells,
-                onChanged: (v) => notifier.setBlurCells(v ?? false),
-                secondary: Icon(
-                  Icons.grid_4x4,
-                  color: theme.colorScheme.tertiary,
-                ),
-                title: Text(
-                  t.map.legend.blur_cells(
-                    km: (blurGridM / 1000).toStringAsFixed(0),
-                  ),
-                ),
-                subtitle: Text(t.map.legend.blur_hint),
+            SbListRow(
+              qaKey: MapKeys.layerBlurCells,
+              title: t.map.legend.blur_cells(km: km),
+              subtitle: t.map.legend.blur_hint(km: km),
+              leading: SbIcon(SbIcons.blurCell, color: c.info),
+              switchValue: filters.blurCells,
+              onSwitch: notifier.setBlurCells,
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SbButton(
+                qaKey: MapKeys.refresh,
+                kind: SbButtonKind.outline,
+                label: t.map.refresh,
+                leading: const Icon(Icons.refresh_rounded),
+                onPressed: () => ref.read(remoteMapProvider.notifier).refresh(),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: sb.text.label.copyWith(color: sb.colors.inkMuted),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChipGrid extends StatelessWidget {
+  const _ChipGrid(this.chips);
+
+  final List<Widget> chips;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.textScalerOf(context).scale(16) > 24;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = wide ? 1 : 2;
+        final width = (constraints.maxWidth - 8 * (columns - 1)) / columns;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final chip in chips) SizedBox(width: width, child: chip),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class LegendChip extends StatelessWidget {
+  const LegendChip({
+    super.key,
+    required this.label,
+    required this.on,
+    required this.leading,
+    required this.onTap,
+    this.qaKey,
+  });
+
+  final String label;
+  final bool on;
+  final Widget leading;
+  final VoidCallback onTap;
+  final String? qaKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final c = sb.colors;
+    final body = Container(
+      constraints: BoxConstraints(minHeight: sb.isSun ? 60 : 52),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: on ? c.primaryContainer : c.surfaceSunken,
+        borderRadius: BorderRadius.circular(SbRadius.s),
+        border: Border.all(
+          color: on ? c.primary : (sb.isSun ? c.lineStrong : c.line),
+          width: on ? 2 : sb.borderWidth,
+        ),
+      ),
+      child: Row(
+        children: [
+          Opacity(opacity: on ? 1 : 0.5, child: leading),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: sb.text.bodySmall.copyWith(
+                color: on ? c.onPrimaryContainer : c.inkMuted,
+                fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ),
+          if (on)
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: SbCheckMark(
+                size: 18,
+                color: c.onPrimary,
+                background: c.primary,
+              ),
+            ),
+        ],
+      ),
+    );
+    return sbQa(
+      qaKey,
+      SbPressable(
+        onTap: onTap,
+        radius: SbRadius.s,
+        toggled: on,
+        semanticLabel: label,
+        excludeChildSemantics: true,
+        child: body,
       ),
     );
   }

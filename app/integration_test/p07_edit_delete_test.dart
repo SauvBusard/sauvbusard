@@ -12,9 +12,9 @@ void main() {
     final mine = ids['OBS_ALICE_1']!;
     final bruno = ids['OBS_BRUNO_PUBLIC']!;
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
     final api = QaApi();
-    await api.login(tester, 'alice@example.test');
+    await api.login(tester, 'obs_alice');
 
     await qaStep(tester, 'P07.01', 'Ouvrir OBS_ALICE_1 puis Modifier', () async {
       await tapQa(tester, 'shell.nav.mine');
@@ -28,7 +28,7 @@ void main() {
     });
 
     await qaStep(tester, 'P07.02', 'Busard Saint-Martin, effectif 2, enregistrer', () async {
-      await chooseOption(tester, 'capture.species', 'capture.species.option.cyaneus');
+      await chooseOption(tester, 'capture.species', 'cyaneus');
       await enterQa(tester, 'capture.count', '2');
       await tapQa(tester, 'capture.save');
       await waitFor(tester, byQa('obs_detail.screen'));
@@ -50,7 +50,7 @@ void main() {
       await waitGone(tester, byQa('obs_detail.delete.cancel'));
       await waitFor(tester, byQa('obs_detail.screen'));
       await tapQa(tester, 'shell.nav.mine');
-      await waitFor(tester, byQa('mine.item.$mine'));
+      await revealQa(tester, 'mine.item.$mine');
     });
 
     await qaStep(tester, 'P07.04', 'Supprimer puis confirmer', () async {

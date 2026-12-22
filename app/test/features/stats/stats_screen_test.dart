@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show ScaffoldMessenger, ScaffoldMessengerState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/device/file_sharer.dart';
@@ -61,7 +62,18 @@ Future<({int status, Object? body})> _api(RequestOptions o) async {
         status: 200,
         body: {
           'year': 2026,
-          'species': <Object>[],
+          'species': species == null
+              ? [
+                  {
+                    'species': 'pygargus',
+                    'pairs_observed': 8,
+                    'nests_success': 3,
+                    'nests_failed': 1,
+                    'success_rate': 0.75,
+                    'fledged_total': 9,
+                  },
+                ]
+              : <Object>[],
           'totals': dept == '54'
               ? _totals(pairs: 7, success: 3, rate: 0.5)
               : species == 'cyaneus'
@@ -221,8 +233,21 @@ void main() {
     expect(_tile(tester, 'pairs_observed'), '12');
     expect(_tile(tester, 'nests_success'), '5');
     expect(_tile(tester, 'fledged_total'), '14');
-    expect(_tile(tester, 'success_rate'), '63 %');
-    expect(find.textContaining('2026 · Toutes les zones'), findsWidgets);
+    expect(_tile(tester, 'success_rate'), '63\u00A0%');
+    expect(find.textContaining('petit échantillon'), findsWidgets);
+    expect(
+      find.descendant(of: qa(StatsKeys.filterYear), matching: find.text('2026')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: qa(StatsKeys.filterArea),
+        matching: find.text('Toutes les zones'),
+      ),
+      findsOneWidget,
+    );
+    await reveal(tester, StatsKeys.chart('species'));
+    expect(qa(StatsKeys.chart('species')), findsOneWidget);
     final summary = requests.firstWhere((r) => r.path == '/stats/summary');
     expect(summary.queryParameters['year'], 2026);
 
@@ -237,6 +262,7 @@ void main() {
     await tapKey(tester, '${StatsKeys.filterSpecies}.option.cyaneus');
     expect(_tile(tester, 'pairs_observed'), '4');
     expect(_tile(tester, 'success_rate'), '—');
+    expect(qa(StatsKeys.chart('species')), findsNothing);
 
     const titles = {
       'phenology': 'Phénologie (semaines ISO)',
@@ -251,6 +277,62 @@ void main() {
       expect(qa(StatsKeys.chart(entry.key)), findsOneWidget);
       expect(find.text(entry.value), findsOneWidget);
     }
+    await disposeApp(tester);
+  });
+
+  testWidgets('data sheet shows the table behind a chart', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(appWith(db, _api));
+    await settle(tester);
+    await tapKey(tester, 'shell.nav.stats');
+    await tapKey(tester, StatsKeys.data('areas'));
+    expect(qa(StatsKeys.dataSheet('areas')), findsOneWidget);
+    expect(find.text('54 Meurthe-et-Moselle'), findsWidgets);
+    expect(find.text('Réussite'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('empty filters offer a reset', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      appWith(db, (o) async {
+        if (o.path == '/stats/summary') {
+          return (
+            status: 200,
+            body: {
+              'year': 2026,
+              'species': <Object>[],
+              'totals': _totals(pairs: 0, success: 0, rate: null)
+                ..['fledged_total'] = 0
+                ..['nests_located'] = 0
+                ..['observations'] = 0,
+            },
+          );
+        }
+        if (o.path.startsWith('/stats/')) {
+          return (
+            status: 200,
+            body: o.path == '/stats/effort'
+                ? {'months': <Object>[], 'totals': <String, Object?>{}}
+                : <Object>[],
+          );
+        }
+        return (status: 404, body: {'code': 'not_found', 'status': 404});
+      }),
+    );
+    await settle(tester);
+    await tapKey(tester, 'shell.nav.stats');
+    expect(qa(StatsKeys.empty), findsOneWidget);
+    await tapKey(tester, StatsKeys.resetFilters);
+    expect(
+      find.descendant(
+        of: qa(StatsKeys.filterYear),
+        matching: find.text('Toutes les années'),
+      ),
+      findsOneWidget,
+    );
     await disposeApp(tester);
   });
 
@@ -288,6 +370,10 @@ void main() {
     expect(csvRequest.queryParameters['from'], '2026-01-01');
     expect(csvRequest.queryParameters['to'], '2026-12-31');
 
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
+        .removeCurrentSnackBar();
+    await tester.pump();
     await tapKey(tester, StatsKeys.exportNests);
     expect(sharer.files['nests.csv'], isNotNull);
     final nestsRequest =

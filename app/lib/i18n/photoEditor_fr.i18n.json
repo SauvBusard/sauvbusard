@@ -9,5 +9,9 @@
   "done": "Valider",
   "cancel": "Annuler",
   "processing": "Traitement de la photo…",
-  "error": "La photo n'a pas pu être traitée"
+  "error": "La photo n'a pas pu être traitée",
+  "brightness_hint": "Faites glisser pour éclaircir ou assombrir",
+  "crop_hint": "Déplacez les coins du cadre, puis appliquez",
+  "rotate_label": "Pivoter d'un quart de tour",
+  "preview": "Aperçu de la photo"
 }

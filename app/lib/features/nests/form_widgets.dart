@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/device/providers.dart';
-import '../../core/qa/qa_id.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 
 final displayDate = DateFormat('dd/MM/yyyy');
@@ -30,7 +30,9 @@ class FormText extends StatelessWidget {
     required this.onChanged,
     this.number = false,
     this.maxLines = 1,
-    this.upper = false,
+    this.mono = false,
+    this.helper,
+    this.errorText,
   });
 
   final String qaKey;
@@ -39,27 +41,26 @@ class FormText extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final bool number;
   final int maxLines;
-  final bool upper;
+  final bool mono;
+  final String? helper;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
-    return QaId(
-      qaKey,
-      child: TextFormField(
-        initialValue: value,
-        keyboardType: number
-            ? TextInputType.number
-            : (maxLines > 1 ? TextInputType.multiline : TextInputType.text),
-        textCapitalization:
-            upper ? TextCapitalization.characters : TextCapitalization.none,
-        inputFormatters: number ? [FilteringTextInputFormatter.digitsOnly] : null,
-        maxLines: maxLines,
-        decoration: InputDecoration(
-          labelText: label,
-          alignLabelWithHint: maxLines > 1,
-        ),
-        onChanged: onChanged,
-      ),
+    return SbTextField(
+      qaKey: qaKey,
+      label: label,
+      initialValue: value,
+      helper: helper,
+      errorText: errorText,
+      mono: mono,
+      minLines: maxLines > 1 ? 3 : 1,
+      maxLines: maxLines > 1 ? null : 1,
+      keyboardType: number
+          ? TextInputType.number
+          : (maxLines > 1 ? TextInputType.multiline : TextInputType.text),
+      inputFormatters: number ? [FilteringTextInputFormatter.digitsOnly] : null,
+      onChanged: onChanged,
     );
   }
 }
@@ -80,35 +81,27 @@ class FormDate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return QaId(
-      qaKey,
-      child: InkWell(
-        onTap: () async {
-          final now = ref.read(clockProvider).now();
-          final picked = await showDatePicker(
-            context: context,
-            initialDate: parseIsoDate(value) ?? now,
-            firstDate: DateTime(1990),
-            lastDate: DateTime(now.year + 2, 12, 31),
-            initialEntryMode: DatePickerEntryMode.input,
-            helpText: label,
-          );
-          if (picked != null) onChanged(isoDate(picked));
-        },
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: label,
-            suffixIcon: value == null
-                ? const Icon(Icons.event)
-                : IconButton(
-                    tooltip: t.nests.fields.date_clear,
-                    icon: const Icon(Icons.clear),
-                    onPressed: () => onChanged(null),
-                  ),
-          ),
-          child: Text(formatIsoDate(value)),
-        ),
-      ),
+    final parsed = parseIsoDate(value);
+    return SbPickerField(
+      qaKey: qaKey,
+      label: label,
+      value: parsed == null ? null : displayDate.format(parsed),
+      placeholder: t.nests.form_ui.date_unset,
+      leading: const Icon(Icons.event_rounded),
+      clearLabel: t.nests.fields.date_clear,
+      onClear: () => onChanged(null),
+      onTap: () async {
+        final now = ref.read(clockProvider).now();
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: parsed ?? now,
+          firstDate: DateTime(1990),
+          lastDate: DateTime(now.year + 2, 12, 31),
+          initialEntryMode: DatePickerEntryMode.input,
+          helpText: label,
+        );
+        if (picked != null) onChanged(isoDate(picked));
+      },
     );
   }
 }
@@ -129,33 +122,218 @@ class FormSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return QaId(
-      qaKey,
-      child: SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(label),
-        value: value,
-        onChanged: onChanged,
+    final sb = context.sb;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: sb.colors.surface,
+        borderRadius: BorderRadius.circular(SbRadius.s),
+        border: Border.all(color: sb.colors.lineStrong, width: sb.borderWidth),
+      ),
+      child: SbListRow(
+        qaKey: qaKey,
+        title: label,
+        switchValue: value,
+        onSwitch: onChanged,
+        semanticLabel: label,
       ),
     );
   }
 }
 
-class FormSection extends StatelessWidget {
-  const FormSection({super.key, required this.title, required this.children});
+class FormCount extends StatelessWidget {
+  const FormCount({
+    super.key,
+    required this.qaKey,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.max = 999,
+    this.warning,
+  });
 
+  final String qaKey;
+  final String label;
+  final String value;
+  final ValueChanged<String> onChanged;
+  final int max;
+  final String? warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final stepper = SbStepper(
+      qaKey: qaKey,
+      compact: true,
+      label: label,
+      max: max,
+      value: int.tryParse(value.trim()),
+      incrementLabel: t.nests.form_ui.increase(field: label),
+      decrementLabel: t.nests.form_ui.decrease(field: label),
+      onChanged: (v) => onChanged('$v'),
+      onCleared: () => onChanged(''),
+    );
+    final text = Text(label, style: sb.text.body);
+    final Widget line = sbTextScale(context) > 1.4
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [text, const SizedBox(height: 4), stepper],
+          )
+        : Row(
+            children: [
+              Expanded(child: text),
+              const SizedBox(width: 12),
+              stepper,
+            ],
+          );
+    final note = warning;
+    if (note == null) return line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: sbQa(
+            '$qaKey.warning',
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.warning_amber_rounded, size: 16, color: sb.colors.warning),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(note, style: sb.text.caption.copyWith(color: sb.colors.ink)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class FormPick<T> extends StatelessWidget {
+  const FormPick({
+    super.key,
+    required this.qaKey,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.enabled = true,
+    this.emptyLabel,
+  });
+
+  final String qaKey;
+  final String label;
+  final T value;
+  final List<SbOption<T>> options;
+  final ValueChanged<T> onChanged;
+  final bool enabled;
+  final String? emptyLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    SbOption<T>? current;
+    for (final o in options) {
+      if (o.value == value) current = o;
+    }
+    final unset = current == null || current.code == 'none';
+    return SbPickerField(
+      qaKey: qaKey,
+      label: label,
+      enabled: enabled,
+      value: unset ? null : current.label,
+      placeholder: emptyLabel ?? t.nests.form_ui.date_unset,
+      onTap: () async {
+        final picked = await showSbOptionSheet<T>(
+          context: context,
+          title: label,
+          options: options,
+          selected: value,
+          qaKey: qaKey,
+          searchHint: t.nests.form_ui.search,
+        );
+        if (picked != null) onChanged(picked);
+      },
+    );
+  }
+}
+
+class FormChoice<T> extends StatelessWidget {
+  const FormChoice({
+    super.key,
+    required this.qaKey,
+    required this.label,
+    required this.value,
+    required this.choices,
+    required this.onChanged,
+    this.perRow,
+  });
+
+  final String qaKey;
+  final String label;
+  final T value;
+  final List<SbChoice<T>> choices;
+  final ValueChanged<T> onChanged;
+  final int? perRow;
+
+  @override
+  Widget build(BuildContext context) {
+    String? current;
+    for (final c in choices) {
+      if (c.value == value) current = c.label;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SbGroupHeader(qaKey: qaKey, label: label, value: current),
+        const SizedBox(height: 4),
+        SbSegmented<T>(
+          qaKey: qaKey,
+          groupLabel: label,
+          choices: choices,
+          value: value,
+          perRow: perRow,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
+}
+
+class FormSection extends StatelessWidget {
+  const FormSection({
+    super.key,
+    required this.sectionKey,
+    required this.title,
+    required this.children,
+  });
+
+  final GlobalKey sectionKey;
   final String title;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
+    final sb = context.sb;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      key: sectionKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 20),
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
-        const Divider(),
-        for (final child in children) ...[child, const SizedBox(height: 12)],
+        const SizedBox(height: 28),
+        Semantics(
+          header: true,
+          child: Text(title, style: sb.text.title),
+        ),
+        const SizedBox(height: 4),
+        Divider(color: sb.isSun ? sb.colors.lineStrong : sb.colors.line, height: 16),
+        const SizedBox(height: 4),
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(height: 16),
+          children[i],
+        ],
       ],
     );
   }

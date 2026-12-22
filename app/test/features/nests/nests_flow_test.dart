@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sauvbusard/core/db/database.dart';
@@ -28,6 +29,13 @@ Future<void> _expectAction(WidgetTester tester, String text) async {
   expect(shown, contains(text));
 }
 
+Future<void> _clearToast(WidgetTester tester) async {
+  ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).clearSnackBars();
+  for (var i = 0; i < 20 && find.byType(SnackBar).evaluate().isNotEmpty; i++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
 Future<void> _choose(WidgetTester tester, String key, String option) async {
   await tapKey(tester, key);
   await tapKey(tester, '$key.option.$option');
@@ -50,8 +58,14 @@ void main() {
     await tapKey(tester, NestsKeys.create);
 
     expect(find.text('Nid supposé'), findsOneWidget);
-    expect(find.text('NID (œufs ou jeunes présents)'), findsOneWidget);
-    expect(find.text('Naissance'), findsOneWidget);
+    expect(
+      find.textContaining('NID (œufs ou jeunes présents)', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Naissance', findRichText: true),
+      findsWidgets,
+    );
     expect(find.text('48.68000, 5.89000'), findsOneWidget);
 
     await _choose(tester, NestsKeys.formSpecies, 'pygargus');
@@ -65,7 +79,7 @@ void main() {
     expect(find.text('Nid supposé'), findsWidgets);
     await _expectAction(tester, 'Passer au drone');
     await reveal(tester, NestsKeys.detailNationalCode);
-    expect(find.text('Code national : 26CP54528A'), findsOneWidget);
+    expect(find.text('26CP54528A'), findsOneWidget);
     expect(qa(NestsKeys.transition('located')), findsOneWidget);
     expect(qa(NestsKeys.transition('failed')), findsOneWidget);
     expect(qa(NestsKeys.transition('marked')), findsNothing);
@@ -74,6 +88,7 @@ void main() {
     await tapKey(tester, NestsKeys.transitionConfirm);
     await _expectAction(tester, 'Poser un jalon');
 
+    await _clearToast(tester);
     await tapKey(tester, NestsKeys.detailEdit);
     await _choose(tester, NestsKeys.formProtectionMethod, 'CAG');
     await tapKey(tester, NestsKeys.formMoveAdd);
@@ -96,7 +111,8 @@ void main() {
     await _enter(tester, NestsKeys.visitNotes, 'Tout va bien');
     await tapKey(tester, NestsKeys.visitSave);
     expect(qa(NestsKeys.visit(0)), findsOneWidget);
-    expect(find.textContaining('œufs : 4 · poussins : 0'), findsOneWidget);
+    expect(find.text('×4'), findsOneWidget);
+    expect(find.text('×0'), findsOneWidget);
     expect(find.text('Tout va bien'), findsOneWidget);
 
     await tapKey(tester, NestsKeys.chickAdd);
@@ -104,12 +120,14 @@ void main() {
     await _enter(tester, NestsKeys.chickWeightG, '250');
     await _choose(tester, NestsKeys.chickSex, 'female_probable');
     await _enter(tester, NestsKeys.chickWingMm, '98');
-    expect(find.text('14 jours, né le 01/06/2026'), findsOneWidget);
+    expect(find.text('14 jours · né le 01/06/2026'), findsOneWidget);
     await tapKey(tester, NestsKeys.chickSave);
+    await reveal(tester, NestsKeys.chick(0));
     expect(qa(NestsKeys.chick(0)), findsOneWidget);
     expect(find.textContaining('FRP-0100'), findsOneWidget);
-    expect(find.textContaining('14 j, né le 01/06/2026'), findsOneWidget);
+    expect(find.textContaining('14 jours · né le 01/06/2026'), findsOneWidget);
 
+    await _clearToast(tester);
     await tapKey(tester, NestsKeys.detailEdit);
     await _enter(tester, NestsKeys.formChicksMax, '3');
     await _enter(tester, NestsKeys.formFledgedBeforeHarvest, '2');
@@ -119,7 +137,7 @@ void main() {
     await _enter(tester, NestsKeys.formEggsCount, '12');
     await reveal(tester, NestsKeys.formWarning);
     expect(qa(NestsKeys.formWarning), findsOneWidget);
-    expect(find.textContaining('Valeur inhabituelle'), findsOneWidget);
+    expect(find.textContaining('Valeur inhabituelle'), findsNWidgets(2));
     await _enter(tester, NestsKeys.formEggsCount, '4');
     await reveal(tester, NestsKeys.formSave);
     expect(qa(NestsKeys.formWarning), findsNothing);
@@ -135,7 +153,10 @@ void main() {
     await tapKey(tester, NestsKeys.history);
     expect(qa(NestsKeys.historyEvent(5)), findsOneWidget);
     expect(qa(NestsKeys.historyEvent(6)), findsNothing);
+    Navigator.of(tester.element(find.byType(SbSheetFrame))).pop();
+    await settle(tester);
 
+    await tapKey(tester, NestsKeys.detailMore);
     await tapKey(tester, NestsKeys.detailDelete);
     await tapKey(tester, NestsKeys.detailDeleteConfirm);
     expect(qa(NestsKeys.empty), findsOneWidget);

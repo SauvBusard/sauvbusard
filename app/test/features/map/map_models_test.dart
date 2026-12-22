@@ -5,29 +5,39 @@ import 'package:sauvbusard/features/map/map_models.dart';
 import 'map_test_support.dart';
 
 MapData _data() => MapData(
-      observations: [
-        MapObservation.fromJson(
-          observationJson('a', lat: 48.7, lon: 6.0, observedAt: '2026-06-10T08:00:00Z'),
-        ),
-        MapObservation.fromJson(
-          observationJson(
-            'b',
-            lat: 48.7,
-            lon: 6.1,
-            species: 'cyaneus',
-            observedAt: '2026-05-10T08:00:00Z',
-          ),
-        ),
-        MapObservation.fromJson(
-          observationJson('c', lat: 48.7, lon: 6.2, observedAt: '2025-05-10T08:00:00Z'),
-        ),
-      ],
-      nests: [
-        MapNest.fromJson(nestJson('n1', lat: 48.8, lon: 6.0)),
-        MapNest.fromJson(nestJson('n2', lat: 48.8, lon: 6.1, status: 'failed')),
-        MapNest.fromJson(nestJson('n3', lat: 48.8, lon: 6.2, year: 2025)),
-      ],
-    );
+  observations: [
+    MapObservation.fromJson(
+      observationJson(
+        'a',
+        lat: 48.7,
+        lon: 6.0,
+        observedAt: '2026-06-10T08:00:00Z',
+      ),
+    ),
+    MapObservation.fromJson(
+      observationJson(
+        'b',
+        lat: 48.7,
+        lon: 6.1,
+        species: 'cyaneus',
+        observedAt: '2026-05-10T08:00:00Z',
+      ),
+    ),
+    MapObservation.fromJson(
+      observationJson(
+        'c',
+        lat: 48.7,
+        lon: 6.2,
+        observedAt: '2025-05-10T08:00:00Z',
+      ),
+    ),
+  ],
+  nests: [
+    MapNest.fromJson(nestJson('n1', lat: 48.8, lon: 6.0)),
+    MapNest.fromJson(nestJson('n2', lat: 48.8, lon: 6.1, status: 'failed')),
+    MapNest.fromJson(nestJson('n3', lat: 48.8, lon: 6.2, year: 2025)),
+  ],
+);
 
 final _now = DateTime.utc(2026, 6, 15, 8);
 
@@ -56,7 +66,11 @@ void main() {
     );
     expect(v.nests.map((n) => n.id), ['n1', 'n3']);
     expect(v.observations, hasLength(3));
-    final none = applyFilters(_data(), const MapFilters(nestStatuses: {}), _now);
+    final none = applyFilters(
+      _data(),
+      const MapFilters(nestStatuses: {}),
+      _now,
+    );
     expect(none.nests, isEmpty);
   });
 

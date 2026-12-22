@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
@@ -38,7 +39,7 @@ void main() {
   testWidgets('P14 Statistiques et export PNG', (tester) async {
     final summary = loadExpected()['summary'] as Map<String, dynamic>;
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
 
     await qaStep(tester, 'P14.01', 'Onglet Stats : année 2026, valeurs nationales', () async {
       await tapQa(tester, 'shell.nav.stats');
@@ -48,28 +49,44 @@ void main() {
     });
 
     await qaStep(tester, 'P14.02', 'Zone : département 54', () async {
-      await chooseOption(tester, 'stats.filter.area', 'stats.filter.area.option.54');
+      await chooseOption(tester, 'stats.filter.area', '54', viaSheet: true);
       await expectTiles(tester, ((summary['y2026.d54'] as Map<String, dynamic>)['totals']) as Map<String, dynamic>);
     });
 
     await qaStep(tester, 'P14.03', 'Espèce : Busard Saint-Martin', () async {
-      await chooseOption(tester, 'stats.filter.species', 'stats.filter.species.option.cyaneus');
+      await chooseOption(tester, 'stats.filter.species', 'cyaneus', viaSheet: true);
       await expectTiles(tester, ((summary['y2026.d54.cyaneus'] as Map<String, dynamic>)['totals']) as Map<String, dynamic>);
     });
 
-    await qaStep(tester, 'P14.04', 'Six graphes titrés', () async {
+    await qaStep(tester, 'P14.04', 'Sept graphes titrés', () async {
       const charts = {
         'phenology': 'Phénologie',
         'areas': 'Zones',
+        'species': 'Espèce',
         'habitats': 'Cultures',
         'protections': 'Protections',
         'years': 'Années',
         'effort': 'Effort',
       };
       for (final entry in charts.entries) {
+        if (entry.key == 'species') continue;
         await revealQa(tester, 'stats.chart.${entry.key}');
-        expect(find.textContaining(entry.value), findsWidgets, reason: entry.key);
+        expect(
+          find.descendant(of: byQa('stats.chart.${entry.key}'), matching: find.textContaining(entry.value)),
+          findsWidgets,
+          reason: entry.key,
+        );
       }
+      await expectAbsent(tester, 'stats.chart.species');
+    });
+
+    await qaStep(tester, 'P14.04b', 'Données d\'un graphe en tableau', () async {
+      await revealQa(tester, 'stats.chart.phenology');
+      await revealQa(tester, 'stats.data.phenology');
+      await tapQa(tester, 'stats.data.phenology');
+      await waitFor(tester, byQa('stats.data_sheet.phenology'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await waitGone(tester, byQa('stats.data_sheet.phenology'));
     });
 
     await qaStep(tester, 'P14.05', 'Exporter la phénologie en PNG', () async {

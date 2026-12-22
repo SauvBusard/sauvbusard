@@ -19,9 +19,9 @@ Ordre conseillé : serveur, puis applications (elles pointent vers l'API de prod
 
 Résultat : image multi-architecture `ghcr.io/sauvbusard/sauvbusard-server:X.Y.Z` et `:latest`, avec attestation de provenance. Vérifier : onglet Packages de l'organisation, deux plateformes (`linux/amd64`, `linux/arm64`) ; `docker buildx imagetools inspect ghcr.io/sauvbusard/sauvbusard-server:X.Y.Z`. Déployer ensuite l'image chez l'hébergeur (hors périmètre de ce dépôt) et vérifier `GET /health` de l'API.
 
-### Site d'analyse et app web
+### Application de bureau (navigateur)
 
-Ils ne passent plus par un workflow de release : le conteneur `web` de la pile Coolify les reconstruit à chaque push sur `main` (`docs/deploy/coolify.md`), à `https://bird.bb-bbb.com/` et `https://bird.bb-bbb.com/app/`.
+Elle ne passe pas par un workflow de release : le conteneur `web` de la pile Coolify la reconstruit à chaque push sur `main` (`docs/deploy/coolify.md`), à `https://bird.bb-bbb.com/`. Les anciens liens `/app` et `/app/*` redirigent vers `/`.
 
 ### Site public (GitHub Pages)
 
@@ -69,7 +69,7 @@ Résultat : artefacts `android-dist` et `ios-dist` sur la page de l'exécution ;
 - Application iOS : TestFlight > build > « Faire expirer le build » ; App Store : retirer la version de la vente (« Supprimer de la vente ») ou publier un correctif avec un `build_number` supérieur.
 - GitHub Release : ouvrir la release > « Edit » > cocher « Set as a pre-release » (Obtainium l'ignore alors et reste sur la version précédente) ou « Delete » ; rétablir la source SideStore en annulant la PR de mise à jour (`git revert` du commit de squash par pull request).
 - Serveur : redéployer l'image précédente (`ghcr.io/sauvbusard/sauvbusard-server:<version précédente>`), puis ramener `latest` : `docker buildx imagetools create -t ghcr.io/sauvbusard/sauvbusard-server:latest ghcr.io/sauvbusard/sauvbusard-server:<version précédente>` (connexion GHCR requise). Les migrations de base doivent rester rétrocompatibles : ne jamais supprimer ou renommer une colonne dans la même version que le code qui cesse de l'utiliser.
-- Site d'analyse, app web et site public : revenir au commit précédent par une pull request de `git revert` ; Coolify et « Pages » republient au merge.
+- Application de bureau et site public : revenir au commit précédent par une pull request de `git revert` ; Coolify et « Pages » republient au merge.
 
 ## Contrôles avant de publier
 

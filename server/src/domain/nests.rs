@@ -1,29 +1,42 @@
 use super::actor::Actor;
-use super::observations::{Outcome, parse_object};
+use super::lookups::{Lookups, Parent};
+use super::observations::{Outcome, Precondition, next_version, parse_object, with_current_stamp};
 use super::project;
 use super::reference::{chick_age_days, national_species_code, transition_allowed};
 use super::spec::{self, Obj, row_json, upsert, validate};
-use super::store;
 use super::time;
 use crate::app::AppState;
 use crate::db;
 use crate::error::{ApiError, ApiResult, FieldError};
 use crate::geo;
+use crate::media::sign::UrlSigner;
 use axum::http::StatusCode;
 use chrono::{Duration, NaiveDate};
 use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection};
 
-pub const SELECT: &str =
-    "SELECT n.*, u.pseudonym AS author_pseudonym, c.contact AS farmer_contact FROM nests n
-    LEFT JOIN users u ON u.id = n.author_id LEFT JOIN nest_farmer_contacts c ON c.nest_id = n.id";
+macro_rules! columns {
+    () => {
+        "SELECT n.*, CASE WHEN u.deletion_due_at IS NULL THEN u.pseudonym END AS author_pseudonym, c.contact AS farmer_contact"
+    };
+}
 
-pub async fn view_row(
-    conn: &mut SqliteConnection,
+macro_rules! from {
+    () => {
+        " FROM nests n LEFT JOIN users u ON u.id = n.author_id LEFT JOIN nest_farmer_contacts c ON c.nest_id = n.id"
+    };
+}
+
+pub const COLUMNS: &str = columns!();
+pub const FROM: &str = from!();
+pub const SELECT: &str = concat!(columns!(), from!());
+
+pub fn view_row(
     row: &sqlx::sqlite::SqliteRow,
     viewer: &Actor,
     grid_m: f64,
-) -> Result<(Value, bool), sqlx::Error> {
+    lk: &Lookups,
+) -> (Value, bool) {
     let sp = spec::nest();
     let mut m = row_json(row, &sp.fields, sp.server_cols);
     m.insert(
@@ -39,15 +52,44 @@ pub async fn view_row(
     let id = m["id"].as_str().unwrap_or_default().to_string();
     let p = project::nest(&mut m, viewer, grid_m);
     if p.audit {
-        store::audit(conn, viewer, "nest", &id).await?;
+        lk.audit("nest", &id);
     }
-    Ok((Value::Object(m), p.exact))
+    crate::moderation::shape::nest(lk, viewer, &mut m);
+    (Value::Object(m), p.exact)
+}
+
+pub async fn lookups(
+    conn: &mut SqliteConnection,
+    viewer: &Actor,
+    signer: &UrlSigner,
+    rows: &[sqlx::sqlite::SqliteRow],
+) -> Result<Lookups, sqlx::Error> {
+    let ids: Vec<String> = rows.iter().map(|r| r.get("id")).collect();
+    Lookups::load(conn, viewer, signer, Parent::Nest, &ids).await
+}
+
+pub async fn view_rows(
+    conn: &mut SqliteConnection,
+    rows: &[sqlx::sqlite::SqliteRow],
+    viewer: &Actor,
+    grid_m: f64,
+    signer: &UrlSigner,
+) -> Result<Vec<Value>, sqlx::Error> {
+    let lk = lookups(conn, viewer, signer, rows).await?;
+    let out = rows
+        .iter()
+        .map(|r| view_row(r, viewer, grid_m, &lk).0)
+        .collect();
+    lk.flush(conn, viewer).await?;
+    Ok(out)
 }
 
 pub async fn detail(
     conn: &mut SqliteConnection,
+    viewer: &Actor,
     mut nest: Value,
     exact: bool,
+    lk: &Lookups,
 ) -> Result<Value, sqlx::Error> {
     let id = nest["id"].as_str().unwrap_or_default().to_string();
     let events = sqlx::query(
@@ -77,10 +119,9 @@ pub async fn detail(
         Value::Array(visits_of(conn, &id, exact).await?),
     );
     o.insert("chicks".into(), Value::Array(chicks_of(conn, &id).await?));
-    o.insert(
-        "photos".into(),
-        Value::Array(store::photos_of(conn, "nest_id", &id).await?),
-    );
+    o.insert("photos".into(), Value::Array(lk.photos(&id)));
+    o.insert("videos".into(), Value::Array(lk.videos(&id)));
+    crate::moderation::shape::nest(lk, viewer, o);
     Ok(nest)
 }
 
@@ -136,12 +177,15 @@ pub async fn load(
     if row.get::<Option<String>, _>("deleted_at").is_some() {
         return Ok(None);
     }
-    let (v, exact) = view_row(&mut conn, &row, viewer, state.blur_grid()).await?;
-    Ok(Some(if with_detail {
-        detail(&mut conn, v, exact).await?
+    let lk = lookups(&mut conn, viewer, &state.signer, std::slice::from_ref(&row)).await?;
+    let (v, exact) = view_row(&row, viewer, state.blur_grid(), &lk);
+    let v = if with_detail {
+        detail(&mut conn, viewer, v, exact, &lk).await?
     } else {
         v
-    }))
+    };
+    lk.flush(&mut conn, viewer).await?;
+    Ok(Some(v))
 }
 
 pub async fn load_any(state: &AppState, viewer: &Actor, id: &str) -> ApiResult<Option<Value>> {
@@ -151,11 +195,15 @@ pub async fn load_any(state: &AppState, viewer: &Actor, id: &str) -> ApiResult<O
         .fetch_optional(&mut *conn)
         .await?;
     match row {
-        Some(row) => Ok(Some(
-            view_row(&mut conn, &row, viewer, state.blur_grid())
-                .await?
-                .0,
-        )),
+        Some(row) => Ok(view_rows(
+            &mut conn,
+            std::slice::from_ref(&row),
+            viewer,
+            state.blur_grid(),
+            &state.signer,
+        )
+        .await?
+        .pop()),
         None => Ok(None),
     }
 }
@@ -204,7 +252,24 @@ pub async fn write(
     raw: &Value,
     note: Option<String>,
 ) -> ApiResult<(String, Outcome)> {
-    let obj = parse_object(raw)?;
+    write_with(state, actor, raw, note, None).await
+}
+
+pub async fn write_with(
+    state: &AppState,
+    actor: &Actor,
+    raw: &Value,
+    note: Option<String>,
+    pre: Option<&Precondition>,
+) -> ApiResult<(String, Outcome)> {
+    let parsed = parse_object(raw)?;
+    let stamped;
+    let obj = if pre.is_some() {
+        stamped = with_current_stamp(parsed);
+        &stamped
+    } else {
+        parsed
+    };
     let sp = spec::nest();
     let mut errors: Vec<FieldError> = Vec::new();
     let mut vals = validate(&sp.fields, obj, &mut errors);
@@ -229,6 +294,7 @@ pub async fn write(
         let v = vals[k].as_f64().unwrap_or(0.0);
         vals.insert(k.into(), Value::from(geo::round5(v)));
     }
+    geo::blur_columns(&mut vals, state.blur_grid());
     let id = vals["id"].as_str().unwrap_or_default().to_string();
     let now = time::now();
     if vals["updated_at"]
@@ -241,22 +307,34 @@ pub async fn write(
 
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let existing = sqlx::query(
-        "SELECT author_id, sector_id, status, updated_at, national_code FROM nests WHERE id = ?",
+        "SELECT author_id, sector_id, status, updated_at, national_code, deleted_at FROM nests WHERE id = ?",
     )
     .bind(&id)
     .fetch_optional(&mut *tx)
     .await?;
     let mut national_code: Option<String> = None;
     let mut old_status: Option<String> = None;
+    let mut old_deleted: Option<String> = None;
     if let Some(row) = &existing {
+        old_deleted = row.get("deleted_at");
         let author: Option<String> = row.get("author_id");
         let sector: Option<String> = row.get("sector_id");
+        actor.guard_foreign_admin(author.as_deref())?;
         if !actor.can_edit(author.as_deref(), sector.as_deref()) {
             return Err(ApiError::forbidden("forbidden"));
         }
+        super::observations::keep_moderated_trash(&mut tx, actor, "nest", &id, row, &mut vals)
+            .await?;
         let stored: String = row.get("updated_at");
-        if vals["updated_at"].as_str().unwrap_or_default() <= stored.as_str() {
-            return Ok((id, Outcome::Stale));
+        match pre {
+            Some(p) if !p.matches(&stored) => return Ok((id, Outcome::Stale)),
+            Some(_) => {
+                vals.insert("updated_at".into(), Value::String(next_version(&stored)));
+            }
+            None if vals["updated_at"].as_str().unwrap_or_default() <= stored.as_str() => {
+                return Ok((id, Outcome::Stale));
+            }
+            None => {}
         }
         let from: String = row.get("status");
         if !actor.privileged_on(sector.as_deref()) && !transition_allowed(&from, &new_status) {
@@ -268,12 +346,21 @@ pub async fn write(
         national_code = row.get("national_code");
         old_status = Some(from);
     }
+    super::observations::own_trash_stamp(state, old_deleted.as_deref(), &mut vals);
     let placement = geo::place(
         &mut tx,
         vals["lat"].as_f64().unwrap_or(0.0),
         vals["lon"].as_f64().unwrap_or(0.0),
     )
     .await?;
+    if let Some(row) = &existing {
+        let author: Option<String> = row.get("author_id");
+        if !actor.is_author(author.as_deref())
+            && !actor.privileged_on(placement.sector_id.as_deref())
+        {
+            return Err(ApiError::forbidden("forbidden"));
+        }
+    }
     if national_code.is_none()
         && let Some(insee) = vals.get("commune_insee").and_then(Value::as_str)
     {
@@ -287,6 +374,7 @@ pub async fn write(
     }
     let seq = db::next_seq(&mut tx).await?;
     vals.insert("author_id".into(), Value::from(actor.id.clone()));
+    vals.insert("updated_by".into(), Value::from(actor.id.clone()));
     vals.insert("seq".into(), Value::from(seq));
     vals.insert(
         "region_code".into(),
@@ -340,14 +428,16 @@ pub async fn write(
         .execute(&mut *tx)
         .await?;
     }
-    if vals.get("deleted_at").is_some_and(|v| !v.is_null()) {
-        cascade_delete(&mut tx, &id, &updated_at).await?;
+    if let Some(stamp) = vals.get("deleted_at").and_then(Value::as_str) {
+        cascade_delete(&mut tx, &id, stamp).await?;
+    } else if let Some(stamp) = &old_deleted {
+        crate::trash::restore_children(&mut tx, &id, stamp, &updated_at).await?;
     }
     tx.commit().await?;
     Ok((id, Outcome::Applied))
 }
 
-async fn cascade_delete(
+pub async fn cascade_delete(
     conn: &mut SqliteConnection,
     nest_id: &str,
     at: &str,
@@ -374,6 +464,25 @@ async fn cascade_delete(
     Ok(())
 }
 
+pub async fn content_deleted(
+    conn: &mut SqliteConnection,
+    actor: &Actor,
+    target_type: &str,
+    id: &str,
+    author_id: Option<&str>,
+    at: &str,
+) -> Result<(), sqlx::Error> {
+    crate::auth::accounts::admin_event(
+        conn,
+        (&actor.id, &actor.pseudonym),
+        "content_deleted",
+        (target_type, id),
+        &json!({ "author_id": author_id }),
+        at,
+    )
+    .await
+}
+
 pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult<()> {
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let row = sqlx::query("SELECT author_id, sector_id, deleted_at FROM nests WHERE id = ?")
@@ -383,8 +492,10 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
     let Some(row) = row else {
         return Err(ApiError::not_found());
     };
+    let author = row.get::<Option<String>, _>("author_id");
+    let foreign_admin = actor.guard_foreign_admin(author.as_deref())?;
     if !actor.can_edit(
-        row.get::<Option<String>, _>("author_id").as_deref(),
+        author.as_deref(),
         row.get::<Option<String>, _>("sector_id").as_deref(),
     ) {
         return Err(ApiError::forbidden("forbidden"));
@@ -392,16 +503,23 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
     if row.get::<Option<String>, _>("deleted_at").is_some() {
         return Ok(());
     }
-    let now = time::now();
+    let now = state.clock.stamp();
+    if foreign_admin {
+        content_deleted(&mut tx, actor, "nest", id, author.as_deref(), &now).await?;
+    }
     let seq = db::next_seq(&mut tx).await?;
-    sqlx::query("UPDATE nests SET deleted_at = ?1, updated_at = ?1, seq = ?2 WHERE id = ?3")
-        .bind(&now)
-        .bind(seq)
-        .bind(id)
+    sqlx::query(
+        "UPDATE nests SET deleted_at = ?1, updated_at = ?1, seq = ?2, updated_by = ?4 WHERE id = ?3",
+    )
+    .bind(&now)
+    .bind(seq)
+    .bind(id)
+    .bind(&actor.id)
         .execute(&mut *tx)
         .await?;
     cascade_delete(&mut tx, id, &now).await?;
     tx.commit().await?;
+    crate::stats::clear_cache();
     Ok(())
 }
 
@@ -411,7 +529,8 @@ pub async fn transition(
     id: &str,
     to: &str,
     note: Option<String>,
-) -> ApiResult<()> {
+    pre: Option<&Precondition>,
+) -> ApiResult<Outcome> {
     let row = {
         let mut conn = state.pool.acquire().await?;
         sqlx::query("SELECT * FROM nests WHERE id = ?")
@@ -438,10 +557,10 @@ pub async fn transition(
             time::bump(&stored)
         }),
     );
-    let (_, outcome) = write(state, actor, &Value::Object(m), note).await?;
-    match outcome {
-        Outcome::Applied => Ok(()),
-        Outcome::Stale => Err(ApiError::conflict("stale")),
+    let (_, outcome) = write_with(state, actor, &Value::Object(m), note, pre).await?;
+    match (outcome, pre) {
+        (Outcome::Stale, None) => Err(ApiError::conflict("stale")),
+        (outcome, _) => Ok(outcome),
     }
 }
 
@@ -466,7 +585,24 @@ pub async fn write_child(
     kind: Child,
     raw: &Value,
 ) -> ApiResult<(String, Outcome)> {
-    let obj = parse_object(raw)?;
+    write_child_with(state, actor, kind, raw, None).await
+}
+
+pub async fn write_child_with(
+    state: &AppState,
+    actor: &Actor,
+    kind: Child,
+    raw: &Value,
+    pre: Option<&Precondition>,
+) -> ApiResult<(String, Outcome)> {
+    let parsed = parse_object(raw)?;
+    let stamped;
+    let obj = if pre.is_some() {
+        stamped = with_current_stamp(parsed);
+        &stamped
+    } else {
+        parsed
+    };
     let sp = kind.spec();
     let mut errors: Vec<FieldError> = Vec::new();
     let mut vals: Obj = validate(&sp.fields, obj, &mut errors);
@@ -482,17 +618,18 @@ pub async fn write_child(
         vals.insert("updated_at".into(), Value::String(time::now()));
     }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let parent = sqlx::query("SELECT author_id, sector_id, species FROM nests WHERE id = ?")
-        .bind(&nest_id)
-        .fetch_optional(&mut *tx)
-        .await?;
+    let parent =
+        sqlx::query("SELECT author_id, sector_id, species, deleted_at FROM nests WHERE id = ?")
+            .bind(&nest_id)
+            .fetch_optional(&mut *tx)
+            .await?;
     let Some(parent) = parent else {
         return Err(ApiError::invalid("nest_id", "unknown nest"));
     };
     let p_author: Option<String> = parent.get("author_id");
     let p_sector: Option<String> = parent.get("sector_id");
     let existing = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT author_id, nest_id, updated_at FROM {} WHERE id = ?",
+        "SELECT author_id, nest_id, updated_at, deleted_at FROM {} WHERE id = ?",
         sp.table
     )))
     .bind(&id)
@@ -507,11 +644,30 @@ pub async fn write_child(
             return Err(ApiError::forbidden("forbidden"));
         }
         let stored: String = row.get("updated_at");
-        if vals["updated_at"].as_str().unwrap_or_default() <= stored.as_str() {
-            return Ok((id, Outcome::Stale));
+        match pre {
+            Some(p) if !p.matches(&stored) => return Ok((id, Outcome::Stale)),
+            Some(_) => {
+                vals.insert("updated_at".into(), Value::String(next_version(&stored)));
+            }
+            None if vals["updated_at"].as_str().unwrap_or_default() <= stored.as_str() => {
+                return Ok((id, Outcome::Stale));
+            }
+            None => {}
         }
     } else if !actor.can_edit(p_author.as_deref(), p_sector.as_deref()) {
         return Err(ApiError::forbidden("forbidden"));
+    }
+    let parent_deleted: Option<String> = parent.get("deleted_at");
+    let stored_deleted = existing
+        .as_ref()
+        .and_then(|row| row.get::<Option<String>, _>("deleted_at"))
+        .filter(|at| parent_deleted.as_ref() != Some(at));
+    if vals.get("deleted_at").is_none_or(Value::is_null) {
+        if let Some(at) = parent_deleted {
+            vals.insert("deleted_at".into(), Value::String(at));
+        }
+    } else {
+        super::observations::own_trash_stamp(state, stored_deleted.as_deref(), &mut vals);
     }
     if kind == Child::Chick {
         let species: String = parent.get("species");
@@ -531,6 +687,7 @@ pub async fn write_child(
     }
     let seq = db::next_seq(&mut tx).await?;
     vals.insert("author_id".into(), Value::from(actor.id.clone()));
+    vals.insert("updated_by".into(), Value::from(actor.id.clone()));
     vals.insert("seq".into(), Value::from(seq));
     upsert(&mut tx, sp.table, &vals, &["id", "created_at", "author_id"]).await?;
     tx.commit().await?;
@@ -585,7 +742,9 @@ pub async fn soft_delete_child(
     let Some(row) = row else {
         return Err(ApiError::not_found());
     };
-    if !actor.is_author(row.get::<Option<String>, _>("author_id").as_deref())
+    let author = row.get::<Option<String>, _>("author_id");
+    let foreign_admin = actor.guard_foreign_admin(author.as_deref())?;
+    if !actor.is_author(author.as_deref())
         && !actor.privileged_on(row.get::<Option<String>, _>("sector_id").as_deref())
     {
         return Err(ApiError::forbidden("forbidden"));
@@ -593,7 +752,15 @@ pub async fn soft_delete_child(
     if row.get::<Option<String>, _>("deleted_at").is_some() {
         return Ok(());
     }
-    let now = time::now();
+    let now = state.clock.stamp();
+    if foreign_admin {
+        let kind = if kind == Child::Visit {
+            "nest_visit"
+        } else {
+            "nest_chick"
+        };
+        content_deleted(&mut tx, actor, kind, id, author.as_deref(), &now).await?;
+    }
     let seq = db::next_seq(&mut tx).await?;
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE {} SET deleted_at = ?1, updated_at = ?1, seq = ?2 WHERE id = ?3",
@@ -605,76 +772,6 @@ pub async fn soft_delete_child(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
+    crate::stats::clear_cache();
     Ok(())
-}
-
-pub struct ListFilter {
-    pub bbox: Option<(f64, f64, f64, f64)>,
-    pub species: Vec<String>,
-    pub statuses: Vec<String>,
-    pub year: Option<i64>,
-    pub sector_id: Option<String>,
-    pub mine: bool,
-    pub limit: i64,
-    pub cursor: Option<(String, String)>,
-}
-
-pub async fn list(
-    state: &AppState,
-    viewer: &Actor,
-    f: ListFilter,
-) -> ApiResult<(Vec<Value>, Option<(String, String)>)> {
-    let mut qb =
-        sqlx::QueryBuilder::<sqlx::Sqlite>::new(format!("{SELECT} WHERE n.deleted_at IS NULL"));
-    if let Some((a, b, c, d)) = f.bbox {
-        qb.push(" AND n.lon >= ")
-            .push_bind(a)
-            .push(" AND n.lat >= ")
-            .push_bind(b);
-        qb.push(" AND n.lon <= ")
-            .push_bind(c)
-            .push(" AND n.lat <= ")
-            .push_bind(d);
-    }
-    for (col, list) in [("species", &f.species), ("status", &f.statuses)] {
-        if !list.is_empty() {
-            qb.push(format!(" AND n.{col} IN ("));
-            let mut sep = qb.separated(", ");
-            for s in list {
-                sep.push_bind(s.clone());
-            }
-            qb.push(")");
-        }
-    }
-    if let Some(y) = f.year {
-        qb.push(" AND n.season_year = ").push_bind(y);
-    }
-    if let Some(s) = &f.sector_id {
-        qb.push(" AND n.sector_id = ").push_bind(s.clone());
-    }
-    if f.mine {
-        qb.push(" AND n.author_id = ").push_bind(viewer.id.clone());
-    }
-    if let Some((at, id)) = &f.cursor {
-        qb.push(" AND (n.updated_at, n.id) < (")
-            .push_bind(at.clone())
-            .push(", ")
-            .push_bind(id.clone())
-            .push(")");
-    }
-    qb.push(" ORDER BY n.updated_at DESC, n.id DESC LIMIT ")
-        .push_bind(f.limit + 1);
-    let mut conn = state.pool.acquire().await?;
-    let rows = qb.build().fetch_all(&mut *conn).await?;
-    let more = rows.len() as i64 > f.limit;
-    let mut items = Vec::new();
-    let mut last = None;
-    for row in rows.iter().take(f.limit as usize) {
-        items.push(view_row(&mut conn, row, viewer, state.blur_grid()).await?.0);
-        last = Some((
-            row.get::<String, _>("updated_at"),
-            row.get::<String, _>("id"),
-        ));
-    }
-    Ok((items, if more { last } else { None }))
 }

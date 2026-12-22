@@ -260,26 +260,39 @@ class NestDraft {
     return out;
   }
 
-  List<String> warnings() {
+  List<String> warnings() => [for (final w in _warnings()) w.$2];
+
+  Map<String, String> fieldWarnings() => {
+    for (final w in _warnings())
+      if (w.$1 != null) w.$1!: w.$2,
+  };
+
+  List<(String?, String)> _warnings() {
     final w = t.nests.warnings;
-    final out = <String>[];
+    final out = <(String?, String)>[];
     final eggs = parseNonNegative(eggsCount);
     final chicks = parseNonNegative(chicksMax);
     final fledged = fledgedTotal;
     final flights = parseNonNegative(droneFlights);
     final ringed = parseNonNegative(chicksRinged);
-    if (eggs != null && eggs > 8) out.add(w.eggs(value: '$eggs'));
-    if (chicks != null && chicks > 8) out.add(w.chicks(value: '$chicks'));
-    if (eggs != null && chicks != null && chicks > eggs) out.add(w.chicks_vs_eggs);
+    if (eggs != null && eggs > 8) out.add(('eggs_count', w.eggs(value: '$eggs')));
+    if (chicks != null && chicks > 8) {
+      out.add(('chicks_max', w.chicks(value: '$chicks')));
+    }
+    if (eggs != null && chicks != null && chicks > eggs) {
+      out.add(('chicks_max', w.chicks_vs_eggs));
+    }
     if (chicks != null && fledged != null && fledged > chicks) {
-      out.add(w.fledged_vs_chicks);
+      out.add(('fledged_before_harvest', w.fledged_vs_chicks));
     }
     if (chicks != null && ringed != null && ringed > chicks) {
-      out.add(w.ringed_vs_chicks);
+      out.add(('chicks_ringed', w.ringed_vs_chicks));
     }
-    if (flights != null && flights > 20) out.add(w.drone_flights(value: '$flights'));
-    if (movesTotal > 500) out.add(w.moves(value: '$movesTotal'));
-    if (_datesDisordered) out.add(w.dates_order);
+    if (flights != null && flights > 20) {
+      out.add(('drone_flights', w.drone_flights(value: '$flights')));
+    }
+    if (movesTotal > 500) out.add((null, w.moves(value: '$movesTotal')));
+    if (_datesDisordered) out.add((null, w.dates_order));
     return out;
   }
 

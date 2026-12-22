@@ -1,24 +1,37 @@
 {
   "profile_title": "Profil",
   "not_found": "Profil introuvable",
-  "member_since": "Membre depuis",
-  "observations": "Observations",
-  "nests": "Nids",
+  "member_since": "Membre depuis $month",
+  "observations": "observations",
+  "nests": "nids",
+  "endorsements_count": "soutiens",
   "reputation": "Réputation",
-  "reputation_value": "$value / 100",
+  "reputation_value": "$value/100",
   "level": "Niveau",
+  "level_value": "Niveau $level",
+  "thresholds": "seuils $first · $second",
   "levels(map)": {
     "new": "Nouveau",
     "bronze": "Bronze",
     "silver": "Argent",
     "gold": "Or"
   },
-  "votes_received": "Votes reçus",
-  "votes_received_value": "$up fiables, $down douteuses",
-  "endorsements": "Recommandations",
+  "votes_received": "Votes reçus : $up, $down",
   "endorse": "Je recommande cet observateur",
   "endorsed": "Recommandé",
   "endorse_offline": "Hors ligne : recommander nécessite une connexion",
   "endorse_limit": "Limite de recommandations atteinte pour aujourd'hui",
-  "endorse_failed": "Recommandation impossible pour le moment"
+  "endorse_failed": "Recommandation impossible pour le moment",
+  "menu_label": "Plus d'actions",
+  "role": "Rôle : $role",
+  "online_only": "Disponible en ligne",
+  "offline_message": "Le profil d'un autre observateur se consulte en ligne.",
+  "votes_up(plural)": {
+    "one": "$n fiable",
+    "other": "$n fiables"
+  },
+  "votes_down(plural)": {
+    "one": "$n douteuse",
+    "other": "$n douteuses"
+  }
 }

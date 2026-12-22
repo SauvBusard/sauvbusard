@@ -8,9 +8,9 @@ void main() {
 
   testWidgets('P06 Hors ligne puis synchronisation', (tester) async {
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
     final api = QaApi();
-    await api.login(tester, 'alice@example.test');
+    await api.login(tester, 'obs_alice');
     late String first;
     late String second;
 
@@ -27,7 +27,7 @@ void main() {
     await qaStep(tester, 'P06.02', 'Créer 2 observations', () async {
       first = await quickCapture(tester);
       second = await quickCapture(tester);
-      await expectTextIn(tester, 'shell.sync_badge', equals('2'));
+      await expectPending(tester, 2);
     });
 
     await qaStep(tester, 'P06.03', 'Supprimer la 2e observation', () async {
@@ -37,8 +37,8 @@ void main() {
       await tapQa(tester, 'obs_detail.delete');
       await tapQa(tester, 'obs_detail.delete.confirm');
       await waitGone(tester, byQa('mine.item.$second'));
-      await waitFor(tester, byQa('mine.item.$first'));
-      expect(int.parse(textIn(tester, 'shell.sync_badge')), greaterThanOrEqualTo(1));
+      await revealQa(tester, 'mine.item.$first');
+      expect(pendingCount(tester), greaterThanOrEqualTo(1));
     });
 
     await qaStep(tester, 'P06.04', 'Carte communautaire en cache', () async {
@@ -50,12 +50,7 @@ void main() {
     await qaStep(tester, 'P06.05', 'Rétablir le réseau', () async {
       await setOnline(tester, true);
       await waitGone(tester, byQa('shell.offline_banner'));
-      await expectTextIn(
-        tester,
-        'shell.sync_badge',
-        equals('0'),
-        timeout: const Duration(seconds: 15),
-      );
+      await expectPending(tester, 0, timeout: const Duration(seconds: 15) * (qaWait().inSeconds ~/ 10));
     });
 
     await qaStep(tester, 'P06.06', 'Vérifier via l\'API', () async {

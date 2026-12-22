@@ -8,9 +8,9 @@ Dépôt `SauvBusard/sauvbusard`, projet mené avec LPO Meurthe-et-Moselle, Meuse
 .
 ├── LICENSE  README.md  CLAUDE.md  CONTRIBUTING.md  SECURITY.md  CODE_OF_CONDUCT.md
 ├── .github/      workflows (ci, qa, security, release-*), dependabot, CODEOWNERS, modèles de PR et d'issues
-├── app/          Flutter : lib/{app,core,features,i18n}, test/, integration_test/, android/ ios/ web/ linux/
+├── app/          Flutter : lib/{app,core,features,i18n}, test/, integration_test/, android/ ios/ linux/
 ├── server/       Rust : src/, migrations/, assets/, tests/, .sqlx/, Dockerfile, deny.toml
-├── web/          Vite + Svelte 5 : site d'analyse, e2e/
+├── web/          Vite + Svelte 5 : application de bureau (navigateur), e2e/
 ├── qa/           run.sh, report.mjs, seed/, playwright.config.ts, BUGS.md
 ├── brand/        logo, icônes, render.mjs, partners/ (logo partenaire fourni)
 ├── store/        fiches Android et iOS, sidestore/apps.json, screenshots/
@@ -25,7 +25,7 @@ Dépôt `SauvBusard/sauvbusard`, projet mené avec LPO Meurthe-et-Moselle, Meuse
 |---|---|
 | `server/**` | serveur |
 | `app/**` (hors `integration_test/`, fastlane) | app |
-| `web/**` (hors `e2e/`) | site d'analyse |
+| `web/**` (hors `e2e/`) | application de bureau |
 | `brand/**` (hors `partners/`) | marque |
 | `.github/**` (hors `release-*.yml`), `.gitignore`, `.gitattributes`, `.editorconfig` | CI et hygiène |
 | `qa/**`, `app/integration_test/**`, `web/e2e/**` | QA |
@@ -72,6 +72,6 @@ Publication manuelle uniquement (`workflow_dispatch`, workflows épinglés dans 
 
 - « Release — apps » : APK signés (universel et par ABI), AAB, IPA signé (TestFlight) et non signé (SideStore), sommes SHA-256, GitHub Release, envoi optionnel Play interne et TestFlight.
 - « Release — server » : image multi-arch `ghcr.io/sauvbusard/sauvbusard-server`.
-- « Pages » (automatique) : site public `site/` sur GitHub Pages ; le site d'analyse et l'app web sont servis par la pile Coolify (`docker-compose.yml`).
+- « Pages » (automatique) : site public `site/` sur GitHub Pages ; l'application de bureau (`https://bird.bb-bbb.com`) est servie par la pile Coolify (`docker-compose.yml`).
 
 Procédure : [`release/release-process.md`](release/release-process.md).

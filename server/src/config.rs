@@ -23,11 +23,24 @@ pub enum Command {
     },
     CreateAdmin {
         #[arg(long)]
-        email: String,
+        pseudonym: String,
+        #[arg(
+            long,
+            conflicts_with = "password_stdin",
+            required_unless_present = "password_stdin"
+        )]
+        password: Option<String>,
+        #[arg(long)]
+        password_stdin: bool,
+    },
+    ResetPassword {
         #[arg(long)]
         pseudonym: String,
+    },
+    #[command(name = "reset-2fa")]
+    Reset2fa {
         #[arg(long)]
-        password: String,
+        pseudonym: String,
     },
     Purge,
     Healthcheck,
@@ -69,7 +82,7 @@ pub struct Config {
     pub snapshot_salt: Option<String>,
     #[arg(long, env = "BLUR_GRID_M", default_value_t = 5000)]
     pub blur_grid_m: u32,
-    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-01")]
+    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-22")]
     pub privacy_policy_version: String,
     #[arg(long, env = "ACCESS_TOKEN_TTL_S", default_value_t = 900)]
     pub access_token_ttl_s: u64,
@@ -85,8 +98,52 @@ pub struct Config {
     pub cors_origins: Vec<String>,
     #[arg(long, env = "AUTH_RATE_LIMIT_PER_MIN", default_value_t = 10)]
     pub auth_rate_limit_per_min: u32,
-    #[arg(long, env = "TRUST_FORWARDED_FOR", default_value_t = false)]
-    pub trust_forwarded_for: bool,
+    #[arg(long, env = "TRUSTED_PROXIES", value_delimiter = ',')]
+    pub trusted_proxies: Vec<String>,
+    #[arg(long, env = "CLIENT_IP_HEADER")]
+    pub client_ip_header: Option<String>,
+    #[arg(long, env = "ACCOUNT_SECRETS_KEY", hide_env_values = true)]
+    pub account_secrets_key: Option<String>,
+    #[arg(long, env = "REGISTRATION_OPEN", default_value_t = true, action = clap::ArgAction::Set)]
+    pub registration_open: bool,
+    #[arg(long, env = "REGISTRATION_REQUIRES_MEMBERSHIP_CARD", default_value_t = true, action = clap::ArgAction::Set)]
+    pub registration_requires_membership_card: bool,
+    #[arg(long, env = "ACCOUNT_DELETION_GRACE_DAYS", default_value_t = 28)]
+    pub account_deletion_grace_days: u32,
+    #[arg(long, env = "WEB_SESSION_TTL_H", default_value_t = 24)]
+    pub web_session_ttl_h: u64,
+    #[arg(long, env = "WEB_SESSION_REMEMBER_DAYS", default_value_t = 30)]
+    pub web_session_remember_days: u64,
+    #[arg(long, env = "TERMS_VERSION", default_value = "2026-12-21")]
+    pub terms_version: String,
+    #[arg(long, env = "SUPPORT_CONTACT")]
+    pub support_contact: Option<String>,
+    #[arg(
+        long,
+        env = "VIDEO_QUOTA_BYTES_PER_USER",
+        default_value_t = 536_870_912
+    )]
+    pub video_quota_bytes_per_user: u64,
+    #[arg(
+        long,
+        env = "PHOTO_QUOTA_BYTES_PER_USER",
+        default_value_t = 2_147_483_648
+    )]
+    pub photo_quota_bytes_per_user: u64,
+    #[arg(
+        long,
+        env = "MEDIA_STORAGE_MAX_BYTES",
+        default_value_t = 21_474_836_480
+    )]
+    pub media_storage_max_bytes: u64,
+    #[arg(long, env = "MEDIA_UPLOAD_DIR", default_value = "data/uploads")]
+    pub media_upload_dir: PathBuf,
+    #[arg(long, env = "MEDIA_UPLOAD_TTL_H", default_value_t = 24)]
+    pub media_upload_ttl_h: u64,
+    #[arg(long, env = "MEDIA_URL_TTL_S", default_value_t = 3600)]
+    pub media_url_ttl_s: u64,
+    #[arg(long, env = "LITESTREAM_METRICS_URL")]
+    pub litestream_metrics_url: Option<String>,
 }
 
 impl Config {
@@ -107,7 +164,40 @@ impl Config {
         if self.blur_grid_m == 0 {
             return Err("BLUR_GRID_M must be positive".into());
         }
+        if self.media_upload_ttl_h == 0 || self.media_url_ttl_s == 0 {
+            return Err("MEDIA_UPLOAD_TTL_H and MEDIA_URL_TTL_S must be positive".into());
+        }
+        crate::auth::client_ip::ClientIpPolicy::parse(
+            &self.trusted_proxies,
+            self.client_ip_header.as_deref(),
+        )?;
+        self.validate_account_settings()
+    }
+
+    pub fn validate_account_settings(&self) -> Result<(), String> {
+        match &self.account_secrets_key {
+            Some(k) => {
+                crate::auth::crypto::AccountKeys::from_base64(k)?;
+            }
+            None => return Err("ACCOUNT_SECRETS_KEY must be set (32 bytes, base64)".into()),
+        }
+        if !(1..=28).contains(&self.account_deletion_grace_days) {
+            return Err("ACCOUNT_DELETION_GRACE_DAYS must be between 1 and 28".into());
+        }
+        if self.web_session_ttl_h == 0 {
+            return Err("WEB_SESSION_TTL_H must be positive".into());
+        }
+        if self.web_session_remember_days == 0 {
+            return Err("WEB_SESSION_REMEMBER_DAYS must be positive".into());
+        }
         Ok(())
+    }
+
+    pub fn support_contact(&self) -> &str {
+        self.support_contact
+            .as_deref()
+            .filter(|c| !c.is_empty())
+            .unwrap_or(&self.privacy_contact_email)
     }
 
     pub fn jwt_secret_bytes(&self) -> &[u8] {

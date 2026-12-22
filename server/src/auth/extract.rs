@@ -1,3 +1,5 @@
+use super::accounts::blocked_for;
+use super::client_ip::resolve_client;
 use crate::app::AppState;
 use crate::domain::actor::{Actor, load_actor};
 use crate::error::{ApiError, FieldError};
@@ -6,7 +8,76 @@ use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Request};
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use serde::de::DeserializeOwned;
+use sqlx::Row;
 use std::net::SocketAddr;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Gate {
+    Active,
+    Pending,
+    Deletion,
+}
+
+async fn authenticate(parts: &Parts, state: &AppState) -> Result<(Actor, Gate), ApiError> {
+    let header = parts
+        .headers
+        .get(AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
+    let token = header
+        .strip_prefix("Bearer ")
+        .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
+    let claims = super::token::verify_access(state.config.jwt_secret_bytes(), token).map_err(
+        |e| match e {
+            super::token::TokenError::Expired => ApiError::unauthorized("token_expired"),
+            super::token::TokenError::Invalid => ApiError::unauthorized("unauthorized"),
+        },
+    )?;
+    let mut conn = state.pool.acquire().await?;
+    let mut actor = load_actor(&mut conn, &claims.sub)
+        .await?
+        .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
+    let row = sqlx::query(
+        "SELECT status, deletion_due_at, totp_enabled_at IS NOT NULL AS totp FROM users WHERE id = ?",
+    )
+    .bind(&actor.id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if let Some(err) = blocked_for(&mut conn, &actor.id, &row.get::<String, _>("status")).await? {
+        return Err(err);
+    }
+    let totp = row.get::<i64, _>("totp") == 1;
+    actor.mfa = totp && claims.mfa;
+    actor.sid = claims.sid.clone();
+    if !claims.sid.is_empty() {
+        let (live, mfa_live): (i64, i64) = sqlx::query_as(
+            "SELECT COUNT(*), COALESCE(MAX(mfa), 0) FROM refresh_tokens WHERE family_id = ? AND user_id = ? AND revoked_at IS NULL",
+        )
+        .bind(&claims.sid)
+        .bind(&actor.id)
+        .fetch_one(&mut *conn)
+        .await?;
+        if live == 0 {
+            return Err(ApiError::unauthorized("unauthorized"));
+        }
+        actor.mfa = actor.mfa || (totp && mfa_live > 0);
+    }
+    let gate = if row.get::<Option<String>, _>("deletion_due_at").is_some() {
+        Gate::Deletion
+    } else if row.get::<String, _>("status") == "pending" {
+        Gate::Pending
+    } else {
+        Gate::Active
+    };
+    Ok((actor, gate))
+}
+
+fn gate_error(gate: Gate) -> ApiError {
+    match gate {
+        Gate::Deletion => ApiError::forbidden("account_deletion_pending"),
+        _ => ApiError::forbidden("account_pending"),
+    }
+}
 
 pub struct AuthUser(pub Actor);
 
@@ -14,25 +85,33 @@ impl FromRequestParts<AppState> for AuthUser {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
-        let header = parts
-            .headers
-            .get(AUTHORIZATION)
-            .and_then(|v| v.to_str().ok())
-            .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
-        let token = header
-            .strip_prefix("Bearer ")
-            .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
-        let claims = super::token::verify_access(state.config.jwt_secret_bytes(), token).map_err(
-            |e| match e {
-                super::token::TokenError::Expired => ApiError::unauthorized("token_expired"),
-                super::token::TokenError::Invalid => ApiError::unauthorized("unauthorized"),
-            },
-        )?;
-        let mut conn = state.pool.acquire().await?;
-        let actor = load_actor(&mut conn, &claims.sub)
-            .await?
-            .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
-        Ok(AuthUser(actor))
+        match authenticate(parts, state).await? {
+            (actor, Gate::Active) => Ok(AuthUser(actor)),
+            (_, gate) => Err(gate_error(gate)),
+        }
+    }
+}
+
+pub struct MeUser(pub Actor);
+
+impl FromRequestParts<AppState> for MeUser {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        match authenticate(parts, state).await? {
+            (_, Gate::Deletion) => Err(gate_error(Gate::Deletion)),
+            (actor, _) => Ok(MeUser(actor)),
+        }
+    }
+}
+
+pub struct GraceUser(pub Actor);
+
+impl FromRequestParts<AppState> for GraceUser {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        authenticate(parts, state).await.map(|(a, _)| GraceUser(a))
     }
 }
 
@@ -45,9 +124,10 @@ impl FromRequestParts<AppState> for MaybeAuth {
         if parts.headers.get(AUTHORIZATION).is_none() {
             return Ok(MaybeAuth(None));
         }
-        AuthUser::from_request_parts(parts, state)
-            .await
-            .map(|a| MaybeAuth(Some(a.0)))
+        match authenticate(parts, state).await? {
+            (actor, Gate::Active) => Ok(MaybeAuth(Some(actor))),
+            _ => Ok(MaybeAuth(None)),
+        }
     }
 }
 
@@ -57,22 +137,24 @@ impl FromRequestParts<AppState> for ClientIp {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
-        if state.config.trust_forwarded_for
-            && let Some(ip) = parts
-                .headers
-                .get("x-forwarded-for")
-                .and_then(|v| v.to_str().ok())
-                .and_then(|v| v.split(',').next_back())
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-        {
-            return Ok(ClientIp(ip));
-        }
-        let ip = parts
-            .extensions
-            .get::<ConnectInfo<SocketAddr>>()
-            .map(|c| c.0.ip().to_string())
-            .unwrap_or_else(|| "unknown".into());
+        let peer = ConnectInfo::<SocketAddr>::from_request_parts(parts, state)
+            .await
+            .ok()
+            .map(|c| c.0.ip());
+        let policy = &state.client_ip_policy;
+        let forwarded: Vec<&str> = parts
+            .headers
+            .get_all("x-forwarded-for")
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .collect();
+        let client_header = policy
+            .header()
+            .and_then(|h| parts.headers.get(h))
+            .and_then(|v| v.to_str().ok());
+        let ip = resolve_client(policy, peer, &forwarded, client_header)
+            .map_or_else(|| "unknown".to_string(), |ip| ip.to_string());
+        tracing::debug!(client = %ip, "client address resolved");
         Ok(ClientIp(ip))
     }
 }

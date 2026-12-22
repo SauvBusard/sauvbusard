@@ -1,0 +1,17 @@
+export const LB = {
+  root: 'lightbox',
+  video: 'lightbox.video',
+  image: 'lightbox.image',
+  prev: 'lightbox.prev',
+  next: 'lightbox.next',
+  close: 'lightbox.close',
+  more: 'lightbox.more',
+  report: 'lightbox.report',
+  block: 'lightbox.block',
+  download: 'lightbox.download',
+  trash: 'lightbox.trash',
+  counter: 'lightbox.counter',
+  zoomIn: 'lightbox.zoom_in',
+  zoomOut: 'lightbox.zoom_out',
+  fullscreen: 'lightbox.fullscreen',
+} as const;
