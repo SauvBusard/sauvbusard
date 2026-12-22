@@ -46,7 +46,7 @@ on:
       - '.github/actions/**'
       - '.github/workflows/qa.yml'
   push:
-    branches: [main, ci/pr-speed]
+    branches: [main]
     paths:
       - 'app/**'
       - 'server/**'
@@ -138,7 +138,7 @@ jobs:
           if [ "$QA_TIER" = smoke ] && [ -z "$QA_SCENARIO" ]; then smoke=true; fi
           bundle=false
           grep -q QA_BUILD_ONLY qa/run.sh && bundle=true
-          if [ "$QA_TIER" = full ]; then groups=8; web_n=3; mock_n=3; limit=25; else groups=2; web_n=1; mock_n=1; limit=15; fi
+          if [ "$QA_TIER" = full ]; then groups=8; web_n=3; mock_n=3; limit=25; else groups=3; web_n=1; mock_n=1; limit=15; fi
           if [ "$bundle" = true ] && [ "$QA_TIER" = full ]; then groups=6; fi
           web_scenario="$QA_SCENARIO"; mock_scenario="$QA_SCENARIO"
           if [ "$smoke" = true ]; then
@@ -194,7 +194,7 @@ jobs:
         with:
           workspaces: server
           shared-key: server-dev
-          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci/pr-speed' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo build --locked --manifest-path server/Cargo.toml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

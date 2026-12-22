@@ -46,4 +46,3 @@ Sortie : `qa/artifacts/<run>/` (`report.md`, `report.json`, captures par cible, 
 - App : `runBusard({config, overrides})` et `AppConfig.fromEnvironment()` dans `package:sauvbusard/bootstrap.dart` ; dart-defines `BUSARD_FAKE_DEVICE`, `BUSARD_QA`, `BUSARD_API_URL` ; `QA_ARTIFACTS_DIR` passé en dart-define et en variable d'environnement.
 - Web app : sélecteur `[flt-semantics-identifier="<clé>"]`, repli `[aria-label="<clé>"]`.
 - Site : `data-testid`, `VITE_SNAPSHOT_URL=/snapshot` (snapshot copié dans le `dist` servi).
-

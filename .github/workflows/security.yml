@@ -10,7 +10,7 @@ on:
       - 'app/**/pubspec.lock'
       - '.github/workflows/**'
   push:
-    branches: [main, ci/pr-speed]
+    branches: [main]
     paths:
       - 'server/**'
       - 'web/**'
