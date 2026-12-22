@@ -194,7 +194,7 @@ jobs:
         with:
           workspaces: server
           shared-key: server-dev
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci/pr-speed' }}
       - run: cargo build --locked --manifest-path server/Cargo.toml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
