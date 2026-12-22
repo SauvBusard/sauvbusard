@@ -129,9 +129,10 @@
       if (!active) return;
       const def = chapterDef(active.chapter);
       const steps = stepsFor(def, env);
-      const at = routeAt(steps, active.step);
-      if (allowed(def, env.viewer) && active.step < steps.length && (!at || routeMatches(at, router.path))) {
-        runtime.start(active.chapter, { step: active.step, origin: active.origin, queue: active.queue });
+      const step = def.practice ? 0 : active.step;
+      const at = routeAt(steps, step);
+      if (allowed(def, env.viewer) && step < steps.length && (!at || routeMatches(at, router.path))) {
+        runtime.start(active.chapter, { step, origin: active.origin, queue: active.queue });
       } else update(pause);
     });
   });
@@ -231,8 +232,8 @@
 <style>
   .practice {
     position: fixed;
-    top: calc(var(--topbar-height) + var(--space-3));
     right: var(--space-6);
+    bottom: var(--space-4);
     z-index: 905;
     display: inline-flex;
     align-items: center;

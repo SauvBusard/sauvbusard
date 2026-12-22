@@ -39,16 +39,14 @@
   <ProgressBar label="Premiers pas" value={prog.done} max={prog.total} />
   <ul>
     {#each TASKS as task (task.id)}
-      {@const ok = done.has(task.id)}
-      {@const action = ACTIONS[task.id]}
-      <li class={{ ok }} data-testid={TOUR.task(task.id)} data-done={ok}>
-        <span class="mark" aria-hidden="true">{#if ok}<CheckIcon size={12} strokeWidth={2.5} />{/if}</span>
+      <li class={{ ok: done.has(task.id) }} data-testid={TOUR.task(task.id)} data-done={done.has(task.id)}>
+        <span class="mark" aria-hidden="true">{#if done.has(task.id)}<CheckIcon size={12} strokeWidth={2.5} />{/if}</span>
         <span class="text">
-          <span class="label">{task.label}<span class="sr-only">{ok ? ' : fait' : ' : à faire'}</span></span>
-          {#if !ok && !compact}<span class="hint">{task.hint}{#if task.keys} <Kbd keys={task.keys} />{/if}</span>{/if}
+          <span class="label">{task.label}<span class="sr-only">{done.has(task.id) ? ' : fait' : ' : à faire'}</span></span>
+          {#if !done.has(task.id) && !compact}<span class="hint">{task.hint}{#if task.keys} <Kbd keys={task.keys} />{/if}</span>{/if}
         </span>
-        {#if !ok && action}
-          <button type="button" class="go" onclick={() => run(task)}>{action.label}<ChevronRightIcon size={14} strokeWidth={1.75} aria-hidden="true" /></button>
+        {#if !done.has(task.id) && ACTIONS[task.id]}
+          <button type="button" class="go" onclick={() => run(task)}>{ACTIONS[task.id]?.label}<ChevronRightIcon size={14} strokeWidth={1.75} aria-hidden="true" /></button>
         {/if}
       </li>
     {/each}

@@ -35,9 +35,10 @@
   });
 </script>
 
-<section
+<div
   bind:this={card}
   class="welcome"
+  tabindex="-1"
   role="dialog"
   aria-modal="false"
   aria-labelledby="{id}-title"
@@ -92,7 +93,7 @@
     <Button size="sm" onclick={onlater} testid={TOUR.welcomeLater}>{variant === 'pending' ? 'Compris' : 'Plus tard'}</Button>
     <button type="button" class="all" onclick={onall} data-testid={TOUR.welcomeAll}>Tous les tutoriels <Kbd keys="h" /></button>
   </footer>
-</section>
+</div>
 
 <style>
   .welcome {

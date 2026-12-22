@@ -88,7 +88,7 @@
           <span class="dots" aria-hidden="true">
             {#each runtime.steps as s, i (s.id)}<i class={{ done: i < runtime.index, now: i === runtime.index }}></i>{/each}
           </span>
-          <span class="sr-only">Étape </span>{runtime.index + 1}<span aria-hidden="true">/</span><span class="sr-only"> sur </span>{total}
+          <span aria-hidden="true">{runtime.index + 1} / {total}</span><span class="sr-only">Étape {runtime.index + 1} sur {total}</span>
         </span>
         {#if runtime.index > 0}
           <Button size="sm" variant="quiet" icon={ArrowLeftIcon} onclick={() => runtime.prev()} testid={TOUR.prev}>Précédent</Button>

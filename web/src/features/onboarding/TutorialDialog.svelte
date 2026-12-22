@@ -59,29 +59,27 @@
 <Dialog bind:open title="Aide et tutoriels" description="Des visites guidées sur les vraies pages, à rejouer quand vous voulez." width={640} testid={TOUR.dialog}>
   <ol class="chapters">
     {#each chapters as c, i (c.id)}
-      {@const status = statusOf(c.id)}
-      {@const step = onboarding.data.chapters[c.id]?.step ?? 0}
-      <li class={['chapter', status]} data-testid={TOUR.chapter(c.id)}>
+      <li class="chapter" data-status={statusOf(c.id)} data-testid={TOUR.chapter(c.id)}>
         <span class="num" aria-hidden="true">
-          {#if status === 'done'}<CheckIcon size={14} strokeWidth={2.5} />{:else}{i + 1}{/if}
+          {#if statusOf(c.id) === 'done'}<CheckIcon size={14} strokeWidth={2.5} />{:else}{i + 1}{/if}
         </span>
         <span class="body">
           <span class="title">
             <c.icon size={16} strokeWidth={1.75} aria-hidden="true" />
             <strong>{c.title}</strong>
-            {#if fresh.includes(c.id)}<span class="new">Nouveau</span>{/if}
+            {#if fresh.includes(c.id)}<span class="fresh">Nouveau</span>{/if}
             {#if c.practice}<span class="tag">Exercice</span>{/if}
           </span>
           <span class="summary">{c.summary}</span>
           <span class="meta">
-            <span class={['state', status]} data-testid={TOUR.chapterState(c.id)} data-state={status}>
-              {LABEL[status]}{#if status === 'progress' && !c.practice} · étape {step + 1} sur {stepCount(c)}{/if}
+            <span class="state" data-testid={TOUR.chapterState(c.id)} data-state={statusOf(c.id)}>
+              {LABEL[statusOf(c.id)]}{#if statusOf(c.id) === 'progress' && !c.practice} · étape {(onboarding.data.chapters[c.id]?.step ?? 0) + 1} sur {stepCount(c)}{/if}
             </span>
             <span class="muted">· {stepCount(c)} étapes</span>
           </span>
         </span>
-        <Button size="sm" variant={status === 'progress' ? 'primary' : 'secondary'} icon={status === 'done' ? RotateCcwIcon : PlayIcon} onclick={() => play(c.id)} testid={TOUR.chapterPlay(c.id)}>
-          {status === 'done' ? 'Rejouer' : status === 'progress' && !c.practice ? 'Reprendre' : 'Commencer'}
+        <Button size="sm" variant={statusOf(c.id) === 'progress' ? 'primary' : 'secondary'} icon={statusOf(c.id) === 'done' ? RotateCcwIcon : PlayIcon} onclick={() => play(c.id)} testid={TOUR.chapterPlay(c.id)}>
+          {statusOf(c.id) === 'done' ? 'Rejouer' : statusOf(c.id) === 'progress' && !c.practice ? 'Reprendre' : 'Commencer'}
         </Button>
       </li>
     {/each}
@@ -146,12 +144,12 @@
     font-variant-numeric: tabular-nums;
     align-self: start;
   }
-  .done .num {
+  [data-status='done'] .num {
     border-color: var(--primary-fill);
     background: var(--primary-fill);
     color: var(--on-primary);
   }
-  .progress .num {
+  [data-status='progress'] .num {
     border: 2px solid var(--accent);
     color: var(--text);
   }
@@ -172,14 +170,14 @@
   .title strong {
     font: 600 0.875rem/1.25rem var(--font-sans);
   }
-  .new,
+  .fresh,
   .tag {
     height: 18px;
     padding: 0 6px;
     border-radius: var(--radius-pill);
     font: 600 0.6875rem/18px var(--font-sans);
   }
-  .new {
+  .fresh {
     background: var(--accent);
     color: var(--on-accent);
   }
@@ -200,10 +198,10 @@
     font-weight: 600;
     color: var(--text-muted);
   }
-  .state.progress {
+  .state[data-state='progress'] {
     color: var(--warning);
   }
-  .state.done {
+  .state[data-state='done'] {
     color: var(--primary);
   }
   .muted {

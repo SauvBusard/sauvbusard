@@ -68,6 +68,7 @@ export class TourRuntime {
   hidden = $state(false);
 
   popover: HTMLElement | null = null;
+  private pendingFocus: StepDef | null = null;
   private element: HTMLElement | null = null;
   private origin = '/';
   private queue: ChapterId[] = [];
@@ -138,10 +139,7 @@ export class TourRuntime {
     if (step?.onNext === 'click' && this.element?.isConnected && !this.actionDone(step)) {
       this.dir = 1;
       this.element.click();
-      if (step.action?.kind === 'appear' || step.action?.kind === 'route') {
-        this.phase = 'locating';
-        return;
-      }
+      if (step.action?.kind === 'appear' || step.action?.kind === 'route') return;
     }
     this.next();
   }
@@ -319,12 +317,15 @@ export class TourRuntime {
     this.phase = 'shown';
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(this.loop);
-    void tick().then(() => {
-      if (this.step !== step) return;
-      const field = step.focus === 'target' ? el?.querySelector<HTMLElement>('input, textarea, select') ?? (el?.matches('input, textarea, select') ? el : null) : null;
-      if (field) field.focus({ preventScroll: true });
-      else this.popover?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
-    });
+    this.pendingFocus = step;
+  }
+
+  private focusStep(step: StepDef): void {
+    this.pendingFocus = null;
+    const el = this.element;
+    const field = step.focus === 'target' ? el?.querySelector<HTMLElement>('input, textarea, select') ?? (el?.matches('input, textarea, select') ? el : null) : null;
+    if (field) field.focus({ preventScroll: true });
+    else this.popover?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
   }
 
   private loop = (now: number): void => {
@@ -360,6 +361,7 @@ export class TourRuntime {
     const next = this.popSize.w ? place(goal, this.popSize, view, { gap: GAP, margin: MARGIN, arrowInset: 18, prefer: step.prefer }) : null;
     const p = this.placement;
     if (!next || !p || next.x !== p.x || next.y !== p.y || next.side !== p.side || next.arrow !== p.arrow) this.placement = next;
+    if (this.pendingFocus === step && p) this.focusStep(step);
   };
 
   private attach(): void {
