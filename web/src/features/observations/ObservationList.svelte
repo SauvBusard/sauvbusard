@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import DownloadIcon from '@lucide/svelte/icons/download';
   import { closePanel, openPanel, panel } from '../../app/panel';
   import { navigate } from '../../app/router.svelte';
@@ -9,6 +10,7 @@
   import DataTable from '../../lib/table/DataTable.svelte';
   import FilterBar from '../../lib/table/FilterBar.svelte';
   import { createListController } from '../../lib/table/list.svelte';
+  import { pruneSelection, selectionWithKind } from '../../lib/table/listState';
   import { csvFileName, toCsv } from '../../lib/table/model';
   import { fullReference, loadFullReference } from '../../lib/table/reference.svelte';
   import SavedViewMenu from '../../lib/table/SavedViewMenu.svelte';
@@ -73,8 +75,16 @@
   const selectedRows = $derived(selectedIds.map((id) => list.byId(id)).filter((r): r is ObsRow => !!r));
 
   function onselect(ids: string[]) {
-    setSelection([...selection.ids.filter((k) => !k.startsWith('o:')), ...ids.map((id) => selectionKey({ kind: 'observation', id }))]);
+    setSelection(selectionWithKind(selection.ids, 'o:', ids));
   }
+
+  $effect(() => {
+    const present = list.loadedIds;
+    untrack(() => {
+      const next = pruneSelection(selection.ids, 'o:', present);
+      if (next !== selection.ids) setSelection(next);
+    });
+  });
 
   function onopen(req: OpenRequest) {
     activeId = req.id;

@@ -9,7 +9,7 @@
   import { isTypingTarget } from '../ui/keys';
   import ColumnMenu from './ColumnMenu.svelte';
   import DensityMenu from './DensityMenu.svelte';
-  import { orderedColumns, rangeIds } from './model';
+  import { fitColumns, orderedColumns, rangeIds } from './model';
   import { GRID } from './testids';
   import { DENSITY_METRICS, type CellCommit, type CellEditor, type ColumnDef, type Density, type OpenRequest, type SortKey } from './types';
   import { cycleSort } from './urlstate.svelte';
@@ -105,9 +105,13 @@
 
   const gridId = $props.id();
   const metrics = $derived(DENSITY_METRICS[density]);
-  const cols = $derived(orderedColumns(columns, visible));
   const checkWidth = 36;
   const colWidth = (c: ColumnDef<R>) => Math.max(c.minWidth ?? 48, widths[c.key] ?? c.width);
+  const wanted = $derived(orderedColumns(columns, visible));
+  let boxWidth = $state(0);
+  let showAll = $state(false);
+  const autoHidden = $derived(!showAll && boxWidth > 0 ? fitColumns(wanted, colWidth, boxWidth - 2, selectable ? checkWidth : 0) : []);
+  const cols = $derived(wanted.filter((c) => !autoHidden.includes(c.key)));
   const template = $derived([...(selectable ? [`${checkWidth}px`] : []), ...cols.map((c) => `${colWidth(c)}px`)].join(' '));
   const minWidth = $derived((selectable ? checkWidth : 0) + cols.reduce((n, c) => n + colWidth(c), 0));
   const count = $derived(total ?? rows.length);
@@ -431,9 +435,13 @@
 
   $effect(() => {
     if (!scroller) return;
-    const ro = new ResizeObserver(() => (viewport = scroller!.clientHeight));
+    const ro = new ResizeObserver(() => {
+      viewport = scroller!.clientHeight;
+      boxWidth = scroller!.clientWidth;
+    });
     ro.observe(scroller);
     viewport = scroller.clientHeight;
+    boxWidth = scroller.clientWidth;
     return () => ro.disconnect();
   });
 
@@ -523,7 +531,14 @@
 
   {#if toolbar}
     <div class="toolbar">
-      {#if onvisible}<ColumnMenu {columns} {visible} {defaultVisible} {onvisible} />{/if}
+      {#if onvisible}<ColumnMenu {columns} {visible} {defaultVisible} {onvisible} {autoHidden} onshowall={() => (showAll = true)} />{/if}
+      {#if autoHidden.length}
+        <button type="button" class="hidden-cue" onclick={() => (showAll = true)} title="Afficher toutes les colonnes (défilement horizontal)" data-testid={GRID.hiddenCue}>
+          {autoHidden.length} {autoHidden.length === 1 ? 'colonne masquée' : 'colonnes masquées'}
+        </button>
+      {:else if showAll && wanted.length && fitColumns(wanted, colWidth, boxWidth - 2, selectable ? checkWidth : 0).length}
+        <button type="button" class="hidden-cue" onclick={() => (showAll = false)} data-testid={GRID.hiddenCue}>Masquer selon la largeur</button>
+      {/if}
       {#if ondensity}<DensityMenu {density} {ondensity} />{/if}
       {@render toolbarEnd?.()}
       <span class={['count', { 'sr-only': hideCount }]} data-testid={testids.rowcount ?? GRID.rowcount}>{countText}</span>
@@ -843,6 +858,19 @@
     border-top: 1px solid var(--border);
     background: var(--surface-muted);
     min-height: 36px;
+  }
+  .hidden-cue {
+    border: 0;
+    background: none;
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-control);
+    color: var(--text-muted);
+    font: var(--text-sm);
+    cursor: pointer;
+  }
+  .hidden-cue:hover {
+    background: var(--hover);
+    color: var(--text);
   }
   .count {
     margin-left: auto;

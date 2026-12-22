@@ -12,6 +12,7 @@
   import { activeFilterCount, clearFilterParams } from '../../lib/table/filters';
   import { currentParams, param } from '../../lib/table/urlstate.svelte';
   import { createListController } from '../../lib/table/list.svelte';
+  import { pruneSelection, selectionWithKind } from '../../lib/table/listState';
   import { csvFileName, toCsv } from '../../lib/table/model';
   import { fullReference, loadFullReference } from '../../lib/table/reference.svelte';
   import SavedViewMenu from '../../lib/table/SavedViewMenu.svelte';
@@ -87,9 +88,16 @@
   });
 
   function onselect(ids: string[]) {
-    const others = selection.ids.filter((k) => !k.startsWith('n:'));
-    setSelection([...others, ...ids.map((id) => `n:${id}`)]);
+    setSelection(selectionWithKind(selection.ids, 'n:', ids));
   }
+
+  $effect(() => {
+    const present = list.loadedIds;
+    untrack(() => {
+      const next = pruneSelection(selection.ids, 'n:', present);
+      if (next !== selection.ids) setSelection(next);
+    });
+  });
 
   function onopen(req: { id: string; full: boolean }) {
     activeId = req.id;
