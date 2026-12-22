@@ -38,8 +38,10 @@ export const TID = {
     filterAll: 'admin.approvals.filter.all',
     filterToVerify: 'admin.approvals.filter.to_verify',
     filterMissing: 'admin.approvals.filter.missing',
+    filterRequested: 'admin.approvals.filter.requested',
     card: (id: string) => `admin.approvals.card.${id}`,
     viewCard: (id: string) => `admin.approvals.view_card.${id}`,
+    rowError: (id: string) => `admin.approvals.row_error.${id}`,
   },
   cardViewer: {
     dialog: 'admin.card_viewer.dialog',

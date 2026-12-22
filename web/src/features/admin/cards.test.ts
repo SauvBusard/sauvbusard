@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminMembershipCard } from './api';
-import { adminCardLine, approvalBlocked, APPROVE_BLOCKED, cardActions, eventSuffix, matchesCardFilter, requestTooltip } from './cards';
+import { adminCardLine, approvalBlocked, APPROVE_BLOCKED, cardActions, cardFilterState, eventSuffix, eventText, journalAction, requestTooltip } from './cards';
 
 const card = (over: Partial<AdminMembershipCard> = {}): AdminMembershipCard => ({
   state: 'submitted',
@@ -72,12 +72,27 @@ describe('card actions per account state', () => {
 });
 
 describe('list filters', () => {
-  it('to verify keeps submitted, missing keeps missing and requested', () => {
-    const states = ['submitted', 'verified', 'missing', 'requested', 'not_required'] as const;
-    const pick = (f: 'all' | 'to_verify' | 'missing') => states.filter((state) => matchesCardFilter({ membership_card: card({ state }) }, f));
-    expect(pick('all')).toEqual([...states]);
-    expect(pick('to_verify')).toEqual(['submitted']);
-    expect(pick('missing')).toEqual(['missing', 'requested']);
+  it('maps each filter to the server card state', () => {
+    expect(cardFilterState('all')).toBeNull();
+    expect(cardFilterState('to_verify')).toBe('submitted');
+    expect(cardFilterState('missing')).toBe('missing');
+    expect(cardFilterState('requested')).toBe('requested');
+  });
+});
+
+describe('journal sentences', () => {
+  const ev = (action: string, detail: Record<string, unknown> = {}) => ({ action, target_type: 'user', target_id: '0198a7b2-1234-7abc-8def-0123456789ab', detail });
+
+  it('writes the three card actions as in the reference, in the journal and on the home page', () => {
+    expect(eventText(ev('membership_card_viewed'))).toBe('a consulté la carte d’adhérent de 456789ab');
+    expect(eventText(ev('membership_card_verified'))).toBe('a vérifié la carte d’adhérent de 456789ab');
+    expect(eventText(ev('membership_card_requested', { reason: 'expired' }))).toBe('a demandé une nouvelle carte à 456789ab (carte expirée)');
+    for (const action of ['membership_card_viewed', 'membership_card_verified', 'membership_card_requested']) expect(journalAction(ev(action))).toBe(eventText(ev(action)));
+  });
+
+  it('keeps short labels for the other actions', () => {
+    expect(journalAction(ev('user_approved'))).toBe('Compte validé');
+    expect(journalAction(ev('unknown_action'))).toBe('unknown_action');
   });
 });
 

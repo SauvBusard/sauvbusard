@@ -240,9 +240,6 @@ export const EVENT_SHORT: Record<string, string> = {
   sector_deleted: 'Secteur supprimé',
   report_dismissed: 'Signalement sans suite',
   report_actioned: 'Signalement traité',
-  membership_card_viewed: 'Carte d’adhérent consultée',
-  membership_card_verified: 'Carte d’adhérent vérifiée',
-  membership_card_requested: 'Nouvelle carte demandée',
 };
 export const TARGET_LABEL: Record<string, string> = { user: 'Compte', sector: 'Secteur', ...TYPE_LABEL };
 export const ENTITY_LABEL: Record<string, string> = { observation: 'Observation', nest: 'Nid (position exacte)', export: 'Export' };

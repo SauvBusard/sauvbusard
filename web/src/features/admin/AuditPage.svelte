@@ -17,8 +17,9 @@
   import Tabs from '../../lib/ui/Tabs.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { formatDate, formatDateTime } from '../../lib/ui/format';
-  import { adminMessage, ENTITY_LABEL, EVENT_SHORT, getAudit, getEvents, getSectors, getUsers, TARGET_LABEL, type AdminEvent, type AuditEntry } from './api';
+  import { adminMessage, ENTITY_LABEL, getAudit, getEvents, getSectors, getUsers, TARGET_LABEL, type AdminEvent, type AuditEntry } from './api';
   import { auditDetail, detailSummary } from './auditDetail';
+  import { journalAction } from './cards';
   import { AUDIT_TARGET_TYPES, tabFromParams, targetFromParams, targetQuery, targetScope, targetToParams, type AuditTargetType } from '../../lib/url/auditTarget';
   import { readParams, setParams } from '../../lib/url';
   import { fullReference, loadFullReference } from '../../lib/table/reference.svelte';
@@ -65,7 +66,7 @@
   const eventColumns: ColumnDef<AdminEvent>[] = [
     col('at', 'Date', 150, (e) => e.at, { text: (e) => formatDateTime(e.at) }),
     col('actor', 'Acteur', 140, (e) => e.actor_pseudonym),
-    col('action', 'Action', 190, (e) => EVENT_SHORT[e.action] ?? e.action),
+    col('action', 'Action', 330, journalAction),
     col('target', 'Cible', 190, (e) => `${TARGET_LABEL[e.target_type] ?? e.target_type} ${e.target_id.slice(-8)}`, { rich: true }),
     col('detail', 'Détail', 460, (e) => detailSummary(linesOf(e)), { text: (e) => detailSummary(linesOf(e)) || '–' }),
   ];
@@ -146,7 +147,7 @@
   function exportCsv() {
     if (tab === 'events') {
       const header = ['date', 'acteur', 'action', 'type_cible', 'cible', 'detail'];
-      const body = events.map((e) => [e.at, e.actor_pseudonym, EVENT_SHORT[e.action] ?? e.action, TARGET_LABEL[e.target_type] ?? e.target_type, e.target_id, detailSummary(linesOf(e))]);
+      const body = events.map((e) => [e.at, e.actor_pseudonym, journalAction(e), TARGET_LABEL[e.target_type] ?? e.target_type, e.target_id, detailSummary(linesOf(e))]);
       downloadText(toCsv(header, body), exportFileName('journal-actions', auditScope(), 'csv'));
     } else {
       const header = ['jour', 'premier_acces', 'acteur', 'type', 'entite'];
@@ -221,7 +222,7 @@
         label="Actions d’administration"
         noun={['action', 'actions']}
         height={gridHeight(events.length, eventGrid.density, 14)}
-        rowLabel={(e) => `${e.actor_pseudonym} : ${EVENT_SHORT[e.action] ?? e.action}`}
+        rowLabel={(e) => `${e.actor_pseudonym} : ${journalAction(e)}`}
         testids={{ row: (_id, i) => TID.audit.row(i) }}
       >
         {#snippet cell(e)}
@@ -258,7 +259,7 @@
   {/if}
 </section>
 
-<Dialog bind:open={detailOpen} title={opened ? (EVENT_SHORT[opened.action] ?? opened.action) : 'Détail'} description={opened ? `${opened.actor_pseudonym}, ${formatDateTime(opened.at)}` : undefined} width={520} testid="admin.audit.detail">
+<Dialog bind:open={detailOpen} title={opened ? journalAction(opened) : 'Détail'} description={opened ? `${opened.actor_pseudonym}, ${formatDateTime(opened.at)}` : undefined} width={520} testid="admin.audit.detail">
   {#if opened}
     <dl class="lines">
       {#each linesOf(opened) as line (line.key)}

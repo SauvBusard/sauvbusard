@@ -8,9 +8,9 @@
   import Kbd from '../../lib/ui/Kbd.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { formatBytes, formatDateTime, formatInt, formatRelative, formatTime } from '../../lib/ui/format';
-  import { adminMessage, EVENT_LABEL, getEvents, getHealth, getStorage, getSummary, TARGET_LABEL } from './api';
+  import { adminMessage, getEvents, getHealth, getStorage, getSummary } from './api';
   import StackedBar from './StackedBar.svelte';
-  import { cardsHomeLink, eventSuffix } from './cards';
+  import { cardsHomeLink, eventText } from './cards';
   import { pendingAge } from './pending';
   import { TID } from './testids';
   import PageHead from '../../lib/ui/PageHeader.svelte';
@@ -32,13 +32,6 @@
     navigate('/admin/validations');
   }
 
-  const CONTENT = new Set(['observation', 'nest', 'nest_visit', 'nest_chick', 'photo', 'video']);
-  function eventText(e: { action: string; target_type: string; target_id: string; detail: Record<string, unknown> }): string {
-    const id8 = e.target_id.slice(-8);
-    const named = typeof e.detail.pseudonym === 'string' ? e.detail.pseudonym : typeof e.detail.name === 'string' ? e.detail.name : null;
-    const subject = named ?? (CONTENT.has(e.target_type) ? `${(TARGET_LABEL[e.target_type] ?? '').toLowerCase()} ${id8}` : id8);
-    return `${EVENT_LABEL[e.action] ?? e.action} ${subject}${eventSuffix(e.action, e.detail)}`;
-  }
 </script>
 
 <svelte:window {onkeydown} />

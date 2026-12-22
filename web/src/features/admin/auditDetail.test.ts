@@ -65,8 +65,6 @@ describe('auditDetail', () => {
     expect(EVENT_LABEL.membership_card_viewed).toBe('a consulté la carte d’adhérent de');
     expect(EVENT_LABEL.membership_card_verified).toBe('a vérifié la carte d’adhérent de');
     expect(EVENT_LABEL.membership_card_requested).toBe('a demandé une nouvelle carte à');
-    expect(EVENT_SHORT.membership_card_viewed).toBeTruthy();
-    expect(EVENT_SHORT.membership_card_verified).toBeTruthy();
-    expect(EVENT_SHORT.membership_card_requested).toBeTruthy();
+    expect(EVENT_SHORT.membership_card_viewed).toBeUndefined();
   });
 });
