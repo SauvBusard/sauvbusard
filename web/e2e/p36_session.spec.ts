@@ -1,7 +1,7 @@
 import { test, expect } from './support/step'
 import { tid } from './support/web'
 import { apiUrl, dataset } from './support/seed'
-import { login, logout, serverLog, totp } from './support/real'
+import { freshTotp, login, logout, serverLog } from './support/real'
 import { cardFile } from './support/card'
 
 const webOrigin = new URL(process.env.QA_WEB_URL ?? 'http://127.0.0.1:18789').origin
@@ -22,7 +22,7 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await tid(page, 'auth.mfa.code').fill('000000')
     await tid(page, 'auth.mfa.submit').click()
     await expect(tid(page, 'auth.error')).toContainText('Code incorrect')
-    await tid(page, 'auth.mfa.code').fill(totp())
+    await tid(page, 'auth.mfa.code').fill(await freshTotp())
     await tid(page, 'auth.mfa.submit').click()
     await expect(page).toHaveURL(/\/carte/)
     await expect(tid(page, 'sidebar.group.admin')).toBeVisible()
@@ -195,7 +195,7 @@ test('P36 Session web, double authentification, états du compte @web', async ({
   })
 
   await step('P36.16', 'Actualiser les données : administrateur seulement', async () => {
-    await login(page, 'admin_dan', { code: totp() })
+    await login(page, 'admin_dan', { code: await freshTotp() })
     await expect(tid(page, 'topbar.account')).toBeVisible()
     await tid(page, 'topbar.search').click()
     await tid(page, 'palette.input').fill('actualiser')

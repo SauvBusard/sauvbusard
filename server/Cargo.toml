@@ -24,6 +24,8 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 clap = { version = "4", features = ["derive", "env"] }
 csv = "1"
 hkdf = "0.12"
+http-body = "1"
+http-body-util = "0.1"
 hmac = "0.12"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
@@ -42,7 +44,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v7"] }
 
 [dev-dependencies]
-http-body-util = "0.1"
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
 

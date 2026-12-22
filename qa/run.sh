@@ -251,11 +251,19 @@ app_shard() {
   fi
   local display_file="$tmp/display-$name"
   : >"$display_file"
-  Xvfb -displayfd 3 -screen 0 1280x1024x24 -nolisten tcp 3>"$display_file" >/dev/null 2>&1 &
-  pid_x=$!
-  for _ in $(seq 1 40); do
+  # Two Xvfb started together can pick the same display number: the loser exits, so retry.
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    : >"$display_file"
+    Xvfb -displayfd 3 -screen 0 1280x1024x24 -nolisten tcp 3>"$display_file" >/dev/null 2>&1 &
+    pid_x=$!
+    for _ in $(seq 1 40); do
+      [[ -s "$display_file" ]] && break
+      kill -0 "$pid_x" 2>/dev/null || break
+      sleep 0.25
+    done
     [[ -s "$display_file" ]] && break
-    sleep 0.25
+    kill "$pid_x" 2>/dev/null || true
   done
   if [[ ! -s "$display_file" ]]; then
     echo "[$name] Xvfb did not start" >&2

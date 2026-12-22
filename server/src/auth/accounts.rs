@@ -234,13 +234,15 @@ async fn consume_recovery_code(
     let Some(hash) = found else {
         return Ok(false);
     };
-    sqlx::query("UPDATE recovery_codes SET used_at = ? WHERE user_id = ? AND code_hash = ?")
-        .bind(at)
-        .bind(user_id)
-        .bind(hash)
-        .execute(conn)
-        .await?;
-    Ok(true)
+    let updated = sqlx::query(
+        "UPDATE recovery_codes SET used_at = ? WHERE user_id = ? AND code_hash = ? AND used_at IS NULL",
+    )
+    .bind(at)
+    .bind(user_id)
+    .bind(hash)
+    .execute(conn)
+    .await?;
+    Ok(updated.rows_affected() == 1)
 }
 
 pub fn retry_in(until: &str, now: DateTime<Utc>) -> Option<u64> {
@@ -288,12 +290,14 @@ pub async fn check_second_factor(
         if let Some(step) =
             secret.and_then(|s| crypto::totp_match(&s, &normalized, now.timestamp(), last_step))
         {
-            sqlx::query("UPDATE users SET totp_last_step = ? WHERE id = ?")
-                .bind(step)
-                .bind(user_id)
-                .execute(&mut *conn)
-                .await?;
-            ok = true;
+            let updated = sqlx::query(
+                "UPDATE users SET totp_last_step = ?1 WHERE id = ?2 AND (totp_last_step IS NULL OR totp_last_step < ?1)",
+            )
+            .bind(step)
+            .bind(user_id)
+            .execute(&mut *conn)
+            .await?;
+            ok = updated.rows_affected() == 1;
         }
     } else if mode == FactorMode::Login && normalized.len() == 12 {
         ok = consume_recovery_code(keys, conn, user_id, &normalized, &at).await?;
