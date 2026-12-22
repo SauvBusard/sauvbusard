@@ -1,5 +1,6 @@
 <script lang="ts">
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
+  import { problemMessage } from '../../lib/session/problem';
   import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
   import { onMount, tick, untrack } from 'svelte';
   import { navigate } from '../../app/router.svelte';
@@ -178,7 +179,7 @@
     if (Object.keys(found).length) {
       errors = found;
       showErrors = false;
-    } else banner = e.problem?.detail ?? 'Enregistrement impossible.';
+    } else banner = problemMessage(e);
   }
 
   async function reveal() {
@@ -239,7 +240,7 @@
     } catch (e) {
       if (e instanceof ApiError && e.status === 412) await reportConflict(body);
       else if (e instanceof ApiError && e.status === 422) applyServerErrors(e);
-      else banner = e instanceof ApiError && e.code === 'network' ? 'Connexion impossible au serveur.' : e instanceof ApiError ? (e.problem?.detail ?? 'Enregistrement impossible.') : 'Enregistrement impossible.';
+      else banner = e instanceof ApiError && e.code === 'network' ? 'Connexion impossible au serveur.' : e instanceof ApiError ? (problemMessage(e)) : 'Enregistrement impossible.';
     } finally {
       saving = false;
     }
@@ -271,7 +272,7 @@
           toast('Observation enregistrée', { tone: 'success' });
           await finish();
         } catch (e) {
-          banner = e instanceof ApiError ? (e.problem?.detail ?? 'Enregistrement impossible.') : 'Enregistrement impossible.';
+          banner = e instanceof ApiError ? (problemMessage(e)) : 'Enregistrement impossible.';
         }
       },
       takeTheirs: () => void finish(),

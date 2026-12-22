@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiError } from '../api';
+  import { problemMessage } from '../session/problem';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import NumberField from '../ui/NumberField.svelte';
@@ -93,7 +94,7 @@
       if (ok > 0) onapplied?.(results);
       if (!failed.length) open = false;
     } catch (e) {
-      message = e instanceof ApiError && e.status === 0 ? 'Connexion impossible au serveur.' : e instanceof Error ? e.message : 'Échec de la modification';
+      message = problemMessage(e);
     } finally {
       busy = false;
     }

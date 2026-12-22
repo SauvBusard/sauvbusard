@@ -2,7 +2,7 @@
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { api } from '../../lib/api';
   import { href } from '../../app/router.svelte';
-  import { ApiError, manager, problemMessage, session, type Me } from '../../lib/session/index.svelte';
+  import { ApiError, fieldMessage, manager, problemMessage, session, type Me } from '../../lib/session/index.svelte';
   import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import { formatLongDate } from '../../lib/ui/format';
@@ -41,7 +41,7 @@
       toast('Profil enregistré.', { tone: 'success' });
     } catch (e) {
       if (e instanceof ApiError && e.problem?.errors?.length) {
-        fieldErrors = Object.fromEntries(e.problem.errors.map((f) => [f.field, f.message]));
+        fieldErrors = Object.fromEntries(e.problem.errors.map((f) => [f.field, fieldMessage(f.message)]));
       } else if (e instanceof ApiError && e.status === 409) {
         fieldErrors = { pseudonym: 'Ce pseudonyme est déjà utilisé.' };
       } else {

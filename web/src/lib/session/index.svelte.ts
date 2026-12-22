@@ -4,7 +4,7 @@ import { SessionManager, gateFor, type SessionSnapshot } from './manager';
 import type { Gate, Me } from './types';
 
 export type { Gate, Me, Role } from './types';
-export { ApiError, problemMessage } from './problem';
+export { ApiError, fieldMessage, problemMessage } from './problem';
 export { gateFor } from './manager';
 
 export const session = $state<SessionSnapshot & { gate: Gate; signedOutReason: string | null; reauth: boolean }>({

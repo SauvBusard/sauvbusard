@@ -1,5 +1,6 @@
 <script lang="ts">
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
+  import { fieldMessage, problemMessage } from '../../lib/session/problem';
   import { onMount, tick } from 'svelte';
   import { navigate } from '../../app/router.svelte';
   import { api, ApiError } from '../../lib/api';
@@ -131,8 +132,8 @@
       }
     } catch (e) {
       if (e instanceof ApiError && e.status === 422 && e.problem?.errors?.length) {
-        banner = e.problem.errors.map((x) => x.message).join(' ; ');
-      } else banner = e instanceof ApiError && e.code === 'network' ? 'Connexion impossible au serveur.' : e instanceof ApiError ? (e.problem?.detail ?? 'Enregistrement impossible.') : 'Enregistrement impossible.';
+        banner = e.problem.errors.map((x) => fieldMessage(x.message)).join(' ; ');
+      } else banner = e instanceof ApiError && e.code === 'network' ? 'Connexion impossible au serveur.' : e instanceof ApiError ? problemMessage(e) : 'Enregistrement impossible.';
     } finally {
       saving = false;
     }
