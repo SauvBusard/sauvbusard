@@ -265,3 +265,10 @@ describe('failures', () => {
     expect(m.undoStack).toHaveLength(0);
   });
 });
+
+describe('describeFailure language', () => {
+  it('never shows an English server detail', () => {
+    expect(describeFailure({ index: 0, id: 'a', status: 'invalid', error: { code: 'validation', detail: 'at most 512 characters' } })).toBe('512 caractères au plus.');
+    expect(describeFailure({ index: 0, id: 'a', status: 'forbidden', error: { code: 'forbidden', detail: 'terms_required' } })).toBe('Valeur invalide.');
+  });
+});

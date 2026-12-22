@@ -44,6 +44,21 @@ export function orderedColumns<R>(columns: ColumnDef<R>[], visible: string[]): C
   return visible.map((key) => columns.find((c) => c.key === key)).filter((c): c is ColumnDef<R> => !!c);
 }
 
+export function fitColumns<R>(cols: ColumnDef<R>[], widthOf: (c: ColumnDef<R>) => number, available: number, reserved: number): string[] {
+  const hidden: string[] = [];
+  let total = reserved + cols.reduce((n, c) => n + widthOf(c), 0);
+  const candidates = cols
+    .map((c, i) => ({ c, i }))
+    .filter((x) => (x.c.priority ?? 0) > 0)
+    .sort((a, b) => (b.c.priority ?? 0) - (a.c.priority ?? 0) || b.i - a.i);
+  for (const { c } of candidates) {
+    if (total <= available) break;
+    hidden.push(c.key);
+    total -= widthOf(c);
+  }
+  return hidden;
+}
+
 export function exportableColumns<R>(columns: ColumnDef<R>[], visible: string[]): ColumnDef<R>[] {
   return orderedColumns(columns, visible).filter((c) => c.exportable !== false && !BLOCKED_COLUMN.test(c.key));
 }
@@ -57,11 +72,6 @@ export function toCsv<R>(rows: R[], columns: ColumnDef<R>[], rowId: (r: R) => st
     ],
     rows,
   );
-}
-
-export function csvFileName(noun: string, date: Date = new Date()): string {
-  const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
-  return `sauvbusard-${noun}-${iso}.csv`;
 }
 
 export function rangeIds(ids: string[], from: string, to: string): string[] {

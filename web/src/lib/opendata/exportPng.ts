@@ -153,5 +153,5 @@ export async function exportChartPng(spec: ChartSpec, generatedAt: string | null
   const height = Number(svg.getAttribute('height')) || spec.height;
   const image = await svgImage(svg, width, height);
   const blob = await composePng(image, width, height, spec.title, spec.subtitle, formatDate(generatedAt));
-  downloadBlob(blob, `${filename}.png`);
+  downloadBlob(blob, filename);
 }

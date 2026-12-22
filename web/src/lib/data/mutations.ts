@@ -1,3 +1,4 @@
+import { fieldMessage } from '../session/problem';
 import type { Schema } from '../api/types';
 
 export type BatchOperation = Omit<Schema<'BatchOperation'>, 'changes'> & { changes?: Record<string, unknown> };
@@ -97,7 +98,7 @@ const FAILURE: Record<Exclude<BatchStatus, 'applied' | 'stale'>, string> = {
 
 export function describeFailure(result: BatchResult): string {
   if (result.status === 'applied' || result.status === 'stale') return '';
-  return result.error?.detail ?? FAILURE[result.status];
+  return result.error?.detail ? fieldMessage(result.error.detail) : FAILURE[result.status];
 }
 
 export function inverseOf(

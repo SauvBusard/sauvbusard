@@ -31,6 +31,7 @@ export interface ColumnDef<R> {
   align?: Align;
   mono?: boolean;
   defaultVisible: boolean;
+  priority?: number;
   serverSort?: string;
   searchable?: boolean;
   exportable?: boolean;

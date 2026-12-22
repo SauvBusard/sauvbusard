@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { onMount } from 'svelte';
   import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
   import CircleHelpIcon from '@lucide/svelte/icons/circle-help';
@@ -76,6 +77,7 @@
   const fixes = $derived(reference ? proposeFixes(rows, reference) : []);
   const unplaced = $derived(rowsWithoutPosition(rows));
   const dirty = $derived(rows.some((r) => !isBlank(r)));
+  trackUnsaved(() => dirty);
   const validRows = $derived(rows.filter((r, i) => validations[i]?.record && !Object.values(r.serverErrors).some(Boolean) && !r.rowError));
 
   function addRows(imported: SeriesRow[]) {

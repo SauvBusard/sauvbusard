@@ -17,7 +17,7 @@
   import { authorizedFetch, session } from '../../lib/session/index.svelte';
   import { allowedTransitions, viewerOf } from '../../lib/table/access';
   import { fullReference, labelOf, loadFullReference, speciesLabel } from '../../lib/table/reference.svelte';
-  import { csvFileName } from '../../lib/table/model';
+  import { exportFileName } from '../../lib/export/filename';
   import { currentParams } from '../../lib/table/urlstate.svelte';
   import { setParams } from '../../lib/url';
   import Badge from '../../lib/ui/Badge.svelte';
@@ -137,7 +137,7 @@
     try {
       const response = await authorizedFetch(apiUrl('/exports/nests.csv', { exact: true, year: nest.season_year, sector_id: nest.sector_id }));
       if (!response.ok) throw new Error('export');
-      downloadBlob(await response.blob(), csvFileName(`bordereau-exact-${nest.national_code ?? nest.season_year}`));
+      downloadBlob(await response.blob(), exportFileName('bordereau-exact', [nest.national_code ?? `saison ${nest.season_year}`], 'csv'));
     } catch {
       toast('Export du bordereau impossible.', { tone: 'error' });
     } finally {
@@ -167,7 +167,7 @@
 
 <div class="screen" data-testid={TID.screen}>
   {#if query.error && !query.data}
-    <ErrorState title="Impossible de charger le nid" message="La fiche n’a pas pu être chargée ou n’existe pas." onretry={() => void query.refresh()} testid={TID.error} />
+    <ErrorState heading title="Impossible de charger le nid" message="La fiche n’a pas pu être chargée ou n’existe pas." onretry={() => void query.refresh()} testid={TID.error} />
   {:else if !nest || !can}
     <div data-testid={TID.loading}><Skeleton variant="rows" rows={8} /></div>
   {:else}

@@ -1,5 +1,6 @@
 import { mutate, type BatchResult } from '../../lib/data';
 import { ApiError } from '../../lib/api';
+import { problemMessage } from '../../lib/session/problem';
 
 export type EntityType = 'nest' | 'nest_visit' | 'nest_chick';
 
@@ -26,12 +27,12 @@ export function interpret(result: BatchResult | undefined): Outcome {
   if (!result) return { ok: false, message: 'Réponse vide du serveur.' };
   if (isStale(result)) return { ok: false, stale: result.record };
   if (result.status === 'applied') return { ok: true, record: result.record };
-  return { ok: false, message: MESSAGES[result.error?.code ?? result.status] ?? result.error?.detail ?? 'Modification refusée.' };
+  return { ok: false, message: MESSAGES[result.error?.code ?? result.status] ?? 'Modification refusée.' };
 }
 
 function failure(e: unknown): Outcome {
   if (e instanceof ApiError && e.status === 0) return { ok: false, message: 'Connexion impossible : modification annulée.' };
-  return { ok: false, message: e instanceof ApiError ? (MESSAGES[e.code] ?? e.message) : 'Modification impossible.' };
+  return { ok: false, message: e instanceof ApiError ? (MESSAGES[e.code] ?? problemMessage(e)) : 'Modification impossible.' };
 }
 
 const CREATED: Record<EntityType, string> = { nest: 'Nid créé', nest_visit: 'Visite ajoutée', nest_chick: 'Poussin ajouté' };

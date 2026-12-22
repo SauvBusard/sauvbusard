@@ -237,9 +237,9 @@
 <svelte:window {onkeydown} />
 
 {#if notFound}
-  <EmptyState title="Observation introuvable" text="Elle a été supprimée ou vous n’y avez pas accès." testid={TID.notFound} />
+  <EmptyState heading title="Observation introuvable" text="Elle a été supprimée ou vous n’y avez pas accès." testid={TID.notFound} />
 {:else if query.error && !detail}
-  <ErrorState message={problemMessage(query.error)} onretry={() => void query.refresh()} testid={TID.error} />
+  <ErrorState heading title="Impossible de charger l’observation" message={problemMessage(query.error)} onretry={() => void query.refresh()} testid={TID.error} />
 {:else if !detail || !view || !shown}
   <div class="loading" data-testid={TID.loading}>
     <Skeleton variant="line" width="60%" />

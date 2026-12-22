@@ -2,6 +2,7 @@ import { api } from '../api';
 import { patchQueries, useQuery } from '../data';
 import type { ListEntity } from './filters';
 import { buildListQuery, chooseMode, listKey, pageQuery, serverSortParam, type ListMode } from './list';
+import { appendMore, dropRows, loadedRows, moreFor, nextCursor, patchRows, type Loaded, type More } from './listState';
 import { filterRows, sortRows } from './model';
 import type { ColumnDef, SortKey } from './types';
 import { currentParams, parseSort } from './urlstate.svelte';
@@ -18,6 +19,7 @@ export interface ListOptions<R> {
 
 export interface ListController<R> {
   readonly rows: R[];
+  readonly loadedIds: ReadonlySet<string> | null;
   readonly total: number | null;
   readonly loading: boolean;
   readonly error: Error | null;
@@ -39,18 +41,11 @@ interface Page {
   total?: number | null;
 }
 
-interface Loaded<R> {
-  rows: R[];
-  total: number | null;
-  mode: ListMode;
-  cursor: string | null;
-}
-
 export function createListController<R>(opts: ListOptions<R>): ListController<R> {
   const path = `/${opts.kind}`;
   const state = $state({
     partial: null as { rows: R[]; total: number | null } | null,
-    more: null as { base: Loaded<R>; rows: R[]; cursor: string | null } | null,
+    more: null as More<R> | null,
     paging: false,
   });
 
@@ -111,10 +106,10 @@ export function createListController<R>(opts: ListOptions<R>): ListController<R>
   });
 
   const base = $derived(q.data);
-  const more = $derived(state.more && state.more.base === base ? state.more : null);
+  const more = $derived(moreFor(state.more, base));
   const mode = $derived<ListMode>(base?.mode ?? 'client');
-  const loaded = $derived(base ? (more ? [...base.rows, ...more.rows] : base.rows) : (state.partial?.rows ?? []));
-  const cursor = $derived(base ? (more ? more.cursor : base.cursor) : null);
+  const loaded = $derived(loadedRows(base, more, state.partial?.rows ?? null));
+  const cursor = $derived(nextCursor(base, more));
   const visible = $derived(loaded.filter((r) => !opts.clientFilter || opts.clientFilter(r)));
   const rows = $derived.by(() => {
     const filtered = filterRows(visible, opts.columns, opts.visibleKeys?.() ?? opts.columns.map((c) => c.key), text);
@@ -130,7 +125,7 @@ export function createListController<R>(opts: ListOptions<R>): ListController<R>
       .then((page) => {
         if (q.data !== current) return;
         const added = page.items.map((raw) => opts.normalize(raw));
-        state.more = { base: current, rows: [...(more?.rows ?? []), ...added], cursor: page.next_cursor };
+        state.more = appendMore(more, current, added, page.next_cursor);
       })
       .catch(() => {})
       .finally(() => {
@@ -146,6 +141,9 @@ export function createListController<R>(opts: ListOptions<R>): ListController<R>
   return {
     get rows() {
       return rows;
+    },
+    get loadedIds() {
+      return base && mode === 'client' && !q.loading && !q.placeholder ? new Set(loaded.map(opts.rowId)) : null;
     },
     get total() {
       if (!base) return state.partial ? (state.partial.total ?? rows.length) : null;
@@ -177,7 +175,7 @@ export function createListController<R>(opts: ListOptions<R>): ListController<R>
     loadMore,
     refresh: () => q.refresh(),
     patch(id, changes) {
-      const apply = (list: R[]) => list.map((r) => (opts.rowId(r) === id ? { ...r, ...changes } : r));
+      const apply = (list: R[]) => patchRows(list, opts.rowId, id, changes);
       const before = loaded.find((r) => opts.rowId(r) === id);
       if (!before) return () => {};
       const undoBase = mapRows(apply);
@@ -190,8 +188,7 @@ export function createListController<R>(opts: ListOptions<R>): ListController<R>
       };
     },
     remove(ids) {
-      const set = new Set(ids);
-      const drop = (list: R[]) => list.filter((r) => !set.has(opts.rowId(r)));
+      const drop = (list: R[]) => dropRows(list, opts.rowId, ids);
       const undoBase = mapRows(drop);
       const extra = state.more;
       const previous = extra?.rows;

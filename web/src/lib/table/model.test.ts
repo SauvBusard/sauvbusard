@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvFileName, exportableColumns, filterRows, rangeIds, sortRows, toCsv } from './model';
+import { exportableColumns, filterRows, fitColumns, rangeIds, sortRows, toCsv } from './model';
 import type { ColumnDef } from './types';
 
 interface Row {
@@ -75,14 +75,31 @@ describe('toCsv', () => {
     const cols = [col('species'), col('notes', { exportable: false })];
     expect(exportableColumns(cols, ['species', 'notes']).map((c) => c.key)).toEqual(['species']);
   });
-  it('names the file after the noun and the Paris date', () => {
-    expect(csvFileName('nids', new Date('2026-12-21T12:00:00Z'))).toBe('sauvbusard-nids-2026-12-21.csv');
-  });
 });
 
 describe('rangeIds', () => {
   it('returns the inclusive range in either direction', () => {
     expect(rangeIds(['a', 'b', 'c', 'd'], 'b', 'd')).toEqual(['b', 'c', 'd']);
     expect(rangeIds(['a', 'b', 'c', 'd'], 'c', 'a')).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('fitColumns', () => {
+  const mk = (key: string, priority?: number): ColumnDef<unknown> => ({ key, label: key, width: 100, defaultVisible: true, priority, value: () => null, text: () => '' });
+  const cols = [mk('a'), mk('b', 1), mk('c', 2), mk('d', 2), mk('e', 3)];
+  const w = (c: ColumnDef<unknown>) => c.width;
+
+  it('keeps everything when it fits', () => {
+    expect(fitColumns(cols, w, 500, 0)).toEqual([]);
+  });
+  it('hides the highest priority number first, the rightmost on ties', () => {
+    expect(fitColumns(cols, w, 400, 0)).toEqual(['e']);
+    expect(fitColumns(cols, w, 300, 0)).toEqual(['e', 'd']);
+  });
+  it('never hides columns without priority', () => {
+    expect(fitColumns(cols, w, 10, 0)).toEqual(['e', 'd', 'c', 'b']);
+  });
+  it('counts the reserved width', () => {
+    expect(fitColumns(cols, w, 500, 36)).toEqual(['e']);
   });
 });

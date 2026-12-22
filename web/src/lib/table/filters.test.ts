@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeFilterCount, clearFilterParams, filtersFor, filtersToApiQuery, readFilterValues } from './filters';
+import { activeFilterCount, exportFilterParts, clearFilterParams, filtersFor, filtersToApiQuery, readFilterValues } from './filters';
 
 const p = (s: string) => new URLSearchParams(s);
 
@@ -35,5 +35,20 @@ describe('filters', () => {
   it('clears every filter param including both date bounds and q', () => {
     const c = clearFilterParams('observations');
     expect(c).toMatchObject({ esp: null, du: null, au: null, q: null, indice: null });
+  });
+});
+
+describe('exportFilterParts', () => {
+  it('names the selection when rows are selected', () => {
+    expect(exportFilterParts('nests', p('annee=2026'), 3)).toEqual(['selection 3']);
+  });
+  it('lists the active filters and the search text', () => {
+    const parts = exportFilterParts('nests', p('annee=2026&q=bruno'), 0);
+    expect(parts.length).toBe(2);
+    expect(parts[0]).toContain('2026');
+    expect(parts[1]).toBe('recherche bruno');
+  });
+  it('is empty without filters', () => {
+    expect(exportFilterParts('observations', p(''), 0)).toEqual([]);
   });
 });

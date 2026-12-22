@@ -38,11 +38,12 @@
   {:else if events.length === 0}
     <EmptyState title="Aucun événement" text="Rien à signaler sur votre compte." icon={ShieldAlertIcon} testid={TID.events.empty} />
   {:else}
-    <table data-testid={TID.events.list}>
+    <div class="sb-table-wrap bleed">
+    <table class="sb-table" aria-label="Journal de sécurité" data-testid={TID.events.list}>
       <thead><tr><th>Événement</th><th class="when">Date</th></tr></thead>
       <tbody>
         {#each events as event, i (event.at + event.kind + i)}
-          <tr class={{ new: isNew(event) }} data-testid={TID.events.row(i)}>
+          <tr class={{ fresh: isNew(event) }} data-testid={TID.events.row(i)}>
             <td>
               {eventLabel(event)}
               {#if event.by_admin}<span class="muted by">par un administrateur</span>{/if}
@@ -53,42 +54,26 @@
         {/each}
       </tbody>
     </table>
+    </div>
   {/if}
 </Section>
 
 <style>
-  table {
-    width: calc(100% + var(--space-8));
+  .bleed {
     margin: calc(-1 * var(--space-4));
-    border-collapse: collapse;
-    font: var(--text-md);
+    border: 0;
+    border-radius: 0;
   }
-  th {
-    height: var(--head-h);
-    padding: 0 var(--space-4);
-    border-bottom: 1px solid var(--border);
-    background: var(--surface-muted);
-    color: var(--text-muted);
-    font-size: var(--row-font);
-    font-weight: 500;
-    text-align: left;
+  .bleed :global(th:first-child),
+  .bleed :global(td:first-child) {
+    padding-left: var(--space-4);
   }
-  td {
-    height: var(--row-h);
-    padding: 0 var(--space-4);
-    border-bottom: 1px solid var(--border);
-    font-size: var(--row-font);
+  .bleed :global(th:last-child),
+  .bleed :global(td:last-child) {
+    padding-right: var(--space-4);
   }
-  tr:last-child td {
-    border-bottom: 0;
-  }
-  tr.new td {
+  .sb-table tr.fresh td {
     background: var(--warning-surface);
-  }
-  .when {
-    width: 1%;
-    white-space: nowrap;
-    text-align: right;
   }
   .by {
     margin-left: var(--space-2);

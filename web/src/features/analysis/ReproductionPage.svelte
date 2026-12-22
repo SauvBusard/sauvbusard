@@ -9,6 +9,7 @@
   import { pairedRateChartSpec, rateChartSpec, rateItems, type RateColumns } from '../../lib/opendata/charts';
   import { barsChartSpec, lossItems, meanChartSpec, type MeanItem } from '../../lib/opendata/charts.pages';
   import { formatInt } from '../../lib/ui/format';
+  import { sectorEmptyText } from './emptyReason';
   import AnalysisPage from './components/AnalysisPage.svelte';
   import StatChart from './components/StatChart.svelte';
 
@@ -18,6 +19,7 @@
   const filters = $derived(currentFilters());
   const generated = $derived(snapshot.manifest?.generated_at ?? null);
   const cat = $derived(snapshot.catalog);
+  const sectorCount = $derived(cat?.sectors.length ?? 0);
 
   const rate = (dim: string, ignore: CrossKey[] = [], ignoreDepartement = false) =>
     liveQuery<RateRow>(() => rateBySql(dim, filters, { ignore, ignoreDepartement, extra: [FINISHED] }));
@@ -147,12 +149,12 @@
       selectedKey={scope.cross.departement ?? null}
       onhit={(key) => setCross('departement', scope.cross.departement === key ? null : key)}
     />
-    <StatChart spec={sectorSpec} testid="analysis.chart.success_sector" filename="sauvbusard-succes-par-secteur" loading={sectors.loading} error={sectors.error} emptyText="Aucun nid terminé n’est rattaché à un secteur pour ces filtres." />
+    <StatChart spec={sectorSpec} testid="analysis.chart.success_sector" filename="sauvbusard-succes-par-secteur" loading={sectors.loading} error={sectors.error} emptyText={sectorEmptyText(sectorCount, 'success')} />
     <StatChart spec={lossesSpec} testid="analysis.chart.losses" filename="sauvbusard-causes-de-pertes" loading={losses.loading} error={losses.error} emptyText="Aucun nid terminé avec des poussins pour ces filtres." />
     <StatChart spec={movesSpec} testid="analysis.chart.moves" filename="sauvbusard-deplacements" loading={moves.loading} error={moves.error} />
     <StatChart spec={droneSpec} testid="analysis.chart.drone" filename="sauvbusard-drone" loading={drone.loading} error={drone.error} />
     <StatChart spec={agreeDepSpec} testid="analysis.chart.agreement_departement" filename="sauvbusard-accord-departement" loading={agreeDep.loading} error={agreeDep.error} />
-    <StatChart spec={agreeSectorSpec} testid="analysis.chart.agreement_sector" filename="sauvbusard-accord-secteur" loading={agreeSector.loading} error={agreeSector.error} emptyText="Aucun accord d’agriculteur renseigné pour un secteur." />
+    <StatChart spec={agreeSectorSpec} testid="analysis.chart.agreement_sector" filename="sauvbusard-accord-secteur" loading={agreeSector.loading} error={agreeSector.error} emptyText={sectorEmptyText(sectorCount, 'agreement')} />
   </div>
 </AnalysisPage>
 

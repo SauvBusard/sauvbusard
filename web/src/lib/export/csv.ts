@@ -32,8 +32,3 @@ export function tableToCsv<R>(columns: CsvColumn<R>[], rows: R[], visible?: read
     rows.map((row) => chosen.map((c) => c.value(row))),
   );
 }
-
-export function csvFilename(base: string, date: Date = new Date()): string {
-  const day = date.toISOString().slice(0, 10);
-  return `${base.replace(/[^a-z0-9_-]+/gi, '-').toLowerCase()}-${day}.csv`;
-}

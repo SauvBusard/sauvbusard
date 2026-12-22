@@ -1,3 +1,4 @@
+import { fieldMessage } from '../../../lib/session/problem';
 import { TAG_STATUS_SHORT } from '../../../lib/table/tagstatus';
 import { uuidv7 } from '../ids';
 
@@ -572,8 +573,8 @@ export function mapResult(result: BatchResult): { serverErrors: Partial<Record<F
   const loose: string[] = [];
   for (const e of result.error?.errors ?? []) {
     const key = SERVER_FIELD[e.field];
-    if (key) serverErrors[key] = e.message;
-    else loose.push(e.message);
+    if (key) serverErrors[key] = fieldMessage(e.message);
+    else loose.push(fieldMessage(e.message));
   }
   if (!Object.keys(serverErrors).length && !loose.length) {
     const fallback: Record<string, string> = {

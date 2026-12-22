@@ -21,7 +21,8 @@
   import ActionBar from '../../lib/table/ActionBar.svelte';
   import FilterBar from '../../lib/table/FilterBar.svelte';
   import type { BulkRow } from '../../lib/table/bulk';
-  import { filtersToApiQuery } from '../../lib/table/filters';
+  import { exportFileName } from '../../lib/export/filename';
+  import { exportFilterParts, filtersToApiQuery } from '../../lib/table/filters';
   import { filterRows } from '../../lib/table/model';
   import { fullReference, loadFullReference } from '../../lib/table/reference.svelte';
   import SavedViewMenu from '../../lib/table/SavedViewMenu.svelte';
@@ -239,7 +240,7 @@
   }
 
   async function exportPng() {
-    const day = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+    if (!entities.length) return;
     await mapView?.exportPng(
       {
         title: 'SauvBusard : carte',
@@ -247,7 +248,7 @@
         count: `${formatInt(entities.length)} éléments`,
         date: formatDate(new Date()),
       },
-      `sauvbusard-carte-${day}.png`,
+      exportFileName('carte', exportFilterParts(listEntity(kind), params), 'png'),
     );
   }
 

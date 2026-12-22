@@ -262,8 +262,8 @@
         {selected}
         onselect={(id) => (selected = id)}
       />
-      <div class="adm-table-wrap">
-        <table class="adm-table">
+      <div class="sb-table-wrap">
+        <table class="sb-table" aria-label="Secteurs">
           <thead>
             <tr><th>Nom</th><th>Coordinateurs</th><th><span class="sr-only">Actions</span></th></tr>
           </thead>

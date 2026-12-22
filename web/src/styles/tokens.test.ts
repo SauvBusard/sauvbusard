@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { contrast, mix } from './contrast';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(join(dir, 'tokens.css'), 'utf8');
@@ -23,21 +24,6 @@ const themes: Record<string, Record<string, string>> = {
   dark: { ...block(':root'), ...block(":root[data-theme='dark']") },
 };
 
-function channel(v: number): number {
-  const c = v / 255;
-  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-}
-
-function luminance(hex: string): number {
-  const n = parseInt(hex.slice(1), 16);
-  return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
-}
-
-function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi! + 0.05) / (lo! + 0.05);
-}
-
 const TEXT: [string, string][] = [
   ['--text', '--surface'],
   ['--text', '--surface-muted'],
@@ -58,12 +44,22 @@ const TEXT: [string, string][] = [
   ['--warning-text', '--warning-surface'],
   ['--info', '--surface'],
   ['--info', '--info-surface'],
+  ['--primary', '--surface-muted'],
+  ['--primary', '--surface-selected'],
+  ['--danger', '--canvas'],
+  ['--danger', '--surface-muted'],
+  ['--warning-text', '--surface'],
+  ['--warning-text', '--canvas'],
+  ['--info', '--canvas'],
+  ['--info', '--surface-muted'],
+  ['--on-danger', '--danger'],
 ];
 
 const UI: [string, string][] = [
   ['--focus', '--surface'],
   ['--focus', '--canvas'],
   ['--focus', '--surface-selected'],
+  ['--focus', '--surface-muted'],
   ['--control-border', '--surface'],
 ];
 
@@ -85,8 +81,30 @@ describe.each(['light', 'dark'])('tokens %s', (theme) => {
   it.each([...UI, ...UI_BY_THEME[theme]!])('ui %s on %s >= 3', (fg, bg) => check(theme, fg, bg, 3));
 });
 
+describe.each(['light', 'dark'])('status pills %s', (theme) => {
+  it('success pill text stays readable on its tinted background', () => {
+    const c = themes[theme]!;
+    const bg = mix(c['--primary']!, c['--surface']!, 0.14);
+    expect(contrast(c['--primary']!, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('accent pill and neutral pill stay readable', () => {
+    const c = themes[theme]!;
+    expect(contrast(c['--on-accent']!, c['--accent']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c['--text-muted']!, c['--surface-muted']!)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('brand species colours', () => {
   const entries = Object.entries(brand.species);
+  const SURFACES = ['--surface', '--surface-muted', '--canvas', '--surface-selected'];
+  it.each(entries)('%s stays >= 3 on every surface of both themes', (name, c) => {
+    for (const [theme, hex] of [['light', c.light], ['dark', c.dark]] as const) {
+      for (const surface of SURFACES) {
+        const ratio = contrast(hex, themes[theme]![surface]!);
+        expect(ratio, `${name} ${theme} ${hex} sur ${surface} : ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
   it.each(entries)('%s light >= 3 on #FFFFFF and dark >= 3 on #16252E', (name, c) => {
     const light = contrast(c.light, '#FFFFFF');
     const dark = contrast(c.dark, '#16252E');

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { NOTHING_TO_EXPORT } from '../export/filename';
   import type { Snippet } from 'svelte';
   import DownloadIcon from '@lucide/svelte/icons/download';
   import ImageIcon from '@lucide/svelte/icons/image';
@@ -54,10 +55,10 @@
         />
       {/if}
       {#if onexportpng}
-        <IconButton size="sm" icon={ImageIcon} label="Exporter en PNG" onclick={onexportpng} disabled={empty} testid={testid ? `${testid}.export_png` : undefined} />
+        <IconButton size="sm" icon={ImageIcon} label={empty ? `Exporter en PNG : ${NOTHING_TO_EXPORT}` : 'Exporter en PNG'} onclick={onexportpng} disabled={empty} testid={testid ? `${testid}.export_png` : undefined} />
       {/if}
       {#if onexportcsv}
-        <IconButton size="sm" icon={DownloadIcon} label="Exporter en CSV" onclick={onexportcsv} disabled={empty} testid={testid ? `${testid}.export_csv` : undefined} />
+        <IconButton size="sm" icon={DownloadIcon} label={empty ? `Exporter en CSV : ${NOTHING_TO_EXPORT}` : 'Exporter en CSV'} onclick={onexportcsv} disabled={empty} testid={testid ? `${testid}.export_csv` : undefined} />
       {/if}
     </div>
   </header>
