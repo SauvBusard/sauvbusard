@@ -39,7 +39,9 @@ targets=(app web)
 [[ -n "$only" ]] && targets=("$only")
 
 if [[ -z "${QA_SKIP_COVERAGE:-}" ]]; then
-  node "$QA/coverage.mjs" "${allow_missing[@]}"
+  coverage_scope=()
+  [[ "$only" == web || "$only" == web-mock ]] && coverage_scope=(--only web)
+  node "$QA/coverage.mjs" "${coverage_scope[@]}" "${allow_missing[@]}"
 fi
 
 run_id="$(date -u +%Y%m%d-%H%M%S)"
@@ -108,6 +110,7 @@ server_env() {
   export SNAPSHOT_SALT="qa-only-fake-salt"
   export ACCOUNT_SECRETS_KEY="cWEtb25seS1mYWtlLWFjY291bnQta2V5LTAxMjM0NTY="
   export ACCESS_TOKEN_TTL_S=5
+  export AUTH_RATE_LIMIT_PER_MIN=1000
   export PRIVACY_CONTACT_EMAIL=privacy@example.test
   export CORS_ORIGINS="http://127.0.0.1:$WEB_PORT"
   export RUST_LOG="${RUST_LOG:-info}"

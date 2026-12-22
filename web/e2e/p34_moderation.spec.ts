@@ -42,6 +42,12 @@ test('P34 Modération dans l’administration @web-mock', async ({ page, mock, s
     expect(calls.at(-1).body).toMatchObject({ target_type: 'photo', target_id: photoId, decision: 'trash' })
   })
 
+  await step('P34.04', 'Mes signalements d’Alice : photo traitée, observation ouverte', async () => {
+    const mine = mock.state.reports.filter((r: { reporter_id: string }) => r.reporter_id === mock.state.users.find((u: { key: string }) => u.key === 'alice').id)
+    expect(mine.filter((r: { target_type: string }) => r.target_type === 'photo').every((r: { status: string }) => r.status === 'actioned')).toBe(true)
+    expect(mine.filter((r: { target_id: string }) => r.target_id === obsId).every((r: { status: string }) => r.status === 'open')).toBe(true)
+  })
+
   await step('P34.05', 'Observation : sans suite au clavier (d)', async () => {
     await group('observation', obsId).click()
     await T(page, 'admin.reports.note').fill('Données cohérentes après vérification.')
@@ -50,6 +56,21 @@ test('P34 Modération dans l’administration @web-mock', async ({ page, mock, s
     await page.keyboard.press('Enter')
     await T(page, 'admin.confirm').click()
     await expect(group('observation', obsId)).toHaveCount(0)
+  })
+
+  await step('P34.06', 'Profil signalé : suspendre avec motif', async () => {
+    const bruno = mock.state.users.find((u: { key: string }) => u.key === 'bruno')
+    const alice = mock.state.users.find((u: { key: string }) => u.key === 'alice')
+    mock.state.reports.push({ id: 'ffffffff-0000-7000-8000-0000000000aa', target_type: 'user', target_id: bruno.id, reporter_id: alice.id, reason: 'harassment', comment: 'Texte fictif', status: 'open', created_at: new Date().toISOString(), resolved_at: null })
+    await T(page, 'admin.reports.filter.status').selectOption('open')
+    await page.reload()
+    await group('user', bruno.id).click()
+    await T(page, `admin.reports.suspend.user.${bruno.id}`).click()
+    await T(page, 'admin.reports.reason').selectOption('harassment')
+    await T(page, 'admin.confirm').click()
+    await expect(group('user', bruno.id)).toHaveCount(0)
+    expect(bruno.status).toBe('suspended')
+    bruno.status = 'active'
   })
 
   await step('P34.07', 'Filtres « Mesure prise » et « Sans suite »', async () => {
@@ -69,6 +90,14 @@ test('P34 Modération dans l’administration @web-mock', async ({ page, mock, s
     await expect(T(page, 'admin.audit.row.0')).toBeVisible()
     const rows = await T(page, 'admin.audit.row.0').locator('xpath=..').innerText()
     expect(rows).toMatch(/signalement|report_/i)
+  })
+
+  await step('P34.09', 'Corbeille d’administration : restaurer la photo', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/admin/corbeille')
+    await T(page, `admin.trash.restore.photo.${photoId}`).click()
+    await expect(T(page, `admin.trash.restore.photo.${photoId}`)).toHaveCount(0)
+    expect(mock.state.photos.find((p: { id: string }) => p.id === photoId).deleted_at).toBeNull()
   })
 
   await step('P34.10', 'Téléphone : une colonne, liste puis détail', async () => {

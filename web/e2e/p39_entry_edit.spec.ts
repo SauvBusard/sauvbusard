@@ -47,18 +47,25 @@ test('P39 Saisie au bureau, modification en ligne, lots, annulation, conflit @we
   })
 
   await step('P39.05', 'Enregistrer et nouvelle', async () => {
-    await input(page, 'entry.obs.time').fill('09:32')
+    await input(page, 'entry.obs.time').fill('00:00')
     await input(page, 'entry.obs.species').click()
     await input(page, 'entry.obs.species').pressSequentially('cend')
+    await expect(page.getByRole('option').first()).toBeVisible()
     await page.keyboard.press('Enter')
+    await expect(input(page, 'entry.obs.species')).toHaveValue(/cendr/i)
+    await expect(page.getByRole('option')).toHaveCount(0)
     await input(page, 'entry.obs.behaviour').click()
     await input(page, 'entry.obs.behaviour').pressSequentially('5')
+    await expect(page.getByRole('option').first()).toBeVisible()
     await page.keyboard.press('Enter')
+    await expect(page.getByRole('option')).toHaveCount(0)
     await expect(T(page, 'entry.obs.sensitive_hint')).toBeVisible()
     await T(page, 'entry.obs.tag_status.option.read').locator('xpath=..').click()
+    await expect(T(page, 'entry.obs.tag_status.option.read')).toBeChecked()
     await input(page, 'entry.obs.wing_tag_code').fill('r12')
+    await expect(input(page, 'entry.obs.wing_tag_code')).toHaveValue('R12')
     await page.keyboard.press('Control+Shift+Enter')
-    await expect(T(page, 'toast')).toContainText('Observation enregistrée')
+    await expect(T(page, 'toast').filter({ hasText: 'Observation enregistrée' })).toBeVisible()
     created = mock.state.observations.at(-1).id
     expect(mock.state.observations.at(-1).wing_tag_code).toBe('R12')
     await expect(input(page, 'entry.obs.date')).toHaveValue(today())
@@ -170,6 +177,14 @@ test('P39 Saisie au bureau, modification en ligne, lots, annulation, conflit @we
     expect(added.map((o: { species: string }) => o.species).sort()).toEqual(['aeruginosus', 'cyaneus', 'cyaneus', 'pygargus', 'pygargus'])
     await expect(page).toHaveURL(/\/observations(\?|$)/)
     await expect(T(page, 'toast').last()).toContainText('5 observations')
+  })
+
+  await step.bug('P39.14b', 'L’aide de la saisie en série accepte « Lu »', 'aide-série-libellés-marquage', async () => {
+    await page.goto('/observations/serie')
+    await T(page, 'series.paste_open').click()
+    await T(page, 'series.paste').fill('Date\tHeure\tLatitude\tLongitude\tEspèce\tMarquage\n14/06/2026\t09:32\t48,68000\t5,89000\tBusard cendré\tLu')
+    await T(page, 'series.paste.apply').click()
+    await expect(T(page, 'series.summary')).toContainText('1 valide', { timeout: 3000 })
   })
 
   await step('P39.15', 'Nouveau nid', async () => {

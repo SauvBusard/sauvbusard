@@ -84,6 +84,16 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     const inSector = mock.state.nests.filter((n: { sector_id: string; deleted_at: string | null }) => n.sector_id === fixtures.ids.sectors.nord && !n.deleted_at)
     const all = mock.state.nests.filter((n: { deleted_at: string | null }) => !n.deleted_at)
     await expect.poll(async () => (await project(page, inSector[0].id)).visible).toBe(true)
+    let last = ''
+    await expect
+      .poll(async () => {
+        const p = await project(page, inSector[0].id)
+        const now = `${p.x.toFixed(1)},${p.y.toFixed(1)}`
+        const settled = now === last
+        last = now
+        return settled
+      })
+      .toBe(true)
     const pts = new Map<string, { x: number; y: number; visible: boolean }>()
     for (const n of all) pts.set(n.id, await project(page, n.id))
     const sectorPts = inSector.map((n: { id: string }) => pts.get(n.id)!).filter((p: { visible: boolean }) => p.visible)
@@ -178,6 +188,28 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     const file = await download(page, () => T(page, 'ws.export_png').click())
     expect(file.size).toBeGreaterThan(0)
     expect(isPng(file.path)).toBe(true)
+  })
+
+  await step('P37.14', 'Paramètres d’URL conservés au rechargement et à la navigation', async () => {
+    await page.goto('/carte?esp=pygargus&statut=protected&fond=ortho')
+    await expect(T(page, 'filters.chip.species')).toBeVisible()
+    await expect(T(page, 'ws.count')).toHaveText(/\d+ observations\s.\s\d+ nids/)
+    const count = await T(page, 'ws.count').innerText()
+    await page.reload()
+    await expect(T(page, 'filters.chip.species')).toBeVisible()
+    await expect(T(page, 'filters.chip.status')).toBeVisible()
+    await expect(T(page, 'ws.count')).toHaveText(count)
+    await expect(page).toHaveURL(/esp=pygargus/)
+    await expect(page).toHaveURL(/statut=protected/)
+    await expect(page).toHaveURL(/fond=ortho/)
+    await T(page, 'filters.clear').click()
+    await expect(T(page, 'filters.chip.species')).toHaveCount(0)
+    await expect(page).not.toHaveURL(/esp=/)
+    await page.goBack()
+    await expect(T(page, 'filters.chip.species')).toBeVisible()
+    await expect(page).toHaveURL(/esp=pygargus/)
+    await page.goForward()
+    await expect(T(page, 'filters.chip.species')).toHaveCount(0)
   })
 
   await step('P37.13', 'obs_alice : maille floutée, pas de contact', async () => {
