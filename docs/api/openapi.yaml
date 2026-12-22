@@ -2283,7 +2283,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     MediaConflict:
-      description: '`media_limit_reached`, `video_quota_exceeded`, or `upload_offset_mismatch` (with header `Upload-Offset`)'
+      description: '`media_limit_reached`, `video_quota_exceeded`, `photo_quota_exceeded`, or `upload_offset_mismatch` (with header `Upload-Offset`)'
       headers:
         Upload-Offset:
           description: Current `received_bytes`, only with `upload_offset_mismatch`
@@ -2329,7 +2329,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed]
+          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed]
         detail: { type: string }
         errors:
           type: array
@@ -3070,7 +3070,7 @@ components:
     MediaLimits:
       type: object
       description: Constants of docs/domain/reference.md "Médias", except the quotas, which come from server configuration
-      required: [photo_max_long_side, photo_min_short_side, photo_max_bytes, thumb_max_long_side, thumb_max_bytes, photo_max_per_observation, photo_max_per_nest, video_max_long_side, video_max_short_side, video_max_fps, video_min_duration_ms, video_max_duration_ms, video_target_bitrate_bps, video_max_bitrate_bps, video_max_bytes, video_audio, video_max_per_observation, video_max_per_nest, video_chunk_bytes, poster_max_long_side, poster_max_bytes, video_quota_bytes_per_user]
+      required: [photo_max_long_side, photo_min_short_side, photo_max_bytes, thumb_max_long_side, thumb_max_bytes, photo_max_per_observation, photo_max_per_nest, video_max_long_side, video_max_short_side, video_max_fps, video_min_duration_ms, video_max_duration_ms, video_target_bitrate_bps, video_max_bitrate_bps, video_max_bytes, video_audio, video_max_per_observation, video_max_per_nest, video_chunk_bytes, poster_max_long_side, poster_max_bytes, video_quota_bytes_per_user, photo_quota_bytes_per_user]
       properties:
         photo_max_long_side: { type: integer, enum: [2048] }
         photo_min_short_side: { type: integer, enum: [64] }
@@ -3094,6 +3094,7 @@ components:
         poster_max_long_side: { type: integer, enum: [1280] }
         poster_max_bytes: { type: integer, enum: [307200] }
         video_quota_bytes_per_user: { type: integer, description: 'From VIDEO_QUOTA_BYTES_PER_USER (default 536870912); videos and posters count' }
+        photo_quota_bytes_per_user: { type: integer, description: 'From PHOTO_QUOTA_BYTES_PER_USER (default 2147483648); full-size photo bytes count, trash included. Upload past it: 409 `photo_quota_exceeded`' }
 
     NestInput:
       allOf:

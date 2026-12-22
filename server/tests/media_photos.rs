@@ -358,3 +358,37 @@ async fn load_photos(
         .and_then(|n| n.parse().ok())
         .ok_or_else(|| format!("unexpected summary {summary}"))
 }
+
+#[tokio::test]
+async fn photo_uploads_stop_at_the_per_user_quota() {
+    let quota = (PHOTO.len() + 10).to_string();
+    let app = TestApp::with_args(&["--photo-quota-bytes-per-user", &quota]).await;
+    app.seed().await;
+    let upload = |n: u32, user: &'static str| {
+        let (ct, body) = multipart(
+            &[("id", &pid(n)), ("observation_id", OBS_PLAIN)],
+            &[("file", PHOTO), ("thumb", THUMB)],
+        );
+        let app = &app;
+        async move {
+            app.call(
+                Method::POST,
+                "/api/v1/photos",
+                Some(user),
+                &[("content-type", ct)],
+                body,
+            )
+            .await
+        }
+    };
+    assert_eq!(upload(1, ALICE).await.status, StatusCode::CREATED);
+    let over = upload(2, ALICE).await;
+    assert_eq!(over.status, StatusCode::CONFLICT);
+    assert_eq!(over.json()["code"], "photo_quota_exceeded");
+    assert_eq!(app.count("SELECT COUNT(*) FROM photos").await, 1);
+    assert_eq!(
+        upload(1, ALICE).await.status,
+        StatusCode::OK,
+        "a replay of the stored photo is not a new upload"
+    );
+}

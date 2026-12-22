@@ -68,7 +68,7 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `BLUR_GRID_M`, `SNAPSHOT_INTERVAL_H`, `AUTH_RATE_LIMIT_PER_MIN`, `RUST_LOG` | optionnelles | Défauts : 5000, 24, 10, `info`. |
 | `WEB_SESSION_TTL_H`, `WEB_SESSION_REMEMBER_DAYS` | optionnelles | Durée absolue d'une session web sans « Rester connecté » (24 h) et durée glissante avec (30 jours). |
 | `MEDIA_UPLOAD_TTL_H`, `MEDIA_URL_TTL_S` | optionnelles | Délai avant abandon d'un envoi de vidéo en cours (24 h) ; validité des URL signées de lecture (3600 s). |
-| `VIDEO_QUOTA_BYTES_PER_USER`, `MEDIA_STORAGE_MAX_BYTES` | optionnelles | Quota vidéo par compte (512 Mio) ; plafond du stockage des médias (20 Gio, 0 = sans plafond). |
+| `VIDEO_QUOTA_BYTES_PER_USER`, `PHOTO_QUOTA_BYTES_PER_USER`, `MEDIA_STORAGE_MAX_BYTES` | optionnelles | Quota vidéo par compte (512 Mio), quota photo par compte (2 Gio, 409 `photo_quota_exceeded`) ; plafond du stockage des médias (20 Gio, 0 = sans plafond). |
 | `REGISTRATION_OPEN`, `ACCOUNT_DELETION_GRACE_DAYS` | optionnelles | Inscriptions ouvertes (`true`) ; délai de grâce avant suppression d'un compte (28 jours, 1 à 28). |
 | `SUPPORT_CONTACT` | optionnelle | Contact d'assistance et de modération ; vide : reprend `PRIVACY_CONTACT_EMAIL`. Ne jamais le mettre dans le dépôt. |
 | `SOURCE_COMMIT` | fournie par Coolify | Commit déployé, passé en argument de build `SAUVBUSARD_GIT_SHA` du serveur (version affichée par l'administration : `<version>+<commit>`). `unknown` hors Coolify. |

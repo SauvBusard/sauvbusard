@@ -122,6 +122,12 @@ pub struct Config {
     pub video_quota_bytes_per_user: u64,
     #[arg(
         long,
+        env = "PHOTO_QUOTA_BYTES_PER_USER",
+        default_value_t = 2_147_483_648
+    )]
+    pub photo_quota_bytes_per_user: u64,
+    #[arg(
+        long,
         env = "MEDIA_STORAGE_MAX_BYTES",
         default_value_t = 21_474_836_480
     )]

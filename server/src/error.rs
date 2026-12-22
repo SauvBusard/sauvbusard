@@ -76,6 +76,7 @@ fn title(code: &str) -> &'static str {
         "video_frame_rate_exceeded" => "Video frame rate too high",
         "video_bitrate_exceeded" => "Video bitrate too high",
         "video_quota_exceeded" => "Video quota exceeded",
+        "photo_quota_exceeded" => "Photo quota exceeded",
         "storage_full" => "Media storage full",
         "upload_offset_mismatch" => "Upload offset mismatch",
         "upload_checksum_mismatch" => "Upload checksum mismatch",
