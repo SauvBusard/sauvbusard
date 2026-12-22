@@ -43,7 +43,7 @@ test('P54 Données réservées aux membres validés @web-mock', async ({ page, c
       const res = await fetch('/snapshot/manifest.json', { credentials: 'omit' })
       return { status: res.status, body: (await res.json()) as { code?: string } }
     })
-    expect(anonymous).toEqual({ status: 401, body: expect.objectContaining({ code: 'unauthenticated' }) })
+    expect(anonymous).toEqual({ status: 401, body: expect.objectContaining({ code: 'unauthorized' }) })
     expect(mock.snapshotCalls.every((c) => c.status === 401)).toBe(true)
     mock.snapshotCalls.length = 0
   })

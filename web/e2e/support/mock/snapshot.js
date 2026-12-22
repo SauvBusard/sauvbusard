@@ -46,8 +46,8 @@ export function snapshotHandler(state, calls) {
     };
     const bearer = /^Bearer (.+)$/.exec(authorization ?? '')?.[1];
     const user = bearer ? userOfBearer(state, bearer) : null;
-    if (!user) return fail(401, 'unauthenticated', 'Authentification requise');
-    if (user.status !== 'active') return fail(403, 'account_not_active', 'Compte non actif');
+    if (!user) return fail(401, bearer && /^t-/.test(bearer) ? 'token_expired' : 'unauthorized', 'Authentification requise');
+    if (user.status !== 'active') return fail(403, `account_${user.status}`, 'Compte non actif');
     const path = join(SNAPSHOT_DIR, file);
     if (!/^[\w.-]+$/.test(file) || !existsSync(path)) return fail(404, 'not_found', 'Introuvable');
     const body = readFileSync(path);
@@ -89,7 +89,7 @@ export function tokenRoutes({ p, method, body, state, current, auth, json, probl
     state.tokens ??= [];
     const active = state.tokens.filter((t) => t.user_id === current.id && !t.revoked && Date.parse(t.expires_at) > Date.now());
     if (active.length >= MAX_TOKENS) {
-      problem(409, 'token_limit');
+      problem(409, 'token_limit_reached');
       return true;
     }
     const created = now();

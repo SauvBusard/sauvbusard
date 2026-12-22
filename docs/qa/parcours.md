@@ -915,16 +915,16 @@ Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 27.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Anonyme : `/analyse`, `/analyse?annee=2025&x=semaine:20-26`, `/analyse/reproduction`, `/sql`, `/donnees`, `/donnees/dictionnaire` ; palette `Ctrl+K` « analyse » ; requête directe `GET /snapshot/manifest.json` sans jeton | Chaque page redirige vers `/connexion?suite=` ; la palette ne propose aucune page de données ; aucune requête du site vers le snapshot ; la requête directe répond 401 `unauthenticated` | `auth.login.screen`, `palette.dialog` |
+| 1 | Anonyme : `/analyse`, `/analyse?annee=2025&x=semaine:20-26`, `/analyse/reproduction`, `/sql`, `/donnees`, `/donnees/dictionnaire` ; palette `Ctrl+K` « analyse » ; requête directe `GET /snapshot/manifest.json` sans jeton | Chaque page redirige vers `/connexion?suite=` ; la palette ne propose aucune page de données ; aucune requête du site vers le snapshot ; la requête directe répond 401 `unauthorized` | `auth.login.screen`, `palette.dialog` |
 | 2 | Se connecter `obs_attente` (compte `pending`), ouvrir `/analyse`, `/sql`, `/donnees` | Écran d'attente à chaque fois, aucune requête vers le snapshot | `gate.pending`, `analysis.screen` (absent) |
 | 3 | Se connecter `obs_alice` avec `suite=/analyse` ; ouvrir l'atelier SQL puis « Jeux de données » | Tuiles = `expected.json` 2026 ; les dix fichiers sont demandés, chaque requête porte `Authorization: Bearer` de la session et reçoit 200 ; aucune requête vers `sample-snapshot` ; la page des jeux de données montre le rappel de réserve et aucun texte « données ouvertes », « ODbL » ou « snapshot public » | `analysis.screen`, `analysis.tile.<key>`, `sidebar.item.sql`, `sql.screen`, `sidebar.item.data`, `data.screen`, `data.notice` |
 | 4 | « Exporter en CSV » sur la phénologie | Notification « Export réservé au travail de conservation : ne diffusez pas les localisations de nids. » | `analysis.chart.phenology.export_csv` |
 | 5 | « Jeux de données » : télécharger `nests.csv` | Fichier `nests.csv` reçu ; la requête porte le jeton du membre | `data.download.nests.csv` |
-| 6 | Jeton de session rejeté (expiré côté serveur) puis ouvrir l'analyse | Une réponse 401 `unauthenticated`, renouvellement du jeton, reprise avec un nouveau jeton, tuiles affichées sans action de l'utilisateur | `analysis.screen` |
+| 6 | Jeton de session rejeté (expiré côté serveur) puis ouvrir l'analyse | Une réponse 401 `unauthorized`, renouvellement du jeton, reprise avec un nouveau jeton, tuiles affichées sans action de l'utilisateur | `analysis.screen` |
 | 7 | Se déconnecter ; `Précédent` ; `Suivant` ; se reconnecter | Le worker DuckDB est arrêté ; ni retour arrière ni avance n'affichent de données (connexion) ; la reconnexion refait les requêtes | `topbar.account`, `account.logout`, `auth.login.screen`, `analysis.screen` (absent) |
 | 8 | Deux onglets connectés ; déconnexion dans l'un | L'autre onglet passe à la connexion, sans donnée, worker DuckDB arrêté | `auth.login.screen` |
 | 9 | Session morte (refus du renouvellement) puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
-| 10 | Compte suspendu pendant la session, puis ouvrir l'analyse | « Accès aux données non autorisé » (403 `account_not_active`), lien vers le compte, aucune donnée | `app.error`, `app.error.account` |
+| 10 | Compte suspendu pendant la session, puis ouvrir l'analyse | « Accès aux données non autorisé » (403 `account_suspended`), lien vers le compte, aucune donnée | `app.error`, `app.error.account` |
 | 11 | Requêtes snapshot coupées (hors ligne), ouvrir l'analyse ; rétablir et « Réessayer » | « Connexion impossible… » puis tuiles | `app.error`, `analysis.screen` |
 | 20 | `obs_alice` : Compte > Sécurité, section « Jetons d'accès » | Texte « lecture seule » ; état vide ; « Créer un jeton » actif | `account.tokens`, `account.tokens.empty`, `account.tokens.create` |
 | 21 | « Créer un jeton » : nom « assistant MCP », durée 1 an, mauvais mot de passe | Bouton inactif tant que nom ou mot de passe manquent ; erreur « incorrect » ; aucun jeton créé | `account.tokens.dialog`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.password`, `account.tokens.submit`, `account.tokens.error` |
@@ -939,8 +939,8 @@ Serveur réel (`web`, `p54_real_snapshot.spec.ts`) : P16, P17 et P42 se connecte
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 30 | `GET /snapshot/<fichier>` sans jeton, avec `sbp_invalide`, `HEAD` sans jeton | 401, code `unauthenticated` | — |
-| 31 | `obs_attente` : même requête avec son jeton de session | 403, code `account_not_active` | — |
+| 30 | `GET /snapshot/<fichier>` sans jeton, avec `sbp_invalide`, `HEAD` sans jeton | 401, code `unauthorized` | — |
+| 31 | `obs_attente` : même requête avec son jeton de session | 403, code `account_pending` | — |
 | 32 | `obs_alice` : `observations.csv`, `If-None-Match`, `Range`, préambule CORS depuis l'origine du site puis d'une autre origine | 200 avec ETag et `Cache-Control: private` ; 304 ; 206 ; origine du site autorisée avec `Authorization`, autre origine refusée | — |
 | 33 | Créer un jeton depuis Compte > Sécurité, l'essayer sur le snapshot et sur `/api/v1/me`, le révoquer | 200 sur le snapshot ; 401 ou 403 sur l'API ; 401 après révocation | `account.tokens.create`, `account.tokens.name`, `account.tokens.password`, `account.tokens.submit`, `account.tokens.secret`, `account.tokens.done`, `account.tokens.list`, `account.tokens.confirm.ok`, `account.tokens.empty` |
 

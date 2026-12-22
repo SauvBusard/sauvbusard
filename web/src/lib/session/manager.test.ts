@@ -382,19 +382,6 @@ describe('authorizedFetch', () => {
     expect(new Headers(xs[1]!.init.headers).get('Authorization')).toBe('Bearer new');
   });
 
-  it('refreshes once on the snapshot unauthenticated code and replays', async () => {
-    const r = await signedIn({
-      '/snapshot/manifest.json': ({ init }) =>
-        new Headers(init.headers).get('Authorization') === 'Bearer old'
-          ? json(401, { type: 't', title: 't', status: 401, code: 'unauthenticated' })
-          : json(200, { ok: true }),
-      '/auth/refresh': () => json(200, pair('u1', 'new')),
-    });
-    const res = await r.manager.authorizedFetch(`${API}/snapshot/manifest.json`);
-    expect(res.status).toBe(200);
-    expect(r.fetch.count('/auth/refresh')).toBe(1);
-  });
-
   it('returns a second 401 as is without looping', async () => {
     const r = await signedIn({
       '/api/x': () => json(401, { type: 't', title: 't', status: 401, code: 'token_expired' }),

@@ -20,11 +20,11 @@ describe('snapshotFetch', () => {
   });
 
   it('maps 401 to unauthenticated', async () => {
-    expect(await kind(reply(401, { code: 'unauthenticated' }))).toBe('unauthenticated');
+    expect(await kind(reply(401, { code: 'unauthorized' }))).toBe('unauthenticated');
   });
 
-  it('maps account_not_active to inactive and other 403 to unavailable', async () => {
-    expect(await kind(reply(403, { code: 'account_not_active' }))).toBe('inactive');
+  it('maps account_* codes to inactive and other 403 to unavailable', async () => {
+    expect(await kind(reply(403, { code: 'account_suspended' }))).toBe('inactive');
     expect(await kind(reply(403, { code: 'forbidden' }))).toBe('unavailable');
     expect(await kind(reply(403))).toBe('unavailable');
   });

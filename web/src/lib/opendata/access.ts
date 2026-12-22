@@ -1,5 +1,6 @@
 import { authorizedFetch } from '../session/index.svelte';
-import { CODE_ACCOUNT_NOT_ACTIVE } from '../session/codes';
+
+const INACTIVE_CODES = new Set(['account_pending', 'account_rejected', 'account_suspended', 'account_deletion_pending']);
 import { readProblem } from '../session/problem';
 
 export type AccessFailure = 'unauthenticated' | 'inactive' | 'offline' | 'unavailable';
@@ -38,7 +39,7 @@ export async function snapshotFetch(url: URL, file: string, fresh = false, fetch
   if (response.status === 401) throw new SnapshotAccessError('unauthenticated', file, 401);
   if (response.status === 403) {
     const problem = await readProblem(response);
-    throw new SnapshotAccessError(problem?.code === CODE_ACCOUNT_NOT_ACTIVE ? 'inactive' : 'unavailable', file, 403);
+    throw new SnapshotAccessError(problem && INACTIVE_CODES.has(problem.code) ? 'inactive' : 'unavailable', file, 403);
   }
   throw new SnapshotAccessError('unavailable', file, response.status);
 }

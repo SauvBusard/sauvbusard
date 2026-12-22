@@ -65,7 +65,7 @@ export const fixtures = {
 const problemTitle = {
   unauthorized: 'Authentification requise', forbidden: 'Accès refusé', not_found: 'Introuvable', stale: 'Version périmée', validation: 'Données invalides',
   invalid_credentials: 'Identifiants invalides', refresh_invalid: 'Session expirée', mfa_invalid: 'Code invalide', internal: 'Erreur interne',
-  account_suspended: 'Compte suspendu', account_rejected: 'Compte refusé', unauthenticated: 'Authentification requise', account_not_active: 'Compte non actif', token_limit: 'Limite de jetons atteinte', pseudonym_taken: 'Pseudonyme déjà pris', invalid_transition: 'Transition interdite',
+  account_suspended: 'Compte suspendu', account_rejected: 'Compte refusé', account_pending: 'Compte en attente', account_suspended: 'Compte suspendu', token_limit_reached: 'Limite de jetons atteinte', pseudonym_taken: 'Pseudonyme déjà pris', invalid_transition: 'Transition interdite',
   media_limit_reached: 'Nombre maximal de médias atteint', photo_quota_exceeded: 'Quota de photos atteint', recovery_invalid: 'Code de récupération invalide',
 };
 

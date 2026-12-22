@@ -15,7 +15,9 @@ export type SecurityEventKind =
   | 'role_changed'
   | 'deletion_requested'
   | 'deletion_cancelled'
-  | 'content_moderated';
+  | 'content_moderated'
+  | 'token_created'
+  | 'token_revoked';
 
 export type ReportReason = 'inappropriate' | 'harassment' | 'personal_data' | 'false_data' | 'spam' | 'other';
 
@@ -46,6 +48,8 @@ export const EVENT_LABELS: Record<SecurityEventKind, string> = {
   deletion_requested: 'Suppression du compte demandée',
   deletion_cancelled: 'Suppression du compte annulée',
   content_moderated: 'Contenu modéré',
+  token_created: 'Jeton d’accès créé',
+  token_revoked: 'Jeton d’accès révoqué',
 };
 
 export const REASON_LABELS: Record<ReportReason, string> = {

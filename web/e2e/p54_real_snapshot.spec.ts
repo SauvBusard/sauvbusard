@@ -25,17 +25,17 @@ test('P54 Snapshot réservé aux membres validés sur le serveur réel @web', as
     for (const file of ['manifest.json', 'observations.csv', 'nests.csv', 'departements.geojson']) {
       const res = await snapshot(file)
       expect(res.status, file).toBe(401)
-      expect(((await res.json()) as { code: string }).code).toBe('unauthenticated')
+      expect(((await res.json()) as { code: string }).code).toBe('unauthorized')
     }
     expect((await snapshot('manifest.json', bearer('sbp_invalide'))).status).toBe(401)
     expect((await snapshot('manifest.json', { method: 'HEAD' })).status).toBe(401)
   })
 
-  await step('P54.31', 'Compte en attente : 403 account_not_active', async () => {
+  await step('P54.31', 'Compte en attente : 403 account_pending', async () => {
     const token = await accessTokenOf('obs_attente')
     const res = await snapshot('manifest.json', bearer(token))
     expect(res.status).toBe(403)
-    expect(((await res.json()) as { code: string }).code).toBe('account_not_active')
+    expect(((await res.json()) as { code: string }).code).toBe('account_pending')
   })
 
   await step('P54.32', 'Membre : ETag, 304, Range, CORS limité au site', async () => {
