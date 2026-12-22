@@ -1,6 +1,6 @@
 name: Release — server
 
-run-name: Release server ${{ inputs.version }}
+run-name: ${{ inputs.dry_run && 'DRY RUN' || 'RELEASE' }} server ${{ inputs.version }}
 
 on:
   workflow_dispatch:
@@ -9,6 +9,11 @@ on:
         description: Version semver X.Y.Z
         required: true
         type: string
+      dry_run:
+        description: Dry run, build both platforms but push no image
+        required: true
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -23,10 +28,10 @@ env:
 jobs:
   build:
     name: Build ${{ matrix.platform }}
-    if: github.ref == 'refs/heads/main'
+    if: ${{ github.ref == 'refs/heads/main' || inputs.dry_run }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    environment: release
+    environment: ${{ inputs.dry_run && '' || 'release' }}
     permissions:
       contents: read
       packages: write
@@ -51,6 +56,7 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: ${{ !inputs.dry_run }}
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -66,9 +72,10 @@ jobs:
           build-args: SAUVBUSARD_GIT_SHA=${{ github.sha }}
           cache-from: type=gha,scope=server-${{ matrix.suffix }}
           cache-to: type=gha,mode=max,scope=server-${{ matrix.suffix }}
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=${{ !inputs.dry_run }}
 
       - name: Export digest
+        if: ${{ !inputs.dry_run }}
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
@@ -76,6 +83,7 @@ jobs:
           touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !inputs.dry_run }}
         with:
           name: digests-${{ matrix.suffix }}
           path: ${{ runner.temp }}/digests/*
@@ -85,6 +93,7 @@ jobs:
   manifest:
     name: Multi-arch manifest
     needs: build
+    if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: release
