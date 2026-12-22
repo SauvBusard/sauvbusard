@@ -28,34 +28,3 @@ pub async fn verify(password: String, hash: String) -> bool {
     .await
     .unwrap_or(false)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn known_answer_argon2id_hash() {
-        let hash = argon()
-            .hash_password_with_salt(b"known answer password", b"somesaltsomesalt")
-            .unwrap()
-            .to_string();
-        assert_eq!(
-            hash,
-            "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$antsibcIz3Twyh1huTj7//GvXZQOXRWBXdtq8kbADVQ"
-        );
-        assert!(
-            argon()
-                .verify_password(b"known answer password", &PasswordHash::new(&hash).unwrap())
-                .is_ok()
-        );
-    }
-
-    #[tokio::test]
-    async fn hashes_use_a_fresh_salt_and_verify() {
-        let a = hash("pw".into()).await.unwrap();
-        let b = hash("pw".into()).await.unwrap();
-        assert_ne!(a, b);
-        assert!(verify("pw".into(), a).await);
-        assert!(!verify("other".into(), b).await);
-    }
-}

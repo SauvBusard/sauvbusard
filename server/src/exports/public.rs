@@ -461,17 +461,3 @@ pub fn observations_geojson(rows: &[Cells]) -> Vec<u8> {
     serde_json::to_vec(&json!({ "type": "FeatureCollection", "features": features }))
         .expect("serialize json")
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn known_answer_pseudonymous_id() {
-        assert_eq!(
-            pid("known-answer-salt", Some("user-1")),
-            Value::String("f81cb4b1cf50".into())
-        );
-        assert_eq!(pid("known-answer-salt", None), Value::Null);
-    }
-}

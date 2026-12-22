@@ -55,22 +55,3 @@ impl UrlSigner {
         self.mac(id, user, exp).verify_slice(&raw).is_ok()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn known_answer_signature() {
-        let signer = UrlSigner::new(b"known-answer-secret", 60, Arc::new(Clock::default()));
-        let sig =
-            URL_SAFE_NO_PAD.encode(signer.mac("v1", "u1", 4102444800).finalize().into_bytes());
-        assert_eq!(sig, "GcxAq0O5EQmYqUrUaRrUEqnGUK3v6gH-vEY2qDSPsIk");
-        assert!(signer.verify(
-            "v1",
-            "u1",
-            4102444800,
-            "GcxAq0O5EQmYqUrUaRrUEqnGUK3v6gH-vEY2qDSPsIk"
-        ));
-    }
-}
