@@ -11,6 +11,7 @@ Dépôt `SauvBusard/sauvbusard`, projet mené avec LPO Meurthe-et-Moselle, Meuse
 ├── app/          Flutter : lib/{app,core,features,i18n}, test/, integration_test/, android/ ios/ linux/
 ├── server/       Rust : src/, migrations/, assets/, tests/, .sqlx/, Dockerfile, deny.toml
 ├── web/          Vite + Svelte 5 : application de bureau (navigateur), e2e/
+├── mcp/          serveur MCP local (Node, DuckDB) pour assistants IA : src/, test/, clients.json
 ├── qa/           run.sh, report.mjs, seed/, playwright.config.ts, BUGS.md
 ├── brand/        logo, icônes, render.mjs, partners/ (logo partenaire fourni)
 ├── store/        fiches Android et iOS, sidestore/apps.json, screenshots/
@@ -28,6 +29,7 @@ Dépôt `SauvBusard/sauvbusard`, projet mené avec LPO Meurthe-et-Moselle, Meuse
 | `web/**` (hors `e2e/`) | application de bureau |
 | `brand/**` (hors `partners/`) | marque |
 | `.github/**` (hors `release-*.yml`), `.gitignore`, `.gitattributes`, `.editorconfig` | CI et hygiène |
+| `mcp/**` | assistants IA (MCP) |
 | `qa/**`, `app/integration_test/**`, `web/e2e/**` | QA |
 | `.github/workflows/release-*.yml`, fastlane, `docs/release/`, `docs/install/`, `store/` | publication |
 | `README.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `docs/repo-organisation.md` | documentation du dépôt |

@@ -92,6 +92,10 @@ Ouvrir les données ne doit jamais désigner un nid. L'export public :
 - arrondit les autres positions à environ 1 km et retire l'heure ;
 - ne contient ni adresse e-mail, ni pseudonyme, ni coordonnées d'agriculteur.
 
+## Pour les assistants IA
+
+Un serveur MCP local (`mcp/`) aide Claude, Codex ou Mistral Vibe à écrire et exécuter des requêtes SQL sur les données, en lecture seule et avec le jeton d'accès personnel d'un membre validé. Installation et configuration : [`docs/mcp.md`](docs/mcp.md).
+
 ## Vie privée
 
 SauvBusard est conçu pour le RGPD, sans traceur ni publicité.
