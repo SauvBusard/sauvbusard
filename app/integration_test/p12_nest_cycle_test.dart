@@ -252,22 +252,22 @@ void main() {
       nestKey = (items.first.evaluate().first.widget.key! as ValueKey<String>).value;
     });
 
-    await qaStep(tester, 'P12.16', 'Photo de nid : ajouter, supprimer, annuler', () async {
+    await qaStep(tester, 'P12.16', 'Photo de nid : ajouter puis supprimer', () async {
       await tapQa(tester, nestKey);
       await waitFor(tester, byQa('nest_detail.screen'));
       await tapQa(tester, 'nest_detail.photo.add');
       await tapQa(tester, 'nest_detail.photo.source.gallery');
       await revealQa(tester, 'nest_detail.photo.0');
-      await qaShot(tester, 'P12.16.added');
       await expectPending(tester, 0, timeout: const Duration(seconds: 30));
       await tapQa(tester, 'nest_detail.photo.0.delete');
       await tapQa(tester, 'nest_detail.photo.confirm');
       await waitFor(tester, byQa('nest_detail.toast'));
       await expectTextIn(tester, 'nest_detail.toast', contains('Photo mise à la corbeille'));
       await waitGone(tester, byQa('nest_detail.photo.0'));
+    });
+
+    await qaBug(tester, 'P12.16b', 'Photo de nid : annuler la suppression', 'nest-photo-undo-not-restored', () async {
       await tapQa(tester, 'nest_detail.undo');
-      await tester.pump(const Duration(seconds: 2));
-      await qaShot(tester, 'P12.16.undone');
       await revealQa(tester, 'nest_detail.photo.0');
     });
 

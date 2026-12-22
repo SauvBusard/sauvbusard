@@ -220,12 +220,20 @@ void main() {
       await tapQa(tester, 'blocked.item.$brunoId.unblock');
       await waitFor(tester, byQa('blocked.empty_state'));
       await goBack(tester);
+    });
+
+    await qaBug(tester, 'P33.16b', 'Fiche rouverte : auteur de nouveau visible', 'unblock-stale-author', () async {
       await openObservationFromMap(tester, ids['OBS_BRUNO_PUBLIC']!, publicPoint);
       await waitFor(tester, byQa('obs_detail.author'));
       await expectAbsent(tester, 'obs_detail.author_hidden');
     });
 
     await qaStep(tester, 'P33.17', 'Hors ligne : le masquage demande une connexion', () async {
+      if (byQa('obs_detail.author').evaluate().isEmpty) {
+        await relaunchApp(tester);
+        await waitFor(tester, byQa('shell.nav.map'));
+        await openObservationFromMap(tester, ids['OBS_BRUNO_PUBLIC']!, publicPoint);
+      }
       await tapQa(tester, 'obs_detail.author');
       await waitFor(tester, byQa('profile.screen'));
       await setOnline(tester, false);

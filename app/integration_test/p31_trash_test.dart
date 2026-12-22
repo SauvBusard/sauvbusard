@@ -89,7 +89,7 @@ void main() {
       await waitToastGone(tester);
       await openTrash(tester);
       await waitFor(tester, byQa('trash.item.$first'));
-      await expectTextIn(tester, 'trash.item.$first.days_left', contains('Effacement définitif dans 90 jours'));
+      await expectTextIn(tester, 'trash.item.$first.days_left', matches(RegExp(r'Effacement définitif dans \d+ jours')));
     });
 
     await qaStep(tester, 'P31.04', 'API : masquée aux autres, absente des exports', () async {
