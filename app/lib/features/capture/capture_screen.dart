@@ -121,6 +121,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
           label: t.capture.saved_view,
           onPressed: () => router.go('/observations/$id'),
         ),
+        persist: false,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       ),
     );

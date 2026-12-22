@@ -243,6 +243,9 @@ void main() {
     await _settle(tester);
 
     expect(_qa(CaptureKeys.saved), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_qa(CaptureKeys.saved), findsNothing);
     final rows = await tester.runAsync(() => db.observationsDao.live());
     final row = rows!.single;
     expect((row.species, row.count, row.wingTagCode, row.melanistic), ('macrourus', 3, 'R12', true));
