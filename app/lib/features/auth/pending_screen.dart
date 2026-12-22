@@ -10,6 +10,7 @@ import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'auth_keys.dart';
 import 'auth_widgets.dart';
+import 'membership_card_panel.dart';
 
 const _welcomeDuration = Duration(seconds: 1);
 
@@ -83,12 +84,16 @@ class _PendingScreenState extends ConsumerState<PendingScreen>
   @override
   Widget build(BuildContext context) {
     ref.listen(sessionProvider, _onSession);
+    final hasCard = ref.watch(
+      currentUserProvider.select((u) => u?.membershipCard.isRequired ?? false),
+    );
     return PendingView(
       welcome: _welcome,
       refreshing: _refreshing,
       onRefresh: () => _refresh(announce: true),
       onPullRefresh: _refresh,
       onCapture: () => context.push('/capture'),
+      cardBlock: hasCard ? const PendingCardBlock() : null,
     );
   }
 }
@@ -101,6 +106,7 @@ class PendingView extends StatelessWidget {
     required this.onCapture,
     this.welcome = false,
     this.refreshing = false,
+    this.cardBlock,
   });
 
   final bool welcome;
@@ -108,6 +114,7 @@ class PendingView extends StatelessWidget {
   final VoidCallback onRefresh;
   final Future<void> Function() onPullRefresh;
   final VoidCallback onCapture;
+  final Widget? cardBlock;
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +153,7 @@ class PendingView extends StatelessWidget {
                 style: sb.text.body.copyWith(color: c.inkMuted),
               ),
               const SizedBox(height: 20),
+              if (cardBlock != null) ...[cardBlock!, const SizedBox(height: 20)],
               SbCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

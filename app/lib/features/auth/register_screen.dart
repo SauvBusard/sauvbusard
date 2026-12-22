@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +15,8 @@ import 'auth_errors.dart';
 import 'auth_keys.dart';
 import 'auth_layout.dart';
 import 'auth_widgets.dart';
+import 'membership_card_upload.dart';
+import 'register_card_group.dart';
 
 final _pseudonymPattern = RegExp(r'^[A-Za-z0-9_.-]{3,32}$');
 
@@ -31,6 +36,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _rules = false;
   bool _busy = false;
   bool _submitted = false;
+  Uint8List? _card;
   String? _error;
 
   @override
@@ -84,7 +90,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     });
     if (!_valid) return;
     setState(() => _busy = true);
+    final uploader = ref.read(cardUploadProvider.notifier);
     try {
+      final policy = (await ref.read(referenceProvider.future)).membershipCard;
+      final card = policy.required ? _card : null;
+      if (policy.required && card == null) return;
       try {
         await _register();
       } on ApiException catch (e) {
@@ -92,6 +102,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         ref.invalidate(referenceProvider);
         await _register();
       }
+      if (card != null) unawaited(uploader.send(card));
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = authErrorMessage(e));
@@ -105,19 +116,26 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final sb = context.sb;
     final reference = ref.watch(referenceProvider);
     final closed = reference.value?.registrationOpen == false;
+    final cardRequired = reference.value?.membershipCard.required ?? false;
+    final cardMissing = cardRequired && _card == null;
     final bothChecked = _policy && _rules;
+    final ready = bothChecked && !cardMissing;
     final gap = const SizedBox(height: 12);
     return QaId(
       AuthKeys.registerScreen,
       child: AuthLayout(
         title: t.auth.register.title,
         showBack: true,
-        reason: bothChecked ? null : t.auth.register.submit_reason,
+        reason: ready
+            ? null
+            : cardMissing
+            ? t.auth.register.submit_reason_card
+            : t.auth.register.submit_reason,
         primary: SbButton(
           label: t.auth.register.submit,
           expanded: true,
           loading: _busy,
-          onPressed: bothChecked && !closed ? _submit : null,
+          onPressed: ready && !closed ? _submit : null,
           qaKey: AuthKeys.registerSubmit,
         ),
         children: [
@@ -183,6 +201,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             counter: true,
           ),
           const SizedBox(height: 24),
+          if (cardRequired) ...[
+            _group(sb, t.auth.register.group_card),
+            RegisterCardGroup(
+              enabled: !_busy,
+              onChanged: (jpeg) => setState(() => _card = jpeg),
+            ),
+            const SizedBox(height: 24),
+          ],
           _group(sb, t.auth.register.group_commitments),
           AuthCheckRow(
             value: _policy,
