@@ -168,7 +168,6 @@
   .age {
     font: var(--text-sm);
     color: var(--text-muted);
-    min-height: 1.25rem;
   }
   .age.warning {
     color: var(--warning-text, var(--warning));

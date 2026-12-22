@@ -224,12 +224,12 @@ export class Mutator {
     this.deps.onChange();
   }
 
-  reportStale(input: { title: string; mine: Record<string, unknown>; record: Record<string, unknown> | null; labels?: Record<string, string>; format?: (field: string, value: unknown) => unknown; updatedBy?: string | null; keepMine(version: string): Promise<void>; takeTheirs?(): void }): void {
+  reportStale(input: { title: string; mine: Record<string, unknown>; record: Record<string, unknown> | null; labels?: Record<string, string>; format?: (field: string, value: unknown) => unknown; updatedAt?: string | null; updatedBy?: string | null; keepMine(version: string): Promise<void>; takeTheirs?(): void }): void {
     const version = typeof input.record?.updated_at === 'string' ? input.record.updated_at : null;
     const conflict: Conflict = {
       id: ++this.sequence,
       title: input.title,
-      updatedAt: version,
+      updatedAt: input.updatedAt ?? version,
       updatedBy: pseudonymOf(input.updatedBy ?? input.record?.updated_by_pseudonym),
       rows: conflictRows(input.mine, input.record ?? {}, input.labels, input.format),
       keepMine: async () => {

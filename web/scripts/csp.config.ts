@@ -1,7 +1,10 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: '.',
+  outputDir: join(tmpdir(), 'sauvbusard-csp'),
   testMatch: 'csp.spec.ts',
   workers: 1,
   fullyParallel: false,
