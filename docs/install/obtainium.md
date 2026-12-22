@@ -70,7 +70,7 @@ Le filtre garde `arm64-v8a` et `universal`. Si Obtainium propose les deux, chois
 2. Empreinte du certificat de signature (SHA-256) à comparer avec celle de l'APK installé, par exemple avec `apksigner verify --print-certs SauvBusard-<version>-universal.apk` ou dans Obtainium (page de l'app > « Empreinte du certificat ») :
 
 ```
-<EMPREINTE_SHA256_DU_CERTIFICAT_DENVOI>   (à renseigner après la première release ; elle est aussi imprimée dans le journal du job « Android » de « Release — apps »)
+96:EB:CC:62:11:7B:63:2D:57:C1:0A:5A:03:76:88:86:51:59:7B:B8:FB:37:04:3E:DA:92:8B:A1:C9:F1:32:2E
 ```
 
 ## Google Play et Obtainium ne se mélangent pas
