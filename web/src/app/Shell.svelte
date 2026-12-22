@@ -20,6 +20,7 @@
   import Menu, { type MenuItem } from '../lib/ui/Menu.svelte';
   import Sidebar from '../lib/ui/Sidebar.svelte';
   import TopBar from '../lib/ui/TopBar.svelte';
+  import { bannerText, showBanner } from '../features/auth/cardLogic';
   import { config } from './config';
   import { layout } from './layout.svelte';
   import type { NavContext } from './nav';
@@ -42,6 +43,7 @@
   }: { ctx: NavContext; crumbs: Crumb[]; onpalette: () => void; onshortcuts: () => void; children: Snippet } = $props();
 
   let overlayOpen = $state(false);
+  let cardBannerHidden = $state(false);
   const nav = $derived(buildNav(ROUTES, ctx));
   const collapsed = $derived(layout.phone ? false : layout.compact ? true : prefs.sidebarCollapsed);
   const showSidebar = $derived(!layout.phone || overlayOpen);
@@ -147,6 +149,15 @@
 {#snippet banners()}
   {#if layout.phone}
     <Banner tone="info" testid={SHELL.bannerMobileApps}>Pour le terrain, utilisez l’application mobile.</Banner>
+  {/if}
+  {#if me && showBanner(me, cardBannerHidden)}
+    <Banner tone="warning" testid={SHELL.bannerMembershipCard}>
+      {bannerText(me.membership_card)}
+      {#snippet action()}
+        <Button size="sm" variant="primary" onclick={() => navigate('/compte#carte')} testid={SHELL.bannerMembershipCardSend}>Envoyer</Button>
+        <Button size="sm" onclick={() => (cardBannerHidden = true)} testid={SHELL.bannerMembershipCardLater}>Plus tard</Button>
+      {/snippet}
+    </Banner>
   {/if}
   {#if !layout.online}
     <Banner tone="offline" testid={SHELL.bannerOffline}>Hors ligne : les modifications sont désactivées.</Banner>

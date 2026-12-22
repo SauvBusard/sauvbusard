@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { loadReference, reference } from '../../app/reference.svelte';
+  import { onDestroy, onMount } from 'svelte';
+  import { DEFAULT_CARD_POLICY, loadReference, reference } from '../../app/reference.svelte';
   import { href, navigate } from '../../app/router.svelte';
   import { ApiError, fieldMessage, manager, problemMessage, session } from '../../lib/session/index.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -10,6 +10,10 @@
   import AuthCard from './AuthCard.svelte';
   import ErrorLine from './ErrorLine.svelte';
   import RecoveryCodes from './RecoveryCodes.svelte';
+  import CardPicker from './CardPicker.svelte';
+  import { CARD_TEXT, cardOptions } from './cardLogic';
+  import { CardPrep } from './cardPrep.svelte';
+  import { CardSender } from './cardSender.svelte';
   import { TID } from './testids';
 
   let pseudonym = $state('');
@@ -24,7 +28,28 @@
   let touched = $state<Record<string, boolean>>({});
   let codes = $state<string[] | null>(null);
 
+  const prep = new CardPrep(cardOptions(DEFAULT_CARD_POLICY));
+  const sender = new CardSender();
+  const cardRequired = $derived(reference.value?.membership_card.required === true);
+
   onMount(() => void loadReference());
+  onDestroy(() => prep.dispose());
+
+  async function sendCard() {
+    const bytes = prep.prepared?.bytes;
+    if (!bytes) return;
+    const card = await sender.send(bytes);
+    if (!card) return;
+    prep.clear();
+    void manager.reloadMe();
+  }
+
+  async function retryCard() {
+    if (await sender.retry()) {
+      prep.clear();
+      void manager.reloadMe();
+    }
+  }
 
   const pseudoError = $derived(
     touched.pseudonym && pseudonym && !/^[A-Za-z0-9_.-]{3,32}$/.test(pseudonym)
@@ -34,7 +59,8 @@
   const passwordError = $derived(
     password && (touched.password || password.length >= 10) && password.length < 10 ? '10 caractères minimum.' : (fieldErrors.password ?? null),
   );
-  const ready = $derived(consent && rules && !!reference.value);
+  const cardReady = $derived(!cardRequired || prep.phase === 'ready');
+  const ready = $derived(consent && rules && !!reference.value && cardReady);
   const closed = $derived(reference.value?.registration_open === false);
 
   async function submit(e: SubmitEvent) {
@@ -53,6 +79,7 @@
         accepted_privacy_policy_version: reference.value!.privacy_policy_version,
         accepted_terms_version: reference.value!.terms_version ?? '',
       });
+      if (prep.phase === 'ready') void sendCard();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'pseudonym_taken') fieldErrors = { pseudonym: 'Ce pseudonyme est déjà utilisé.' };
       else if (err instanceof ApiError && err.problem?.errors?.length)
@@ -66,7 +93,12 @@
 
 {#if codes}
   <AuthCard title="Vos codes de secours" lead="Compte créé. Il sera actif après validation par un administrateur." width={480}>
-    <RecoveryCodes {codes} pseudonym={session.me?.pseudonym ?? pseudonym} oncontinue={() => navigate('/carte', { replace: true })} />
+    <RecoveryCodes
+      {codes}
+      pseudonym={session.me?.pseudonym ?? pseudonym}
+      oncontinue={() => navigate('/carte', { replace: true })}
+      card={sender.state.phase === 'idle' ? undefined : { sender, onretry: retryCard }}
+    />
   </AuthCard>
 {:else}
   <AuthCard
@@ -111,6 +143,15 @@
         help="Facultatif : groupe local, secteur, personne qui vous a invité. Effacée après la décision."
         testid={TID.register.note}
       />
+      {#if cardRequired}
+        <fieldset class="card" data-testid={TID.register.card}>
+          <legend>{CARD_TEXT.group}</legend>
+          <p class="label">{CARD_TEXT.label}</p>
+          <p class="help">{CARD_TEXT.help}</p>
+          <p class="help">{CARD_TEXT.helpSecondary}</p>
+          <CardPicker {prep} testid={TID.register.card} dropzone root={false} disabled={busy} />
+        </fieldset>
+      {/if}
       <fieldset>
         <legend class="sr-only">Consentements</legend>
         <Checkbox bind:checked={consent} required testid={TID.register.consent}>
@@ -122,6 +163,7 @@
         </Checkbox>
       </fieldset>
       <Button type="submit" variant="primary" full loading={busy} disabled={!ready || closed} testid={TID.register.submit}>Créer mon compte</Button>
+      {#if cardRequired && !ready && !closed}<p class="hint" data-testid={TID.register.submitHint}>{CARD_TEXT.disabledSubmit}</p>{/if}
     </form>
     {#snippet below()}
       Déjà un compte ? <a href={href('/connexion')}>Se connecter</a>
@@ -145,6 +187,31 @@
     margin: 0;
     padding: 0;
     border: 0;
+  }
+  fieldset.card {
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+  }
+  fieldset.card legend {
+    padding: 0 var(--space-1);
+    font: var(--title-sm);
+  }
+  .label {
+    margin: 0;
+    font-weight: 600;
+  }
+  .help {
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--text-sm);
+  }
+  .hint {
+    margin: calc(-1 * var(--space-2)) 0 0;
+    color: var(--text-muted);
+    font: var(--text-sm);
+    text-align: center;
   }
   @media (max-width: 520px) {
     .two {

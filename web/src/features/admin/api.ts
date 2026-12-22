@@ -1,11 +1,16 @@
 import { api } from '../../lib/api';
-import type { Role } from '../../lib/session/types';
+import type { MembershipCard, MembershipCardReason, MembershipCardState, Role } from '../../lib/session/types';
 
 export type AccountStatus = 'pending' | 'active' | 'rejected' | 'suspended';
 export type DeadKind = 'inactive' | 'pending_stale' | 'never_synced';
 export type UserSort = 'created_at' | 'last_seen_at' | 'media_bytes' | 'pseudonym';
 export type TrashType = 'observation' | 'nest' | 'nest_visit' | 'nest_chick' | 'photo' | 'video';
 export type BulkAction = 'approve' | 'reject' | 'suspend' | 'reactivate' | 'delete_anonymise' | 'delete';
+
+export interface AdminMembershipCard extends MembershipCard {
+  verified_by_pseudonym: string | null;
+  file_stored: boolean;
+}
 
 export interface Page<T> {
   items: T[];
@@ -23,6 +28,7 @@ export interface AdminSummary {
   media_bytes: number;
   media_cap_bytes: number | null;
   database_bytes: number;
+  membership_cards_to_review: number;
 }
 
 export interface AdminUser {
@@ -43,6 +49,7 @@ export interface AdminUser {
   totp_enabled: boolean;
   coordinator_sector_ids: string[];
   deletion_due_at: string | null;
+  membership_card: AdminMembershipCard;
 }
 
 export interface BulkResponse {
@@ -58,6 +65,7 @@ export interface AdminStorage {
   photos_bytes: number;
   videos_bytes: number;
   posters_bytes: number;
+  membership_cards_bytes: number;
   trash_bytes: number;
   uploads_in_progress_bytes: number;
   media_cap_bytes: number | null;
@@ -148,6 +156,10 @@ export const resetTotp = (id: string) => api<void>(`/admin/users/${id}/2fa`, { m
 export const eraseUser = (id: string, mode: 'anonymise' | 'delete') => api<void>(`/admin/users/${id}`, { method: 'DELETE', query: { mode } });
 export const bulkUsers = (action: BulkAction, userIds: string[], reason?: string | null) =>
   api<BulkResponse>('/admin/users/bulk', { method: 'POST', body: { action, user_ids: userIds, reason: reason || null } });
+export const verifyMembershipCard = (id: string) => api<AdminUser>(`/admin/users/${id}/membership-card/verify`, { method: 'POST' });
+export const requestMembershipCard = (id: string, reason: MembershipCardReason) =>
+  api<AdminUser>(`/admin/users/${id}/membership-card/request`, { method: 'POST', body: { reason } });
+export type { MembershipCardReason, MembershipCardState };
 export const getSectors = (signal?: AbortSignal) => api<SectorCollection>('/sectors', { signal });
 export const createSector = (name: string, geometry: SectorFeature['geometry']) => api<SectorFeature>('/sectors', { method: 'POST', body: { name, geometry } });
 export const putSector = (id: string, name: string, geometry: SectorFeature['geometry']) =>
@@ -162,6 +174,7 @@ export function adminMessage(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
   if (code === 'mfa_enrolment_required') return 'La double authentification est requise pour les actions d’administration.';
   if (code === 'forbidden') return 'Action refusée : vous ne pouvez pas agir sur votre propre compte.';
+  if (code === 'membership_card_missing') return 'Impossible de valider : la carte d’adhérent n’a pas été envoyée.';
   if (code === 'validation') return (error as Error).message && (error as Error).message !== 'HTTP 422' ? (error as Error).message : 'Cette action n’est pas possible dans l’état actuel.';
   if (code === 'not_found') return 'Élément introuvable : il a peut-être déjà été traité.';
   if (code === 'network') return 'Connexion impossible au serveur.';
@@ -206,6 +219,9 @@ export const EVENT_LABEL: Record<string, string> = {
   sector_deleted: 'a supprimé le secteur',
   report_dismissed: 'a classé sans suite le signalement de',
   report_actioned: 'a donné suite au signalement de',
+  membership_card_viewed: 'a consulté la carte d’adhérent de',
+  membership_card_verified: 'a vérifié la carte d’adhérent de',
+  membership_card_requested: 'a demandé une nouvelle carte à',
 };
 export const EVENT_SHORT: Record<string, string> = {
   user_approved: 'Compte validé',
@@ -224,6 +240,9 @@ export const EVENT_SHORT: Record<string, string> = {
   sector_deleted: 'Secteur supprimé',
   report_dismissed: 'Signalement sans suite',
   report_actioned: 'Signalement traité',
+  membership_card_viewed: 'Carte d’adhérent consultée',
+  membership_card_verified: 'Carte d’adhérent vérifiée',
+  membership_card_requested: 'Nouvelle carte demandée',
 };
 export const TARGET_LABEL: Record<string, string> = { user: 'Compte', sector: 'Secteur', ...TYPE_LABEL };
 export const ENTITY_LABEL: Record<string, string> = { observation: 'Observation', nest: 'Nid (position exacte)', export: 'Export' };

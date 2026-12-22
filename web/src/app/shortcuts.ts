@@ -61,6 +61,8 @@ export const SHORTCUTS: { group: string; rows: ShortcutRow[] }[] = [
     rows: [
       { keys: 'a', label: 'Valider le compte' },
       { keys: 'r', label: 'Refuser le compte' },
+      { keys: 'c', label: 'Voir la carte d’adhérent du compte' },
+      { keys: '+ - 0 t', label: 'Carte : zoom avant, arrière, ajuster, pivoter' },
       { keys: 'd', label: 'Classer le signalement sans suite' },
       { keys: 't', label: 'Mettre le contenu signalé à la corbeille' },
       { keys: 's', label: 'Suspendre l’auteur' },
