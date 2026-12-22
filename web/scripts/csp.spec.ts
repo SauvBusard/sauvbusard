@@ -4,7 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { PASSWORD, TOTP, installMock } from '../e2e/support/mock/mock.js';
 
 const API = process.env.CSP_API_ORIGIN ?? 'https://api.csp.test';
-const SNAPSHOT_DIR = join(import.meta.dirname, '..', 'public', 'sample-snapshot');
+const SNAPSHOT_DIR = join(import.meta.dirname, '..', 'fixtures', 'sample-snapshot');
 const PHOTO = process.env.CSP_PHOTO ?? join(import.meta.dirname, '..', '..', 'qa', 'seed', 'images', 'harrier_1.jpg');
 const TYPES: Record<string, string> = { '.csv': 'text/csv', '.json': 'application/json', '.geojson': 'application/geo+json' };
 const STYLE = { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#e8efe9' } }] };

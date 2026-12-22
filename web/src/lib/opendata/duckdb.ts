@@ -37,18 +37,34 @@ function getConn(): Promise<duckdb.AsyncDuckDBConnection> {
   return connPromise;
 }
 
-export async function loadTables(baseUrl: string, fresh = false): Promise<void> {
+export async function loadTables(fetchFile: (file: string) => Promise<ArrayBuffer>): Promise<void> {
   const db = await getDb();
   const conn = await getConn();
   await Promise.all(
     TABLES.map(async (table) => {
-      const response = await fetch(new URL(table.file, baseUrl), fresh ? { cache: 'reload' } : {});
-      if (!response.ok) throw new Error(`${table.file} : HTTP ${response.status}`);
-      await db.registerFileBuffer(table.file, new Uint8Array(await response.arrayBuffer()));
+      await db.registerFileBuffer(table.file, new Uint8Array(await fetchFile(table.file)));
     }),
   );
-  for (const table of TABLES) {
-    await conn.query(createTableSql(table, table.file));
+  try {
+    for (const table of TABLES) {
+      await conn.query(createTableSql(table, table.file));
+    }
+  } finally {
+    await Promise.all(TABLES.map((table) => db.dropFile(table.file).catch(() => undefined)));
+  }
+}
+
+export async function resetDb(): Promise<void> {
+  const pending = dbPromise;
+  dbPromise = null;
+  connPromise = null;
+  queue = Promise.resolve();
+  if (!pending) return;
+  try {
+    const db = await pending;
+    await db.terminate();
+  } catch {
+    return;
   }
 }
 

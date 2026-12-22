@@ -6,7 +6,7 @@ import { nestColumns } from '../../features/nests/columns';
 import { buildObservationColumns } from '../../features/observations/columns';
 import { TABLES } from './schema';
 
-const read = (f: string) => readFileSync(new URL(`../../../public/sample-snapshot/${f}`, import.meta.url), 'utf8');
+const read = (f: string) => readFileSync(new URL(`../../../fixtures/sample-snapshot/${f}`, import.meta.url), 'utf8');
 
 describe('export privacy', () => {
   it('blocks the farmer contact in every CSV writer', () => {

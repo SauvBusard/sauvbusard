@@ -7,6 +7,7 @@
   import { toCsv, type Cell } from '../../../lib/export/csv';
   import { downloadText } from '../../../lib/export/download';
   import { exportFileName, scopeOf } from '../../../lib/export/filename';
+  import { exportNotice } from '../../../lib/opendata/notice';
   import { composePng, type PngLegend, type PngLegendItem } from '../../../lib/opendata/exportPng';
   import { liveQuery } from '../../../lib/opendata/liveQuery.svelte';
   import { classOf, countThresholds, emptyBounds, extend, extendGeometry, fit, MAP_H, MAP_W, pathOf, RATE_THRESHOLDS } from '../../../lib/opendata/mapModel';
@@ -187,6 +188,7 @@
 
   async function exportPng() {
     if (!built) return;
+    exportNotice();
     const host = document.createElement('div');
     const instance = mount(MapSvg, {
       target: host,
@@ -209,7 +211,10 @@
   }
 </script>
 
-<ChartCard {title} {subtitle} bind:view empty={!loading && featureCount === 0} busy={loading || !built} onexportpng={exportPng} onexportcsv={() => downloadText(toCsv(tableColumns, tableRows), exportFileName(`carte ${mode}`, scopeOf(subtitle), 'csv'))} testid="analysis.map.card">
+<ChartCard {title} {subtitle} bind:view empty={!loading && featureCount === 0} busy={loading || !built} onexportpng={exportPng} onexportcsv={() => {
+    exportNotice();
+    downloadText(toCsv(tableColumns, tableRows), exportFileName(`carte ${mode}`, scopeOf(subtitle), 'csv'));
+  }} testid="analysis.map.card">
   {#snippet chart()}
     <div class="map" data-testid="analysis.map" data-feature-count={featureCount} data-selected-ids={scope.cross.departement ?? ''} data-hover-id="" data-blurred-count={mode === 'mailles' ? cells.rows.length : 0} data-basemap="none">
       <div class="modes">

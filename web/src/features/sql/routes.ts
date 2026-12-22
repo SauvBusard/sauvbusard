@@ -8,7 +8,7 @@ export const routes: RouteDef[] = [
     load: () => import('./SqlPage.svelte'),
     title: 'Atelier SQL',
     crumbs: [{ label: 'Analyse', path: '/analyse' }, { label: 'Atelier SQL' }],
-    access: 'public',
+    access: 'user',
     snapshot: true,
     nav: { group: 'analysis', icon: TerminalIcon, order: 80, testid: TID.nav, goKey: 's' },
   },

@@ -67,7 +67,7 @@ jobs:
               - '.github/workflows/ci.yml'
             duckdb:
               - 'web/src/lib/opendata/**'
-              - 'web/public/sample-snapshot/**'
+              - 'web/fixtures/sample-snapshot/**'
               - 'qa/seed/expected.json'
               - 'qa/seed/dataset.json'
               - 'qa/seed/expected.mjs'

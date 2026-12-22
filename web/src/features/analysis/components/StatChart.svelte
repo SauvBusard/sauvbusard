@@ -10,6 +10,7 @@
   import { exportFileName, objectOf, scopeOf } from '../../../lib/export/filename';
   import type { ChartSpec } from '../../../lib/opendata/charts';
   import { exportChartPng } from '../../../lib/opendata/exportPng';
+  import { exportNotice } from '../../../lib/opendata/notice';
   import { palette } from '../../../lib/opendata/plot.svelte';
   import { snapshot } from '../../../lib/opendata/snapshot.svelte';
   import StatTable from './StatTable.svelte';
@@ -158,10 +159,14 @@
   });
 
   function exportPng() {
-    if (spec) void exportChartPng(spec, snapshot.manifest?.generated_at ?? null, exportFileName(objectOf(filename), scopeOf(spec.subtitle), 'png'));
+    if (!spec) return;
+    exportNotice();
+    void exportChartPng(spec, snapshot.manifest?.generated_at ?? null, exportFileName(objectOf(filename), scopeOf(spec.subtitle), 'png'));
   }
   function exportCsv() {
-    if (spec) downloadText(toCsv(spec.columns, spec.rows), exportFileName(objectOf(filename), scopeOf(spec.subtitle), 'csv'));
+    if (!spec) return;
+    exportNotice();
+    downloadText(toCsv(spec.columns, spec.rows), exportFileName(objectOf(filename), scopeOf(spec.subtitle), 'csv'));
   }
 </script>
 

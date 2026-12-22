@@ -13,7 +13,7 @@ import { createTableSql, TABLES } from './schema';
 
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
-const snapshotDir = resolve(here, '../../../public/sample-snapshot');
+const snapshotDir = resolve(here, '../../../fixtures/sample-snapshot');
 const expected = JSON.parse(readFileSync(resolve(here, '../../../../qa/seed/expected.json'), 'utf8'));
 const dataset = JSON.parse(readFileSync(resolve(here, '../../../../qa/seed/dataset.json'), 'utf8'));
 

@@ -1,4 +1,5 @@
 import { ApiError } from './problem';
+import { CODE_UNAUTHENTICATED } from './codes';
 import { authApi, CHANNEL_NAME, isChallenge, LOCK_NAME, type LoginResult, type Transport } from './client';
 import type { Gate, Me, RecoverRequest, RegisterRequest, TokenPair } from './types';
 
@@ -204,7 +205,7 @@ export class SessionManager {
       .json()
       .then((b: { code?: string }) => b.code)
       .catch(() => undefined);
-    if (code !== 'token_expired' && code !== 'unauthorized') return response;
+    if (code !== 'token_expired' && code !== 'unauthorized' && code !== CODE_UNAUTHENTICATED) return response;
     if (!(await this.refresh())) {
       if (this.reauthPending && (await this.awaitReauth())) return send();
       return response;

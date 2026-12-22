@@ -372,16 +372,16 @@ csp_stage() {
 
 target_web() {
   fresh_server web
+  mkdir -p "$tmp/db-web/snapshot"
   if [[ -n "${QA_SNAPSHOT_DIR:-}" ]]; then
-    cp -r "$QA_SNAPSHOT_DIR" "$tmp/snapshot"
+    cp -r "$QA_SNAPSHOT_DIR"/. "$tmp/db-web/snapshot/"
   else
     (
       server_env "$tmp/db-web"
-      "$server_bin" snapshot --out "$tmp/snapshot"
+      "$server_bin" snapshot --out "$tmp/db-web/snapshot"
     ) >>"$run_dir/server.log" 2>&1
   fi
-  build_web /snapshot "$API_URL/api/v1"
-  cp -r "$tmp/snapshot" "$tmp/web-dist/snapshot"
+  build_web "$API_URL/snapshot/" "$API_URL/api/v1"
   serve_static "$tmp/web-dist" "$WEB_PORT"
   local status=0
   playwright_run web '@web([^-]|$)' || status=$?
@@ -396,7 +396,7 @@ target_web() {
 }
 
 target_web_mock() {
-  build_web ./sample-snapshot/ /api/v1
+  build_web /snapshot/ /api/v1
   serve_static "$tmp/web-dist" "$WEB_PORT"
   playwright_run web-mock '@web-mock'
 }
