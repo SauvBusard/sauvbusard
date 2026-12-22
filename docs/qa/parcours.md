@@ -588,6 +588,9 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | 4 | Touches `g` puis `d` | Sans effet : l'adresse reste `/regles`, aucune requête vers le snapshot | `data.screen` (absent) |
 | 5 | Barre latérale « Règles » | Les 5 règles et leur version | `sidebar.item.rules`, `legal.rules.list`, `legal.rules.version` |
 | 6 | Touche `[` ; recharger | Barre latérale en rail de 56 px, conservée au rechargement | `sidebar.toggle`, `sidebar.rail` |
+| 6b | (1100) ouvrir la barre latérale (`sidebar.toggle`), « Données ouvertes » puis « Règles » ; recharger ; la replier, naviguer, recharger | Ouverte : 232 px, libellés visibles, `aria-expanded="true"`, contenu repoussé (pas de superposition), conservée entre sections et au rechargement ; repliée : rail de 56 px, `aria-expanded="false"`, conservée de même. Sans choix, le défaut dépend de la largeur (rail sous 1280, ouverte au-dessus) | `sidebar`, `sidebar.rail`, `sidebar.toggle`, `sidebar.item.data`, `sidebar.item.rules` |
+| 6c | (1440) même parcours | Identique à l'étape 6b | `sidebar`, `sidebar.rail`, `sidebar.toggle` |
+| 6d | (390) bouton « Menu », « Données ouvertes » | Le tiroir se ferme à la navigation (seul cas de fermeture automatique) | `sidebar`, `sidebar.item.data` |
 | 7 | Touche `?` ; `Échap` | Dialogue des raccourcis (au moins 20 lignes ; 37 dans la version actuelle) ; fermé, le focus revient où il était | `shortcuts.dialog` |
 | 8 | Ouvrir `/carte` | Redirection vers `/connexion?suite=%2Fcarte` | `auth.login.screen` |
 | 9 | Se connecter `obs_alice` | Retour sur `/carte` (une cible autre que `/carte` est perdue : écart connu, `step.bug` P35.8b) ; groupe Terrain présent, pas de groupe Administration ; (test) aucun morceau JS d'administration téléchargé | `auth.login.login`, `auth.login.password`, `auth.login.submit`, `ws.map`, `sidebar.group.field`, `sidebar.group.admin` (absent) |
@@ -792,7 +795,7 @@ Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou
 | 3 | Ouvrir un dialogue de confirmation ; `Tab` répété | Le focus reste dans le dialogue ; `Échap` le ferme et rend le focus au bouton d'origine | `confirm.dialog` |
 | 4 | (test) Émulation `prefers-reduced-motion: reduce`, ouvrir un panneau | `transition-duration` calculée = 0 s ; carte sans `flyTo` | `panel.obs` |
 | 5 | Thème sombre : captures de `/carte`, `/nids/NEST_BRUNO`, `/analyse`, `/admin` (`admin_dan`) | Contrastes lisibles, aucun texte coupé ; (test) test unitaire des ratios des jetons ≥ seuils de `docs/design/web.md` | — |
-| 6 | (1024) `/carte` | Barre latérale en rail ; bascule Carte / Tableau / Les deux ; panneau en tiroir au-dessus du tableau | `sidebar.rail`, `ws.split.mode`, `panel.obs` |
+| 6 | (1024) `/carte`, sans choix préalable | Barre latérale en rail par défaut (dépliable, voir P35.6b) ; bascule Carte / Tableau / Les deux ; panneau en tiroir au-dessus du tableau | `sidebar.rail`, `ws.split.mode`, `panel.obs` |
 | 7 | (390) `/carte` | Bandeau « Pour le terrain, utilisez l'application mobile » ; « Écran trop étroit » avec « Continuer quand même » | `banner.mobile_apps`, `gate.narrow`, `gate.narrow.continue` |
 | 8 | (390) `admin_dan` : `/admin/validations` | Une colonne, valider possible | `admin.approvals.row.<id>` |
 | 9 | Zoom du navigateur 200 % sur `/connexion` et `/compte` | Aucun défilement horizontal, rien de masqué | — |
