@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'server/**'
+      - 'deploy/**'
+      - 'docker-compose.yml'
       - 'web/**'
       - 'qa/**'
       - 'brand/**'
@@ -14,6 +16,8 @@ on:
     branches: [main]
     paths:
       - 'server/**'
+      - 'deploy/**'
+      - 'docker-compose.yml'
       - 'web/**'
       - 'qa/**'
       - 'brand/**'
@@ -40,6 +44,7 @@ jobs:
       pull-requests: read
     outputs:
       server: ${{ steps.filter.outputs.server }}
+      docker: ${{ steps.filter.outputs.docker }}
       lockfiles: ${{ steps.filter.outputs.lockfiles }}
       languages: ${{ steps.languages.outputs.languages }}
     steps:
@@ -52,6 +57,13 @@ jobs:
           filters: |
             server:
               - 'server/**'
+            docker:
+              - 'server/**'
+              - 'deploy/**'
+              - 'docker-compose.yml'
+              - 'web/**'
+              - 'docs/api/openapi.yaml'
+              - 'brand/partners/**'
             lockfiles:
               - '**/Cargo.lock'
               - '**/pubspec.lock'
@@ -113,9 +125,25 @@ jobs:
 
   trivy:
     needs: changes
-    if: github.event_name == 'schedule' || needs.changes.outputs.server == 'true'
+    if: github.event_name != 'pull_request' || needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: server
+            context: server
+            file: server/Dockerfile
+          - name: web
+            context: .
+            file: deploy/web/Dockerfile
+          - name: backup
+            context: deploy/backup
+            file: deploy/backup/Dockerfile
+          - name: garage
+            context: deploy/garage
+            file: deploy/garage/Dockerfile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,15 +151,17 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: server
-          file: server/Dockerfile
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
           load: true
           push: false
-          tags: sauvbusard-server:scan
-          cache-from: type=gha,scope=smoke-server
+          tags: sauvbusard-${{ matrix.name }}:scan
+          cache-from: ${{ github.event_name != 'schedule' && format('type=gha,scope=smoke-{0}', matrix.name) || '' }}
+          no-cache: ${{ github.event_name == 'schedule' }}
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: sauvbusard-server:scan
+          image-ref: sauvbusard-${{ matrix.name }}:scan
+          scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
