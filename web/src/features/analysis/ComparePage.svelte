@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ErrorState from '../../lib/ui/ErrorState.svelte';
+  import { sectorEmptyText } from './emptyReason';
   import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
   import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
   import MinusIcon from '@lucide/svelte/icons/minus';
@@ -75,6 +77,8 @@
     return model;
   }
 
+  const failure = $derived(depNests.error || depEffort.error || secNests.error || secEffort.error);
+  const busy = $derived(depNests.loading || depEffort.loading || secNests.loading || secEffort.loading);
   const dep = $derived(build(depNests.rows, depEffort.rows, departementLabel));
   const sec = $derived(build(secNests.rows, secEffort.rows, sectorName));
   const baselineText = $derived(`moyenne des saisons ${year - 3} à ${year - 1} présentes`);
@@ -102,7 +106,11 @@
 <AnalysisPage title="Comparaison" lead={`Saison ${year} contre la ${baselineText}. L’indice d’effort est le nombre d’observations pour 100 jours-observateur. Les écarts sont des indications : « intervalles disjoints » signale des intervalles à 95 % qui ne se recouvrent pas, ce n’est pas un test.`}>
   <p class="context">{context} · Données du {formatDate(snapshot.manifest?.generated_at ?? null)}</p>
 
-  <section class="card">
+  {#if failure}
+    <ErrorState title="Comparaison indisponible" message={`Le calcul a échoué : ${failure}`} onretry={() => [depNests, depEffort, secNests, secEffort].forEach((q) => q.retry())} />
+  {/if}
+
+  <section class="card" aria-busy={busy}>
     <h2>Par département</h2>
     <StatTable
       columns={['Département', ...COLUMNS]}
@@ -123,7 +131,7 @@
       rows={sec.rows}
       testid="analysis.compare.table.sector"
       caption={`Saison ${year} contre la ${baselineText}, par secteur`}
-      empty="Aucun nid rattaché à un secteur pour ces filtres."
+      empty={sectorEmptyText(snapshot.catalog?.sectors.length ?? 0, 'success')}
       stacked
     >
       {#snippet cell(value, r, c)}{@render cellOf(sec, value, r, c)}{/snippet}
