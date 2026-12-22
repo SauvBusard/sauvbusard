@@ -31,7 +31,7 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' || inputs.dry_run }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    environment: ${{ inputs.dry_run && '' || 'release' }}
+    environment: ${{ !inputs.dry_run && 'release' || '' }}
     permissions:
       contents: read
       packages: write
