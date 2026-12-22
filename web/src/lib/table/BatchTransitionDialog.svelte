@@ -2,6 +2,7 @@
   import { ApiError } from '../api';
   import { problemMessage } from '../session/problem';
   import { session } from '../session/index.svelte';
+  import { trackUnsaved } from '../session/useUnsaved.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import RadioGroup from '../ui/RadioGroup.svelte';
@@ -27,6 +28,7 @@
   let target = $state('');
   let note = $state('');
   let busy = $state(false);
+  trackUnsaved(() => false, () => busy);
   let failures = $state<Failure[]>([]);
   let message = $state<string | null>(null);
 

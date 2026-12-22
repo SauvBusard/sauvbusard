@@ -63,7 +63,7 @@
   const errors = $derived(Object.fromEntries(specs.map((s) => [s.key, validate(s, draftOf(s))]).filter(([, e]) => e)) as Record<string, string>);
   const changes = $derived(changesFrom(record, draft, (s) => !s.contact || canContact));
   const dirty = $derived(Object.keys(changes).length > 0);
-  trackUnsaved(() => dirty && !busy);
+  trackUnsaved(() => dirty, () => busy);
   const warnings = $derived(nestWarnings(Object.fromEntries(specs.map((s) => [s.key, fromDraft(s, draftOf(s))]))));
 
   function options(spec: FieldSpec): { value: string; label: string }[] {

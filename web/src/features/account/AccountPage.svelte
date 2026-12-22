@@ -23,7 +23,7 @@
   const PSEUDONYM = /^[A-Za-z0-9_.-]{3,32}$/;
   const pseudonymError = $derived(pseudonym && !PSEUDONYM.test(pseudonym) ? '3 à 32 caractères : lettres, chiffres, point, tiret, tiret bas.' : null);
   const dirty = $derived(pseudonym !== (me?.pseudonym ?? '') || displayName.trim() !== (me?.display_name ?? ''));
-  trackUnsaved(() => dirty && !busy);
+  trackUnsaved(() => dirty, () => busy);
   const ROLES = { observer: 'Observateur', coordinator: 'Coordinateur', admin: 'Administrateur' } as const;
 
   async function save() {

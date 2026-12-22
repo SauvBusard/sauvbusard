@@ -58,7 +58,7 @@ test('P49 Reconnexion en place, garde de sortie, colonnes masquées, messages d�
     mock.state.tokenTtl = 900
   })
 
-  await step.bug('P49.04b', 'Session expirée au moment d’enregistrer : la fenêtre de reconnexion s’ouvre', 'reconnexion-ignoree-pendant-l-enregistrement', async () => {
+  await step('P49.04b', 'Session expirée au moment d’enregistrer : la fenêtre de reconnexion s’ouvre', async () => {
     await signIn(page, 'obs_alice', { next: `/observations/${rec.id}/modifier` })
     await input(page, 'entry.obs.count').fill('17')
     mock.setUser(null)
