@@ -48,6 +48,7 @@ class BlocksNotifier extends Notifier<BlocksState> {
   final _pendingReports = <_PendingReport>[];
   final _pendingUnblocks = <String>{};
   bool _flushing = false;
+  bool _flushAgain = false;
 
   @override
   BlocksState build() {
@@ -237,48 +238,58 @@ class BlocksNotifier extends Notifier<BlocksState> {
   }
 
   Future<void> flush() async {
-    if (_flushing) return;
+    if (_flushing) {
+      _flushAgain = true;
+      return;
+    }
     _flushing = true;
     try {
-      final api = ref.read(apiClientProvider);
-      for (final id in [...state.pendingBlocks]) {
-        try {
-          await api.put('/me/blocks/$id', (d) => d);
-          state = BlocksState(
-            users: state.users,
-            pendingBlocks: {...state.pendingBlocks}..remove(id),
-          );
-          _persist();
-        } on ApiException catch (e) {
-          if (e.isNetwork) return;
-          _drop(id);
-        }
-      }
-      for (final id in [..._pendingUnblocks]) {
-        try {
-          await api.delete('/me/blocks/$id', (d) => d);
-          _pendingUnblocks.remove(id);
-          _persist();
-        } on ApiException catch (e) {
-          if (e.isNetwork) return;
-          _pendingUnblocks.remove(id);
-          _persist();
-        }
-      }
-      for (final pending in [..._pendingReports]) {
-        try {
-          await api.post('/reports', (d) => d, body: pending.body);
-          _pendingReports.remove(pending);
-          _persist();
-        } on ApiException catch (e) {
-          if (e.isNetwork) return;
-          _pendingReports.remove(pending);
-          _persist();
-        }
-      }
+      do {
+        _flushAgain = false;
+      } while (!await _flushOnce() && _flushAgain && ref.mounted);
     } finally {
       _flushing = false;
     }
+  }
+
+  Future<bool> _flushOnce() async {
+    final api = ref.read(apiClientProvider);
+    for (final id in [...state.pendingBlocks]) {
+      try {
+        await api.put('/me/blocks/$id', (d) => d);
+        state = BlocksState(
+          users: state.users,
+          pendingBlocks: {...state.pendingBlocks}..remove(id),
+        );
+        _persist();
+      } on ApiException catch (e) {
+        if (e.isNetwork) return false;
+        _drop(id);
+      }
+    }
+    for (final id in [..._pendingUnblocks]) {
+      try {
+        await api.delete('/me/blocks/$id', (d) => d);
+        _pendingUnblocks.remove(id);
+        _persist();
+      } on ApiException catch (e) {
+        if (e.isNetwork) return false;
+        _pendingUnblocks.remove(id);
+        _persist();
+      }
+    }
+    for (final pending in [..._pendingReports]) {
+      try {
+        await api.post('/reports', (d) => d, body: pending.body);
+        _pendingReports.remove(pending);
+        _persist();
+      } on ApiException catch (e) {
+        if (e.isNetwork) return false;
+        _pendingReports.remove(pending);
+        _persist();
+      }
+    }
+    return true;
   }
 }
 
