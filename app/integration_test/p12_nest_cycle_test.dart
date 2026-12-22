@@ -258,6 +258,7 @@ void main() {
       await tapQa(tester, 'nest_detail.photo.add');
       await tapQa(tester, 'nest_detail.photo.source.gallery');
       await revealQa(tester, 'nest_detail.photo.0');
+      await qaShot(tester, 'P12.16.added');
       await expectPending(tester, 0, timeout: const Duration(seconds: 30));
       await tapQa(tester, 'nest_detail.photo.0.delete');
       await tapQa(tester, 'nest_detail.photo.confirm');
@@ -265,6 +266,8 @@ void main() {
       await expectTextIn(tester, 'nest_detail.toast', contains('Photo mise à la corbeille'));
       await waitGone(tester, byQa('nest_detail.photo.0'));
       await tapQa(tester, 'nest_detail.undo');
+      await tester.pump(const Duration(seconds: 2));
+      await qaShot(tester, 'P12.16.undone');
       await revealQa(tester, 'nest_detail.photo.0');
     });
 

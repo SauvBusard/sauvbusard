@@ -70,7 +70,7 @@ void main() {
 
     await qaStep(tester, 'P22.04', 'Réseau rétabli : la version la plus récente gagne', () async {
       await setOnline(tester, true);
-      await waitFor(tester, byQa('sync.conflict_notice'));
+      await waitQueuedToast(tester, 'sync.conflict_notice');
       await expectTextIn(tester, 'sync.conflict_notice', contains('Saisie modifiée sur un autre appareil : la version la plus récente est conservée'),
       );
       await waitServerCount(tester, api, id, 7);

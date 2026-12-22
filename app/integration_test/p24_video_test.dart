@@ -55,8 +55,15 @@ void main() {
     });
 
     await qaStep(tester, 'P24.05', 'API : vidéo prête, MP4 nettoyé', () async {
-      final obs = await alice.get(tester, '/api/v1/observations/$observationId') as Map<String, dynamic>;
-      final videos = obs['videos'] as List;
+      final deadline = DateTime.now().add(const Duration(seconds: 60));
+      var videos = <dynamic>[];
+      while (true) {
+        final obs = await alice.get(tester, '/api/v1/observations/$observationId') as Map<String, dynamic>;
+        videos = obs['videos'] as List;
+        if (videos.isNotEmpty && videos.single['status'] == 'ready') break;
+        if (DateTime.now().isAfter(deadline)) break;
+        await tester.pump(const Duration(milliseconds: 500));
+      }
       expect(videos, hasLength(1));
       video = videos.single as Map<String, dynamic>;
       final record = await alice.get(tester, '/api/v1/videos/${video['id']}') as Map<String, dynamic>;
@@ -77,7 +84,7 @@ void main() {
     await qaStep(tester, 'P24.06', 'Détail : vignette et durée, rien de chargé', () async {
       await tapQa(tester, 'mine.item.$observationId');
       await waitFor(tester, byQa('obs_detail.screen'));
-      await waitFor(tester, byQa('obs_detail.video.0'));
+      await revealQa(tester, 'obs_detail.video.0');
       expect(find.text('0:12'), findsWidgets);
       await expectAbsent(tester, 'video_player.screen');
     });

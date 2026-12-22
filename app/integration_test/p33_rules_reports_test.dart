@@ -143,7 +143,7 @@ void main() {
     await qaStep(tester, 'P33.10', 'Photo : signalement hors ligne puis synchro', () async {
       await tapQa(tester, 'shell.nav.map');
       await openObservationFromMap(tester, ids['OBS_BRUNO_SENSIBLE']!, await pointOnServer(tester, 'obs_alice', '/api/v1/observations/${ids['OBS_BRUNO_SENSIBLE']}'), zoom: 18);
-      await waitFor(tester, byQa('obs_detail.photo.0'));
+      await revealQa(tester, 'obs_detail.photo.0');
       await setOnline(tester, false);
       await tapQa(tester, 'obs_detail.photo.0');
       await waitFor(tester, byQa('photo_viewer.screen'));
@@ -197,8 +197,8 @@ void main() {
     await qaStep(tester, 'P33.14', 'API : aucune trace pour Bruno', () async {
       final user = await bruno.get(tester, '/api/v1/users/$aliceId') as Map<String, dynamic>;
       expect(user['blocked_by_me'], anyOf(isNull, false));
-      final events = await bruno.get(tester, '/api/v1/me/security-events') as Map<String, dynamic>;
-      expect(events['items'].toString().toLowerCase(), isNot(contains('block')));
+      final events = await bruno.get(tester, '/api/v1/me/security-events');
+      expect(events.toString().toLowerCase(), isNot(contains('block')));
       final obs = await bruno.get(tester, '/api/v1/observations/${ids['OBS_ALICE_1']}') as Map<String, dynamic>;
       expect(obs['author_hidden'], false);
     });
@@ -261,7 +261,7 @@ void main() {
           limitCode = (body as Map)['code'] as String?;
           break;
         }
-        if (status == 201 || status == 200) accepted++;
+        if (status == 201) accepted++;
       }
       expect(limitStatus, 429);
       expect(limitCode, 'rate_limited');
@@ -281,7 +281,7 @@ void main() {
       await tapQa(tester, 'shell.nav.settings');
       await tapQa(tester, 'settings.about');
       await waitFor(tester, byQa('about.screen'));
-      await expectTextIn(tester, 'about.support_contact', contains('support@example.test'));
+      await expectTextIn(tester, 'about.support_contact', contains('privacy@example.test'));
     });
     qaFinish();
   });

@@ -7,7 +7,6 @@ Future<void> mfaLogin(WidgetTester tester, String pseudonym, String secret, {Str
   await loginFromLoginScreen(tester, pseudonym);
   await waitFor(tester, byQa('auth.mfa.screen'));
   await enterQa(tester, 'auth.mfa.code', code ?? await nextTotp(tester, secret));
-  await tapQa(tester, 'auth.mfa.submit');
 }
 
 void main() {

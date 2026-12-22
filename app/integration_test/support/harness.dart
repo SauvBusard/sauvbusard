@@ -23,6 +23,9 @@ import 'package:sauvbusard/core/device/file_sharer.dart';
 import 'package:sauvbusard/core/device/location_service.dart';
 import 'package:sauvbusard/core/device/offline_http_client.dart';
 import 'package:sauvbusard/core/device/photo_source.dart';
+import 'package:drift/native.dart' show NativeDatabase;
+import 'package:path_provider/path_provider.dart' show getTemporaryDirectory;
+import 'package:sauvbusard/core/db/database.dart' show AppDatabase;
 import 'package:sauvbusard/core/db/db_provider.dart';
 import 'package:sauvbusard/core/sync/sync_engine.dart' show syncPhaseProvider;
 import 'package:sauvbusard/core/ui/ui.dart' show SbPressable, SbTextField;
@@ -113,8 +116,11 @@ Future<void> setOnline(WidgetTester tester, bool online) async {
 }
 
 Future<void> goBack(WidgetTester tester) async {
-  final back = find.byIcon(Icons.arrow_back_rounded);
-  await waitFor(tester, back);
+  await waitFor(tester, find.byWidgetPredicate(
+    (w) => w is Icon && (w.icon == Icons.arrow_back_rounded || w.icon == Icons.close_rounded),
+  ));
+  final arrow = find.byIcon(Icons.arrow_back_rounded);
+  final back = arrow.evaluate().isNotEmpty ? arrow : find.byIcon(Icons.close_rounded);
   await tester.tap(back.last);
   await tester.pump(const Duration(milliseconds: 400));
 }
@@ -250,7 +256,7 @@ Future<String> syncDiagnostics(WidgetTester tester) async {
   final pending = await tester.runAsync(() => readProvider(tester, outboxDaoProvider).pending());
   final phase = readProvider(tester, syncPhaseProvider);
   final online = await tester.runAsync(() => readProvider(tester, connectivityProvider).isOnline());
-  final entries = [for (final p in pending ?? const []) '${p.entity.name}:${p.entityId}'];
+  final entries = [for (final p in pending ?? const []) '${p.entity}:${p.entityId}'];
   return 'phase=$phase online=$online httpOffline=${httpClient(tester).offline} outbox=$entries';
 }
 
@@ -337,6 +343,19 @@ Future<void> waitToastGone(WidgetTester tester) async {
   if (find.byType(SnackBar).evaluate().isEmpty) return;
   dismissToast(tester);
   await waitGone(tester, find.byType(SnackBar), timeout: const Duration(seconds: 5));
+}
+
+Future<void> waitQueuedToast(WidgetTester tester, String key) async {
+  final deadline = DateTime.now().add(qaWait());
+  while (byQa(key).evaluate().isEmpty) {
+    if (DateTime.now().isAfter(deadline)) fail('toast $key jamais affiché');
+    if (find.byType(SnackBar).evaluate().isNotEmpty) {
+      tester
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
+          .removeCurrentSnackBar();
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+  }
 }
 
 void dismissToast(WidgetTester tester) {
@@ -693,7 +712,6 @@ Future<void> loginAs(
   if (secret != null) {
     await waitFor(tester, byQa('auth.mfa.screen'));
     await enterQa(tester, 'auth.mfa.code', await nextTotp(tester, secret));
-    await tapQa(tester, 'auth.mfa.submit');
   }
   await waitFor(tester, byQa('shell.nav.map'));
   await expectTextIn(
@@ -1212,13 +1230,20 @@ Future<void> relaunchApp(WidgetTester tester) async {
   final c = containerOf(tester);
   final overrides = <Override>[
     tokenStoreProvider.overrideWithValue(c.read(tokenStoreProvider)),
-    appDatabaseProvider.overrideWithValue(c.read(appDatabaseProvider)),
     connectivityProvider.overrideWithValue(c.read(connectivityProvider)),
     offlineHttpClientProvider.overrideWithValue(c.read(offlineHttpClientProvider)),
   ];
   final env = AppConfig.fromEnvironment();
+  final tempDir = await tester.runAsync(getTemporaryDirectory);
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(milliseconds: 200));
+  final files = tempDir!
+      .listSync()
+      .whereType<File>()
+      .where((f) => RegExp(r'busard_qa_.*\.db$').hasMatch(f.path))
+      .toList()
+    ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+  overrides.add(appDatabaseProvider.overrideWithValue(AppDatabase(NativeDatabase(files.first))));
   await runBusard(
     config: AppConfig(
       apiBaseUrl: env.apiBaseUrl,

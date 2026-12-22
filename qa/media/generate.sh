@@ -39,7 +39,7 @@ lavfi() {
 
 lavfi "$fixtures/with_audio.mp4" 640x360 30 2 -f lavfi -i "sine=frequency=440" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest
 lavfi "$fixtures/hevc.mp4" 640x360 30 2 -c:v libx265 -x265-params log-level=error -pix_fmt yuv420p -tag:v hvc1 -an
-lavfi "$fixtures/uhd_4k.mp4" 3840x2160 24 2 -c:v libx264 -preset ultrafast -threads 2 -pix_fmt yuv420p -b:v 3M -an
+lavfi "$fixtures/uhd_4k.mp4" 3840x2160 24 2 -c:v libx264 -preset ultrafast -threads 2 -pix_fmt yuv420p -b:v 3M -level:v 4.2 -an
 lavfi "$fixtures/fps60.mp4" 640x360 60 2 -c:v libx264 -pix_fmt yuv420p -an
 lavfi "$fixtures/long_31s.mp4" 320x240 30 31 -c:v libx264 -pix_fmt yuv420p -b:v 200k -an
 encode "$fixtures/bitrate_6m.mp4" ffmpeg -loglevel error -y \

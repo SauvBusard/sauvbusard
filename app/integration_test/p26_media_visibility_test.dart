@@ -52,8 +52,8 @@ void main() {
     await qaStep(tester, 'P26.01', 'Alice : vidéo de OBS_BRUNO_PUBLIC', () async {
       await openObservationFromMap(tester, ids['OBS_BRUNO_PUBLIC']!, publicPoint);
       await waitFor(tester, byQa('obs_detail.screen'));
-      await waitFor(tester, byQa('obs_detail.video.0'));
-      await waitFor(tester, byQa('obs_detail.video.0.play'));
+      await revealQa(tester, 'obs_detail.video.0');
+      await revealQa(tester, 'obs_detail.video.0.play');
     });
 
     await qaStep(tester, 'P26.02', 'Alice : OBS_BRUNO_SENSIBLE floutée, médias visibles', () async {
@@ -62,8 +62,8 @@ void main() {
       await openObservationFromMap(tester, ids['OBS_BRUNO_SENSIBLE']!, blurred, zoom: 18);
       await waitFor(tester, byQa('obs_detail.screen'));
       await expectTextIn(tester, 'obs_detail.precision', contains('floutée'));
-      await waitFor(tester, byQa('obs_detail.photo.0'));
-      await waitFor(tester, byQa('obs_detail.video.0'));
+      await revealQa(tester, 'obs_detail.photo.0');
+      await revealQa(tester, 'obs_detail.video.0');
     });
 
     await qaStep(tester, 'P26.03', 'API : compte en attente refusé partout', () async {
@@ -113,7 +113,7 @@ void main() {
       await logoutViaSettings(tester);
       await loginAs(tester, 'admin_dan');
       await openObservationFromMap(tester, ids['OBS_BRUNO_PUBLIC']!, publicPoint);
-      await waitFor(tester, byQa('obs_detail.video.0'));
+      await revealQa(tester, 'obs_detail.video.0');
       await tapQa(tester, 'obs_detail.video.0.delete');
       await tapQa(tester, 'obs_detail.video.0.delete.confirm');
       await waitGone(tester, byQa('obs_detail.video.0'));

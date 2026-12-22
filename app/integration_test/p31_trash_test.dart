@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -63,8 +62,8 @@ void main() {
       await tapQa(tester, 'obs_detail.delete');
       await tapQa(tester, 'obs_detail.delete.confirm');
       await waitGone(tester, byQa('mine.item.$first'));
-      final toast = find.descendant(of: find.byType(SnackBar), matching: find.text('Mise à la corbeille'));
-      expect(toast, findsOneWidget);
+      await waitFor(tester, byQa('trash.undo'));
+      expect(find.descendant(of: find.byType(SnackBar), matching: find.text('Observation mise à la corbeille')), findsOneWidget);
     });
 
     await qaStep(tester, 'P31.02', 'Annuler la suppression', () async {
@@ -185,7 +184,7 @@ void main() {
       await waitFor(tester, byQa('shell.nav.map'));
     });
 
-    await qaBug(tester, 'P31.10', 'Effacer immédiatement', 'erase-dialog-keys', () async {
+    await qaStep(tester, 'P31.10', 'Effacer immédiatement', () async {
       await requestDeletion(immediate: false);
       await loginFromLoginScreen(tester, name);
       await waitFor(tester, byQa('deletion.screen'));
@@ -199,18 +198,11 @@ void main() {
     });
 
     await qaStep(tester, 'P31.11', 'Compte effacé : reconnexion refusée', () async {
-      if (byQa('deletion.screen').evaluate().isNotEmpty || find.byType(Dialog).evaluate().isNotEmpty) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-        await tester.pump(const Duration(milliseconds: 500));
-        await tapQa(tester, 'deletion.logout');
-        await waitFor(tester, byQa('auth.login.screen'));
-      }
-      final api = QaApi();
-      await api.login(tester, name);
-      final (status, _) = await api.raw(tester, 'POST', '/api/v1/me/deletion/confirm', json: {'password': qaPassword});
-      expect(status, anyOf(200, 204));
       await loginFromLoginScreen(tester, name);
       await expectTextIn(tester, 'auth.error', contains('Pseudonyme ou mot de passe incorrect'));
+      final (status, body) = await QaApi().raw(tester, 'POST', '/api/v1/auth/login', authenticated: false, json: {'login': name, 'password': qaPassword});
+      expect(status, 401);
+      expect((body as Map)['code'], 'invalid_credentials');
     });
     qaFinish();
   });

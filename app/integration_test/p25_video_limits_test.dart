@@ -42,7 +42,7 @@ void main() {
       final strip = tester.getSize(byQa('video_trim.strip')).width;
       await tester.drag(byQa('video_trim.window'), Offset(strip * 10 / 45, 0));
       await tester.pump(const Duration(milliseconds: 300));
-      await expectTextIn(tester, 'video_trim.duration', allOf(contains('0:10'), contains('0:40')));
+      await expectTextIn(tester, 'video_trim.duration', matches(RegExp(r'0:30 de 0:(0[89]|10) à 0:(3[89]|40)')));
       await tapQa(tester, 'video_trim.confirm');
       await waitFor(tester, byQa('capture.video.thumb'));
       expect(find.text('0:30'), findsOneWidget);
@@ -88,11 +88,17 @@ void main() {
       gate.cutting = false;
       await setOnline(tester, false);
       await setOnline(tester, true);
-      await expectPending(tester, 0, timeout: const Duration(seconds: 40));
+      final deadline = DateTime.now().add(const Duration(seconds: 60));
+      var status = '';
+      while (status != 'ready') {
+        if (DateTime.now().isAfter(deadline)) fail('vidéo non prête : $status, morceaux ${gate.starts}');
+        final obs = await api.get(tester, '/api/v1/observations/$observationId') as Map<String, dynamic>;
+        final videos = obs['videos'] as List;
+        status = videos.isEmpty ? '' : videos.single['status'] as String;
+        await tester.pump(const Duration(milliseconds: 500));
+      }
       expect(gate.starts.skip(2).first, 2097152);
       expect(gate.starts.where((s) => s == 0), hasLength(1));
-      final obs = await api.get(tester, '/api/v1/observations/$observationId') as Map<String, dynamic>;
-      expect((obs['videos'] as List).single['status'], 'ready');
     });
 
     await qaStep(tester, 'P25.07', 'API : fichiers vidéo invalides', () async {

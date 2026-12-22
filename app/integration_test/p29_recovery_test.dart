@@ -134,7 +134,7 @@ void main() {
         authenticated: false,
         json: {'login': 'obs_bruno', 'code': brunoCodes[1], 'new_password': newPassword},
       );
-      expect(status, 401);
+      expect(status, 401, reason: '$body');
       expect((body as Map)['code'], 'recovery_invalid');
     });
     qaFinish();
