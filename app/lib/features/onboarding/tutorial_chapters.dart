@@ -22,6 +22,7 @@ class TourStep {
     this.action = StepAction.none,
     this.checkpoint = false,
     this.group,
+    this.appliesTo,
   });
 
   final String id;
@@ -31,6 +32,7 @@ class TourStep {
   final StepAction action;
   final bool checkpoint;
   final String? group;
+  final bool Function(Me user)? appliesTo;
 }
 
 class ChapterDef {
@@ -57,7 +59,16 @@ class ChapterDef {
   String pathFor(Me user) => startPath ?? (user.isPending ? '/pending' : '/map');
 
   List<bool> get checkpoints => [for (final s in steps) s.checkpoint];
+
+  Set<int> excludedFor(Me user) => {
+    for (var i = 0; i < steps.length; i++)
+      if (!(steps[i].appliesTo?.call(user) ?? true)) i,
+  };
+
+  int stepsFor(Me user) => steps.length - excludedFor(user).length;
 }
+
+bool _hasCard(Me user) => user.membershipCard.isRequired;
 
 bool _always(Me user) => true;
 bool _approved(Me user) => !user.isPending;
@@ -313,6 +324,7 @@ final List<ChapterDef> tutorialChapters = [
         title: () => t.tutorial.steps.account.card.title,
         body: () => t.tutorial.steps.account.card.body,
         checkpoint: true,
+        appliesTo: _hasCard,
       ),
       TourStep(
         id: 'trash',

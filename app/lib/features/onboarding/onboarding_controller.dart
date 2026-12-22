@@ -20,28 +20,51 @@ String tutorialPrefKey(String userId) => 'tutorial.$userId';
 
 @immutable
 class TourRun {
-  const TourRun({required this.chapter, required this.step, this.queue = const [], this.skipped = const {}});
+  const TourRun({
+    required this.chapter,
+    required this.step,
+    this.queue = const [],
+    this.skipped = const {},
+    this.excluded = const {},
+  });
 
   final String chapter;
   final int step;
   final List<String> queue;
   final Set<int> skipped;
+  final Set<int> excluded;
 
   ChapterDef get def => chapterById(chapter)!;
   TourStep get current => def.steps[step];
   int get total => def.steps.length;
-  bool get isLast => step == total - 1;
+  int get shown => total - excluded.length;
+  int get position => [for (var i = 0; i <= step; i++) if (!excluded.contains(i)) i].length;
+  bool get isLast => position >= shown;
 
   bool get canGoBack {
     if (step == 0) return false;
     final previous = def.steps[step - 1];
     return previous.group == current.group &&
         previous.action != StepAction.tap &&
-        !skipped.contains(step - 1);
+        !skipped.contains(step - 1) &&
+        !excluded.contains(step - 1);
   }
 
-  TourRun at(int value, {Set<int>? skipped}) =>
-      TourRun(chapter: chapter, step: value, queue: queue, skipped: skipped ?? this.skipped);
+  int nextApplicable(int from) {
+    var i = from;
+    while (i < total && excluded.contains(i)) {
+      i++;
+    }
+    return i;
+  }
+
+  TourRun at(int value, {Set<int>? skipped}) => TourRun(
+    chapter: chapter,
+    step: value,
+    queue: queue,
+    skipped: skipped ?? this.skipped,
+    excluded: excluded,
+  );
 }
 
 @immutable
@@ -200,13 +223,12 @@ class OnboardingController extends Notifier<OnboardingState> {
     if (def == null || user == null || !def.available(user)) return;
     final progress = state.data.progress(id);
     final restart = fromStart || progress.status != ChapterStatus.inProgress;
-    final step = restart ? 0 : resumeStep(progress, def.checkpoints);
+    final excluded = def.excludedFor(user);
+    final draft = TourRun(chapter: id, step: 0, queue: queue, excluded: excluded);
+    final step = draft.nextApplicable(restart ? 0 : resumeStep(progress, def.checkpoints));
+    if (step >= def.steps.length) return;
     _commit(restart ? state.data.restarted(id) : state.data.reached(id, step));
-    state = state.copyWith(
-      welcome: null,
-      offer: null,
-      run: TourRun(chapter: id, step: step, queue: queue),
-    );
+    state = state.copyWith(welcome: null, offer: null, run: draft.at(step));
   }
 
   void replayAll() {
@@ -217,9 +239,10 @@ class OnboardingController extends Notifier<OnboardingState> {
     startChapter(ids.first, fromStart: true, queue: ids.sublist(1));
   }
 
-  void _goTo(int step, {Set<int>? skipped}) {
+  void _goTo(int target, {Set<int>? skipped}) {
     final run = state.run;
     if (run == null) return;
+    final step = target > run.step ? run.nextApplicable(target) : target;
     if (step >= run.total) {
       _finish();
       return;

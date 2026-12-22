@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/gestures.dart' show kTouchSlop;
@@ -57,6 +58,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
   int _token = 0;
   Offset? _down;
   bool _ticking = false;
+  double? _floor;
 
   @override
   void initState() {
@@ -143,6 +145,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
     if (target == null) return;
     final previous = _to == null ? null : _currentTarget();
     setState(() {
+      _floor = bottomChromeTop(widget.root(), box);
       _elements = found;
       _from = previous;
       _to = target;
@@ -193,6 +196,8 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
         _resolve();
         return;
       }
+      final floor = bottomChromeTop(widget.root(), box);
+      if (floor != _floor) setState(() => _floor = floor);
       final measured = measureTargets(_elements, box);
       final to = _to;
       if (measured != null && to != null && !measured.roughlyEquals(to)) {
@@ -212,8 +217,8 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
     final parts = [
       t.tutorial.overlay.label(
         chapter: run.def.title(),
-        step: '${run.step + 1}',
-        total: '${run.total}',
+        step: '${run.position}',
+        total: '${run.shown}',
       ),
       step.title(),
       step.body(),
@@ -319,6 +324,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
             child: CustomSingleChildLayout(
               delegate: _CardLayout(
                 hole: hole,
+                floor: _floor,
                 safe: media.padding,
                 margin: sb.margin,
               ),
@@ -345,15 +351,23 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
 }
 
 class _CardLayout extends SingleChildLayoutDelegate {
-  _CardLayout({required this.hole, required this.safe, required this.margin});
+  _CardLayout({required this.hole, required this.floor, required this.safe, required this.margin});
 
   final Rect? hole;
+  final double? floor;
   final EdgeInsets safe;
   final double margin;
+
+  EdgeInsets _insets(Size size) {
+    final floor = this.floor;
+    if (floor == null) return safe;
+    return safe.copyWith(bottom: math.max(safe.bottom, size.height - floor));
+  }
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final size = constraints.biggest;
+    final safe = _insets(size);
     final width = (size.width - safe.horizontal - 2 * margin).clamp(0.0, 460.0);
     return BoxConstraints(
       minWidth: width,
@@ -364,11 +378,11 @@ class _CardLayout extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) =>
-      placeCard(screen: size, safe: safe, hole: hole, card: childSize);
+      placeCard(screen: size, safe: _insets(size), hole: hole, card: childSize);
 
   @override
   bool shouldRelayout(_CardLayout old) =>
-      old.hole != hole || old.safe != safe || old.margin != margin;
+      old.hole != hole || old.floor != floor || old.safe != safe || old.margin != margin;
 }
 
 class CoachCard extends StatelessWidget {
@@ -399,7 +413,7 @@ class CoachCard extends StatelessWidget {
       StepAction.tapOptional => o.tap_optional_hint,
       StepAction.none => null,
     };
-    final counter = o.counter(step: '${run.step + 1}', total: '${run.total}');
+    final counter = o.counter(step: '${run.position}', total: '${run.shown}');
     final header = Row(
       children: [
         Expanded(
@@ -434,15 +448,15 @@ class CoachCard extends StatelessWidget {
     final progress = ExcludeSemantics(
       child: Row(
         children: [
-          for (var i = 0; i < run.total; i++) ...[
+          for (var i = 0; i < run.shown; i++) ...[
             if (i > 0) const SizedBox(width: 4),
             Expanded(
               child: Container(
                 height: 4,
                 decoration: BoxDecoration(
-                  color: i <= run.step ? (sb.isSun ? c.ink : c.primary) : (sb.isSun ? c.surfaceSunken : c.line),
+                  color: i < run.position ? (sb.isSun ? c.ink : c.primary) : (sb.isSun ? c.surfaceSunken : c.line),
                   borderRadius: BorderRadius.circular(2),
-                  border: sb.isSun && i > run.step ? Border.all(color: c.lineStrong) : null,
+                  border: sb.isSun && i >= run.position ? Border.all(color: c.lineStrong) : null,
                 ),
               ),
             ),
@@ -558,8 +572,8 @@ class CoachCard extends StatelessWidget {
       explicitChildNodes: true,
       label: t.tutorial.overlay.label(
         chapter: run.def.title(),
-        step: '${run.step + 1}',
-        total: '${run.total}',
+        step: '${run.position}',
+        total: '${run.shown}',
       ),
       child: QaId(
         OnboardingKeys.card,

@@ -153,13 +153,37 @@ void main() {
     expect(c.read(onboardingProvider).run?.current.id, 'practice');
   });
 
-  test('going back never returns to a step whose target was missing', () async {
+  test('steps that do not apply to the account are left out of the count', () async {
     final c = make();
     await loaded(c);
     final ctrl = c.read(onboardingProvider.notifier);
     ctrl.startChapter(Chapters.account);
+    var run = c.read(onboardingProvider).run!;
+    expect(run.current.id, 'trash');
+    expect((run.position, run.shown), (1, 5));
+    expect(run.canGoBack, isFalse);
+    ctrl.next();
+    run = c.read(onboardingProvider).run!;
+    expect((run.position, run.shown), (2, 5));
+    expect(run.canGoBack, isTrue);
+
+    final carded = make(
+      user: _otherUser.copyWith(membershipCard: const MembershipCard(state: MembershipCardState.verified)),
+    );
+    await loaded(carded);
+    carded.read(onboardingProvider.notifier).startChapter(Chapters.account);
+    run = carded.read(onboardingProvider).run!;
+    expect(run.current.id, 'card');
+    expect((run.position, run.shown), (1, 6));
+  });
+
+  test('going back never returns to a step whose target was missing', () async {
+    final c = make();
+    await loaded(c);
+    final ctrl = c.read(onboardingProvider.notifier);
+    ctrl.startChapter(Chapters.map);
     ctrl.skipMissing();
-    expect(c.read(onboardingProvider).run?.current.id, 'trash');
+    expect(c.read(onboardingProvider).run?.current.id, 'basemap');
     expect(c.read(onboardingProvider).run!.canGoBack, isFalse);
     ctrl.next();
     expect(c.read(onboardingProvider).run!.canGoBack, isTrue);

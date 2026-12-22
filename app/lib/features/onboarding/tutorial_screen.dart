@@ -51,6 +51,7 @@ class TutorialScreen extends ConsumerWidget {
             for (final chapter in chapters) ...[
               _ChapterCard(
                 chapter: chapter,
+                excluded: chapter.excludedFor(user!),
                 progress: data.progress(chapter.id),
                 fresh: chapter.since > data.version && data.welcome.contains(WelcomeKind.full),
                 onPlay: () => controller.startChapter(chapter.id),
@@ -84,12 +85,14 @@ class TutorialScreen extends ConsumerWidget {
 class _ChapterCard extends StatelessWidget {
   const _ChapterCard({
     required this.chapter,
+    required this.excluded,
     required this.progress,
     required this.fresh,
     required this.onPlay,
   });
 
   final ChapterDef chapter;
+  final Set<int> excluded;
   final ChapterProgress progress;
   final bool fresh;
   final VoidCallback onPlay;
@@ -99,11 +102,12 @@ class _ChapterCard extends StatelessWidget {
     final sb = context.sb;
     final c = sb.colors;
     final s = t.tutorial;
-    final total = chapter.steps.length;
+    final total = chapter.steps.length - excluded.length;
+    final position = [for (var i = 0; i <= progress.step; i++) if (!excluded.contains(i)) i].length;
     final (label, tone, icon) = switch (progress.status) {
       ChapterStatus.done => (s.status.done, SbTone.success, Icons.check_circle_rounded),
       ChapterStatus.inProgress => (
-        s.status.in_progress(step: '${progress.step + 1}', total: '$total'),
+        s.status.in_progress(step: '${position.clamp(1, total)}', total: '$total'),
         SbTone.accent,
         Icons.timelapse_rounded,
       ),

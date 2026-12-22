@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/capture/capture_keys.dart';
 import 'package:sauvbusard/features/onboarding/onboarding_keys.dart';
 import 'package:sauvbusard/features/onboarding/spotlight.dart';
@@ -19,6 +20,15 @@ SpotlightPainter _painter(WidgetTester tester) => tester
     .map((p) => p.painter)
     .whereType<SpotlightPainter>()
     .single;
+
+bool _titleIs(WidgetTester tester, String title) =>
+    find.descendant(of: qaKey(OnboardingKeys.title), matching: find.text(title)).evaluate().isNotEmpty;
+
+bool _cardShown(WidgetTester tester) {
+  final card = qaKey(OnboardingKeys.card);
+  if (card.evaluate().isEmpty) return false;
+  return tester.widget<AnimatedOpacity>(find.ancestor(of: card, matching: find.byType(AnimatedOpacity)).first).opacity == 1;
+}
 
 Rect _card(WidgetTester tester) => tester.getRect(qaKey(OnboardingKeys.card));
 
@@ -55,13 +65,55 @@ void main() {
 
   testWidgets('a missing target is skipped instead of blocking the tour', (tester) async {
     final app = await pumpOnboarding(tester, db: db, data: _welcomed);
+    app.controller.startChapter(Chapters.nest);
+    final seen = <String>[];
+    for (var i = 0; i < 10 && app.state.run != null; i++) {
+      for (var f = 0; f < 60 && app.state.run != null && !(_cardShown(tester) && _titleIs(tester, app.state.run!.current.title())); f++) {
+        await pumpFrames(tester, count: 1);
+      }
+      if (app.state.run == null) break;
+      await pumpFrames(tester, count: 3);
+      seen.add(app.state.run!.current.id);
+      await tester.tap(qaKey(OnboardingKeys.next));
+      await pumpFrames(tester, count: 2);
+    }
+    expect(app.state.run, isNull);
+    expect(seen.first, 'create');
+    expect(seen, isNot(contains('open')));
+    expect(seen, isNot(contains('lifecycle')));
+    expect(app.state.data.progress(Chapters.nest).status, ChapterStatus.done);
+    await dispose(tester);
+  });
+
+  testWidgets('a chapter counts only the steps that apply to the account', (tester) async {
+    final app = await pumpOnboarding(tester, db: db, data: _welcomed);
     app.controller.startChapter(Chapters.account);
-    expect(app.state.run?.current.id, 'card');
     await waitCard(tester);
     expect(app.state.run?.current.id, 'trash');
-    expect(find.text('2 / 6'), findsOneWidget);
+    expect(find.text('1 / 5'), findsOneWidget);
     expect(qaKey(OnboardingKeys.previous), findsNothing);
     await dispose(tester);
+  });
+
+  testWidgets('a card placed at the bottom stays above the navigation bar and the capture button', (tester) async {
+    for (final mode in SbMode.values) {
+      for (final (size, scale) in [(const Size(412, 892), 1.0), (const Size(360, 640), 1.0), (const Size(412, 892), 2.0)]) {
+        final app = await pumpOnboarding(tester, db: db, mode: mode, size: size, scale: scale, data: _welcomed);
+        for (final chapter in [Chapters.map, Chapters.nest, Chapters.sync]) {
+          app.controller.startChapter(chapter, fromStart: true);
+          await waitCard(tester);
+          final card = _card(tester);
+          final bar = tester.getRect(find.byType(SbNavBar));
+          final fab = tester.getRect(qaKey(CaptureKeys.fab));
+          final reason = '$chapter ${mode.name} $size x$scale';
+          expect(card.bottom, lessThanOrEqualTo(bar.top), reason: reason);
+          expect(card.bottom, lessThanOrEqualTo(fab.top), reason: reason);
+          app.controller.stop();
+          await pumpFrames(tester, count: 4);
+        }
+        await dispose(tester);
+      }
+    }
   });
 
   testWidgets('a small phone at 200 % text fits the card without overflow', (tester) async {

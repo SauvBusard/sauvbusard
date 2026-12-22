@@ -84,6 +84,35 @@ List<Element> findTargets(Element root, List<String> keys) {
   return [...visibleExact, visiblePrefix.first];
 }
 
+double? bottomChromeTop(Element root, RenderBox overlay) {
+  double? top;
+  void consider(Element element) {
+    final box = element.renderObject;
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    final y = overlay.globalToLocal(box.localToGlobal(Offset.zero)).dy;
+    top = top == null ? y : math.min(top!, y);
+  }
+
+  void inside(Element element) {
+    if (element.widget is SbCaptureButton) consider(element);
+    element.visitChildElements(inside);
+  }
+
+  void visit(Element element) {
+    if (element.widget is SbNavBar) {
+      if (_visible(element)) {
+        consider(element);
+        element.visitChildElements(inside);
+      }
+      return;
+    }
+    element.visitChildElements(visit);
+  }
+
+  visit(root);
+  return top;
+}
+
 ({double? radius, String? label}) _shapeOf(Element element, Size size) {
   double? radius;
   String? label;

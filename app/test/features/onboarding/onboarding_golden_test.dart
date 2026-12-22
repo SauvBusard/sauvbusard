@@ -90,6 +90,14 @@ void main() {
     await dispose(tester);
   }, skip: skip);
 
+  testWidgets('golden small phone bottom-placed card', (tester) async {
+    final app = await pumpOnboarding(tester, db: db, size: const Size(360, 640), data: _welcomed);
+    app.controller.startChapter(Chapters.sync);
+    await waitCard(tester);
+    await _shot(tester, 'small_bottom_sync');
+    await dispose(tester);
+  }, skip: skip);
+
   testWidgets('golden small phone 200 % welcome', (tester) async {
     await pumpOnboarding(tester, db: db, size: const Size(360, 640), scale: 2);
     await pumpFrames(tester, count: 6);
