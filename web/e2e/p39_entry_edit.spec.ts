@@ -47,7 +47,7 @@ test('P39 Saisie au bureau, modification en ligne, lots, annulation, conflit @we
   })
 
   await step('P39.05', 'Enregistrer et nouvelle', async () => {
-    await input(page, 'entry.obs.time').fill('09:32')
+    await input(page, 'entry.obs.time').fill('00:00')
     await input(page, 'entry.obs.species').click()
     await input(page, 'entry.obs.species').pressSequentially('cend')
     await expect(page.getByRole('option').first()).toBeVisible()

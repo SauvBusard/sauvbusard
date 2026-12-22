@@ -3,6 +3,7 @@ import { tid } from './support/web'
 import { apiUrl, dataset } from './support/seed'
 import { login, logout, serverLog, totp } from './support/real'
 
+const webOrigin = new URL(process.env.QA_WEB_URL ?? 'http://127.0.0.1:18789').origin
 const runTag = Date.now().toString(36)
 
 test('P36 Session web, double authentification, états du compte @web', async ({ page, context, step }) => {
@@ -78,7 +79,7 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await expect(tid(page, 'topbar.account')).toBeVisible()
     const cookie = await cookies()
     const header = `sb_refresh=${cookie!.value}`
-    const base = { method: 'POST', headers: { cookie: header, origin: apiUrl.replace(/:\d+$/, ':18792') } }
+    const base = { method: 'POST', headers: { cookie: header, origin: webOrigin } }
     const noHeader = await fetch(`${apiUrl}/api/v1/auth/refresh`, base)
     expect([400, 401, 403]).toContain(noHeader.status)
     const badOrigin = await fetch(`${apiUrl}/api/v1/auth/refresh`, { method: 'POST', headers: { cookie: header, origin: 'https://exemple.test', 'x-requested-with': 'sauvbusard' } })
