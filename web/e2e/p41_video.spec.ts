@@ -15,7 +15,13 @@ test('P41 Vidéo au bureau @web-chrome', async ({ page, mock, step }) => {
   })
 
   await step('P41.07', 'Début à 10 s, transcoder, enregistrer', async () => {
-    await T(page, 'upload.video.start').fill('10')
+    const handle = T(page, 'upload.video.start')
+    await handle.focus()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Shift+ArrowRight')
+    await page.keyboard.press('Shift+ArrowRight')
+    await expect(handle).toHaveAttribute('data-start', '10.00')
+    await expect(handle).toHaveAttribute('aria-valuenow', '10')
     await T(page, 'upload.video.transcode').click()
     await expect(T(page, 'upload.item.0.duration')).toContainText('0:30', { timeout: 180_000 })
     await T(page, 'entry.obs.save').click()

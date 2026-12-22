@@ -702,7 +702,7 @@ Connectée `obs_alice`. Étapes 6 à 8 dans le projet `web-chrome`. Fichiers : `
 | 4 | Déposer `blurry.jpg` | Avertissement « Photo floue ? » non bloquant | `upload.item.1.blur_warning` |
 | 5 | Déposer `harrier.heic` | « Format HEIC non pris en charge par ce navigateur : exportez la photo en JPEG » ; rien n'est ajouté | `upload.item.2.error` |
 | 6 | (web-chrome) Déposer `harrier_clip_45s.mp4` | Frise de découpe avec une fenêtre de 30 s | `upload.video.trim` |
-| 7 | Glisser le début à 10 s, « Transcoder » ; « Enregistrer » | Progression ; vignette d'affiche avec « 0:30 » ; envoi par morceaux ; (test) `status = ready`, `avc1.`, une seule piste vidéo, aucune piste audio, côté long ≤ 1920 | `upload.video.start`, `upload.video.transcode`, `upload.item.3.duration`, `entry.obs.save` |
+| 7 | Poignée de début au clavier (`Origine`, puis `Maj+→` deux fois) : début à 10 s ; « Transcoder » ; « Enregistrer » | Progression ; vignette d'affiche avec « 0:30 » ; envoi par morceaux ; (test) `status = ready`, `avc1.`, une seule piste vidéo, aucune piste audio, côté long ≤ 1920 | `upload.video.start`, `upload.video.transcode`, `upload.item.3.duration`, `entry.obs.save` |
 | 8 | Onglet Médias du panneau, cliquer la vignette vidéo, `Espace` ; `→` ; `Échap` | Visionneuse : lecture ; média suivant ; fermée, focus sur la vignette d'origine | `panel.tab.media`, `lightbox`, `lightbox.video`, `lightbox.next`, `lightbox.close` |
 | 9 | Pendant un nouvel envoi de photo, cliquer « Carte » dans la barre latérale | Confirmation du navigateur avant de quitter (`beforeunload`) ; « Rester » garde l'envoi | `sidebar.item.map` |
 | 10 | Déposer 7 images d'un coup | « 6 photos maximum » ; seules les places restantes sont prises | `upload.limit` |
