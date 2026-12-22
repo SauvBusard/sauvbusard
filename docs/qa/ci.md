@@ -27,7 +27,7 @@ Pas d'entrée `ref` : un lancement manuel teste toujours la branche choisie par 
 ## Étapes
 
 1. `plan` : tests unitaires du harnais, filtre de chemins, matrices. Les fichiers app sont répartis en groupes de durée équilibrée (taille des fichiers comme proxy, glouton), 8 groupes en full, 2 en smoke.
-2. `server` : binaire release construit une fois (cache cargo `qa-release`, enregistré sur `main` et sur les lancements manuels). `site` : sites web et web-mock construits une fois, wasm jpegli en cache.
+2. `server` : binaire construit une fois en profil dev (cache cargo `server-dev`, partagé avec le job `server-test` de `ci.yml`, enregistré sur `main`). `site` : sites web et web-mock construits une fois, wasm jpegli en cache.
 3. `app` : voir « App » ci-dessous.
 4. `web` (3 fragments en full, 1 en smoke) et `web-mock` (idem) : `qa/run.sh --only web --shard i/N`. Le découpage est par fichier de spec en tourniquet. Chromium en cache, Google Chrome et ffmpeg pour la vidéo P41. Le contrôle CSP ne tourne que dans le fragment 1.
 5. `report` : fusionne les fragments (`qa/merge-shards.mjs`), exécute `qa/coverage.mjs` (full sans filtre de scénario), écrit le tableau par scénario dans le résumé du run, échoue si un fragment ou une étape a échoué et imprime `FAILING <étape>` / `BROKEN JOB`.

@@ -11,4 +11,4 @@ runs:
         key: playwright-${{ runner.os }}-${{ hashFiles('qa/pnpm-lock.yaml') }}
     - if: steps.playwright.outputs.cache-hit != 'true'
       shell: bash
-      run: pnpm -C qa exec playwright install --with-deps chromium
+      run: pnpm -C qa exec playwright install chromium
