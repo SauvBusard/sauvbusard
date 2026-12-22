@@ -7,6 +7,7 @@ export type SessionStatus = 'unknown' | 'anonymous' | 'authenticated';
 export interface SessionSnapshot {
   status: SessionStatus;
   me: Me | null;
+  reauth?: boolean;
 }
 
 type Message = { type: 'logout' } | { type: 'login'; userId: string };
@@ -28,6 +29,7 @@ export interface SessionDeps {
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
+  hasUnsavedWork?: () => boolean;
   onChange?: (snapshot: SessionSnapshot) => void;
   onSignedOut?: (reason: 'logout' | 'expired' | 'other_tab') => void;
 }
@@ -59,9 +61,10 @@ export class SessionManager {
   private expiresAt = 0;
   private timer: unknown = null;
   private inflight: Promise<boolean> | null = null;
+  private reauthWaiters: ((ok: boolean) => void)[] = [];
   private snapshot: SessionSnapshot = { status: 'unknown', me: null };
-  private readonly deps: Required<Omit<SessionDeps, 'locks' | 'channel' | 'onChange' | 'onSignedOut'>> &
-    Pick<SessionDeps, 'locks' | 'channel' | 'onChange' | 'onSignedOut'>;
+  private readonly deps: Required<Omit<SessionDeps, 'locks' | 'channel' | 'onChange' | 'onSignedOut' | 'hasUnsavedWork'>> &
+    Pick<SessionDeps, 'locks' | 'channel' | 'onChange' | 'onSignedOut' | 'hasUnsavedWork'>;
 
   constructor(deps: SessionDeps) {
     this.deps = {
@@ -145,7 +148,49 @@ export class SessionManager {
     return this.inflight;
   }
 
+  get reauthPending(): boolean {
+    return this.snapshot.reauth === true;
+  }
+
+  async reauthLogin(login: string, password: string, remember = false): Promise<LoginResult> {
+    const body = await authApi.login(this.deps.transport, login, password, remember);
+    if (isChallenge(body)) return { kind: 'mfa', challenge: body };
+    this.completeReauth(body);
+    return { kind: 'session', pair: body };
+  }
+
+  async reauthMfa(mfaToken: string, code: string): Promise<TokenPair> {
+    const pair = await authApi.loginMfa(this.deps.transport, mfaToken, code);
+    this.completeReauth(pair);
+    return pair;
+  }
+
+  cancelReauth(): void {
+    if (!this.reauthPending) return;
+    this.signOut('expired');
+  }
+
+  private completeReauth(pair: TokenPair): void {
+    if (pair.user.id !== this.snapshot.me?.id) {
+      void authApi.logout(this.deps.transport).catch(() => undefined);
+      throw new ApiError(403, { code: 'wrong_account' } as never);
+    }
+    this.adopt(pair, true);
+    this.flushReauth(true);
+  }
+
+  private flushReauth(ok: boolean): void {
+    const waiters = this.reauthWaiters;
+    this.reauthWaiters = [];
+    for (const resolve of waiters) resolve(ok);
+  }
+
+  private awaitReauth(): Promise<boolean> {
+    return new Promise((resolve) => this.reauthWaiters.push(resolve));
+  }
+
   async authorizedFetch(input: string, init: RequestInit = {}): Promise<Response> {
+    if (this.reauthPending && !(await this.awaitReauth())) return new Response(JSON.stringify({ code: 'unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
     if (this.token && this.deps.now() >= this.expiresAt) await this.refresh();
     const send = () => {
       const headers = new Headers(init.headers);
@@ -160,7 +205,10 @@ export class SessionManager {
       .then((b: { code?: string }) => b.code)
       .catch(() => undefined);
     if (code !== 'token_expired' && code !== 'unauthorized') return response;
-    if (!(await this.refresh())) return response;
+    if (!(await this.refresh())) {
+      if (this.reauthPending && (await this.awaitReauth())) return send();
+      return response;
+    }
     return send();
   }
 
@@ -181,6 +229,10 @@ export class SessionManager {
           return false;
         }
         const wasSignedIn = this.snapshot.status === 'authenticated';
+        if (wasSignedIn && this.deps.hasUnsavedWork?.()) {
+          this.enterReauth();
+          return false;
+        }
         this.signOut(wasSignedIn ? 'expired' : 'logout', !wasSignedIn);
         return false;
       }
@@ -218,12 +270,21 @@ export class SessionManager {
     }
   }
 
+  private enterReauth(): void {
+    this.token = null;
+    this.expiresAt = 0;
+    if (this.timer !== null) this.deps.clearTimer(this.timer);
+    this.timer = null;
+    this.setState({ status: 'authenticated', me: this.snapshot.me, reauth: true });
+  }
+
   private signOut(reason: 'logout' | 'expired' | 'other_tab', silent = false): void {
     const wasSignedIn = this.snapshot.status === 'authenticated';
     this.token = null;
     this.expiresAt = 0;
     if (this.timer !== null) this.deps.clearTimer(this.timer);
     this.timer = null;
+    this.flushReauth(false);
     if (wasSignedIn) clearUserStorage(globalThis.localStorage ?? null);
     this.setState({ status: 'anonymous', me: null });
     if (wasSignedIn && !silent) this.deps.onSignedOut?.(reason);

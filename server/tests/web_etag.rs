@@ -449,3 +449,46 @@ async fn cors_allows_if_match_and_exposes_etag() {
         .to_lowercase();
     assert!(exposed.contains("etag"), "{exposed}");
 }
+
+#[tokio::test]
+async fn a_412_names_the_last_editor_unless_the_caller_blocked_them() {
+    let app = TestApp::seeded().await;
+    let path = format!("/nests/{NEST}");
+    let etag = fetch(&app, &path, ALICE).await.etag.unwrap();
+    let mut edit = fetch(&app, &path, COORD).await.body;
+    edit["remarks"] = json!("coord edit");
+    let ok = call(
+        &app,
+        Method::PUT,
+        &path,
+        COORD,
+        Some(&etag),
+        Some(edit.clone()),
+    )
+    .await;
+    assert_eq!(ok.status, StatusCode::OK, "{}", ok.body);
+    let version = ok.body["updated_at"].as_str().unwrap().to_string();
+
+    edit["remarks"] = json!("lost");
+    let stale = call(
+        &app,
+        Method::PUT,
+        &path,
+        ALICE,
+        Some(&etag),
+        Some(edit.clone()),
+    )
+    .await;
+    assert_eq!(stale.status, StatusCode::PRECONDITION_FAILED);
+    assert_eq!(stale.body["updated_at"], version);
+    assert_eq!(stale.body["updated_by_pseudonym"], "coord_test");
+
+    let (s, _) = app
+        .put(&format!("/me/blocks/{COORD}"), ALICE, json!({}))
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    let hidden = call(&app, Method::PUT, &path, ALICE, Some(&etag), Some(edit)).await;
+    assert_eq!(hidden.status, StatusCode::PRECONDITION_FAILED);
+    assert_eq!(hidden.body["updated_at"], version);
+    assert_eq!(hidden.body["updated_by_pseudonym"], Value::Null);
+}

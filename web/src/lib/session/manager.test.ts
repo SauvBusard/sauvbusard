@@ -613,3 +613,77 @@ describe('reloadMe', () => {
     expect((call.init.headers as Record<string, string>).Authorization).toBe('Bearer tk');
   });
 });
+
+describe('expiry with unsaved work', () => {
+  const expired = () => json(401, { code: 'refresh_invalid', title: 'x', status: 401 });
+
+  function dirtyRig(dirty: { value: boolean }, routes: Record<string, Handler>) {
+    return rig(routes, { hasUnsavedWork: () => dirty.value });
+  }
+
+  it('keeps the session screen and replays the pending request once after a new login', async () => {
+    const dirty = { value: true };
+    let tokenSeen: string[] = [];
+    const r = dirtyRig(dirty, {
+      '/auth/login': () => json(200, pair('u1', 'fresh', 900)),
+      '/auth/refresh': ({ index }) => (index === 0 ? json(200, pair('u1', 'first', 1)) : expired()),
+      '/observations': ({ init }) => {
+        tokenSeen.push(new Headers(init.headers).get('Authorization') ?? '');
+        return tokenSeen.length === 1 ? json(401, { code: 'token_expired', title: 't', status: 401 }) : json(201, { id: 'o1' });
+      },
+    });
+    await r.manager.resume();
+    const sending = r.manager.authorizedFetch(`${API}/observations`, { method: 'POST', body: '{}' });
+    await settle();
+    expect(r.manager.reauthPending).toBe(true);
+    expect(r.manager.state.status).toBe('authenticated');
+    expect(r.signedOut).toEqual([]);
+    await r.manager.reauthLogin('pseudo-u1', 'pw', true);
+    const response = await sending;
+    expect(response.status).toBe(201);
+    expect(tokenSeen).toEqual(['Bearer first', 'Bearer fresh']);
+    expect(r.manager.reauthPending).toBe(false);
+    expect(r.fetch.count('/observations')).toBe(2);
+  });
+
+  it('signs out as before when nothing is unsaved', async () => {
+    const r = dirtyRig({ value: false }, {
+      '/auth/refresh': ({ index }) => (index === 0 ? json(200, pair('u1', 'first', 1)) : expired()),
+      '/observations': () => json(401, { code: 'token_expired', title: 't', status: 401 }),
+    });
+    await r.manager.resume();
+    const response = await r.manager.authorizedFetch(`${API}/observations`);
+    expect(response.status).toBe(401);
+    expect(r.manager.state.status).toBe('anonymous');
+    expect(r.signedOut).toEqual(['expired']);
+  });
+
+  it('refuses a login as another account and keeps waiting', async () => {
+    const r = dirtyRig({ value: true }, {
+      '/auth/login': () => json(200, pair('u2', 'other')),
+      '/auth/logout': () => json(204),
+      '/auth/refresh': ({ index }) => (index === 0 ? json(200, pair('u1', 'first', 1)) : expired()),
+      '/batch': () => json(401, { code: 'token_expired', title: 't', status: 401 }),
+    });
+    await r.manager.resume();
+    void r.manager.authorizedFetch(`${API}/batch`, { method: 'POST' });
+    await settle();
+    await expect(r.manager.reauthLogin('pseudo-u2', 'pw')).rejects.toMatchObject({ status: 403 });
+    expect(r.manager.reauthPending).toBe(true);
+    expect(r.manager.state.me?.id).toBe('u1');
+  });
+
+  it('gives up cleanly when the user cancels: the pending request gets a 401 and the session ends', async () => {
+    const r = dirtyRig({ value: true }, {
+      '/auth/refresh': ({ index }) => (index === 0 ? json(200, pair('u1', 'first', 1)) : expired()),
+      '/batch': () => json(401, { code: 'token_expired', title: 't', status: 401 }),
+    });
+    await r.manager.resume();
+    const sending = r.manager.authorizedFetch(`${API}/batch`, { method: 'POST' });
+    await settle();
+    r.manager.cancelReauth();
+    expect((await sending).status).toBe(401);
+    expect(r.manager.state.status).toBe('anonymous');
+    expect(r.signedOut).toEqual(['expired']);
+  });
+});

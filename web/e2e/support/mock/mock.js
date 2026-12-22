@@ -335,6 +335,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     return {
       target_type: first.target_type, target_id: first.target_id, target_author_id: info.author, target_author_pseudonym: byId(info.author)?.pseudonym ?? null, target_label: info.label,
       target_url_thumb: info.thumb, under_review: open > 0, status: open ? 'open' : rs[0].status, open_count: open, first_reported_at: rs.map((r) => r.created_at).sort()[0],
+      decision: open ? null : rs.map((r) => r.resolution).filter(Boolean).at(-1) ?? null, resolved_at: open ? null : rs.map((r) => r.resolved_at).filter(Boolean).sort().at(-1) ?? null,
       reports: rs.map((r) => ({ id: r.id, reporter_id: r.reporter_id, reporter_pseudonym: byId(r.reporter_id)?.pseudonym ?? null, reason: r.reason, comment: r.comment, created_at: r.created_at })),
     };
   };
@@ -845,6 +846,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       for (const r of open) {
         r.status = dismissed ? 'dismissed' : 'actioned';
         r.resolved_at = now();
+        r.resolution = body.decision;
       }
       if (body.decision.includes('trash')) {
         const rec = trashRecord(body.target_type, body.target_id);

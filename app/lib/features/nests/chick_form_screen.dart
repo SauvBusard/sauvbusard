@@ -55,8 +55,9 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
     _species = nest?.species ?? 'unknown';
     final id = widget.chickId;
     if (id != null) {
-      final row = await (db.select(db.nestChicks)..where((c) => c.id.equals(id)))
-          .getSingleOrNull();
+      final row = await (db.select(
+        db.nestChicks,
+      )..where((c) => c.id.equals(id))).getSingleOrNull();
       if (row != null) {
         _ring = row.ringNumber ?? '';
         _weight = row.weightG?.toString() ?? '';
@@ -84,7 +85,9 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
   }
 
   bool get _tableSpecies =>
-      _species == 'pygargus' || _species == 'cyaneus' || _species == 'aeruginosus';
+      _species == 'pygargus' ||
+      _species == 'cyaneus' ||
+      _species == 'aeruginosus';
 
   int get _tableMin => codes.wingAgeTable.keys.reduce((a, b) => a < b ? a : b);
 
@@ -119,12 +122,15 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
     final me = ref.read(currentUserProvider);
     final ring = _ring.trim().toUpperCase();
     final birth = _birth;
-    await ref.read(nestsDaoProvider).saveChick(
+    await ref
+        .read(nestsDaoProvider)
+        .saveChick(
           NestChicksCompanion(
             id: Value(widget.chickId ?? const Uuid().v7()),
             nestId: Value(widget.nestId),
-            authorId:
-                widget.chickId == null ? Value(me?.id) : const Value.absent(),
+            authorId: widget.chickId == null
+                ? Value(me?.id)
+                : const Value.absent(),
             createdAt: Value((_createdAt ?? now).toUtc()),
             updatedAt: Value(now),
             ringNumber: Value(ring.isEmpty ? null : ring),
@@ -144,14 +150,14 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
   }
 
   PreferredSizeWidget _bar(String title) => SbAppBar.preferred(
-        context,
-        SbAppBar(
-          title: title,
-          leading: SbLeading.close,
-          onLeading: () => context.pop(),
-          leadingLabel: t.common.close,
-        ),
-      );
+    context,
+    SbAppBar(
+      title: title,
+      leading: SbLeading.close,
+      onLeading: () => context.pop(),
+      leadingLabel: t.common.close,
+    ),
+  );
 
   Widget _ageAid(BuildContext context) {
     final sb = context.sb;
@@ -165,7 +171,10 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
         NestsKeys.chickAgePreview,
         child: SbCard(
           tone: SbTone.warning,
-          child: Text(t.nests.chick.age_needs_species, style: sb.text.bodySmall),
+          child: Text(
+            t.nests.chick.age_needs_species,
+            style: sb.text.bodySmall,
+          ),
         ),
       );
     }
@@ -283,14 +292,16 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                SbStepper(
-                  qaKey: NestsKeys.chickWingMm,
-                  label: f.wing_mm,
-                  max: 999,
-                  value: int.tryParse(_wing.trim()) ?? 0,
-                  incrementLabel: t.nests.form_ui.increase(field: f.wing_mm),
-                  decrementLabel: t.nests.form_ui.decrease(field: f.wing_mm),
-                  onChanged: (v) => setState(() => _wing = '$v'),
+                Flexible(
+                  child: SbStepper(
+                    qaKey: NestsKeys.chickWingMm,
+                    label: f.wing_mm,
+                    max: 999,
+                    value: int.tryParse(_wing.trim()) ?? 0,
+                    incrementLabel: t.nests.form_ui.increase(field: f.wing_mm),
+                    decrementLabel: t.nests.form_ui.decrease(field: f.wing_mm),
+                    onChanged: (v) => setState(() => _wing = '$v'),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Text('mm', style: sb.text.titleSmall),

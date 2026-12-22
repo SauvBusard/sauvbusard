@@ -47,6 +47,8 @@
 				</array>
 			</dict>
 		</dict>
+		<key>ITSAppUsesNonExemptEncryption</key>
+		<false/>
 		<key>NSCameraUsageDescription</key>
 		<string>SauvBusard utilise l'appareil photo pour joindre des photos et de courtes vidéos à vos observations.</string>
 		<key>NSMicrophoneUsageDescription</key>

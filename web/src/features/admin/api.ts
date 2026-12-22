@@ -15,6 +15,7 @@ export interface Page<T> {
 export interface AdminSummary {
   users_by_status: Record<string, number>;
   pending_count: number;
+  oldest_pending_at: string | null;
   open_reports: number;
   deletion_pending_count: number;
   dead_counts: Record<DeadKind, number>;
@@ -88,6 +89,7 @@ export interface TrashItem {
   purge_at: string;
   parent_type: 'observation' | 'nest' | null;
   parent_id: string | null;
+  children_count?: number;
   bytes?: number | null;
   url_thumb?: string | null;
 }
@@ -116,7 +118,7 @@ export interface SectorFeature {
   type: 'Feature';
   id: string;
   geometry: { type: 'Polygon'; coordinates: number[][][] };
-  properties: { name: string; coordinator_pseudonyms: string[] };
+  properties: { name: string; coordinator_pseudonyms: string[]; season_year: number; season_nest_count: number };
 }
 
 export interface SectorCollection {

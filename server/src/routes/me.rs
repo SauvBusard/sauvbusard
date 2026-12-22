@@ -201,6 +201,7 @@ pub struct PasswordReq {
 pub async fn change_password(
     State(state): State<AppState>,
     MeUser(actor): MeUser,
+    headers: axum::http::HeaderMap,
     ApiJson(req): ApiJson<PasswordReq>,
 ) -> ApiResult<Response> {
     super::security::throttle(&state, &actor.id)?;
@@ -229,7 +230,7 @@ pub async fn change_password(
     .await?;
     revoke_all_families(&mut tx, &actor.id, &at).await?;
     event(&mut tx, &actor.id, "password_changed", None, &at).await?;
-    let mut spec = FamilySpec::new(&state, actor.mfa, false, false);
+    let mut spec = FamilySpec::new(&state, actor.mfa, false, false).device(&headers);
     if let Some((_, web, expires)) = flags
         && web
     {

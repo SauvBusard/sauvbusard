@@ -231,6 +231,51 @@ class BlockedUser {
   final String? pseudonym;
 }
 
+class MyReport {
+  const MyReport({
+    required this.id,
+    required this.targetType,
+    required this.reason,
+    required this.status,
+    required this.createdAt,
+    this.comment,
+    this.resolvedAt,
+  });
+
+  factory MyReport.fromJson(Map<String, dynamic> json) => MyReport(
+        id: json['id'] as String,
+        targetType: json['target_type'] as String,
+        reason: json['reason'] as String,
+        status: json['status'] as String,
+        comment: json['comment'] as String?,
+        createdAt: DateTime.parse(json['created_at'] as String).toUtc(),
+        resolvedAt: DateTime.tryParse(json['resolved_at'] as String? ?? '')?.toUtc(),
+      );
+
+  final String id;
+  final String targetType;
+  final String reason;
+  final String status;
+  final String? comment;
+  final DateTime createdAt;
+  final DateTime? resolvedAt;
+}
+
+class MyReportPage {
+  const MyReportPage({required this.items, required this.nextCursor});
+
+  factory MyReportPage.fromJson(Map<String, dynamic> json) => MyReportPage(
+        items: [
+          for (final raw in (json['items'] as List<dynamic>? ?? const []))
+            MyReport.fromJson(raw as Map<String, dynamic>),
+        ],
+        nextCursor: json['next_cursor'] as String?,
+      );
+
+  final List<MyReport> items;
+  final String? nextCursor;
+}
+
 class Reference {
   const Reference({
     required this.privacyPolicyVersion,

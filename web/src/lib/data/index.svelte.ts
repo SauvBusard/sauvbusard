@@ -1,6 +1,7 @@
 import { ApiError, api } from '../api';
 import { problemMessage, session } from '../session/index.svelte';
 import { toast } from '../ui/toasts.svelte';
+import { shownData } from '../table/listState';
 import { QueryCache, type Fetcher } from './cache';
 import { Mutator, type BatchOperation, type BatchResult, type Conflict, type MutateOptions, type UndoEntry } from './mutations';
 
@@ -77,7 +78,7 @@ export function useQuery<T>(key: () => string | null, fetcher: Fetcher<T>, optio
   return {
     get data() {
       const data = current();
-      return data !== undefined || !options.keepPrevious ? data : previous;
+      return shownData(data, previous, !!options.keepPrevious);
     },
     get placeholder() {
       return current() === undefined && !!options.keepPrevious && previous !== undefined;

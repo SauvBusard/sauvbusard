@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/strings.g.dart';
 import '../device/providers.dart';
 import '../sync/sync_engine.dart';
+import 'sync_queue_sheet.dart';
 import 'ui.dart';
 
 abstract final class SyncChipKeys {
@@ -49,7 +50,12 @@ class SyncStatusChip extends ConsumerWidget {
       label: label,
       count: pending,
       semanticLabel: semantic,
-      onTap: () => ref.read(syncEngineProvider).syncNow(),
+      onTap: () {
+        ref.read(syncEngineProvider).syncNow();
+        if (state == SbSyncState.failed || pending > 0) {
+          showSyncQueueSheet(context);
+        }
+      },
       qaKey: SyncChipKeys.syncNow,
       labelQaKey: collapsedOffline
           ? SyncChipKeys.offlineBanner

@@ -5,6 +5,7 @@
   import Button from '../../../lib/ui/Button.svelte';
   import { formatDate } from '../../../lib/ui/format';
   import { TID } from '../testids';
+  import GatePanel from './GatePanel.svelte';
 
   let checking = $state(false);
   async function check() {
@@ -14,9 +15,7 @@
   }
 </script>
 
-<section class="gate" data-testid={TID.gate.pending}>
-  <div class="icon"><ClockIcon size={20} strokeWidth={1.75} aria-hidden="true" /></div>
-  <div class="body">
+<GatePanel icon={ClockIcon} testid={TID.gate.pending}>
     <h1 tabindex="-1">Votre compte attend la validation d’un administrateur</h1>
     <p class="muted">
       Compte <strong>@{session.me?.pseudonym}</strong> créé le {formatDate(session.me?.created_at)}. Un administrateur de l’association vérifie
@@ -30,42 +29,4 @@
       <Button href={href('/compte/donnees')}>Mes données</Button>
     </div>
     <p class="muted small">En attendant, l’<a href={href('/analyse')}>analyse des données ouvertes</a> reste accessible.</p>
-  </div>
-</section>
-
-<style>
-  .gate {
-    display: flex;
-    gap: var(--space-4);
-    max-width: 720px;
-    padding: var(--space-6);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-    background: var(--surface);
-  }
-  .icon {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--warning-surface);
-    color: var(--warning-text);
-  }
-  .body {
-    display: grid;
-    gap: var(--space-3);
-  }
-  h1 {
-    font: var(--title-md);
-  }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-  .small {
-    font: var(--text-sm);
-  }
-</style>
+</GatePanel>

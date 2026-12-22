@@ -300,7 +300,7 @@ Barre du bas à 4 destinations et un bouton d'action central :
 - Ordre : **Carte** (`shell.nav.map`), **Saisies** (`shell.nav.mine`), **Observer** (bouton central, `capture.fab`), **Nids** (`shell.nav.nests`), **Stats** (`shell.nav.stats`).
 - Le bouton central est présent sur **tous les écrans de la coque** (carte, listes, fiches, profil, réglages), au centre, zone du pouce des deux mains. Disque vert 64 px, anneau or 3 px, icône `SbIcons.species_pygargus` blanche 28 px, libellé « Observer » sous le disque (`labelSmall`). Il ouvre la saisie en page plein écran qui monte du bas. Il n'est absent que dans les flux plein écran (saisie, formulaires de nid, éditeur photo, lecteur, connexion).
 - Appui long sur le bouton central (option accélératrice, sans nouvelle clé obligatoire) : ouvre directement la saisie avec la dernière combinaison espèce/sexe/indice pré-remplie et le focus sur « Enregistrer ».
-- **Réglages** quitte la barre du bas : avatar du compte (pastille ronde 40 px, initiale sur `accentContainer`) à droite de la barre d'app de chaque onglet, clé `shell.nav.settings` conservée. Il ouvre l'écran « Moi » (profil + réglages). Justification : les réglages sont rares sur le terrain, la place libérée accueille le bouton central.
+- **Réglages** quitte la barre du bas : avatar du compte (pastille ronde 40 px, initiale sur `accentContainer`) à droite de la barre d'app de chaque onglet, clé `shell.nav.settings` conservée. Il ouvre l'écran « Moi » (profil + réglages) par `push('/settings')` : Moi vit dans la `ShellRoute`, la barre du bas reste affichée et le retour ramène à l'onglet d'origine (`app/lib/app/shell.dart`). Justification : les réglages sont rares sur le terrain, la place libérée accueille le bouton central.
 - Indicateur d'onglet actif : pastille `accent` 56 × 32 derrière l'icône (comme aujourd'hui, conservée car très lisible au soleil) + libellé en 600.
 - Compte en attente de validation : barre réduite à **Accueil** (`pending.screen`), **Saisies**, bouton central ; pas de Carte, Nids ni Stats (`shell.nav.map` absent, P28).
 
@@ -315,6 +315,12 @@ Une seule barre, `surface`, 56 px, filet `line` en bas, sans couleur de marque. 
 ```
 
 - Retour (si empilé) 48 × 48 ; titre `title` ellipsé ; puce de synchro ; avatar (onglets racines seulement ; sur une fiche, la place de l'avatar devient le menu « … » de la fiche).
+
+Tel que construit (`chromeFor(location)` dans `app/lib/app/shell.dart`) : trois types d'écran.
+1. Onglets (`/map`, `/mine`, `/nests`, `/stats`, `/pending`) : barre d'app de la coque (puce de synchro, avatar) et barre du bas.
+2. Écrans poussés (fiche d'observation, profil, fiche de nid, Moi et ses sous-pages, `/about`, `/join/:id`) : leur propre `SbAppBar` (retour, titre, puce de synchro `SyncStatusChip`, menu « … »), une seule barre, et la barre du bas conservée. La pile de bandeaux (sécurité, hors ligne, échec de synchro, administration) n'y est pas affichée : seule la puce de synchro l'est.
+3. Flux plein écran (`/nests/new`, `/nests/:id/edit|visits|chicks`, `/observations/:id/edit`, saisie, éditeur photo) : sans barre du bas.
+La clé `shell.nav.settings` n'existe que sur les onglets.
 - **Puce de synchro** (`shell.sync_now`, bouton) : icône + libellé court (`sync.status` sur le libellé) + pastille de compte d'éléments en attente (`shell.sync_badge`, texte = nombre seul, **absente quand 0**).
 
 | État | Icône | Libellé (`sync.status`) | Pastille | Couleurs |

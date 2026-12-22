@@ -21,6 +21,7 @@ export const TID = {
   reporters: (type: string, id: string) => `admin.reports.group.${type}.${id}.reporters`,
   underReview: (type: string, id: string) => `admin.reports.group.${type}.${id}.under_review`,
   state: (type: string, id: string) => `admin.reports.group.${type}.${id}.state`,
+  resolution: (type: string, id: string) => `admin.reports.group.${type}.${id}.resolution`,
   dismiss: (type: string, id: string) => `admin.reports.dismiss.${type}.${id}`,
   trash: (type: string, id: string) => `admin.reports.trash.${type}.${id}`,
   suspend: (type: string, id: string) => `admin.reports.suspend.${type}.${id}`,

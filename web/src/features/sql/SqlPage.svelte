@@ -11,6 +11,7 @@
   import { api } from '../../lib/api';
   import { toCsv, type Cell } from '../../lib/export/csv';
   import { downloadBlob, downloadText } from '../../lib/export/download';
+  import { exportDisabledReason, exportFileName } from '../../lib/export/filename';
   import { decodeQuery, encodeQuery } from '../../lib/export/share';
   import { cancelQuery, readableError } from '../../lib/opendata/duckdb';
   import { palette, LIGHT } from '../../lib/opendata/plot.svelte';
@@ -28,6 +29,7 @@
   import { session } from '../../lib/session/index.svelte';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import ConfirmDialog from '../../lib/ui/ConfirmDialog.svelte';
   import Dialog from '../../lib/ui/Dialog.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import { formatDate, formatInt } from '../../lib/ui/format';
@@ -47,6 +49,8 @@
     saveHistory,
     saveLocalSaved,
     uuidv7,
+    withoutSaved,
+    withSaved,
     type HistoryEntry,
     type SavedQuery,
   } from './history';
@@ -77,6 +81,10 @@
   let history = $state<HistoryEntry[]>([]);
   let saved = $state<SavedQuery[]>([]);
   let localLoaded = $state(false);
+  let manageOpen = $state(false);
+  let pendingDelete = $state<SavedQuery | null>(null);
+  let deleteOpen = $state(false);
+  let deleting = $state(false);
   let saveOpen = $state(false);
   let saveName = $state('');
   let saving = $state(false);
@@ -95,6 +103,9 @@
     saved.length
       ? saved.map((q, i) => ({ id: q.id, label: q.local ? `${q.name} (ce navigateur)` : q.name, testid: TID.sql.savedRow(i), onselect: () => load(q.sql) }))
       : [{ id: 'none', label: 'Aucune requête enregistrée', disabled: true, onselect: () => {} }],
+  );
+  const savedMenu = $derived<MenuItem[]>(
+    saved.length ? [...savedItems, { id: 'manage', label: 'Gérer mes requêtes…', separatorBefore: true, testid: TID.sql.manage, onselect: () => (manageOpen = true) }] : savedItems,
   );
   const tabs = $derived([
     { value: 'result', label: 'Résultat' },
@@ -205,14 +216,19 @@
     }
   }
 
+  function sqlScope(): string[] {
+    const from = /\bfrom\s+([a-z_]+)/i.exec(ranSql ?? '');
+    return from ? [from[1]!] : [];
+  }
+
   function exportCsv() {
-    downloadText(toCsv(columns, rows), 'sauvbusard-requete.csv');
+    downloadText(toCsv(columns, rows), exportFileName('requete', sqlScope(), 'csv'));
   }
 
   async function exportParquetFile() {
     try {
       const bytes = await exportParquet(ranSql);
-      downloadBlob(new Blob([bytes as BlobPart], { type: 'application/vnd.apache.parquet' }), 'sauvbusard-requete.parquet');
+      downloadBlob(new Blob([bytes as BlobPart], { type: 'application/vnd.apache.parquet' }), exportFileName('requete', sqlScope(), 'parquet'));
     } catch (e) {
       toast(`Export Parquet impossible : ${readableError(e)}`, { tone: 'error' });
     }
@@ -242,7 +258,7 @@
         },
         LIGHT,
       );
-      downloadBlob(blob, 'sauvbusard-requete.png');
+      downloadBlob(blob, exportFileName('requete', sqlScope(), 'png'));
     } catch (e) {
       toast(`Export PNG impossible : ${readableError(e)}`, { tone: 'error' });
     }
@@ -289,6 +305,38 @@
     }
   }
 
+  async function putSaved(query: SavedQuery) {
+    if (query.local) saveLocalSaved(withSaved(loadLocalSaved(), query));
+    else await api(`/me/views/${query.id}`, { method: 'PUT', body: { kind: 'sql', name: query.name, state: query.sql, pinned: false } });
+    await refreshSaved();
+  }
+
+  async function confirmDelete() {
+    const query = pendingDelete;
+    if (!query) return;
+    deleting = true;
+    try {
+      if (query.local) saveLocalSaved(withoutSaved(loadLocalSaved(), query.id));
+      else await api(`/me/views/${query.id}`, { method: 'DELETE' });
+      await refreshSaved();
+      deleteOpen = false;
+      toast(`Requête « ${query.name} » supprimée.`, {
+        tone: 'success',
+        undo: async () => {
+          try {
+            await putSaved(query);
+          } catch (e) {
+            toast(`Restauration impossible : ${readableError(e)}`, { tone: 'error' });
+          }
+        },
+      });
+    } catch (e) {
+      toast(`Suppression impossible : ${readableError(e)}`, { tone: 'error' });
+    } finally {
+      deleting = false;
+    }
+  }
+
   function reload(entry: HistoryEntry) {
     load(entry.sql);
     tab = 'result';
@@ -317,7 +365,7 @@
           <Button size="sm" iconEnd={ChevronDownIcon} testid={TID.sql.examples} {...props}>Exemples</Button>
         {/snippet}
       </Menu>
-      <Menu label="Mes requêtes" items={savedItems} align="end" testid="sql.saved.list">
+      <Menu label="Mes requêtes" items={savedMenu} align="end" testid="sql.saved.list">
         {#snippet trigger({ props })}
           <Button size="sm" icon={BookmarkIcon} iconEnd={ChevronDownIcon} testid={TID.sql.saved} {...props}>Mes requêtes</Button>
         {/snippet}
@@ -376,9 +424,9 @@
         <div class="results-head">
           <Tabs {tabs} bind:value={tab} label="Affichage du résultat" testid={TID.sql.tabs} />
           <div class="exports">
-            <Button size="sm" variant="quiet" testid={TID.sql.exportCsv} disabled={!hasResult} onclick={exportCsv}>CSV</Button>
-            <Button size="sm" variant="quiet" testid={TID.sql.exportParquet} disabled={!hasResult} onclick={exportParquetFile}>Parquet</Button>
-            <Button size="sm" variant="quiet" testid={TID.sql.exportPng} disabled={!hasResult} onclick={exportPng}>PNG</Button>
+            <Button size="sm" variant="quiet" testid={TID.sql.exportCsv} disabled={!hasResult} title={exportDisabledReason(hasResult ? 1 : 0) ?? undefined} onclick={exportCsv}>CSV</Button>
+            <Button size="sm" variant="quiet" testid={TID.sql.exportParquet} disabled={!hasResult} title={exportDisabledReason(hasResult ? 1 : 0) ?? undefined} onclick={exportParquetFile}>Parquet</Button>
+            <Button size="sm" variant="quiet" testid={TID.sql.exportPng} disabled={!hasResult} title={exportDisabledReason(hasResult ? 1 : 0) ?? undefined} onclick={exportPng}>PNG</Button>
           </div>
         </div>
         <div class="results-body">
@@ -418,6 +466,41 @@
   </div>
 </section>
 
+<Dialog bind:open={manageOpen} title="Mes requêtes" width={520} testid={TID.sql.manageDialog}>
+  {#if saved.length === 0}
+    <p class="muted note">Aucune requête enregistrée.</p>
+  {:else}
+    <ul class="saved-list">
+      {#each saved as q, i (q.id)}
+        <li>
+          <span class="saved-name">{q.name}{q.local ? ' (ce navigateur)' : ''}</span>
+          <Button
+            size="sm"
+            variant="quiet"
+            onclick={() => {
+              pendingDelete = q;
+              deleteOpen = true;
+            }}
+            aria-label={`Supprimer la requête ${q.name}`}
+            testid={TID.sql.savedDelete(i)}>Supprimer</Button
+          >
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</Dialog>
+
+<ConfirmDialog
+  bind:open={deleteOpen}
+  title="Supprimer la requête ?"
+  message={`« ${pendingDelete?.name ?? ''} » sera supprimée. Vous pourrez annuler juste après.`}
+  confirmLabel="Supprimer"
+  danger
+  busy={deleting}
+  onconfirm={confirmDelete}
+  testid={TID.sql.savedDeleteConfirm}
+/>
+
 <Dialog bind:open={saveOpen} title="Enregistrer la requête" width={420} busy={saving} testid="sql.save.dialog">
   <TextField label="Nom de la requête" bind:value={saveName} required testid={TID.views.name} maxlength={80} onkeydown={(e) => e.key === 'Enter' && confirmSave()} />
   <p class="muted note">{connected ? 'La requête est enregistrée dans votre compte.' : 'Hors connexion, la requête reste dans ce navigateur.'}</p>
@@ -428,6 +511,26 @@
 </Dialog>
 
 <style>
+  .saved-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+  }
+  .saved-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-1) 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .saved-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .sql {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);

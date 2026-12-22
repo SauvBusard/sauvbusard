@@ -195,6 +195,7 @@ pub struct NestFilter {
     pub departement: Option<String>,
     pub sector_id: Option<String>,
     pub sectors: Option<Vec<String>>,
+    pub nest_id: Option<String>,
 }
 
 fn push_in(qb: &mut QueryBuilder<Sqlite>, column: &str, values: &[String]) {
@@ -335,6 +336,9 @@ pub async fn nests(
     }
     if let Some(v) = &f.sector_id {
         qb.push(" AND n.sector_id = ").push_bind(v.clone());
+    }
+    if let Some(v) = &f.nest_id {
+        qb.push(" AND n.id = ").push_bind(v.clone());
     }
     if let Some(sectors) = &f.sectors {
         if sectors.is_empty() {

@@ -27,8 +27,8 @@ class VisitFormScreen extends ConsumerStatefulWidget {
 
 class _VisitFormScreenState extends ConsumerState<VisitFormScreen> {
   late DateTime _visitedAt = ref.read(clockProvider).now();
-  String _eggs = '0';
-  String _chicks = '0';
+  String _eggs = '';
+  String _chicks = '';
   String _notes = '';
   DateTime? _createdAt;
   bool _loading = true;

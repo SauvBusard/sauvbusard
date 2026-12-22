@@ -275,7 +275,8 @@ Anonyme, puis `obs_alice` aux étapes 11-12.
 |---|---|---|---|
 | 1 | `/sql`, menu « Exemples » > « Bilan par département » | Requête dans l'éditeur | `sidebar.item.sql`, `sql.examples`, `sql.example.0`, `sql.editor` |
 | 2 | `Ctrl+Entrée` | Tableau, compteur > 0, durée | `sql.result.table`, `sql.result.rowcount` |
-| 3 | Effacer l'éditeur, taper `SELECT species, count(*) n FROM obs` | Liste de complétion avec `observations` ; un clic sur l'option complète (la touche `Entrée` n'accepte pas l'option : écart connu, voir `docs/plan/requests/T70.md`) | `sql.editor`, `sql.completion` |
+| 3 | Effacer l'éditeur, taper `SELECT species, count(*) n FROM obs` | Liste de complétion avec `observations` ; un clic sur l'option complète | `sql.editor`, `sql.completion` |
+| 3c | `Entrée` puis `Tab` sur l'option sélectionnée ; (3d) même vérification sur une page `/sql` fraîchement chargée | L'option est insérée sans saut de ligne | `sql.editor`, `sql.completion` |
 | 3b | Taper `SELECT * FROM nests WHERE species = 'py` | La liste propose les codes de la liste « species » (`pygargus`, libellé en détail) ; `Entrée` insère le code | `sql.editor`, `sql.completion` |
 | 4 | Terminer la requête ` GROUP BY 1 ORDER BY 2 DESC`, exécuter | 1 à 6 lignes | `sql.run` |
 | 5 | Schéma : déplier `nests`, cliquer `habitat` | `habitat` inséré au curseur ; description du dictionnaire dans l'attribut `title` du bouton de colonne | `sql.schema`, `sql.schema.table.nests`, `sql.schema.column.nests.habitat` |
@@ -553,7 +554,7 @@ Automatisation web : `web/e2e/p34_moderation.spec.ts` (`@web-mock`) couvre les �
 | 7 | (test) `/auth/refresh` avec l'ancien cookie ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
 | 8 | Se connecter `obs_ancien` | Écran bloquant « Nouvelle politique de confidentialité », aucune navigation ; « J'accepte » → `/carte` | `gate.consent`, `gate.consent.accept`, `ws.map` |
 | 9 | Se connecter `obs_regles` | Écran des nouvelles règles ; « J'accepte » → `/carte` | `gate.terms`, `gate.terms.accept` |
-| 10 | Se connecter `obs_suspendu` (puis `obs_refuse`, étape 10b) | « Compte suspendu » ; pour `obs_refuse` : « Compte refusé : Compte de test refusé » (écart connu : le seed date de juin 2026 et la rétention supprime le compte refusé, `step.bug` P36.10b) | `auth.error` |
+| 10 | Se connecter `obs_suspendu` (puis `obs_refuse`, étape 10b) | « Compte suspendu » ; pour `obs_refuse` : « Compte refusé : Compte de test refusé » (le seed est généré à la date du jour par `qa/run.sh`, la rétention ne le supprime pas) | `auth.error` |
 | 11 | « Créer un compte » : pseudonyme `qa_web_<run>`, mot de passe `court` puis `Busard-QA-2026!`, note « Bénévole fictif », cocher la politique seulement | « 10 caractères minimum » puis disparu ; bouton désactivé tant que les règles ne sont pas cochées | `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.note`, `auth.register.consent`, `auth.register.rules`, `auth.register.submit` |
 | 12 | Cocher les règles, « Créer mon compte » | 10 codes de secours ; « Continuer » actif après « J'ai noté mes codes » ; puis écran d'attente : pas de groupe Terrain, Compte accessible | `auth.recovery_codes.screen`, `auth.recovery_codes.list`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `gate.pending`, `sidebar.group.field` (absent) |
 | 13 | Se déconnecter ; « Mot de passe oublié » : `obs_bruno`, un de ses codes de secours, nouveau mot de passe | Connecté, `/carte` | `auth.login.forgot`, `auth.recover.login`, `auth.recover.code`, `auth.recover.new_password`, `auth.recover.submit`, `ws.map` |
@@ -646,7 +647,7 @@ Connectée `obs_alice`. Étapes 6 à 8 dans le projet `web-chrome`. Fichiers : `
 |---|---|---|---|
 | 1 | Panneau d'une de ses observations > « Modifier » ; déposer `harrier_1.jpg` sur la zone de dépôt | Vignette avec progression d'encodage puis taille « … Kio ✓ » | `panel.edit`, `upload.dropzone`, `upload.item.0`, `upload.item.0.status` |
 | 2 | « Retoucher » : rotation, recadrage aux flèches, luminosité +20 %, « Valider » | Aperçu tourné, recadré, plus clair | `editor.screen`, `editor.rotate`, `editor.crop`, `editor.brightness`, `editor.done` |
-| 3 | « Enregistrer » | Photo dans le panneau ; (test) JPEG, un seul APP0 JFIF (progressif attendu : écart connu, `step.bug` P41.3b), aucun APP1/APP2/COM, côté long ≤ 2048, vignette ≤ 400 px au même rapport | `entry.obs.save`, `panel.photo.0` |
+| 3 | « Enregistrer » | Photo dans le panneau ; (test) JPEG, un seul APP0 JFIF (progressif SOF2, 4:4:4), aucun APP1/APP2/COM, côté long ≤ 2048, vignette ≤ 400 px au même rapport | `entry.obs.save`, `panel.photo.0` |
 | 4 | Déposer `blurry.jpg` | Avertissement « Photo floue ? » non bloquant | `upload.item.1.blur_warning` |
 | 5 | Déposer `harrier.heic` | « Format HEIC non pris en charge par ce navigateur : exportez la photo en JPEG » ; rien n'est ajouté | `upload.item.2.error` |
 | 6 | (web-chrome) Déposer `harrier_clip_45s.mp4` | Frise de découpe avec une fenêtre de 30 s | `upload.video.trim` |
@@ -764,13 +765,13 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | Scénario | Spécification | Projet | Statut |
 |---|---|---|---|
 | P16 | `p16_analysis_dashboard.spec.ts`, `p16_analysis_tiles.spec.ts` | `web` | automatisé |
-| P17 | `p17_sql.spec.ts` | `web` | automatisé ; l'étape 10 (1 000 000 de lignes) est un test à part, ignoré sous 3 Go de mémoire disponible ; `step.bug` P17.3c (`Entrée` n'accepte pas la complétion) |
+| P17 | `p17_sql.spec.ts` | `web` | automatisé ; l'étape 10 (1 000 000 de lignes) est un test à part, ignoré sous 3 Go de mémoire disponible  |
 | P32 | `p32_admin.spec.ts` | `web-mock` | automatisé |
 | P34 | `p34_moderation.spec.ts` | `web-mock` | automatisé ; les effets serveur (404 de la photo, 403 de restauration, suspension réelle, journal de sécurité) restent à vérifier sur le serveur réel |
 | P35 | `p35_public_shell.spec.ts` | `web-mock` | automatisé ; `step.bug` P35.3b et P35.8b |
-| P36 | `p36_session.spec.ts` | `web` | automatisé ; `step.bug` P36.10b |
-| P37 à P40 | `p37_workspace_map`, `p38_dense_tables`, `p39_entry_edit`, `p40_nest_sheet` | `web-mock` | automatisés ; `step.bug` P39.14b |
-| P41 | `p41_media.spec.ts` (`web-mock`), `p41_video.spec.ts` (`web-chrome`, étapes 6 à 8, non exécuté localement faute de Chrome) | | automatisé ; `step.bug` P41.3b |
+| P36 | `p36_session.spec.ts` | `web` | automatisé |
+| P37 à P40 | `p37_workspace_map`, `p38_dense_tables`, `p39_entry_edit`, `p40_nest_sheet` | `web-mock` | automatisés |
+| P41 | `p41_media.spec.ts` (`web-mock`), `p41_video.spec.ts` (`web-chrome`, étapes 6 à 8, non exécuté localement faute de Chrome) | | automatisé |
 | P42 | `p42_analysis_advanced.spec.ts` | `web` | automatisé ; valeurs de `qa/seed/expected.json` (`intervals`, `compare`, `effort`) |
 | P43 | `p43_account.spec.ts` | `web-mock` | automatisé |
 | P44 | `p44_reports.spec.ts` | `web-mock` | automatisé |

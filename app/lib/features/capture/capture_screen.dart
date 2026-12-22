@@ -8,6 +8,7 @@ import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../map/map_providers.dart' show newMarkerProvider;
 import 'behaviour_help_sheet.dart';
 import 'capture_controller.dart';
 import 'capture_keys.dart';
@@ -109,6 +110,9 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     if (id == null || !mounted) return;
     HapticFeedback.mediumImpact();
     announce(context, t.capture.saved);
+    if (widget.editId == null) {
+      ref.read(newMarkerProvider.notifier).mark(id);
+    }
     messenger.showSnackBar(
       SnackBar(
         content: sbQa(CaptureKeys.saved, Text(t.capture.saved)),

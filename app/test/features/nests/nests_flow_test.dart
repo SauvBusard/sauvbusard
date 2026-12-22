@@ -137,7 +137,7 @@ void main() {
     await _enter(tester, NestsKeys.formEggsCount, '12');
     await reveal(tester, NestsKeys.formWarning);
     expect(qa(NestsKeys.formWarning), findsOneWidget);
-    expect(find.textContaining('Valeur inhabituelle'), findsOneWidget);
+    expect(find.textContaining('Valeur inhabituelle'), findsNWidgets(2));
     await _enter(tester, NestsKeys.formEggsCount, '4');
     await reveal(tester, NestsKeys.formSave);
     expect(qa(NestsKeys.formWarning), findsNothing);

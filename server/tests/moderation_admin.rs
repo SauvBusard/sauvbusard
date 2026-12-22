@@ -156,6 +156,11 @@ async fn reports_are_grouped_by_target_oldest_first_with_reporter_identities() {
     assert_eq!(rest["next_cursor"], Value::Null);
     let (_, none) = app.get("/admin/reports?status=dismissed", ADMIN).await;
     assert_eq!(none["items"].as_array().unwrap().len(), 0);
+    let (_, open) = app.get("/admin/reports", ADMIN).await;
+    for item in open["items"].as_array().unwrap() {
+        assert_eq!(item["decision"], Value::Null);
+        assert_eq!(item["resolved_at"], Value::Null);
+    }
     let (s, _) = app.get("/admin/reports?status=weird", ADMIN).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
     let (_, summary) = app.get("/admin/summary", ADMIN).await;
@@ -187,6 +192,8 @@ async fn dismiss_closes_the_reports_and_lifts_the_automatic_hiding() {
         ),
         (Some("dismissed"), json!(0), 3)
     );
+    assert_eq!(g["decision"], "dismiss");
+    assert!(g["resolved_at"].is_string());
     assert_eq!(app.photo_status(PHOTO_BOB, &viewer).await, StatusCode::OK);
     assert_eq!(
         app.count("SELECT COUNT(*) FROM reports WHERE status = 'open'")
@@ -201,6 +208,8 @@ async fn dismiss_closes_the_reports_and_lifts_the_automatic_hiding() {
     assert_eq!(events(&app, "report_actioned").await, 0);
     let (_, closed) = app.get("/admin/reports?status=dismissed", ADMIN).await;
     assert_eq!(closed["items"][0]["target_id"], PHOTO_BOB);
+    assert_eq!(closed["items"][0]["decision"], "dismiss");
+    assert_eq!(closed["items"][0]["resolved_at"], g["resolved_at"]);
     assert_eq!(
         security(&app, BOB)
             .await
@@ -231,6 +240,8 @@ async fn trashing_hides_the_content_informs_the_author_and_only_admins_can_resto
     let (s, g) = app.resolve("photo", PHOTO_BOB, "trash").await;
     assert_eq!(s, StatusCode::OK, "{g}");
     assert_eq!(g["status"], "actioned");
+    assert_eq!(g["decision"], "trash");
+    assert!(g["resolved_at"].is_string());
     assert_eq!(
         app.count("SELECT COUNT(*) FROM photos WHERE deleted_at IS NOT NULL")
             .await,
@@ -314,6 +325,7 @@ async fn the_author_may_still_erase_moderated_content_for_good() {
     );
     assert_eq!(app.count("SELECT COUNT(*) FROM photos").await, 0);
     let (_, closed) = app.get("/admin/reports?status=actioned", ADMIN).await;
+    assert_eq!(closed["items"][0]["decision"], "trash");
     assert_eq!(closed["items"][0]["target_label"], "Contenu effacé");
     assert_eq!(closed["items"][0]["target_url_thumb"], Value::Null);
     assert_eq!(closed["items"][0]["target_author_id"], BOB);

@@ -13,11 +13,15 @@
     visible,
     defaultVisible,
     onvisible,
+    autoHidden = [],
+    onshowall,
   }: {
     columns: ColumnDef<R>[];
     visible: string[];
     defaultVisible: string[];
     onvisible: (next: string[]) => void;
+    autoHidden?: string[];
+    onshowall?: () => void;
   } = $props();
 
   const ordered = $derived([...visible.map((k) => columns.find((c) => c.key === k)).filter((c): c is ColumnDef<R> => !!c), ...columns.filter((c) => !visible.includes(c.key))]);
@@ -77,7 +81,7 @@
           <span class={['grip', { off: !isOn(col.key) }]}><GripIcon size={14} aria-hidden="true" /></span>
           <label>
             <input type="checkbox" checked={isOn(col.key)} onchange={() => toggle(col.key)} data-testid={GRID.columnOption(col.key)} />
-            <span>{col.label}</span>
+            <span>{col.label}</span>{#if autoHidden.includes(col.key)}<span class="auto">masquée, faute de place</span>{/if}
           </label>
           {#if isOn(col.key)}
             <span class="moves">
@@ -89,6 +93,9 @@
       {/each}
     </ul>
     <div class="foot">
+      {#if autoHidden.length}
+        <Button size="sm" variant="quiet" onclick={onshowall} testid={GRID.columnsShowAll}>Tout afficher ({autoHidden.length} masquée{autoHidden.length > 1 ? 's' : ''})</Button>
+      {/if}
       <Button size="sm" variant="quiet" onclick={() => onvisible(defaultVisible)} testid={GRID.columnsReset}>Réinitialiser</Button>
     </div>
   {/snippet}
@@ -123,6 +130,11 @@
     flex: 1;
     font: var(--text-sm);
     cursor: pointer;
+  }
+  .auto {
+    color: var(--text-muted);
+    font: var(--text-xs);
+    margin-left: auto;
   }
   .grip {
     color: var(--text-muted);

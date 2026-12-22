@@ -179,7 +179,7 @@ Principe : l'application n'est pas un espace de stockage. Tout l'encodage se fai
 | Orientation | appliquée dans les pixels par l'appareil ; un fichier portant une orientation EXIF différente de 1 est refusé |
 | Image pleine | côté long ≤ 2048 px, côté court ≥ 64 px, ≤ 1 536 Kio (1 572 864 octets) |
 | Vignette | produite par l'appareil, côté long ≤ 400 px, même rapport largeur/hauteur que l'image pleine (écart ≤ 1 px), ≤ 100 Kio (102 400 octets) |
-| Qualité de l'encodeur (indicatif, appareil) | jpegli qualité 85, progressif, quantification adaptative, sans mode XYB ; vignette qualité 80 |
+| Qualité de l'encodeur (indicatif, appareil) | jpegli qualité 85, progressif, quantification adaptative, sans mode XYB ; vignette qualité 80 ; si le plafond d'octets est dépassé, la qualité descend par paliers de 5 jusqu'à 50 (`encodeJpegWithin`) |
 | Nombre | 6 par observation, 12 par fiche de nid |
 | Métadonnées | EXIF, XMP, IPTC, commentaires, ICC, MPF, miniatures JFIF et tout octet après la fin d'image retirés par le serveur |
 
@@ -198,7 +198,7 @@ Principe : l'application n'est pas un espace de stockage. Tout l'encodage se fai
 | Son | aucun : retiré sur l'appareil, refusé par le serveur |
 | Affiche | JPEG produit par l'appareil (image vers 1 s ou au milieu si la vidéo est plus courte), mêmes règles qu'une photo mais côté long ≤ 1280 px et ≤ 300 Kio (307 200 octets), plus sa vignette (règles des vignettes de photos) |
 | Nombre | 1 par observation, 2 par fiche de nid |
-| Quota | 512 Mio de vidéos (fichiers et affiches) par utilisateur, réglable (`VIDEO_QUOTA_BYTES_PER_USER`) |
+| Quota | 512 Mio de vidéos (fichiers et affiches) par utilisateur, réglable (`VIDEO_QUOTA_BYTES_PER_USER`) ; 2 Gio de photos par utilisateur, réglable (`PHOTO_QUOTA_BYTES_PER_USER`) |
 | Métadonnées | boîtes `udta`, `meta`, `uuid`, `free`, `skip`, listes d'édition `edts` retirées ; dates de création et de modification mises à zéro |
 
 Sur l'appareil, une vidéo de galerie de plus de 30 s est raccourcie à une fenêtre de 30 s choisie par l'utilisateur avant l'envoi.
@@ -226,6 +226,7 @@ Sur l'appareil, une vidéo de galerie de plus de 30 s est raccourcie à une fen�
 | `video_frame_rate_exceeded` | 422 | plus de 30,5 images par seconde en moyenne |
 | `video_bitrate_exceeded` | 422 | débit moyen > 4 Mbit/s |
 | `video_quota_exceeded` | 409 | le quota vidéo de l'utilisateur serait dépassé |
+| `photo_quota_exceeded` | 409 | le quota de photos de l'utilisateur serait dépassé (octets des photos, corbeille comprise ; `PHOTO_QUOTA_BYTES_PER_USER`, 2 Gio par défaut) |
 | `storage_full` | 507 | quota global de stockage des médias atteint |
 | `upload_offset_mismatch` | 409 | morceau qui ne commence pas à l'octet attendu (en-tête `Upload-Offset`) |
 | `upload_checksum_mismatch` | 422 | empreinte SHA-256 du fichier reçu différente de celle annoncée |

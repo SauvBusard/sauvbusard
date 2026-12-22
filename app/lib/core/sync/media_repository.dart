@@ -4,6 +4,8 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_client.dart';
+import '../api/models.dart';
+import '../api/problem.dart';
 import '../auth/session.dart';
 import '../db/database.dart';
 import '../db/db_provider.dart';
@@ -47,11 +49,12 @@ class MediaRepository {
   Stream<List<PhotosLocalData>> watchPhotos({
     String? observationId,
     String? nestId,
+    bool includeDeleted = false,
   }) {
     return (db.select(db.photosLocal)
           ..where(
             (p) =>
-                p.deletedAt.isNull() &
+                (includeDeleted ? const Constant(true) : p.deletedAt.isNull()) &
                 (observationId != null
                     ? p.observationId.equals(observationId)
                     : p.nestId.equals(nestId ?? '')),
@@ -63,11 +66,12 @@ class MediaRepository {
   Stream<List<VideosLocalData>> watchVideos({
     String? observationId,
     String? nestId,
+    bool includeDeleted = false,
   }) {
     return (db.select(db.videosLocal)
           ..where(
             (v) =>
-                v.deletedAt.isNull() &
+                (includeDeleted ? const Constant(true) : v.deletedAt.isNull()) &
                 (observationId != null
                     ? v.observationId.equals(observationId)
                     : v.nestId.equals(nestId ?? '')),
@@ -122,6 +126,42 @@ class MediaRepository {
       VideosLocalCompanion(deletedAt: Value(clock.now().toUtc())),
     );
     await sync.syncNow();
+  }
+
+  Future<bool> restorePhoto(String id) async {
+    final local = await (db.select(
+      db.photosLocal,
+    )..where((p) => p.id.equals(id))).getSingleOrNull();
+    if (local != null) {
+      await (db.update(db.photosLocal)..where((p) => p.id.equals(id))).write(
+        const PhotosLocalCompanion(deletedAt: Value(null)),
+      );
+      return true;
+    }
+    return _restoreRemote(TrashType.photo, id);
+  }
+
+  Future<bool> restoreVideo(String id) async {
+    final local = await (db.select(
+      db.videosLocal,
+    )..where((v) => v.id.equals(id))).getSingleOrNull();
+    if (local != null) {
+      await (db.update(db.videosLocal)..where((v) => v.id.equals(id))).write(
+        const VideosLocalCompanion(deletedAt: Value(null)),
+      );
+      return true;
+    }
+    return _restoreRemote(TrashType.video, id);
+  }
+
+  Future<bool> _restoreRemote(TrashType type, String id) async {
+    try {
+      await api.restoreFromTrash(type, id);
+    } on ApiException {
+      return false;
+    }
+    await sync.syncNow();
+    return true;
   }
 }
 

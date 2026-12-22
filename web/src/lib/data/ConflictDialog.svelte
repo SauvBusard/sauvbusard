@@ -2,6 +2,7 @@
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import { SHELL } from '../../app/testids';
+  import { describeEditor } from './conflict';
   import { dataState } from './index.svelte';
 
   const current = $derived(dataState.conflicts[0] ?? null);
@@ -12,19 +13,12 @@
     open = current !== null;
   });
 
-  const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
-
   function show(value: unknown): string {
     if (value === null || value === undefined || value === '') return '—';
     if (typeof value === 'boolean') return value ? 'oui' : 'non';
     if (Array.isArray(value)) return value.length ? value.map(show).join(', ') : '—';
     if (typeof value === 'object') return JSON.stringify(value);
     return String(value);
-  }
-
-  function when(iso: string | null): string {
-    const date = iso ? new Date(iso) : null;
-    return date && !Number.isNaN(date.getTime()) ? ` L’autre version date de ${time.format(date)}.` : '';
   }
 
   async function keep() {
@@ -46,7 +40,7 @@
   <Dialog
     bind:open
     title="Cette fiche a été modifiée sur un autre appareil"
-    description="{current.title} : rien n’a été enregistré.{when(current.updatedAt)}"
+    description="{current.title} : rien n’a été enregistré. {describeEditor(current.updatedAt, current.updatedBy)}"
     width={560}
     {busy}
     closable={false}

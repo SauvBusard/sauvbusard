@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { loadReference, reference } from '../../app/reference.svelte';
   import { href, navigate } from '../../app/router.svelte';
-  import { ApiError, manager, problemMessage, session } from '../../lib/session/index.svelte';
+  import { ApiError, fieldMessage, manager, problemMessage, session } from '../../lib/session/index.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Checkbox from '../../lib/ui/Checkbox.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
@@ -56,7 +56,7 @@
     } catch (err) {
       if (err instanceof ApiError && err.code === 'pseudonym_taken') fieldErrors = { pseudonym: 'Ce pseudonyme est déjà utilisé.' };
       else if (err instanceof ApiError && err.problem?.errors?.length)
-        fieldErrors = Object.fromEntries(err.problem.errors.map((f) => [f.field, f.message]));
+        fieldErrors = Object.fromEntries(err.problem.errors.map((f) => [f.field, fieldMessage(f.message)]));
       error = problemMessage(err);
     } finally {
       busy = false;

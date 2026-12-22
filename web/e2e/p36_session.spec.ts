@@ -114,7 +114,7 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await expect(tid(page, 'auth.error')).toContainText('Compte suspendu')
   })
 
-  await step.bug('P36.10b', 'Compte refusé avec son motif', 'seed-refuse-purgé-par-la-rétention', async () => {
+  await step('P36.10b', 'Compte refusé avec son motif', async () => {
     await login(page, 'obs_refuse')
     await expect(tid(page, 'auth.error')).toContainText('Compte refusé : Compte de test refusé')
   })

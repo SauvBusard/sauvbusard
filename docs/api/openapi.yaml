@@ -454,6 +454,39 @@ paths:
                 items: { $ref: '#/components/schemas/SecurityEvent' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /me/sessions:
+    get:
+      tags: [me]
+      operationId: listSessions
+      description: |
+        Active sessions of the caller: one per refresh-token family that still has a live token (not revoked, not expired), most recently used first.
+        `device` is a coarse family derived from the User-Agent at login ("Firefox sur Linux", "Application SauvBusard"), null when unknown; no IP address is stored.
+        `created_at` is the oldest retained token of the family (revoked tokens are purged after 30 days), `last_used_at` the last refresh.
+      responses:
+        '200':
+          description: Sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/sessions/{id}:
+    delete:
+      tags: [me]
+      operationId: revokeSession
+      description: 'Revokes one session of the caller (the current one included, which then behaves like a logout). Its access token stops working at once. 404 for an unknown, already revoked or foreign session.'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /me/trash:
     get:
       tags: [me]
@@ -1865,6 +1898,14 @@ paths:
         - name: actor_id
           in: query
           schema: { type: string, format: uuid }
+        - name: entity_type
+          in: query
+          description: 'Target filter. Alone: all entries of that type.'
+          schema: { type: string, enum: [observation, nest, export] }
+        - name: entity_id
+          in: query
+          description: 'Needs entity_type (422 otherwise). For `export`, the exact query string recorded.'
+          schema: { type: string }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -2054,6 +2095,8 @@ paths:
         "Bordereau de nids", one row per nest. Default: public columns of `nests.csv` (docs/analytics.md), blurred, no auth needed.
         `exact=true` requires a coordinator (only nests of their sectors) or admin: adds `national_code`, `local_code`, `commune_insee`, `lieu_dit`,
         `failure_cause`, `remarks` and exact coordinates; audited (entity_type `export`). Farmer contact is never exported.
+        `nest_id` (only with `exact=true`, ignored otherwise) restricts the export to one nest: 404 when it is absent or in the trash, 403 unless the caller is
+        admin with a 2FA session or coordinates the nest's sector. The access is also audited as entity_type `nest`, entity_id the nest.
       parameters:
         - $ref: '#/components/parameters/Year'
         - $ref: '#/components/parameters/SpeciesList'
@@ -2063,6 +2106,10 @@ paths:
         - name: exact
           in: query
           schema: { type: boolean, default: false }
+        - name: nest_id
+          in: query
+          description: 'One nest, exact export only'
+          schema: { type: string, format: uuid }
       responses:
         '200':
           description: CSV
@@ -2071,6 +2118,7 @@ paths:
               schema: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /admin/snapshot/refresh:
     post:
@@ -2235,7 +2283,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     MediaConflict:
-      description: '`media_limit_reached`, `video_quota_exceeded`, or `upload_offset_mismatch` (with header `Upload-Offset`)'
+      description: '`media_limit_reached`, `video_quota_exceeded`, `photo_quota_exceeded`, or `upload_offset_mismatch` (with header `Upload-Offset`)'
       headers:
         Upload-Offset:
           description: Current `received_bytes`, only with `upload_offset_mismatch`
@@ -2281,7 +2329,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed]
+          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed]
         detail: { type: string }
         errors:
           type: array
@@ -2294,6 +2342,13 @@ components:
         server_record:
           type: object
           description: Present with code `stale`
+        updated_at:
+          type: string
+          format: date-time
+          description: 'Present with code `stale` on the PUT routes: version of the stored record (same as `server_record.updated_at`)'
+        updated_by_pseudonym:
+          type: [string, 'null']
+          description: 'Present with code `stale` on the PUT routes: pseudonym of the last account that wrote the record. null when unknown (written before this field existed), when the editor is blocked by the caller, or when the caller is not allowed to see the record exactly. Trash and restore through /trash count as writes only when made by the owner routes (DELETE /observations, DELETE /nests).'
 
     AccountStatus:
       type: string
@@ -2358,6 +2413,16 @@ components:
       required: [code]
       properties:
         code: { type: string, pattern: '^[0-9]{6}$' }
+    Session:
+      type: object
+      required: [id, current, device, web, created_at, last_used_at]
+      properties:
+        id: { type: string, description: 'Opaque; equals the `sid` claim of the access tokens of that session' }
+        current: { type: boolean, description: 'The session of the access token used for this call' }
+        device: { type: [string, 'null'] }
+        web: { type: boolean, description: 'Cookie session of the web site' }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time }
     SecurityEvent:
       type: object
       required: [kind, at, by_admin]
@@ -2376,7 +2441,7 @@ components:
         mode: { type: string, enum: [anonymise, delete] }
     TrashItem:
       type: object
-      required: [type, id, author_id, author_pseudonym, label, deleted_at, purge_at, parent_type, parent_id]
+      required: [type, id, author_id, author_pseudonym, label, deleted_at, purge_at, parent_type, parent_id, children_count]
       properties:
         type: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video] }
         id: { type: string, format: uuid }
@@ -2389,6 +2454,7 @@ components:
         parent_id: { type: [string, 'null'], format: uuid }
         bytes: { type: [integer, 'null'], description: 'Media only' }
         url_thumb: { type: [string, 'null'], description: 'Photo thumbnail or video poster thumbnail' }
+        children_count: { type: integer, description: 'Nests only (0 otherwise): visits and chicks trashed together with the nest. They are not listed on their own and come back with the nest when it is restored.' }
     TrashPage:
       type: object
       required: [items, next_cursor]
@@ -2466,12 +2532,13 @@ components:
         expires_at: { type: string, format: date-time }
     AdminSummary:
       type: object
-      required: [users_by_status, pending_count, open_reports, deletion_pending_count, dead_counts, trash_items, media_bytes, media_cap_bytes, database_bytes]
+      required: [users_by_status, pending_count, oldest_pending_at, open_reports, deletion_pending_count, dead_counts, trash_items, media_bytes, media_cap_bytes, database_bytes]
       properties:
         users_by_status:
           type: object
           additionalProperties: { type: integer }
         pending_count: { type: integer }
+        oldest_pending_at: { type: [string, 'null'], format: date-time, description: 'created_at of the oldest pending account, null when none: the client computes the age' }
         open_reports: { type: integer, description: 'Targets with open reports' }
         deletion_pending_count: { type: integer }
         dead_counts:
@@ -2597,7 +2664,7 @@ components:
         accepted_terms_version: { type: string, example: '2026-12-21' }
     AdminReportGroup:
       type: object
-      required: [target_type, target_id, target_author_id, target_author_pseudonym, target_label, target_url_thumb, under_review, status, open_count, first_reported_at, reports]
+      required: [target_type, target_id, target_author_id, target_author_pseudonym, target_label, target_url_thumb, under_review, status, open_count, first_reported_at, decision, resolved_at, reports]
       properties:
         target_type: { $ref: '#/components/schemas/ReportTargetType' }
         target_id: { type: string, format: uuid }
@@ -2609,6 +2676,8 @@ components:
         status: { type: string, enum: [open, dismissed, actioned] }
         open_count: { type: integer }
         first_reported_at: { type: string, format: date-time }
+        decision: { type: [string, 'null'], enum: [dismiss, trash, suspend, trash_and_suspend, null], description: 'Decision that closed the group; null while open' }
+        resolved_at: { type: [string, 'null'], format: date-time, description: 'null while open' }
         reports:
           type: array
           items:
@@ -3003,7 +3072,7 @@ components:
     MediaLimits:
       type: object
       description: Constants of docs/domain/reference.md "Médias", except the quotas, which come from server configuration
-      required: [photo_max_long_side, photo_min_short_side, photo_max_bytes, thumb_max_long_side, thumb_max_bytes, photo_max_per_observation, photo_max_per_nest, video_max_long_side, video_max_short_side, video_max_fps, video_min_duration_ms, video_max_duration_ms, video_target_bitrate_bps, video_max_bitrate_bps, video_max_bytes, video_audio, video_max_per_observation, video_max_per_nest, video_chunk_bytes, poster_max_long_side, poster_max_bytes, video_quota_bytes_per_user]
+      required: [photo_max_long_side, photo_min_short_side, photo_max_bytes, thumb_max_long_side, thumb_max_bytes, photo_max_per_observation, photo_max_per_nest, video_max_long_side, video_max_short_side, video_max_fps, video_min_duration_ms, video_max_duration_ms, video_target_bitrate_bps, video_max_bitrate_bps, video_max_bytes, video_audio, video_max_per_observation, video_max_per_nest, video_chunk_bytes, poster_max_long_side, poster_max_bytes, video_quota_bytes_per_user, photo_quota_bytes_per_user]
       properties:
         photo_max_long_side: { type: integer, enum: [2048] }
         photo_min_short_side: { type: integer, enum: [64] }
@@ -3027,6 +3096,7 @@ components:
         poster_max_long_side: { type: integer, enum: [1280] }
         poster_max_bytes: { type: integer, enum: [307200] }
         video_quota_bytes_per_user: { type: integer, description: 'From VIDEO_QUOTA_BYTES_PER_USER (default 536870912); videos and posters count' }
+        photo_quota_bytes_per_user: { type: integer, description: 'From PHOTO_QUOTA_BYTES_PER_USER (default 2147483648); full-size photo bytes count, trash included. Upload past it: 409 `photo_quota_exceeded`' }
 
     NestInput:
       allOf:
@@ -3456,9 +3526,11 @@ components:
         geometry: { $ref: '#/components/schemas/GeoJsonPolygon' }
         properties:
           type: object
-          required: [name, coordinator_pseudonyms]
+          required: [name, coordinator_pseudonyms, season_year, season_nest_count]
           properties:
             name: { type: string }
+            season_year: { type: integer, description: 'Current season: UTC year of the server clock' }
+            season_nest_count: { type: integer, description: 'Non-deleted nests of that season in the sector (same count as /stats)' }
             coordinator_pseudonyms:
               type: array
               items: { type: string }

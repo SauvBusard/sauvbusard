@@ -7,6 +7,7 @@
   import NumberField from '../../../lib/ui/NumberField.svelte';
   import { toCsv } from '../../../lib/export/csv';
   import { downloadText } from '../../../lib/export/download';
+  import { exportFileName, objectOf, scopeOf } from '../../../lib/export/filename';
   import type { ChartSpec } from '../../../lib/opendata/charts';
   import { exportChartPng } from '../../../lib/opendata/exportPng';
   import { palette } from '../../../lib/opendata/plot.svelte';
@@ -157,10 +158,10 @@
   });
 
   function exportPng() {
-    if (spec) void exportChartPng(spec, snapshot.manifest?.generated_at ?? null, filename);
+    if (spec) void exportChartPng(spec, snapshot.manifest?.generated_at ?? null, exportFileName(objectOf(filename), scopeOf(spec.subtitle), 'png'));
   }
   function exportCsv() {
-    if (spec) downloadText(toCsv(spec.columns, spec.rows), `${filename}.csv`);
+    if (spec) downloadText(toCsv(spec.columns, spec.rows), exportFileName(objectOf(filename), scopeOf(spec.subtitle), 'csv'));
   }
 </script>
 

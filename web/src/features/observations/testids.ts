@@ -8,6 +8,7 @@ export const TID = {
   report: 'panel.report',
   block: 'panel.block',
   copyLink: 'panel.copy_link',
+  auditLink: 'obs.audit_link',
   trash: 'panel.trash',
   sendToPhone: 'panel.send_to_phone',
   phoneDialog: 'panel.phone.dialog',

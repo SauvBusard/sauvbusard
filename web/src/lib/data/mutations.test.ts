@@ -244,6 +244,17 @@ describe('412 conflicts', () => {
     expect(keepMine).toHaveBeenCalledWith('v9');
   });
 
+  it('keeps the editor pseudonym of a conflict, null when blank', () => {
+    const { m } = rig();
+    const keepMine = vi.fn(async () => {});
+    m.reportStale({ title: 'Fiche', mine: { a: 1 }, record: { updated_at: 'v9', a: 2 }, updatedBy: 'obs_alice', keepMine });
+    m.reportStale({ title: 'Fiche', mine: { a: 1 }, record: { updated_at: 'v9', a: 2, updated_by_pseudonym: '  ' }, keepMine });
+    expect(m.conflicts.map((c) => c.updatedBy)).toEqual(['obs_alice', null]);
+    expect(m.conflicts.map((c) => c.updatedAt)).toEqual(['v9', 'v9']);
+    m.reportStale({ title: 'Fiche', mine: { a: 1 }, record: { updated_at: 'v9', a: 2 }, updatedAt: '2026-12-22T09:00:00Z', keepMine });
+    expect(m.conflicts[2]!.updatedAt).toBe('2026-12-22T09:00:00Z');
+  });
+
   it('conflictRows compares structurally', () => {
     expect(conflictRows({ moves: [1, 2], x: null }, { moves: [1, 2] })).toEqual([]);
   });
@@ -263,5 +274,12 @@ describe('failures', () => {
     await p;
     m.reset();
     expect(m.undoStack).toHaveLength(0);
+  });
+});
+
+describe('describeFailure language', () => {
+  it('never shows an English server detail', () => {
+    expect(describeFailure({ index: 0, id: 'a', status: 'invalid', error: { code: 'validation', detail: 'at most 512 characters' } })).toBe('512 caractères au plus.');
+    expect(describeFailure({ index: 0, id: 'a', status: 'forbidden', error: { code: 'forbidden', detail: 'terms_required' } })).toBe('Valeur invalide.');
   });
 });

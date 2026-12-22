@@ -45,8 +45,8 @@
         },
         {
           "species": "pygargus",
-          "pairs_observed": 8,
-          "nests_located": 6,
+          "pairs_observed": 9,
+          "nests_located": 7,
           "nests_with_intervention": 1,
           "nests_failed": 1,
           "nests_success": 0,
@@ -72,8 +72,8 @@
       ],
       "totals": {
         "species": null,
-        "pairs_observed": 12,
-        "nests_located": 10,
+        "pairs_observed": 13,
+        "nests_located": 11,
         "nests_with_intervention": 5,
         "nests_failed": 1,
         "nests_success": 1,
@@ -478,8 +478,8 @@
         },
         {
           "species": "pygargus",
-          "pairs_observed": 8,
-          "nests_located": 6,
+          "pairs_observed": 9,
+          "nests_located": 7,
           "nests_with_intervention": 1,
           "nests_failed": 1,
           "nests_success": 0,
@@ -505,8 +505,8 @@
       ],
       "totals": {
         "species": null,
-        "pairs_observed": 12,
-        "nests_located": 10,
+        "pairs_observed": 13,
+        "nests_located": 11,
         "nests_with_intervention": 5,
         "nests_failed": 1,
         "nests_success": 1,
@@ -627,7 +627,7 @@
         "code": "88",
         "observations": 19,
         "observers": 5,
-        "nests": 3,
+        "nests": 4,
         "nests_success": 0,
         "nests_failed": 0,
         "success_rate": null,
@@ -671,7 +671,7 @@
         "code": "44",
         "observations": 66,
         "observers": 6,
-        "nests": 12,
+        "nests": 13,
         "nests_success": 1,
         "nests_failed": 1,
         "success_rate": 0.5,
@@ -718,7 +718,7 @@
         "year": 2026,
         "observations": 66,
         "observers": 6,
-        "nests": 12,
+        "nests": 13,
         "nests_success": 1,
         "nests_failed": 1,
         "success_rate": 0.5,
@@ -846,6 +846,14 @@
         "fledged_total": 0
       },
       {
+        "code": null,
+        "nests": 2,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
         "code": "AVO",
         "nests": 1,
         "nests_success": 0,
@@ -876,14 +884,6 @@
         "nests_failed": 0,
         "success_rate": 1,
         "fledged_total": 4
-      },
-      {
-        "code": null,
-        "nests": 1,
-        "nests_success": 0,
-        "nests_failed": 1,
-        "success_rate": 0,
-        "fledged_total": 0
       }
     ],
     "y2025": [
@@ -1056,6 +1056,14 @@
         "fledged_total": 0
       },
       {
+        "code": null,
+        "nests": 2,
+        "nests_success": 0,
+        "nests_failed": 1,
+        "success_rate": 0,
+        "fledged_total": 0
+      },
+      {
         "code": "AVO",
         "nests": 1,
         "nests_success": 0,
@@ -1086,14 +1094,6 @@
         "nests_failed": 0,
         "success_rate": 1,
         "fledged_total": 4
-      },
-      {
-        "code": null,
-        "nests": 1,
-        "nests_success": 0,
-        "nests_failed": 1,
-        "success_rate": 0,
-        "fledged_total": 0
       }
     ],
     "y2025.r44": [
@@ -1190,6 +1190,14 @@
         "small": true
       },
       {
+        "code": null,
+        "finished": 1,
+        "success_rate": 0,
+        "low": 0,
+        "high": 0.793,
+        "small": true
+      },
+      {
         "code": "AVO",
         "finished": 0,
         "success_rate": null,
@@ -1219,14 +1227,6 @@
         "success_rate": 1,
         "low": 0.207,
         "high": 1,
-        "small": true
-      },
-      {
-        "code": null,
-        "finished": 1,
-        "success_rate": 0,
-        "low": 0,
-        "high": 0.793,
         "small": true
       }
     ],
@@ -1400,6 +1400,14 @@
         "small": true
       },
       {
+        "code": null,
+        "finished": 1,
+        "success_rate": 0,
+        "low": 0,
+        "high": 0.793,
+        "small": true
+      },
+      {
         "code": "AVO",
         "finished": 0,
         "success_rate": null,
@@ -1429,14 +1437,6 @@
         "success_rate": 1,
         "low": 0.207,
         "high": 1,
-        "small": true
-      },
-      {
-        "code": null,
-        "finished": 1,
-        "success_rate": 0,
-        "low": 0,
-        "high": 0.793,
         "small": true
       }
     ],
@@ -1547,7 +1547,7 @@
       },
       "88": {
         "nests": {
-          "value": 3,
+          "value": 4,
           "baseline": 2.667
         },
         "rate": {
@@ -1675,7 +1675,7 @@
     "y2026": [
       {
         "code": "NON",
-        "nests": 7,
+        "nests": 8,
         "nests_success": 0,
         "nests_failed": 1,
         "success_rate": 0,
@@ -1861,7 +1861,7 @@
     "y2026.r44": [
       {
         "code": "NON",
-        "nests": 7,
+        "nests": 8,
         "nests_success": 0,
         "nests_failed": 1,
         "success_rate": 0,

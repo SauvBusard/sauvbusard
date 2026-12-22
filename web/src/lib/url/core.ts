@@ -51,6 +51,9 @@ export const PARAMS: Record<string, ParamSpec> = {
   sexe: { kind: 'list' },
   type: { kind: 'enum', values: ['photo', 'video'] },
   role: { kind: 'enum', values: ['observer', 'coordinator', 'admin'] },
+  journal: { kind: 'enum', values: ['actions', 'acces'], default: 'actions' },
+  cible: { kind: 'enum', values: ['observation', 'nest', 'export'] },
+  cibleid: { kind: 'text', max: 300 },
 };
 
 const registered: Record<string, ParamSpec> = {};

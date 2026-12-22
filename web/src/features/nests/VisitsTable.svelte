@@ -92,7 +92,7 @@
 </script>
 
 <section class="block" data-testid={TID.visits}>
-  <h3>Visites <span class="n tnum">{rows.length}</span></h3>
+  <h2>Visites <span class="n tnum">{rows.length}</span></h2>
   <DataTable
     {rows}
     {columns}
@@ -147,7 +147,7 @@
     display: grid;
     gap: var(--space-2);
   }
-  h3 {
+  h2 {
     font: var(--title-sm);
   }
   .n {

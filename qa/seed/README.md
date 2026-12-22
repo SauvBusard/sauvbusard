@@ -4,7 +4,7 @@ Entièrement fictif : pseudonymes `obs_*`, aucun email (connexion par pseudonyme
 
 | Fichier | Rôle |
 |---|---|
-| `build.mjs` | génère `dataset.json` et `ids.json` (PRNG fixe, résultat déterministe ; `--now <ISO>` fixe l'instant de référence des comptes récents, défaut `2026-06-15T10:00:00Z`) |
+| `build.mjs` | génère `dataset.json` et `ids.json` (PRNG fixe, résultat déterministe ; `--now <ISO>` fixe l'instant de référence des comptes récents, défaut `2026-06-15T10:00:00Z` ; `--out <dossier>` change le dossier d'écriture) |
 | `zones.mjs` | rectangles par département (54, 55, 88), tous dans Grand Est (`44`) |
 | `dataset.json` | entrée de `sauvbusard-server seed` (format : `docs/architecture.md` §11) |
 | `ids.json` | nom symbolique (`OBS_ALICE_1`, `NEST_BRUNO`, `SECTOR_NORD`, `USER_ALICE`, ...) vers UUIDv7 fixe |
@@ -36,8 +36,9 @@ Chaque compte a un `status` (`active` sauf indication). Pas de champ `email`.
 | `obs_suspendu` | `suspended` | motif « Compte de test suspendu » |
 | `obs_temoin1`, `obs_temoin2` | `active` | ont chacun signalé `PHOTO_BRUNO_1` (motif `inappropriate`) |
 | `obs_regles` | `active` | `terms_version` `2026-01-01` (règles antérieures à `TERMS_VERSION`) |
+| `admin_sans2fa` | `active` | administrateur sans 2FA (P45 étape 7) |
 
-Les dates relatives (`obs_attente*`, `obs_refuse`, `obs_suspendu`) se calculent depuis `--now`. Le serveur efface les comptes `pending` après 30 jours et les `rejected` 30 jours après le refus avec l'horloge réelle : pour un seed vieux, régénérer avec `node seed/build.mjs --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)"` avant `seed` (ne pas committer ce résultat).
+Les dates relatives (`obs_attente*`, `obs_refuse`, `obs_suspendu`) se calculent depuis `--now`. Le serveur efface les comptes `pending` après 30 jours et les `rejected` 30 jours après le refus avec l'horloge réelle : `qa/run.sh` génère donc son propre seed dans un dossier temporaire (`build.mjs --now <maintenant> --out <dossier>`) ; les observations, nids et valeurs de `expected.json` ne dépendent pas de `--now`. Le nid `NEST_SUD` (Neufchâteau, 88) tombe dans `qa/fixtures/secteur_sud.geojson`.
 
 ### Secrets QA (fictifs, jamais utilisés ailleurs)
 

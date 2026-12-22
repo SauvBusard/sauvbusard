@@ -207,15 +207,16 @@ Widget obsApp(
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: themeFor(mode),
-        home: MediaQuery(
-          data: MediaQueryData(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
             size: const Size(412, 892),
             textScaler: TextScaler.linear(scale),
           ),
-          child: location == null
-              ? screen
-              : AppShell(location: location, child: screen),
+          child: child!,
         ),
+        home: location == null
+            ? screen
+            : AppShell(location: location, child: screen),
       ),
     ),
   );

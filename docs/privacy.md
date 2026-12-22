@@ -70,7 +70,7 @@ Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œu
 | Compte dont la suppression est demandée | délai de grâce de 28 jours (annulable), puis effacement ; immédiat sur « Effacer immédiatement » ou action d'un admin |
 | Contenu supprimé (observations, nids, visites, poussins, photos, vidéos) | corbeille de 90 jours (restauration possible), puis effacement définitif, fichiers compris ; immédiat sur « Supprimer définitivement » ou « Vider la corbeille » |
 | Envoi de vidéo inachevé | 24 h sans progrès, puis effacement |
-| Jetons de rafraîchissement | 30 jours après expiration ou révocation |
+| Jetons de rafraîchissement et libellé d'appareil de la session (famille du navigateur et du système tirée du User-Agent, ex. « Firefox sur Linux » ; aucune adresse IP) | 30 jours après expiration ou révocation ; visible et révocable par l'utilisateur (`GET /me/sessions`, `DELETE /me/sessions/{id}`) |
 | Audit d'accès | 1 an |
 | Signalement | ouvert jusqu'à la décision, puis 1 an après la décision (preuve de la modération, récidive), puis effacement ; auteur du signalement remplacé par « compte effacé » si son compte est supprimé |
 | Masquages | jusqu'à « Ne plus masquer » ou suppression de l'un des deux comptes |
@@ -108,7 +108,7 @@ Politique et fiches des stores : indiquer le signalement dans l'app, le masquage
 
 ## 7. Sécurité
 
-TLS obligatoire, argon2id, jetons courts et rotation, 2FA TOTP facultative (obligatoire pour l'administration), validation humaine des comptes, session web à cookie `HttpOnly`/`SameSite=Strict` pour tous les utilisateurs du site (12 h au plus, 2 h d'inactivité, jeton d'accès en mémoire seulement) et CSP stricte, exports CSV du site sans contact agriculteur, limitation de débit, floutage côté serveur, contact agriculteur isolé, audit des accès exacts, sauvegardes chiffrées chez l'hébergeur objet, dépendances surveillées (Dependabot, OSV, cargo-deny, CodeQL, Trivy). Les jeux de données de test sont entièrement fictifs.
+TLS obligatoire, argon2id, jetons courts et rotation, 2FA TOTP facultative (obligatoire pour l'administration), validation humaine des comptes, session web à cookie `HttpOnly`/`SameSite=Strict` pour tous les utilisateurs du site (24 h au plus, ou 30 jours glissants avec « Rester connecté », sans coupure d'inactivité ; jeton d'accès en mémoire seulement) et CSP stricte, exports CSV du site sans contact agriculteur, limitation de débit, floutage côté serveur, contact agriculteur isolé, audit des accès exacts, sauvegardes chiffrées chez l'hébergeur objet, dépendances surveillées (Dependabot, OSV, cargo-deny, CodeQL, Trivy). Les jeux de données de test sont entièrement fictifs.
 
 ## 8. Analyse d'impact (AIPD)
 

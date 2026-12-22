@@ -549,17 +549,17 @@ pub async fn empty_mine(state: &AppState, actor: &Actor) -> ApiResult<()> {
 }
 
 const UNION: &str = "
-SELECT 'observation' AS type, o.id AS id, o.author_id AS author_id, o.deleted_at AS deleted_at, NULL AS parent_type, NULL AS parent_id, NULL AS bytes, o.species AS species, o.observed_at AS label_date FROM observations o WHERE o.deleted_at IS NOT NULL
+SELECT 'observation' AS type, o.id AS id, o.author_id AS author_id, o.deleted_at AS deleted_at, NULL AS parent_type, NULL AS parent_id, NULL AS bytes, o.species AS species, o.observed_at AS label_date, 0 AS children FROM observations o WHERE o.deleted_at IS NOT NULL
 UNION ALL
-SELECT 'nest', n.id, n.author_id, n.deleted_at, NULL, NULL, NULL, n.species, CAST(n.season_year AS TEXT) FROM nests n WHERE n.deleted_at IS NOT NULL
+SELECT 'nest', n.id, n.author_id, n.deleted_at, NULL, NULL, NULL, n.species, CAST(n.season_year AS TEXT), (SELECT COUNT(*) FROM nest_visits v WHERE v.nest_id = n.id AND v.deleted_at = n.deleted_at) + (SELECT COUNT(*) FROM nest_chicks c WHERE c.nest_id = n.id AND c.deleted_at = n.deleted_at) FROM nests n WHERE n.deleted_at IS NOT NULL
 UNION ALL
-SELECT 'nest_visit', v.id, v.author_id, v.deleted_at, 'nest', v.nest_id, NULL, n.species, v.visited_at FROM nest_visits v JOIN nests n ON n.id = v.nest_id WHERE v.deleted_at IS NOT NULL AND (n.deleted_at IS NULL OR n.deleted_at <> v.deleted_at)
+SELECT 'nest_visit', v.id, v.author_id, v.deleted_at, 'nest', v.nest_id, NULL, n.species, v.visited_at, 0 FROM nest_visits v JOIN nests n ON n.id = v.nest_id WHERE v.deleted_at IS NOT NULL AND (n.deleted_at IS NULL OR n.deleted_at <> v.deleted_at)
 UNION ALL
-SELECT 'nest_chick', c.id, c.author_id, c.deleted_at, 'nest', c.nest_id, NULL, n.species, c.created_at FROM nest_chicks c JOIN nests n ON n.id = c.nest_id WHERE c.deleted_at IS NOT NULL AND (n.deleted_at IS NULL OR n.deleted_at <> c.deleted_at)
+SELECT 'nest_chick', c.id, c.author_id, c.deleted_at, 'nest', c.nest_id, NULL, n.species, c.created_at, 0 FROM nest_chicks c JOIN nests n ON n.id = c.nest_id WHERE c.deleted_at IS NOT NULL AND (n.deleted_at IS NULL OR n.deleted_at <> c.deleted_at)
 UNION ALL
-SELECT 'photo', p.id, p.author_id, p.deleted_at, CASE WHEN p.observation_id IS NOT NULL THEN 'observation' ELSE 'nest' END, COALESCE(p.observation_id, p.nest_id), p.bytes, NULL, p.created_at FROM photos p WHERE p.deleted_at IS NOT NULL
+SELECT 'photo', p.id, p.author_id, p.deleted_at, CASE WHEN p.observation_id IS NOT NULL THEN 'observation' ELSE 'nest' END, COALESCE(p.observation_id, p.nest_id), p.bytes, NULL, p.created_at, 0 FROM photos p WHERE p.deleted_at IS NOT NULL
 UNION ALL
-SELECT 'video', v.id, v.author_id, v.deleted_at, CASE WHEN v.observation_id IS NOT NULL THEN 'observation' ELSE 'nest' END, COALESCE(v.observation_id, v.nest_id), v.bytes + v.poster_bytes, NULL, v.created_at FROM videos v WHERE v.deleted_at IS NOT NULL AND v.status = 'ready'
+SELECT 'video', v.id, v.author_id, v.deleted_at, CASE WHEN v.observation_id IS NOT NULL THEN 'observation' ELSE 'nest' END, COALESCE(v.observation_id, v.nest_id), v.bytes + v.poster_bytes, NULL, v.created_at, 0 FROM videos v WHERE v.deleted_at IS NOT NULL AND v.status = 'ready'
 ";
 
 pub struct ListFilter {
@@ -643,6 +643,7 @@ pub async fn list(
             "parent_id": r.get::<Option<String>, _>("parent_id"),
             "bytes": r.get::<Option<i64>, _>("bytes"),
             "url_thumb": url_thumb,
+            "children_count": r.get::<i64, _>("children"),
         }));
         last = Some((deleted_at, id));
     }

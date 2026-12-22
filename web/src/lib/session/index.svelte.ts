@@ -1,16 +1,18 @@
 import { config } from '../../app/config';
+import { hasUnsavedWork } from './unsaved';
 import { SessionManager, gateFor, type SessionSnapshot } from './manager';
 import type { Gate, Me } from './types';
 
 export type { Gate, Me, Role } from './types';
-export { ApiError, problemMessage } from './problem';
+export { ApiError, fieldMessage, problemMessage } from './problem';
 export { gateFor } from './manager';
 
-export const session = $state<SessionSnapshot & { gate: Gate; signedOutReason: string | null }>({
+export const session = $state<SessionSnapshot & { gate: Gate; signedOutReason: string | null; reauth: boolean }>({
   status: 'unknown',
   me: null,
   gate: null,
   signedOutReason: null,
+  reauth: false,
 });
 
 function channel(): BroadcastChannel | null {
@@ -21,7 +23,9 @@ export const manager = new SessionManager({
   transport: { apiUrl: config.apiUrl, fetch: (input, init) => fetch(input, init) },
   locks: typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : null,
   channel: channel(),
+  hasUnsavedWork,
   onChange: (next) => {
+    session.reauth = next.reauth === true;
     session.status = next.status;
     session.me = next.me;
     session.gate = gateFor(next.me);

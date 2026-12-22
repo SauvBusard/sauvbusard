@@ -237,6 +237,13 @@ async fn a_sector_coordinator_restores_a_nest_with_its_cascaded_children() {
     assert_eq!(s, StatusCode::NOT_FOUND);
     let trashed = trash_ids(&app, "/me/trash", ALICE).await;
     assert_eq!(trashed, vec![NEST.to_string()]);
+    let (_, page) = app.get("/me/trash", ALICE).await;
+    let item = &page["items"][0];
+    assert_eq!(item["children_count"], 2);
+    assert_eq!(
+        item["purge_at"],
+        time::fmt(time::parse(item["deleted_at"].as_str().unwrap()).unwrap() + Duration::days(90))
+    );
 
     assert_eq!(
         restore(&app, "nest", NEST, BOB).await,

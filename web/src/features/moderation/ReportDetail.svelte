@@ -16,6 +16,7 @@
     ageLabel,
     AUTO_HIDE_COUNT,
     availability,
+    decisionRecap,
     isLate,
     NOTE_MAX,
     REASON_LABEL,
@@ -116,6 +117,12 @@
   </section>
 
   </div>
+
+  {#if !open && group.decision}
+    <p class="resolution" data-testid={TID.resolution(type, id)}>
+      {decisionRecap(group.decision)}{#if group.resolved_at}, le <time datetime={group.resolved_at}>{formatDateTime(group.resolved_at)}</time>{/if}
+    </p>
+  {/if}
 
   {#if open}
     <section class="decision" aria-labelledby="decision-title">
@@ -249,6 +256,10 @@
     border-left: 2px solid var(--border);
     color: var(--text-muted);
     overflow-wrap: anywhere;
+  }
+  .resolution {
+    margin: 0;
+    font-weight: 600;
   }
   .decision {
     padding-top: var(--space-4);

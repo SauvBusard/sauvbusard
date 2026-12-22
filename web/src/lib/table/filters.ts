@@ -323,3 +323,13 @@ export function clearFilterParams(kind: ListEntity | ListEntity[]): Record<strin
 export function chipLabel(def: FilterDef, value: string): string {
   return def.chip(value);
 }
+
+export function exportFilterParts(kind: ListEntity, params: URLSearchParams, selected = 0): string[] {
+  if (selected > 0) return [`selection ${selected}`];
+  const defs = filtersFor(kind);
+  const values = readFilterValues(params, defs);
+  const parts = defs.filter((d) => values[d.key] !== undefined).map((d) => d.chip(values[d.key]!));
+  const q = params.get('q')?.trim();
+  if (q) parts.push(`recherche ${q}`);
+  return parts;
+}

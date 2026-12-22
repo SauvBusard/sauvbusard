@@ -270,6 +270,12 @@ class ApiClient {
         ],
       );
 
+  Future<MyReportPage> myReports({String? cursor, int limit = 50}) => get(
+        '/me/reports',
+        (d) => MyReportPage.fromJson(d as Map<String, dynamic>),
+        query: {'cursor': ?cursor, 'limit': limit},
+      );
+
   Future<void> unblock(String userId) =>
       delete('/me/blocks/$userId', (_) {});
 

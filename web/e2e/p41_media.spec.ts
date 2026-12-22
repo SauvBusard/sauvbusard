@@ -70,7 +70,7 @@ test('P41 Médias au bureau @web-mock', async ({ page, mock, step }) => {
     sof = (photo._full as Buffer).includes(Buffer.from([0xff, 0xc2]))
   })
 
-  await step.bug('P41.03b', 'Le JPEG envoyé est progressif', 'jpeg-envoyé-en-ligne-de-base', async () => {
+  await step('P41.03b', 'Le JPEG envoyé est progressif', async () => {
     expect(sof).toBe(true)
   })
 

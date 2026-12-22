@@ -10,6 +10,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use chrono::Datelike;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection};
@@ -47,7 +48,28 @@ fn geo_json(body: Value) -> Response {
     res
 }
 
-async fn feature(conn: &mut SqliteConnection, id: &str) -> Result<Option<Value>, sqlx::Error> {
+async fn season_counts(
+    conn: &mut SqliteConnection,
+    season: i32,
+) -> Result<std::collections::HashMap<String, i64>, sqlx::Error> {
+    let rows = sqlx::query(
+        "SELECT sector_id, COUNT(*) AS n FROM nests WHERE season_year = ? AND deleted_at IS NULL AND sector_id IS NOT NULL GROUP BY sector_id",
+    )
+    .bind(season)
+    .fetch_all(conn)
+    .await?;
+    Ok(rows
+        .iter()
+        .map(|r| (r.get("sector_id"), r.get("n")))
+        .collect())
+}
+
+async fn feature(
+    conn: &mut SqliteConnection,
+    id: &str,
+    season: i32,
+    counts: Option<&std::collections::HashMap<String, i64>>,
+) -> Result<Option<Value>, sqlx::Error> {
     let Some(row) = sqlx::query("SELECT id, name, geometry FROM sectors WHERE id = ?")
         .bind(id)
         .fetch_optional(&mut *conn)
@@ -63,11 +85,24 @@ async fn feature(conn: &mut SqliteConnection, id: &str) -> Result<Option<Value>,
     .await?;
     let geometry: Value =
         serde_json::from_str(&row.get::<String, _>("geometry")).unwrap_or(Value::Null);
+    let nest_count = match counts {
+        Some(c) => c.get(id).copied().unwrap_or(0),
+        None => season_counts(&mut *conn, season)
+            .await?
+            .get(id)
+            .copied()
+            .unwrap_or(0),
+    };
     Ok(Some(json!({
         "type": "Feature",
         "id": row.get::<String, _>("id"),
         "geometry": geometry,
-        "properties": { "name": row.get::<String, _>("name"), "coordinator_pseudonyms": pseudonyms },
+        "properties": {
+            "name": row.get::<String, _>("name"),
+            "coordinator_pseudonyms": pseudonyms,
+            "season_year": season,
+            "season_nest_count": nest_count,
+        },
     })))
 }
 
@@ -76,9 +111,11 @@ pub async fn list_sectors(State(state): State<AppState>) -> ApiResult<Response> 
     let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM sectors ORDER BY name, id")
         .fetch_all(&mut *conn)
         .await?;
+    let season = state.clock.now().year();
+    let counts = season_counts(&mut conn, season).await?;
     let mut features = Vec::new();
     for id in ids {
-        if let Some(f) = feature(&mut conn, &id).await? {
+        if let Some(f) = feature(&mut conn, &id, season, Some(&counts)).await? {
             features.push(f);
         }
     }
@@ -163,7 +200,10 @@ pub async fn create_sector(
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     insert_sector(&mut tx, &id, &data, &time::now()).await?;
     geo::recompute_sectors(&mut tx).await?;
-    let f = feature(&mut tx, &id).await?.unwrap_or(Value::Null);
+    let season = state.clock.now().year();
+    let f = feature(&mut tx, &id, season, None)
+        .await?
+        .unwrap_or(Value::Null);
     audit(
         &mut tx,
         &state,
@@ -189,12 +229,16 @@ pub async fn put_sector(
     require_admin(&actor)?;
     let data = parse_sector(&body)?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    if feature(&mut tx, &id).await?.is_none() {
+    let season = state.clock.now().year();
+    if feature(&mut tx, &id, season, None).await?.is_none() {
         return Err(ApiError::not_found());
     }
     insert_sector(&mut tx, &id, &data, &time::now()).await?;
     geo::recompute_sectors(&mut tx).await?;
-    let f = feature(&mut tx, &id).await?.unwrap_or(Value::Null);
+    let season = state.clock.now().year();
+    let f = feature(&mut tx, &id, season, None)
+        .await?
+        .unwrap_or(Value::Null);
     audit(
         &mut tx,
         &state,
@@ -343,6 +387,21 @@ pub async fn list_audit(
     }
     if let Some(v) = p.get("actor_id") {
         qb.push(" AND actor_id = ").push_bind(v.clone());
+    }
+    match (p.get("entity_type"), p.get("entity_id")) {
+        (None, None) => {}
+        (None, Some(_)) => {
+            return Err(ApiError::invalid("entity_type", "required with entity_id"));
+        }
+        (Some(t), id) => {
+            if !["observation", "nest", "export"].contains(&t.as_str()) {
+                return Err(ApiError::invalid("entity_type", "unknown entity type"));
+            }
+            qb.push(" AND entity_type = ").push_bind(t.clone());
+            if let Some(id) = id {
+                qb.push(" AND entity_id = ").push_bind(id.clone());
+            }
+        }
     }
     if let Some((at, rid)) = pair_cursor(&p)? {
         let rid: i64 = rid

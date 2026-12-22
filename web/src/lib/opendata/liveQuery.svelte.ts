@@ -6,12 +6,15 @@ export interface Live<T> {
   loading: boolean;
   error: string;
   ready: boolean;
+  retry: () => void;
 }
 
 export function liveQuery<T extends Record<string, Cell>>(sqlFn: () => string | null, delay = 150): Live<T> {
-  const state = $state<Live<T>>({ rows: [], loading: true, error: '', ready: false });
+  const state = $state<Live<T>>({ rows: [], loading: true, error: '', ready: false, retry: () => (attempt.n += 1) });
+  const attempt = $state({ n: 0 });
   let id = 0;
   $effect(() => {
+    void attempt.n;
     const sql = sqlFn();
     const mine = ++id;
     if (sql === null) {

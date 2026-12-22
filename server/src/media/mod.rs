@@ -87,6 +87,7 @@ pub fn limits(config: &Config) -> Value {
         "poster_max_long_side": POSTER_MAX_LONG_SIDE,
         "poster_max_bytes": POSTER_MAX_BYTES,
         "video_quota_bytes_per_user": config.video_quota_bytes_per_user,
+        "photo_quota_bytes_per_user": config.photo_quota_bytes_per_user,
     })
 }
 

@@ -14,6 +14,8 @@ export const GRID = {
   columns: 'grid.columns',
   columnOption: (key: string) => `grid.columns.option.${key}`,
   columnsReset: 'grid.columns.reset',
+  columnsShowAll: 'grid.columns.show_all',
+  hiddenCue: 'grid.hidden_cue',
   density: 'grid.density',
   densityOption: (d: 'compact' | 'standard' | 'comfortable') => `grid.density.${d}`,
   exportCsv: 'grid.export_csv',

@@ -71,4 +71,31 @@ void main() {
     final stored = await container.read(kvDaoProvider).pref(pendingModerationPref);
     expect('"target_id"'.allMatches(stored!).length, 50);
   });
+
+  test('a retried report keeps its client id and is delivered once', () async {
+    var reachable = false;
+    final adapter = FakeAdapter((o) async {
+      if (!reachable) {
+        throw DioException(requestOptions: o, type: DioExceptionType.connectionError);
+      }
+      return (status: 200, body: o.path.endsWith('/me/blocks') ? [] : {});
+    });
+    final container = _container(db, (o) async => (status: 200, body: null), adapter);
+    final notifier = container.read(blocksProvider.notifier);
+    expect(
+      await notifier.report(target: ReportTarget.photo, targetId: _bruno, reason: 'spam'),
+      ReportOutcome.queued,
+    );
+    await notifier.flush();
+    reachable = true;
+    await Future.wait([notifier.flush(), notifier.flush(), notifier.flush()]);
+    await notifier.flush();
+
+    final posts = adapter.requests.where((r) => r.method == 'POST' && r.path.endsWith('/reports'));
+    final ids = {for (final r in posts) (r.data as Map)['id']};
+    expect(ids, hasLength(1));
+    expect(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-7').hasMatch(ids.single as String), isTrue);
+    expect(posts.length, 3);
+    expect(await container.read(kvDaoProvider).pref(pendingModerationPref), isNull);
+  });
 }

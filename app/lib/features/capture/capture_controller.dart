@@ -31,11 +31,15 @@ class PhotoDraft {
     this.thumb,
     this.blurry = false,
     this.existing = false,
+    this.urlThumb,
+    this.sent = false,
   });
 
   final String id;
   final Uint8List? bytes;
   final Uint8List? thumb;
+  final String? urlThumb;
+  final bool sent;
   final int width;
   final int height;
   final bool blurry;
@@ -55,6 +59,9 @@ class VideoDraft {
     this.bytes = 0,
     this.sha256 = '',
     this.existing = false,
+    this.urlPosterThumb,
+    this.syncError,
+    this.sent = false,
   });
 
   final String id;
@@ -67,6 +74,9 @@ class VideoDraft {
   final Uint8List? poster;
   final Uint8List? posterThumb;
   final bool existing;
+  final String? urlPosterThumb;
+  final String? syncError;
+  final bool sent;
 }
 
 @immutable
@@ -341,6 +351,8 @@ class CaptureFormController extends Notifier<CaptureFormState> {
             width: p.width,
             height: p.height,
             existing: true,
+            urlThumb: p.urlThumb,
+            sent: p.uploadedAt != null,
           ),
       ],
       video: videos.isEmpty
@@ -356,6 +368,9 @@ class CaptureFormController extends Notifier<CaptureFormState> {
               poster: videos.first.poster,
               posterThumb: videos.first.posterThumb,
               existing: true,
+              urlPosterThumb: videos.first.urlPosterThumb,
+              syncError: videos.first.syncError,
+              sent: videos.first.readyAt != null,
             ),
     );
   }

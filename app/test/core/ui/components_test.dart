@@ -258,6 +258,55 @@ void main() {
       await tester.enterText(find.byType(EditableText), '42');
       expect(value, 10);
     });
+
+    testWidgets('a blank value stays blank and clears without becoming zero', (tester) async {
+      int? value;
+      var cleared = 0;
+      await pumpHarness(
+        tester,
+        StatefulBuilder(
+          builder: (context, set) => SbStepper(
+            value: value,
+            qaKey: 's',
+            onChanged: (v) => set(() => value = v),
+            onCleared: () => set(() {
+              cleared++;
+              value = null;
+            }),
+          ),
+        ),
+      );
+      expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, isEmpty);
+      await tester.tap(qa('s.inc'));
+      await tester.pump();
+      expect(value, 1);
+      await tester.enterText(find.byType(EditableText), '');
+      expect(cleared, 1);
+      expect(value, isNull);
+      await tester.tap(qa('s.dec'));
+      await tester.pump();
+      expect(value, 0);
+    });
+
+    testWidgets('three digits stay readable at text scale 2', (tester) async {
+      await pumpHarness(
+        tester,
+        SbStepper(value: 128, qaKey: 's', onChanged: (_) {}),
+        scale: 2,
+      );
+      final field = tester.getSize(find.byType(TextField));
+      final text = tester.renderObject<RenderBox>(find.byType(EditableText)).size;
+      expect(text.width, lessThanOrEqualTo(field.width));
+      final painter = TextPainter(
+        text: TextSpan(
+          text: '128',
+          style: tester.widget<EditableText>(find.byType(EditableText)).style,
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: const TextScaler.linear(2),
+      )..layout();
+      expect(painter.width, lessThanOrEqualTo(field.width));
+    });
   });
 
   group('SbTextField', () {

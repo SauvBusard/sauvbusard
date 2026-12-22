@@ -193,18 +193,25 @@ async fn health_reports_the_build_the_database_the_store_and_the_last_purge() {
 
 #[tokio::test]
 async fn health_reads_the_litestream_metrics_once_per_cache_window() {
-    let body = "# HELP x\nlitestream_db_size{db=\"a\"} 4096\nlitestream_replica_last_success_timestamp_seconds{db=\"a\",name=\"s3\"} 1766275200\nother 1\n".to_string();
+    let body = "# HELP x\nlitestream_db_size{db=\"a\"} 4096\nlitestream_sync_count{db=\"a\"} 42\nlitestream_sync_error_count{db=\"a\"} 0\nother 1\n".to_string();
     let (url, hits) = serve_metrics(body).await;
     let app = TestApp::with_args(&["--litestream-metrics-url", &url]).await;
     app.seed().await;
+    let mut seen = Vec::new();
     for _ in 0..2 {
         let (s, v) = app.get("/admin/health", ADMIN).await;
         assert_eq!(s, StatusCode::OK);
-        assert_eq!(
-            v["backup"],
-            json!({"source": "litestream_metrics", "last_replicated_at": "2025-12-21T00:00:00.000Z"})
+        assert_eq!(v["backup"]["source"], "litestream_metrics");
+        seen.push(
+            v["backup"]["last_replicated_at"]
+                .as_str()
+                .unwrap()
+                .to_string(),
         );
     }
+    assert_eq!(seen[0], seen[1]);
+    let age = app.state.clock.now() - time::parse(&seen[0]).unwrap();
+    assert!(age < chrono::Duration::seconds(30));
     assert_eq!(hits.load(Ordering::SeqCst), 1);
 
     let (url, _) = serve_metrics("litestream_db_size 1\n".into()).await;

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
+  import { problemMessage } from '../../lib/session/problem';
   import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
   import { onMount, tick, untrack } from 'svelte';
   import { navigate } from '../../app/router.svelte';
@@ -83,6 +85,7 @@
   const existing = $derived({ photos: record?.photos?.length ?? 0, videos: record?.videos?.length ?? 0 });
   const remaining = $derived(remainingFor('observation', existing, ref?.media_limits));
   const dirty = $derived(JSON.stringify(draft) !== baseline || queue.items.length > 0);
+  trackUnsaved(() => dirty && !saving);
   const sensitive = $derived(isSensitive(draft.breeding));
   const list = $derived(orderedErrors(errors));
 
@@ -176,7 +179,7 @@
     if (Object.keys(found).length) {
       errors = found;
       showErrors = false;
-    } else banner = e.problem?.detail ?? 'Enregistrement impossible.';
+    } else banner = problemMessage(e);
   }
 
   async function reveal() {
@@ -235,15 +238,15 @@
         navigate(returnTo);
       }
     } catch (e) {
-      if (e instanceof ApiError && e.status === 412) await reportConflict(body);
+      if (e instanceof ApiError && e.status === 412) await reportConflict(body, e.problem?.updated_at ?? null, e.problem?.updated_by_pseudonym ?? null);
       else if (e instanceof ApiError && e.status === 422) applyServerErrors(e);
-      else banner = e instanceof ApiError && e.code === 'network' ? 'Connexion impossible au serveur.' : e instanceof ApiError ? (e.problem?.detail ?? 'Enregistrement impossible.') : 'Enregistrement impossible.';
+      else banner = e instanceof ApiError && e.code === 'network' ? 'Connexion impossible au serveur.' : e instanceof ApiError ? (problemMessage(e)) : 'Enregistrement impossible.';
     } finally {
       saving = false;
     }
   }
 
-  async function reportConflict(input: object) {
+  async function reportConflict(input: object, updatedAt: string | null, updatedBy: string | null) {
     const body = input as Record<string, unknown>;
     let current: ObservationRecord | null = null;
     try {
@@ -260,6 +263,8 @@
     };
     reportStale({
       title: 'Observation',
+      updatedAt,
+      updatedBy,
       mine: changedFields(body, record as unknown as Record<string, unknown>),
       record: normalizedRecord(current as unknown as Record<string, unknown>),
       labels: CONFLICT_LABELS,
@@ -269,7 +274,7 @@
           toast('Observation enregistrée', { tone: 'success' });
           await finish();
         } catch (e) {
-          banner = e instanceof ApiError ? (e.problem?.detail ?? 'Enregistrement impossible.') : 'Enregistrement impossible.';
+          banner = e instanceof ApiError ? (problemMessage(e)) : 'Enregistrement impossible.';
         }
       },
       takeTheirs: () => void finish(),

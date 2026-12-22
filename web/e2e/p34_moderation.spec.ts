@@ -79,10 +79,12 @@ test('P34 Modération dans l’administration @web-mock', async ({ page, mock, s
     await expect(group('observation', obsId)).toHaveCount(0)
     await group('photo', photoId).click()
     await expect(T(page, `admin.reports.group.photo.${photoId}.state`)).toContainText('Mesure prise')
+    await expect(T(page, `admin.reports.group.photo.${photoId}.resolution`)).toContainText(/^\s*Mis en corbeille, le \d{2}\/\d{2}\/\d{4}/)
     await T(page, 'admin.reports.filter.status').selectOption('dismissed')
     await expect(group('observation', obsId)).toBeVisible()
     await group('observation', obsId).click()
     await expect(T(page, `admin.reports.group.observation.${obsId}.state`)).toContainText('Sans suite')
+    await expect(T(page, `admin.reports.group.observation.${obsId}.resolution`)).toContainText(/^\s*Classé sans suite, le \d{2}\/\d{2}\/\d{4}/)
   })
 
   await step('P34.08', 'Journal : report_actioned et report_dismissed', async () => {

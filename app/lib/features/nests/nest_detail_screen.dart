@@ -1,3 +1,4 @@
+import 'package:busard_media/busard_media.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,10 +12,14 @@ import '../../core/reference/reference_repository.dart';
 import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../capture/media/capture_media.dart';
+import '../capture/media/video_error_text.dart';
+import '../capture/video_trim_screen.dart';
 import 'nest_detail_sections.dart';
 import 'nest_lifecycle.dart';
 import 'nest_record.dart';
 import 'nest_rules.dart';
+import 'nest_video_add.dart';
 import 'nests_keys.dart';
 import 'nests_providers.dart';
 
@@ -152,7 +157,7 @@ class NestBody extends ConsumerWidget {
     required String title,
     required String trashMessage,
     required Future<void> Function() delete,
-    required Future<void> Function() restore,
+    required Future<Object?> Function() restore,
   }) async {
     final ok = await showSbConfirm(
       context: context,
@@ -172,7 +177,12 @@ class NestBody extends ConsumerWidget {
       actionLabel: t.nests.detail.undo,
       qaKey: NestsKeys.toast,
       actionQaKey: NestsKeys.undo,
-      onAction: restore,
+      onAction: () async {
+        final result = await restore();
+        if (result == false && context.mounted) {
+          SbToast.show(context, message: t.nests.detail.restore_failed);
+        }
+      },
     );
   }
 
@@ -215,6 +225,59 @@ class NestBody extends ConsumerWidget {
     } on FormatException {
       if (context.mounted) {
         SbToast.show(context, message: d.photo_error);
+      }
+    }
+  }
+
+  Future<void> _addVideo(BuildContext context, WidgetRef ref) async {
+    final d = t.nests.detail;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    final origin = await showSbSheet<VideoOrigin>(
+      context: context,
+      title: d.video_add,
+      builder: (sheetContext) => Column(
+        children: [
+          SbListRow(
+            qaKey: NestsKeys.videoSourceCamera,
+            title: d.video_source_camera,
+            leading: const Icon(Icons.videocam_outlined),
+            onTap: () => Navigator.of(sheetContext).pop(VideoOrigin.camera),
+          ),
+          SbListRow(
+            qaKey: NestsKeys.videoSourceGallery,
+            title: d.video_source_gallery,
+            leading: const Icon(Icons.video_library_outlined),
+            onTap: () => Navigator.of(sheetContext).pop(VideoOrigin.gallery),
+          ),
+        ],
+      ),
+    );
+    if (origin == null || !context.mounted) return;
+    final picked = await ref.read(captureVideoSourceProvider).pick(origin);
+    if (picked == null || !context.mounted) return;
+    final adder = ref.read(nestVideoAdderProvider);
+    await ref.read(nestActionsProvider).ensureLocal(data);
+    try {
+      final probe = await adder.probe(picked.path);
+      var start = 0;
+      final limit = mediaSpec.videoMaxDurationMs + MediaSpec.durationToleranceMs;
+      if (probe.durationMs > limit) {
+        if (!context.mounted) return;
+        final chosen = await context.push<int>(
+          '/video-trim',
+          extra: VideoTrimArgs(path: picked.path, durationMs: probe.durationMs),
+        );
+        if (chosen == null) return;
+        start = chosen;
+      }
+      await adder.add(data.nest.id, picked.path, startMs: start, probe: probe);
+    } on VideoException catch (e) {
+      if (context.mounted && e.code != VideoErrorCode.cancelled) {
+        SbToast.show(context, message: videoErrorMessage(e.code.name));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        SbToast.show(context, message: videoErrorMessage('encoderFailed'));
       }
     }
   }
@@ -287,6 +350,19 @@ class NestBody extends ConsumerWidget {
           canDelete: (author) =>
               author == null || author == me?.id || (me?.isAdmin ?? false),
           onAddPhoto: () => _addPhoto(context, ref),
+          preparingVideo: ref.watch(
+            nestVideoPreparingProvider.select((m) => m[nest.id]),
+          ),
+          onAddVideo: () => _addVideo(context, ref),
+          onDeleteVideo: (video, _) => _confirmThenDelete(
+            context,
+            ref,
+            confirmKey: NestsKeys.videoDeleteConfirm,
+            title: d.video_delete_title,
+            trashMessage: d.trash_video,
+            delete: () => actions.deleteVideo(video.id),
+            restore: () => actions.restoreVideo(video.id),
+          ),
           onDeletePhoto: (photo, _) => _confirmThenDelete(
             context,
             ref,
@@ -362,6 +438,7 @@ class _TransitionSheetState extends State<_TransitionSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SbPickerField(
+          qaKey: NestsKeys.transitionDate,
           label: d.transition_date,
           value: isToday
               ? '${d.transition_today} · ${SbFormat.date(shown)}'

@@ -3,6 +3,7 @@ import {
   ageHours,
   ageLabel,
   availability,
+  decisionRecap,
   clampComment,
   COMMENT_MAX,
   dominantReason,
@@ -32,6 +33,8 @@ function group(over: Partial<ReportGroup> = {}): ReportGroup {
     status: 'open',
     open_count: 3,
     first_reported_at: '2026-12-20T10:00:00Z',
+    decision: null,
+    resolved_at: null,
     reports: [
       { id: 'r1', reporter_id: 'u1', reporter_pseudonym: 'obs_temoin1', reason: 'inappropriate', comment: null, created_at: '2026-12-20T10:00:00Z' },
       { id: 'r2', reporter_id: 'u2', reporter_pseudonym: 'obs_temoin2', reason: 'inappropriate', comment: 'Texte fictif', created_at: '2026-12-20T11:00:00Z' },
@@ -99,6 +102,15 @@ describe('decisions', () => {
     expect(text).toContain('La photo passera en corbeille');
     expect(text).toContain('obs_bruno');
     expect(text).toContain('contenu choquant');
+  });
+});
+
+describe('closed groups', () => {
+  it('recaps every decision in the past tense', () => {
+    expect(decisionRecap('dismiss')).toBe('Classé sans suite');
+    expect(decisionRecap('trash')).toBe('Mis en corbeille');
+    expect(decisionRecap('suspend')).toBe('Auteur suspendu');
+    expect(decisionRecap('trash_and_suspend')).toBe('Mis en corbeille et auteur suspendu');
   });
 });
 

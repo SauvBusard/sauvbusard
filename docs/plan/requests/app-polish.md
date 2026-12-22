@@ -24,3 +24,5 @@ Les signalements, masquages et démasquages en attente sont persistés dans la t
 
 - `SbChartCard` accepte `height`, mais l'écran Stats garde `StatsCard` : le message de synthèse, la légende de saison, le bouton « Voir les données » et la capture PNG ne se rangent pas dans `SbChartCard` sans l'étendre.
 - `features/nests/**` : la chaîne `history_event` n'utilise plus `→` (absent de la police) ; « de X à Y ».
+
+Résolu au 2026-12-22 : Coque (`app/lib/app/shell.dart:41,224` ; décrit dans `docs/design/app.md` §3.1-3.2) ; Reste 1 (commit `d814ab1` (hauteur optionnelle)) ; Reste 2 (aucune occurrence de `→` dans `app/lib/i18n/nests_fr.i18n.json`). Détail dans `STATUS.md`.

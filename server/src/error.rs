@@ -26,6 +26,7 @@ pub struct ApiError {
     pub detail: Option<String>,
     pub errors: Vec<FieldError>,
     pub server_record: Option<Box<Value>>,
+    pub last_edit: Option<Box<(String, Option<String>)>>,
     pub retry_after: Option<u64>,
     pub upload_offset: Option<u64>,
 }
@@ -75,6 +76,7 @@ fn title(code: &str) -> &'static str {
         "video_frame_rate_exceeded" => "Video frame rate too high",
         "video_bitrate_exceeded" => "Video bitrate too high",
         "video_quota_exceeded" => "Video quota exceeded",
+        "photo_quota_exceeded" => "Photo quota exceeded",
         "storage_full" => "Media storage full",
         "upload_offset_mismatch" => "Upload offset mismatch",
         "upload_checksum_mismatch" => "Upload checksum mismatch",
@@ -90,6 +92,7 @@ impl ApiError {
             detail: None,
             errors: Vec::new(),
             server_record: None,
+            last_edit: None,
             retry_after: None,
             upload_offset: None,
         }
@@ -183,6 +186,10 @@ impl ApiError {
         }
         if let Some(r) = &self.server_record {
             o.insert("server_record".into(), (**r).clone());
+        }
+        if let Some((at, by)) = self.last_edit.as_deref() {
+            o.insert("updated_at".into(), json!(at));
+            o.insert("updated_by_pseudonym".into(), json!(by));
         }
         v
     }

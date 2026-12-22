@@ -4,20 +4,24 @@
   import CopyIcon from '@lucide/svelte/icons/copy';
   import DownloadIcon from '@lucide/svelte/icons/download';
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+  import FileSpreadsheetIcon from '@lucide/svelte/icons/file-spreadsheet';
   import FlagIcon from '@lucide/svelte/icons/flag';
+  import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
   import PencilIcon from '@lucide/svelte/icons/pencil';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import UserXIcon from '@lucide/svelte/icons/user-x';
   import { setPageCrumb } from '../../app/pagemeta.svelte';
   import { href, navigate } from '../../app/router.svelte';
   import { api, apiUrl } from '../../lib/api';
+  import { auditLink } from '../../lib/url/auditTarget';
+  import { EXACT_SHEET_CONFIRM, exactSheetError, exactSheetUrl } from './exactSheet';
   import { useQuery } from '../../lib/data';
   import { lightboxItems, openLightbox } from '../../lib/media';
   import { downloadBlob } from '../../lib/export/download';
   import { authorizedFetch, session } from '../../lib/session/index.svelte';
   import { allowedTransitions, viewerOf } from '../../lib/table/access';
   import { fullReference, labelOf, loadFullReference, speciesLabel } from '../../lib/table/reference.svelte';
-  import { csvFileName } from '../../lib/table/model';
+  import { exportFileName } from '../../lib/export/filename';
   import { currentParams } from '../../lib/table/urlstate.svelte';
   import { setParams } from '../../lib/url';
   import Badge from '../../lib/ui/Badge.svelte';
@@ -82,6 +86,8 @@
 
   let trashOpen = $state(false);
   let exporting = $state(false);
+  let sheetOpen = $state(false);
+  let sheetBusy = $state(false);
 
   const tabs = $derived([
     { value: 'chronologie', label: 'Chronologie' },
@@ -137,11 +143,29 @@
     try {
       const response = await authorizedFetch(apiUrl('/exports/nests.csv', { exact: true, year: nest.season_year, sector_id: nest.sector_id }));
       if (!response.ok) throw new Error('export');
-      downloadBlob(await response.blob(), csvFileName(`bordereau-exact-${nest.national_code ?? nest.season_year}`));
+      downloadBlob(await response.blob(), exportFileName('bordereau-exact', [nest.national_code ?? `saison ${nest.season_year}`], 'csv'));
     } catch {
       toast('Export du bordereau impossible.', { tone: 'error' });
     } finally {
       exporting = false;
+    }
+  }
+
+  async function exportSheet() {
+    if (!nest) return;
+    sheetBusy = true;
+    try {
+      const response = await authorizedFetch(exactSheetUrl(id));
+      if (!response.ok) {
+        toast(exactSheetError(response.status), { tone: 'error' });
+        return;
+      }
+      downloadBlob(await response.blob(), exportFileName('fiche-exacte', [nest.national_code ?? id.slice(-8)], 'csv'));
+      toast('Fiche exacte exportée. L’accès est enregistré dans le journal.', { tone: 'success' });
+    } catch {
+      toast('Export de la fiche impossible : connexion perdue.', { tone: 'error' });
+    } finally {
+      sheetBusy = false;
     }
   }
 
@@ -157,6 +181,8 @@
   const moreItems = $derived<MenuItem[]>([
     { id: 'copy', label: 'Copier le lien', icon: CopyIcon, onselect: copyLink },
     { id: 'report', label: 'Signaler', icon: FlagIcon, testid: 'nest.report', onselect: () => void openReportDialog({ type: 'nest', id, authorId: nest?.author_id, label: nest?.national_code ?? 'Nid' }) },
+    ...(can?.exactSheet ? [{ id: 'sheet', label: 'Exporter la fiche exacte (CSV)', icon: FileSpreadsheetIcon, testid: TID.exportSheet, onselect: () => (sheetOpen = true) } satisfies MenuItem] : []),
+    ...(session.me?.role === 'admin' ? [{ id: 'audit', label: 'Voir le journal de cet élément', icon: ScrollTextIcon, testid: TID.auditLink, onselect: () => navigate(auditLink('nest', id)) } satisfies MenuItem] : []),
     ...(canBlock ? [{ id: 'block', label: 'Masquer cet utilisateur', icon: UserXIcon, onselect: () => void toggleBlock(nest!.author_id!) } satisfies MenuItem] : []),
     ...(can?.trash ? [{ id: 'trash', label: 'Mettre à la corbeille', icon: Trash2Icon, danger: true, separatorBefore: true, onselect: () => (trashOpen = true) } satisfies MenuItem] : []),
   ]);
@@ -167,7 +193,7 @@
 
 <div class="screen" data-testid={TID.screen}>
   {#if query.error && !query.data}
-    <ErrorState title="Impossible de charger le nid" message="La fiche n’a pas pu être chargée ou n’existe pas." onretry={() => void query.refresh()} testid={TID.error} />
+    <ErrorState heading title="Impossible de charger le nid" message="La fiche n’a pas pu être chargée ou n’existe pas." onretry={() => void query.refresh()} testid={TID.error} />
   {:else if !nest || !can}
     <div data-testid={TID.loading}><Skeleton variant="rows" rows={8} /></div>
   {:else}
@@ -306,6 +332,7 @@
       </aside>
     </div>
 
+    <ConfirmDialog bind:open={sheetOpen} title="Exporter la fiche exacte ?" message={EXACT_SHEET_CONFIRM} confirmLabel="Exporter" busy={sheetBusy} onconfirm={exportSheet} testid={TID.exportSheetConfirm} />
     <ConfirmDialog bind:open={trashOpen} title="Mettre ce nid à la corbeille ?" message="Le nid, ses visites et ses poussins seront restaurables pendant 90 jours." confirmLabel="Mettre à la corbeille" danger onconfirm={trash} />
   {/if}
 </div>
