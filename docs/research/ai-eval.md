@@ -215,13 +215,26 @@ Conséquence pratique : tout s'effondre quand l'oiseau devient petit dans l'imag
 
 Le pipeline exporté contient la normalisation, l'encodeur et la tête de classes, au format ONNX (opset 17). La quantification int8 est statique (QDQ, 128 images de calibration) ; le fp16 vient de `onnxruntime.transformers.float16`. La latence est mesurée avec ONNX Runtime 1.x sur le CPU de la machine de mesure (6 cœurs, déjà très chargée par d'autres tâches), par image, en médiane sur 30 images. **Ce n'est pas un téléphone** : c'est un ordre de grandeur relatif entre formats.
 
-EXPORT_TABLE
+Les deux exports :
+
+- Bio-DINO S/14 avec la sonde à 6 classes (graine 0), testé sur la moitié test ; 128 images de calibration pour l'int8.
+- eu-common avec sa tête native de 707 classes regroupées en 4 busards plus « autre », testé en mode fermé sur les busards de la graine 0 ; 32 images de calibration pour l'int8, car 128 dépassaient la mémoire disponible.
+
+| Pipeline | Format | Taille | Exactitude busards | Mâles | Ringtails | Accord avec fp32 | ms, 1 thread | ms, 2 threads |
+|---|---|---|---|---|---|---|---|---|
+| Bio-DINO S/14 + sonde | fp32 | 86,7 Mo | 72,8 % (globale 76,5 %) | 76,5 % | 71,6 % | — | 228 | 138 |
+| Bio-DINO S/14 + sonde | fp16 | 43,5 Mo | 73,0 % (globale 76,6 %) | 76,5 % | 71,6 % | 99,9 % | 220 | 132 |
+| Bio-DINO S/14 + sonde | int8 | 22,9 Mo | 61,1 % (globale 67,1 %) | 61,2 % | 62,2 % | 70,9 % | 248 | 243 |
+| eu-common, fermé 4 busards | fp32 | 128,6 Mo | 76,4 % | 78,1 % | 77,9 % | — | 179 | 97 |
+| eu-common, fermé 4 busards | fp16 | 64,4 Mo | 76,4 % | 78,1 % | 77,9 % | 99,9 % | 189 | 126 |
+| eu-common, fermé 4 busards | int8 | 33,6 Mo | 42,7 % | 41,3 % | 47,4 % | 54,9 % | 157 | 110 |
 
 Les observations sur ces exports :
 
 - **fp16.** Il divise la taille par deux sans perte mesurable.
-- **int8 statique « naïf ».** Il fait perdre 10 points à Bio-DINO (accord de 71 % avec fp32) et n'accélère rien sur ce CPU. Il faudrait une quantification plus soignée (par canal, en excluant les couches sensibles, ou un entraînement conscient de la quantification) : non tenté.
-- **BioCLIP 2.** EXPORT_BIOCLIP2
+- **Cohérence.** Le pipeline ONNX fp32 d'eu-common donne 76,4 %, comme la mesure PyTorch (76,2 %) : l'export est fidèle.
+- **int8 statique « naïf ».** Il détruit la précision : −12 points pour Bio-DINO et −34 points pour eu-common. Il n'accélère pas, ou peu, sur ce CPU. Il faudrait une quantification plus soignée (en excluant les couches sensibles, avec plus d'images de calibration, ou un entraînement conscient de la quantification) : non tenté. **Le format à livrer aujourd'hui est fp16.**
+- **BioCLIP 2.** Il n'a pas été exporté. L'encodeur d'image compte 304 M de paramètres (compté dans le fichier de poids), soit environ 1,2 Go en fp32 et 0,6 Go en fp16 par calcul. Un portage tiers annonce un fichier TFLite fp16 de 609 Mo (non vérifié). La latence CPU n'a pas pu être mesurée : la machine partagée était à court de mémoire et le noyau tuait des processus. D'après le nombre de paramètres et de jetons d'image, il demande environ 10 fois plus d'opérations que Bio-DINO S/14 :, attendez-vous à plusieurs secondes par photo sur un téléphone milieu de gamme. C'est une estimation, non mesurée. C'est acceptable pour une suggestion à la demande (un bouton), pas pour du temps réel.
 - **TFLite / LiteRT.** La conversion n'a pas été faite. L'installation de `litert-torch` (qui tire TensorFlow) a été interrompue, puis abandonnée : la machine partagée manquait de mémoire, et le noyau a dû tuer des processus pendant les mesures. **Taille, exactitude et latence en TFLite : non vérifiées.**
 
 ### Moteurs d'inférence Flutter
@@ -369,7 +382,7 @@ Ce que j'en déduis :
   - `leak_check.py` et `leak_check2.py` : comparaison 2026 et avant ;
   - `c_check.py` : sensibilité à C ;
   - `export.py` : ONNX fp32, fp16 et int8, exactitude et latence ;
-  - `bioclip2_latency.py` ;
+  - `eval_onnx.py` : évaluation des fichiers ONNX d'eu-common, un format à la fois ;
   - `wingtag_ocr.py` et `wingtag_ocr2.py` : OCR et couleur des marques ;
   - `tables.py` : tableaux.
 - **Données**, sous le même dossier :
@@ -379,7 +392,8 @@ Ce que j'en déduis :
 - **Résultats bruts**, sous `/tmp/claude-1000/s/089509418801/scratchpad/ai/results/` :
   - `bioclip2.json`, `bioclip.json`, `mnv4l_eucommon.json`, `biodino_s14.json` ;
   - `zs_closed_calib_*.json`, `leak_check.txt` ;
-  - `export_*.json`, `bioclip2_latency.json` ;
+  - `export_biodino_s14.json` ;
+  - `export/*.onnx.json` et `export/*.onnx.probs.npy` pour eu-common ;
   - `wingtag_ocr.csv`, `wingtag_ocr_v5en.csv`, `tables.md`.
 - **Modèles exportés** : dossier `export/`.
 - **Prompts zero-shot.**
@@ -400,6 +414,8 @@ Ce que j'en déduis :
 
 - Conversion TFLite et LiteRT : taille, exactitude et latence (toolchain non installée, faute de mémoire).
 - Toute mesure sur téléphone réel (latence, mémoire, batterie).
+- Export, taille réelle et latence de BioCLIP 2 (non faits, faute de mémoire sur la machine partagée).
+- Une quantification int8 qui préserve la précision (seule la version naïve a été tentée).
 - Qualité des portages tiers de BioCLIP 2 en TFLite et ONNX (609 Mo annoncés pour le fp16).
 - Variantes de robustesse down128 et small50 pour BioCLIP 2, et la plupart pour BioCLIP v1.
 - Format actuel des marques alaires françaises (bicolore sans code ?) ; année de passage à ce format ; activité actuelle des programmes de marquage de busards en France.
