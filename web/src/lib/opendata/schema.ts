@@ -62,7 +62,7 @@ export function createTableSql(table: TableDef, virtualFile: string): string {
 export interface SnapshotManifest {
   generated_at: string;
   schema_version: number;
-  licence: string;
+  access: string;
   attribution: string;
   blur_grid_m: number;
   files: { name: string; media_type: string; rows: number; bytes: number; sha256: string }[];

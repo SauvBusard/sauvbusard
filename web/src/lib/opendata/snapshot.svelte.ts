@@ -1,5 +1,7 @@
 import type { FeatureCollection } from 'geojson';
-import { loadTables, queryObjects } from './duckdb';
+import { loadTables, queryObjects, resetDb } from './duckdb';
+import { failureOf, messageOf, snapshotFetch, SnapshotAccessError, type AccessFailure } from './access';
+import { session } from '../session/index.svelte';
 import { config } from '../../app/config';
 import type { SnapshotManifest } from './schema';
 
@@ -20,6 +22,8 @@ export interface Catalog {
 export const snapshot = $state({
   status: 'idle' as 'idle' | 'loading' | 'ready' | 'error',
   error: '',
+  failure: null as AccessFailure | null,
+  failedFile: '',
   manifest: null as SnapshotManifest | null,
   baseUrl: '',
   catalog: null as Catalog | null,
@@ -28,27 +32,46 @@ export const snapshot = $state({
 });
 
 let started: Promise<void> | null = null;
+let generation = 0;
+let owner: string | null = null;
 
 async function load(fresh = false): Promise<void> {
+  const mine = ++generation;
   snapshot.status = 'loading';
+  snapshot.failure = null;
+  snapshot.failedFile = '';
   const baseUrl = config.snapshotUrl();
   snapshot.baseUrl = baseUrl;
-  const init: RequestInit = fresh ? { cache: 'reload' } : {};
+  const file = (name: string) => snapshotFetch(new URL(name, baseUrl), name, fresh);
+  const optional = async (name: string): Promise<FeatureCollection | null> => {
+    try {
+      return (await (await file(name)).json()) as FeatureCollection;
+    } catch (e) {
+      if (e instanceof SnapshotAccessError && e.status === 404) return null;
+      throw e;
+    }
+  };
   try {
-    const [manifestRes, geoRes, sectorsRes] = await Promise.all([
-      fetch(new URL('manifest.json', baseUrl), init),
-      fetch(new URL('departements.geojson', baseUrl), init),
-      fetch(new URL('sectors.geojson', baseUrl), init),
+    owner = session.me?.id ?? null;
+    const [manifest, departementsGeo, sectorsGeo] = await Promise.all([
+      file('manifest.json').then((r) => r.json() as Promise<SnapshotManifest>),
+      optional('departements.geojson'),
+      optional('sectors.geojson'),
     ]);
-    if (!manifestRes.ok) throw new Error(`manifest.json : HTTP ${manifestRes.status}`);
-    snapshot.manifest = (await manifestRes.json()) as SnapshotManifest;
-    if (geoRes.ok) snapshot.departementsGeo = (await geoRes.json()) as FeatureCollection;
-    snapshot.sectorsGeo = sectorsRes.ok ? ((await sectorsRes.json()) as FeatureCollection) : null;
-    await loadTables(baseUrl, fresh);
+    if (mine !== generation) return;
+    snapshot.manifest = manifest;
+    snapshot.departementsGeo = departementsGeo;
+    snapshot.sectorsGeo = sectorsGeo;
+    await loadTables(async (name) => (await file(name)).arrayBuffer());
+    if (mine !== generation) return;
     snapshot.catalog = await loadCatalog();
+    if (mine !== generation) return;
     snapshot.status = 'ready';
   } catch (e) {
-    snapshot.error = e instanceof Error ? e.message : String(e);
+    if (mine !== generation) return;
+    snapshot.failure = failureOf(e);
+    snapshot.failedFile = e instanceof SnapshotAccessError ? e.file : '';
+    snapshot.error = messageOf(e);
     snapshot.status = 'error';
   }
 }
@@ -61,6 +84,34 @@ export function ensureSnapshot(): Promise<void> {
 export function reloadSnapshot(): Promise<void> {
   started = load(true);
   return started;
+}
+
+export async function clearSnapshot(): Promise<void> {
+  generation++;
+  started = null;
+  owner = null;
+  snapshot.status = 'idle';
+  snapshot.error = '';
+  snapshot.failure = null;
+  snapshot.failedFile = '';
+  snapshot.manifest = null;
+  snapshot.catalog = null;
+  snapshot.departementsGeo = null;
+  snapshot.sectorsGeo = null;
+  await resetDb();
+}
+
+$effect.root(() => {
+  $effect(() => {
+    const id = session.status === 'authenticated' ? (session.me?.id ?? null) : null;
+    if (snapshot.status !== 'idle' && (id === null || id !== owner)) void clearSnapshot();
+  });
+});
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && snapshot.status !== 'idle') window.location.reload();
+  });
 }
 
 async function loadCatalog(): Promise<Catalog> {

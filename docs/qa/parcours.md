@@ -278,23 +278,23 @@ La cause saisie dans la boîte de transition est écrite dans `failure_cause` du
 | 2 | Lire le fichier | « @ » | — |
 | 3 | Bordereau des nids (CSV) | « nests.csv » ; « farmer » ; « Agriculteur Fictif » | `stats.export_csv.nests`, `share.done` |
 
-### P16 Analyse des données : tableau de bord — web
+### P16 Données : tableau de bord — web
 
-Connecté `obs_alice` (compte actif ; sans compte, rien n'est montré des données : P45.1, P53). Toutes les valeurs attendues viennent de `qa/seed/expected.json`.
+Connecté en `obs_alice` (compte actif : les données ne sont servies qu'aux membres validés). Toutes les valeurs attendues viennent de `qa/seed/expected.json`.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Ouvrir `/analyse` | Coquille avec barre latérale (groupe Analyse) ; tuiles du bilan 2026 ; carte ; phénologie ; « Données du <date> » | `analysis.screen`, `analysis.tile.pairs_observed`, `analysis.map`, `analysis.chart.phenology`, `analysis.snapshot_date` |
+| 1 | Se connecter `obs_alice` avec `suite=/analyse` | Coquille avec barre latérale (groupe Analyse) ; tuiles du bilan 2026 ; carte ; phénologie ; « Données du <date> » | `analysis.screen`, `analysis.tile.pairs_observed`, `analysis.map`, `analysis.chart.phenology`, `analysis.snapshot_date` |
 | 2 | Saison 2025 dans la barre de filtres | Tuiles = `expected.json` 2025 ; URL `annee=2025` | `filters.year` |
 | 3 | Région Grand Est puis département 88 | Valeurs mises à jour, carte cadrée sur le 88 | `filters.region`, `filters.departement` |
 | 4 | « Exporter PNG » sur la phénologie | PNG téléchargé non vide | `analysis.chart.phenology.export_png` |
 | 5 | Barre latérale « Reproduction » : bascule « Tableau » du succès par culture, « Exporter CSV » | CSV téléchargé, lignes = tableau | `sidebar.item.reproduction`, `analysis.chart.success_habitat.toggle`, `analysis.chart.success_habitat.export_csv` |
 | 6 | « Marques » : chercher `R12` | Historique chronologique | `sidebar.item.tags`, `analysis.tags.search`, `analysis.tags.result` |
-| 7 | « Données ouvertes » : chaque lien | Répond 200 ; date du snapshot visible ; « Dictionnaire des colonnes » (`/donnees/dictionnaire`) liste les colonnes de `observations.csv`, la recherche « date » filtre les colonnes | `sidebar.item.data`, `data.screen`, `data.snapshot_date`, `data.download.<fichier>`, `data.dictionary_link`, `data.dictionary`, `data.dictionary.search` |
+| 7 | « Jeux de données » : rappel de réserve à la conservation ; chaque fichier | Téléchargé avec l'identité du membre (bouton, pas un lien direct), non vide, nom conservé ; date du snapshot visible ; « Dictionnaire des colonnes » (`/donnees/dictionnaire`) liste les colonnes de `observations.csv`, la recherche « date » filtre les colonnes | `sidebar.item.data`, `data.screen`, `data.snapshot_date`, `data.download.<fichier>`, `data.dictionary_link`, `data.dictionary`, `data.dictionary.search` |
 
 ### P17 Atelier SQL — web
 
-Connecté `obs_alice` (compte actif).
+Connecté en `obs_alice` (les données sont réservées aux membres validés).
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
@@ -579,14 +579,14 @@ Automatisation web : `web/e2e/p34_moderation.spec.ts` (`@web-mock`) couvre les �
 
 ### P35 Accueil public, navigation, palette — web
 
-Depuis la décision du propriétaire du 2026-12-22, l'accueil anonyme ne montre ni tuiles, ni carte, ni date du snapshot, et « Explorer les données », `/analyse`, `/sql`, `/donnees` mènent à la connexion : les étapes 1 à 4 sont réécrites avec la page d'accueil réservée aux membres (branche du site).
+Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confidentialité et « À propos » s'ouvrent ; aucune page ne montre de donnée d'analyse (voir P54).
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Ouvrir `/` (anonyme) | Accueil plein largeur sans barre latérale : accroche, 4 tuiles de la saison = `expected.json`, carte des mailles, « Saison 2026 · données du jj/mm/aaaa », pied de page avec responsable et contact (`privacy@example.test`, `support@example.test`) et logo partenaire s'il est présent | `home.screen`, `home.tile.observations`, `home.tile.nests_followed`, `home.tile.nests_success`, `home.tile.fledged_total`, `home.map`, `home.snapshot_date`, `legal.footer.contact` |
-| 2 | « Explorer les données » | `/analyse` dans la coquille ; barre latérale : groupe Analyse, « Données ouvertes », « Règles », « Se connecter » ; pas de groupe Terrain | `home.explore`, `sidebar`, `sidebar.group.analysis`, `sidebar.group.field` (absent), `sidebar.login` |
-| 3 | `Ctrl+K`, taper `sql`, `Entrée` | Palette ouverte, « Atelier SQL » en tête ; `/sql` ; le focus n'est pas déplacé sur le titre (écart connu, `step.bug` P35.3b) | `palette.dialog`, `palette.input`, `palette.item.0`, `sql.editor` |
-| 4 | Touches `g` puis `d` | `/donnees` ; fil d'Ariane « Analyse › Données ouvertes » | `topbar.breadcrumbs`, `data.screen` |
+| 1 | Ouvrir `/` (anonyme) | Accueil plein largeur sans barre latérale : accroche, bloc « Espace réservé aux membres », « Créer un compte », pied de page avec responsable et contact (`privacy@example.test`, `support@example.test`) et logo partenaire s'il est présent ; ni carte, ni tuile, ni date de snapshot, aucun texte « données ouvertes » ; aucune requête vers le snapshot | `home.screen`, `home.members`, `home.register`, `home.map` (absent), `home.tile.observations` (absent), `home.snapshot_date` (absent), `legal.footer.contact` |
+| 2 | Lien « Règles » de l'accueil | `/regles` dans la coquille ; barre latérale : « Règles », « Se connecter » ; ni groupe Analyse, ni groupe Terrain | `sidebar`, `sidebar.group.analysis` (absent), `sidebar.item.rules`, `sidebar.login`, `sidebar.group.field` (absent) |
+| 3 | `Ctrl+K`, taper `sql` | Aucune entrée « Atelier SQL » ni « Tableau de bord » ; `Échap` ferme | `palette.dialog`, `palette.input` |
+| 4 | Touches `g` puis `d` | Sans effet : l'adresse reste `/regles`, aucune requête vers le snapshot | `data.screen` (absent) |
 | 5 | Barre latérale « Règles » | Les 5 règles et leur version | `sidebar.item.rules`, `legal.rules.list`, `legal.rules.version` |
 | 6 | Touche `[` ; recharger | Barre latérale en rail de 56 px, conservée au rechargement | `sidebar.toggle`, `sidebar.rail` |
 | 6b | (1100) ouvrir la barre latérale (`sidebar.toggle`), « Données ouvertes » puis « Règles » ; recharger ; la replier, naviguer, recharger | Ouverte : 232 px, libellés visibles, `aria-expanded="true"`, contenu repoussé (pas de superposition), conservée entre sections et au rechargement ; repliée : rail de 56 px, `aria-expanded="false"`, conservée de même. Sans choix, le défaut dépend de la largeur (rail sous 1280, ouverte au-dessus) | `sidebar`, `sidebar.rail`, `sidebar.toggle`, `sidebar.item.data`, `sidebar.item.rules` |
@@ -716,7 +716,7 @@ Connectée `obs_alice`. Étapes 6 à 8 dans le projet `web-chrome`. Fichiers : `
 
 ### P42 Analyse avancée — web
 
-Connecté `obs_alice` (compte actif). Valeurs attendues dans `qa/seed/expected.json` (taux, bornes de Wilson, moyennes interannuelles, indice d'effort).
+Connecté en `obs_alice`. Valeurs attendues dans `qa/seed/expected.json` (taux, bornes de Wilson, moyennes interannuelles, indice d'effort).
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
@@ -778,7 +778,7 @@ Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Anonyme : `/analyse`, `/sql`, `/donnees`, `/nids/NEST_BRUNO` et `/admin` | Toutes redirigent vers la connexion ; aucune requête vers `/snapshot/`, `/stats/`, `/exports/` ni `/sectors` (décision du propriétaire du 2026-12-22) | `auth.login.screen` |
+| 1 | Anonyme : `/analyse`, `/analyse/phenologie`, `/sql`, `/donnees`, `/donnees/dictionnaire`, puis `/nids/NEST_BRUNO` et `/admin` ; puis `/regles`, `/a-propos`, `/confidentialite` | Les données, le nid et l'administration redirigent vers la connexion (`suite=`), aucune requête vers le snapshot ; les trois pages légales s'ouvrent | `analysis.screen` (absent), `data.screen` (absent), `auth.login.screen` |
 | 2 | `obs_alice` : `/admin` | « Accès réservé aux administrateurs » ; (test) aucun morceau JS d'administration téléchargé | `admin.forbidden` |
 | 3 | `obs_alice` : palette, taper le lieu-dit de `NEST_BRUNO` (`qa/seed/dataset.json`) | Aucun résultat de nid | `palette.input`, `palette.empty` |
 | 4 | `coord_chloe` : même recherche | `NEST_BRUNO` trouvé | `palette.result.0` |
@@ -908,6 +908,43 @@ Cible `web` (serveur réel, `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true` par dé
 
 Non testé par les parcours : la purge d'un compte `pending` ou `rejected` après 30 jours, la purge d'un compte inactif (3 ans) et le balayage des objets orphelins (couverts par `server/tests/membership_card.rs` ; l'horloge réelle du serveur QA ne les atteint pas) ; l'effacement à la fin du délai de grâce ; la compression réduite de jpegli (repli) ; l'envoi hors ligne (aucun envoi différé : côté app, P52).
 
+### P54 Données réservées aux membres validés et jetons d'accès — web
+
+Le snapshot (`/snapshot/*`) exige `Authorization: Bearer` (jeton de session ou jeton d'accès personnel) ; la décision du propriétaire : données ouvertes aux inscrits validés uniquement, jamais en accès libre. Le site charge manifeste et fichiers avec son `fetch` authentifié (renouvellement du jeton sur 401, une reprise), les confie à DuckDB-WASM en tampons mémoire puis libère les tampons ; rien n'est écrit dans IndexedDB, Cache Storage ni localStorage ; la déconnexion arrête DuckDB. `web/public/sample-snapshot/` ne sert qu'aux tests (`web/e2e/support/mock/snapshot.js`) et n'est plus publié par le site.
+
+Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 27.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Anonyme : `/analyse`, `/analyse?annee=2025&x=semaine:20-26`, `/analyse/reproduction`, `/sql`, `/donnees`, `/donnees/dictionnaire` ; palette `Ctrl+K` « analyse » ; requête directe `GET /snapshot/manifest.json` sans jeton | Chaque page redirige vers `/connexion?suite=` ; la palette ne propose aucune page de données ; aucune requête du site vers le snapshot ; la requête directe répond 401 `unauthorized` | `auth.login.screen`, `palette.dialog` |
+| 2 | Se connecter `obs_attente` (compte `pending`), ouvrir `/analyse`, `/sql`, `/donnees` | Écran d'attente à chaque fois, aucune requête vers le snapshot | `gate.pending`, `analysis.screen` (absent) |
+| 3 | Se connecter `obs_alice` avec `suite=/analyse` ; ouvrir l'atelier SQL puis « Jeux de données » | Tuiles = `expected.json` 2026 ; les dix fichiers sont demandés, chaque requête porte `Authorization: Bearer` de la session et reçoit 200 ; aucune requête vers `sample-snapshot` ; la page des jeux de données montre le rappel de réserve et aucun texte « données ouvertes », « ODbL » ou « snapshot public » | `analysis.screen`, `analysis.tile.<key>`, `sidebar.item.sql`, `sql.screen`, `sidebar.item.data`, `data.screen`, `data.notice` |
+| 4 | « Exporter en CSV » sur la phénologie | Notification « Export réservé au travail de conservation : ne diffusez pas les localisations de nids. » | `analysis.chart.phenology.export_csv` |
+| 5 | « Jeux de données » : télécharger `nests.csv` | Fichier `nests.csv` reçu ; la requête porte le jeton du membre | `data.download.nests.csv` |
+| 6 | Jeton de session rejeté (expiré côté serveur) puis ouvrir l'analyse | Une réponse 401 `unauthorized`, renouvellement du jeton, reprise avec un nouveau jeton, tuiles affichées sans action de l'utilisateur | `analysis.screen` |
+| 7 | Se déconnecter ; `Précédent` ; `Suivant` ; se reconnecter | Le worker DuckDB est arrêté ; ni retour arrière ni avance n'affichent de données (connexion) ; la reconnexion refait les requêtes | `topbar.account`, `account.logout`, `auth.login.screen`, `analysis.screen` (absent) |
+| 8 | Deux onglets connectés ; déconnexion dans l'un | L'autre onglet passe à la connexion, sans donnée, worker DuckDB arrêté | `auth.login.screen` |
+| 9 | Session morte (refus du renouvellement) puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
+| 10 | Compte suspendu pendant la session, puis ouvrir l'analyse | « Accès aux données non autorisé » (403 `account_suspended`), lien vers le compte, aucune donnée | `app.error`, `app.error.account` |
+| 11 | Requêtes snapshot coupées (hors ligne), ouvrir l'analyse ; rétablir et « Réessayer » | « Connexion impossible… » puis tuiles | `app.error`, `analysis.screen` |
+| 20 | `obs_alice` : Compte > Sécurité, section « Jetons d'accès » | Texte « lecture seule » ; état vide ; « Créer un jeton » actif | `account.tokens`, `account.tokens.empty`, `account.tokens.create` |
+| 21 | « Créer un jeton » : nom « assistant MCP », durée 1 an, mauvais mot de passe | Bouton inactif tant que nom ou mot de passe manquent ; erreur « incorrect » ; aucun jeton créé | `account.tokens.dialog`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.password`, `account.tokens.submit`, `account.tokens.error` |
+| 22 | Bon mot de passe ; « Copier » ; « J'ai copié le jeton » | Secret `sbp_…` affiché une fois avec l'avertissement « ne sera plus jamais affiché » ; requête `{name, expires_in_days: 365, password}` ; presse-papiers = secret ; une fois fermé, le secret n'est plus dans la page | `account.tokens.secret`, `account.tokens.copy`, `account.tokens.done` |
+| 23 | Liste | Une ligne (nom, dates, « Jamais ») ; l'API ne renvoie que `id, name, created_at, expires_at, last_used_at` | `account.tokens.list` |
+| 24 | Le jeton sur `GET /snapshot/manifest.json`, puis « Révoquer » (annuler, puis confirmer) | 200 ; après révocation l'état vide revient et le même jeton reçoit 401 | `account.tokens.revoke.<id>`, `account.tokens.confirm.dialog`, `account.tokens.confirm.cancel`, `account.tokens.confirm.ok`, `account.tokens.empty` |
+| 25 | Créer 4 jetons ; un 5e actif apparaît côté serveur ; créer un 6e | 409 : « Vous avez déjà 5 jetons actifs… » ; après rechargement, bandeau de limite et « Créer un jeton » inactif | `account.tokens.error`, `account.tokens.limit`, `account.tokens.create` |
+| 26 | Clavier : révoquer un jeton, `Entrée` sur « Créer un jeton », `Échap` | Focus dans le champ nom ; à la fermeture, focus rendu au bouton | `account.tokens.name`, `account.tokens.create` |
+| 27 | `admin_dan` (2FA) : créer un jeton | Champ code exigé ; code faux « Code incorrect. » ; bon code : secret affiché | `account.tokens.code`, `account.tokens.secret` |
+
+Serveur réel (`web`, `p54_real_snapshot.spec.ts`) : P16, P17 et P42 se connectent en `obs_alice` puis lisent le snapshot du seed avec le jeton de session (TTL de 5 s en QA : le renouvellement est exercé en continu).
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 30 | `GET /snapshot/<fichier>` sans jeton, avec `sbp_invalide`, `HEAD` sans jeton | 401, code `unauthorized` | — |
+| 31 | `obs_attente` : même requête avec son jeton de session | 403, code `account_pending` | — |
+| 32 | `obs_alice` : `observations.csv`, `If-None-Match`, `Range`, préambule CORS depuis l'origine du site puis d'une autre origine | 200 avec ETag et `Cache-Control: private` ; 304 ; 206 ; origine du site autorisée avec `Authorization`, autre origine refusée | — |
+| 33 | Créer un jeton depuis Compte > Sécurité, l'essayer sur le snapshot et sur `/api/v1/me`, le révoquer | 200 sur le snapshot ; 401 ou 403 sur l'API ; 401 après révocation | `account.tokens.create`, `account.tokens.name`, `account.tokens.password`, `account.tokens.submit`, `account.tokens.secret`, `account.tokens.done`, `account.tokens.list`, `account.tokens.confirm.ok`, `account.tokens.empty` |
+
 ### P52 Carte d'adhérent LPO — app
 
 > **À faire (app)** : scénario à automatiser dans `app/integration_test/p52_membership_card_test.dart` par l'agent QA de l'app. Les étapes ci-dessous viennent de `docs/plan/requests/membership-card.md` (« BRIEF QA ») ; la ligne « Non automatisé » ci-dessous est à supprimer quand le test existe.
@@ -954,6 +991,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P48 | `p48_server_fields.spec.ts` | `web-mock` | automatisé |
 | P49 | `p49_session_guards.spec.ts` | `web-mock` | automatisé ; `step.bug` P49.4b |
 | P50 | `p50_exact_sheet.spec.ts` | `web` | automatisé |
+| P54 | `p54_members_only_data.spec.ts` (`web-mock`), `p54_real_snapshot.spec.ts` (`web`, étapes 30 à 33) | | automatisé |
 | P51 | `p51_membership_card.spec.ts` | `web` (étapes 1 à 27, dont 8b), `web-mock` (étapes 28 à 31) | automatisé ; nécessite `QA_PHOTO_DIR` (posé par `qa/run.sh`) |
 | P53 | `server/tests/members_only.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
 
@@ -1038,9 +1076,10 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Export PNG (app) | P14 |
 | Export CSV (app) | P15 |
 | Cache hors ligne carte et stats | P06, P14 |
-| Analyse des données (membres) : tableau de bord, filtres, carte, exports | P16, P42 |
+| Analyse : tableau de bord, filtres, carte, exports (membres validés) | P16, P42 |
 | Données réservées aux comptes actifs : snapshot, statistiques, exports, secteurs ; en-têtes privés, CORS, journal des téléchargements, limite de débit | P53 |
 | Jetons d'accès personnels : création avec réauthentification, liste, usage, expiration, révocation, limite de 5, portée limitée au snapshot | P53 |
+| Données réservées aux membres validés : aucune donnée anonyme, compte en attente, jeton Bearer sur chaque fichier, session expirée, compte suspendu, hors ligne, effacement à la déconnexion, jetons d'accès | P54 |
 | Atelier SQL : complétion, schéma, graphe, exports, partage, limites, historique, requêtes enregistrées, fichier local | P17 |
 | Export RGPD | P18 |
 | Suppression de compte | P19 |
@@ -1101,7 +1140,7 @@ Chaque case renvoie à l'étape qui la vérifie. « exact » = position et champ
 
 | Capacité | Anonyme | Observateur | Coordinateur (son secteur) | Coordinateur (hors secteur) | Admin sans 2FA | Admin avec 2FA |
 |---|---|---|---|---|---|---|
-| Analyse, SQL, téléchargements (snapshot, statistiques, exports, secteurs) | non → connexion (P45.1, P53) ; compte en attente : non (P53) | oui | oui | oui | oui | oui |
+| Analyse, SQL, jeux de données (comptes actifs et validés uniquement) | non → connexion (P45.1, P53, P54.1) ; compte en attente : écran d'attente (P54.2) | oui (P54.3) | oui | oui | oui | oui |
 | Espace carte, tableaux | non → connexion (P35.8) | oui (P37.13) | oui (P37.1) | oui | oui | oui |
 | Nid d'autrui sensible | — | flouté (P40.9) | exact + contact (P40.1) | flouté (P45.5) | exact | exact |
 | Observation sensible d'autrui | — | flouté, sans notes (P44.12) | exact dans le secteur | flouté | exact | exact |
