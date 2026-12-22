@@ -34,6 +34,8 @@ void main() {
     await qaStep(tester, 'P15.01', 'Télécharger les observations (CSV)', () async {
       await tapQa(tester, 'shell.nav.stats');
       await waitFor(tester, byQa('stats.screen'));
+      await revealQa(tester, 'stats.exports.notice');
+      await expectTextIn(tester, 'stats.exports.notice', contains('ne partagez pas les positions des nids'));
       await tapQa(tester, 'stats.export_csv.observations');
       await waitFor(tester, byQa('share.done'));
       await expectTextIn(tester, 'share.done', contains('observations.csv'));
@@ -71,6 +73,14 @@ void main() {
       expect(rows.first, nestsHeader);
       expect(rows.first.where((c) => c.contains('farmer') && c != 'farmer_agreement'), isEmpty);
       expect(text, isNot(contains('Agriculteur Fictif')));
+    });
+
+    await qaStep(tester, 'P15.04', 'API : exports refusés sans compte', () async {
+      for (final path in ['observations.csv', 'observations.geojson', 'nests.csv']) {
+        final (status, body) = await QaApi().raw(tester, 'GET', '/api/v1/exports/$path', authenticated: false);
+        expect(status, 401, reason: path);
+        expect((body as Map)['code'], 'unauthorized', reason: path);
+      }
     });
     qaFinish();
   });

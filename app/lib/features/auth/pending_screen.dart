@@ -186,6 +186,10 @@ class PendingView extends StatelessWidget {
                     _Bullet(t.auth.pending.meanwhile_capture),
                     const SizedBox(height: 8),
                     _Bullet(t.auth.pending.meanwhile_codes),
+                    QaId(
+                      AuthKeys.pendingMembersData,
+                      child: _Bullet(t.auth.pending.meanwhile_data),
+                    ),
                   ],
                 ),
               ),

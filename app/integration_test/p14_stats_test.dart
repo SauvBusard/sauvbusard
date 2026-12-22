@@ -114,6 +114,24 @@ void main() {
       await waitFor(tester, byQa('stats.cache_notice'));
       await expectTextIn(tester, 'stats.cache_notice', contains('Statistiques en cache'));
     });
+
+    await qaStep(tester, 'P14.07', 'Après déconnexion, plus aucune statistique en cache', () async {
+      await setOnline(tester, true);
+      await logoutViaSettings(tester);
+      await loginAs(tester, 'obs_alice');
+      await setOnline(tester, false);
+      await tapQa(tester, 'shell.nav.stats');
+      await waitFor(tester, byQa('stats.load_error'));
+      await expectAbsent(tester, 'stats.cache_notice');
+      await expectAbsent(tester, 'stats.tile.pairs_observed');
+      await setOnline(tester, true);
+    });
+
+    await qaStep(tester, 'P14.08', 'API : statistiques refusées sans compte', () async {
+      final (status, body) = await QaApi().raw(tester, 'GET', '/api/v1/stats/summary', authenticated: false);
+      expect(status, 401);
+      expect((body as Map)['code'], 'unauthorized');
+    });
     qaFinish();
   });
 }
