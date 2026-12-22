@@ -13,7 +13,9 @@ rtk qa/run.sh --allow-missing-tests
 rtk qa/run.sh --only app --scenario P24
 ```
 
-Variables utiles pour la cible app : `QA_SERVER_PROFILE=debug` (serveur compilé en debug), `QA_SERVER_BIN` (binaire déjà compilé), `QA_SKIP_GEN=1` (saute `app/tool/gen.sh` quand le code généré est à jour), `QA_WAIT_SCALE=3` (multiplie les attentes des tests, machine chargée).
+Variables utiles pour la cible app : `QA_SERVER_PROFILE=debug` (serveur compilé en debug), `QA_SERVER_BIN` (binaire déjà compilé), `QA_SKIP_GEN=1` (saute `app/tool/gen.sh` quand le code généré est à jour), `QA_WAIT_SCALE=3` (multiplie les attentes des tests, machine chargée), `QA_JOBS=4` (nombre de fichiers de scénarios exécutés en parallèle), `QA_SKIP_BUILD=1` (réutilise le bundle Linux déjà compilé), `QA_SHARD_TIMEOUT=900` (secondes par fichier).
+
+La cible app compile une seule fois `app/integration_test/all_test.dart` (`flutter build linux --debug`), puis lance un processus par fichier de scénario (`QA_SCENARIO_FILE`), chacun avec son serveur frais sur un port libre, son Xvfb, son `HOME` et ses artefacts (`artifacts/<run>/shards/<fichier>`), fusionnés ensuite dans `artifacts/<run>/app`. Pour déboguer un fichier : `cd app && xvfb-run flutter test integration_test/pNN_test.dart -d linux --dart-define=...` reste possible.
 
 Sortie : `qa/artifacts/<run>/` (`report.md`, `report.json`, captures par cible, `server.log`), lien `qa/artifacts/latest`.
 

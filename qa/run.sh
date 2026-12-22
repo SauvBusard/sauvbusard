@@ -252,6 +252,7 @@ app_shard() {
     echo 1 >"$tmp/status-$name"
     return 0
   fi
+  cd "$ROOT/app"
   DISPLAY=":$(tr -d '[:space:]' <"$display_file")" \
     HOME="$home" XDG_DATA_HOME="$home/data" XDG_CONFIG_HOME="$home/config" XDG_CACHE_HOME="$home/cache" \
     TMPDIR="$home/tmp" \
@@ -259,7 +260,7 @@ app_shard() {
     QA_API_URL="http://127.0.0.1:$port" \
     QA_ARTIFACTS_DIR="$shard_dir" \
     QA_DONE_FILE="$shard_dir/done.json" \
-    timeout "${QA_SHARD_TIMEOUT:-2400}" "$bundle/sauvbusard" >"$shard_dir/app.log" 2>&1 || status=$?
+    timeout "${QA_SHARD_TIMEOUT:-900}" "$bundle/sauvbusard" >"$shard_dir/app.log" 2>&1 || status=$?
   if [[ ! -f "$shard_dir/done.json" && "$status" -eq 0 ]]; then status=1; fi
   echo "$status" >"$tmp/status-$name"
   echo "[$name] exit $status"
