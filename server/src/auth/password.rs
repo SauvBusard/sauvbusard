@@ -1,5 +1,5 @@
-use argon2::password_hash::rand_core::OsRng;
-use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::password_hash::phc::PasswordHash;
+use argon2::password_hash::{PasswordHasher, PasswordVerifier};
 use argon2::{Algorithm, Argon2, Params, Version};
 
 fn argon() -> Argon2<'static> {
@@ -9,9 +9,8 @@ fn argon() -> Argon2<'static> {
 
 pub async fn hash(password: String) -> Result<String, String> {
     tokio::task::spawn_blocking(move || {
-        let salt = SaltString::generate(&mut OsRng);
         argon()
-            .hash_password(password.as_bytes(), &salt)
+            .hash_password(password.as_bytes())
             .map(|h| h.to_string())
             .map_err(|e| e.to_string())
     })
@@ -36,9 +35,8 @@ mod tests {
 
     #[test]
     fn known_answer_argon2id_hash() {
-        let salt = SaltString::from_b64("c29tZXNhbHRzb21lc2FsdA").unwrap();
         let hash = argon()
-            .hash_password(b"known answer password", &salt)
+            .hash_password_with_salt(b"known answer password", b"somesaltsomesalt")
             .unwrap()
             .to_string();
         assert_eq!(
@@ -50,5 +48,14 @@ mod tests {
                 .verify_password(b"known answer password", &PasswordHash::new(&hash).unwrap())
                 .is_ok()
         );
+    }
+
+    #[tokio::test]
+    async fn hashes_use_a_fresh_salt_and_verify() {
+        let a = hash("pw".into()).await.unwrap();
+        let b = hash("pw".into()).await.unwrap();
+        assert_ne!(a, b);
+        assert!(verify("pw".into(), a).await);
+        assert!(!verify("other".into(), b).await);
     }
 }
