@@ -1,0 +1,5 @@
+{
+  "app": ["p01_registration", "p02_login", "p03_capture_full", "p06_offline_sync", "p12_nest_cycle"],
+  "web": "P16|P36",
+  "web-mock": "P35|P43"
+}

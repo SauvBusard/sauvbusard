@@ -14,16 +14,20 @@ export TZ="${QA_TZ:-Europe/Paris}"
 
 only=""
 scenario=""
+file_filter="${QA_FILE:-}"
+shard="${QA_SHARD:-}"
 allow_missing=()
 
 usage() {
-  echo "usage: qa/run.sh [--only app|web|web-mock] [--scenario <regex>] [--allow-missing-tests]"
+  echo "usage: qa/run.sh [--only app|web|web-mock] [--scenario <regex>] [--file <name>] [--shard i/N] [--allow-missing-tests]"
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --only) only="${2:?--only needs a value}"; shift 2 ;;
     --scenario) scenario="${2:?--scenario needs a value}"; shift 2 ;;
+    --file) file_filter="${2:?--file needs a value}"; shift 2 ;;
+    --shard) shard="${2:?--shard needs a value}"; shift 2 ;;
     --allow-missing-tests) allow_missing=(--allow-missing-tests); shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
@@ -44,12 +48,16 @@ if [[ -z "${QA_SKIP_COVERAGE:-}" ]]; then
   node "$QA/coverage.mjs" "${coverage_scope[@]}" "${allow_missing[@]}"
 fi
 
-run_id="$(date -u +%Y%m%d-%H%M%S)"
+run_id="${QA_RUN_ID:-$(date -u +%Y%m%d-%H%M%S)}"
 run_dir="$QA/artifacts/$run_id"
 mkdir -p "$run_dir"
 ln -sfn "$run_id" "$QA/artifacts/latest"
 tmp="$(mktemp -d)"
 pids=()
+spec_shard() {
+  stat -c '%s %n' "$ROOT"/web/e2e/*.spec.ts | sort -k1,1nr -k2 |
+    awk -v n="${shard#*/}" -v want="$1" '{ best = 1; for (i = 2; i <= n; i++) if (load[i] < load[best]) best = i; load[best] += $1; if ($2 == want) { print best; exit } }'
+}
 
 stop_pid() {
   local pid="$1"
@@ -192,6 +200,7 @@ playwright_run() {
   for spec in "$ROOT"/web/e2e/*.spec.ts; do
     grep -qE "$tag" "$spec" || continue
     if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$spec"; then continue; fi
+    if [[ -n "$shard" && "$(spec_shard "$spec")" != "${shard%/*}" ]]; then continue; fi
     name="$(basename "$spec" .spec.ts)"
     part="$run_dir/$out/part-$project-$name.json"
     QA_RUN_DIR="$run_dir" \
@@ -217,6 +226,7 @@ target_app() {
   local status=0 file
   for file in "$ROOT"/app/integration_test/p*_test.dart; do
     if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$file"; then continue; fi
+    if [[ -n "$file_filter" && ! "$(basename "$file")" =~ ^($file_filter) ]]; then continue; fi
     fresh_server "app-$(basename "$file" _test.dart)"
     (
       cd "$ROOT/app"
@@ -229,6 +239,11 @@ target_app() {
 
 build_web() {
   local snapshot="$1" api_url="$2"
+  if [[ -n "${QA_WEB_DIST:-}" ]]; then
+    rm -rf "$tmp/web-dist"
+    cp -r "$QA_WEB_DIST" "$tmp/web-dist"
+    return 0
+  fi
   pnpm -C "$ROOT/web" install --frozen-lockfile
   if [[ ! -f "$ROOT/web/public/jpegli/jpegli.wasm" ]]; then
     "$ROOT/web/wasm/jpegli/docker-build.sh"
@@ -248,6 +263,7 @@ docker_available() {
 
 csp_stage() {
   [[ -z "$scenario" ]] || return 0
+  [[ -z "$shard" || "$shard" == 1/* ]] || return 0
   if [[ "${QA_SKIP_CSP:-0}" == 1 ]]; then
     echo "QA_SKIP_CSP=1 : vérification CSP ignorée" >&2
     return 0
@@ -304,7 +320,7 @@ for target in "${targets[@]}"; do
     web-mock) target_web_mock || code=$? ;;
   esac
   stop_server
-  if [[ -n "$scenario" && ! -f "$run_dir/$report_target/steps.jsonl" && "$code" -eq 0 ]]; then
+  if [[ ( -n "$scenario" || -n "$shard" ) && ! -f "$run_dir/$report_target/steps.jsonl" && "$code" -eq 0 ]]; then
     echo "no step matched in $target for scenario $scenario"
     continue
   fi
@@ -314,6 +330,7 @@ done
 
 if [[ ${#ran[@]} -eq 0 ]]; then
   echo "nothing ran" >&2
+  [[ -n "$shard" ]] && exit 0
   exit 1
 fi
 
