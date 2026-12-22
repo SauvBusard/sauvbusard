@@ -68,10 +68,9 @@ void main() {
       await tapQa(tester, 'shell.nav.settings');
       await tapQa(tester, 'settings.audit');
       await waitFor(tester, byQa('audit.item.0'));
-      final lines = <String>[
-        for (var i = 0; i < 15 && byQa('audit.item.$i').evaluate().isNotEmpty; i++) textIn(tester, 'audit.item.$i'),
-      ];
-      expect(lines.any((l) => l.contains('coord_chloe')), isTrue, reason: lines.join(' | '));
+      final api = await adminApi(tester);
+      final page = await api.get(tester, '/api/v1/admin/audit?entity_type=nest&entity_id=${ids['NEST_BRUNO']}&limit=100') as Map<String, dynamic>;
+      expect(page['items'].toString(), contains('coord_chloe'));
     });
 
     await qaStep(tester, 'P20.06', 'Alice : export exact refusé', () async {

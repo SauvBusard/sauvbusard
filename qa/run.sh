@@ -206,28 +206,103 @@ playwright_run() {
   return "$status"
 }
 
+app_shard() {
+  local name="$1"
+  local port dir home shard_dir pid_server="" pid_x="" status=0
+  port="$(free_port)"
+  dir="$tmp/db-app-$name"
+  home="$tmp/home-$name"
+  shard_dir="$run_dir/shards/$name"
+  rm -rf "$dir" "$home"
+  mkdir -p "$dir" "$home/data" "$home/config" "$home/cache" "$home/tmp" "$shard_dir/app"
+  # shellcheck disable=SC2064
+  trap "kill \$pid_server \$pid_x 2>/dev/null || true" RETURN
+  (
+    API_PORT="$port"
+    server_env "$dir"
+    case "$name" in
+      p25_video_quota*) export VIDEO_QUOTA_BYTES_PER_USER=6000000 ;;
+    esac
+    "$server_bin" migrate >>"$shard_dir/server.log" 2>&1
+    "$server_bin" seed "$seed_dir/dataset.json" >>"$shard_dir/server.log" 2>&1
+    exec "$server_bin" serve >>"$shard_dir/server.log" 2>&1
+  ) &
+  pid_server=$!
+  local ready=""
+  for _ in $(seq 1 80); do
+    if curl -fsS "http://127.0.0.1:$port/api/v1/health" >/dev/null 2>&1; then ready=1; break; fi
+    kill -0 "$pid_server" 2>/dev/null || break
+    sleep 0.5
+  done
+  if [[ -z "$ready" ]]; then
+    echo "[$name] server did not start, see $shard_dir/server.log" >&2
+    echo 1 >"$tmp/status-$name"
+    return 0
+  fi
+  local display_file="$tmp/display-$name"
+  : >"$display_file"
+  Xvfb -displayfd 3 -screen 0 1280x1024x24 -nolisten tcp 3>"$display_file" >/dev/null 2>&1 &
+  pid_x=$!
+  for _ in $(seq 1 40); do
+    [[ -s "$display_file" ]] && break
+    sleep 0.25
+  done
+  if [[ ! -s "$display_file" ]]; then
+    echo "[$name] Xvfb did not start" >&2
+    echo 1 >"$tmp/status-$name"
+    return 0
+  fi
+  DISPLAY=":$(tr -d '[:space:]' <"$display_file")" \
+    HOME="$home" XDG_DATA_HOME="$home/data" XDG_CONFIG_HOME="$home/config" XDG_CACHE_HOME="$home/cache" \
+    TMPDIR="$home/tmp" \
+    QA_SCENARIO_FILE="$name" \
+    QA_API_URL="http://127.0.0.1:$port" \
+    QA_ARTIFACTS_DIR="$shard_dir" \
+    QA_DONE_FILE="$shard_dir/done.json" \
+    timeout "${QA_SHARD_TIMEOUT:-2400}" "$bundle/sauvbusard" >"$shard_dir/app.log" 2>&1 || status=$?
+  if [[ ! -f "$shard_dir/done.json" && "$status" -eq 0 ]]; then status=1; fi
+  echo "$status" >"$tmp/status-$name"
+  echo "[$name] exit $status"
+}
+
 target_app() {
   [[ -x "$ROOT/app/tool/gen.sh" ]] && { [[ -n "${QA_SKIP_GEN:-}" ]] || "$ROOT/app/tool/gen.sh"; }
   "$QA/media/generate.sh" "$ROOT/app/assets/qa" "$QA/media/generated"
-  local name_args=()
-  [[ -n "$scenario" ]] && name_args=(--name "$scenario")
   local mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
   if [[ -z "${__EGL_VENDOR_LIBRARY_FILENAMES:-}" && -f "$mesa" ]]; then
     export __EGL_VENDOR_LIBRARY_FILENAMES="$mesa"
   fi
-  local status=0 file
+  local files=() file
   for file in "$ROOT"/app/integration_test/p*_test.dart; do
     if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$file"; then continue; fi
-    case "$(basename "$file" _test.dart)" in
-      p25_video_quota*) export VIDEO_QUOTA_BYTES_PER_USER=6000000 ;;
-    esac
-    fresh_server "app-$(basename "$file" _test.dart)"
-    unset VIDEO_QUOTA_BYTES_PER_USER
+    files+=("$(basename "$file" _test.dart)")
+  done
+  [[ ${#files[@]} -gt 0 ]] || return 0
+  bundle="$ROOT/app/build/linux/x64/debug/bundle"
+  if [[ -z "${QA_SKIP_BUILD:-}" ]]; then
     (
       cd "$ROOT/app"
-      QA_ARTIFACTS_DIR="$run_dir" xvfb-run -a -s "-screen 0 1280x1024x24" \
-        flutter test "integration_test/$(basename "$file")" -d linux "${dart_defines[@]}" "${name_args[@]}"
-    ) || status=$?
+      flutter build linux --debug --target integration_test/all_test.dart \
+        --dart-define=BUSARD_FAKE_DEVICE=true --dart-define=BUSARD_QA=true
+    )
+  fi
+  local jobs="${QA_JOBS:-4}"
+  [[ ${#files[@]} -lt "$jobs" ]] && jobs=${#files[@]}
+  export ROOT QA tmp run_dir seed_dir server_bin bundle WEB_PORT RUST_LOG
+  export -f app_shard server_env free_port
+  mkdir -p "$run_dir/shards" "$run_dir/app"
+  local name
+  for name in "${files[@]}"; do
+    while (( $(jobs -rp | wc -l) >= jobs )); do wait -n || true; done
+    app_shard "$name" &
+  done
+  wait
+  local status=0
+  for name in "${files[@]}"; do
+    [[ "$(cat "$tmp/status-$name" 2>/dev/null || echo 1)" -eq 0 ]] || status=1
+    cat "$run_dir/shards/$name/app/steps.jsonl" >>"$run_dir/app/steps.jsonl" 2>/dev/null || true
+    cp -n "$run_dir/shards/$name/app/"*.png "$run_dir/app/" 2>/dev/null || true
+    cat "$run_dir/shards/$name/server.log" >>"$run_dir/server.log" 2>/dev/null || true
   done
   return "$status"
 }

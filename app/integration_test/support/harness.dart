@@ -33,10 +33,15 @@ import 'qa_step.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 
 const qaPassword = 'Busard-QA-2026!';
-const _apiUrl = String.fromEnvironment(
+const _definedApiUrl = String.fromEnvironment(
   'BUSARD_API_URL',
   defaultValue: 'http://127.0.0.1:8787',
 );
+
+String get _apiUrl {
+  final runtime = Platform.environment['QA_API_URL'];
+  return runtime != null && runtime.isNotEmpty ? runtime : _definedApiUrl;
+}
 
 IntegrationTestWidgetsFlutterBinding initBinding() =>
     IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -64,7 +69,7 @@ Future<void> launchApp(
   addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   final env = AppConfig.fromEnvironment();
   final config = AppConfig(
-    apiBaseUrl: env.apiBaseUrl,
+    apiBaseUrl: _apiUrl,
     fakeDevice: env.fakeDevice,
     qaMode: false,
     qaArtifactsDir: env.qaArtifactsDir,
@@ -1276,7 +1281,7 @@ Future<void> relaunchApp(WidgetTester tester) async {
   overrides.add(appDatabaseProvider.overrideWithValue(AppDatabase(NativeDatabase(files.first))));
   await runBusard(
     config: AppConfig(
-      apiBaseUrl: env.apiBaseUrl,
+      apiBaseUrl: _apiUrl,
       fakeDevice: env.fakeDevice,
       qaMode: false,
       qaArtifactsDir: env.qaArtifactsDir,
