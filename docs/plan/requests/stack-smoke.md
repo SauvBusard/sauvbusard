@@ -10,11 +10,11 @@ Constat : avec `TRUST_FORWARDED_FOR=true`, l'IP retenue est la **dernière** ent
 
 Effet attendu : le plafond `AUTH_RATE_LIMIT_PER_MIN` (10 par minute et par route, `login`, `register`, `recover`) devient global : une dizaine de connexions en une minute (début de journée de terrain, atelier) renvoie 429 « Trop de tentatives » à tout le monde. Reproduction locale du symptôme : un seul client enchaînant inscription, connexions et connexion 2FA depuis le proxy obtient le 429 à la 10e connexion de la minute (`POST /api/v1/auth/login` 429, page « Trop de tentatives : patientez une minute avant de réessayer »).
 
-Non corrigé : la bonne valeur dépend du nombre de proxys réellement traversés, vérifiable seulement sur Coolify. Pistes : ajouter une variable `TRUSTED_PROXY_HOPS` (nombre d'entrées de droite à ignorer, défaut 1), ou lire `CF-Connecting-IP` quand la requête vient de Cloudflare. À vérifier d'abord en production : journaliser temporairement l'en-tête `X-Forwarded-For` reçu par le serveur sur `POST /auth/login`.
+Corrigé : `TRUSTED_PROXIES` et `CLIENT_IP_HEADER` remplacent `TRUST_FORWARDED_FOR` (`docs/deploy/coolify.md` section 4 bis). Analyse initiale : la bonne valeur dépend du nombre de proxys réellement traversés, vérifiable seulement sur Coolify. Pistes : ajouter une variable `TRUSTED_PROXY_HOPS` (nombre d'entrées de droite à ignorer, défaut 1), ou lire `CF-Connecting-IP` quand la requête vient de Cloudflare. À vérifier d'abord en production : journaliser temporairement l'en-tête `X-Forwarded-For` reçu par le serveur sur `POST /auth/login`.
 
 ## Route `/snapshot/*` sans en-têtes de cache ni ETag
 
-`curl -I https://api-bird.sb.localhost/snapshot/observations.csv` : aucun `Cache-Control`, `ETag` ni `Last-Modified`, alors que le reste de l'API envoie `no-store` ou des en-têtes immuables. Sans validateur, chaque ouverture de l'analyse retélécharge tout le snapshot. Pas un blocage : les fichiers sont petits tant que la base l'est. Piste : `Cache-Control: public, max-age=300` avec `ETag` (le `manifest.json` porte déjà des `sha256`).
+`curl -I https://api-bird.sb.localhost/snapshot/observations.csv` : aucun `Cache-Control`, `ETag` ni `Last-Modified`, alors que le reste de l'API envoie `no-store` ou des en-têtes immuables. Sans validateur, chaque ouverture de l'analyse retélécharge tout le snapshot. Corrigé : `ETag` fort, `Cache-Control: public, max-age=300, must-revalidate`, 304 et `Range`. Constat initial : pas un blocage : les fichiers sont petits tant que la base l'est. Piste : `Cache-Control: public, max-age=300` avec `ETag` (le `manifest.json` porte déjà des `sha256`).
 
 ## Détails sans effet
 

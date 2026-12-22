@@ -11,7 +11,7 @@ use crate::exports::public::{self, Cells, NestFilter, ObsFilter};
 use crate::geo;
 use axum::Router;
 use axum::extract::{Path as UrlPath, State};
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use chrono::{SecondsFormat, Utc};
@@ -299,9 +299,73 @@ pub fn spawn_scheduler(state: AppState) {
     });
 }
 
+const CACHE_CONTROL: &str = "public, max-age=300, must-revalidate";
+
+fn etag_of(bytes: &[u8]) -> String {
+    let hex: String = Sha256::digest(bytes)
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect();
+    format!("\"{hex}\"")
+}
+
+fn etag_matches(list: &str, etag: &str) -> bool {
+    list.split(',')
+        .map(str::trim)
+        .any(|c| c == "*" || c.strip_prefix("W/").unwrap_or(c) == etag)
+}
+
+enum ByteRange {
+    Full,
+    Partial(usize, usize),
+    Unsatisfiable,
+}
+
+fn parse_range(value: &str, len: usize) -> ByteRange {
+    let Some(spec) = value.trim().strip_prefix("bytes=") else {
+        return ByteRange::Full;
+    };
+    if spec.contains(',') {
+        return ByteRange::Full;
+    }
+    let Some((first, last)) = spec.split_once('-') else {
+        return ByteRange::Full;
+    };
+    let (first, last) = (first.trim(), last.trim());
+    let range = if first.is_empty() {
+        match last.parse::<usize>() {
+            Ok(n) if n > 0 => Some((len.saturating_sub(n), len.saturating_sub(1))),
+            Ok(_) => None,
+            Err(_) => return ByteRange::Full,
+        }
+    } else {
+        let Ok(start) = first.parse::<usize>() else {
+            return ByteRange::Full;
+        };
+        let end = if last.is_empty() {
+            len.saturating_sub(1)
+        } else {
+            match last.parse::<usize>() {
+                Ok(e) if e >= start => e.min(len.saturating_sub(1)),
+                _ => return ByteRange::Full,
+            }
+        };
+        (start < len).then_some((start, end))
+    };
+    match range {
+        Some((a, b)) if len > 0 => ByteRange::Partial(a, b),
+        _ => ByteRange::Unsatisfiable,
+    }
+}
+
+fn header_str(headers: &HeaderMap, name: header::HeaderName) -> Option<&str> {
+    headers.get(name).and_then(|v| v.to_str().ok())
+}
+
 async fn serve_file(
     State(state): State<AppState>,
     UrlPath(name): UrlPath<String>,
+    req_headers: HeaderMap,
 ) -> ApiResult<Response> {
     let media_type = if name == "manifest.json" {
         "application/json"
@@ -320,14 +384,59 @@ async fn serve_file(
     } else {
         media_type.to_string()
     };
-    let mut res = (StatusCode::OK, bytes).into_response();
+    let etag = etag_of(&bytes);
+    let len = bytes.len();
+
+    let not_modified =
+        header_str(&req_headers, header::IF_NONE_MATCH).is_some_and(|v| etag_matches(v, &etag));
+    let stale_if_range =
+        header_str(&req_headers, header::IF_RANGE).is_some_and(|v| v.trim() != etag);
+    let range = if not_modified || stale_if_range {
+        ByteRange::Full
+    } else {
+        header_str(&req_headers, header::RANGE).map_or(ByteRange::Full, |v| parse_range(v, len))
+    };
+
+    let mut res = match (not_modified, range) {
+        (true, _) => StatusCode::NOT_MODIFIED.into_response(),
+        (_, ByteRange::Partial(a, b)) => {
+            let mut r = (StatusCode::PARTIAL_CONTENT, bytes[a..=b].to_vec()).into_response();
+            if let Ok(v) = HeaderValue::from_str(&format!("bytes {a}-{b}/{len}")) {
+                r.headers_mut().insert(header::CONTENT_RANGE, v);
+            }
+            r
+        }
+        (_, ByteRange::Unsatisfiable) => {
+            let mut r = StatusCode::RANGE_NOT_SATISFIABLE.into_response();
+            if let Ok(v) = HeaderValue::from_str(&format!("bytes */{len}")) {
+                r.headers_mut().insert(header::CONTENT_RANGE, v);
+            }
+            r
+        }
+        (_, ByteRange::Full) => (StatusCode::OK, bytes).into_response(),
+    };
+    let status = res.status();
     let headers = res.headers_mut();
-    if let Ok(v) = HeaderValue::from_str(&content_type) {
+    if status.is_success()
+        && let Ok(v) = HeaderValue::from_str(&content_type)
+    {
         headers.insert(header::CONTENT_TYPE, v);
     }
+    if let Ok(v) = HeaderValue::from_str(&etag) {
+        headers.insert(header::ETAG, v);
+    }
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static(CACHE_CONTROL),
+    );
+    headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
     headers.insert(
         header::ACCESS_CONTROL_ALLOW_ORIGIN,
         HeaderValue::from_static("*"),
+    );
+    headers.insert(
+        header::ACCESS_CONTROL_EXPOSE_HEADERS,
+        HeaderValue::from_static("ETag, Content-Range, Accept-Ranges, Content-Length"),
     );
     Ok(res)
 }
