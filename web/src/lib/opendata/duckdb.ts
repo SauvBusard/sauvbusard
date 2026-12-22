@@ -15,6 +15,7 @@ export interface QueryResult {
 
 let dbPromise: Promise<duckdb.AsyncDuckDB> | null = null;
 let connPromise: Promise<duckdb.AsyncDuckDBConnection> | null = null;
+let epoch = 0;
 
 async function startDb(): Promise<duckdb.AsyncDuckDB> {
   const bundle = await duckdb.selectBundle({
@@ -38,15 +39,22 @@ function getConn(): Promise<duckdb.AsyncDuckDBConnection> {
 }
 
 export async function loadTables(fetchFile: (file: string) => Promise<ArrayBuffer>): Promise<void> {
+  const mine = epoch;
   const db = await getDb();
   const conn = await getConn();
+  const stale = () => {
+    if (mine !== epoch) throw new Error('Chargement interrompu : la session a changé.');
+  };
   await Promise.all(
     TABLES.map(async (table) => {
-      await db.registerFileBuffer(table.file, new Uint8Array(await fetchFile(table.file)));
+      const bytes = new Uint8Array(await fetchFile(table.file));
+      stale();
+      await db.registerFileBuffer(table.file, bytes);
     }),
   );
   try {
     for (const table of TABLES) {
+      stale();
       await conn.query(createTableSql(table, table.file));
     }
   } finally {
@@ -55,6 +63,7 @@ export async function loadTables(fetchFile: (file: string) => Promise<ArrayBuffe
 }
 
 export async function resetDb(): Promise<void> {
+  epoch++;
   const pending = dbPromise;
   dbPromise = null;
   connPromise = null;
