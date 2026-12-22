@@ -10,6 +10,7 @@ export interface TrashItem {
   purge_at: string;
   parent_type: 'observation' | 'nest' | null;
   parent_id: string | null;
+  children_count?: number;
   bytes?: number | null;
   url_thumb?: string | null;
 }
@@ -57,6 +58,12 @@ export function restoreErrorMessage(status: number, code: string): string {
   return code === 'network' ? 'Connexion impossible au serveur.' : 'La restauration a échoué.';
 }
 
-export function frenchLabel(label: string): string {
-  return label.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
+export function childrenNote(count: number | null | undefined): string {
+  if (!count || count < 1) return '';
+  return count === 1 ? 'avec 1 visite ou poussin' : `avec ${count} visites et poussins`;
+}
+
+export function trashLabel(item: Pick<TrashItem, 'label' | 'children_count'>): string {
+  const note = childrenNote(item.children_count);
+  return note ? `${item.label} (${note})` : item.label;
 }

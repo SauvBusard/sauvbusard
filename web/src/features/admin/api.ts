@@ -88,6 +88,7 @@ export interface TrashItem {
   purge_at: string;
   parent_type: 'observation' | 'nest' | null;
   parent_id: string | null;
+  children_count?: number;
   bytes?: number | null;
   url_thumb?: string | null;
 }

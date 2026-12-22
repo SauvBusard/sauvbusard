@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLeft, daysLeftLabel, restoreOrder, urgency, type TrashItem } from './trash';
+import { childrenNote, daysLeft, daysLeftLabel, restoreOrder, trashLabel, urgency, type TrashItem } from './trash';
 
 const item = (id: string, over: Partial<TrashItem> = {}): TrashItem => ({
   type: 'observation',
@@ -35,5 +35,17 @@ describe('corbeille', () => {
   it('restaure les parents avant leurs enfants', () => {
     const list = [item('photo', { type: 'photo', parent_type: 'observation', parent_id: 'obs' }), item('obs'), item('autre')];
     expect(restoreOrder(list).map((i) => i.id)).toEqual(['obs', 'autre', 'photo']);
+  });
+
+  it('annonce les visites et poussins restaurés avec le nid', () => {
+    expect(childrenNote(0)).toBe('');
+    expect(childrenNote(undefined)).toBe('');
+    expect(childrenNote(1)).toBe('avec 1 visite ou poussin');
+    expect(childrenNote(3)).toBe('avec 3 visites et poussins');
+    expect(trashLabel({ label: 'Busard cendré, 14/06/2026', children_count: 3 })).toBe('Busard cendré, 14/06/2026 (avec 3 visites et poussins)');
+  });
+
+  it('garde le libellé du serveur tel quel, sans relire ses dates', () => {
+    expect(trashLabel({ label: 'Nid 2026-06-14', children_count: 0 })).toBe('Nid 2026-06-14');
   });
 });
