@@ -1,4 +1,4 @@
-export type QueueAction = 'next' | 'previous' | 'approve' | 'reject' | 'toggle';
+export type QueueAction = 'next' | 'previous' | 'approve' | 'reject' | 'toggle' | 'view';
 
 export interface KeyLike {
   key: string;
@@ -16,6 +16,7 @@ const KEYS: Record<string, QueueAction> = {
   a: 'approve',
   r: 'reject',
   x: 'toggle',
+  c: 'view',
 };
 
 export function queueAction(event: KeyLike): QueueAction | null {

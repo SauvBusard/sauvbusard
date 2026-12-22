@@ -12,6 +12,7 @@ import '../db/database.dart';
 import '../device/clock.dart';
 import 'media_errors.dart';
 import 'photo_thumb.dart';
+import 'status_history.dart';
 import 'sync_engine.dart';
 import 'video_upload.dart';
 
@@ -112,6 +113,7 @@ class SyncService implements SyncEngine {
   }
 
   Future<void> _runOnce() async {
+    await Future<void>.value();
     if (!canSync()) return;
     _retry?.cancel();
     onPhase(SyncPhase.syncing);
@@ -126,6 +128,8 @@ class SyncService implements SyncEngine {
       await _fail(e);
     } on DioException catch (e) {
       await _fail(apiExceptionFromDio(e));
+    } on Object catch (e) {
+      await _fail(ApiException.unexpected(e));
     }
   }
 
@@ -307,7 +311,17 @@ class SyncService implements SyncEngine {
   ) async {
     switch (entity) {
       case OutboxEntity.nest:
-        await db.into(db.nests).insertOnConflictUpdate(nestFromServer(record));
+        final previous = await db.nestsDao.nestById(record['id'] as String);
+        final merged = previous == null
+            ? record
+            : {
+                ...record,
+                'status_history': mergeStatusHistory(
+                  previous.statusHistory,
+                  record['status_history'],
+                ),
+              };
+        await db.into(db.nests).insertOnConflictUpdate(nestFromServer(merged));
         await _applyMedia(entity, record);
       case OutboxEntity.observation:
         await db

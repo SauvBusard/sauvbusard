@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,7 +97,39 @@ void main() {
     final ids = {for (final r in posts) (r.data as Map)['id']};
     expect(ids, hasLength(1));
     expect(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-7').hasMatch(ids.single as String), isTrue);
-    expect(posts.length, 3);
+    expect(posts.length, 4);
+    expect(await container.read(kvDaoProvider).pref(pendingModerationPref), isNull);
+  });
+
+  test('a flush requested while another one is failing offline is not lost', () async {
+    var mode = 'offline';
+    var delivered = 0;
+    final gate = Completer<void>();
+    final adapter = FakeAdapter((o) async {
+      if (mode != 'online') {
+        if (mode == 'gated') await gate.future;
+        throw DioException(requestOptions: o, type: DioExceptionType.connectionError);
+      }
+      if (o.method == 'POST' && o.path.endsWith('/reports')) delivered++;
+      return (status: 200, body: o.path.endsWith('/me/blocks') ? [] : {});
+    });
+    final container = _container(db, (o) async => (status: 200, body: null), adapter);
+    final notifier = container.read(blocksProvider.notifier);
+    await _pump();
+    expect(
+      await notifier.report(target: ReportTarget.photo, targetId: _bruno, reason: 'spam'),
+      ReportOutcome.queued,
+    );
+    mode = 'gated';
+    final first = notifier.flush();
+    await _pump();
+    mode = 'online';
+    await notifier.flush();
+    gate.complete();
+    await first;
+    await _pump();
+
+    expect(delivered, 1);
     expect(await container.read(kvDaoProvider).pref(pendingModerationPref), isNull);
   });
 }

@@ -1,7 +1,7 @@
 use crate::app::AppState;
-use crate::auth::accounts::erase_user;
+use crate::auth::accounts::{erase_user, remove_card};
 use crate::domain::time;
-use crate::photos::PhotoStore;
+use crate::photos::{MEMBERSHIP_CARD_PREFIX, PhotoStore};
 use crate::trash::{Files, remove_files};
 use chrono::{DateTime, Duration, Utc};
 use sqlx::SqlitePool;
@@ -13,6 +13,7 @@ const AUDIT_DAYS: i64 = 365;
 const PENDING_ACCOUNT_DAYS: i64 = 30;
 const REJECTED_ACCOUNT_DAYS: i64 = 30;
 const SECURITY_EVENT_DAYS: i64 = 365;
+const ORPHAN_CARD_GRACE_HOURS: i64 = 1;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Report {
@@ -32,6 +33,8 @@ pub struct Report {
     pub account_events: u64,
     pub admin_events: u64,
     pub reports: u64,
+    pub membership_cards: u64,
+    pub orphan_membership_cards: u64,
 }
 
 pub async fn purge(pool: &SqlitePool, photos: &dyn PhotoStore) -> Result<Report, String> {
@@ -124,6 +127,12 @@ pub async fn purge_at(
     .await
     .map_err(e)?;
 
+    let mut cards: Vec<String> = Vec::new();
+    cards.extend(
+        card_keys(&mut tx, "last_seen_at < ?", &before(INACTIVE_ACCOUNT_DAYS))
+            .await
+            .map_err(e)?,
+    );
     report.accounts = sqlx::query("DELETE FROM users WHERE last_seen_at < ?")
         .bind(before(INACTIVE_ACCOUNT_DAYS))
         .execute(&mut *tx)
@@ -141,20 +150,34 @@ pub async fn purge_at(
     .map_err(e)?
     .rows_affected();
 
-    report.pending_accounts =
-        sqlx::query("DELETE FROM users WHERE status = 'pending' AND created_at < ?")
-            .bind(before(PENDING_ACCOUNT_DAYS))
-            .execute(&mut *tx)
+    let pending = "status = 'pending' AND COALESCE(membership_card_requested_at, created_at) < ?";
+    cards.extend(
+        card_keys(&mut tx, pending, &before(PENDING_ACCOUNT_DAYS))
             .await
-            .map_err(e)?
-            .rows_affected();
-    report.rejected_accounts =
-        sqlx::query("DELETE FROM users WHERE status = 'rejected' AND status_changed_at < ?")
-            .bind(before(REJECTED_ACCOUNT_DAYS))
-            .execute(&mut *tx)
+            .map_err(e)?,
+    );
+    report.pending_accounts = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DELETE FROM users WHERE {pending}"
+    )))
+    .bind(before(PENDING_ACCOUNT_DAYS))
+    .execute(&mut *tx)
+    .await
+    .map_err(e)?
+    .rows_affected();
+    let rejected = "status = 'rejected' AND status_changed_at < ?";
+    cards.extend(
+        card_keys(&mut tx, rejected, &before(REJECTED_ACCOUNT_DAYS))
             .await
-            .map_err(e)?
-            .rows_affected();
+            .map_err(e)?,
+    );
+    report.rejected_accounts = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DELETE FROM users WHERE {rejected}"
+    )))
+    .bind(before(REJECTED_ACCOUNT_DAYS))
+    .execute(&mut *tx)
+    .await
+    .map_err(e)?
+    .rows_affected();
     report.reset_codes = sqlx::query("DELETE FROM reset_codes WHERE expires_at < ?")
         .bind(time::fmt(now))
         .execute(&mut *tx)
@@ -200,13 +223,56 @@ pub async fn purge_at(
         .map_err(e)?;
     tx.commit().await.map_err(e)?;
 
+    report.membership_cards = cards.len() as u64;
+    for key in &cards {
+        remove_card(photos, key).await;
+    }
     for (id, mode) in due {
         erase_user(pool, photos, &id, &mode).await.map_err(e)?;
         report.due_deletions += 1;
     }
     remove_files(photos, &files).await;
+    report.orphan_membership_cards = sweep_orphan_cards(pool, photos, now).await?;
     tracing::info!(?report, "retention purge done");
     Ok(report)
+}
+
+async fn card_keys(
+    tx: &mut sqlx::SqliteConnection,
+    condition: &str,
+    bound: &str,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT membership_card_key FROM users WHERE membership_card_key IS NOT NULL AND {condition}"
+    )))
+    .bind(bound)
+    .fetch_all(tx)
+    .await
+}
+
+async fn sweep_orphan_cards(
+    pool: &SqlitePool,
+    photos: &dyn PhotoStore,
+    now: DateTime<Utc>,
+) -> Result<u64, String> {
+    let objects = photos.list(MEMBERSHIP_CARD_PREFIX).await?;
+    let referenced: std::collections::HashSet<String> = sqlx::query_scalar(
+        "SELECT membership_card_key FROM users WHERE membership_card_key IS NOT NULL",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|x| x.to_string())?
+    .into_iter()
+    .collect();
+    let cutoff = now - Duration::hours(ORPHAN_CARD_GRACE_HOURS);
+    let mut swept = 0;
+    for object in objects {
+        if object.last_modified < cutoff && !referenced.contains(&object.key) {
+            remove_card(photos, &object.key).await;
+            swept += 1;
+        }
+    }
+    Ok(swept)
 }
 
 pub fn spawn_daily(state: AppState) {

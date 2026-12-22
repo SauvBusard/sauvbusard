@@ -74,6 +74,11 @@ pub async fn summary(
         sqlx::query_scalar("SELECT MIN(created_at) FROM users WHERE status = 'pending'")
             .fetch_one(&mut *conn)
             .await?;
+    let cards_to_review: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM users WHERE status = 'active' AND membership_card_state = 'submitted'",
+    )
+    .fetch_one(&mut *conn)
+    .await?;
     let media_bytes: i64 = sqlx::query_scalar(
         "SELECT (SELECT COALESCE(SUM(bytes), 0) FROM photos) + (SELECT COALESCE(SUM(bytes + poster_bytes), 0) FROM videos)",
     )
@@ -88,6 +93,7 @@ pub async fn summary(
         "dead_counts": dead,
         "trash_items": crate::trash::count(&mut conn).await?,
         "media_bytes": media_bytes,
+        "membership_cards_to_review": cards_to_review,
         "media_cap_bytes": cap(state.config.media_storage_max_bytes),
         "database_bytes": database_bytes(&mut conn).await?,
     })))
@@ -115,7 +121,8 @@ pub async fn storage(
         "SELECT (SELECT COALESCE(SUM(bytes), 0) FROM photos) AS photos_bytes,
                 (SELECT COALESCE(SUM(bytes), 0) FROM videos WHERE status = 'ready') AS videos_bytes,
                 (SELECT COALESCE(SUM(poster_bytes), 0) FROM videos) AS posters_bytes,
-                (SELECT COALESCE(SUM(received_bytes), 0) FROM videos WHERE status = 'uploading') AS uploading_bytes",
+                (SELECT COALESCE(SUM(received_bytes), 0) FROM videos WHERE status = 'uploading') AS uploading_bytes,
+                (SELECT COALESCE(SUM(membership_card_bytes), 0) FROM users) AS membership_cards_bytes",
     )
     .fetch_one(&mut *conn)
     .await?;
@@ -169,6 +176,7 @@ pub async fn storage(
         "photos_bytes": totals.get::<i64, _>("photos_bytes"),
         "videos_bytes": totals.get::<i64, _>("videos_bytes"),
         "posters_bytes": totals.get::<i64, _>("posters_bytes"),
+        "membership_cards_bytes": totals.get::<i64, _>("membership_cards_bytes"),
         "trash_bytes": photo_trash + video_trash,
         "uploads_in_progress_bytes": totals.get::<i64, _>("uploading_bytes"),
         "media_cap_bytes": cap(state.config.media_storage_max_bytes),

@@ -274,3 +274,75 @@ Vérifiées le 2026-12-21 sur le registre npm (`npm view <paquet> version licens
 - Stockage local (`localStorage`, préfixe `sb.`) : préférences (`sb.theme`, `sb.density`, `sb.shortcuts`, `sb.motion`), historique SQL (`sb.sql.history`, données publiques), et clés liées à l'utilisateur `sb.u.*` (récents, derniers choix de saisie, état replié de la barre latérale) effacées à la déconnexion. Jamais de jeton, de coordonnée exacte ni de contact agriculteur. Pas de bannière cookies nécessaire (stockage technique, contrat).
 - Exports CSV produits dans le navigateur : uniquement les colonnes reçues de l'API pour l'utilisateur, jamais `farmer_contact`, jamais de média ni d'URL signée.
 - Fichiers locaux chargés dans l'atelier SQL : mémoire de l'onglet seulement.
+
+## 14. Carte d'adhérent LPO (inscription, attente, compte, administration)
+
+Règles, états et textes exacts : `docs/domain/reference.md` « Carte d'adhérent LPO » ; API : `docs/api/openapi.yaml` (`PUT`/`GET /me/membership-card`, `/admin/users/{id}/membership-card*`). Préparation de l'image : `photoEncoder().encodePhoto` (`web/src/lib/media/encoder.ts`, worker jpegli `jpeg.worker.ts`, repli canvas existant) avec les options des photos, seule l'image pleine est envoyée ; retouche par `PhotoEditor.svelte` (rotation, recadrage). L'image préparée reste en mémoire de l'onglet (jamais `localStorage`, IndexedDB ni cache).
+
+### 14.1 Inscription (`/inscription`, `features/auth/RegisterPage.svelte`)
+
+Groupe « Votre adhésion à la LPO » avant les engagements, affiché si `reference.membership_card.required` :
+
+```
+│ Votre adhésion à la LPO                                                        │ auth.register.card
+│ Carte d'adhérent LPO                                                           │
+│ Pour vérifier votre adhésion, joignez une photo de votre carte…  (aide)        │
+│ ┌ Déposez l'image de votre carte ici ─────────────┐  [ Choisir une image… ]    │ auth.register.card.dropzone, .pick
+│ └─────────────────────────────────────────────────┘                            │ (input file caché : auth.register.card.input)
+│ ── une fois prête ──                                                           │
+│ [aperçu 160 px]  Carte prête à l'envoi   [Retoucher] [Changer]                 │ .preview, .edit, .change
+│ ⚠ Image trop petite : photographiez la carte de plus près.                     │ .error
+```
+
+| État | Rendu |
+|---|---|
+| vide | zone de dépôt (glisser un fichier ou cliquer) et bouton ; `accept="image/jpeg,image/png,image/webp,image/heic,image/heif"` |
+| préparation | indicateur et « Préparation de l'image… » (`aria-live="polite"`), boutons désactivés |
+| prête | aperçu `blob:` (révoqué au changement et au démontage), « Retoucher » ouvre `PhotoEditor` puis réencode, « Changer » rouvre le sélecteur |
+| erreur | `ErrorLine` sous le groupe, texte de `reference.md` |
+
+« Créer mon compte » est désactivé tant que la carte n'est pas prête (si exigée) ; explication « Ajoutez votre carte d'adhérent et cochez les deux engagements pour continuer ». Après `201`, la page affiche tout de suite `RecoveryCodes.svelte` et lance `PUT /me/membership-card` (multipart `file`) ; ligne d'état `auth.recovery_codes.card_status` (« Envoi de votre carte d'adhérent… n % » avec `<progress>` via `XMLHttpRequest.upload.onprogress`, puis « Carte d'adhérent envoyée. » ou l'échec et « Réessayer » `auth.recovery_codes.card_retry`). « Continuer » n'attend pas l'envoi. Quitter l'onglet pendant l'envoi : garde de sortie existante (`leaveGuard.ts`) avec « L'envoi de votre carte n'est pas terminé. »
+
+### 14.2 Attente (`features/auth/gates/PendingGate.svelte`)
+
+Sous le paragraphe actuel, un encadré « Carte d'adhérent » (`gate.pending.card.status`) avec le texte de l'état (`missing`, `requested` avec motif, `submitted` avec date, `verified`) et un bouton (`gate.pending.card.pick`, input caché `gate.pending.card.input`) : « Envoyer ma carte », « Envoyer une nouvelle carte » ou « Remplacer la carte ». Choix du fichier → préparation → `PhotoEditor` facultatif (bouton « Retoucher » dans l'aperçu) → « Envoyer » ; progression `gate.pending.card.progress` ; échec `gate.pending.card.error` et « Réessayer » `gate.pending.card.retry`. Après succès, `manager.reloadMe()`. Encadré absent pour `not_required`.
+
+### 14.3 Compte (`/compte`, `features/account/`)
+
+Rubrique « Carte d'adhérent LPO » (`account.card`) sur la page Profil, absente pour `not_required` : état (`account.card.status`), « Voir ma carte » (`account.card.view` → visionneuse `account.card.viewer`, même composant que l'administration sans les actions, image par `fetch` + `blob:`), « Remplacer la carte » (`account.card.replace`, input `account.card.input`, confirmation par `confirm.dialog` pour un compte actif avec le texte de `reference.md`), progression `account.card.progress`, erreur `account.card.error`, `account.card.retry`.
+
+Bandeau de coquille (`web/src/app/`) pour un compte actif à l'état `requested` : `banner.membership_card` « Un administrateur demande une nouvelle carte d'adhérent : {motif}. » avec « Envoyer » (`banner.membership_card.send`, ouvre `/compte` sur la rubrique) et « Plus tard » (`banner.membership_card.later`, masqué pour la session de l'onglet). Non bloquant.
+
+### 14.4 Administration
+
+File `/admin/validations` (`features/admin/ApprovalsPage.svelte`) :
+
+```
+│ Comptes à valider (4)   [Toutes] [Carte à vérifier] [Carte manquante]   [Tout sélectionner] [Valider la sélection] [Refuser…] │
+│ □ Pseudonyme      Inscrit le   Attente  Carte                Note                                                          │
+│ ▣ obs_carte       21/12 10:00  1 j      ● Carte à vérifier   Bénévole fictif     [Voir la carte c] [Valider a] [Refuser r]    │
+│ □ obs_sans_carte  20/12 09:00  2 j      ▲ Carte manquante    —                   [Valider a ⛔]     [Refuser r]               │
+```
+
+- Filtres `admin.approvals.filter.all`, `admin.approvals.filter.to_verify` (`membership_card=submitted`), `admin.approvals.filter.missing` (`missing` et `requested`, deux appels ou filtre local sur la page reçue). Pastille par ligne `admin.approvals.card.<id>` (textes de `reference.md`, couleur et icône, jamais la couleur seule).
+- `Valider` d'une ligne `missing` ou `requested` (option active) : bouton désactivé avec infobulle « Impossible de valider : la carte d'adhérent n'a pas été envoyée. » ; `a` sur la ligne affiche le même message en toast ; une réponse 409 `membership_card_missing` (lot compris) affiche ce message par ligne.
+- `Voir la carte` (`admin.approvals.view_card.<id>`, raccourci `c`) ouvre la visionneuse.
+
+Visionneuse (`admin.card_viewer.dialog`, composant `features/admin/CardViewer.svelte`, dialogue modal pleine hauteur, plein écran sous 720 px) :
+
+```
+│ Carte d'adhérent de @obs_carte                                                       [✕] │ admin.card_viewer.close
+│ Envoyée le 21/12/2026. Visible des seuls administrateurs ; chaque consultation est journalisée. │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │                         image (fond neutre, ajustée)                                 │ │ admin.card_viewer.image
+│ └──────────────────────────────────────────────────────────────────────────────────────┘ │
+│ [−] [+] [Ajuster] [Pivoter]                     [Refuser] [Demander une nouvelle carte] [Valider] │
+```
+
+- Chargement : `fetch` `GET /admin/users/{id}/membership-card` avec le jeton, `URL.createObjectURL`, révoqué à la fermeture ; jamais d'URL d'API dans `src` ; aucune mise en cache applicative. Pendant le chargement : squelette ; 404 : « Aucune carte n'a été envoyée. » (`admin.card_viewer.error`) ; autre erreur : `adminMessage`.
+- Commandes : `admin.card_viewer.zoom_out`, `admin.card_viewer.zoom_in` (paliers 1, 1,5, 2, 3, 4), `admin.card_viewer.fit`, `admin.card_viewer.rotate` (90° à chaque appui, affichage seulement, jamais renvoyé au serveur) ; molette + `Ctrl` pour zoomer, glisser pour déplacer quand l'image dépasse ; clavier dans le dialogue : `+`, `-`, `0` (ajuster), `t` (pivoter), `Échap`.
+- Actions, selon le compte : en attente `admin.card_viewer.approve` (« Valider »), `admin.card_viewer.request` (« Demander une nouvelle carte »), `admin.card_viewer.reject` (« Refuser », ouvre le dialogue de refus existant) ; actif `admin.card_viewer.verify` (« Marquer comme vérifiée », si `submitted`) et `admin.card_viewer.request`. Après une action, le dialogue se ferme et le focus va à la ligne suivante.
+- Dialogue de demande `admin.card_request.dialog` : texte de `reference.md`, boutons radio `admin.card_request.reason.option.<unreadable|invalid|expired>` (aucun par défaut), « Envoyer la demande » `admin.card_request.submit` (désactivé sans motif) → `POST /admin/users/{id}/membership-card/request`.
+- Accessibilité : `<img alt="Carte d'adhérent de @{pseudonyme}">`, focus initial sur le titre, piège de focus du `Dialog` existant, boutons avec libellés visibles et `aria-keyshortcuts`, annonce « Zoom 200 % » en `aria-live`.
+
+Fiche utilisateur (`features/admin/UserFiche.svelte`) : ligne `admin.user.card` (textes de `reference.md`, dont « Carte vérifiée le … par … »), boutons `admin.user.card.view` (si `file_stored`), `admin.user.card.verify` (compte actif à l'état `submitted`), `admin.user.card.request`. Liste des utilisateurs : filtre `admin.users.filter.card` (« Carte : toutes / à vérifier / vérifiée / manquante / demandée / non requise »). Accueil admin : tuile `admin.summary.cards_to_review` « Cartes à vérifier : n » (lien vers `/admin/utilisateurs` filtrée sur état actif et carte à vérifier, avec la sérialisation d'URL existante de la page), masquée à 0. Journal : libellés des actions `membership_card_viewed`, `membership_card_verified`, `membership_card_requested` (`auditDetail.ts`), détail affiché : motif seulement.

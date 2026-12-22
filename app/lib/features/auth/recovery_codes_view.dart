@@ -21,11 +21,13 @@ class RecoveryCodesView extends StatefulWidget {
     required this.codes,
     required this.onDone,
     this.doneLabel,
+    this.footer,
   });
 
   final List<String> codes;
   final VoidCallback onDone;
   final String? doneLabel;
+  final Widget? footer;
 
   @override
   State<RecoveryCodesView> createState() => _RecoveryCodesViewState();
@@ -126,6 +128,7 @@ class _RecoveryCodesViewState extends State<RecoveryCodesView> {
                           ),
                         ],
                       ),
+                      ?widget.footer,
                       const SizedBox(height: 20),
                       AuthCheckRow(
                         value: _confirmed,

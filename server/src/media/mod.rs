@@ -102,3 +102,16 @@ pub fn poster_key(id: &str) -> String {
 pub fn poster_thumb_key(id: &str) -> String {
     format!("videos/{id}_poster_thumb.jpg")
 }
+
+pub fn membership_card_policy(config: &Config) -> Value {
+    json!({
+        "required": config.registration_requires_membership_card,
+        "max_bytes": PHOTO_MAX_BYTES,
+        "max_long_side": PHOTO_MAX_LONG_SIDE,
+        "min_short_side": PHOTO_MIN_SHORT_SIDE,
+        "resubmit_reasons": crate::domain::reference::RESUBMIT_REASONS
+            .iter()
+            .map(|(c, l)| json!({ "code": c, "label_fr": l }))
+            .collect::<Vec<_>>(),
+    })
+}

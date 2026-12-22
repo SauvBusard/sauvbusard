@@ -84,7 +84,7 @@ Gravité : critique, haute, moyenne, basse, info. Statut : corrigé, accepté (a
 
 ### Info
 
-- `TRUST_FORWARDED_FOR=true` dans le compose : le port de l'application ne doit pas être joignable sans Traefik, sinon `X-Forwarded-For` devient falsifiable.
+- `TRUSTED_PROXIES` et `CLIENT_IP_HEADER` (vides par défaut) : seuls les sauts déclarés de confiance sont crus ; un pair hors liste ne peut pas changer son adresse par des en-têtes. Le port de l'application ne doit tout de même pas être joignable sans Traefik si sa plage est déclarée de confiance.
 - Tout le SQL dynamique passe par des listes blanches (tris de `listing.rs` et `admin_users.rs`, noms de tables tirés d'énumérations) ou par des paramètres liés.
 - Corps d'erreur : `ApiError::internal` journalise et renvoie `internal` sans détail.
 - Votes, `departement_code`, `region_code` et `sector_id` restent visibles et filtrables sur les lignes floutées : ils sont publics dans le snapshot ; un secteur plus petit qu'une maille affinerait la position (les secteurs sont créés par les admins, à garder plus grands que `BLUR_GRID_M`).
@@ -106,6 +106,14 @@ Gravité : critique, haute, moyenne, basse, info. Statut : corrigé, accepté (a
 | `/media` | aucun filtre spatial ; date réduite au jour |
 | synchro (pull) | seulement les données de l'auteur |
 | profils | comptes non actifs masqués (M8) |
+
+## Actifs sensibles
+
+| Actif | Où | Exigences |
+|---|---|---|
+| Cartes d'adhérent LPO (documents d'identité : nom, numéro d'adhérent, parfois adresse ou photo), conservées tant que le compte existe (décision du propriétaire du 2026-12-22) | stockage objet, préfixe `private/membership-cards/` ; métadonnées dans `users.membership_card_*` | clé `private/membership-cards/{jeton}.jpg` avec 32 octets aléatoires (CSPRNG), nouvelle à chaque envoi, sans lien avec l'id, le pseudonyme ni la date, jamais renvoyée par l'API ni journalisée ; lecture seulement par le titulaire et par un admin en session 2FA (`require_admin_session`), chaque lecture admin dans `admin_events` sans l'image ; `Cache-Control: no-store`, `nosniff`, `Content-Disposition: inline` ; aucune URL signée ; aucune présence dans synchro, exports, snapshot, recherche, profils, journaux ; bucket privé, versionnement désactivé, sauvegarde du volume ≤ 30 jours et `purge` après restauration (architecture.md §9.7) ; effacée avec le compte, y compris en mode `anonymise` |
+
+Tests attendus (`server/tests/membership_card.rs`) : refus d'un envoi anonyme, d'un fichier non JPEG ou trop lourd sans aucune écriture ; refus de lecture pour observateur, coordinateur, admin sans 2FA ; absence de la clé et des octets dans tous les corps JSON ; effacement réel de l'objet à chaque point d'effacement ; balayage des orphelins.
 
 ## Risques résiduels
 

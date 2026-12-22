@@ -41,6 +41,10 @@
         (maille de {Math.round(ref.blur_grid_m / 1000)}&nbsp;km){/if} ; les coordinateurs voient les positions exactes de leur secteur, chaque accès est
       journalisé.
     </li>
+    <li>
+      Pour vérifier votre adhésion, une photo de votre carte d’adhérent LPO est demandée à l’inscription ; seuls vous et les administrateurs la voient, elle
+      est conservée tant que votre compte existe et effacée avec lui.
+    </li>
     <li>Les contacts des agriculteurs ne sont jamais publiés ni exportés depuis les tableaux.</li>
     <li>
       Vous pouvez exporter toutes vos données et supprimer votre compte depuis Compte &gt; Mes données{#if ref?.account_deletion_grace_days}

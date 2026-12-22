@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod client_ip;
 pub mod crypto;
 pub mod extract;
 pub mod limiter;
@@ -47,7 +48,9 @@ pub async fn me_json(
     let (current_version, terms_version) = versions;
     let u = sqlx::query(
         "SELECT id, pseudonym, display_name, role, status, status_reason, locale, created_at,
-                totp_enabled_at IS NOT NULL AS totp_enabled, deletion_due_at
+                totp_enabled_at IS NOT NULL AS totp_enabled, deletion_due_at,
+                membership_card_state, membership_card_submitted_at, membership_card_resubmit_reason,
+                membership_card_requested_at, membership_card_verified_at
          FROM users WHERE id = ?",
     )
     .bind(id)
@@ -139,6 +142,7 @@ pub async fn me_json(
         "terms_required": !terms_current,
         "video_bytes_used": video_bytes,
         "photo_bytes_used": photo_bytes,
+        "membership_card": crate::routes::membership_card::card_json(&u),
     }))
 }
 
@@ -249,6 +253,11 @@ pub async fn register(
             role: "observer",
             status: "pending",
             registration_note: note.as_deref(),
+            membership_card_state: if state.config.registration_requires_membership_card {
+                "missing"
+            } else {
+                "not_required"
+            },
             created_at: &now,
         },
     )

@@ -23,6 +23,9 @@ info:
     `ETag: "<updated_at>"`; a PUT carrying `If-Match` is applied only if the stored `updated_at` still matches (otherwise 412 `stale` with
     `server_record`) and the server then sets `updated_at` itself. Lists accept `view = summary`, `sort` and `include_total` for dense tables;
     `POST /batch` applies up to 200 independent operations with per-item results.
+    LPO membership card (reference.md "Carte d'adhérent LPO"): sent by its holder right after POST /auth/register with the returned session
+    (PUT /me/membership-card), kept while the account exists, viewable only by its holder and by admins with a 2FA session (each admin view audited),
+    never in public exports, the snapshot, sync payloads, public profiles or logs; always served with `Cache-Control: no-store`.
   license:
     name: MIT
     identifier: MIT
@@ -81,6 +84,9 @@ paths:
         Reference "Comptes") and 10 one-time recovery codes shown once. 503 `registration_closed` when REGISTRATION_OPEN=false. Rate limited 10/min/IP.
         `session = web` behaves as on POST /auth/login (cookie `sb_refresh`, no refresh token in the body, `X-Requested-With: sauvbusard` and an allowed
         `Origin` required, otherwise 403 `forbidden` and no account is created); `remember = true` gives the rolling WEB_SESSION_REMEMBER_DAYS session.
+        When REGISTRATION_REQUIRES_MEMBERSHIP_CARD is true (`Reference.membership_card.required`) the account starts with `membership_card.state = missing`
+        and the client immediately sends the card with the returned access token (PUT /me/membership-card); otherwise `not_required`. The register call
+        itself never carries a file.
       requestBody:
         required: true
         content:
@@ -327,7 +333,7 @@ paths:
     get:
       tags: [me]
       operationId: exportMe
-      description: RGPD art. 15/20. Everything linked to the user, exact coordinates and farmer contacts of own nests included. Includes the user's reports (target, reason, comment, state) and blocks; never reports made about the user. `Content-Disposition` attachment `sauvbusard-export.json`.
+      description: RGPD art. 15/20. Everything linked to the user, exact coordinates and farmer contacts of own nests included. Includes the user's reports (target, reason, comment, state) and blocks; never reports made about the user. The membership card is given as `membership_card_url` (link to GET /me/membership-card, like photo URLs), never as bytes. `Content-Disposition` attachment `sauvbusard-export.json`.
       responses:
         '200':
           description: Full personal export
@@ -362,6 +368,60 @@ paths:
         '204': { description: 'Account erased' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /me/membership-card:
+    get:
+      tags: [me]
+      operationId: getMyMembershipCard
+      description: |
+        The caller's own LPO membership card (pending or active account; 403 `account_deletion_pending` during the grace period). 404 `not_found` when no
+        file is stored. Not audited (own data). Headers: `Content-Type: image/jpeg`, `Cache-Control: no-store`, `Content-Disposition: inline`,
+        `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`.
+      responses:
+        '200':
+          description: JPEG bytes
+          content:
+            image/jpeg:
+              schema: { type: string, contentMediaType: image/jpeg }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [me]
+      operationId: uploadMembershipCard
+      description: |
+        Sends or replaces the caller's LPO membership card. Bearer only (no anonymous upload): account `pending` or `active` whose card state is
+        `missing`, `submitted`, `verified` or `requested`; otherwise 409 `membership_card_not_expected` (state `not_required`, or account in another
+        status). The device has encoded the image like a photo (jpegli, long side <= 2048, short side >= 64, <= 1 572 864 bytes, no EXIF); the server
+        validates and sanitises it with the photo rules of POST /photos (role "image", no thumbnail), refusing with the same media codes, and writes nothing
+        before validation succeeds. HTTP body limit 2 MiB (413 `payload_too_large`). 10 uploads per account per hour (429 `rate_limited`). Counted in
+        MEDIA_STORAGE_MAX_BYTES (507 `storage_full`), not in the per-user photo quota.
+        On success the file is stored under a new random key, `state` becomes `submitted` (`submitted_at` = now, `resubmit_reason` = null) whatever the
+        account status (an active account stays active), and the previous file, if any, is deleted. Response: the caller's `MembershipCard`.
+        Never queued offline by clients.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: image/jpeg, description: 'The card image encoded on the device' }
+      responses:
+        '200':
+          description: Card stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MembershipCard' }
+              example: { state: submitted, submitted_at: '2026-12-22T09:12:00.000Z', resubmit_reason: null, requested_at: null, verified_at: null }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/MediaInvalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
+        '507': { $ref: '#/components/responses/StorageFull' }
 
   /me/recovery-codes:
     post:
@@ -1129,6 +1189,10 @@ paths:
         - name: q
           in: query
           schema: { type: string, description: 'Pseudonym or display name contains' }
+        - name: membership_card
+          in: query
+          description: 'Only accounts whose card is in this state (e.g. `status=active&membership_card=submitted`: replaced cards to verify)'
+          schema: { $ref: '#/components/schemas/MembershipCardState' }
         - name: sort
           in: query
           schema: { type: string, enum: [created_at, last_seen_at, media_bytes, pseudonym], default: created_at }
@@ -1146,7 +1210,7 @@ paths:
     post:
       tags: [admin]
       operationId: adminBulkUsers
-      description: One action on up to 200 users; each result is independent. An admin cannot act on themselves. Each success records an admin event.
+      description: One action on up to 200 users; each result is independent. An admin cannot act on themselves. Each success records an admin event. `approve` applies the membership card rule of PUT /admin/users/{id}/status per user (per-item 409 `membership_card_missing`).
       requestBody:
         required: true
         content:
@@ -1199,6 +1263,10 @@ paths:
       description: |
         Approve (`active`), reject, suspend or reactivate (`active`). Rejecting or suspending revokes all refresh tokens. The registration note is erased at the
         first decision. Not on oneself. Records an admin event and a security event of the user.
+        Membership card: approving a `pending` or `rejected` account while REGISTRATION_REQUIRES_MEMBERSHIP_CARD is true and its card state is `missing` or
+        `requested` returns 409 `membership_card_missing`. Approving with state `submitted` or `verified` sets `verified` with `verified_at` = now and
+        `verified_by` = the admin. With the option off, `missing` or `requested` without a stored file become `not_required`. Reject, suspend and reactivate
+        leave the card untouched; no decision deletes the file (owner decision 2026-12-22).
       requestBody:
         required: true
         content:
@@ -1207,6 +1275,76 @@ paths:
       responses:
         '200':
           description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /admin/users/{id}/membership-card:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [admin]
+      operationId: adminGetMembershipCard
+      description: |
+        Admin with a 2FA session (403 `forbidden` for other roles, 403 `mfa_enrolment_required` without 2FA). Streams the stored card of any account
+        (approval queue and user record); 404 `not_found` when none is stored. Every successful call records an admin event `membership_card_viewed`
+        (`target_type` user, `detail` `{}`: never the image, its key or anything read on it). Headers: `Content-Type: image/jpeg`, `Cache-Control: no-store`,
+        `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. No signed URL exists for cards.
+      responses:
+        '200':
+          description: JPEG bytes
+          content:
+            image/jpeg:
+              schema: { type: string, contentMediaType: image/jpeg }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/users/{id}/membership-card/verify:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [admin]
+      operationId: adminVerifyMembershipCard
+      description: |
+        "Marquer comme vérifiée" for an `active` account whose card state is `submitted` (a replaced card): state `verified`, `verified_at` = now,
+        `verified_by` = the admin. Pending accounts are verified by approving them. Other cases: 422 `validation`. Not on oneself. Records an admin event
+        `membership_card_verified` (detail `{}`).
+      responses:
+        '200':
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /admin/users/{id}/membership-card/request:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [admin]
+      operationId: adminRequestMembershipCard
+      description: |
+        "Demander une nouvelle carte" for a `pending` or `active` account, any card state (other statuses: 422 `validation`). Sets state `requested`,
+        `resubmit_reason`, `requested_at` = now; the stored file, if any, is kept until the holder replaces it. The account status does not change: an
+        active account keeps every right and sees a non-blocking banner; a pending account stays in the queue and cannot be approved (409
+        `membership_card_missing`) until a new card arrives; its 30-day pending purge restarts from `requested_at`. Calling it again replaces the reason.
+        Not on oneself. Records an admin event `membership_card_requested` (detail `{ "reason": "<code>" }`) and a security event of the user
+        (`membership_card_requested` with `membership_card_reason`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MembershipCardRequest' }
+            example: { reason: expired }
+      responses:
+        '200':
+          description: Updated user
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminUser' }
@@ -2263,7 +2401,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Uniqueness (`pseudonym_taken`) or last-write-wins (`stale`, with `server_record`)
+      description: Uniqueness (`pseudonym_taken`), last-write-wins (`stale`, with `server_record`), membership card (`membership_card_missing`, `membership_card_not_expected`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2329,7 +2467,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed]
+          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected]
         detail: { type: string }
         errors:
           type: array
@@ -2427,12 +2565,13 @@ components:
       type: object
       required: [kind, at, by_admin]
       properties:
-        kind: { type: string, enum: [registered, approved, rejected, suspended, reactivated, password_changed, password_recovered, password_reset_by_admin, reset_code_issued, recovery_codes_regenerated, mfa_enabled, mfa_disabled, mfa_reset_by_admin, role_changed, deletion_requested, deletion_cancelled, content_moderated] }
+        kind: { type: string, enum: [registered, approved, rejected, suspended, reactivated, password_changed, password_recovered, password_reset_by_admin, reset_code_issued, recovery_codes_regenerated, mfa_enabled, mfa_disabled, mfa_reset_by_admin, role_changed, deletion_requested, deletion_cancelled, content_moderated, membership_card_requested] }
         at: { type: string, format: date-time }
         by_admin: { type: boolean, description: 'The admin is not named to the user' }
         reason: { oneOf: [{ $ref: '#/components/schemas/ReportReason' }, { type: 'null' }], description: 'For content_moderated and suspended by moderation: statement of reason' }
         target_type: { type: [string, 'null'], description: 'For content_moderated' }
         target_id: { type: [string, 'null'] }
+        membership_card_reason: { oneOf: [{ $ref: '#/components/schemas/MembershipCardReason' }, { type: 'null' }], description: 'For membership_card_requested' }
     AccountDeletion:
       type: object
       required: [deletion_due_at, mode]
@@ -2465,7 +2604,7 @@ components:
         next_cursor: { type: [string, 'null'] }
     AdminUser:
       type: object
-      required: [id, pseudonym, display_name, role, status, status_reason, registration_note, created_at, status_changed_at, last_seen_at, last_sync_at, observation_count, nest_count, media_bytes, totp_enabled, coordinator_sector_ids, deletion_due_at]
+      required: [id, pseudonym, display_name, role, status, status_reason, registration_note, created_at, status_changed_at, last_seen_at, last_sync_at, observation_count, nest_count, media_bytes, totp_enabled, coordinator_sector_ids, deletion_due_at, membership_card]
       properties:
         id: { type: string, format: uuid }
         pseudonym: { type: string }
@@ -2486,6 +2625,7 @@ components:
           type: array
           items: { type: string, format: uuid }
         deletion_due_at: { type: [string, 'null'], format: date-time }
+        membership_card: { $ref: '#/components/schemas/AdminMembershipCard' }
     AdminUserPage:
       type: object
       required: [items, next_cursor]
@@ -2532,7 +2672,7 @@ components:
         expires_at: { type: string, format: date-time }
     AdminSummary:
       type: object
-      required: [users_by_status, pending_count, oldest_pending_at, open_reports, deletion_pending_count, dead_counts, trash_items, media_bytes, media_cap_bytes, database_bytes]
+      required: [users_by_status, pending_count, oldest_pending_at, open_reports, deletion_pending_count, dead_counts, trash_items, media_bytes, media_cap_bytes, database_bytes, membership_cards_to_review]
       properties:
         users_by_status:
           type: object
@@ -2552,13 +2692,15 @@ components:
         media_bytes: { type: integer }
         media_cap_bytes: { type: [integer, 'null'], description: 'MEDIA_STORAGE_MAX_BYTES, null when 0 (no cap)' }
         database_bytes: { type: integer }
+        membership_cards_to_review: { type: integer, description: 'Active accounts whose membership card state is `submitted` (replaced card to verify)' }
     AdminStorage:
       type: object
-      required: [photos_bytes, videos_bytes, posters_bytes, trash_bytes, uploads_in_progress_bytes, media_cap_bytes, database_bytes, wal_bytes, video_quota_bytes_per_user, users, next_cursor]
+      required: [photos_bytes, videos_bytes, posters_bytes, membership_cards_bytes, trash_bytes, uploads_in_progress_bytes, media_cap_bytes, database_bytes, wal_bytes, video_quota_bytes_per_user, users, next_cursor]
       properties:
         photos_bytes: { type: integer }
         videos_bytes: { type: integer }
         posters_bytes: { type: integer }
+        membership_cards_bytes: { type: integer, description: 'Stored membership cards (counted in MEDIA_STORAGE_MAX_BYTES)' }
         trash_bytes: { type: integer, description: 'Part of the totals above that is in the trash' }
         uploads_in_progress_bytes: { type: integer }
         media_cap_bytes: { type: [integer, 'null'] }
@@ -2601,10 +2743,10 @@ components:
         id: { type: string, format: uuid }
         actor_id: { type: string }
         actor_pseudonym: { type: string }
-        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, sector_created, sector_updated, sector_deleted, report_dismissed, report_actioned, snapshot_refreshed] }
+        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, sector_created, sector_updated, sector_deleted, report_dismissed, report_actioned, snapshot_refreshed, membership_card_viewed, membership_card_verified, membership_card_requested] }
         target_type: { type: string, enum: [user, observation, nest, nest_visit, nest_chick, photo, video, sector, snapshot] }
         target_id: { type: string }
-        detail: { type: object, description: 'Never contains a password, code or secret' }
+        detail: { type: object, description: 'Never contains a password, code, secret, membership card image, storage key or anything read on a card. `user_approved` adds `membership_card` (`verified` or `not_required`)' }
         at: { type: string, format: date-time }
     AdminEventPage:
       type: object
@@ -2809,7 +2951,7 @@ components:
 
     Me:
       type: object
-      required: [id, pseudonym, display_name, role, status, status_reason, locale, created_at, coordinator_sector_ids, accepted_privacy_policy_version, consent_required, totp_enabled, mfa_session, recovery_codes_remaining, deletion_due_at, pending_approvals, open_reports, accepted_terms_version, terms_required]
+      required: [id, pseudonym, display_name, role, status, status_reason, locale, created_at, coordinator_sector_ids, accepted_privacy_policy_version, consent_required, totp_enabled, mfa_session, recovery_codes_remaining, deletion_due_at, pending_approvals, open_reports, accepted_terms_version, terms_required, membership_card]
       properties:
         id: { type: string, format: uuid }
         pseudonym: { type: string }
@@ -2823,6 +2965,7 @@ components:
         open_reports: { type: [integer, 'null'], description: 'Admins only: number of targets with open reports (in-app banner); null otherwise' }
         accepted_terms_version: { type: [string, 'null'] }
         terms_required: { type: boolean, description: 'True when the current community rules are not accepted; the app blocks until POST /me/terms' }
+        membership_card: { $ref: '#/components/schemas/MembershipCard' }
         display_name: { type: [string, 'null'] }
         role: { $ref: '#/components/schemas/Role' }
         locale: { type: string, enum: [fr, en] }
@@ -2904,6 +3047,7 @@ components:
               user_id: { type: string, format: uuid }
               created_at: { type: string, format: date-time }
         endorsements_received_count: { type: integer }
+        membership_card_url: { type: [string, 'null'], description: 'Path of GET /me/membership-card when a card file is stored, null otherwise; the bytes are never inlined' }
         saved_views:
           type: array
           description: Saved views of the desktop web application
@@ -3069,6 +3213,45 @@ components:
           description: 'Signed path relative to the server origin, null unless ready, e.g. /api/v1/videos/{id}/content?exp=…&u=…&sig=… ; valid MEDIA_URL_TTL_S (default 3600 s) for this viewer only'
         content_url_expires_at: { type: [string, 'null'], format: date-time }
         under_review: { type: boolean, description: 'Only ever true for its author and admins (hidden from others)' }
+
+    MembershipCardState:
+      type: string
+      enum: [not_required, missing, submitted, verified, requested]
+    MembershipCardReason:
+      type: string
+      enum: [unreadable, invalid, expired]
+    MembershipCard:
+      type: object
+      description: The account's LPO membership card status, never the image (reference.md "Carte d'adhérent LPO")
+      required: [state, submitted_at, resubmit_reason, requested_at, verified_at]
+      properties:
+        state: { $ref: '#/components/schemas/MembershipCardState' }
+        submitted_at: { type: [string, 'null'], format: date-time, description: 'Last accepted upload' }
+        resubmit_reason: { oneOf: [{ $ref: '#/components/schemas/MembershipCardReason' }, { type: 'null' }], description: 'Set while state = requested' }
+        requested_at: { type: [string, 'null'], format: date-time, description: 'Last "Demander une nouvelle carte"' }
+        verified_at: { type: [string, 'null'], format: date-time, description: 'Last verification; kept when the card is later replaced' }
+    AdminMembershipCard:
+      allOf:
+        - $ref: '#/components/schemas/MembershipCard'
+        - type: object
+          required: [verified_by_pseudonym, file_stored]
+          properties:
+            verified_by_pseudonym: { type: [string, 'null'], description: 'Admin of the last verification; null when never verified or when that admin account no longer exists' }
+            file_stored: { type: boolean, description: 'A card file can be fetched with GET /admin/users/{id}/membership-card' }
+    MembershipCardRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/MembershipCardReason' }
+    MembershipCardPolicy:
+      type: object
+      required: [required, max_bytes, max_long_side, min_short_side, resubmit_reasons]
+      properties:
+        required: { type: boolean, description: 'From REGISTRATION_REQUIRES_MEMBERSHIP_CARD (default true): clients show the card step at registration and the server refuses approval without a card' }
+        max_bytes: { type: integer, enum: [1572864] }
+        max_long_side: { type: integer, enum: [2048] }
+        min_short_side: { type: integer, enum: [64] }
+        resubmit_reasons: { $ref: '#/components/schemas/CodeLabelList' }
 
     MediaLimits:
       type: object
@@ -3664,7 +3847,7 @@ components:
 
     Reference:
       type: object
-      required: [privacy_policy_version, data_controller, privacy_contact_email, blur_grid_m, media_limits, registration_open, terms_version, support_contact, moderation_response_hours, report_reasons, trash_days, account_deletion_grace_days, species, sexes, breeding_indices, tag_statuses, nest_statuses, nest_status_transitions, sheet_types, nest_types, habitats, protection_methods, adult_identities, chick_sexes, farmer_agreements, wing_age_table, departements]
+      required: [privacy_policy_version, data_controller, privacy_contact_email, blur_grid_m, media_limits, registration_open, membership_card, terms_version, support_contact, moderation_response_hours, report_reasons, trash_days, account_deletion_grace_days, species, sexes, breeding_indices, tag_statuses, nest_statuses, nest_status_transitions, sheet_types, nest_types, habitats, protection_methods, adult_identities, chick_sexes, farmer_agreements, wing_age_table, departements]
       properties:
         privacy_policy_version: { type: string }
         data_controller: { type: string, description: 'From server config DATA_CONTROLLER' }
@@ -3672,6 +3855,7 @@ components:
         blur_grid_m: { type: integer }
         media_limits: { $ref: '#/components/schemas/MediaLimits' }
         registration_open: { type: boolean, description: 'From REGISTRATION_OPEN' }
+        membership_card: { $ref: '#/components/schemas/MembershipCardPolicy' }
         terms_version: { type: string, description: 'From TERMS_VERSION, current community rules' }
         support_contact: { type: string, description: 'From SUPPORT_CONTACT (default PRIVACY_CONTACT_EMAIL); published contact for moderation and support' }
         moderation_response_hours: { type: integer, enum: [24] }

@@ -77,6 +77,17 @@ export const TID = {
     row: (id: string) => `account.blocked.row.${id}`,
     unblock: (id: string) => `account.blocked.row.${id}.unblock`,
   },
+  card: {
+    section: 'account.card',
+    status: 'account.card.status',
+    view: 'account.card.view',
+    viewer: 'account.card.viewer',
+    replace: 'account.card.replace',
+    input: 'account.card.input',
+    progress: 'account.card.progress',
+    error: 'account.card.error',
+    retry: 'account.card.retry',
+  },
   export: 'account.export',
   storage: {
     section: 'account.storage',

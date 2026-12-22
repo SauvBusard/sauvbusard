@@ -515,8 +515,27 @@ class NestActions {
     unawaited(_ref.read(syncEngineProvider).syncNow());
   }
 
-  Future<bool> restorePhoto(String id) =>
-      _ref.read(mediaRepositoryProvider).restorePhoto(id);
+  Future<bool> restorePhoto(NestPhotoView photo, String nestId) async {
+    final repo = _ref.read(mediaRepositoryProvider);
+    final restored = await repo.restorePhoto(photo.id);
+    if (!restored) return false;
+    final local = await (_db.select(_db.photosLocal)
+          ..where((p) => p.id.equals(photo.id)))
+        .getSingleOrNull();
+    if (local == null) {
+      await _db.into(_db.photosLocal).insert(
+            PhotosLocalCompanion.insert(
+              id: photo.id,
+              nestId: Value(nestId),
+              createdAt: _now,
+              uploadedAt: Value(_now),
+              urlThumb: Value(photo.urlThumb),
+              urlFull: Value(photo.urlFull),
+            ),
+          );
+    }
+    return true;
+  }
 
   Future<void> deleteVideo(String id) =>
       _ref.read(mediaRepositoryProvider).deleteVideo(id);

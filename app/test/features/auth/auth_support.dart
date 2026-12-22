@@ -23,7 +23,30 @@ Reply problem(int status, String code, {String? detail}) => (
   },
 );
 
-Map<String, dynamic> referenceJson({bool registrationOpen = true}) => {
+Map<String, dynamic> cardJson({
+  String state = 'missing',
+  String? submittedAt,
+  String? resubmitReason,
+  String? verifiedAt,
+}) => {
+  'state': state,
+  'submitted_at': submittedAt,
+  'resubmit_reason': resubmitReason,
+  'requested_at': null,
+  'verified_at': verifiedAt,
+};
+
+Map<String, dynamic> referenceJson({
+  bool registrationOpen = true,
+  bool cardRequired = false,
+}) => {
+  'membership_card': {
+    'required': cardRequired,
+    'max_bytes': 1572864,
+    'max_long_side': 2048,
+    'min_short_side': 64,
+    'resubmit_reasons': [],
+  },
   'privacy_policy_version': '2026-12-01',
   'terms_version': '2026-12-21',
   'registration_open': registrationOpen,
@@ -37,8 +60,10 @@ Map<String, dynamic> userJson({
   bool totp = false,
   bool termsRequired = false,
   String? deletionDueAt,
+  Map<String, dynamic>? card,
 }) => {
   ...testUser.toJson(),
+  'membership_card': ?card,
   'status': status,
   'status_reason': statusReason,
   'totp_enabled': totp,

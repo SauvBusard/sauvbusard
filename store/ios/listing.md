@@ -25,7 +25,7 @@ Textes dans `fr-FR/` (format deliver). Limites : nom 30, sous-titre 30, mots-cl�
 
 À saisir dans « Notes » :
 
-« SauvBusard est un carnet de terrain pour bénévoles de la LPO (recensement de busards, espèce protégée). Il n'y a pas d'adresse e-mail : on se connecte avec un pseudonyme. Pour protéger les nids, chaque nouveau compte est validé par un administrateur de l'association avant d'accéder aux données ; un compte de démonstration déjà validé est fourni dans « Informations de connexion » (il n'a pas de double authentification, qui est facultative). Contenu généré par les utilisateurs (guideline 1.2) : les règles de la communauté (https://sauvbusard.github.io/sauvbusard/rules/) sont acceptées à l'inscription ; chaque observation, nid, photo, vidéo ou profil peut être signalé (menu « … », « Signaler ») ; un utilisateur peut être masqué (profil, « … », « Masquer cet utilisateur ») ; les signalements sont examinés par l'équipe, premier examen sous 24 h, avec retrait du contenu et suspension du compte ; contact : variable `PRIVACY_CONTACT_EMAIL`, aussi dans l'app (À propos). La suppression du compte est dans Réglages. L'app fonctionne hors ligne et demande la position uniquement pendant l'utilisation. »
+« SauvBusard est un carnet de terrain pour bénévoles de la LPO (recensement de busards, espèce protégée). Il n'y a pas d'adresse e-mail : on se connecte avec un pseudonyme. Pour protéger les nids, chaque nouveau compte est validé par un administrateur de l'association avant d'accéder aux données ; un compte de démonstration déjà validé est fourni dans « Informations de connexion » (il n'a pas de double authentification, qui est facultative). L'inscription demande une photo de la carte d'adhérent LPO, vue seulement par les administrateurs de l'association pour vérifier l'adhésion ; le compte de démonstration n'en a pas besoin. Contenu généré par les utilisateurs (guideline 1.2) : les règles de la communauté (https://sauvbusard.github.io/sauvbusard/rules/) sont acceptées à l'inscription ; chaque observation, nid, photo, vidéo ou profil peut être signalé (menu « … », « Signaler ») ; un utilisateur peut être masqué (profil, « … », « Masquer cet utilisateur ») ; les signalements sont examinés par l'équipe, premier examen sous 24 h, avec retrait du contenu et suspension du compte ; contact : variable `PRIVACY_CONTACT_EMAIL`, aussi dans l'app (À propos). La suppression du compte est dans Réglages. L'app fonctionne hors ligne et demande la position uniquement pendant l'utilisation. »
 
 Ne pas coller l'adresse de contact dans le dépôt : la saisir dans la console depuis la variable GitHub.
 
@@ -50,7 +50,8 @@ Données collectées, toutes « liées à l'identité de l'utilisateur », final
 |---|---|---|
 | Coordonnées | Nom (pseudonyme, nom affiché facultatif) | Fonctionnalités de l'app |
 | Localisation | Localisation précise | Fonctionnalités de l'app |
-| Contenu utilisateur | Photos ou vidéos (photos et courtes vidéos sans son) | Fonctionnalités de l'app |
+| Contenu utilisateur | Photos ou vidéos (photos et courtes vidéos sans son ; photo de la carte d'adhérent LPO jointe à l'inscription, visible de la personne et des administrateurs seulement, conservée tant que le compte existe) | Fonctionnalités de l'app |
+| Autres données | Numéro d'adhérent et nom lisibles sur la carte d'adhérent | Fonctionnalités de l'app |
 | Contenu utilisateur | Autre contenu (observations, nids, notes, votes, recommandations, signalements, utilisateurs masqués) | Fonctionnalités de l'app |
 | Identifiants | ID utilisateur | Fonctionnalités de l'app |
 

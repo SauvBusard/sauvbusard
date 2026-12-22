@@ -21,6 +21,10 @@ const REASON_MAX: usize = 280;
 pub const USER_SELECT: &str = "SELECT u.id, u.pseudonym, u.display_name, u.role, u.status, u.status_reason, u.registration_note,
     u.created_at, u.status_changed_at, u.last_seen_at, u.last_sync_at, u.deletion_due_at,
     u.totp_enabled_at IS NOT NULL AS totp_enabled,
+    u.membership_card_state, u.membership_card_submitted_at, u.membership_card_resubmit_reason,
+    u.membership_card_requested_at, u.membership_card_verified_at,
+    u.membership_card_key IS NOT NULL AS card_file_stored,
+    (SELECT v.pseudonym FROM users v WHERE v.id = u.membership_card_verified_by) AS verified_by_pseudonym,
     (SELECT COUNT(*) FROM observations o WHERE o.author_id = u.id AND o.deleted_at IS NULL) AS observation_count,
     (SELECT COUNT(*) FROM nests n WHERE n.author_id = u.id AND n.deleted_at IS NULL) AS nest_count,
     (SELECT COALESCE(SUM(p.bytes), 0) FROM photos p WHERE p.author_id = u.id)
@@ -81,6 +85,7 @@ async fn user_json(
         "totp_enabled": r.get::<i64, _>("totp_enabled") == 1,
         "coordinator_sector_ids": sectors,
         "deletion_due_at": r.get::<Option<String>, _>("deletion_due_at"),
+        "membership_card": super::membership_card::admin_card_json(r),
     }))
 }
 
@@ -125,6 +130,23 @@ pub async fn list(
             "must be created_at, last_seen_at, media_bytes or pseudonym",
         ));
     }
+    let card = list_of(
+        &p,
+        "membership_card",
+        &[
+            "not_required",
+            "missing",
+            "submitted",
+            "verified",
+            "requested",
+        ],
+    )?;
+    if card.len() > 1 {
+        return Err(ApiError::invalid(
+            "membership_card",
+            "a single value is expected",
+        ));
+    }
     let cursor = pair_cursor(&p)?;
     let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(format!(
         "SELECT * FROM ({USER_SELECT}) u WHERE 1 = 1"
@@ -134,6 +156,10 @@ pub async fn list(
     }
     if let Some(r) = role.first() {
         qb.push(" AND u.role = ").push_bind(r.clone());
+    }
+    if let Some(c) = card.first() {
+        qb.push(" AND u.membership_card_state = ")
+            .push_bind(c.clone());
     }
     if let Some(cond) = dead.first().and_then(|d| dead_condition(d).map(|c| (d, c))) {
         qb.push(" AND (")
@@ -225,7 +251,7 @@ fn clean_reason(reason: Option<&str>) -> ApiResult<Option<String>> {
     Ok(Some(r.to_string()))
 }
 
-fn not_on_oneself(actor: &Actor, id: &str) -> ApiResult<()> {
+pub(super) fn not_on_oneself(actor: &Actor, id: &str) -> ApiResult<()> {
     if actor.id == id {
         Err(ApiError::forbidden("forbidden"))
     } else {
@@ -246,6 +272,7 @@ pub(crate) struct Moderated<'a> {
     pub target: (&'a str, &'a str),
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn apply_decision(
     conn: &mut SqliteConnection,
     actor: &Actor,
@@ -254,6 +281,7 @@ pub(crate) async fn apply_decision(
     reason: Option<&str>,
     at: &str,
     moderated: Option<&Moderated<'_>>,
+    card_required: bool,
 ) -> ApiResult<()> {
     let current: String = sqlx::query_scalar("SELECT status FROM users WHERE id = ?")
         .bind(id)
@@ -271,6 +299,11 @@ pub(crate) async fn apply_decision(
             "status",
             &format!("transition from {current} is not allowed"),
         ));
+    }
+    let mut detail = json!({ "reason": reason });
+    if decision == Decision::Approve {
+        let outcome = super::membership_card::approve(conn, actor, id, card_required, at).await?;
+        detail["membership_card"] = json!(outcome);
     }
     let (status, kept_reason, account_kind, admin_action) = match decision {
         Decision::Approve => ("active", None, "approved", "user_approved"),
@@ -312,7 +345,7 @@ pub(crate) async fn apply_decision(
         (&actor.id, &actor.pseudonym),
         admin_action,
         ("user", id),
-        &json!({ "reason": reason }),
+        &detail,
         at,
     )
     .await?;
@@ -330,7 +363,17 @@ async fn decide(
     let reason = clean_reason(reason)?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let at = state.clock.stamp();
-    apply_decision(&mut tx, actor, id, decision, reason.as_deref(), &at, None).await?;
+    apply_decision(
+        &mut tx,
+        actor,
+        id,
+        decision,
+        reason.as_deref(),
+        &at,
+        None,
+        state.config.registration_requires_membership_card,
+    )
+    .await?;
     tx.commit().await?;
     Ok(())
 }

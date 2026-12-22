@@ -532,6 +532,20 @@ void main() {
     expect(h.adapter.requests, isEmpty);
   });
 
+  test('an unexpected error releases the syncing phase and schedules a retry', () async {
+    final h = _Harness((h, options) async => (
+          status: 200,
+          body: {'results': 5},
+        ));
+    addTearDown(h.dispose);
+    await h.db.nestsDao.saveNest(_nest(), now: DateTime.utc(2026, 6, 15, 9));
+
+    await h.service.syncNow();
+
+    expect(h.phases.last, SyncPhase.failed);
+    expect(h.service.retryScheduled, isTrue);
+  });
+
   test('concurrent triggers share one run and replay once', () async {
     final h = _Harness((h, options) async {
       await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -544,6 +558,55 @@ void main() {
     final second = h.service.syncNow();
     await Future.wait([first, second]);
     expect(h.requestsTo('/sync/pull').length, 2);
+  });
+
+  test('a push result with fewer events does not erase the local nest history', () async {
+    final h = _Harness((h, options) async {
+      if (options.uri.path.endsWith('/sync/push')) {
+        return (
+          status: 200,
+          body: {
+            'results': [
+              {
+                'entity': 'nest',
+                'id': _nestId,
+                'status': 'applied',
+                'server_record': {
+                  ..._nestJson(),
+                  'status_history': [
+                    {
+                      'id': 's1',
+                      'from_status': null,
+                      'to_status': 'marked',
+                      'changed_at': '2026-06-16T08:00:00Z',
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        );
+      }
+      return _emptyPull();
+    });
+    addTearDown(h.dispose);
+    final now = DateTime.utc(2026, 6, 15, 9);
+    await h.db.nestsDao.saveNest(
+      _nest().copyWith(
+        statusHistory: const Value(
+          '[{"id":"l1","from_status":null,"to_status":"suspected","changed_at":"2026-06-15T08:00:00Z"},'
+          '{"id":"l2","from_status":"suspected","to_status":"marked","changed_at":"2026-06-15T09:00:00Z"}]',
+        ),
+      ),
+      now: now,
+    );
+
+    await h.service.syncNow();
+
+    final history = (await h.db.nestsDao.nestById(_nestId))!.statusHistory;
+    expect(history, contains('"l1"'));
+    expect(history, contains('"l2"'));
+    expect(history, isNot(contains('"s1"')));
   });
 }
 

@@ -8,6 +8,7 @@
   import { formatLongDate } from '../../lib/ui/format';
   import { toast } from '../../lib/ui/toasts.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import CardSection from './CardSection.svelte';
   import AccountLayout from './AccountLayout.svelte';
   import FormError from './FormError.svelte';
   import Section from './Section.svelte';
@@ -74,6 +75,8 @@
         </div>
       </Section>
     </form>
+
+    <CardSection />
 
     <Section title="Rôle et appartenance">
       <dl>

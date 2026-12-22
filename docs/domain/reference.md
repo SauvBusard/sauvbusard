@@ -248,7 +248,8 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 - Un compte `pending` qui n'est pas validé dans les 30 jours est effacé.
 - Un compte `pending` peut saisir des observations sur son appareil ; elles restent dans l'appareil (synchro refusée par `account_pending`) et partent automatiquement après validation. Il ne voit aucune donnée d'autrui.
 - Une note de présentation facultative (280 caractères, ex. « bénévole du groupe local, présenté par … ») aide l'administrateur ; elle est effacée dès la décision.
-- Le premier administrateur est créé par la commande `create-admin` (compte `active`).
+- Le premier administrateur est créé par la commande `create-admin` (compte `active`, carte d'adhérent non requise).
+- Carte d'adhérent LPO : envoyée par la personne juste après l'inscription, exigée pour valider un compte quand `REGISTRATION_REQUIRES_MEMBERSHIP_CARD` est actif ; voir « Carte d'adhérent LPO » ci-dessous.
 
 ### Mot de passe et récupération sans email
 
@@ -288,6 +289,142 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 | `recovery_invalid` | 401 | code de secours ou de réinitialisation faux, expiré ou déjà utilisé |
 | `recovery_locked` | 429 | trop d'échecs de récupération |
 | `registration_closed` | 503 | inscriptions fermées par configuration |
+| `membership_card_missing` | 409 | validation d'un compte `pending` sans carte d'adhérent acceptable (état `missing` ou `requested`) alors que `REGISTRATION_REQUIRES_MEMBERSHIP_CARD` est actif |
+| `membership_card_not_expected` | 409 | envoi d'une carte par un compte qui n'en attend pas (état `not_required`, compte ni `pending` ni `active`) |
+
+### Carte d'adhérent LPO
+
+Toute personne qui s'inscrit envoie une photo de sa carte d'adhérent LPO en cours de validité ; l'administrateur la regarde avant de valider le compte. Option serveur `REGISTRATION_REQUIRES_MEMBERSHIP_CARD` (défaut `true` ; `false` pour la QA ou un auto-hébergement sans adhésion), exposée par `GET /reference` (`membership_card.required`).
+
+Décision du propriétaire du 2026-12-22 : la carte est **conservée tant que le compte existe** et effacée avec lui ; elle n'est pas effacée à la validation ni au refus. Les cartes étant annuelles, un administrateur peut demander une nouvelle carte à un compte en attente ou actif.
+
+#### États de la carte (`membership_card.state`)
+
+| Code | Signification | Fichier stocké | Libellé administrateur |
+|---|---|---|---|
+| `not_required` | aucune carte demandée : compte antérieur à cette règle, créé par `create-admin` ou par le seed, ou inscrit pendant que l'option était désactivée | non | « Non requise » |
+| `missing` | inscrit avec l'option active, carte pas encore reçue | non | « Carte manquante » |
+| `submitted` | carte reçue, à vérifier par un administrateur | oui | « Carte à vérifier » |
+| `verified` | carte vérifiée par un administrateur (`verified_at`, `verified_by`) | oui | « Carte vérifiée » |
+| `requested` | un administrateur demande une nouvelle carte (motif) ; la carte précédente reste stockée jusqu'à son remplacement | oui ou non | « Nouvelle carte demandée » |
+
+Transitions :
+
+| Événement | Avant | Après |
+|---|---|---|
+| Inscription, option active | — | `missing` |
+| Inscription, option désactivée ; `create-admin` ; comptes existants à la migration | — | `not_required` |
+| Envoi accepté (`PUT /me/membership-card`) par un compte `pending` ou `active` | `missing`, `submitted`, `verified`, `requested` | `submitted` (motif effacé ; l'ancien fichier est effacé) |
+| Validation du compte (`pending` ou `rejected` → `active`) | `submitted` ou `verified` | `verified` (vérifiée maintenant par cet admin) |
+| Validation du compte, option active | `missing` ou `requested` | refus 409 `membership_card_missing` |
+| Validation du compte, option désactivée | `missing` ou `requested` | `not_required` si aucun fichier, sinon inchangé |
+| Validation du compte | `not_required` | inchangé |
+| « Marquer la carte comme vérifiée » (compte `active`) | `submitted` | `verified` |
+| « Demander une nouvelle carte » (compte `pending` ou `active`, motif obligatoire) | tout état | `requested` (le compte garde son état : un compte actif reste actif) |
+| Refus, suspension, réactivation | tout état | inchangé |
+
+Un compte actif dont l'état est `submitted` ou `requested` garde tous ses droits : la vérification et la demande sont des indications, jamais un blocage (« compte existant non bloqué »).
+
+#### Règles
+
+| Règle | Valeur |
+|---|---|
+| Fichier | une image JPEG, préparée sur l'appareil comme une photo (jpegli, côté long ≤ 2048 px, côté court ≥ 64 px, ≤ 1 536 Kio soit 1 572 864 octets, sans EXIF ni GPS) ; revalidée par le serveur avec les règles des photos (« Médias »), métadonnées retirées ; ni vignette, ni PDF en v1 |
+| Nombre | une carte par compte ; un nouvel envoi remplace la précédente, effacée aussitôt |
+| Qui envoie | le titulaire seulement, compte `pending` ou `active` ; jamais avant l'inscription (pas d'envoi anonyme) |
+| Limite | 10 envois par compte et par heure (429 `rate_limited`) |
+| Qui voit l'image | le titulaire (page Compte) ; les administrateurs en session 2FA, depuis la file des validations et la fiche utilisateur ; chaque consultation par un administrateur est journalisée (`membership_card_viewed` : qui, quand, quel compte ; jamais l'image ni son contenu) |
+| Jamais | dans un export public, le snapshot, la synchro, un profil public, les statistiques, un journal ; jamais mise en cache par le navigateur ni par l'app (`Cache-Control: no-store`) ; aucune vignette |
+| Export RGPD du titulaire | `GET /me/export` contient l'état de la carte et le lien `membership_card_url` vers `GET /me/membership-card`, comme pour ses photos (lien téléchargeable tant que le compte existe), jamais les octets |
+| Conservation | tant que le compte existe ; effacée à la suppression effective du compte (fin du délai de grâce, « Effacer immédiatement », effacement par un admin, en mode `anonymise` comme `delete`), à la purge d'un compte `pending` ou `rejected` (30 jours), à la purge d'un compte inactif (3 ans) et au remplacement par une nouvelle carte |
+| Après vérification | la fiche administrateur affiche « Carte vérifiée le {date} par {admin} » tant que le compte existe |
+| Comptes en attente | purge 30 jours après la plus récente de l'inscription et de la dernière demande de nouvelle carte |
+| Hors ligne | aucun envoi différé : la carte part seulement en ligne, jamais par l'outbox |
+
+#### Motifs d'une demande de nouvelle carte (`resubmit_reason`)
+
+| Code | Libellé (administrateur et titulaire) |
+|---|---|
+| `unreadable` | Carte illisible (floue, coupée ou avec un reflet) |
+| `invalid` | Carte non valide (autre association ou autre document) |
+| `expired` | Carte expirée : envoyez la carte de l'année en cours |
+
+#### Textes des clients (app et site, identiques)
+
+Inscription, groupe « Votre adhésion » placé avant « Vos engagements » (affiché seulement si `membership_card.required`) :
+
+| Élément | Texte |
+|---|---|
+| Titre du groupe | Votre adhésion à la LPO |
+| Libellé | Carte d'adhérent LPO |
+| Aide | Pour vérifier votre adhésion, joignez une photo de votre carte d'adhérent LPO en cours de validité (ou une capture de votre carte numérique). Seuls les administrateurs de l'association la voient. Elle est conservée tant que votre compte existe et effacée avec lui. |
+| Aide secondaire | Seuls votre nom, votre numéro d'adhérent et la date de validité sont utiles : vous pouvez cacher le reste. |
+| Boutons (app) | Prendre une photo · Choisir dans la galerie |
+| Bouton (site) | Choisir une image… ; zone de dépôt : « Déposez l'image de votre carte ici » |
+| Préparation | Préparation de l'image… |
+| Aperçu prêt | Carte prête à l'envoi |
+| Actions sur l'aperçu | Retoucher · Changer |
+| Explication du bouton désactivé | Ajoutez votre carte d'adhérent et cochez les deux engagements pour continuer |
+| Image trop petite | Image trop petite : photographiez la carte de plus près. |
+| Image illisible | Impossible de lire cette image. Essayez une autre photo. |
+| Repli de compression (site) | Compression réduite sur ce navigateur (message existant) |
+
+Envoi après l'inscription (ligne d'état de l'écran des codes de secours) :
+
+| Situation | Texte |
+|---|---|
+| En cours | Envoi de votre carte d'adhérent… {pourcentage} % |
+| Réussi | Carte d'adhérent envoyée. |
+| Échec | Votre carte n'a pas pu être envoyée. Vous pourrez la renvoyer depuis l'écran suivant. · bouton « Réessayer » |
+
+Messages d'erreur d'envoi (app, site, écran d'attente compris) :
+
+| Code | Texte |
+|---|---|
+| `media_too_large`, `payload_too_large` | Image trop lourde (1,5 Mo au plus). Recadrez la carte ou choisissez une autre photo. |
+| `media_unsupported_format`, `media_dimensions_exceeded`, `media_orientation_not_applied`, `validation` | Image refusée : choisissez une autre photo de votre carte. |
+| `membership_card_not_expected` | Votre compte n'attend pas de carte d'adhérent. |
+| `rate_limited` | Trop d'envois rapprochés. Réessayez dans quelques minutes. |
+| `storage_full` | Le serveur est plein. Réessayez plus tard ou prévenez l'association. |
+| réseau absent ou 5xx | Pas de connexion au serveur. Réessayez quand le réseau revient. |
+
+Écran d'attente (compte `pending`), bloc « Carte d'adhérent » sous le statut :
+
+| État | Texte | Bouton |
+|---|---|---|
+| `missing` | Il reste à envoyer votre carte d'adhérent LPO : un administrateur ne peut pas valider votre compte sans elle. | Envoyer ma carte |
+| `requested` | Un administrateur demande une nouvelle carte d'adhérent : {libellé du motif}. | Envoyer une nouvelle carte |
+| `submitted` | Carte d'adhérent envoyée le {date}. Un administrateur va la vérifier. | Remplacer la carte |
+| `verified` | Carte d'adhérent vérifiée. | Remplacer la carte |
+| `not_required` | (bloc absent) | — |
+| Envoi en cours, réussi, échec | mêmes textes que ci-dessus (« Envoi de votre carte d'adhérent… », « Carte d'adhérent envoyée. », message d'erreur) | « Réessayer » en cas d'échec |
+
+Compte actif :
+
+| Élément | Texte |
+|---|---|
+| Bandeau non bloquant (`requested`) | Un administrateur demande une nouvelle carte d'adhérent : {libellé du motif}. · « Envoyer » · « Plus tard » (masque le bandeau jusqu'au prochain démarrage) |
+| Rubrique du compte (app : Réglages > Carte d'adhérent ; site : Compte > Profil) | titre « Carte d'adhérent LPO » ; état `submitted` « Envoyée le {date}, en attente de vérification » ; `verified` « Vérifiée le {date} » ; `requested` « Nouvelle carte demandée : {motif} » ; `missing` « Aucune carte envoyée » ; `not_required` « Aucune carte requise pour votre compte » ; boutons « Voir ma carte » (si un fichier existe), « Remplacer la carte » (« Envoyer une carte » sans fichier ; absent pour `not_required`) |
+| Remplacement par un compte actif | confirmation : « Votre nouvelle carte sera vérifiée par un administrateur. L'ancienne sera effacée. Votre compte reste actif. » · « Envoyer » |
+
+Administration (site seulement ; l'app n'a pas d'écran d'administration) :
+
+| Élément | Texte |
+|---|---|
+| Colonne de la file | Carte |
+| Pastilles | `submitted` « Carte à vérifier » ; `verified` « Carte vérifiée » ; `missing` « Carte manquante » ; `requested` « Nouvelle carte demandée » (infobulle : motif et date) ; `not_required` « Non requise » |
+| Bouton | Voir la carte (raccourci `c`) |
+| Titre de la visionneuse | Carte d'adhérent de @{pseudonyme} |
+| Sous-titre | Envoyée le {date}. Visible des seuls administrateurs ; chaque consultation est journalisée. |
+| Commandes | Zoom avant · Zoom arrière · Ajuster · Pivoter |
+| Actions (compte en attente) | Valider · Demander une nouvelle carte · Refuser |
+| Actions (compte actif) | Marquer comme vérifiée · Demander une nouvelle carte |
+| Dialogue de demande | titre « Demander une nouvelle carte » ; texte « @{pseudonyme} verra le motif et pourra envoyer une autre carte. Un compte actif reste actif ; un compte en attente reste dans la file. » ; motifs ci-dessus ; « Envoyer la demande » |
+| Validation refusée | Impossible de valider : la carte d'adhérent n'a pas été envoyée. |
+| Fiche utilisateur | `verified` « Carte vérifiée le {date} par {admin} » ({admin} = « un administrateur supprimé » si son compte n'existe plus) ; `submitted` « Carte reçue le {date}, à vérifier » (et, si une vérification précédente existe, « précédente carte vérifiée le {date} par {admin} ») ; `requested` « Nouvelle carte demandée le {date} : {motif} » ; `missing` « Carte d'adhérent manquante » ; `not_required` « Carte d'adhérent non requise (compte antérieur ou créé par un administrateur) » |
+| Accueil admin | Cartes à vérifier : {n} (comptes actifs avec une carte remplacée) |
+| Journal | `membership_card_viewed` « a consulté la carte d'adhérent de {cible} » ; `membership_card_verified` « a vérifié la carte d'adhérent de {cible} » ; `membership_card_requested` « a demandé une nouvelle carte à {cible} ({motif}) » |
+| Journal de sécurité du titulaire | `membership_card_requested` « Un administrateur a demandé une nouvelle carte d'adhérent le {date} : {motif}. » |
 
 ## Corbeille
 

@@ -107,6 +107,26 @@ pub async fn moderation_event(
     Ok(())
 }
 
+pub async fn card_request_event(
+    conn: &mut SqliteConnection,
+    user_id: &str,
+    actor_id: &str,
+    at: &str,
+    reason: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO account_events (id, user_id, kind, actor_id, at, membership_card_reason) VALUES (?, ?, 'membership_card_requested', ?, ?, ?)",
+    )
+    .bind(uuid::Uuid::now_v7().to_string())
+    .bind(user_id)
+    .bind(actor_id)
+    .bind(at)
+    .bind(reason)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 pub async fn admin_event(
     conn: &mut SqliteConnection,
     actor: (&str, &str),
@@ -426,14 +446,15 @@ pub struct NewUser<'a> {
     pub role: &'a str,
     pub status: &'a str,
     pub registration_note: Option<&'a str>,
+    pub membership_card_state: &'a str,
     pub created_at: &'a str,
 }
 
 pub async fn insert_user(conn: &mut SqliteConnection, u: &NewUser<'_>) -> Result<(), sqlx::Error> {
     let decided = (u.status != "pending").then_some(u.created_at);
     sqlx::query(
-        "INSERT INTO users (id, pseudonym, display_name, password_hash, role, status, status_changed_at, registration_note, locale, created_at, updated_at, last_seen_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'fr', ?9, ?9, ?9)",
+        "INSERT INTO users (id, pseudonym, display_name, password_hash, role, status, status_changed_at, registration_note, locale, created_at, updated_at, last_seen_at, membership_card_state)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'fr', ?9, ?9, ?9, ?10)",
     )
     .bind(u.id)
     .bind(u.pseudonym)
@@ -444,6 +465,7 @@ pub async fn insert_user(conn: &mut SqliteConnection, u: &NewUser<'_>) -> Result
     .bind(decided)
     .bind(u.registration_note)
     .bind(u.created_at)
+    .bind(u.membership_card_state)
     .execute(conn)
     .await?;
     Ok(())
@@ -579,6 +601,12 @@ pub async fn erase_user(
 ) -> Result<(), sqlx::Error> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let mut files = Files::default();
+    let card_key: Option<String> =
+        sqlx::query_scalar("SELECT membership_card_key FROM users WHERE id = ?")
+            .bind(user_id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .flatten();
     if mode == "delete" {
         for (table, out) in [("photos", &mut files.photos), ("videos", &mut files.videos)] {
             *out = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -618,5 +646,14 @@ pub async fn erase_user(
         .await?;
     tx.commit().await?;
     remove_files(store, &files).await;
+    if let Some(key) = card_key {
+        remove_card(store, &key).await;
+    }
     Ok(())
+}
+
+pub async fn remove_card(store: &dyn PhotoStore, key: &str) {
+    if store.delete(key).await.is_err() {
+        tracing::warn!("membership card object not deleted, the daily sweep will retry");
+    }
 }

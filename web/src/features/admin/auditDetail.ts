@@ -1,4 +1,5 @@
 import { formatDateTime } from '../../lib/ui/format';
+import { reasonLabel } from '../auth/cardLogic';
 import { ROLE_LABEL, STATUS_LABEL } from './api';
 
 export interface DetailLine {
@@ -11,6 +12,7 @@ export interface DetailContext {
   sectors?: Record<string, string>;
   reasons?: Record<string, string>;
   users?: Record<string, string>;
+  action?: string;
 }
 
 const SECRET = /password|secret|token/i;
@@ -69,7 +71,13 @@ function scalar(key: string, value: string | number | boolean, ctx: DetailContex
   return value;
 }
 
+function cardDetail(detail: Record<string, unknown> | null | undefined): DetailLine[] {
+  const reason = typeof detail?.reason === 'string' ? reasonLabel(detail.reason) || detail.reason : '';
+  return reason ? [{ key: 'reason', label: 'Motif', value: reason }] : [];
+}
+
 export function auditDetail(detail: Record<string, unknown> | null | undefined, ctx: DetailContext = {}): DetailLine[] {
+  if (ctx.action?.startsWith('membership_card_')) return cardDetail(detail);
   const lines: DetailLine[] = [];
   for (const [key, raw] of Object.entries(detail ?? {})) {
     if (raw === null || raw === undefined || raw === '') continue;

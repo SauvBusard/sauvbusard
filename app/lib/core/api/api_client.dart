@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -327,4 +328,72 @@ class ApiClient {
       delete('/trash/${type.wire}/$id', (_) {});
 
   Future<void> emptyMyTrash() => delete('/me/trash', (_) {});
+
+  Future<MembershipCard> uploadMembershipCard(
+    Uint8List jpeg, {
+    ProgressCallback? onSendProgress,
+    CancelToken? cancelToken,
+  }) => _call(
+        () => dio.put<dynamic>(
+          '/me/membership-card',
+          data: FormData.fromMap({
+            'file': MultipartFile.fromBytes(
+              jpeg,
+              filename: 'card.jpg',
+              contentType: DioMediaType('image', 'jpeg'),
+            ),
+          }),
+          onSendProgress: onSendProgress,
+          cancelToken: cancelToken,
+        ),
+        (d) => MembershipCard.fromJson(d as Map<String, dynamic>),
+      );
+
+  Future<Uint8List> getMyMembershipCard({
+    CancelToken? cancelToken,
+    bool retried = false,
+  }) async {
+    final Response<dynamic> response;
+    try {
+      response = await dio.get<dynamic>(
+        '/me/membership-card',
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: {'Accept': 'image/jpeg, application/problem+json'},
+        ),
+        cancelToken: cancelToken,
+      );
+    } on DioException catch (e) {
+      throw apiExceptionFromDio(e);
+    } on ApiException {
+      rethrow;
+    } on Object catch (e) {
+      throw ApiException.unexpected(e);
+    }
+    final status = response.statusCode ?? 0;
+    if (status == 401 && !retried && await tokens.refresh() != null) {
+      return getMyMembershipCard(cancelToken: cancelToken, retried: true);
+    }
+    final data = response.data;
+    final bytes = data is Uint8List
+        ? data
+        : data is List<int>
+            ? Uint8List.fromList(data)
+            : Uint8List(0);
+    if (status >= 200 && status < 300) return bytes;
+    Object? body;
+    try {
+      body = jsonDecode(utf8.decode(bytes));
+    } on Object {
+      body = null;
+    }
+    throw apiExceptionFromResponse(
+      Response<dynamic>(
+        requestOptions: response.requestOptions,
+        statusCode: status,
+        headers: response.headers,
+        data: body,
+      ),
+    );
+  }
 }

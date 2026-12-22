@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/session.dart';
 import '../../core/ui/ui.dart';
+import 'membership_card_sender.dart';
 import 'recovery_codes_view.dart';
 
 class RecoveryCodesScreen extends ConsumerWidget {
@@ -19,6 +20,7 @@ class RecoveryCodesScreen extends ConsumerWidget {
             ? const SizedBox.shrink()
             : RecoveryCodesView(
                 codes: codes,
+                footer: const CardUploadStatusLine(),
                 onDone: () =>
                     ref.read(pendingRecoveryCodesProvider.notifier).clear(),
               ),

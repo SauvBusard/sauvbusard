@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EVENT_LABEL, EVENT_SHORT } from './api';
 import { auditDetail, detailSummary, humanise } from './auditDetail';
 
 describe('auditDetail', () => {
@@ -45,5 +46,22 @@ describe('auditDetail', () => {
     const lines = auditDetail({ reason: 'false_data', author_id: 'u1' }, { reasons: { false_data: 'Données fausses' }, users: { u1: 'obs_alice' } });
     expect(lines.map((l) => l.value)).toEqual(['Données fausses', 'obs_alice']);
     expect(auditDetail({ reason: 'Doublon' }, { reasons: { false_data: 'Données fausses' } })[0]!.value).toBe('Doublon');
+  });
+
+  it('shows only the reason for the three card actions', () => {
+    const requested = auditDetail({ reason: 'expired', pseudonym: 'obs_x', author_id: 'u1', extra: 1 }, { action: 'membership_card_requested' });
+    expect(requested).toEqual([{ key: 'reason', label: 'Motif', value: 'Carte expirée : envoyez la carte de l’année en cours' }]);
+    expect(auditDetail({}, { action: 'membership_card_viewed' })).toEqual([]);
+    expect(auditDetail({ key: 'private/membership-cards/abc.jpg' }, { action: 'membership_card_viewed' })).toEqual([]);
+    expect(auditDetail({ anything: 'x' }, { action: 'membership_card_verified' })).toEqual([]);
+  });
+
+  it('labels the three card actions in the journal', () => {
+    expect(EVENT_LABEL.membership_card_viewed).toBe('a consulté la carte d’adhérent de');
+    expect(EVENT_LABEL.membership_card_verified).toBe('a vérifié la carte d’adhérent de');
+    expect(EVENT_LABEL.membership_card_requested).toBe('a demandé une nouvelle carte à');
+    expect(EVENT_SHORT.membership_card_viewed).toBeTruthy();
+    expect(EVENT_SHORT.membership_card_verified).toBeTruthy();
+    expect(EVENT_SHORT.membership_card_requested).toBeTruthy();
   });
 });

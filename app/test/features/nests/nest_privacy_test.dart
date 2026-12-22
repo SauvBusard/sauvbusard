@@ -124,6 +124,22 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('another observer can report a nest, its author cannot', (tester) async {
+    await open(tester, _nest(author: 'other-author'));
+    await tapKey(tester, NestsKeys.detailMore);
+    expect(qa(NestsKeys.detailReport), findsOneWidget);
+    expect(qa(NestsKeys.detailDelete), findsNothing);
+    await tapKey(tester, NestsKeys.detailReport);
+    expect(qa('report.sheet'), findsOneWidget);
+    await disposeApp(tester);
+
+    await open(tester, _nest(author: testUser.id));
+    await tapKey(tester, NestsKeys.detailMore);
+    expect(qa(NestsKeys.detailReport), findsNothing);
+    expect(qa(NestsKeys.detailDelete), findsOneWidget);
+    await disposeApp(tester);
+  });
+
   testWidgets('a coordinator sees the contact in their sector only', (tester) async {
     await open(
       tester,

@@ -7,6 +7,7 @@ pub mod community;
 pub mod me;
 pub mod media;
 pub mod media_common;
+pub mod membership_card;
 pub mod nests;
 pub mod observations;
 pub mod photos;
@@ -44,6 +45,12 @@ pub fn api(state: &AppState) -> Router<AppState> {
         .route("/auth/refresh", post(crate::auth::refresh))
         .route("/auth/logout", post(crate::auth::logout))
         .route("/me", get(me::get).patch(me::patch).delete(me::delete))
+        .route(
+            "/me/membership-card",
+            get(membership_card::get_mine)
+                .put(membership_card::put_mine)
+                .layer(DefaultBodyLimit::max(2 * 1024 * 1024)),
+        )
         .route("/me/password", post(me::change_password))
         .route(
             "/me/consents",
@@ -82,6 +89,18 @@ pub fn api(state: &AppState) -> Router<AppState> {
         .route(
             "/admin/users/{id}",
             get(admin_users::get).delete(admin_users::delete),
+        )
+        .route(
+            "/admin/users/{id}/membership-card",
+            get(membership_card::admin_get),
+        )
+        .route(
+            "/admin/users/{id}/membership-card/verify",
+            post(membership_card::admin_verify),
+        )
+        .route(
+            "/admin/users/{id}/membership-card/request",
+            post(membership_card::admin_request),
         )
         .route("/admin/users/{id}/status", put(admin_users::set_status))
         .route(

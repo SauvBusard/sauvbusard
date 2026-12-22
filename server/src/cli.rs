@@ -98,6 +98,7 @@ pub async fn run(cli: Cli) -> BoxResult {
                     role: "admin",
                     status: "active",
                     registration_note: None,
+                    membership_card_state: "not_required",
                     created_at: &now,
                 },
             )
@@ -175,6 +176,7 @@ async fn serve(config: Config) -> BoxResult {
     let store = photos::from_config(&config)?;
     let addr = config.bind_addr.clone();
     let state = AppState::new(pool, config, store);
+    tracing::info!(policy = %state.client_ip_policy.describe(), "client address policy");
     snapshot::spawn_scheduler(state.clone());
     retention::spawn_daily(state.clone());
     let app = routes::app(state);

@@ -8,6 +8,7 @@ import 'package:sauvbusard/core/db/db_provider.dart';
 import 'package:sauvbusard/core/device/connectivity_service.dart';
 import 'package:sauvbusard/core/device/file_sharer.dart';
 import 'package:sauvbusard/core/device/providers.dart';
+import 'package:sauvbusard/features/community/moderation.dart';
 import 'package:sauvbusard/features/settings/settings_keys.dart';
 
 import '../../support/feature_app.dart';
@@ -182,7 +183,13 @@ void main() {
     expect(find.text('obs_bruno'), findsOneWidget);
     expect(find.text('Utilisateur supprimé'), findsOneWidget);
 
+    final container = app.container(tester);
+    container.read(blocksProvider);
+    await settle(tester);
+    expect(container.read(blocksProvider).isBlocked('u-bruno'), isTrue);
+
     await tapQa(tester, SettingsKeys.blockedUnblock('u-bruno'));
+    expect(container.read(blocksProvider).isBlocked('u-bruno'), isFalse);
     expect(server.log, contains('DELETE /me/blocks/u-bruno'));
     expect(qa(SettingsKeys.blockedItem('u-bruno')), findsNothing);
     expect(qa(SettingsKeys.blockedItem('u-gone')), findsOneWidget);
@@ -255,6 +262,36 @@ void main() {
     await appFor().open(tester, '/about');
     await tapQa(tester, SettingsKeys.aboutLicenses);
     expect(find.byType(LicensePage), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('about shows the support contact, not the privacy contact', (tester) async {
+    await tallScreen(tester);
+    server.reference = {
+      'privacy_contact_email': 'privacy@example.test',
+      'support_contact': 'support@example.test',
+    };
+    await appFor().open(tester, '/about');
+    final row = find.descendant(
+      of: qa(SettingsKeys.aboutSupportContact),
+      matching: find.text('support@example.test'),
+    );
+    expect(row, findsOneWidget);
+    expect(find.text('privacy@example.test'), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('about falls back to the privacy contact without a support contact', (tester) async {
+    await tallScreen(tester);
+    server.reference = {'privacy_contact_email': 'privacy@example.test'};
+    await appFor().open(tester, '/about');
+    expect(
+      find.descendant(
+        of: qa(SettingsKeys.aboutSupportContact),
+        matching: find.text('privacy@example.test'),
+      ),
+      findsOneWidget,
+    );
     await disposeApp(tester);
   });
 
