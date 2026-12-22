@@ -488,8 +488,10 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
     const dialog = tid(admin, 'admin.card_viewer.dialog')
     await expect(dialog).toBeVisible()
     await expectRendered(admin, 'admin.card_viewer.image')
-    const box = (await dialog.boundingBox())!
-    expect(box).toMatchObject({ x: 0, y: 0, width: 390, height: 844 })
+    await expect.poll(async () => {
+      const b = (await dialog.boundingBox())!
+      return [b.x, b.y, b.width, b.height].map(Math.round)
+    }).toEqual([0, 0, 390, 844])
     for (const id of ['admin.card_viewer.request', 'admin.card_viewer.reject', 'admin.card_viewer.close', 'admin.card_viewer.rotate']) {
       const b = await tid(admin, id).boundingBox()
       expect(b, id).not.toBeNull()
