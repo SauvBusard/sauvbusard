@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvFileName, exportableColumns, filterRows, fitColumns, rangeIds, sortRows, toCsv } from './model';
+import { exportableColumns, filterRows, fitColumns, rangeIds, sortRows, toCsv } from './model';
 import type { ColumnDef } from './types';
 
 interface Row {
@@ -74,9 +74,6 @@ describe('toCsv', () => {
   it('skips columns flagged not exportable', () => {
     const cols = [col('species'), col('notes', { exportable: false })];
     expect(exportableColumns(cols, ['species', 'notes']).map((c) => c.key)).toEqual(['species']);
-  });
-  it('names the file after the noun and the Paris date', () => {
-    expect(csvFileName('nids', new Date('2026-12-21T12:00:00Z'))).toBe('sauvbusard-nids-2026-12-21.csv');
   });
 });
 

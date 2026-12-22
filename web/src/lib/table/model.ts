@@ -74,11 +74,6 @@ export function toCsv<R>(rows: R[], columns: ColumnDef<R>[], rowId: (r: R) => st
   );
 }
 
-export function csvFileName(noun: string, date: Date = new Date()): string {
-  const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
-  return `sauvbusard-${noun}-${iso}.csv`;
-}
-
 export function rangeIds(ids: string[], from: string, to: string): string[] {
   const a = ids.indexOf(from);
   const b = ids.indexOf(to);

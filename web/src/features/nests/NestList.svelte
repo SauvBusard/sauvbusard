@@ -3,17 +3,18 @@
   import { untrack } from 'svelte';
   import { openPanel, panel } from '../../app/panel';
   import { navigate } from '../../app/router.svelte';
+  import { exportDisabledReason, exportFileName } from '../../lib/export/filename';
   import { downloadText } from '../../lib/export/download';
   import { session } from '../../lib/session/index.svelte';
   import { viewerOf } from '../../lib/table/access';
   import ActionBar from '../../lib/table/ActionBar.svelte';
   import DataTable from '../../lib/table/DataTable.svelte';
   import FilterBar from '../../lib/table/FilterBar.svelte';
-  import { activeFilterCount, clearFilterParams } from '../../lib/table/filters';
+  import { activeFilterCount, clearFilterParams, exportFilterParts } from '../../lib/table/filters';
   import { currentParams, param } from '../../lib/table/urlstate.svelte';
   import { createListController } from '../../lib/table/list.svelte';
   import { pruneSelection, selectionWithKind } from '../../lib/table/listState';
-  import { csvFileName, toCsv } from '../../lib/table/model';
+  import { toCsv } from '../../lib/table/model';
   import { fullReference, loadFullReference } from '../../lib/table/reference.svelte';
   import SavedViewMenu from '../../lib/table/SavedViewMenu.svelte';
   import { createTablePrefs } from '../../lib/table/tableprefs.svelte';
@@ -110,7 +111,8 @@
 
   export function exportCsv(): void {
     const rows = selectedRows.length ? selectedRows : list.rows;
-    downloadText(toCsv(rows, columns, (r) => r.id, prefs.visible), csvFileName('nids'));
+    if (!rows.length) return;
+    downloadText(toCsv(rows, columns, (r) => r.id, prefs.visible), exportFileName('nids', exportFilterParts('nests', currentParams(), selectedRows.length), 'csv'));
   }
 
   function step(delta: number) {
@@ -229,7 +231,7 @@
         {/if}
       {/snippet}
       {#snippet toolbarEnd()}
-        <Button size="sm" variant="quiet" icon={DownloadIcon} disabled={list.total === 0} onclick={exportCsv} testid={GRID.exportCsv}>Exporter CSV</Button>
+        <Button size="sm" variant="quiet" icon={DownloadIcon} disabled={!list.rows.length} title={exportDisabledReason(list.rows.length, list.loading) ?? undefined} onclick={exportCsv} testid={GRID.exportCsv}>Exporter CSV</Button>
       {/snippet}
     </DataTable>
   </div>

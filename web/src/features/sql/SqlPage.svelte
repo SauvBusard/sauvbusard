@@ -11,6 +11,7 @@
   import { api } from '../../lib/api';
   import { toCsv, type Cell } from '../../lib/export/csv';
   import { downloadBlob, downloadText } from '../../lib/export/download';
+  import { exportDisabledReason, exportFileName } from '../../lib/export/filename';
   import { decodeQuery, encodeQuery } from '../../lib/export/share';
   import { cancelQuery, readableError } from '../../lib/opendata/duckdb';
   import { palette, LIGHT } from '../../lib/opendata/plot.svelte';
@@ -205,14 +206,19 @@
     }
   }
 
+  function sqlScope(): string[] {
+    const from = /\bfrom\s+([a-z_]+)/i.exec(ranSql ?? '');
+    return from ? [from[1]!] : [];
+  }
+
   function exportCsv() {
-    downloadText(toCsv(columns, rows), 'sauvbusard-requete.csv');
+    downloadText(toCsv(columns, rows), exportFileName('requete', sqlScope(), 'csv'));
   }
 
   async function exportParquetFile() {
     try {
       const bytes = await exportParquet(ranSql);
-      downloadBlob(new Blob([bytes as BlobPart], { type: 'application/vnd.apache.parquet' }), 'sauvbusard-requete.parquet');
+      downloadBlob(new Blob([bytes as BlobPart], { type: 'application/vnd.apache.parquet' }), exportFileName('requete', sqlScope(), 'parquet'));
     } catch (e) {
       toast(`Export Parquet impossible : ${readableError(e)}`, { tone: 'error' });
     }
@@ -242,7 +248,7 @@
         },
         LIGHT,
       );
-      downloadBlob(blob, 'sauvbusard-requete.png');
+      downloadBlob(blob, exportFileName('requete', sqlScope(), 'png'));
     } catch (e) {
       toast(`Export PNG impossible : ${readableError(e)}`, { tone: 'error' });
     }
@@ -376,9 +382,9 @@
         <div class="results-head">
           <Tabs {tabs} bind:value={tab} label="Affichage du résultat" testid={TID.sql.tabs} />
           <div class="exports">
-            <Button size="sm" variant="quiet" testid={TID.sql.exportCsv} disabled={!hasResult} onclick={exportCsv}>CSV</Button>
-            <Button size="sm" variant="quiet" testid={TID.sql.exportParquet} disabled={!hasResult} onclick={exportParquetFile}>Parquet</Button>
-            <Button size="sm" variant="quiet" testid={TID.sql.exportPng} disabled={!hasResult} onclick={exportPng}>PNG</Button>
+            <Button size="sm" variant="quiet" testid={TID.sql.exportCsv} disabled={!hasResult} title={exportDisabledReason(hasResult ? 1 : 0) ?? undefined} onclick={exportCsv}>CSV</Button>
+            <Button size="sm" variant="quiet" testid={TID.sql.exportParquet} disabled={!hasResult} title={exportDisabledReason(hasResult ? 1 : 0) ?? undefined} onclick={exportParquetFile}>Parquet</Button>
+            <Button size="sm" variant="quiet" testid={TID.sql.exportPng} disabled={!hasResult} title={exportDisabledReason(hasResult ? 1 : 0) ?? undefined} onclick={exportPng}>PNG</Button>
           </div>
         </div>
         <div class="results-body">

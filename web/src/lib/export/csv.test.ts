@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvCell, csvFilename, tableToCsv, toCsv } from './csv';
+import { csvCell, tableToCsv, toCsv } from './csv';
 
 describe('csv', () => {
   it('quotes cells containing separators, quotes and newlines', () => {
@@ -51,7 +51,4 @@ describe('csv', () => {
     expect(tableToCsv(columns, [[1, 2, 3]])).toBe('A,B,C\r\n1,2,3\r\n');
   });
 
-  it('builds a dated, safe file name', () => {
-    expect(csvFilename('Nids 2026', new Date('2026-12-21T10:00:00Z'))).toBe('nids-2026-2026-12-21.csv');
-  });
 });

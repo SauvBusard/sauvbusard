@@ -2,7 +2,8 @@
   import DownloadIcon from '@lucide/svelte/icons/download';
   import { href } from '../../app/router.svelte';
   import { useQuery } from '../../lib/data';
-  import { csvFilename, toCsv } from '../../lib/export/csv';
+  import { toCsv } from '../../lib/export/csv';
+  import { exportFileName } from '../../lib/export/filename';
   import { downloadText } from '../../lib/export/download';
   import DataTable from '../../lib/table/DataTable.svelte';
   import type { ColumnDef, OpenRequest } from '../../lib/table/types';
@@ -121,15 +122,19 @@
     targetTimer = setTimeout(() => load(false), 300);
   }
 
+  function auditScope(): string[] {
+    return [actor && `acteur ${actor}`, target && `cible ${target}`, from && `du ${from}`, to && `au ${to}`].filter((x): x is string => !!x);
+  }
+
   function exportCsv() {
     if (tab === 'events') {
       const header = ['date', 'acteur', 'action', 'type_cible', 'cible', 'detail'];
       const body = events.map((e) => [e.at, e.actor_pseudonym, EVENT_SHORT[e.action] ?? e.action, TARGET_LABEL[e.target_type] ?? e.target_type, e.target_id, detailSummary(linesOf(e))]);
-      downloadText(toCsv(header, body), csvFilename('journal-actions'));
+      downloadText(toCsv(header, body), exportFileName('journal-actions', auditScope(), 'csv'));
     } else {
       const header = ['jour', 'premier_acces', 'acteur', 'type', 'entite'];
       const body = access.map((a) => [a.day, a.first_at, a.actor_pseudonym, ENTITY_LABEL[a.entity_type] ?? a.entity_type, a.entity_id]);
-      downloadText(toCsv(header, body), csvFilename('journal-acces'));
+      downloadText(toCsv(header, body), exportFileName('journal-acces', auditScope(), 'csv'));
     }
   }
 

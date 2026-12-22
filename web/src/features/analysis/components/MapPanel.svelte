@@ -6,6 +6,7 @@
   import Skeleton from '../../../lib/ui/Skeleton.svelte';
   import { toCsv, type Cell } from '../../../lib/export/csv';
   import { downloadText } from '../../../lib/export/download';
+  import { exportFileName, scopeOf } from '../../../lib/export/filename';
   import { composePng, type PngLegend, type PngLegendItem } from '../../../lib/opendata/exportPng';
   import { liveQuery } from '../../../lib/opendata/liveQuery.svelte';
   import { classOf, countThresholds, emptyBounds, extend, extendGeometry, fit, MAP_H, MAP_W, pathOf, RATE_THRESHOLDS } from '../../../lib/opendata/mapModel';
@@ -204,11 +205,11 @@
     });
     const blob = await composePng(image, MAP_W * 2, MAP_H * 2, title, subtitle, formatDate(snapshot.manifest?.generated_at ?? null), pngLegend());
     const { downloadBlob } = await import('../../../lib/export/download');
-    downloadBlob(blob, 'sauvbusard-carte.png');
+    downloadBlob(blob, exportFileName(`carte ${mode}`, scopeOf(subtitle), 'png'));
   }
 </script>
 
-<ChartCard {title} {subtitle} bind:view empty={!loading && featureCount === 0} onexportpng={exportPng} onexportcsv={() => downloadText(toCsv(tableColumns, tableRows), 'sauvbusard-carte.csv')} testid="analysis.map.card">
+<ChartCard {title} {subtitle} bind:view empty={!loading && featureCount === 0} onexportpng={exportPng} onexportcsv={() => downloadText(toCsv(tableColumns, tableRows), exportFileName(`carte ${mode}`, scopeOf(subtitle), 'csv'))} testid="analysis.map.card">
   {#snippet chart()}
     <div class="map" data-testid="analysis.map" data-feature-count={featureCount} data-selected-ids={scope.cross.departement ?? ''} data-hover-id="" data-blurred-count={mode === 'mailles' ? cells.rows.length : 0} data-basemap="none">
       <div class="modes">

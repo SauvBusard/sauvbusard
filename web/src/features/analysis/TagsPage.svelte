@@ -6,6 +6,7 @@
   import Badge from '../../lib/ui/Badge.svelte';
   import { toCsv, type Cell } from '../../lib/export/csv';
   import { downloadText } from '../../lib/export/download';
+  import { exportFileName } from '../../lib/export/filename';
   import { query, readableError } from '../../lib/opendata/duckdb';
   import { liveQuery } from '../../lib/opendata/liveQuery.svelte';
   import { melanisticSql, sexRatioSql } from '../../lib/opendata/queries.misc';
@@ -112,7 +113,7 @@
           </ul>
           <StatTable columns={['Date', 'Source', 'Espèce', 'Département']} rows={shown} testid="analysis.tags.table" caption={`Historique de ${searched}`} />
           <div>
-            <Button size="sm" onclick={() => downloadText(toCsv(['Date', 'Source', 'Espèce', 'Département'], shown), `sauvbusard-marque-${searched}.csv`)} testid="analysis.tags.export_csv">Exporter en CSV</Button>
+            <Button size="sm" onclick={() => downloadText(toCsv(['Date', 'Source', 'Espèce', 'Département'], shown), exportFileName('marque', searched, 'csv'))} testid="analysis.tags.export_csv">Exporter en CSV</Button>
           </div>
         </div>
       {/if}
