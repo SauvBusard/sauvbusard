@@ -22,6 +22,7 @@
   import SearchIcon from '@lucide/svelte/icons/search';
   import CornerDownLeftIcon from '@lucide/svelte/icons/corner-down-left';
   import Kbd from './Kbd.svelte';
+  import { enterModal } from './toasts.svelte';
 
   let {
     open = $bindable(false),
@@ -58,12 +59,19 @@
     if (open && !dialog.open) {
       opener = document.activeElement;
       dialog.showModal();
+      leaveModal = enterModal(dialog);
       input?.focus();
       input?.select();
     } else if (!open && dialog.open) dialog.close();
   });
 
+  let leaveModal: (() => void) | null = null;
+
+  $effect(() => () => leaveModal?.());
+
   function onclose() {
+    leaveModal?.();
+    leaveModal = null;
     open = false;
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     opener = null;
