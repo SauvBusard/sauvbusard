@@ -1,6 +1,21 @@
 name: QA
 
 on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Targets to run
+        type: choice
+        options: [all, app, web, web-mock]
+        default: all
+      scenario:
+        description: Scenario regex, for example P12 (empty runs everything)
+        type: string
+        default: ""
+      ref:
+        description: Branch, tag or SHA to test (empty uses the dispatched ref)
+        type: string
+        default: ""
   pull_request:
     paths:
       - 'app/**'
@@ -22,8 +37,8 @@ on:
       - '.github/workflows/qa.yml'
 
 concurrency:
-  group: qa-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: qa-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -31,25 +46,120 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   SQLX_OFFLINE: "true"
+  QA_TARGET: ${{ inputs.target || 'all' }}
+  QA_SCENARIO: ${{ inputs.scenario }}
+  QA_API_PORT: "18787"
+  QA_WEB_PORT: "18789"
+  QA_SKIP_COVERAGE: "1"
+  QA_RUN_ID: shard
 
 jobs:
-  qa:
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 10
+    outputs:
+      app: ${{ steps.matrix.outputs.app }}
+      app_matrix: ${{ steps.matrix.outputs.app_matrix }}
+      web: ${{ steps.matrix.outputs.web }}
+      web_mock: ${{ steps.matrix.outputs.web_mock }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: System packages
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/qa-node
+      - run: node qa/coverage.mjs
+      - run: pnpm -C qa test
+      - id: matrix
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-dev libsqlite3-dev clang cmake ninja-build pkg-config
-      - name: Rust toolchain
-        run: rustup toolchain install stable --profile minimal --no-self-update
+          want() { [ "$QA_TARGET" = all ] || [ "$QA_TARGET" = "$1" ]; }
+          app=false; web=false; web_mock=false
+          want app && app=true
+          want web && web=true
+          if [ "$QA_TARGET" = all ] || [ "$QA_TARGET" = web-mock ]; then web_mock=true; fi
+          files=()
+          for f in app/integration_test/p*_test.dart; do
+            if [ -n "$QA_SCENARIO" ] && ! grep -qE "$QA_SCENARIO" "$f"; then continue; fi
+            files+=("$(basename "$f")")
+          done
+          if [ ${#files[@]} -eq 0 ]; then app=false; fi
+          matrix="$(printf '%s\n' "${files[@]}" | jq -Rsc '[split("\n")[] | select(length > 0) | {file: ., name: sub("_test.dart$"; "")}] | {include: .}')"
+          {
+            echo "app=$app"
+            echo "web=$web"
+            echo "web_mock=$web_mock"
+            echo "app_matrix=$matrix"
+          } >> "$GITHUB_OUTPUT"
+
+  server:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - run: rustup toolchain install stable --profile minimal --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
+      - run: cargo build --release --locked --manifest-path server/Cargo.toml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-server
+          path: server/target/release/sauvbusard-server
+          retention-days: 3
+          if-no-files-found: error
+
+  site:
+    needs: plan
+    if: needs.plan.outputs.web == 'true' || needs.plan.outputs.web_mock == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/qa-node
+      - run: pnpm -C web install --frozen-lockfile
+      - uses: ./.github/actions/jpegli-wasm
+      - if: needs.plan.outputs.web == 'true'
+        run: |
+          VITE_QA=true VITE_API_URL="http://127.0.0.1:$QA_API_PORT/api/v1" VITE_SNAPSHOT_URL=/snapshot pnpm -C web build
+          mv web/dist qa-dist-web
+      - if: needs.plan.outputs.web_mock == 'true'
+        run: |
+          VITE_QA=true VITE_API_URL=/api/v1 VITE_SNAPSHOT_URL=./sample-snapshot/ pnpm -C web build
+          mv web/dist qa-dist-mock
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-site
+          path: qa-dist-*
+          retention-days: 3
+          if-no-files-found: error
+
+  app:
+    needs: [plan, server]
+    if: needs.plan.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix: ${{ fromJSON(needs.plan.outputs.app_matrix) }}
+    name: app ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-dev libsqlite3-dev clang cmake ninja-build pkg-config libegl1 libegl-mesa0 libgl1-mesa-dri
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
@@ -58,42 +168,134 @@ jobs:
       - uses: ./.github/actions/media-hook-cache
         with:
           scope: qa
-      - run: app/tool/gen.sh
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: ./.github/actions/qa-node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          package_json_file: qa/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-          cache: pnpm
-          cache-dependency-path: |
-            qa/pnpm-lock.yaml
-            web/pnpm-lock.yaml
-      - uses: ./.github/actions/jpegli-wasm
-      - run: pnpm -C qa install --frozen-lockfile
-      - run: pnpm -C web install --frozen-lockfile
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: playwright
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('qa/pnpm-lock.yaml') }}
-      - name: Playwright browser
-        if: steps.playwright.outputs.cache-hit != 'true'
-        run: pnpm -C qa exec playwright install --with-deps chromium
-      - name: Playwright system dependencies
-        if: steps.playwright.outputs.cache-hit == 'true'
-        run: pnpm -C qa exec playwright install-deps chromium
-      - run: qa/run.sh
-      - name: Summary
-        if: always()
-        run: |
-          if [ -f qa/artifacts/latest/report.md ]; then
-            cat qa/artifacts/latest/report.md >> "$GITHUB_STEP_SUMMARY"
-          fi
+          name: qa-server
+          path: bin
+      - run: chmod +x bin/sauvbusard-server
+      - name: App bundle (switch point)
+        run: app/tool/gen.sh
+      - name: Run scenario file
+        env:
+          QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
+        run: qa/run.sh --only app --file "${{ matrix.file }}" ${QA_SCENARIO:+--scenario "$QA_SCENARIO"}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: qa-artifacts
-          path: qa/artifacts/latest/
+          name: qa-shard-app-${{ matrix.name }}
+          path: qa/artifacts/shard/
+          retention-days: 14
+          if-no-files-found: warn
+
+  web:
+    needs: [plan, server, site]
+    if: needs.plan.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    name: web ${{ matrix.shard }}/6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/qa-node
+      - uses: ./.github/actions/qa-playwright
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-server
+          path: bin
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-site
+          path: site
+      - run: chmod +x bin/sauvbusard-server
+      - name: Run shard
+        env:
+          QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
+          QA_WEB_DIST: ${{ github.workspace }}/site/qa-dist-web
+        run: qa/run.sh --only web --shard "${{ matrix.shard }}/6" ${QA_SCENARIO:+--scenario "$QA_SCENARIO"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-shard-web-${{ matrix.shard }}
+          path: qa/artifacts/shard/
+          retention-days: 14
+          if-no-files-found: warn
+
+  web-mock:
+    needs: [plan, server, site]
+    if: needs.plan.outputs.web_mock == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    name: web-mock ${{ matrix.shard }}/3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/qa-node
+      - uses: ./.github/actions/qa-playwright
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-server
+          path: bin
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-site
+          path: site
+      - run: chmod +x bin/sauvbusard-server
+      - name: Run shard
+        env:
+          QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
+          QA_WEB_DIST: ${{ github.workspace }}/site/qa-dist-mock
+        run: qa/run.sh --only web-mock --shard "${{ matrix.shard }}/3" ${QA_SCENARIO:+--scenario "$QA_SCENARIO"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-shard-web-mock-${{ matrix.shard }}
+          path: qa/artifacts/shard/
+          retention-days: 14
+          if-no-files-found: warn
+
+  report:
+    needs: [plan, server, site, app, web, web-mock]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: qa-shard-*
+          path: shards
+      - name: Merge
+        env:
+          QA_NEEDS: ${{ toJSON(needs) }}
+        run: |
+          mkdir -p shards
+          status=0
+          node qa/merge-shards.mjs shards merged || status=$?
+          [ -f merged/summary.md ] && cat merged/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-merged
+          path: merged/
           retention-days: 14
           if-no-files-found: warn
