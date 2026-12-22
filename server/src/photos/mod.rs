@@ -150,9 +150,11 @@ pub fn thumb_key(id: &str) -> String {
 pub const MEMBERSHIP_CARD_PREFIX: &str = "private/membership-cards/";
 
 pub fn membership_card_key() -> String {
-    use rand::RngCore;
+    use rand::TryRng;
     let mut token = [0u8; 32];
-    rand::rngs::OsRng.fill_bytes(&mut token);
+    rand::rngs::SysRng
+        .try_fill_bytes(&mut token)
+        .expect("operating system random source");
     let hex: String = token.iter().map(|b| format!("{b:02x}")).collect();
     format!("{MEMBERSHIP_CARD_PREFIX}{hex}.jpg")
 }

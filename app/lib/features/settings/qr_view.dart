@@ -2,7 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
 class QrView extends StatelessWidget {
-  const QrView({super.key, required this.data, this.size = 200, this.semanticLabel});
+  const QrView({
+    super.key,
+    required this.data,
+    this.size = 200,
+    this.semanticLabel,
+  });
 
   final String data;
   final double size;
@@ -11,7 +16,10 @@ class QrView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = QrImage(
-      QrCode.fromData(data: data, errorCorrectLevel: QrErrorCorrectLevel.M),
+      QrCode(
+        payload: QrPayload.fromString(data),
+        errorCorrectLevel: QrErrorCorrectLevel.medium,
+      ),
     );
     return Semantics(
       label: semanticLabel,
@@ -44,7 +52,12 @@ class _QrPainter extends CustomPainter {
       for (var c = 0; c < image.moduleCount; c++) {
         if (image.isDark(r, c)) {
           canvas.drawRect(
-            Rect.fromLTWH((c + quiet) * cell, (r + quiet) * cell, cell + 0.5, cell + 0.5),
+            Rect.fromLTWH(
+              (c + quiet) * cell,
+              (r + quiet) * cell,
+              cell + 0.5,
+              cell + 0.5,
+            ),
             paint,
           );
         }
