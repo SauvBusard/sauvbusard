@@ -937,7 +937,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P35 | `p35_public_shell.spec.ts` | `web-mock` | automatisé ; `step.bug` P35.3b et P35.8b |
 | P36 | `p36_session.spec.ts` | `web` | automatisé |
 | P37 à P40 | `p37_workspace_map`, `p38_dense_tables`, `p39_entry_edit`, `p40_nest_sheet` | `web-mock` | automatisés |
-| P41 | `p41_media.spec.ts` (`web-mock`), `p41_video.spec.ts` (`web-chrome`, étapes 6 à 8, non exécuté localement faute de Chrome) | | automatisé |
+| P41 | `p41_media.spec.ts` (`web-mock`), `p41_video.spec.ts` (`web-chrome`, étapes 6 à 8, exécuté sur les runners GitHub (projet web-chrome), pas en local faute de Chrome) | | automatisé |
 | P42 | `p42_analysis_advanced.spec.ts` | `web` | automatisé ; valeurs de `qa/seed/expected.json` (`intervals`, `compare`, `effort`) |
 | P43 | `p43_account.spec.ts` | `web-mock` | automatisé |
 | P44 | `p44_reports.spec.ts` | `web-mock` | automatisé |
