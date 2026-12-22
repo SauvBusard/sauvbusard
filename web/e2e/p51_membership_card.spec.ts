@@ -197,11 +197,47 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
     await tid(admin, `admin.approvals.select.${OBS.asked}`).click()
     await tid(admin, 'admin.approvals.bulk_approve').click()
     await expect(tid(admin, 'toast').filter({ hasText: '0 compte(s) validé(s), 2 en échec.' })).toBeVisible()
-    await expect(admin.getByRole('alert').filter({ hasText: 'Impossible de valider : la carte d’adhérent n’a pas été envoyée.' })).toHaveCount(2)
+    const refusals = admin.getByRole('alert').filter({ hasText: 'Impossible de valider : la carte d’adhérent n’a pas été envoyée.' })
+    await expect(refusals).toHaveCount(2)
+    for (const id of [OBS.none, OBS.asked]) {
+      const notice = tid(admin, `admin.approvals.row_error.${id}`)
+      await expect(notice).toContainText('Impossible de valider : la carte d’adhérent n’a pas été envoyée.')
+      await expect(notice).toBeInViewport({ ratio: 1 })
+      await expect(tid(admin, `admin.approvals.row.${id}`).locator(`[data-testid="admin.approvals.row_error.${id}"]`)).toHaveCount(0)
+      const clipped = await notice.evaluate((el) => [...el.querySelectorAll('*'), el].some((n) => n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1))
+      expect(clipped, 'message de refus coupé').toBe(false)
+    }
     await expect(row).toBeVisible()
     await expect(tid(admin, `admin.approvals.row.${OBS.asked}`)).toBeVisible()
     const after = await call(`/admin/users/${OBS.none}`, await adminToken())
     expect(after.json.status).toBe('pending')
+  })
+
+  await step('P51.08b', 'Filtres de la file interrogent le serveur (carte manquante, à vérifier, demandée)', async () => {
+    const filtered = async (filter: string, state: string) => {
+      const asked = admin.waitForResponse((r) => {
+        const u = new URL(r.url())
+        return u.pathname.endsWith('/admin/users') && u.searchParams.get('membership_card') === state && u.searchParams.get('status') === 'pending'
+      })
+      await tid(admin, `admin.approvals.filter.${filter}`).click()
+      const res = await asked
+      return ((await res.json()) as { items: { id: string }[] }).items.map((u) => u.id)
+    }
+    const missing = await filtered('missing', 'missing')
+    expect(missing).toContain(OBS.none)
+    expect(missing).not.toContain(OBS.asked)
+    await expect(tid(admin, `admin.approvals.row.${OBS.none}`)).toBeVisible()
+    await expect(tid(admin, `admin.approvals.row.${OBS.asked}`)).toHaveCount(0)
+    await expect(tid(admin, 'admin.approvals.screen').getByRole('heading', { level: 1 })).toContainText(`(${missing.length})`)
+    const requested = await filtered('requested', 'requested')
+    expect(requested).toContain(OBS.asked)
+    await expect(tid(admin, `admin.approvals.row.${OBS.asked}`)).toBeVisible()
+    await expect(tid(admin, `admin.approvals.row.${OBS.none}`)).toHaveCount(0)
+    const toVerify = await filtered('to_verify', 'submitted')
+    expect(toVerify).toContain(OBS.card)
+    await expect(tid(admin, `admin.approvals.row.${OBS.card}`)).toBeVisible()
+    await tid(admin, 'admin.approvals.filter.all').click()
+    await expect(tid(admin, `admin.approvals.row.${OBS.none}`)).toBeVisible()
   })
 
   await step('P51.09', 'Visionneuse (touche c) : image réellement rendue, flux authentifié sans cache', async () => {
@@ -345,9 +381,9 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
     await admin.goto('/admin/journal')
     await expect(tid(admin, 'admin.audit.tab.events')).toBeVisible()
     const rows = tid(admin, 'admin.audit.row.0').locator('xpath=..')
-    await expect(rows.getByText('Carte d’adhérent consultée').first()).toBeVisible()
-    await expect(rows.getByText('Carte d’adhérent vérifiée').first()).toBeVisible()
-    await expect(rows.getByText('Nouvelle carte demandée').first()).toBeVisible()
+    await expect(rows.getByText(/^a consulté la carte d’adhérent de \w+$/).first()).toBeVisible()
+    await expect(rows.getByText(/^a vérifié la carte d’adhérent de \w+$/).first()).toBeVisible()
+    await expect(rows.getByText(/^a demandé une nouvelle carte à \w+ \(carte expirée\)$/).first()).toBeVisible()
     await expect(rows.getByText('Motif : Carte expirée : envoyez la carte de l’année en cours').first()).toBeVisible()
     await expect(rows.getByText('Carte d’adhérent : Vérifiée').first()).toBeVisible()
     await expect(rows.getByText(/membership/i)).toHaveCount(0)

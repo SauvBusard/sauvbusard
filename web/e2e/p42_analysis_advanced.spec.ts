@@ -96,7 +96,9 @@ test('P42 Analyse avancée @web', async ({ page, step }) => {
     await expect(tid(page, 'analysis.map')).toBeVisible({ timeout: 60_000 })
     for (const mode of ['departements', 'mailles']) {
       await tid(page, `analysis.map.mode.${mode}`).locator('xpath=..').click()
-      const file = await download(page, () => tid(page, 'analysis.map.card.export_png').click())
+      const exportPng = tid(page, 'analysis.map.card.export_png')
+      await expect(exportPng).toBeEnabled()
+      const file = await download(page, () => exportPng.click())
       expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.png$/)
       expect(file.size).toBeGreaterThan(1000)
       expect(isPng(file.path)).toBe(true)
@@ -146,7 +148,9 @@ test('P42 Analyse avancée @web', async ({ page, step }) => {
   await step('P42.08', 'Exports PNG et CSV du graphe d’effort', async () => {
     await page.goto('/analyse/effort')
     await expect(tid(page, 'analysis.chart.effort_index')).toBeVisible({ timeout: 60_000 })
-    const png = await download(page, () => tid(page, 'analysis.chart.effort_index.export_png').click())
+    const exportPng = tid(page, 'analysis.chart.effort_index.export_png')
+    await expect(exportPng).toBeEnabled()
+    const png = await download(page, () => exportPng.click())
     expect(png.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.png$/)
     expect(png.size).toBeGreaterThan(0)
     expect(isPng(png.path)).toBe(true)
@@ -155,7 +159,9 @@ test('P42 Analyse avancée @web', async ({ page, step }) => {
       return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }
     })
     expect(dims.w).toBeGreaterThan(800)
-    const csv = await download(page, () => tid(page, 'analysis.chart.effort_index.export_csv').click())
+    const exportCsv = tid(page, 'analysis.chart.effort_index.export_csv')
+    await expect(exportCsv).toBeEnabled()
+    const csv = await download(page, () => exportCsv.click())
     expect(csv.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/)
     expect(readText(csv.path).length).toBeGreaterThan(10)
   })
