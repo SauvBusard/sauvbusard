@@ -13,6 +13,7 @@ const _publicPaths = {
   '/recover',
   '/privacy',
   '/rules',
+  '/photo-editor',
   '/gallery',
 };
 const _guestOnlyPaths = {
@@ -27,7 +28,16 @@ const _guestOnlyPaths = {
   '/deletion',
   '/account-blocked',
 };
-const _pendingPaths = {'/pending', '/mine', '/capture', '/privacy', '/rules'};
+const _pendingPaths = {
+  '/pending',
+  '/mine',
+  '/capture',
+  '/photo-editor',
+  '/location-picker',
+  '/video-trim',
+  '/privacy',
+  '/rules',
+};
 const _pendingPrefixes = ['/settings', '/about', '/observations', '/join'];
 
 bool _pendingAllows(String location) =>

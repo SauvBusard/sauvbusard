@@ -71,7 +71,7 @@ class CardUploadController extends Notifier<CardUploadState> {
         session.updateUser(user.copyWith(membershipCard: card));
       }
       state = const CardUploadState(phase: CardUploadPhase.done);
-      unawaited(session.refreshMe());
+      await session.refreshMe();
     } on Object catch (e) {
       if (!ref.mounted || token.isCancelled) return;
       state = CardUploadState(
@@ -80,7 +80,7 @@ class CardUploadController extends Notifier<CardUploadState> {
         jpeg: jpeg,
       );
       if (e is ApiException && e.code == 'membership_card_not_expected') {
-        unawaited(session.refreshMe());
+        await session.refreshMe();
       }
     }
   }
@@ -91,6 +91,7 @@ class CardUploadController extends Notifier<CardUploadState> {
   }
 
   void release() {
+    if (!ref.mounted) return;
     final phase = state.phase;
     if (phase == CardUploadPhase.failed || phase == CardUploadPhase.done) {
       state = const CardUploadState();
