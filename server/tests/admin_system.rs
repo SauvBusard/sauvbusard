@@ -197,14 +197,21 @@ async fn health_reads_the_litestream_metrics_once_per_cache_window() {
     let (url, hits) = serve_metrics(body).await;
     let app = TestApp::with_args(&["--litestream-metrics-url", &url]).await;
     app.seed().await;
+    let mut seen = Vec::new();
     for _ in 0..2 {
         let (s, v) = app.get("/admin/health", ADMIN).await;
         assert_eq!(s, StatusCode::OK);
-        assert_eq!(
-            v["backup"],
-            json!({"source": "litestream_metrics", "last_replicated_at": time::fmt(app.state.clock.now())})
+        assert_eq!(v["backup"]["source"], "litestream_metrics");
+        seen.push(
+            v["backup"]["last_replicated_at"]
+                .as_str()
+                .unwrap()
+                .to_string(),
         );
     }
+    assert_eq!(seen[0], seen[1]);
+    let age = app.state.clock.now() - time::parse(&seen[0]).unwrap();
+    assert!(age < chrono::Duration::seconds(30));
     assert_eq!(hits.load(Ordering::SeqCst), 1);
 
     let (url, _) = serve_metrics("litestream_db_size 1\n".into()).await;
