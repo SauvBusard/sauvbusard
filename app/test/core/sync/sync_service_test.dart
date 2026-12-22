@@ -532,6 +532,20 @@ void main() {
     expect(h.adapter.requests, isEmpty);
   });
 
+  test('an unexpected error releases the syncing phase and schedules a retry', () async {
+    final h = _Harness((h, options) async => (
+          status: 200,
+          body: {'results': 5},
+        ));
+    addTearDown(h.dispose);
+    await h.db.nestsDao.saveNest(_nest(), now: DateTime.utc(2026, 6, 15, 9));
+
+    await h.service.syncNow();
+
+    expect(h.phases.last, SyncPhase.failed);
+    expect(h.service.retryScheduled, isTrue);
+  });
+
   test('concurrent triggers share one run and replay once', () async {
     final h = _Harness((h, options) async {
       await Future<void>.delayed(const Duration(milliseconds: 20));

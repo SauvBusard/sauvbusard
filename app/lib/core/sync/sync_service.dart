@@ -126,6 +126,8 @@ class SyncService implements SyncEngine {
       await _fail(e);
     } on DioException catch (e) {
       await _fail(apiExceptionFromDio(e));
+    } on Object catch (e) {
+      await _fail(ApiException.unexpected(e));
     }
   }
 
