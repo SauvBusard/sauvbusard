@@ -10,7 +10,7 @@ Finder _qa(String key) => find.byKey(ValueKey<String>(key));
 void main() {
   setUpAll(loadBundledFonts);
 
-  testWidgets('app bar leading buttons carry a default key unless one is given', (tester) async {
+  testWidgets('app bar leading buttons carry a shared key besides their own', (tester) async {
     await pumpHarness(
       tester,
       Column(
@@ -21,7 +21,7 @@ void main() {
         ],
       ),
     );
-    expect(_qa('shell.back'), findsOneWidget);
+    expect(_qa('shell.back'), findsNWidgets(2));
     expect(_qa('shell.close'), findsOneWidget);
     expect(_qa('x.back'), findsOneWidget);
   });
