@@ -8,6 +8,7 @@ on:
       - 'docker-compose.yml'
       - 'web/**'
       - 'qa/**'
+      - 'mcp/**'
       - 'brand/**'
       - 'app/**/pubspec.lock'
       - '.github/workflows/**'
@@ -20,6 +21,7 @@ on:
       - 'docker-compose.yml'
       - 'web/**'
       - 'qa/**'
+      - 'mcp/**'
       - 'brand/**'
       - 'app/**/pubspec.lock'
       - '.github/workflows/**'
@@ -71,6 +73,7 @@ jobs:
             js:
               - 'web/**'
               - 'qa/**'
+              - 'mcp/**'
             actions:
               - '.github/**'
       - id: languages
