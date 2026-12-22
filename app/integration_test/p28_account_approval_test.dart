@@ -87,7 +87,7 @@ void main() {
     await qaStep(tester, 'P28.08', 'Compte suspendu', () async {
       await loginFromLoginScreen(tester, 'obs_suspendu');
       await waitFor(tester, byQa('account.blocked.screen'));
-      await expectTextIn(tester, 'auth.error', contains('Compte suspendu'));
+      expect(find.descendant(of: byQa('account.blocked.screen'), matching: find.textContaining('Compte suspendu')), findsWidgets);
     });
     qaFinish();
   });

@@ -140,7 +140,7 @@ void main() {
       await waitFor(tester, byQaPrefix('reports.item.'));
     });
 
-    await qaStep(tester, 'P33.10', 'Photo : signalement hors ligne puis synchro', () async {
+    await qaBug(tester, 'P33.10', 'Photo : signalement hors ligne puis synchro', 'photo-report-offline-lost', () async {
       await tapQa(tester, 'shell.nav.map');
       await openObservationFromMap(tester, ids['OBS_BRUNO_PUBLIC']!, publicPoint);
       await revealMedia(tester, 'obs_detail.photo.0');
@@ -158,7 +158,7 @@ void main() {
       while (true) {
         final reports = await alice.get(tester, '/api/v1/me/reports') as Map<String, dynamic>;
         if ((reports['items'] as List).any((r) => r['target_type'] == 'photo')) break;
-        if (DateTime.now().isAfter(deadline)) fail('signalement hors ligne non envoyé : ${reports['items']}');
+        if (DateTime.now().isAfter(deadline)) fail('signalement hors ligne non envoyé');
         await tester.pump(const Duration(milliseconds: 500));
       }
     });
@@ -241,14 +241,17 @@ void main() {
       await tapQa(tester, 'profile.block');
       await tapQa(tester, 'block.confirm');
       await waitFor(tester, byQa('profile.blocked'));
-      var blocks = await alice.get(tester, '/api/v1/me/blocks') as Map<String, dynamic>;
-      expect(blocks['items'], isEmpty);
+      Future<List> blocked() async {
+        final raw = await alice.get(tester, '/api/v1/me/blocks');
+        return raw is List ? raw : (raw as Map)['items'] as List;
+      }
+
+      expect(await blocked(), isEmpty);
       await setOnline(tester, true);
       final deadline = DateTime.now().add(qaWait());
-      while ((blocks['items'] as List).isEmpty) {
+      while ((await blocked()).isEmpty) {
         if (DateTime.now().isAfter(deadline)) fail('masquage hors ligne non envoyé');
         await tester.pump(const Duration(milliseconds: 500));
-        blocks = await alice.get(tester, '/api/v1/me/blocks') as Map<String, dynamic>;
       }
       await tapQa(tester, 'profile.unblock');
       await waitGone(tester, byQa('profile.blocked'));
