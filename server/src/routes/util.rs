@@ -189,7 +189,7 @@ pub async fn stale_with_editor(
                     .await?;
             }
         }
-        e.last_edit = Some((at, pseudonym));
+        e.last_edit = Some(Box::new((at, pseudonym)));
     }
     Ok(e)
 }

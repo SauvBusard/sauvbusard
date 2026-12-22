@@ -476,7 +476,7 @@ paths:
     delete:
       tags: [me]
       operationId: revokeSession
-      description: Revokes one session of the caller (the current one included: it behaves like a logout). Its access token stops working at once. 404 for an unknown, already revoked or foreign session.
+      description: 'Revokes one session of the caller (the current one included, which then behaves like a logout). Its access token stops working at once. 404 for an unknown, already revoked or foreign session.'
       parameters:
         - name: id
           in: path

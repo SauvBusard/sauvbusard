@@ -183,6 +183,12 @@ Décisions de produit : `docs/design/web-product.md` §5.
 - À l'échéance (purge quotidienne) ou immédiatement : `anonymise` garde observations, nids, visites, poussins, photos et vidéos avec `author_id = null` ; `delete` les efface définitivement, fichiers compris, sans repasser par la corbeille. Votes, recommandations, consentements, codes, journal de sécurité et jetons sont toujours effacés.
 - Un admin peut effacer immédiatement un compte (`DELETE /admin/users/{id}`), journalisé : comptes morts, demande d'effacement reçue par le responsable de traitement.
 
+### 8.7 Sessions actives
+
+- `GET /me/sessions` liste les familles de jetons de rafraîchissement encore vivantes de l'appelant (`id` = `sid` des jetons d'accès, `current`, `device`, `web`, `created_at`, `last_used_at`) ; `DELETE /me/sessions/{id}` révoque la famille, donc le jeton d'accès cesse de marcher aussitôt (§8, vérification de la famille à chaque requête). Le libellé d'appareil est la famille du navigateur et du système tirée du User-Agent à l'ouverture de session ; aucune adresse IP n'est conservée.
+- `/auth/refresh` et `/auth/logout` partagent une limite par adresse de 6 fois `AUTH_RATE_LIMIT_PER_MIN` appels par minute.
+- Réponse `412 stale` : `updated_at` et `updated_by_pseudonym` (dernier compte ayant écrit, colonne `updated_by` des quatre entités synchronisées), nul si inconnu, masqué par l'appelant ou si l'enregistrement n'est pas visible en exact.
+
 ## 9. Médias (photos et vidéos)
 
 Règles et limites : `docs/domain/reference.md` « Médias » ; elles sont servies par `GET /reference` (`media_limits`) et l'app les lit de là.

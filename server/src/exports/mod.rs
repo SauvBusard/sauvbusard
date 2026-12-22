@@ -112,7 +112,7 @@ async fn nests_csv(
             .bind(id)
             .fetch_optional(&state.pool)
             .await?;
-            let sector = sector.ok_or_else(|| ApiError::not_found())?;
+            let sector = sector.ok_or_else(ApiError::not_found)?;
             if !actor.privileged_on(sector.as_deref()) {
                 return Err(ApiError::forbidden("forbidden"));
             }

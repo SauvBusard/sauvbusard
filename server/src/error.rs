@@ -26,7 +26,7 @@ pub struct ApiError {
     pub detail: Option<String>,
     pub errors: Vec<FieldError>,
     pub server_record: Option<Box<Value>>,
-    pub last_edit: Option<(String, Option<String>)>,
+    pub last_edit: Option<Box<(String, Option<String>)>>,
     pub retry_after: Option<u64>,
     pub upload_offset: Option<u64>,
 }
@@ -187,7 +187,7 @@ impl ApiError {
         if let Some(r) = &self.server_record {
             o.insert("server_record".into(), (**r).clone());
         }
-        if let Some((at, by)) = &self.last_edit {
+        if let Some((at, by)) = self.last_edit.as_deref() {
             o.insert("updated_at".into(), json!(at));
             o.insert("updated_by_pseudonym".into(), json!(by));
         }
