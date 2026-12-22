@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/core/device/connectivity_service.dart';
 import 'package:sauvbusard/core/device/external_navigator.dart';
 import 'package:sauvbusard/core/device/location_service.dart';
 import 'package:sauvbusard/core/device/providers.dart';
@@ -33,9 +35,7 @@ Future<({int status, Object? body})> _online(RequestOptions o) async {
       return (
         status: 200,
         body: {
-          'items': [
-            nestJson('NEST_A', lat: 48.85, lon: 6.18),
-          ],
+          'items': [nestJson('NEST_A', lat: 48.85, lon: 6.18)],
           'next_cursor': null,
         },
       );
@@ -48,7 +48,10 @@ Future<({int status, Object? body})> _online(RequestOptions o) async {
             {
               'type': 'Feature',
               'id': 'sector-1',
-              'properties': {'name': 'SECTOR_NORD', 'coordinator_pseudonyms': <String>[]},
+              'properties': {
+                'name': 'SECTOR_NORD',
+                'coordinator_pseudonyms': <String>[],
+              },
               'geometry': {
                 'type': 'Polygon',
                 'coordinates': [
@@ -69,14 +72,15 @@ Future<({int status, Object? body})> _online(RequestOptions o) async {
 }
 
 FakeHandler _withObservation(Map<String, dynamic> json) => (o) async {
-      if (o.path == '/observations/${json['id']}') {
-        return (status: 200, body: json);
-      }
-      return _online(o);
-    };
+  if (o.path == '/observations/${json['id']}') {
+    return (status: 200, body: json);
+  }
+  return _online(o);
+};
 
-String _countText(WidgetTester tester) =>
-    (tester.widget<Text>(find.descendant(of: qa(MapKeys.count), matching: find.byType(Text)))).data!;
+String _countText(WidgetTester tester) => (tester.widget<Text>(
+  find.descendant(of: qa(MapKeys.count), matching: find.byType(Text)),
+)).data!;
 
 void main() {
   late AppDatabase db;
@@ -84,8 +88,9 @@ void main() {
   setUp(() => db = memoryDatabase());
   tearDown(() => db.close());
 
-  testWidgets('shows community data, toggles layers and filters, opens popup',
-      (tester) async {
+  testWidgets('shows community data, toggles layers and filters, opens popup', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(420, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(appWith(db, _online));
@@ -111,8 +116,10 @@ void main() {
     await tapKey(tester, MapKeys.layerNestStatus('protected'));
     expect(_countText(tester), 'Observations : 2 · Nids : 1');
 
+    expect(find.text('SECTOR_NORD'), findsNothing);
     await tapKey(tester, MapKeys.layerSectors);
     await tapKey(tester, MapKeys.legendToggle);
+    expect(find.text('SECTOR_NORD'), findsOneWidget);
 
     await tapKey(tester, MapKeys.period30d);
     expect(_countText(tester), 'Observations : 1 · Nids : 1');
@@ -127,6 +134,7 @@ void main() {
     expect(qa(MapKeys.popup), findsOneWidget);
     expect(find.text('Busard cendré'), findsWidgets);
     expect(find.text('par obs_bruno'), findsOneWidget);
+    expect(find.text('Score de fiabilité 0,50'), findsOneWidget);
     expect(qa(MapKeys.popupOpen), findsOneWidget);
     await tapKey(tester, MapKeys.popupClose);
     expect(qa(MapKeys.popup), findsNothing);
@@ -137,8 +145,9 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('offline map falls back to the cached data with its date',
-      (tester) async {
+  testWidgets('offline map falls back to the cached data with its date', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(420, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await insertCachedObservation(
@@ -147,21 +156,50 @@ void main() {
       DateTime.utc(2026, 6, 14, 10),
     );
     await tester.pumpWidget(
-      appWith(db, (_) async => throw DioException.connectionError(
-            requestOptions: RequestOptions(),
-            reason: 'offline',
-          )),
+      appWith(
+        db,
+        (_) async => throw DioException.connectionError(
+          requestOptions: RequestOptions(),
+          reason: 'offline',
+        ),
+      ),
     );
     await settle(tester);
 
     expect(qa(MapKeys.cacheNotice), findsOneWidget);
-    expect(find.textContaining('Données du 14/06/2026'), findsOneWidget);
+    expect(find.textContaining('Données du 14/06 à'), findsOneWidget);
     expect(qa(MapKeys.marker('OBS_CACHED')), findsOneWidget);
     await disposeApp(tester);
   });
 
-  testWidgets('my position button centres the map without GPS polling',
-      (tester) async {
+  testWidgets('going offline after a live load shows the cache notice', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final connectivity = FakeConnectivity();
+    await tester.pumpWidget(
+      appWith(
+        db,
+        _online,
+        extra: [connectivityProvider.overrideWithValue(connectivity)],
+      ),
+    );
+    await settle(tester);
+    expect(qa(MapKeys.cacheNotice), findsNothing);
+
+    connectivity.setOnline(false);
+    await settle(tester);
+
+    expect(qa(MapKeys.cacheNotice), findsOneWidget);
+    expect(find.textContaining('Données du'), findsOneWidget);
+    expect(qa(MapKeys.marker('OBS_A')), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('my position button centres the map without GPS polling', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(420, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(appWith(db, _online));
@@ -171,46 +209,139 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('join screen shows distance, bearing and opens external navigation',
-      (tester) async {
+  testWidgets('stacked markers open a chooser then the preview', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(420, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final navigator = RecordingExternalNavigator();
+    Future<({int status, Object? body})> stacked(RequestOptions o) async {
+      if (o.path == '/observations') {
+        return (
+          status: 200,
+          body: {
+            'items': [
+              observationJson(
+                'S_NEW',
+                lat: 48.69,
+                lon: 6.18,
+                observedAt: '2026-06-02T08:00:00Z',
+              ),
+              observationJson(
+                'S_OLD',
+                lat: 48.69,
+                lon: 6.18,
+                species: 'cyaneus',
+              ),
+            ],
+            'next_cursor': null,
+          },
+        );
+      }
+      return _online(o);
+    }
+
+    await tester.pumpWidget(appWith(db, stacked));
+    await settle(tester);
+
+    expect(qa(MapKeys.marker('S_NEW')), findsNothing);
+    await tapKey(tester, MapKeys.marker('stack.S_NEW'));
+    expect(qa(MapKeys.stackSheet), findsOneWidget);
+    expect(find.text('2 éléments ici'), findsOneWidget);
+    expect(qa(MapKeys.stackItem('S_OLD')), findsOneWidget);
+    await tapKey(tester, MapKeys.stackItem('S_OLD'));
+    expect(qa(MapKeys.stackSheet), findsNothing);
+    expect(qa(MapKeys.popup), findsOneWidget);
+    expect(find.text('Busard Saint-Martin'), findsWidgets);
+    await disposeApp(tester);
+  });
+
+  testWidgets('filters reset restores every layer and the period', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(appWith(db, _online));
+    await settle(tester);
+    await tapKey(tester, MapKeys.period30d);
+    await tapKey(tester, MapKeys.legendToggle);
+    await tapKey(tester, MapKeys.layerSpecies('pygargus'));
+    expect(_countText(tester), 'Observations : 0 · Nids : 0');
+    await tapKey(tester, MapKeys.filterReset);
+    expect(_countText(tester), 'Observations : 2 · Nids : 1');
+    await disposeApp(tester);
+  });
+
+  testWidgets('position button cycles centre, follow, free', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final location = FakeLocationService(
       position: const GeoFix(lat: 48.68, lon: 5.89, accuracyM: 8),
     );
     await tester.pumpWidget(
       appWith(
         db,
-        _withObservation(observationJson('OBS_J', lat: 48.70, lon: 5.92)),
-        extra: [
-          externalNavigatorProvider.overrideWithValue(navigator),
-          locationServiceProvider.overrideWithValue(location),
-        ],
+        _online,
+        extra: [locationServiceProvider.overrideWithValue(location)],
       ),
     );
     await settle(tester);
-    final context = tester.element(qa(MapKeys.view));
-    GoRouter.of(context).push('/join/OBS_J');
+    await tapKey(tester, MapKeys.myLocation);
+    await tapKey(tester, MapKeys.myLocation);
+    location.setPosition(const GeoFix(lat: 48.70, lon: 5.95, accuracyM: 8));
     await settle(tester);
-
-    expect(qa(MapKeys.joinScreen), findsOneWidget);
-    expect(find.textContaining('Distance : 3,'), findsOneWidget);
-    expect(qa(MapKeys.joinBearing), findsOneWidget);
-    expect(find.textContaining('Cap : '), findsOneWidget);
-
-    location.setPosition(const GeoFix(lat: 48.69, lon: 5.905, accuracyM: 8));
+    final camera = MapCamera.of(tester.element(find.byType(TileLayer).first));
+    expect(camera.center.latitude, closeTo(48.70, 0.001));
+    await tapKey(tester, MapKeys.myLocation);
+    location.setPosition(const GeoFix(lat: 48.80, lon: 6.05, accuracyM: 8));
     await settle(tester);
-    expect(find.textContaining('Distance : 1,'), findsOneWidget);
-
-    await tapKey(tester, MapKeys.joinOpenExternal);
-    expect(qa(MapKeys.joinExternalOpened), findsOneWidget);
-    expect(navigator.last.toString(), contains('48.70000,5.92000'));
+    final after = MapCamera.of(tester.element(find.byType(TileLayer).first));
+    expect(after.center.latitude, closeTo(48.70, 0.001));
     await disposeApp(tester);
   });
 
-  testWidgets('join is refused for a blurred sensitive observation',
-      (tester) async {
+  testWidgets(
+    'join screen shows distance, bearing and opens external navigation',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final navigator = RecordingExternalNavigator();
+      final location = FakeLocationService(
+        position: const GeoFix(lat: 48.68, lon: 5.89, accuracyM: 8),
+      );
+      await tester.pumpWidget(
+        appWith(
+          db,
+          _withObservation(observationJson('OBS_J', lat: 48.70, lon: 5.92)),
+          extra: [
+            externalNavigatorProvider.overrideWithValue(navigator),
+            locationServiceProvider.overrideWithValue(location),
+          ],
+        ),
+      );
+      await settle(tester);
+      final context = tester.element(qa(MapKeys.view));
+      GoRouter.of(context).push('/join/OBS_J');
+      await settle(tester);
+
+      expect(qa(MapKeys.joinScreen), findsOneWidget);
+      expect(find.textContaining('3,'), findsOneWidget);
+      expect(qa(MapKeys.joinBearing), findsOneWidget);
+      expect(find.textContaining('°'), findsOneWidget);
+
+      location.setPosition(const GeoFix(lat: 48.69, lon: 5.905, accuracyM: 8));
+      await settle(tester);
+      expect(find.textContaining('1,'), findsOneWidget);
+
+      await tapKey(tester, MapKeys.joinOpenExternal);
+      expect(qa(MapKeys.joinExternalOpened), findsOneWidget);
+      expect(navigator.last.toString(), contains('48.70000,5.92000'));
+      await disposeApp(tester);
+    },
+  );
+
+  testWidgets('join is refused for a blurred sensitive observation', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(420, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(

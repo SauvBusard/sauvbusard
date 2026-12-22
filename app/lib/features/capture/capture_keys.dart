@@ -24,10 +24,31 @@ abstract final class CaptureKeys {
   static const validationError = 'capture.validation_error';
   static const save = 'capture.save';
   static const saved = 'capture.saved';
+  static const savedView = 'capture.saved.view';
+  static const repeatLast = 'capture.repeat_last';
+  static const speciesMore = 'capture.species.more';
+  static const behaviourHelp = 'capture.behaviour.help';
+  static const photoLimit = 'capture.photo.limit';
+  static const videoAdd = 'capture.video.add';
+  static const videoSourceCamera = 'capture.video.source.camera';
+  static const videoSourceGallery = 'capture.video.source.gallery';
+  static const videoThumb = 'capture.video.thumb';
+  static const videoSync = 'capture.video.sync';
+  static const videoSyncRemove = 'capture.video.sync.remove';
+  static const videoRemove = 'capture.video.remove';
+  static const videoProgress = 'capture.video.progress';
+  static const videoLimit = 'capture.video.limit';
+  static const videoPrivacyHint = 'capture.video.privacy_hint';
+  static const videoError = 'capture.video.error';
+  static const photoBusy = 'capture.photo.busy';
+  static const photoBusyRemove = 'capture.photo.busy.remove';
+  static const close = 'capture.close';
+  static const photoError = 'capture.photo.error';
 
   static String photoThumb(int i) => 'capture.photo.thumb.$i';
   static String photoRemove(int i) => 'capture.photo.remove.$i';
   static String photoBlur(int i) => 'capture.photo.blur.$i';
+  static String photoWaiting(int i) => 'capture.photo.waiting.$i';
 
   static const pickerScreen = 'location_picker.screen';
   static const pickerMap = 'location_picker.map';
@@ -44,4 +65,16 @@ abstract final class CaptureKeys {
   static const editorDone = 'photo_editor.done';
   static const editorCancel = 'photo_editor.cancel';
   static const editorPreview = 'photo_editor.preview';
+  static const editorDoneBar = 'photo_editor.done_bar';
+  static const editorBrightnessSlider = 'photo_editor.brightness_slider';
+  static const editorBrightnessTool = 'photo_editor.brightness_tool';
+
+  static const trimScreen = 'video_trim.screen';
+  static const trimStrip = 'video_trim.strip';
+  static const trimWindow = 'video_trim.window';
+  static const trimHandleStart = 'video_trim.handle_start';
+  static const trimHandleEnd = 'video_trim.handle_end';
+  static const trimDuration = 'video_trim.duration';
+  static const trimConfirm = 'video_trim.confirm';
+  static const trimCancel = 'video_trim.cancel';
 }

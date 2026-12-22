@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
+import '../../core/db/daos.dart';
 import '../../core/db/database.dart';
 import '../../core/db/db_provider.dart';
 import '../../core/device/providers.dart';
@@ -58,6 +59,8 @@ class MapFiltersNotifier extends Notifier<MapFilters> {
   }
 
   void setBasemap(Basemap value) => state = state.copyWith(basemap: value);
+
+  void reset() => state = MapFilters(basemap: state.basemap);
 }
 
 final mapFiltersProvider = NotifierProvider<MapFiltersNotifier, MapFilters>(
@@ -71,12 +74,17 @@ class RemoteMapNotifier extends AsyncNotifier<MapData> {
     if (user == null) return const MapData();
     ref.listen(onlineProvider, (previous, next) {
       if (previous?.value == false && next.value == true) refresh();
+      if (previous?.value == true && next.value == false) showCached();
     });
     return _load();
   }
 
   Future<void> refresh() async {
     state = await AsyncValue.guard(_load);
+  }
+
+  Future<void> showCached() async {
+    state = await AsyncValue.guard(_fromCache);
   }
 
   Future<MapData> _load() async {
@@ -226,3 +234,23 @@ final visibleMapProvider = Provider<VisibleMap>((ref) {
   final filters = ref.watch(mapFiltersProvider);
   return applyFilters(data, filters, ref.watch(clockProvider).now());
 });
+
+final mapPendingObservationIdsProvider = StreamProvider<Set<String>>(
+  (ref) =>
+      ref.watch(outboxDaoProvider).watchPendingIds(OutboxEntity.observation),
+);
+
+class NewMarkerNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void mark(String id) => state = id;
+
+  void clear(String id) {
+    if (state == id) state = null;
+  }
+}
+
+final newMarkerProvider = NotifierProvider<NewMarkerNotifier, String?>(
+  NewMarkerNotifier.new,
+);

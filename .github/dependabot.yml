@@ -22,16 +22,18 @@ updates:
       npm-minor-patch:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
-    directory: /
+    directories: [/, /.github/actions/jpegli-wasm, /.github/actions/media-hook-cache]
     schedule:
       interval: weekly
     groups:
       actions:
         patterns: ['*']
   - package-ecosystem: docker
-    directory: /server
+    directories: [/server, /deploy/web, /deploy/backup, /deploy/garage]
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: emscripten/emsdk
     groups:
       docker-minor-patch:
         update-types: [minor, patch]

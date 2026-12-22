@@ -31,6 +31,8 @@ pub struct Actor {
     pub pseudonym: String,
     pub role: Role,
     pub sectors: Vec<String>,
+    pub mfa: bool,
+    pub sid: String,
 }
 
 impl Actor {
@@ -40,11 +42,35 @@ impl Actor {
             pseudonym: String::new(),
             role: Role::Observer,
             sectors: Vec::new(),
+            mfa: false,
+            sid: String::new(),
         }
     }
 
     pub fn is_admin(&self) -> bool {
         self.role == Role::Admin
+    }
+
+    pub fn require_admin_session(&self) -> Result<(), crate::error::ApiError> {
+        use crate::error::ApiError;
+        if !self.is_admin() {
+            Err(ApiError::forbidden("forbidden"))
+        } else if !self.mfa {
+            Err(ApiError::forbidden("mfa_enrolment_required"))
+        } else {
+            Ok(())
+        }
+    }
+
+    pub fn guard_foreign_admin(
+        &self,
+        author_id: Option<&str>,
+    ) -> Result<bool, crate::error::ApiError> {
+        let foreign_admin = self.is_admin() && !self.is_author(author_id);
+        if foreign_admin && !self.mfa {
+            return Err(crate::error::ApiError::forbidden("mfa_enrolment_required"));
+        }
+        Ok(foreign_admin)
     }
 
     pub fn is_author(&self, author_id: Option<&str>) -> bool {
@@ -56,8 +82,12 @@ impl Actor {
             && sector_id.is_some_and(|s| self.sectors.iter().any(|x| x == s))
     }
 
+    pub fn admin_session(&self) -> bool {
+        self.is_admin() && self.mfa
+    }
+
     pub fn privileged_on(&self, sector_id: Option<&str>) -> bool {
-        self.is_admin() || self.coordinates(sector_id)
+        self.admin_session() || self.coordinates(sector_id)
     }
 
     pub fn can_edit(&self, author_id: Option<&str>, sector_id: Option<&str>) -> bool {
@@ -91,5 +121,7 @@ pub async fn load_actor(
         } else {
             Vec::new()
         },
+        mfa: false,
+        sid: String::new(),
     }))
 }

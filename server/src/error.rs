@@ -25,8 +25,10 @@ pub struct ApiError {
     pub code: &'static str,
     pub detail: Option<String>,
     pub errors: Vec<FieldError>,
-    pub server_record: Option<Value>,
+    pub server_record: Option<Box<Value>>,
+    pub last_edit: Option<Box<(String, Option<String>)>>,
     pub retry_after: Option<u64>,
+    pub upload_offset: Option<u64>,
 }
 
 pub type ApiResult<T> = Result<T, ApiError>;
@@ -42,7 +44,6 @@ fn title(code: &str) -> &'static str {
         "own_observation" => "Cannot vote on your own observation",
         "self_endorsement" => "Cannot endorse yourself",
         "not_found" => "Not found",
-        "email_taken" => "Email already registered",
         "pseudonym_taken" => "Pseudonym already taken",
         "stale" => "A newer version exists on the server",
         "cursor_expired" => "Cursor expired",
@@ -52,6 +53,33 @@ fn title(code: &str) -> &'static str {
         "consent_version_mismatch" => "Privacy policy version mismatch",
         "rate_limited" => "Too many requests",
         "not_implemented" => "Not implemented",
+        "account_pending" => "Account awaiting approval",
+        "account_rejected" => "Account rejected",
+        "account_suspended" => "Account suspended",
+        "account_deletion_pending" => "Account deletion pending",
+        "mfa_invalid" => "Invalid two-factor code",
+        "mfa_locked" => "Two-factor authentication locked",
+        "mfa_enrolment_required" => "Two-factor session required",
+        "recovery_invalid" => "Invalid recovery code",
+        "recovery_locked" => "Recovery locked",
+        "registration_closed" => "Registration closed",
+        "media_unsupported_format" => "Unsupported media format",
+        "media_dimensions_exceeded" => "Media dimensions out of limits",
+        "media_orientation_not_applied" => "Image orientation not applied",
+        "media_thumbnail_mismatch" => "Thumbnail does not match the image",
+        "media_too_large" => "Media too large",
+        "media_limit_reached" => "Media limit reached",
+        "video_codec_unsupported" => "Video codec not supported",
+        "video_extra_tracks" => "Video has extra tracks",
+        "video_too_long" => "Video too long",
+        "video_too_short" => "Video too short",
+        "video_frame_rate_exceeded" => "Video frame rate too high",
+        "video_bitrate_exceeded" => "Video bitrate too high",
+        "video_quota_exceeded" => "Video quota exceeded",
+        "photo_quota_exceeded" => "Photo quota exceeded",
+        "storage_full" => "Media storage full",
+        "upload_offset_mismatch" => "Upload offset mismatch",
+        "upload_checksum_mismatch" => "Upload checksum mismatch",
         _ => "Internal error",
     }
 }
@@ -64,7 +92,9 @@ impl ApiError {
             detail: None,
             errors: Vec::new(),
             server_record: None,
+            last_edit: None,
             retry_after: None,
+            upload_offset: None,
         }
     }
 
@@ -91,7 +121,7 @@ impl ApiError {
 
     pub fn stale(record: Value) -> Self {
         let mut e = Self::new(StatusCode::CONFLICT, "stale");
-        e.server_record = Some(record);
+        e.server_record = Some(Box::new(record));
         e
     }
 
@@ -112,6 +142,18 @@ impl ApiError {
     pub fn rate_limited(retry_after: u64) -> Self {
         let mut e = Self::new(StatusCode::TOO_MANY_REQUESTS, "rate_limited");
         e.retry_after = Some(retry_after);
+        e
+    }
+
+    pub fn locked(code: &'static str, retry_after: u64) -> Self {
+        let mut e = Self::new(StatusCode::TOO_MANY_REQUESTS, code);
+        e.retry_after = Some(retry_after);
+        e
+    }
+
+    pub fn offset_mismatch(received: u64) -> Self {
+        let mut e = Self::conflict("upload_offset_mismatch");
+        e.upload_offset = Some(received);
         e
     }
 
@@ -143,7 +185,11 @@ impl ApiError {
             o.insert("errors".into(), json!(self.errors));
         }
         if let Some(r) = &self.server_record {
-            o.insert("server_record".into(), r.clone());
+            o.insert("server_record".into(), (**r).clone());
+        }
+        if let Some((at, by)) = self.last_edit.as_deref() {
+            o.insert("updated_at".into(), json!(at));
+            o.insert("updated_by_pseudonym".into(), json!(by));
         }
         v
     }
@@ -157,6 +203,10 @@ impl IntoResponse for ApiError {
             header::CONTENT_TYPE,
             HeaderValue::from_static("application/problem+json"),
         );
+        if let Some(o) = self.upload_offset {
+            res.headers_mut()
+                .insert("upload-offset", HeaderValue::from(o));
+        }
         if let Some(r) = self.retry_after
             && let Ok(v) = HeaderValue::from_str(&r.to_string())
         {

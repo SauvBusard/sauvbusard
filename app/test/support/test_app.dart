@@ -9,12 +9,12 @@ import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/db/db_provider.dart';
+import 'package:sauvbusard/core/sync/sync_engine.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/i18n/strings.g.dart';
 
 const testUser = Me(
   id: '018f0000-0000-7000-8000-000000000001',
-  email: 'alice@example.test',
   pseudonym: 'obs_alice',
   displayName: null,
   role: 'observer',
@@ -47,17 +47,25 @@ List<Override> testOverrides(
     appConfigProvider.overrideWithValue(const AppConfig(fakeDevice: true)),
     appDatabaseProvider.overrideWithValue(db),
     sessionProvider.overrideWith(() => FakeSession(session)),
+    syncAutoStartProvider.overrideWithValue(false),
   ];
 }
 
-Widget testApp(AppDatabase db, {SessionState? session}) {
+Widget testApp(
+  AppDatabase db, {
+  SessionState? session,
+  List<Override> overrides = const [],
+}) {
   LocaleSettings.setLocale(AppLocale.fr);
   return TranslationProvider(
     child: ProviderScope(
-      overrides: testOverrides(
-        db,
-        session: session ?? const SessionSignedIn(testUser),
-      ),
+      overrides: [
+        ...testOverrides(
+          db,
+          session: session ?? const SessionSignedIn(testUser),
+        ),
+        ...overrides,
+      ],
       child: const BusardApp(),
     ),
   );

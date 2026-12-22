@@ -10,32 +10,41 @@
 
 	header {
 		-Server
+		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' {$PUBLIC_API_URL:https://api-bird.bb-bbb.com} {$PUBLIC_SNAPSHOT_URL:https://api-bird.bb-bbb.com} https://tiles.openfreemap.org https://data.geopf.fr; img-src 'self' data: blob:; media-src 'self' blob: {$PUBLIC_API_URL:https://api-bird.bb-bbb.com}; font-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 	}
 
 	@hashed path /assets/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	header ?Cache-Control "no-cache"
 
-	respond /healthz 200
+	handle /healthz {
+		respond 200
+	}
+
+	handle /api/* {
+		respond 404
+	}
 
 	handle /legal.json {
 		rewrite * /api/v1/reference
 		reverse_proxy {$API_UPSTREAM:server:8787}
 	}
 
-	redir /app /app/ 308
-
-	handle /app/* {
-		@page not path_regexp \.[A-Za-z0-9]+$
-		rewrite @page /app/index.html
-		file_server
-	}
+	redir /app / 308
+	redir /app/* / 308
 
 	handle {
 		@page not path_regexp \.[A-Za-z0-9]+$
 		rewrite @page /index.html
 		file_server
+	}
+
+	handle_errors {
+		header Cache-Control "no-store"
+		respond "{err.status_code} {err.status_text}" {err.status_code}
 	}
 }

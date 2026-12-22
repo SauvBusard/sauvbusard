@@ -36,10 +36,10 @@ test('mergeRun flags a non zero exit code without failing step', () => {
 
 test('failed playwright tests without a failing step are reported', () => {
   const json = {
-    suites: [{ title: 'p01.spec.ts', suites: [], specs: [{ title: 'P01 inscription @web-app', tests: [{ results: [{ status: 'failed', duration: 40, error: { message: 'boom' } }] }] }] }]
+    suites: [{ title: 'p01.spec.ts', suites: [], specs: [{ title: 'P01 inscription @web', tests: [{ results: [{ status: 'failed', duration: 40, error: { message: 'boom' } }] }] }] }]
   }
-  assert.equal(failedPlaywrightTests(json, 'web-app').length, 1)
-  const steps = mergeRun({ playwright: { 'web-app': json }, expectedTargets: [] })
+  assert.equal(failedPlaywrightTests(json, 'web').length, 1)
+  const steps = mergeRun({ playwright: { 'web': json }, expectedTargets: [] })
   assert.equal(steps[0].id, 'P01.test')
   assert.equal(steps[0].status, 'fail')
 })

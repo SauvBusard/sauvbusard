@@ -1,0 +1,80 @@
+<script lang="ts">
+  import { href, navigate } from '../../app/router.svelte';
+  import { manager, problemMessage } from '../../lib/session/index.svelte';
+  import Button from '../../lib/ui/Button.svelte';
+  import TextField from '../../lib/ui/TextField.svelte';
+  import AuthCard from './AuthCard.svelte';
+  import ErrorLine from './ErrorLine.svelte';
+  import { TID } from './testids';
+
+  let login = $state('');
+  let code = $state('');
+  let password = $state('');
+  let busy = $state(false);
+  let error = $state<string | null>(null);
+  let touched = $state(false);
+  const passwordError = $derived(touched && password.length > 0 && password.length < 10 ? '10 caractères minimum.' : null);
+
+  async function submit(e: SubmitEvent) {
+    e.preventDefault();
+    touched = true;
+    if (busy || !login.trim() || !code.trim() || password.length < 10) {
+      if (!login.trim() || !code.trim() || !password) error = 'Remplissez les trois champs.';
+      return;
+    }
+    busy = true;
+    error = null;
+    try {
+      const result = await manager.recover({ login: login.trim(), code: code.trim(), new_password: password });
+      if (result.kind === 'mfa') navigate(`/connexion?suite=${encodeURIComponent('/carte')}`, { replace: true });
+      else navigate('/carte', { replace: true });
+    } catch (err) {
+      error = problemMessage(err);
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<AuthCard
+  title="Mot de passe oublié"
+  lead="Sans email : utilisez un de vos codes de secours, ou le code de réinitialisation donné de vive voix par un administrateur."
+  testid={TID.recover.screen}
+>
+  <form onsubmit={submit} novalidate>
+    <ErrorLine message={error} />
+    <TextField label="Pseudonyme" bind:value={login} autocomplete="username" autocapitalize="none" spellcheck="false" required testid={TID.recover.login} />
+    <TextField
+      label="Code de secours ou de réinitialisation"
+      bind:value={code}
+      autocomplete="off"
+      spellcheck="false"
+      mono
+      required
+      help="xxxx-xxxx-xxxx ou XXXXX-XXXXX"
+      testid={TID.recover.code}
+    />
+    <TextField
+      label="Nouveau mot de passe"
+      type="password"
+      bind:value={password}
+      autocomplete="new-password"
+      required
+      help="10 caractères minimum."
+      error={passwordError}
+      onblur={() => (touched = true)}
+      testid={TID.recover.newPassword}
+    />
+    <Button type="submit" variant="primary" full loading={busy} testid={TID.recover.submit}>Changer le mot de passe</Button>
+  </form>
+  {#snippet below()}
+    <a href={href('/connexion')}>Retour à la connexion</a>
+  {/snippet}
+</AuthCard>
+
+<style>
+  form {
+    display: grid;
+    gap: var(--space-4);
+  }
+</style>

@@ -37,6 +37,10 @@ class StatsFilters {
   int get hashCode => Object.hash(year, area, species);
 }
 
+const smallSampleThreshold = 10;
+
+bool isSmallSample(int finished) => finished < smallSampleThreshold;
+
 int _i(Map<String, dynamic> j, String k) => (j[k] as num?)?.toInt() ?? 0;
 double? _d(Map<String, dynamic> j, String k) => (j[k] as num?)?.toDouble();
 
@@ -56,6 +60,30 @@ class SummaryRow {
   int get fledgedThanksToProtection => _i(json, 'fledged_thanks_to_protection');
   int get observations => _i(json, 'observations');
   int get observers => _i(json, 'observers');
+  int get finishedNests => nestsSuccess + nestsFailed;
+  bool get isEmpty =>
+      pairsObserved == 0 &&
+      nestsLocated == 0 &&
+      observations == 0 &&
+      fledgedTotal == 0;
+}
+
+@immutable
+class SpeciesRow {
+  SpeciesRow(Map<String, dynamic> j)
+      : code = j['species'] as String?,
+        pairsObserved = _i(j, 'pairs_observed'),
+        nestsSuccess = _i(j, 'nests_success'),
+        nestsFailed = _i(j, 'nests_failed'),
+        fledgedTotal = _i(j, 'fledged_total'),
+        successRate = _d(j, 'success_rate');
+
+  final String? code;
+  final int pairsObserved;
+  final int nestsSuccess;
+  final int nestsFailed;
+  final int fledgedTotal;
+  final double? successRate;
 }
 
 @immutable
@@ -156,6 +184,7 @@ class EffortRow {
 class StatsBundle {
   const StatsBundle({
     required this.totals,
+    this.species = const [],
     required this.areas,
     required this.years,
     required this.phenology,
@@ -166,6 +195,7 @@ class StatsBundle {
   });
 
   final SummaryRow totals;
+  final List<SpeciesRow> species;
   final List<AreaRow> areas;
   final List<YearRow> years;
   final List<WeekRow> phenology;

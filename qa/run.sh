@@ -7,7 +7,6 @@ free_port() {
   node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'
 }
 API_PORT="${QA_API_PORT:-$(free_port)}"
-WEB_APP_PORT="${QA_WEB_APP_PORT:-$(free_port)}"
 WEB_PORT="${QA_WEB_PORT:-$(free_port)}"
 API_URL="http://127.0.0.1:$API_PORT"
 profile="${QA_SERVER_PROFILE:-release}"
@@ -15,16 +14,20 @@ export TZ="${QA_TZ:-Europe/Paris}"
 
 only=""
 scenario=""
+file_filter="${QA_FILE:-}"
+shard="${QA_SHARD:-}"
 allow_missing=()
 
 usage() {
-  echo "usage: qa/run.sh [--only app|web-app|web] [--scenario <regex>] [--allow-missing-tests]"
+  echo "usage: qa/run.sh [--only app|web|web-mock] [--scenario <regex>] [--file <name>] [--shard i/N] [--allow-missing-tests]"
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --only) only="${2:?--only needs a value}"; shift 2 ;;
     --scenario) scenario="${2:?--scenario needs a value}"; shift 2 ;;
+    --file) file_filter="${2:?--file needs a value}"; shift 2 ;;
+    --shard) shard="${2:?--shard needs a value}"; shift 2 ;;
     --allow-missing-tests) allow_missing=(--allow-missing-tests); shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
@@ -32,23 +35,29 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$only" in
-  ""|app|web-app|web) ;;
+  ""|app|web|web-mock) ;;
   *) usage >&2; exit 2 ;;
 esac
 
-targets=(app web-app web)
+targets=(app web)
 [[ -n "$only" ]] && targets=("$only")
 
 if [[ -z "${QA_SKIP_COVERAGE:-}" ]]; then
-  node "$QA/coverage.mjs" "${allow_missing[@]}"
+  coverage_scope=()
+  [[ "$only" == web || "$only" == web-mock ]] && coverage_scope=(--only web)
+  node "$QA/coverage.mjs" "${coverage_scope[@]}" "${allow_missing[@]}"
 fi
 
-run_id="$(date -u +%Y%m%d-%H%M%S)"
+run_id="${QA_RUN_ID:-$(date -u +%Y%m%d-%H%M%S)}"
 run_dir="$QA/artifacts/$run_id"
 mkdir -p "$run_dir"
 ln -sfn "$run_id" "$QA/artifacts/latest"
 tmp="$(mktemp -d)"
 pids=()
+spec_shard() {
+  stat -c '%s %n' "$ROOT"/web/e2e/*.spec.ts | sort -k1,1nr -k2 |
+    awk -v n="${shard#*/}" -v want="$1" '{ best = 1; for (i = 2; i <= n; i++) if (load[i] < load[best]) best = i; load[best] += $1; if ($2 == want) { print best; exit } }'
+}
 
 stop_pid() {
   local pid="$1"
@@ -95,6 +104,12 @@ else
   server_bin="${CARGO_TARGET_DIR:-$ROOT/server/target}/$profile/sauvbusard-server"
 fi
 
+seed_dir="$tmp/seed"
+node "$QA/seed/build.mjs" --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --out "$seed_dir" >/dev/null
+cp "$QA/seed/expected.json" "$seed_dir/"
+ln -s "$QA/seed/images" "$seed_dir/images"
+ln -s "$QA/fixtures" "$tmp/fixtures"
+
 mkdir -p "$ROOT/app/assets/qa"
 cp "$QA"/seed/images/*.jpg "$ROOT/app/assets/qa/"
 
@@ -107,9 +122,12 @@ server_env() {
   export PHOTO_DIR="$dir/photos"
   export SNAPSHOT_DIR="$dir/snapshot"
   export SNAPSHOT_SALT="qa-only-fake-salt"
+  export ACCOUNT_SECRETS_KEY="cWEtb25seS1mYWtlLWFjY291bnQta2V5LTAxMjM0NTY="
   export ACCESS_TOKEN_TTL_S=5
+  export AUTH_RATE_LIMIT_PER_MIN=1000
   export PRIVACY_CONTACT_EMAIL=privacy@example.test
-  export CORS_ORIGINS="http://127.0.0.1:$WEB_APP_PORT,http://127.0.0.1:$WEB_PORT"
+  export SUPPORT_CONTACT=support@example.test
+  export CORS_ORIGINS="http://127.0.0.1:$WEB_PORT"
   export RUST_LOG="${RUST_LOG:-info}"
 }
 
@@ -121,7 +139,7 @@ fresh_server() {
   mkdir -p "$dir"
   server_env "$dir"
   "$server_bin" migrate >>"$run_dir/server.log" 2>&1
-  "$server_bin" seed "$QA/seed/dataset.json" >>"$run_dir/server.log" 2>&1
+  "$server_bin" seed "$seed_dir/dataset.json" >>"$run_dir/server.log" 2>&1
   "$server_bin" serve >>"$run_dir/server.log" 2>&1 &
   server_pid=$!
   for _ in $(seq 1 60); do
@@ -175,53 +193,181 @@ merge_playwright_json() {
 
 playwright_run() {
   local project="$1" tag="$2" status=0
+  local out="${project%-*}"
+  mkdir -p "$run_dir/$out"
   local grep_args=()
   [[ -n "$scenario" ]] && grep_args=(--grep "$scenario")
   local spec name part
   for spec in "$ROOT"/web/e2e/*.spec.ts; do
     grep -qE "$tag" "$spec" || continue
     if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$spec"; then continue; fi
+    if [[ -n "$shard" && "$(spec_shard "$spec")" != "${shard%/*}" ]]; then continue; fi
     name="$(basename "$spec" .spec.ts)"
-    part="$run_dir/$project/part-$name.json"
-    if [[ "$project" == "web-app" ]]; then fresh_server "$project-$name"; fi
+    part="$run_dir/$out/part-$project-$name.json"
     QA_RUN_DIR="$run_dir" \
       QA_PW_JSON="$part" \
       QA_API_URL="$API_URL" \
-      QA_SEED_DIR="$QA/seed" \
-      QA_WEB_APP_URL="http://127.0.0.1:$WEB_APP_PORT" \
+      QA_SEED_DIR="$seed_dir" \
+      QA_PHOTO_DIR="${PHOTO_DIR:-}" \
       QA_WEB_URL="http://127.0.0.1:$WEB_PORT" \
       pnpm -C "$QA" exec playwright test "$spec" --project="$project" --pass-with-no-tests "${grep_args[@]}" || status=$?
-    merge_playwright_json "$part" "$run_dir/$project/playwright.json"
+    merge_playwright_json "$part" "$run_dir/$out/playwright.json"
   done
   return "$status"
 }
 
+app_shard() {
+  local name="$1"
+  local port dir home shard_dir pid_server="" pid_x="" status=0
+  port="$(free_port)"
+  dir="$tmp/db-app-$name"
+  home="$tmp/home-$name"
+  shard_dir="$run_dir/shards/$name"
+  rm -rf "$dir" "$home"
+  mkdir -p "$dir" "$home/data" "$home/config" "$home/cache" "$home/tmp" "$shard_dir/app"
+  # shellcheck disable=SC2064
+  trap "kill \$pid_server \$pid_x 2>/dev/null || true" RETURN
+  (
+    API_PORT="$port"
+    server_env "$dir"
+    case "$name" in
+      p25_video_quota*) export VIDEO_QUOTA_BYTES_PER_USER=6000000 ;;
+    esac
+    "$server_bin" migrate >>"$shard_dir/server.log" 2>&1
+    "$server_bin" seed "$seed_dir/dataset.json" >>"$shard_dir/server.log" 2>&1
+    exec "$server_bin" serve >>"$shard_dir/server.log" 2>&1
+  ) &
+  pid_server=$!
+  local ready=""
+  for _ in $(seq 1 80); do
+    if curl -fsS "http://127.0.0.1:$port/api/v1/health" >/dev/null 2>&1; then ready=1; break; fi
+    kill -0 "$pid_server" 2>/dev/null || break
+    sleep 0.5
+  done
+  if [[ -z "$ready" ]]; then
+    echo "[$name] server did not start, see $shard_dir/server.log" >&2
+    echo 1 >"$tmp/status-$name"
+    return 0
+  fi
+  local display_file="$tmp/display-$name"
+  : >"$display_file"
+  # Two Xvfb started together can pick the same display number: the loser exits, so retry.
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    : >"$display_file"
+    Xvfb -displayfd 3 -screen 0 1280x1024x24 -nolisten tcp 3>"$display_file" >/dev/null 2>&1 &
+    pid_x=$!
+    for _ in $(seq 1 40); do
+      [[ -s "$display_file" ]] && break
+      kill -0 "$pid_x" 2>/dev/null || break
+      sleep 0.25
+    done
+    [[ -s "$display_file" ]] && break
+    kill "$pid_x" 2>/dev/null || true
+  done
+  if [[ ! -s "$display_file" ]]; then
+    echo "[$name] Xvfb did not start" >&2
+    echo 1 >"$tmp/status-$name"
+    return 0
+  fi
+  cd "$ROOT/app"
+  DISPLAY=":$(tr -d '[:space:]' <"$display_file")" \
+    HOME="$home" XDG_DATA_HOME="$home/data" XDG_CONFIG_HOME="$home/config" XDG_CACHE_HOME="$home/cache" \
+    TMPDIR="$home/tmp" \
+    QA_SCENARIO_FILE="$name" \
+    QA_API_URL="http://127.0.0.1:$port" \
+    QA_ARTIFACTS_DIR="$shard_dir" \
+    QA_DONE_FILE="$shard_dir/done.json" \
+    timeout "${QA_SHARD_TIMEOUT:-900}" "$bundle/sauvbusard" >"$shard_dir/app.log" 2>&1 || status=$?
+  if [[ ! -f "$shard_dir/done.json" && "$status" -eq 0 ]]; then status=1; fi
+  echo "$status" >"$tmp/status-$name"
+  echo "[$name] exit $status"
+}
+
 target_app() {
-  [[ -x "$ROOT/app/tool/gen.sh" ]] && "$ROOT/app/tool/gen.sh"
-  local name_args=()
-  [[ -n "$scenario" ]] && name_args=(--name "$scenario")
+  [[ -x "$ROOT/app/tool/gen.sh" ]] && { [[ -n "${QA_SKIP_GEN:-}" ]] || "$ROOT/app/tool/gen.sh"; }
+  "$QA/media/generate.sh" "$ROOT/app/assets/qa" "$QA/media/generated"
   local mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
   if [[ -z "${__EGL_VENDOR_LIBRARY_FILENAMES:-}" && -f "$mesa" ]]; then
     export __EGL_VENDOR_LIBRARY_FILENAMES="$mesa"
   fi
-  local status=0 file
+  local files=() file
   for file in "$ROOT"/app/integration_test/p*_test.dart; do
     if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$file"; then continue; fi
-    fresh_server "app-$(basename "$file" _test.dart)"
+    if [[ -n "$file_filter" && ! "$(basename "$file")" =~ ^($file_filter) ]]; then continue; fi
+    files+=("$(basename "$file" _test.dart)")
+  done
+  [[ ${#files[@]} -gt 0 ]] || return 0
+  bundle="$ROOT/app/build/linux/x64/debug/bundle"
+  if [[ -z "${QA_SKIP_BUILD:-}" ]]; then
     (
       cd "$ROOT/app"
-      QA_ARTIFACTS_DIR="$run_dir" xvfb-run -a -s "-screen 0 1280x1024x24" \
-        flutter test "integration_test/$(basename "$file")" -d linux "${dart_defines[@]}" "${name_args[@]}"
-    ) || status=$?
+      flutter build linux --debug --target integration_test/all_test.dart \
+        --dart-define=BUSARD_FAKE_DEVICE=true --dart-define=BUSARD_QA=true
+    )
+  fi
+  [[ -z "${QA_BUILD_ONLY:-}" ]] || exit 0
+  local jobs="${QA_JOBS:-4}"
+  [[ ${#files[@]} -lt "$jobs" ]] && jobs=${#files[@]}
+  export ROOT QA tmp run_dir seed_dir server_bin bundle WEB_PORT RUST_LOG
+  export -f app_shard server_env free_port
+  mkdir -p "$run_dir/shards" "$run_dir/app"
+  local name
+  for name in "${files[@]}"; do
+    while (( $(jobs -rp | wc -l) >= jobs )); do wait -n || true; done
+    app_shard "$name" &
+  done
+  wait
+  local status=0
+  for name in "${files[@]}"; do
+    [[ "$(cat "$tmp/status-$name" 2>/dev/null || echo 1)" -eq 0 ]] || status=1
+    cat "$run_dir/shards/$name/app/steps.jsonl" >>"$run_dir/app/steps.jsonl" 2>/dev/null || true
+    cp -n "$run_dir/shards/$name/app/"*.png "$run_dir/app/" 2>/dev/null || true
+    cat "$run_dir/shards/$name/server.log" >>"$run_dir/server.log" 2>/dev/null || true
   done
   return "$status"
 }
 
-target_web_app() {
-  [[ -x "$ROOT/app/tool/gen.sh" ]] && "$ROOT/app/tool/gen.sh"
-  (cd "$ROOT/app" && flutter build web "${dart_defines[@]}")
-  serve_static "$ROOT/app/build/web" "$WEB_APP_PORT"
-  playwright_run web-app @web-app
+build_web() {
+  local snapshot="$1" api_url="$2"
+  if [[ -n "${QA_WEB_DIST:-}" ]]; then
+    rm -rf "$tmp/web-dist"
+    cp -r "$QA_WEB_DIST" "$tmp/web-dist"
+    return 0
+  fi
+  pnpm -C "$ROOT/web" install --frozen-lockfile
+  if [[ ! -f "$ROOT/web/public/jpegli/jpegli.wasm" ]]; then
+    "$ROOT/web/wasm/jpegli/docker-build.sh"
+  fi
+  VITE_QA=true VITE_API_URL="$api_url" VITE_SNAPSHOT_URL="$snapshot" pnpm -C "$ROOT/web" build
+  rm -rf "$tmp/web-dist"
+  cp -r "$ROOT/web/dist" "$tmp/web-dist"
+}
+
+chrome_available() {
+  [[ -x /opt/google/chrome/chrome ]] || command -v google-chrome >/dev/null 2>&1
+}
+
+docker_available() {
+  command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1
+}
+
+csp_stage() {
+  [[ -z "$scenario" ]] || return 0
+  [[ -z "$shard" || "$shard" == 1/* ]] || return 0
+  if [[ "${QA_SKIP_CSP:-0}" == 1 ]]; then
+    echo "QA_SKIP_CSP=1 : vérification CSP ignorée" >&2
+    return 0
+  fi
+  if ! docker_available; then
+    echo "Docker absent ou arrêté : vérification CSP ignorée (web/scripts/csp-check.sh)" >&2
+    return 0
+  fi
+  echo "== csp =="
+  local jpegli="$ROOT/web/public/jpegli"
+  [[ -d "$jpegli" || ! -d "${QA_WEB_DIST:-}/jpegli" ]] || jpegli="$QA_WEB_DIST/jpegli"
+  CSP_JPEGLI_DIR="$jpegli" "$ROOT/web/scripts/csp-check.sh" 2>&1 | tee "$run_dir/web/csp.log"
+  return "${PIPESTATUS[0]}"
 }
 
 target_web() {
@@ -234,36 +380,50 @@ target_web() {
       "$server_bin" snapshot --out "$tmp/snapshot"
     ) >>"$run_dir/server.log" 2>&1
   fi
-  pnpm -C "$ROOT/web" install --frozen-lockfile
-  VITE_SNAPSHOT_URL=/snapshot pnpm -C "$ROOT/web" build
-  rm -rf "$tmp/web-dist"
-  cp -r "$ROOT/web/dist" "$tmp/web-dist"
+  build_web /snapshot "$API_URL/api/v1"
   cp -r "$tmp/snapshot" "$tmp/web-dist/snapshot"
   serve_static "$tmp/web-dist" "$WEB_PORT"
-  playwright_run web '@web([^-]|$)'
+  local status=0
+  playwright_run web '@web([^-]|$)' || status=$?
+  playwright_run web-mock '@web-mock' || status=$?
+  csp_stage || status=$?
+  if chrome_available; then
+    playwright_run web-chrome '@web-chrome' || status=$?
+  else
+    echo "Google Chrome absent : projet web-chrome ignoré (P41 étapes 6 à 8)" >&2
+  fi
+  return "$status"
+}
+
+target_web_mock() {
+  build_web ./sample-snapshot/ /api/v1
+  serve_static "$tmp/web-dist" "$WEB_PORT"
+  playwright_run web-mock '@web-mock'
 }
 
 ran=()
 for target in "${targets[@]}"; do
-  mkdir -p "$run_dir/$target"
+  report_target="${target%-mock}"
+  mkdir -p "$run_dir/$report_target"
   echo "== $target =="
   code=0
   case "$target" in
     app) target_app || code=$? ;;
-    web-app) target_web_app || code=$? ;;
     web) target_web || code=$? ;;
+    web-mock) target_web_mock || code=$? ;;
   esac
   stop_server
-  if [[ -n "$scenario" && ! -f "$run_dir/$target/steps.jsonl" && "$code" -eq 0 ]]; then
+  if [[ ( -n "$scenario" || -n "$shard" ) && ! -f "$run_dir/$report_target/steps.jsonl" && "$code" -eq 0 ]]; then
     echo "no step matched in $target for scenario $scenario"
     continue
   fi
-  echo "$code" >"$run_dir/$target/exit_code"
-  ran+=("$target")
+  echo "$code" >"$run_dir/$report_target/exit_code"
+  ran+=("$report_target")
 done
 
 if [[ ${#ran[@]} -eq 0 ]]; then
   echo "nothing ran" >&2
+  [[ -n "$shard" ]] && exit 0
   exit 1
 fi
 

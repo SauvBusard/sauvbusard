@@ -1,53 +1,263 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { router } from './lib/router.svelte';
-  import { ensureSnapshot, snapshot } from './lib/snapshot.svelte';
-  import { initFilters } from './lib/filters.svelte';
-  import { TID } from './lib/testids';
-  import Header from './components/Header.svelte';
-  import Footer from './components/Footer.svelte';
-  import Dashboard from './pages/Dashboard.svelte';
-  import Phenologie from './pages/Phenologie.svelte';
-  import Nids from './pages/Nids.svelte';
-  import Marques from './pages/Marques.svelte';
-  import Sql from './pages/Sql.svelte';
-  import Donnees from './pages/Donnees.svelte';
+  import { onMount, tick } from 'svelte';
+  import { whenHeading } from './app/focus';
+  import { documentTitle, safeNext } from './app/match';
+  import { layout } from './app/layout.svelte';
+  import type { NavContext } from './app/nav';
+  import { goTargets } from './app/nav';
+  import Forbidden from './app/Forbidden.svelte';
+  import NotFound from './app/NotFound.svelte';
+  import Palette from './app/Palette.svelte';
+  import { closePanel, panel, syncPanelFromUrl } from './app/panel';
+  import { applyPrefs, prefs } from './app/prefs.svelte';
+  import { href, installRouter, navigate, router } from './app/router.svelte';
+  import { ROUTES } from './app/routes';
+  import RouteView from './app/RouteView.svelte';
+  import Shell from './app/Shell.svelte';
+  import ShortcutsDialog from './app/ShortcutsDialog.svelte';
+  import StateScreen from './app/StateScreen.svelte';
+  import type { Crumb, RouteDef } from './app/types';
+  import ConsentGate from './features/auth/gates/ConsentGate.svelte';
+  import DeletionGate from './features/auth/gates/DeletionGate.svelte';
+  import MfaRequiredGate from './features/auth/gates/MfaRequiredGate.svelte';
+  import NarrowGate from './features/auth/gates/NarrowGate.svelte';
+  import PendingGate from './features/auth/gates/PendingGate.svelte';
+  import TermsGate from './features/auth/gates/TermsGate.svelte';
+  import { manager, session } from './lib/session/index.svelte';
+  import { isTypingTarget, matchesCombo } from './lib/ui/keys';
+  import Toaster from './lib/ui/Toaster.svelte';
+  import BookmarkIcon from '@lucide/svelte/icons/bookmark';
+  import { api } from './lib/api';
+  import { useQuery } from './lib/data';
+  import { loadViews, pinnedViews, viewHref } from './lib/table/views.svelte';
+  import { crumbFor } from './app/pagemeta.svelte';
+
+  applyPrefs();
+
+  let paletteOpen = $state(false);
+  let shortcutsOpen = $state(false);
+  let narrowContinue = $state(false);
+  let shell = $state<ReturnType<typeof Shell>>();
+  let announce = $state('');
+  let firstRender = true;
+
+  const match = $derived(router.match);
+  const def = $derived<RouteDef | null>(match?.def ?? null);
+  const params = $derived(match?.params ?? {});
+  const baseCrumbs = $derived<Crumb[]>(def ? (typeof def.crumbs === 'function' ? def.crumbs(params) : def.crumbs) : []);
+  const crumbs = $derived.by<Crumb[]>(() => {
+    const tail = crumbFor(router.path);
+    if (!tail || baseCrumbs.length === 0) return baseCrumbs;
+    return [...baseCrumbs.slice(0, -1), { ...baseCrumbs[baseCrumbs.length - 1]!, label: tail }];
+  });
+  const member = $derived(session.status === 'authenticated' && !session.gate);
+  const trash = useQuery(
+    () => (member ? 'trash:me' : null),
+    (signal) => api<{ items: unknown[]; next_cursor?: string | null }>('/me/trash', { query: { limit: 100 }, signal }),
+  );
+  $effect(() => {
+    if (member && session.me?.id) void loadViews();
+  });
+  const title = $derived(def ? (typeof def.title === 'function' ? def.title(params) : def.title) : 'Introuvable');
+  const ctx = $derived<NavContext>({
+    me: session.me,
+    blocked: !!session.gate,
+    path: router.path,
+    search: router.search,
+    href,
+    counts: {
+      approvals: session.me?.pending_approvals ?? null,
+      reports: session.me?.open_reports ?? null,
+      trash: trash.data ? trash.data.items.length : null,
+    },
+    views: pinnedViews().map((v) => ({ id: v.id, label: v.name, target: viewHref(v), icon: BookmarkIcon })),
+  });
+
+  type View =
+    | { kind: 'wait' }
+    | { kind: 'redirect'; to: string }
+    | { kind: 'bare' }
+    | { kind: 'home' }
+    | { kind: 'gate'; gate: 'consent' | 'terms' | 'deletion' }
+    | { kind: 'shell'; content: 'page' | 'pending' | 'mfa' | 'forbidden' | 'narrow' | 'notfound' | 'wait' };
+
+  const view = $derived.by<View>(() => {
+    if (!def || !match) return { kind: 'shell', content: 'notfound' };
+    if (def.redirect) return { kind: 'redirect', to: typeof def.redirect === 'function' ? def.redirect(params, new URLSearchParams(router.search)) : def.redirect };
+    const authed = session.status === 'authenticated';
+    if (def.layout === 'home') {
+      if (authed && !session.gate) return { kind: 'redirect', to: '/carte' };
+      return session.status === 'unknown' ? { kind: 'wait' } : { kind: 'home' };
+    }
+    if (def.layout === 'bare') {
+      if (authed && router.path === '/connexion') {
+        return { kind: 'redirect', to: safeNext(new URLSearchParams(router.search).get('suite')) };
+      }
+      return { kind: 'bare' };
+    }
+    if (def.access !== 'public') {
+      if (session.status === 'unknown') return { kind: 'shell', content: 'wait' };
+      if (!authed) {
+        const reason = session.signedOutReason === 'expired' ? '&raison=expiree' : '';
+        return { kind: 'redirect', to: `/connexion?suite=${encodeURIComponent(`${router.path}${router.search}`)}${reason}` };
+      }
+      const gate = session.gate;
+      if (gate === 'consent' || gate === 'terms' || gate === 'deletion') return { kind: 'gate', gate };
+      if (gate === 'pending' && !def.allowWhenBlocked) return { kind: 'shell', content: 'pending' };
+      if (def.access === 'admin') {
+        if (session.me?.role !== 'admin') return { kind: 'shell', content: 'forbidden' };
+        if (!session.me.mfa_session) return { kind: 'shell', content: 'mfa' };
+      }
+    }
+    if (layout.phone && !def.narrowOk && !narrowContinue) return { kind: 'shell', content: 'narrow' };
+    return { kind: 'shell', content: 'page' };
+  });
+
+  $effect(() => {
+    if (view.kind === 'redirect') navigate(view.to, { replace: true });
+  });
+
+  $effect(() => {
+    void router.path;
+    narrowContinue = false;
+    syncPanelFromUrl();
+  });
+
+  $effect(() => {
+    void router.search;
+    syncPanelFromUrl();
+  });
+
+  $effect(() => {
+    document.title = documentTitle(title, crumbs);
+  });
+
+  let cancelHeading: (() => void) | null = null;
+
+  const mainHeading = () => document.querySelector<HTMLElement>('main h1, #contenu h1');
+
+  async function onPageReady() {
+    if (firstRender) {
+      firstRender = false;
+      return;
+    }
+    cancelHeading?.();
+    const path = router.path;
+    const before = document.activeElement;
+    announce = title;
+    await tick();
+    const wait = whenHeading<HTMLElement>({
+      find: mainHeading,
+      watch: (notify) => {
+        const observer = new MutationObserver(notify);
+        observer.observe(document.body, { childList: true, subtree: true });
+        return () => observer.disconnect();
+      },
+      later: (fn, ms) => {
+        const t = setTimeout(fn, ms);
+        return () => clearTimeout(t);
+      },
+    });
+    cancelHeading = wait.cancel;
+    const h1 = await wait.promise;
+    if (!h1 || path !== router.path) return;
+    const now = document.activeElement;
+    if (now && now !== before && now !== document.body && !h1.contains(now)) return;
+    if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1');
+    h1.focus({ preventScroll: true });
+  }
+
+  $effect(() => {
+    if (view.kind === 'bare' || view.kind === 'gate' || view.kind === 'home') void onPageReady();
+  });
+
+  const NEW_FROM: Record<string, string> = { '/carte': '/observations/nouvelle', '/observations': '/observations/nouvelle', '/nids': '/nids/nouveau' };
+
+  let pendingG = false;
+  let gTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function onkeydown(e: KeyboardEvent) {
+    if (matchesCombo(e, 'Mod+K')) {
+      e.preventDefault();
+      paletteOpen = !paletteOpen;
+      return;
+    }
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape') {
+      if (panel.target) {
+        e.preventDefault();
+        closePanel();
+      }
+      return;
+    }
+    if (!prefs.shortcuts || isTypingTarget(e.target)) return;
+    if (pendingG) {
+      pendingG = false;
+      if (gTimer) clearTimeout(gTimer);
+      const target = goTargets(ROUTES, ctx).get(e.key.toLowerCase());
+      if (target) {
+        e.preventDefault();
+        navigate(target);
+      }
+      return;
+    }
+    if (e.key === 'g') {
+      pendingG = true;
+      gTimer = setTimeout(() => (pendingG = false), 1500);
+    } else if (e.key === '?') {
+      e.preventDefault();
+      shortcutsOpen = true;
+    } else if (e.key === '[' && view.kind === 'shell') {
+      e.preventDefault();
+      shell?.toggleSidebar();
+    } else if (e.key === 'n' && member && view.kind === 'shell' && NEW_FROM[router.path]) {
+      e.preventDefault();
+      navigate(NEW_FROM[router.path]!);
+    }
+  }
 
   onMount(() => {
-    ensureSnapshot().then(initFilters);
+    const uninstall = installRouter();
+    void manager.resume();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && session.status === 'authenticated') void manager.reloadMe();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      uninstall();
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   });
 </script>
 
-<Header />
-<main class="page">
-  {#if snapshot.status === 'error'}
-    <div class="card" role="alert" data-testid={TID.app.error}>
-      <h1>Données indisponibles</h1>
-      <p class="error">{snapshot.error}</p>
-      <p class="muted">Le snapshot public n'a pas pu être chargé depuis {snapshot.baseUrl}.</p>
-    </div>
-  {:else if snapshot.status !== 'ready'}
-    <p class="muted" role="status" data-testid={TID.app.loading}>Chargement des données…</p>
-  {:else if router.route === 'dashboard'}
-    <Dashboard />
-  {:else if router.route === 'phenologie'}
-    <Phenologie />
-  {:else if router.route === 'nids'}
-    <Nids />
-  {:else if router.route === 'marques'}
-    <Marques />
-  {:else if router.route === 'sql'}
-    <Sql />
-  {:else if router.route === 'donnees'}
-    <Donnees />
-  {:else}
-    <h1>Page introuvable</h1>
-  {/if}
-</main>
-<Footer />
+<svelte:window {onkeydown} />
 
-<style>
-  main {
-    min-height: 60vh;
-  }
-</style>
+{#if view.kind === 'bare' && match}
+  <RouteView {match} padded={false} />
+{:else if view.kind === 'home' && match}
+  <RouteView {match} padded={false} />
+{:else if view.kind === 'gate'}
+  {#if view.gate === 'consent'}<ConsentGate />{:else if view.gate === 'terms'}<TermsGate />{:else}<DeletionGate />{/if}
+{:else if view.kind === 'shell'}
+  <Shell bind:this={shell} {ctx} {crumbs} onpalette={() => (paletteOpen = true)} onshortcuts={() => (shortcutsOpen = true)}>
+    {#if view.content === 'page' && match}
+      <RouteView {match} onready={onPageReady} />
+    {:else if view.content === 'pending'}
+      <StateScreen><PendingGate /></StateScreen>
+    {:else if view.content === 'mfa'}
+      <StateScreen><MfaRequiredGate /></StateScreen>
+    {:else if view.content === 'forbidden'}
+      <StateScreen><Forbidden /></StateScreen>
+    {:else if view.content === 'narrow'}
+      <StateScreen><NarrowGate oncontinue={() => (narrowContinue = true)} /></StateScreen>
+    {:else if view.content === 'notfound'}
+      <StateScreen><NotFound /></StateScreen>
+    {/if}
+  </Shell>
+{/if}
+
+<Palette bind:open={paletteOpen} {ctx} onshortcuts={() => (shortcutsOpen = true)} />
+<ShortcutsDialog bind:open={shortcutsOpen} />
+<Toaster />
+<div class="sr-only" role="status" aria-live="polite">{announce}</div>

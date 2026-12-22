@@ -44,21 +44,42 @@ pub fn photo_json(row: &sqlx::sqlite::SqliteRow) -> Value {
         "created_at": row.get::<String, _>("created_at"),
         "url_thumb": format!("/api/v1/photos/{id}?size=thumb"),
         "url_full": format!("/api/v1/photos/{id}?size=full"),
+        "under_review": false,
     })
 }
 
-pub async fn photos_of(
-    conn: &mut SqliteConnection,
-    column: &str,
-    id: &str,
-) -> Result<Vec<Value>, sqlx::Error> {
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT * FROM photos WHERE {column} = ? ORDER BY created_at, id"
-    )))
-    .bind(id)
-    .fetch_all(conn)
-    .await?;
-    Ok(rows.iter().map(photo_json).collect())
+pub fn video_json(
+    row: &sqlx::sqlite::SqliteRow,
+    viewer: &Actor,
+    signer: &crate::media::sign::UrlSigner,
+) -> Value {
+    let id: String = row.get("id");
+    let ready = row.get::<String, _>("status") == "ready";
+    let signed = ready.then(|| signer.sign(&id, &viewer.id));
+    json!({
+        "id": id,
+        "observation_id": row.get::<Option<String>, _>("observation_id"),
+        "nest_id": row.get::<Option<String>, _>("nest_id"),
+        "author_id": row.get::<Option<String>, _>("author_id"),
+        "status": row.get::<String, _>("status"),
+        "bytes": row.get::<i64, _>("bytes"),
+        "received_bytes": row.get::<i64, _>("received_bytes"),
+        "width": row.get::<Option<i64>, _>("width"),
+        "height": row.get::<Option<i64>, _>("height"),
+        "rotation": row.get::<Option<i64>, _>("rotation"),
+        "duration_ms": row.get::<Option<i64>, _>("duration_ms"),
+        "frame_rate": row.get::<Option<f64>, _>("frame_rate"),
+        "codec": row.get::<Option<String>, _>("codec"),
+        "poster_width": row.get::<i64, _>("poster_width"),
+        "poster_height": row.get::<i64, _>("poster_height"),
+        "created_at": row.get::<String, _>("created_at"),
+        "ready_at": row.get::<Option<String>, _>("ready_at"),
+        "url_poster_thumb": format!("/api/v1/videos/{id}/poster?size=thumb"),
+        "url_poster": format!("/api/v1/videos/{id}/poster?size=full"),
+        "content_url": signed.as_ref().map(|s| s.path.clone()),
+        "content_url_expires_at": signed.map(|s| s.expires_at),
+        "under_review": false,
+    })
 }
 
 pub async fn counted_votes(

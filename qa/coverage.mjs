@@ -47,20 +47,22 @@ export function parseParcours(text) {
     }
     const h3 = /^### (P\d+) (.*?)(?: — (.*))?$/.exec(line)
     if (h3) {
-      current = { id: h3[1], title: h3[2], targets: (h3[3] ?? '').split(',').map((s) => s.trim()).filter(Boolean), steps: [] }
+      current = { id: h3[1], title: h3[2], targets: (h3[3] ?? '').split(',').map((s) => s.trim()).filter(Boolean), steps: [], exempt: new Set() }
       scenarios.push(current)
       continue
     }
+    const exempt = /^Non automatisé : (\d+[a-z]?(?:, ?\d+[a-z]?)*)(?: \(.+\))?\.?$/.exec(line)
+    if (current && exempt) current.exempt = new Set(exempt[1].split(',').map((n) => `${current.id}.${n.trim().padStart(2, '0')}`))
     const backticked = [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((t) => KEY_SHAPE.test(t))
     for (const k of backticked) docKeys.add(k)
     if (section.startsWith('2.')) for (const k of backticked) appKeys.add(k)
     if (current && section.startsWith('1.')) {
       const cells = line.split('|').map((c) => c.trim())
-      if (cells.length >= 5 && /^\d+$/.test(cells[1])) {
+      if (cells.length >= 5 && /^\d+[a-z]?$/.test(cells[1])) {
         const keys = [...cells[cells.length - 2].matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((t) => KEY_SHAPE.test(t))
-        current.steps.push({ id: `${current.id}.${cells[1].padStart(2, '0')}`, keys })
+        current.steps.push({ id: `${current.id}.${cells[1].replace(/^\d+/, (d) => d.padStart(2, '0'))}`, keys })
         const isWeb = current.targets.includes('web')
-        const isApp = current.targets.includes('app') || current.targets.includes('web-app')
+        const isApp = current.targets.includes('app')
         for (const k of keys) {
           if (isApp) appKeys.add(k)
           if (isWeb) webKeys.add(k)
@@ -82,11 +84,13 @@ export function collectCodeKeys(root) {
   const webSrc = join(root, 'web', 'src')
   const declared = new Set()
   const anywhereApp = new Set()
+  const composedSuffixes = new Set()
   const webIds = new Set()
   const literal = /(['"`])([a-z][a-z0-9_]*(?:\.[A-Za-z0-9_<>$\-{}]+)+)\1/g
   for (const file of walk(appLib, (f) => f.endsWith('.dart'))) {
     const text = readFileSync(file, 'utf8')
     for (const m of text.matchAll(literal)) anywhereApp.add(m[2])
+    for (const m of text.matchAll(/['"`]\$\{[^}]+\}\.([a-z][a-z0-9_]*)['"`]/g)) composedSuffixes.add(m[1])
     if (file.endsWith('_keys.dart')) for (const m of text.matchAll(literal)) declared.add(m[2])
     for (const m of text.matchAll(/QaId\(\s*(?:key:\s*)?(['"])([^'"]+)\1/g)) declared.add(m[2])
   }
@@ -96,11 +100,11 @@ export function collectCodeKeys(root) {
     for (const m of text.matchAll(/data-testid=["']([^"']+)["']/g)) webIds.add(m[1])
     for (const m of text.matchAll(/data-testid=\{`([^`]+)`\}/g)) webIds.add(m[1])
   }
-  return { declared, anywhereApp, webIds, hasApp: existsSync(appLib), hasWeb: existsSync(webSrc) }
+  return { declared, anywhereApp, composedSuffixes, webIds, hasApp: existsSync(appLib), hasWeb: existsSync(webSrc) }
 }
 
 export function collectAutomatedSteps(root) {
-  const stepLiteral = /['"](P\d+\.\d{2})['"]/g
+  const stepLiteral = /['"](P\d+\.\d{2}[a-z]?)['"]/g
   const collect = (dir, accept) => {
     const ids = new Set()
     for (const file of walk(dir, accept)) for (const m of readFileSync(file, 'utf8').matchAll(stepLiteral)) ids.add(m[1])
@@ -112,18 +116,19 @@ export function collectAutomatedSteps(root) {
   }
 }
 
-export function checkCoverage({ parcoursText, root, allowMissingTests = false }) {
+export function checkCoverage({ parcoursText, root, allowMissingTests = false, only = null }) {
   const errors = []
   const warnings = []
   const parcours = parseParcours(parcoursText)
   const code = collectCodeKeys(root)
 
-  if (code.hasApp) {
+  if (only === 'web') warnings.push('--only web : contrôles côté app ignorés')
+  else if (code.hasApp) {
     for (const k of code.declared) {
       if (![...parcours.docKeys].some((d) => keyMatches(k, d))) errors.push(`(1) clé ${k} utilisée dans app/lib absente de docs/qa/parcours.md`)
     }
     for (const k of parcours.appKeys) {
-      if (![...code.declared, ...code.anywhereApp].some((c) => keyMatches(k, c))) errors.push(`(2) clé ${k} du livre absente de app/lib`)
+      if (!code.composedSuffixes.has(k.split('.').pop()) && ![...code.declared, ...code.anywhereApp].some((c) => keyMatches(k, c))) errors.push(`(2) clé ${k} du livre absente de app/lib`)
     }
   } else warnings.push('app/lib absent : contrôles (1) et (2) côté app ignorés')
 
@@ -136,9 +141,10 @@ export function checkCoverage({ parcoursText, root, allowMissingTests = false })
   const steps = collectAutomatedSteps(root)
   const missing = []
   for (const s of parcours.scenarios) {
-    const wantsApp = s.targets.includes('app')
-    const wantsWeb = s.targets.includes('web') || s.targets.includes('web-app')
+    const wantsApp = s.targets.includes('app') && only !== 'web'
+    const wantsWeb = s.targets.includes('web') && only !== 'app'
     for (const step of s.steps) {
+      if (s.exempt.has(step.id)) continue
       if (wantsApp && !steps.app.has(step.id)) missing.push(`(3) étape ${step.id} sans qaStep dans app/integration_test`)
       if (wantsWeb && !steps.web.has(step.id)) missing.push(`(3) étape ${step.id} sans step dans web/e2e`)
     }
@@ -161,7 +167,7 @@ function main() {
   const rootArg = args.indexOf('--root')
   const root = resolve(rootArg >= 0 ? args[rootArg + 1] : join(dirname(fileURLToPath(import.meta.url)), '..'))
   const parcoursText = readFileSync(join(root, 'docs', 'qa', 'parcours.md'), 'utf8')
-  const result = checkCoverage({ parcoursText, root, allowMissingTests: args.includes('--allow-missing-tests') })
+  const result = checkCoverage({ parcoursText, root, allowMissingTests: args.includes('--allow-missing-tests'), only: args.includes('--only') ? args[args.indexOf('--only') + 1] : null })
   for (const w of result.warnings) console.warn(`warn: ${w}`)
   if (result.errors.length) {
     for (const e of result.errors.slice(0, 200)) console.error(e)

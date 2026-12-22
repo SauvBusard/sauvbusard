@@ -159,6 +159,13 @@ pub fn paris_date(utc: DateTime<Utc>) -> NaiveDate {
     (utc + Duration::hours(if summer { 2 } else { 1 })).date_naive()
 }
 
+pub fn public_date(raw: &str) -> Option<NaiveDate> {
+    if time::valid_date(raw) {
+        return NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok();
+    }
+    local_date(raw)
+}
+
 pub fn local_date(ts: &str) -> Option<NaiveDate> {
     time::parse(ts).map(paris_date)
 }
@@ -174,8 +181,8 @@ fn round2(v: f64) -> f64 {
 #[derive(Default, Clone)]
 pub struct ObsFilter {
     pub species: Vec<String>,
-    pub from: Option<String>,
-    pub to: Option<String>,
+    pub from: Option<NaiveDate>,
+    pub to: Option<NaiveDate>,
     pub region: Option<String>,
     pub departement: Option<String>,
 }
@@ -188,6 +195,7 @@ pub struct NestFilter {
     pub departement: Option<String>,
     pub sector_id: Option<String>,
     pub sectors: Option<Vec<String>>,
+    pub nest_id: Option<String>,
 }
 
 fn push_in(qb: &mut QueryBuilder<Sqlite>, column: &str, values: &[String]) {
@@ -224,17 +232,19 @@ pub async fn observations(
     f: &ObsFilter,
 ) -> Result<Vec<Cells>, sqlx::Error> {
     let mut qb = QueryBuilder::<Sqlite>::new(
-        "SELECT o.*, (SELECT COUNT(*) FROM photos p WHERE p.observation_id = o.id) AS photo_count
+        "SELECT o.*, (SELECT COUNT(*) FROM photos p WHERE p.observation_id = o.id AND p.deleted_at IS NULL) AS photo_count
          FROM observations o WHERE o.deleted_at IS NULL",
     );
     if !f.species.is_empty() {
         push_in(&mut qb, "o.species", &f.species);
     }
-    if let Some(v) = &f.from {
-        qb.push(" AND o.observed_at >= ").push_bind(v.clone());
+    if let Some(d) = f.from {
+        qb.push(" AND o.observed_at >= ")
+            .push_bind(format!("{}T00:00:00.000Z", d - Duration::days(1)));
     }
-    if let Some(v) = &f.to {
-        qb.push(" AND o.observed_at < ").push_bind(v.clone());
+    if let Some(d) = f.to {
+        qb.push(" AND o.observed_at < ")
+            .push_bind(format!("{}T00:00:00.000Z", d + Duration::days(2)));
     }
     if let Some(v) = &f.region {
         qb.push(" AND o.region_code = ").push_bind(v.clone());
@@ -264,6 +274,9 @@ pub async fn observations(
             .get("observed_at")
             .and_then(Value::as_str)
             .and_then(local_date);
+        if !date.is_some_and(|d| f.from.is_none_or(|a| d >= a) && f.to.is_none_or(|b| d <= b)) {
+            continue;
+        }
         let read = m.get("tag_status").and_then(Value::as_str) == Some("read");
         let author = m.get("author_id").and_then(Value::as_str);
         let cells: Cells = OBS_COLUMNS
@@ -323,6 +336,9 @@ pub async fn nests(
     }
     if let Some(v) = &f.sector_id {
         qb.push(" AND n.sector_id = ").push_bind(v.clone());
+    }
+    if let Some(v) = &f.nest_id {
+        qb.push(" AND n.id = ").push_bind(v.clone());
     }
     if let Some(sectors) = &f.sectors {
         if sectors.is_empty() {

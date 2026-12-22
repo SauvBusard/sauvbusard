@@ -18,7 +18,7 @@ void main() {
       tester,
       'P00.02',
       'Se connecter avec obs_alice',
-      () => loginAs(tester, 'alice@example.test'),
+      () => loginAs(tester, 'obs_alice'),
     );
     await qaStep(tester, 'P00.03', 'La carte est visible', () async {
       await waitFor(tester, byQa('map.view'));

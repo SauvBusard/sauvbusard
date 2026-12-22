@@ -5,7 +5,7 @@ use crate::auth::extract::MaybeAuth;
 use crate::domain::actor::{Actor, Role};
 use crate::domain::store;
 use crate::error::{ApiError, ApiResult};
-use crate::routes::util::{Params, flag, int, species, time_bound};
+use crate::routes::util::{Params, flag, int, species};
 use axum::Router;
 use axum::extract::{Query, RawQuery, State};
 use axum::http::{HeaderValue, StatusCode, header};
@@ -35,11 +35,20 @@ fn attachment(content_type: &'static str, filename: &str, body: Vec<u8>) -> Resp
     res
 }
 
+fn public_bound(p: &Params, key: &str) -> ApiResult<Option<chrono::NaiveDate>> {
+    p.get(key)
+        .map(|s| {
+            public::public_date(s)
+                .ok_or_else(|| ApiError::invalid(key, "expected a date or an RFC 3339 timestamp"))
+        })
+        .transpose()
+}
+
 fn obs_filter(p: &Params) -> ApiResult<ObsFilter> {
     Ok(ObsFilter {
         species: species(p)?,
-        from: time_bound(p, "from", false)?,
-        to: time_bound(p, "to", true)?,
+        from: public_bound(p, "from")?,
+        to: public_bound(p, "to")?,
         region: p.get("region").cloned(),
         departement: p.get("departement").cloned(),
     })
@@ -87,13 +96,27 @@ async fn nests_csv(
         departement: p.get("departement").cloned(),
         sector_id: p.get("sector_id").cloned(),
         sectors: None,
+        nest_id: None,
     };
     let viewer = if exact {
         let actor = actor.ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
         match actor.role {
             Role::Observer => return Err(ApiError::forbidden("forbidden")),
             Role::Coordinator => filter.sectors = Some(actor.sectors.clone()),
-            Role::Admin => {}
+            Role::Admin => actor.require_admin_session()?,
+        }
+        if let Some(id) = p.get("nest_id") {
+            let sector: Option<Option<String>> = sqlx::query_scalar(
+                "SELECT sector_id FROM nests WHERE id = ? AND deleted_at IS NULL",
+            )
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await?;
+            let sector = sector.ok_or_else(ApiError::not_found)?;
+            if !actor.privileged_on(sector.as_deref()) {
+                return Err(ApiError::forbidden("forbidden"));
+            }
+            filter.nest_id = Some(id.clone());
         }
         actor
     } else {
@@ -112,6 +135,9 @@ async fn nests_csv(
     if exact {
         let mut conn = state.pool.acquire().await?;
         store::audit(&mut conn, &viewer, "export", &raw.unwrap_or_default()).await?;
+        if let Some(id) = &filter.nest_id {
+            store::audit(&mut conn, &viewer, "nest", id).await?;
+        }
     }
     Ok(attachment(
         "text/csv; charset=utf-8",

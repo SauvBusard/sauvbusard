@@ -1,28 +1,23 @@
-import 'dart:convert';
-
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/models.dart';
 import '../../core/api/problem.dart';
-import '../../core/auth/session.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
 import '../../core/reference/reference_repository.dart';
-import '../../core/ui/choice_field.dart';
-import '../../core/ui/share_feedback.dart';
+import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
-import 'png_export.dart';
-import 'stats_charts.dart';
+import 'stats_cards.dart';
+import 'stats_exports.dart';
+import 'stats_filter_bar.dart';
+import 'stats_format.dart';
 import 'stats_keys.dart';
 import 'stats_models.dart';
 import 'stats_repository.dart';
-
-final _stamp = DateFormat('dd/MM/yyyy HH:mm');
 
 const _fallbackAreas = [
   ('54', 'Meurthe-et-Moselle'),
@@ -43,112 +38,38 @@ class StatsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final sb = context.sb;
     final filters = ref.watch(statsFiltersProvider);
-    final notifier = ref.read(statsFiltersProvider.notifier);
     final bundle = ref.watch(statsBundleProvider);
-    final reference = ref.watch(referenceProvider).value;
     final now = ref.watch(clockProvider).now();
-    final areas = _areaOptions(reference);
-    final f = t.stats.filters;
-    final areaName = filters.area == StatsFilters.allAreas
-        ? f.all_areas
-        : areas
-                .where((a) => a.code == filters.area)
-                .map((a) => '${a.code} ${a.name}')
-                .firstOrNull ??
-            filters.area;
-    final summary = f.summary(
-      year: filters.year?.toString() ?? f.all_years,
-      area: areaName,
-      species: filters.species == null
-          ? f.all_species
-          : speciesLabel(filters.species!),
-    );
-
-    return Scaffold(
-      appBar: AppBar(title: Text(t.stats.title)),
-      body: QaId(
-        StatsKeys.screen,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            ChoiceField<String>(
-              qaKey: StatsKeys.filterYear,
-              label: f.year,
-              value: filters.year?.toString() ?? 'all',
-              options: [
-                ChoiceOption(value: 'all', label: f.all_years, code: 'all'),
-                for (var y = now.year; y >= 2023; y--)
-                  ChoiceOption(value: '$y', label: '$y', code: '$y'),
-              ],
-              onChanged: (v) => notifier.setYear(v == 'all' ? null : int.parse(v)),
-            ),
-            const SizedBox(height: 12),
-            ChoiceField<String>(
-              qaKey: StatsKeys.filterArea,
-              label: f.area,
-              value: filters.area,
-              options: [
-                ChoiceOption(
-                  value: StatsFilters.allAreas,
-                  label: f.all_areas,
-                  code: 'all',
-                ),
-                for (final a in areas)
-                  ChoiceOption(
-                    value: a.code,
-                    label: '${a.code} ${a.name}',
-                    code: a.code,
-                  ),
-              ],
-              onChanged: notifier.setArea,
-            ),
-            const SizedBox(height: 12),
-            ChoiceField<String>(
-              qaKey: StatsKeys.filterSpecies,
-              label: f.species,
-              value: filters.species ?? 'all',
-              options: [
-                ChoiceOption(value: 'all', label: f.all_species, code: 'all'),
-                for (final s in codes.species)
-                  ChoiceOption(value: s, label: speciesLabel(s), code: s),
-              ],
-              onChanged: (v) => notifier.setSpecies(v == 'all' ? null : v),
-            ),
-            const SizedBox(height: 16),
-            ...bundle.when(
-              loading: () => [
-                const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              ],
-              error: (error, _) => [
-                QaId(
-                  StatsKeys.loadError,
-                  child: Text(
-                    error is ApiException && error.isNetwork
-                        ? t.common.error_network
-                        : t.stats.load_error,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                QaId(
-                  StatsKeys.retry,
-                  child: OutlinedButton(
-                    onPressed: () => ref.invalidate(statsBundleProvider),
-                    child: Text(t.common.retry),
-                  ),
-                ),
-              ],
-              data: (data) => _content(context, ref, data, filters, summary),
-            ),
-            const SizedBox(height: 24),
-            _ExportsSection(filters: filters),
-            const SizedBox(height: 32),
-          ],
-        ),
+    return QaId(
+      StatsKeys.screen,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(sb.margin, 12, sb.margin, 32),
+        children: [
+          Semantics(
+            header: true,
+            child: Text(t.stats.heading, style: sb.text.title),
+          ),
+          const SizedBox(height: 4),
+          _FilterBar(filters: filters),
+          const SizedBox(height: 8),
+          ...bundle.when(
+            loading: () => const [_LoadingBody()],
+            error: (error, _) => [
+              SbErrorState(
+                title: error is ApiException && error.isNetwork
+                    ? t.common.error_network
+                    : t.stats.load_error,
+                retryLabel: t.common.retry,
+                onRetry: () => ref.invalidate(statsBundleProvider),
+                qaKey: StatsKeys.loadError,
+                retryQaKey: StatsKeys.retry,
+              ),
+            ],
+            data: (data) => _content(context, ref, data, filters, now),
+          ),
+        ],
       ),
     );
   }
@@ -158,279 +79,301 @@ class StatsScreen extends ConsumerWidget {
     WidgetRef ref,
     StatsBundle data,
     StatsFilters filters,
-    String summary,
+    DateTime now,
   ) {
-    final c = t.stats.charts;
-    final cards = <({String name, String title, ChartSpec spec})>[
-      (name: 'phenology', title: c.phenology, spec: phenologySpec(data.phenology)),
-      (name: 'areas', title: c.areas, spec: areasSpec(data.areas)),
-      (name: 'habitats', title: c.habitats, spec: habitatsSpec(data.habitats)),
-      (name: 'protections', title: c.protections, spec: protectionsSpec(data.protections)),
-      (name: 'years', title: c.years, spec: yearsSpec(data.years)),
-      (name: 'effort', title: c.effort, spec: effortSpec(data.effort)),
-    ];
+    final sb = context.sb;
     final totals = data.totals;
-    final tiles = <(String, String, String)>[
-      ('pairs_observed', t.stats.tiles.pairs_observed, '${totals.pairsObserved}'),
-      ('nests_success', t.stats.tiles.nests_success, '${totals.nestsSuccess}'),
-      ('fledged_total', t.stats.tiles.fledged_total, '${totals.fledgedTotal}'),
-      (
-        'success_rate',
-        t.stats.tiles.success_rate,
-        totals.successRate == null ? '—' : '${(totals.successRate! * 100).round()} %',
-      ),
-      ('nests_located', t.stats.tiles.nests_located, '${totals.nestsLocated}'),
-      (
-        'nests_with_intervention',
-        t.stats.tiles.nests_with_intervention,
-        '${totals.nestsWithIntervention}',
-      ),
-      ('nests_failed', t.stats.tiles.nests_failed, '${totals.nestsFailed}'),
-      (
-        'fledged_thanks_to_protection',
-        t.stats.tiles.fledged_thanks_to_protection,
-        '${totals.fledgedThanksToProtection}',
-      ),
-      ('observations', t.stats.tiles.observations, '${totals.observations}'),
-      ('observers', t.stats.tiles.observers, '${totals.observers}'),
-    ];
-    return [
-      if (data.cachedAt != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: QaId(
-            StatsKeys.cacheNotice,
-            child: Chip(
-              avatar: const Icon(Icons.cloud_off, size: 18),
-              label: Text(
-                t.stats.cache_notice(
-                  date: _stamp.format(data.cachedAt!.toLocal()),
-                ),
+    final tiles = t.stats.tiles;
+    final short = t.stats.tiles_short;
+    final charts = buildCharts(data, filters, now);
+    final summary = _summary(ref, filters);
+    final year = filters.year?.toString() ?? 'toutes-annees';
+    final finished = totals.finishedNests;
+    final small = finished > 0 && isSmallSample(finished);
+    final rateDetail = finished == 0
+        ? t.stats.rate.none
+        : '${rateOf(totals.nestsSuccess, finished)}${small ? ' \u00B7 ${t.stats.rate.small}' : ''}';
+
+    final notice = data.cachedAt == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: SbNotice(
+              message: t.stats.cache_notice(
+                date: SbFormat.dateTime(data.cachedAt!.toLocal()),
               ),
+              qaKey: StatsKeys.cacheNotice,
             ),
+          );
+
+    if (totals.isEmpty && charts.every((c) => c.isEmpty)) {
+      return [
+        ?notice,
+        SizedBox(
+          height: 380,
+          child: SbEmptyState(
+            title: t.stats.charts.empty,
+            message: t.stats.charts.empty_hint,
+            illustration: SbIllustrationKind.field,
+            actionLabel: t.stats.filters.reset,
+            onAction: ref.read(statsFiltersProvider.notifier).reset,
+            qaKey: StatsKeys.empty,
+            actionQaKey: StatsKeys.resetFilters,
           ),
         ),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final tile in tiles)
-            SizedBox(
-              width: 156,
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      QaId(
-                        StatsKeys.tile(tile.$1),
-                        child: Text(
-                          tile.$3,
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                      ),
-                      Text(
-                        tile.$2,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+      ];
+    }
+
+    Widget tile(String name, String label, String value, {String? detail, double? ratio, SbStatSize size = SbStatSize.normal}) =>
+        SbStatTile(
+          label: label,
+          value: value,
+          detail: detail,
+          ratio: ratio,
+          size: size,
+          valueQaKey: StatsKeys.tile(name),
+        );
+
+    return [
+      ?notice,
+      QaId(
+        StatsKeys.tile('fledged_thanks_to_protection'),
+        child: SbStatTile(
+          size: SbStatSize.hero,
+          flightLine: true,
+          label: tiles.fledged_total,
+          value: SbFormat.integer(totals.fledgedTotal),
+          detail: totals.fledgedThanksToProtection > 0
+              ? t.stats.hero.protection(
+                  n: SbFormat.integer(totals.fledgedThanksToProtection),
+                )
+              : t.stats.hero.no_protection,
+          valueQaKey: StatsKeys.tile('fledged_total'),
+        ),
+      ),
+      const SizedBox(height: 12),
+      _TileGrid(
+        tiles: [
+          tile(
+            'success_rate',
+            tiles.success_rate,
+            rateValue(totals.successRate),
+            detail: rateDetail,
+            ratio: totals.successRate,
+          ),
+          tile(
+            'pairs_observed',
+            tiles.pairs_observed,
+            SbFormat.integer(totals.pairsObserved),
+          ),
         ],
       ),
-      for (final card in cards) ...[
-        const SizedBox(height: 16),
-        _ChartCard(
-          name: card.name,
-          title: card.title,
-          summary: summary,
-          spec: card.spec,
-          filters: filters,
-        ),
+      const SizedBox(height: 20),
+      SbGroupHeader(label: t.stats.sections.nests),
+      const SizedBox(height: 8),
+      _TileGrid(
+        tiles: [
+          tile('nests_located', short.nests_located, SbFormat.integer(totals.nestsLocated), size: SbStatSize.compact),
+          tile('nests_with_intervention', short.nests_with_intervention, SbFormat.integer(totals.nestsWithIntervention), size: SbStatSize.compact),
+          tile('nests_success', short.nests_success, SbFormat.integer(totals.nestsSuccess), size: SbStatSize.compact),
+          tile('nests_failed', short.nests_failed, SbFormat.integer(totals.nestsFailed), size: SbStatSize.compact),
+        ],
+      ),
+      const SizedBox(height: 20),
+      SbGroupHeader(label: t.stats.sections.effort),
+      const SizedBox(height: 8),
+      _TileGrid(
+        tiles: [
+          tile('observations', tiles.observations, SbFormat.integer(totals.observations), size: SbStatSize.compact),
+          tile('observers', tiles.observers, SbFormat.integer(totals.observers), size: SbStatSize.compact),
+        ],
+      ),
+      const SizedBox(height: 20),
+      SbGroupHeader(label: t.stats.sections.charts),
+      for (final def in charts) ...[
+        const SizedBox(height: 12),
+        StatsCard(def: def, summary: summary, year: year),
       ],
+      const SizedBox(height: 24),
+      StatsExports(filters: filters),
+      SizedBox(height: sb.margin),
     ];
   }
-}
 
-class _ChartCard extends ConsumerStatefulWidget {
-  const _ChartCard({
-    required this.name,
-    required this.title,
-    required this.summary,
-    required this.spec,
-    required this.filters,
-  });
-
-  final String name;
-  final String title;
-  final String summary;
-  final ChartSpec spec;
-  final StatsFilters filters;
-
-  @override
-  ConsumerState<_ChartCard> createState() => _ChartCardState();
-}
-
-class _ChartCardState extends ConsumerState<_ChartCard> {
-  final _boundary = GlobalKey();
-
-  Future<void> _export() async {
-    final bytes = await capturePng(_boundary);
-    if (bytes == null || !mounted) return;
-    final year = widget.filters.year?.toString() ?? 'toutes-annees';
-    await shareFile(
-      context,
-      ref,
-      filename: 'stats-${widget.name}-$year.png',
-      bytes: bytes,
-      mimeType: 'image/png',
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final spec = widget.spec;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        RepaintBoundary(
-          key: _boundary,
-          child: ColoredBox(
-            color: theme.colorScheme.surface,
-            child: QaId(
-              StatsKeys.chart(widget.name),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.title, style: theme.textTheme.titleMedium),
-                    Text(widget.summary, style: theme.textTheme.bodySmall),
-                    const SizedBox(height: 12),
-                    if (spec.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: Text(t.stats.charts.empty),
-                      )
-                    else ...[
-                      SizedBox(height: 220, child: StatsChart(spec: spec)),
-                      const SizedBox(height: 8),
-                      ChartLegend(series: spec.series),
-                      const SizedBox(height: 8),
-                      ChartTable(headers: spec.headers, rows: spec.rows),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: QaId(
-            StatsKeys.exportPng(widget.name),
-            child: TextButton.icon(
-              onPressed: spec.isEmpty ? null : _export,
-              icon: const Icon(Icons.image_outlined),
-              label: Text(t.stats.charts.export_png),
-            ),
-          ),
-        ),
-      ],
+  String _summary(WidgetRef ref, StatsFilters filters) {
+    final f = t.stats.filters;
+    final areas = _areaOptions(ref.read(referenceProvider).value);
+    final area = filters.area == StatsFilters.allAreas
+        ? f.all_areas
+        : areas
+                .where((a) => a.code == filters.area)
+                .map((a) => '${a.code} ${a.name}')
+                .firstOrNull ??
+            filters.area;
+    return f.summary(
+      year: filters.year?.toString() ?? f.all_years,
+      area: area,
+      species: filters.species == null ? f.all_species : speciesLabel(filters.species!),
     );
   }
 }
 
-class _ExportsSection extends ConsumerStatefulWidget {
-  const _ExportsSection({required this.filters});
+class _FilterBar extends ConsumerWidget {
+  const _FilterBar({required this.filters});
 
   final StatsFilters filters;
 
   @override
-  ConsumerState<_ExportsSection> createState() => _ExportsSectionState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final f = t.stats.filters;
+    final notifier = ref.read(statsFiltersProvider.notifier);
+    final now = ref.watch(clockProvider).now();
+    final areas = _areaOptions(ref.watch(referenceProvider).value);
+    final defaultYear = now.year;
 
-class _ExportsSectionState extends ConsumerState<_ExportsSection> {
-  bool _busy = false;
+    final areaName = filters.area == StatsFilters.allAreas
+        ? f.all_areas
+        : areas
+                .where((a) => a.code == filters.area)
+                .map((a) => '${a.code} ${a.name}')
+                .firstOrNull ??
+            filters.area;
 
-  Future<void> _export(String path, String filename, {required bool dated}) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final csv = await ref.read(apiClientProvider).get(
-            path,
-            (d) => d is String ? d : utf8.decode(d as List<int>),
-            query: exportQuery(widget.filters, dated: dated),
-            anonymous: true,
-          );
-      if (!mounted) return;
-      await shareFile(
-        context,
-        ref,
-        filename: filename,
-        bytes: Uint8List.fromList(utf8.encode(csv)),
-        mimeType: 'text/csv',
+    Future<void> pickYear() async {
+      final v = await showSbOptionSheet<String>(
+        context: context,
+        title: f.sheet_title(name: f.year.toLowerCase()),
+        selected: filters.year?.toString() ?? 'all',
+        qaKey: StatsKeys.filterYear,
+        options: [
+          SbOption(value: 'all', label: f.all_years, code: 'all'),
+          for (var y = now.year; y >= 2023; y--) SbOption(value: '$y', label: '$y', code: '$y'),
+        ],
       );
-    } on ApiException {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t.stats.exports.error)),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (v != null) notifier.setYear(v == 'all' ? null : int.parse(v));
     }
+
+    Future<void> pickArea() async {
+      final v = await showSbOptionSheet<String>(
+        context: context,
+        title: f.sheet_title(name: f.area.toLowerCase()),
+        selected: filters.area,
+        qaKey: StatsKeys.filterArea,
+        options: [
+          SbOption(value: StatsFilters.allAreas, label: f.all_areas, code: 'all'),
+          for (final a in areas)
+            SbOption(value: a.code, label: '${a.code} ${a.name}', code: a.code),
+        ],
+      );
+      if (v != null) notifier.setArea(v);
+    }
+
+    Future<void> pickSpecies() async {
+      final v = await showSbOptionSheet<String>(
+        context: context,
+        title: f.sheet_title(name: f.species.toLowerCase()),
+        selected: filters.species ?? 'all',
+        qaKey: StatsKeys.filterSpecies,
+        options: [
+          SbOption(value: 'all', label: f.all_species, code: 'all'),
+          for (final s in codes.species) SbOption(value: s, label: speciesLabel(s), code: s),
+        ],
+      );
+      if (v != null) notifier.setSpecies(v == 'all' ? null : v);
+    }
+
+    final maxWidth = MediaQuery.sizeOf(context).width - 2 * context.sb.margin;
+    Widget chip(Widget child) => ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: child,
+        );
+    return Wrap(
+      spacing: 8,
+      runSpacing: 0,
+      children: [
+        chip(
+          StatsFilterChip(
+            qaKey: StatsKeys.filterYear,
+            label: f.year,
+            value: filters.year?.toString() ?? f.all_years,
+            active: filters.year != defaultYear,
+            onTap: pickYear,
+          ),
+        ),
+        chip(
+          StatsFilterChip(
+            qaKey: StatsKeys.filterArea,
+            label: f.area,
+            value: areaName,
+            active: filters.area != StatsFilters.allAreas,
+            onTap: pickArea,
+          ),
+        ),
+        chip(
+          StatsFilterChip(
+            qaKey: StatsKeys.filterSpecies,
+            label: f.species,
+            value: filters.species == null ? f.all_species : speciesLabel(filters.species!),
+            active: filters.species != null,
+            onTap: pickSpecies,
+          ),
+        ),
+      ],
+    );
   }
+}
+
+class _TileGrid extends StatelessWidget {
+  const _TileGrid({required this.tiles});
+
+  final List<Widget> tiles;
 
   @override
   Widget build(BuildContext context) {
-    final e = t.stats.exports;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(e.title, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 4),
-        Text(e.hint, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            QaId(
-              StatsKeys.exportObservations,
-              child: OutlinedButton.icon(
-                onPressed: _busy
-                    ? null
-                    : () => _export(
-                          '/exports/observations.csv',
-                          'observations.csv',
-                          dated: true,
-                        ),
-                icon: const Icon(Icons.download),
-                label: Text(e.observations),
-              ),
-            ),
-            QaId(
-              StatsKeys.exportNests,
-              child: OutlinedButton.icon(
-                onPressed: _busy
-                    ? null
-                    : () => _export(
-                          '/exports/nests.csv',
-                          'nests.csv',
-                          dated: false,
-                        ),
-                icon: const Icon(Icons.download),
-                label: Text(e.nests),
-              ),
-            ),
-          ],
+    final columns = sbTextScale(context) >= 1.5 ? 1 : 2;
+    final rows = <Widget>[];
+    for (var i = 0; i < tiles.length; i += columns) {
+      final chunk = tiles.sublist(i, (i + columns).clamp(0, tiles.length));
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: 12));
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var j = 0; j < columns; j++) ...[
+                if (j > 0) const SizedBox(width: 12),
+                Expanded(child: j < chunk.length ? chunk[j] : const SizedBox.shrink()),
+              ],
+            ],
+          ),
         ),
-      ],
+      );
+    }
+    return Column(children: rows);
+  }
+}
+
+class _LoadingBody extends StatelessWidget {
+  const _LoadingBody();
+
+  @override
+  Widget build(BuildContext context) {
+    return QaId(
+      StatsKeys.loading,
+      child: const Column(
+        children: [
+          SbStatTile(size: SbStatSize.hero, label: '', loading: true),
+          SizedBox(height: 12),
+          _TileGrid(
+            tiles: [
+              SbStatTile(label: '', loading: true),
+              SbStatTile(label: '', loading: true),
+            ],
+          ),
+          SizedBox(height: 20),
+          SbSkeleton(kind: SbSkeletonKind.card, count: 2),
+        ],
+      ),
     );
   }
 }

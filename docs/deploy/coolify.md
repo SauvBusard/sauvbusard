@@ -5,13 +5,15 @@ Pile complète (API, photos, sauvegarde, sites) déployée depuis `docker-compos
 | Service | Rôle | Public | Port interne |
 |---|---|---|---|
 | `server` | API Rust (SQLite dans le volume `data`) | `https://api-bird.bb-bbb.com` | 8787 |
-| `web` | Site d'analyse (`/`) et app Flutter web (`/app/`), Caddy sans TLS | `https://bird.bb-bbb.com` | 8080 |
+| `web` | Application de bureau Svelte (`/`, build Node/pnpm de `web/`), Caddy sans TLS ; `/app` et `/app/*` redirigent vers `/` | `https://bird.bb-bbb.com` | 8080 |
 | `s3` | Garage, stockage objet S3 des photos (volume `s3-data`) | non | 3900 |
 | `s3-init` | Initialisation idempotente de Garage (layout, clé, buckets), tâche unique | non | |
 | `db-restore` | Restaure la base depuis la réplique si le volume `data` est vide, tâche unique | non | |
 | `backup` | Litestream : réplique continue de la base SQLite | non | |
 
-Le fichier compose ne publie aucun port hôte et ne gère pas le TLS : le proxy Traefik de Coolify termine HTTPS et route par domaine.
+Le fichier compose ne publie aucun port hôte et ne gère pas le TLS : le proxy Traefik de Coolify termine HTTPS et route par domaine. Le serveur et le conteneur `web` envoient tous deux `Strict-Transport-Security: max-age=31536000` (sans `includeSubDomains`, pour ne pas toucher aux autres sous-domaines de `bb-bbb.com`).
+
+Les envois de vidéos en cours (`MEDIA_UPLOAD_DIR=/data/uploads`) sont écrits sur disque local, dans le volume `data` : ils survivent à un redémarrage du serveur et l'app reprend là où elle s'était arrêtée. Ils ne sont jamais envoyés vers S3 avant validation complète.
 
 Ordre de démarrage garanti par `depends_on` : `s3` (sain) puis `s3-init` (terminé) puis `db-restore` (terminé) puis `server` (sain) puis `backup`. `web` démarre indépendamment (il sert `/legal.json` en relayant `server`, sans bloquer s'il est absent).
 
@@ -54,17 +56,39 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 |---|---|---|
 | `PRIVACY_CONTACT_EMAIL` | **à saisir** (obligatoire) | Adresse de contact RGPD exposée par `GET /api/v1/reference`. Le déploiement est bloqué tant qu'elle est vide. Ne jamais la mettre dans le dépôt. |
 | `SERVICE_PASSWORD_64_JWT` | générée (64 caractères) | `JWT_SECRET` du serveur (32 octets minimum). |
+| `SERVICE_REALBASE64_32_ACCOUNTSECRETS` | générée (32 octets en base64) | `ACCOUNT_SECRETS_KEY` : chiffre les secrets 2FA et les codes de secours. À sauvegarder hors du serveur : si elle est perdue ou change, toutes les doubles authentifications et tous les codes de secours deviennent invalides. |
 | `SERVICE_PASSWORD_64_SNAPSHOTSALT` | générée (64 caractères) | `SNAPSHOT_SALT` : sel des pseudonymes d'observateurs des données ouvertes. |
 | `SERVICE_HEX_64_GARAGERPC` | générée (64 caractères hexadécimaux) | Secret RPC de Garage (format imposé : 32 octets en hex). |
 | `SERVICE_PASSWORD_S3KEY` | générée (32 caractères) | Identifiant de clé S3 ; Garage accepte tout identifiant alphanumérique de 8 caractères ou plus et `s3-init` l'importe. |
 | `SERVICE_PASSWORD_64_S3SECRET` | générée (64 caractères) | Secret de la clé S3. |
 | `DATA_CONTROLLER` | optionnelle | Défaut : « LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO) ». |
 | `PUBLIC_SITE_URL` | optionnelle | Défaut `https://bird.bb-bbb.com` ; devient `CORS_ORIGINS`. |
-| `PUBLIC_API_URL` | optionnelle, **build** | Défaut `https://api-bird.bb-bbb.com` ; compilée dans l'app Flutter web et le site. Un changement impose un nouveau build. |
-| `PUBLIC_SNAPSHOT_URL` | optionnelle, **build** | Défaut `<PUBLIC_API_URL>/snapshot/`. |
+| `PUBLIC_API_URL` | optionnelle, **build** et exécution | Défaut `https://api-bird.bb-bbb.com` ; compilée dans le site et reprise par l'en-tête `Content-Security-Policy` du conteneur web (`connect-src`, `media-src`). Un changement impose un nouveau build. |
+| `PUBLIC_SNAPSHOT_URL` | optionnelle, **build** et exécution | Défaut `<PUBLIC_API_URL>/snapshot/` ; ajoutée au `connect-src` de la CSP. |
+| `TRUSTED_PROXIES`, `CLIENT_IP_HEADER` | optionnelles, **à renseigner** | Adresse cliente des limites de débit. Vides par défaut : voir section 4 bis. |
 | `BLUR_GRID_M`, `SNAPSHOT_INTERVAL_H`, `AUTH_RATE_LIMIT_PER_MIN`, `RUST_LOG` | optionnelles | Défauts : 5000, 24, 10, `info`. |
+| `WEB_SESSION_TTL_H`, `WEB_SESSION_REMEMBER_DAYS` | optionnelles | Durée absolue d'une session web sans « Rester connecté » (24 h) et durée glissante avec (30 jours). |
+| `MEDIA_UPLOAD_TTL_H`, `MEDIA_URL_TTL_S` | optionnelles | Délai avant abandon d'un envoi de vidéo en cours (24 h) ; validité des URL signées de lecture (3600 s). |
+| `VIDEO_QUOTA_BYTES_PER_USER`, `PHOTO_QUOTA_BYTES_PER_USER`, `MEDIA_STORAGE_MAX_BYTES` | optionnelles | Quota vidéo par compte (512 Mio), quota photo par compte (2 Gio, 409 `photo_quota_exceeded`) ; plafond du stockage des médias (20 Gio, 0 = sans plafond). |
+| `REGISTRATION_OPEN`, `ACCOUNT_DELETION_GRACE_DAYS` | optionnelles | Inscriptions ouvertes (`true`) ; délai de grâce avant suppression d'un compte (28 jours, 1 à 28). |
+| `SUPPORT_CONTACT` | optionnelle | Contact d'assistance et de modération ; vide : reprend `PRIVACY_CONTACT_EMAIL`. Ne jamais le mettre dans le dépôt. |
+| `SOURCE_COMMIT` | fournie par Coolify | Commit déployé, passé en argument de build `SAUVBUSARD_GIT_SHA` du serveur (version affichée par l'administration : `<version>+<commit>`). `unknown` hors Coolify. |
 | `PHOTO_BUCKET`, `BACKUP_LOCAL_BUCKET` | optionnelles | Défauts `sauvbusard-photos`, `sauvbusard-backup`. |
 | `BACKUP_S3_*` | optionnelles | Voir section 7 (sauvegarde hors site). |
+
+### 4 bis. Adresse du visiteur (limites de débit)
+
+Le serveur ne garde jamais l'adresse d'un visiteur (mémoire seulement, pour les limites de débit). Elle est résolue ainsi : point de départ, l'adresse du pair TCP ; si ce pair est dans `TRUSTED_PROXIES`, `X-Forwarded-For` est remonté de droite à gauche tant que le saut courant est de confiance, et le premier saut hors liste est le client. `CLIENT_IP_HEADER` (ex. `CF-Connecting-IP`) n'est lu que si toute la chaîne (pair et chaque entrée de `X-Forwarded-For`) est dans `TRUSTED_PROXIES`, c'est-à-dire si la requête est vraiment passée par le tunnel ; une requête arrivée directement en IPv6 sur Traefik porte un `X-Forwarded-For` avec l'adresse du visiteur, hors liste, donc l'en-tête forgé est ignoré. Les adresses IPv6 sont regroupées par /64 (un visiteur en contrôle un bloc entier), les IPv4 restent exactes, `::ffff:a.b.c.d` est ramené à `a.b.c.d`.
+
+Comportement par défaut (les deux variables vides) : aucune confiance, l'adresse retenue est celle du pair TCP, donc la vue de Traefik (son adresse sur le réseau Docker). Aucun en-tête ne peut être falsifié, mais tous les visiteurs partagent alors un seul compteur (10 connexions par minute pour tout le site). Le conteneur ne fait pas confiance par défaut à la plage Docker de Traefik : elle varie d'une installation à l'autre, et une plage trop large étendrait la confiance à d'autres conteneurs ; c'est donc au propriétaire de la déclarer.
+
+Valeurs à saisir pour la chaîne Cloudflare, `cloudflared`, Traefik :
+
+1. Plage du réseau Docker de Coolify (adresse de Traefik vue par le serveur) : sur l'hôte Coolify, `docker network inspect coolify --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'` (ou le réseau de la ressource, `docker inspect <conteneur server> --format '{{json .NetworkSettings.Networks}}'`).
+2. Adresse LAN de l'hôte `cloudflared` (LXC 104), celle que Traefik voit comme pair : `ip -4 addr` dans le conteneur du tunnel, ou la ligne de `docker logs coolify-proxy` du premier accès.
+3. `TRUSTED_PROXIES=<plage Docker>,<adresse LAN de cloudflared>` (par exemple `172.18.0.0/16,192.168.1.20`) et `CLIENT_IP_HEADER=CF-Connecting-IP`. Ajouter l'adresse de HAProxy seulement pour que les accès depuis le réseau local passent aussi par ce chemin (ils n'ont pas `CF-Connecting-IP` : l'adresse retenue est alors celle de HAProxy).
+
+Vérifier après le déploiement : au démarrage, le journal du serveur contient `client address policy` avec `trusted_proxies=[...] client_ip_header=...` (configuration seulement, jamais d'adresse de visiteur). Pour confirmer la résolution : `RUST_LOG=info,sauvbusard_server=debug` temporairement, une requête `POST /api/v1/auth/login` avec un mauvais mot de passe depuis deux réseaux différents, et lire les lignes `client address resolved` (niveau debug uniquement) ; elles doivent donner deux adresses différentes, la vôtre et non celle de `cloudflared` ou de Traefik. Remettre `RUST_LOG` ensuite. Test sans journal : 11 connexions ratées de suite depuis un réseau donnent 429, et une connexion depuis un autre réseau (téléphone en 4G) passe encore.
 
 Attention : `SERVICE_PASSWORD_64_SNAPSHOTSALT` doit rester stable (changer le sel change tous les pseudonymes `observer_pid` publiés) ; `SERVICE_PASSWORD_64_JWT` invalide les sessions s'il change (les utilisateurs se reconnectent). `SERVICE_PASSWORD_S3KEY` / `SERVICE_PASSWORD_64_S3SECRET` : si l'un change, changer les deux (Garage ne permet pas de recréer une clé supprimée avec le même identifiant, et `s3-init` échoue volontairement si le secret diffère pour un identifiant existant). Les anciennes clés restent valables dans Garage, sans conséquence.
 
@@ -81,38 +105,45 @@ openssl rand -hex 16   # identifiant de clé S3
 - **Dépôt public sans app / clé de déploiement** : onglet **Webhooks**, copier l'URL « GitHub » des webhooks Git manuels, saisir un secret long aléatoire (`openssl rand -hex 32`) dans « GitHub Webhook Secret », puis dans GitHub : dépôt, **Settings**, **Webhooks**, **Add webhook** (URL copiée, même secret, type `application/json`, événement « Push » uniquement). Puis activer « Deploy on push ».
 - Protéger `main` (PR obligatoires et CI verte) : un push sur `main` met en production.
 
-Le premier build compile le serveur Rust, le site Vite et l'app Flutter web : prévoir plusieurs minutes. Les builds suivants réutilisent le cache Docker par couche (dépendances Cargo, pnpm et Pub séparées du code source).
+Le premier build compile le serveur Rust, le module jpegli WebAssembly (image `emscripten/emsdk` épinglée) et le site Vite : prévoir plusieurs minutes. Les builds suivants réutilisent le cache Docker par couche (module jpegli tant que `web/wasm/jpegli/` ne change pas, dépendances pnpm séparées du code source). Comme `SOURCE_COMMIT` change à chaque commit, l'étape `cargo build` du serveur est refaite à chaque déploiement (environ une minute avec le cache de compilation BuildKit si Coolify le conserve, trois minutes à froid).
+
+La CI (`ci.yml`, jobs `docker-compose` et `docker-build`) valide `docker-compose.yml` et construit les deux images quand `deploy/**`, un Dockerfile, le compose ou un fichier de verrouillage change, avant la fusion sur `main`.
 
 ## 6. Premier démarrage
 
 1. **Deploy**. Suivre les logs : `s3-init` affiche `layout applied`, `key imported`, `bucket … ready` puis se termine ; `db-restore` affiche `no matching backups found` (base neuve) ; `server` devient sain.
-2. Créer le premier compte administrateur. Le conteneur du serveur est « distroless » (aucun shell) : le terminal web de Coolify ne fonctionne pas pour lui. Se connecter en SSH à l'hôte Coolify :
+2. Créer le premier compte administrateur. Le conteneur du serveur est « distroless » (aucun shell) : le terminal web de Coolify ne fonctionne pas pour lui. Se connecter en SSH à l'hôte Coolify. La commande n'a ni email ni nom d'utilisateur de connexion : l'identifiant est le pseudonyme. Passer le mot de passe par l'entrée standard (`-i` et `--password-stdin`) pour qu'il n'apparaisse ni dans la liste des processus ni dans l'historique du shell :
 
    ```bash
-   docker exec "$(docker ps --format '{{.Names}}' | grep '^server-')" \
-     /usr/local/bin/sauvbusard-server create-admin \
-     --email admin@example.test --pseudonym <pseudonyme> --password '<mot de passe de 10 caractères minimum>'
+   read -rs -p 'Mot de passe (10 caractères minimum) : ' PW; echo
+   printf '%s\n' "$PW" | docker exec -i "$(docker ps --format '{{.Names}}' | grep '^server-')" \
+     /usr/local/bin/sauvbusard-server create-admin --pseudonym <pseudonyme> --password-stdin
+   unset PW
    ```
 
-   Utiliser l'adresse et le mot de passe réels ; l'historique du shell les conserve (préfixer la commande par un espace si `HISTCONTROL=ignorespace`, ou purger l'historique).
-3. Vérifications :
+   La commande affiche l'identifiant du compte puis 10 codes de secours, montrés une seule fois : les noter dans le gestionnaire de mots de passe. Le serveur lit `ACCOUNT_SECRETS_KEY` dans l'environnement du conteneur ; aucune option supplémentaire n'est nécessaire.
+3. Activer la double authentification de l'administrateur (obligatoire pour toute route d'administration) : ouvrir `https://bird.bb-bbb.com/`, se connecter avec le pseudonyme, aller dans **Compte** puis **Sécurité** (`/compte/securite`), saisir le mot de passe, scanner le QR code (ou saisir la clé) dans une application TOTP, puis saisir le premier code. La session passe en 2FA et la section **Administration** devient utilisable ; les inscriptions en attente s'y valident. Mot de passe oublié ou 2FA perdue : `reset-password --pseudonym <p>` et `reset-2fa --pseudonym <p>` se lancent de la même façon (`docker exec`).
+4. Santé des services : chaque service durable (`s3`, `server`, `backup`, `web`) déclare un `healthcheck` dans `docker-compose.yml`, que Coolify affiche (« Running (healthy) »). Les services à exécution unique `s3-init` et `db-restore` portent `exclude_from_hc: true` : leur arrêt normal ne dégrade pas l'état de la pile. Cette clé est propre à Coolify ; pour valider le fichier avec Docker seul : `grep -v '^    exclude_from_hc:' docker-compose.yml | docker compose -f - config -q`.
+5. Vérifications :
 
    ```bash
    curl -fsS https://api-bird.bb-bbb.com/api/v1/health            # {"db":"ok","status":"ok",...}
    curl -fsS https://api-bird.bb-bbb.com/snapshot/manifest.json   # snapshot public
    curl -fsSI https://bird.bb-bbb.com/                            # 200 text/html
-   curl -fsSI https://bird.bb-bbb.com/app/                        # 200 text/html
+   curl -fsSI https://bird.bb-bbb.com/app/                        # 308 vers /
    curl -fsS https://bird.bb-bbb.com/legal.json                   # contact RGPD relayé depuis l'API
    ```
 
-   Ouvrir `https://bird.bb-bbb.com/` : le site charge le snapshot depuis l'API (CORS limité à `PUBLIC_SITE_URL`). Ouvrir `https://bird.bb-bbb.com/app/`, se connecter avec le compte créé.
-4. Pointer les builds mobiles sur l'API : `API_BASE_URL=https://api-bird.bb-bbb.com` dans le workflow de release des apps.
+   Ouvrir `https://bird.bb-bbb.com/` : le site charge le snapshot depuis l'API (CORS limité à `PUBLIC_SITE_URL`). Se connecter avec le compte créé. Le cookie de session (`sb_refresh`) est posé par `api-bird.bb-bbb.com` (`Secure`, `HttpOnly`, `SameSite=Strict`, chemin `/api/v1/auth`) : les deux noms partageant le domaine enregistrable `bb-bbb.com`, le navigateur le renvoie depuis le site. Si le site et l'API étaient sur deux domaines différents, la connexion cesserait de fonctionner.
+6. Pointer les builds mobiles sur l'API : `API_BASE_URL=https://api-bird.bb-bbb.com` dans le workflow de release des apps.
 
 ## 7. Sauvegarde et restauration
 
 **Base SQLite** : Litestream réplique en continu (toutes les 10 s) `/data/busard.db` vers le bucket `sauvbusard-backup` de Garage (chemin `busard.db`). Pour une copie hors site, renseigner dans Coolify :
 
 `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` (et éventuellement `BACKUP_S3_PATH`). Tout champ laissé vide reprend la valeur interne par défaut. Redéployer ensuite : la restauration automatique relit alors la réplique hors site.
+
+Litestream expose ses métriques sur `backup:9090` dans le réseau du compose seulement (port non publié) ; le serveur les lit (`LITESTREAM_METRICS_URL`, déjà branchée) pour afficher la dernière réplication réussie dans l'état de l'administration.
 
 **Photos** : elles ne sont stockées que dans le volume `s3-data` (Garage, une seule copie). À sauvegarder séparément : sauvegarde de volume Coolify vers S3, ou instantané du disque de l'hôte.
 
@@ -140,7 +171,7 @@ Perte maximale : la dernière dizaine de secondes de commits.
 - **Mise à jour** : merger sur `main` ; Coolify construit puis remplace les conteneurs. Les migrations de la base s'appliquent au démarrage du serveur : elles doivent rester rétrocompatibles (la version précédente doit pouvoir tourner sur le schéma migré).
 - **Retour arrière** : dans Coolify, **Deployments**, relancer le déploiement du commit précédent (**Redeploy** sur l'entrée voulue, ou `git revert` puis push sur `main`, voie préférée car elle laisse une trace). Les données (volumes `data`, `s3-data`) ne sont pas touchées. Si une migration non rétrocompatible a été appliquée, restaurer la base d'avant migration (`-timestamp` de la section 7) avant de redéployer l'ancienne version.
 - **Garage** : la version est figée par `GARAGE_VERSION` dans `deploy/garage/Dockerfile` (il n'existe pas de tag flottant). Lire les notes de version avant de changer de version majeure.
-- **Flutter** : le build suit la branche `stable` (`FLUTTER_REF`). Pour forcer une mise à jour du SDK, relancer un déploiement sans cache (**Force rebuild**).
+- **Node** : l'image de build suit `node:lts-alpine` et pnpm la version de `packageManager`. Pour forcer une mise à jour, relancer un déploiement sans cache (**Force rebuild**).
 
 ## 9. Limites connues de cette procédure
 

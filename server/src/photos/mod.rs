@@ -1,9 +1,6 @@
-mod process;
-
-pub use process::{Processed, process_image};
-
 use crate::config::{Config, PhotoStoreKind};
 use bytes::Bytes;
+use chrono::{DateTime, Utc};
 use object_store::path::Path as StorePath;
 use object_store::{ObjectStore, ObjectStoreExt, PutPayload};
 use std::future::Future;
@@ -16,6 +13,15 @@ pub trait PhotoStore: Send + Sync {
     fn put<'a>(&'a self, key: &'a str, data: Bytes) -> StoreFuture<'a, ()>;
     fn get<'a>(&'a self, key: &'a str) -> StoreFuture<'a, Option<Bytes>>;
     fn delete<'a>(&'a self, key: &'a str) -> StoreFuture<'a, ()>;
+    fn size<'a>(&'a self, key: &'a str) -> StoreFuture<'a, Option<u64>>;
+    fn get_range<'a>(&'a self, key: &'a str, start: u64, end: u64) -> StoreFuture<'a, Bytes>;
+    fn list<'a>(&'a self, prefix: &'a str) -> StoreFuture<'a, Vec<StoredObject>>;
+}
+
+pub struct StoredObject {
+    pub key: String,
+    pub size: u64,
+    pub last_modified: DateTime<Utc>,
 }
 
 pub struct ObjectPhotoStore {
@@ -78,6 +84,44 @@ impl PhotoStore for ObjectPhotoStore {
         })
     }
 
+    fn size<'a>(&'a self, key: &'a str) -> StoreFuture<'a, Option<u64>> {
+        Box::pin(async move {
+            match self.inner.head(&StorePath::from(key)).await {
+                Ok(m) => Ok(Some(m.size)),
+                Err(object_store::Error::NotFound { .. }) => Ok(None),
+                Err(e) => Err(e.to_string()),
+            }
+        })
+    }
+
+    fn get_range<'a>(&'a self, key: &'a str, start: u64, end: u64) -> StoreFuture<'a, Bytes> {
+        Box::pin(async move {
+            self.inner
+                .get_range(&StorePath::from(key), start..end)
+                .await
+                .map_err(|e| e.to_string())
+        })
+    }
+
+    fn list<'a>(&'a self, prefix: &'a str) -> StoreFuture<'a, Vec<StoredObject>> {
+        Box::pin(async move {
+            let found = self
+                .inner
+                .list_with_delimiter(Some(&StorePath::from(prefix)))
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok(found
+                .objects
+                .into_iter()
+                .map(|m| StoredObject {
+                    key: m.location.to_string(),
+                    size: m.size,
+                    last_modified: m.last_modified,
+                })
+                .collect())
+        })
+    }
+
     fn delete<'a>(&'a self, key: &'a str) -> StoreFuture<'a, ()> {
         Box::pin(async move {
             match self.inner.delete(&StorePath::from(key)).await {
@@ -101,4 +145,14 @@ pub fn full_key(id: &str) -> String {
 
 pub fn thumb_key(id: &str) -> String {
     format!("photos/{id}_thumb.jpg")
+}
+
+pub const MEMBERSHIP_CARD_PREFIX: &str = "private/membership-cards/";
+
+pub fn membership_card_key() -> String {
+    use rand::RngCore;
+    let mut token = [0u8; 32];
+    rand::rngs::OsRng.fill_bytes(&mut token);
+    let hex: String = token.iter().map(|b| format!("{b:02x}")).collect();
+    format!("{MEMBERSHIP_CARD_PREFIX}{hex}.jpg")
 }

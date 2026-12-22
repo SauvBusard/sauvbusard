@@ -9,7 +9,7 @@ const doc = `# Livre
 
 ## 1. Parcours
 
-### P01 Connexion — app, web-app
+### P01 Connexion — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
@@ -101,4 +101,31 @@ test('missing source trees are skipped with a warning', () => {
   const r = checkCoverage({ parcoursText: doc, root: tree({}), allowMissingTests: true })
   assert.deepEqual(r.errors, [])
   assert.ok(r.warnings.length >= 2)
+})
+
+test('--only web ignores app steps and keys', () => {
+  const root = tree({ ...good, 'app/integration_test/p01_test.dart': "qaStep(t, 'P01.01', 'a');", 'app/lib/features/auth/auth_keys.dart': "const a = 'other.key';" })
+  const all = checkCoverage({ parcoursText: doc, root })
+  assert.ok(all.errors.some((e) => e.includes('P01.02')))
+  const web = checkCoverage({ parcoursText: doc, root, only: 'web' })
+  assert.deepEqual(web.errors, [])
+})
+
+test('a step declared « Non automatisé » is exempt and others are still required', () => {
+  const text = doc.replace('| 1 | Ouvrir | Tuiles | `dash.tile.pairs_observed` |', '| 1 | Ouvrir | Tuiles | `dash.tile.pairs_observed` |\n| 2 | Fermer | Rien | `dash.tile.pairs_observed` |\n\nNon automatisé : 2 (raison).')
+  const root = tree(good)
+  const r = checkCoverage({ parcoursText: text, root, only: 'web' })
+  assert.deepEqual(r.errors, [])
+  const strict = checkCoverage({ parcoursText: text.replace('Non automatisé : 2 (raison).', ''), root, only: 'web' })
+  assert.ok(strict.errors.some((e) => e.includes('P02.02')))
+})
+
+test('lettered steps are matched with their two-digit id', () => {
+  const lettered = doc.replace('| 2 | Choisir', '| 1b | Aide | Texte | `auth.login.screen` |\n| 2 | Choisir')
+  const p = parseParcours(lettered)
+  assert.deepEqual(p.scenarios[0].steps.map((s) => s.id), ['P01.01', 'P01.01b', 'P01.02'])
+  const missing = checkCoverage({ parcoursText: lettered, root: tree(good) })
+  assert.ok(missing.errors.some((e) => e.startsWith('(3)') && e.includes('P01.01b')))
+  const root = tree({ ...good, 'app/integration_test/p01_test.dart': "qaStep(t, 'P01.01', 'a'); qaBug(t, 'P01.01b', 'x', 'y', () {}); qaStep(t, 'P01.02', 'b');" })
+  assert.deepEqual(checkCoverage({ parcoursText: lettered, root }).errors, [])
 })

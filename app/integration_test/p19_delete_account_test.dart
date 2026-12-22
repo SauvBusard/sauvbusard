@@ -12,8 +12,10 @@ Future<void> deleteAccount(WidgetTester tester, String mode, String password) as
   await tapQa(tester, 'settings.delete_account');
   await waitFor(tester, byQa('delete.screen'));
   await tapQa(tester, mode);
+  await setSwitch(tester, 'delete.immediate', true);
   await enterQa(tester, 'delete.password', password);
   await tapQa(tester, 'delete.confirm');
+  await tapQa(tester, 'delete.confirm_dialog.confirm');
 }
 
 void main() {
@@ -26,7 +28,7 @@ void main() {
         .cast<Map<String, dynamic>>()
         .firstWhere((o) => o['id'] == ids['OBS_PARTANT_1']);
     await launchApp(tester);
-    await loginAs(tester, 'partant@example.test');
+    await loginAs(tester, 'obs_partant');
 
     await qaStep(tester, 'P19.01', 'Réglages : Supprimer mon compte', () async {
       await tapQa(tester, 'shell.nav.settings');
@@ -38,25 +40,28 @@ void main() {
 
     await qaStep(tester, 'P19.02', 'Mauvais mot de passe', () async {
       await tapQa(tester, 'delete.mode.anonymise');
+      await setSwitch(tester, 'delete.immediate', true);
       await enterQa(tester, 'delete.password', 'mauvais-mdp-123');
       await tapQa(tester, 'delete.confirm');
+      await tapQa(tester, 'delete.confirm_dialog.confirm');
       await expectTextIn(tester, 'delete.error', contains('Mot de passe incorrect'));
     });
 
     await qaStep(tester, 'P19.03', 'Bon mot de passe', () async {
       await enterQa(tester, 'delete.password', qaPassword);
       await tapQa(tester, 'delete.confirm');
+      await tapQa(tester, 'delete.confirm_dialog.confirm');
       await waitFor(tester, byQa('auth.login.screen'));
       await expectTextIn(tester, 'auth.account_deleted', contains('Compte supprimé'));
     });
 
     await qaStep(tester, 'P19.04', 'Se reconnecter avec ce compte', () async {
-      await loginFromLoginScreen(tester, 'partant@example.test');
-      await expectTextIn(tester, 'auth.error', contains('Email ou mot de passe incorrect'));
+      await loginFromLoginScreen(tester, 'obs_partant');
+      await expectTextIn(tester, 'auth.error', contains('Pseudonyme ou mot de passe incorrect'));
     });
 
     await qaStep(tester, 'P19.05', 'Alice ouvre une ancienne observation de obs_partant', () async {
-      await enterQa(tester, 'auth.login.email', 'alice@example.test');
+      await enterQa(tester, 'auth.login.email', 'obs_alice');
       await enterQa(tester, 'auth.login.password', qaPassword);
       await tapQa(tester, 'auth.login.submit');
       await waitFor(tester, byQa('shell.nav.map'));
@@ -74,13 +79,13 @@ void main() {
 
     await qaStep(tester, 'P19.06', 'obs_partant2 : supprimer aussi mes observations', () async {
       await logoutViaSettings(tester);
-      await loginFromLoginScreen(tester, 'partant2@example.test');
+      await loginFromLoginScreen(tester, 'obs_partant2');
       await waitFor(tester, byQa('shell.nav.map'));
       await deleteAccount(tester, 'delete.mode.delete', qaPassword);
       await waitFor(tester, byQa('auth.login.screen'));
       await expectTextIn(tester, 'auth.account_deleted', contains('Compte supprimé'));
       final api = QaApi();
-      await api.login(tester, 'alice@example.test');
+      await api.login(tester, 'obs_alice');
       try {
         await api.get(tester, '/api/v1/observations/${ids['OBS_PARTANT2_1']}');
         fail('observation de obs_partant2 encore présente');

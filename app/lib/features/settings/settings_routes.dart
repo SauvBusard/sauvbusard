@@ -2,17 +2,35 @@ import 'package:go_router/go_router.dart';
 
 import 'about_screen.dart';
 import 'audit_screen.dart';
+import 'blocked_screen.dart';
 import 'delete_account_screen.dart';
+import 'edit_profile_screen.dart';
+import 'membership_card_screen.dart';
+import 'my_reports_screen.dart';
+import 'security_journal_screen.dart';
+import 'security_screen.dart';
 import 'settings_screen.dart';
+import 'trash/trash_routes.dart';
+
+GoRoute _page(String path, GoRouterWidgetBuilder builder) =>
+    GoRoute(path: path, builder: builder);
 
 List<RouteBase> settingsRoutes() => [
-  GoRoute(
-    path: '/settings',
-    builder: (_, _) => const SettingsScreen(),
-    routes: [
-      GoRoute(path: 'delete', builder: (_, _) => const DeleteAccountScreen()),
-      GoRoute(path: 'audit', builder: (_, _) => const AuditScreen()),
-    ],
+  _page('/settings', (_, _) => const SettingsScreen()),
+  _page('/settings/profile', (_, _) => const EditProfileScreen()),
+  _page('/settings/security', (_, _) => const SecurityScreen()),
+  _page('/settings/security/journal', (_, _) => const SecurityJournalScreen()),
+  _page(
+    '/settings/membership-card',
+    (_, state) => MembershipCardScreen(
+      autoStart: state.uri.queryParameters['replace'] == '1',
+    ),
   ),
-  GoRoute(path: '/about', builder: (_, _) => const AboutScreen()),
+  _page('/settings/membership-card/view', (_, _) => const MembershipCardViewerScreen()),
+  _page('/settings/blocked', (_, _) => const BlockedScreen()),
+  _page('/settings/reports', (_, _) => const MyReportsScreen()),
+  _page('/settings/delete', (_, _) => const DeleteAccountScreen()),
+  _page('/settings/audit', (_, _) => const AuditScreen()),
+  _page('/about', (_, _) => const AboutScreen()),
+  ...trashRoutes(),
 ];

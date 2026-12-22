@@ -1,5 +1,5 @@
 use crate::app::AppState;
-use crate::auth::{password, valid_email, valid_password, valid_pseudonym};
+use crate::auth::{accounts, password, valid_password, valid_pseudonym};
 use crate::config::{Cli, Command, Config};
 use crate::{db, photos, retention, routes, seed, snapshot};
 use std::error::Error;
@@ -7,6 +7,24 @@ use std::net::SocketAddr;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 type BoxResult = Result<(), Box<dyn Error>>;
+
+const CLI_ACTOR: &str = "cli";
+
+async fn cli_state(config: Config) -> Result<AppState, Box<dyn Error>> {
+    let pool = db::connect(&config.database_url).await?;
+    db::migrate(&pool).await?;
+    crate::geo::sync_blur(&pool, f64::from(config.blur_grid_m)).await?;
+    let store = photos::from_config(&config)?;
+    Ok(AppState::new(pool, config, store))
+}
+
+async fn user_id(state: &AppState, pseudonym: &str) -> Result<String, Box<dyn Error>> {
+    sqlx::query_scalar("SELECT id FROM users WHERE pseudonym = ?")
+        .bind(pseudonym)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or_else(|| "unknown pseudonym".into())
+}
 
 pub async fn run(cli: Cli) -> BoxResult {
     let command = cli.command.unwrap_or(Command::Serve);
@@ -16,16 +34,26 @@ pub async fn run(cli: Cli) -> BoxResult {
         Command::Migrate => {
             let pool = db::connect(&config.database_url).await?;
             db::migrate(&pool).await?;
+            crate::geo::sync_blur(&pool, f64::from(config.blur_grid_m)).await?;
             println!("migrations applied");
             Ok(())
         }
         Command::Seed { file } => {
             let pool = db::connect(&config.database_url).await?;
             db::migrate(&pool).await?;
+            crate::geo::sync_blur(&pool, f64::from(config.blur_grid_m)).await?;
             let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&file)?)?;
             let store = photos::from_config(&config)?;
             let state = AppState::new(pool, config, store);
-            println!("{}", seed::run(&state, &doc).await?);
+            println!(
+                "{}",
+                seed::run_in(
+                    &state,
+                    &doc,
+                    file.parent().unwrap_or(std::path::Path::new("."))
+                )
+                .await?
+            );
             Ok(())
         }
         Command::Snapshot { out } => {
@@ -38,40 +66,99 @@ pub async fn run(cli: Cli) -> BoxResult {
             Ok(())
         }
         Command::CreateAdmin {
-            email,
             pseudonym,
             password: pwd,
+            password_stdin,
         } => {
-            if !valid_email(&email) || !valid_pseudonym(&pseudonym) || !valid_password(&pwd) {
-                return Err("invalid email, pseudonym or password".into());
+            config.validate_account_settings()?;
+            let pwd = if password_stdin {
+                let line = std::io::read_to_string(std::io::stdin())?;
+                line.trim_end_matches(['\r', '\n']).to_string()
+            } else {
+                pwd.unwrap_or_default()
+            };
+            if !valid_pseudonym(&pseudonym) || !valid_password(&pwd) {
+                return Err("invalid pseudonym or password".into());
             }
-            let pool = db::connect(&config.database_url).await?;
-            db::migrate(&pool).await?;
+            let state = cli_state(config).await?;
             let hash = password::hash(pwd).await?;
             let id = uuid::Uuid::now_v7().to_string();
-            let now = crate::domain::time::now();
-            let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-            sqlx::query(
-                "INSERT INTO users (id, email, pseudonym, password_hash, role, locale, created_at, updated_at, last_seen_at)
-                 VALUES (?1, ?2, ?3, ?4, 'admin', 'fr', ?5, ?5, ?5)",
+            let now = state.clock.stamp();
+            let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+            if accounts::pseudonym_taken(&mut tx, &pseudonym, "").await? {
+                return Err("pseudonym already taken".into());
+            }
+            accounts::insert_user(
+                &mut tx,
+                &accounts::NewUser {
+                    id: &id,
+                    pseudonym: &pseudonym,
+                    display_name: None,
+                    password_hash: &hash,
+                    role: "admin",
+                    status: "active",
+                    registration_note: None,
+                    membership_card_state: "not_required",
+                    created_at: &now,
+                },
             )
-            .bind(&id)
-            .bind(&email)
-            .bind(&pseudonym)
-            .bind(hash)
-            .bind(&now)
-            .execute(&mut *tx)
             .await?;
-            crate::auth::record_consent(&mut tx, &id, &config.privacy_policy_version).await?;
+            crate::auth::record_consent(&mut tx, &id, &state.config.privacy_policy_version).await?;
+            accounts::event(&mut tx, &id, "registered", None, &now).await?;
+            accounts::event(&mut tx, &id, "approved", Some(CLI_ACTOR), &now).await?;
+            let codes = accounts::new_recovery_codes(&state, &mut tx, &id, &now)
+                .await
+                .map_err(|e| e.code)?;
+            accounts::admin_event(
+                &mut tx,
+                (CLI_ACTOR, CLI_ACTOR),
+                "user_approved",
+                ("user", &id),
+                &serde_json::json!({ "via": "create-admin" }),
+                &now,
+            )
+            .await?;
             tx.commit().await?;
             println!("admin created: {id}");
+            println!("recovery codes (shown once):");
+            for c in codes {
+                println!("{c}");
+            }
+            Ok(())
+        }
+        Command::ResetPassword { pseudonym } => {
+            config.validate_account_settings()?;
+            let state = cli_state(config).await?;
+            let id = user_id(&state, &pseudonym).await?;
+            let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+            let (code, _) =
+                accounts::issue_reset_code(&state, &mut tx, &id, (CLI_ACTOR, CLI_ACTOR))
+                    .await
+                    .map_err(|e| e.code)?;
+            tx.commit().await?;
+            println!(
+                "reset code (valid {} minutes, single use): {code}",
+                accounts::RESET_CODE_TTL_MIN
+            );
+            Ok(())
+        }
+        Command::Reset2fa { pseudonym } => {
+            config.validate_account_settings()?;
+            let state = cli_state(config).await?;
+            let id = user_id(&state, &pseudonym).await?;
+            let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+            accounts::reset_totp(&state, &mut tx, &id, (CLI_ACTOR, CLI_ACTOR)).await?;
+            tx.commit().await?;
+            println!("2FA removed, sessions revoked");
             Ok(())
         }
         Command::Purge => {
             let pool = db::connect(&config.database_url).await?;
             let store = photos::from_config(&config)?;
             let report = retention::purge(&pool, store.as_ref()).await?;
-            println!("purge done: {report:?}");
+            let state = AppState::new(pool, config, store);
+            let uploads = crate::media::upload::purge_abandoned(&state, state.clock.now()).await?;
+            println!("purge done: {report:?}, abandoned uploads removed: {uploads}");
             Ok(())
         }
         Command::Healthcheck => healthcheck(&config).await,
@@ -85,9 +172,11 @@ async fn serve(config: Config) -> BoxResult {
     }
     let pool = db::connect(&config.database_url).await?;
     db::migrate(&pool).await?;
+    crate::geo::sync_blur(&pool, f64::from(config.blur_grid_m)).await?;
     let store = photos::from_config(&config)?;
     let addr = config.bind_addr.clone();
     let state = AppState::new(pool, config, store);
+    tracing::info!(policy = %state.client_ip_policy.describe(), "client address policy");
     snapshot::spawn_scheduler(state.clone());
     retention::spawn_daily(state.clone());
     let app = routes::app(state);

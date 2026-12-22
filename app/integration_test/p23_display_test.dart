@@ -13,7 +13,7 @@ Future<void> tour(WidgetTester tester, String prefix) async {
   await waitFor(tester, byQa('capture.screen'));
   await settle(tester);
   await qaShot(tester, '$prefix.capture');
-  await goBack(tester);
+  await tapQa(tester, 'capture.close');
   await tapQa(tester, 'shell.nav.nests');
   await tapQa(tester, 'nests.new');
   await waitFor(tester, byQa('nest_form.screen'));
@@ -46,7 +46,7 @@ void main() {
 
   testWidgets('P23 Affichage', (tester) async {
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
 
     await qaStep(tester, 'P23.01', 'Thème sombre', () async {
       await tapQa(tester, 'shell.nav.settings');

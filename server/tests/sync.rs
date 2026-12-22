@@ -318,6 +318,8 @@ async fn possible_duplicates_on_detail() {
     let (s, _) = app.post("/observations", BOB, o).await;
     assert_eq!(s, StatusCode::CREATED);
     let (_, v) = app.get(&format!("/observations/{id}"), BOB).await;
+    assert_eq!(v["possible_duplicate_ids"], json!([]));
+    let (_, v) = app.get(&format!("/observations/{id}"), ADMIN).await;
     assert_eq!(v["possible_duplicate_ids"], json!([OBS_SENSITIVE]));
     let (_, list) = app.get("/observations?limit=1", BOB).await;
     assert!(list["items"][0].get("possible_duplicate_ids").is_none());

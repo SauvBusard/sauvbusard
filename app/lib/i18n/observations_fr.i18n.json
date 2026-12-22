@@ -1,11 +1,52 @@
 {
   "mine_title": "Mes saisies",
   "detail_title": "Observation",
-  "empty": "Aucune saisie pour l'instant",
+  "join_title": "Rejoindre",
+  "not_found": "Observation introuvable",
+  "load_error": "Impossible de charger cette observation. Vérifiez la connexion puis réessayez.",
+  "mine": {
+    "today": "Aujourd'hui",
+    "yesterday": "Hier",
+    "filter_all": "Toutes",
+    "filter_pending": "À envoyer",
+    "filter_error": "En erreur",
+    "filter_season": "Cette saison",
+    "filters_label": "Filtrer les saisies",
+    "title_line": "$species · $sex · $count",
+    "index": "indice $index",
+    "photos(plural)": {
+      "one": "$n photo",
+      "other": "$n photos"
+    },
+    "videos(plural)": {
+      "one": "$n vidéo",
+      "other": "$n vidéos"
+    },
+    "sensitive": "Observation sensible",
+    "sent": "Envoyée",
+    "pending": "En attente",
+    "error_label": "Erreur, toucher pour corriger",
+    "delete": "Supprimer",
+    "empty_title": "Aucune saisie pour l'instant",
+    "empty_message": "Votre première observation apparaîtra ici, même sans réseau.",
+    "empty_action": "Observer",
+    "filtered_empty_title": "Aucune saisie ne correspond",
+    "filtered_empty_message": "Changez de filtre pour retrouver vos saisies.",
+    "filtered_empty_action": "Tout afficher",
+    "load_error": "Impossible d'afficher vos saisies",
+    "item_label": "$species, $sex, $count, $when, $state"
+  },
   "pending_sync": "En attente d'envoi",
   "sent": "Envoyée",
-  "join_title": "Rejoindre",
   "sync_error": "Non envoyée : $message",
+  "sync_error_title": "Cette observation n'a pas pu être envoyée",
+  "groups": {
+    "when_where": "Quand et où",
+    "behaviour": "Comportement",
+    "marking": "Marquage",
+    "notes": "Notes",
+    "media": "Médias"
+  },
   "fields": {
     "species": "Espèce",
     "sex": "Sexe",
@@ -22,15 +63,30 @@
     "location_source": "Source de la position",
     "yes": "Oui"
   },
+  "summary": {
+    "count(plural)": {
+      "one": "$n individu",
+      "other": "$n individus"
+    },
+    "melanistic": "forme mélanique"
+  },
   "precision_exact": "Position exacte",
   "precision_exact_accuracy": "Position exacte (± $meters m)",
   "precision_blurred": "Position floutée (~$km km)",
+  "blurred_hint": "Position floutée pour les autres observateurs",
+  "sensitive_hint": "Observation sensible, floutée pour les autres",
   "source_gps": "GPS",
   "source_map": "Point choisi sur la carte",
+  "location_line": "$coordinates ($source)",
+  "map_unavailable": "Carte indisponible hors ligne",
   "author_deleted": "Utilisateur supprimé",
-  "score": "Score $value",
-  "vote_up": "Fiable ($count)",
-  "vote_down": "Douteuse ($count)",
+  "author_hidden": "Utilisateur masqué",
+  "author_line": "$pseudonym",
+  "author_open": "Voir le profil de $pseudonym",
+  "score": "Fiabilité $value (sur $votes votes)",
+  "score_none": "Pas encore de vote",
+  "vote_up": "Fiable · $count",
+  "vote_down": "Douteuse · $count",
   "vote_title": "Cette observation vous semble-t-elle fiable ?",
   "vote": {
     "not_counted_hint": "Votre vote sera compté après 7 jours et 3 observations",
@@ -40,10 +96,49 @@
     "generic": "Vote impossible pour le moment"
   },
   "duplicate_hint": "Doublon possible : $count saisie(s) proche(s) de la même espèce",
+  "menu": {
+    "label": "Plus d'actions",
+    "report": "Signaler",
+    "block": "Masquer cet utilisateur",
+    "edit": "Modifier",
+    "delete": "Supprimer"
+  },
   "delete": {
     "title": "Supprimer cette observation ?",
-    "body": "Elle disparaîtra de vos saisies et de la carte."
+    "body": "Elle disparaîtra de vos saisies et de la carte. Vous pourrez la retrouver 90 jours dans la corbeille.",
+    "toast": "Observation mise à la corbeille",
+    "undo": "Annuler",
+    "restored": "Observation restaurée"
   },
   "photo": "Photo $n",
-  "not_found": "Observation introuvable"
+  "photo_of": "Photo $n sur $total",
+  "video": "Vidéo $n",
+  "video_play": "Lire la vidéo $n, $duration",
+  "under_review": "En cours d'examen",
+  "media": {
+    "delete_video": "Supprimer la vidéo $n",
+    "delete_title": "Supprimer cette vidéo ?",
+    "delete_body": "Elle sera mise à la corbeille pendant 90 jours.",
+    "deleted": "Vidéo mise à la corbeille",
+    "delete_failed": "Suppression impossible pour le moment",
+    "hero_label": "Médias de l'observation, $count au total"
+  },
+  "viewer": {
+    "close": "Fermer",
+    "counter": "$n / $total",
+    "more": "Plus d'actions",
+    "report": "Signaler",
+    "unavailable": "Photo indisponible"
+  },
+  "player": {
+    "close": "Fermer le lecteur",
+    "more": "Plus d'actions",
+    "report": "Signaler",
+    "play": "Lecture",
+    "pause": "Pause",
+    "no_sound": "Sans son",
+    "unavailable": "La lecture n'est pas disponible sur cet appareil",
+    "error": "Lecture impossible pour le moment",
+    "seek": "Position dans la vidéo"
+  }
 }

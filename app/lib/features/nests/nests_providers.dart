@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -10,8 +13,13 @@ import '../../core/auth/session.dart';
 import '../../core/db/daos.dart';
 import '../../core/db/database.dart';
 import '../../core/db/db_provider.dart';
+import '../../core/device/photo_pipeline.dart';
+import '../../core/device/photo_source.dart';
 import '../../core/device/providers.dart';
 import '../../core/reference/codes.dart' as codes;
+import '../../core/sync/media_repository.dart';
+import '../../core/sync/sync_engine.dart';
+import 'nest_lifecycle.dart';
 import 'nest_record.dart';
 
 final localNestsProvider = StreamProvider<List<Nest>>(
@@ -21,6 +29,86 @@ final localNestsProvider = StreamProvider<List<Nest>>(
 final pendingNestIdsProvider = StreamProvider<Set<String>>(
   (ref) => ref.watch(outboxDaoProvider).watchPendingIds(OutboxEntity.nest),
 );
+
+class NestFilterNotifier extends Notifier<NestFilter> {
+  @override
+  NestFilter build() => NestFilter.active;
+
+  void select(NestFilter filter) => state = filter;
+}
+
+final nestFilterProvider = NotifierProvider<NestFilterNotifier, NestFilter>(
+  NestFilterNotifier.new,
+);
+
+final lastVisitsProvider = StreamProvider<Map<String, DateTime>>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return (db.select(db.nestVisits)..where((v) => v.deletedAt.isNull()))
+      .watch()
+      .map((rows) {
+    final out = <String, DateTime>{};
+    for (final v in rows) {
+      final known = out[v.nestId];
+      if (known == null || v.visitedAt.isAfter(known)) out[v.nestId] = v.visitedAt;
+    }
+    return out;
+  });
+});
+
+@immutable
+class NestListEntry {
+  const NestListEntry({
+    required this.nest,
+    required this.history,
+    required this.since,
+    required this.lastVisit,
+    required this.todo,
+    required this.pending,
+  });
+
+  final Nest nest;
+  final List<StatusEvent> history;
+  final DateTime? since;
+  final DateTime? lastVisit;
+  final bool todo;
+  final bool pending;
+
+  bool get blurred => nest.locationPrecision == 'blurred';
+}
+
+List<NestListEntry> buildNestEntries({
+  required List<Nest> nests,
+  required Map<String, DateTime> lastVisits,
+  required Set<String> pending,
+  required DateTime now,
+}) {
+  final entries = [
+    for (final n in nests)
+      () {
+        final history = parseHistory(n.statusHistory);
+        final since = statusSince(history, n.status) ?? n.createdAt;
+        final last = lastVisits[n.id];
+        return NestListEntry(
+          nest: n,
+          history: history,
+          since: since,
+          lastVisit: last,
+          todo: needsAction(
+            status: n.status,
+            now: now,
+            lastVisit: last,
+            since: since,
+          ),
+          pending: pending.contains(n.id),
+        );
+      }(),
+  ];
+  entries.sort((a, b) {
+    if (a.todo != b.todo) return a.todo ? -1 : 1;
+    return b.nest.updatedAt.compareTo(a.nest.updatedAt);
+  });
+  return entries;
+}
 
 Future<String?> _previewNationalCode(AppDatabase db, Nest n) async {
   final insee = n.communeInsee;
@@ -129,6 +217,162 @@ final nestDetailProvider = StreamProvider.autoDispose
   }
 });
 
+@immutable
+class NestPhotoView {
+  const NestPhotoView({
+    required this.id,
+    this.bytes,
+    this.urlThumb,
+    this.urlFull,
+    this.authorId,
+    this.underReview = false,
+    this.pendingUpload = false,
+  });
+
+  final String id;
+  final Uint8List? bytes;
+  final String? urlThumb;
+  final String? urlFull;
+  final String? authorId;
+  final bool underReview;
+  final bool pendingUpload;
+}
+
+@immutable
+class NestVideoView {
+  const NestVideoView({
+    required this.id,
+    this.urlPosterThumb,
+    this.durationMs,
+    this.sent = true,
+    this.authorId,
+    this.underReview = false,
+    this.posterBytes,
+    this.syncError,
+  });
+
+  factory NestVideoView.fromJson(Map<String, dynamic> json) => NestVideoView(
+        id: json['id'] as String,
+        urlPosterThumb: json['url_poster_thumb'] as String?,
+        durationMs: (json['duration_ms'] as num?)?.toInt(),
+        sent: json['status'] != 'uploading',
+        authorId: json['author_id'] as String?,
+        underReview: json['under_review'] as bool? ?? false,
+      );
+
+  final String id;
+  final String? urlPosterThumb;
+  final int? durationMs;
+  final bool sent;
+  final String? authorId;
+  final bool underReview;
+  final Uint8List? posterBytes;
+  final String? syncError;
+}
+
+@immutable
+class NestMedia {
+  const NestMedia({this.photos = const [], this.videos = const []});
+
+  final List<NestPhotoView> photos;
+  final List<NestVideoView> videos;
+}
+
+final nestMediaProvider = StreamProvider.autoDispose
+    .family<NestMedia, String>((ref, id) {
+  final repo = ref.watch(mediaRepositoryProvider);
+  final controller = StreamController<NestMedia>();
+  var photos = const <PhotosLocalData>[];
+  var videos = const <VideosLocalData>[];
+  var gotPhotos = false;
+  var gotVideos = false;
+  Map<String, dynamic>? remote;
+
+  NestMedia merge() {
+    final knownPhotos = {for (final p in photos) p.id};
+    final knownVideos = {for (final v in videos) v.id};
+    return NestMedia(
+      photos: [
+        for (final p in photos)
+          if (p.deletedAt == null)
+            NestPhotoView(
+              id: p.id,
+              bytes: p.data == null ? null : Uint8List.fromList(p.data!),
+              urlThumb: p.urlThumb,
+              urlFull: p.urlFull,
+              pendingUpload: p.uploadedAt == null,
+            ),
+        for (final raw in (remote?['photos'] as List<dynamic>? ?? const []))
+          if (!knownPhotos.contains((raw as Map<String, dynamic>)['id']))
+            NestPhotoView(
+              id: raw['id'] as String,
+              urlThumb: raw['url_thumb'] as String?,
+              urlFull: raw['url_full'] as String?,
+              authorId: raw['author_id'] as String?,
+              underReview: raw['under_review'] as bool? ?? false,
+            ),
+      ],
+      videos: [
+        for (final v in videos)
+          if (v.deletedAt == null)
+            NestVideoView(
+              id: v.id,
+              urlPosterThumb: v.urlPosterThumb,
+              durationMs: v.durationMs,
+              sent: v.readyAt != null,
+              posterBytes: v.posterThumb ?? v.poster,
+              syncError: v.syncError,
+            ),
+        for (final raw in (remote?['videos'] as List<dynamic>? ?? const []))
+          if (!knownVideos.contains((raw as Map<String, dynamic>)['id']))
+            NestVideoView.fromJson(raw),
+      ],
+    );
+  }
+
+  void emit() {
+    if (gotPhotos && gotVideos && !controller.isClosed) controller.add(merge());
+  }
+
+  final subs = [
+    repo.watchPhotos(nestId: id, includeDeleted: true).listen((rows) {
+      photos = rows;
+      gotPhotos = true;
+      emit();
+    }),
+    repo.watchVideos(nestId: id, includeDeleted: true).listen((rows) {
+      videos = rows;
+      gotVideos = true;
+      emit();
+    }),
+  ];
+  ref.onDispose(() {
+    for (final s in subs) {
+      s.cancel();
+    }
+    controller.close();
+  });
+  ref.read(apiClientProvider).get('/nests/$id', _jsonMap).then((json) {
+    remote = json;
+    emit();
+  }, onError: (Object _) {});
+  return controller.stream;
+});
+
+final nestPhotoBytesProvider =
+    FutureProvider.autoDispose.family<Uint8List, String>((ref, url) async {
+  final dio = ref.watch(dioProvider);
+  final origin = ref.watch(appConfigProvider).origin;
+  final response = await dio.get<List<int>>(
+    url.startsWith('http') ? url : '$origin$url',
+    options: Options(responseType: ResponseType.bytes),
+  );
+  if (response.statusCode != 200 || response.data == null) {
+    throw StateError('photo unavailable');
+  }
+  return Uint8List.fromList(response.data!);
+});
+
 class NestActions {
   NestActions(this._ref);
 
@@ -175,11 +419,13 @@ class NestActions {
     NestDetailData data,
     String target, {
     String? note,
+    DateTime? at,
   }) async {
     await ensureLocal(data);
     final row = await _db.nestsDao.nestById(data.nest.id);
     if (row == null) return;
     final now = _now;
+    final changedAt = at == null || at.isAfter(now) ? now : at.toUtc();
     final me = _ref.read(currentUserProvider);
     final history = (jsonDecode(row.statusHistory) as List<dynamic>)
       ..add(
@@ -188,7 +434,7 @@ class NestActions {
             id: const Uuid().v7(),
             from: row.status,
             to: target,
-            at: now,
+            at: changedAt,
             actor: me?.pseudonym,
             note: note,
           ),
@@ -212,6 +458,91 @@ class NestActions {
 
   Future<void> deleteNest(String id) =>
       _db.nestsDao.softDeleteNest(id, _now);
+
+  Future<void> restoreNest(String id) =>
+      _db.nestsDao.restoreNest(id, _now);
+
+  Future<void> restoreVisit(String id) =>
+      _db.nestsDao.restoreVisit(id, _now);
+
+  Future<void> restoreChick(String id) =>
+      _db.nestsDao.restoreChick(id, _now);
+
+  Future<bool> addPhoto(String nestId, PhotoOrigin origin) async {
+    final picked = await _ref.read(photoSourceProvider).pick(origin);
+    if (picked == null) return false;
+    final processed = await compressForUpload(picked.bytes);
+    await _db.into(_db.photosLocal).insert(
+          PhotosLocalCompanion.insert(
+            id: const Uuid().v7(),
+            nestId: Value(nestId),
+            data: Value(processed.bytes),
+            width: Value(processed.width),
+            height: Value(processed.height),
+            bytes: Value(processed.bytes.length),
+            createdAt: _now,
+          ),
+        );
+    unawaited(_ref.read(syncEngineProvider).syncNow());
+    return true;
+  }
+
+  Future<void> deletePhoto(NestPhotoView photo, String nestId) async {
+    final now = _now;
+    final existing = await (_db.select(_db.photosLocal)
+          ..where((p) => p.id.equals(photo.id)))
+        .getSingleOrNull();
+    if (existing == null) {
+      await _db.into(_db.photosLocal).insert(
+            PhotosLocalCompanion.insert(
+              id: photo.id,
+              nestId: Value(nestId),
+              createdAt: now,
+              uploadedAt: Value(now),
+              deletedAt: Value(now),
+              urlThumb: Value(photo.urlThumb),
+              urlFull: Value(photo.urlFull),
+            ),
+          );
+    } else if (existing.uploadedAt == null) {
+      await (_db.delete(_db.photosLocal)..where((p) => p.id.equals(photo.id)))
+          .go();
+      return;
+    } else {
+      await (_db.update(_db.photosLocal)..where((p) => p.id.equals(photo.id)))
+          .write(PhotosLocalCompanion(deletedAt: Value(now)));
+    }
+    unawaited(_ref.read(syncEngineProvider).syncNow());
+  }
+
+  Future<bool> restorePhoto(NestPhotoView photo, String nestId) =>
+      _ref.read(mediaRepositoryProvider).restorePhoto(
+            photo.id,
+            ifAbsent: PhotosLocalCompanion.insert(
+              id: photo.id,
+              nestId: Value(nestId),
+              createdAt: _now,
+              uploadedAt: Value(_now),
+              urlThumb: Value(photo.urlThumb),
+              urlFull: Value(photo.urlFull),
+            ),
+          );
+
+  Future<void> deleteVideo(String id) =>
+      _ref.read(mediaRepositoryProvider).deleteVideo(id);
+
+  Future<bool> restoreVideo(NestVideoView video, String nestId) =>
+      _ref.read(mediaRepositoryProvider).restoreVideo(
+            video.id,
+            ifAbsent: VideosLocalCompanion.insert(
+              id: video.id,
+              nestId: Value(nestId),
+              createdAt: _now,
+              readyAt: Value(_now),
+              durationMs: Value(video.durationMs ?? 0),
+              urlPosterThumb: Value(video.urlPosterThumb),
+            ),
+          );
 
   Future<void> deleteVisit(String id) => _db.nestsDao.softDeleteVisit(id, _now);
 

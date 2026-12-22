@@ -10,16 +10,33 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use chrono::Datelike;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection};
 
 fn require_admin(actor: &Actor) -> ApiResult<()> {
-    if actor.is_admin() {
-        Ok(())
-    } else {
-        Err(ApiError::forbidden("forbidden"))
-    }
+    actor.require_admin_session()
+}
+
+async fn audit(
+    conn: &mut SqliteConnection,
+    state: &AppState,
+    actor: &Actor,
+    action: &str,
+    target_type: &str,
+    target_id: &str,
+    detail: Value,
+) -> Result<(), sqlx::Error> {
+    crate::auth::accounts::admin_event(
+        conn,
+        (&actor.id, &actor.pseudonym),
+        action,
+        (target_type, target_id),
+        &detail,
+        &state.clock.stamp(),
+    )
+    .await
 }
 
 fn geo_json(body: Value) -> Response {
@@ -31,7 +48,28 @@ fn geo_json(body: Value) -> Response {
     res
 }
 
-async fn feature(conn: &mut SqliteConnection, id: &str) -> Result<Option<Value>, sqlx::Error> {
+async fn season_counts(
+    conn: &mut SqliteConnection,
+    season: i32,
+) -> Result<std::collections::HashMap<String, i64>, sqlx::Error> {
+    let rows = sqlx::query(
+        "SELECT sector_id, COUNT(*) AS n FROM nests WHERE season_year = ? AND deleted_at IS NULL AND sector_id IS NOT NULL GROUP BY sector_id",
+    )
+    .bind(season)
+    .fetch_all(conn)
+    .await?;
+    Ok(rows
+        .iter()
+        .map(|r| (r.get("sector_id"), r.get("n")))
+        .collect())
+}
+
+async fn feature(
+    conn: &mut SqliteConnection,
+    id: &str,
+    season: i32,
+    counts: Option<&std::collections::HashMap<String, i64>>,
+) -> Result<Option<Value>, sqlx::Error> {
     let Some(row) = sqlx::query("SELECT id, name, geometry FROM sectors WHERE id = ?")
         .bind(id)
         .fetch_optional(&mut *conn)
@@ -47,11 +85,24 @@ async fn feature(conn: &mut SqliteConnection, id: &str) -> Result<Option<Value>,
     .await?;
     let geometry: Value =
         serde_json::from_str(&row.get::<String, _>("geometry")).unwrap_or(Value::Null);
+    let nest_count = match counts {
+        Some(c) => c.get(id).copied().unwrap_or(0),
+        None => season_counts(&mut *conn, season)
+            .await?
+            .get(id)
+            .copied()
+            .unwrap_or(0),
+    };
     Ok(Some(json!({
         "type": "Feature",
         "id": row.get::<String, _>("id"),
         "geometry": geometry,
-        "properties": { "name": row.get::<String, _>("name"), "coordinator_pseudonyms": pseudonyms },
+        "properties": {
+            "name": row.get::<String, _>("name"),
+            "coordinator_pseudonyms": pseudonyms,
+            "season_year": season,
+            "season_nest_count": nest_count,
+        },
     })))
 }
 
@@ -60,9 +111,11 @@ pub async fn list_sectors(State(state): State<AppState>) -> ApiResult<Response> 
     let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM sectors ORDER BY name, id")
         .fetch_all(&mut *conn)
         .await?;
+    let season = state.clock.now().year();
+    let counts = season_counts(&mut conn, season).await?;
     let mut features = Vec::new();
     for id in ids {
-        if let Some(f) = feature(&mut conn, &id).await? {
+        if let Some(f) = feature(&mut conn, &id, season, Some(&counts)).await? {
             features.push(f);
         }
     }
@@ -147,7 +200,20 @@ pub async fn create_sector(
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     insert_sector(&mut tx, &id, &data, &time::now()).await?;
     geo::recompute_sectors(&mut tx).await?;
-    let f = feature(&mut tx, &id).await?.unwrap_or(Value::Null);
+    let season = state.clock.now().year();
+    let f = feature(&mut tx, &id, season, None)
+        .await?
+        .unwrap_or(Value::Null);
+    audit(
+        &mut tx,
+        &state,
+        &actor,
+        "sector_created",
+        "sector",
+        &id,
+        json!({}),
+    )
+    .await?;
     tx.commit().await?;
     let mut res = geo_json(f);
     *res.status_mut() = StatusCode::CREATED;
@@ -163,12 +229,26 @@ pub async fn put_sector(
     require_admin(&actor)?;
     let data = parse_sector(&body)?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    if feature(&mut tx, &id).await?.is_none() {
+    let season = state.clock.now().year();
+    if feature(&mut tx, &id, season, None).await?.is_none() {
         return Err(ApiError::not_found());
     }
     insert_sector(&mut tx, &id, &data, &time::now()).await?;
     geo::recompute_sectors(&mut tx).await?;
-    let f = feature(&mut tx, &id).await?.unwrap_or(Value::Null);
+    let season = state.clock.now().year();
+    let f = feature(&mut tx, &id, season, None)
+        .await?
+        .unwrap_or(Value::Null);
+    audit(
+        &mut tx,
+        &state,
+        &actor,
+        "sector_updated",
+        "sector",
+        &id,
+        json!({}),
+    )
+    .await?;
     tx.commit().await?;
     Ok(geo_json(f))
 }
@@ -189,6 +269,16 @@ pub async fn delete_sector(
         return Err(ApiError::not_found());
     }
     geo::recompute_sectors(&mut tx).await?;
+    audit(
+        &mut tx,
+        &state,
+        &actor,
+        "sector_deleted",
+        "sector",
+        &id,
+        json!({}),
+    )
+    .await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -213,12 +303,21 @@ pub async fn set_role(
         ));
     }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE id = ?")
+    let current: Option<String> = sqlx::query_scalar("SELECT role FROM users WHERE id = ?")
         .bind(&id)
-        .fetch_one(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
-    if exists == 0 {
+    let Some(current) = current else {
         return Err(ApiError::not_found());
+    };
+    if current == "admin"
+        && req.role != "admin"
+        && (id == actor.id || crate::auth::accounts::other_active_admins(&mut tx, &id).await? == 0)
+    {
+        return Err(ApiError::invalid(
+            "role",
+            "an administrator cannot demote themselves and one active administrator must remain",
+        ));
     }
     let sectors = if req.role == "coordinator" {
         req.sector_ids.unwrap_or_default()
@@ -251,6 +350,18 @@ pub async fn set_role(
             .execute(&mut *tx)
             .await?;
     }
+    let at = state.clock.stamp();
+    crate::auth::accounts::event(&mut tx, &id, "role_changed", Some(&actor.id), &at).await?;
+    audit(
+        &mut tx,
+        &state,
+        &actor,
+        "role_changed",
+        "user",
+        &id,
+        json!({ "role": req.role }),
+    )
+    .await?;
     let user = public_user(&mut tx, &id, &actor)
         .await?
         .ok_or_else(ApiError::not_found)?;
@@ -276,6 +387,21 @@ pub async fn list_audit(
     }
     if let Some(v) = p.get("actor_id") {
         qb.push(" AND actor_id = ").push_bind(v.clone());
+    }
+    match (p.get("entity_type"), p.get("entity_id")) {
+        (None, None) => {}
+        (None, Some(_)) => {
+            return Err(ApiError::invalid("entity_type", "required with entity_id"));
+        }
+        (Some(t), id) => {
+            if !["observation", "nest", "export"].contains(&t.as_str()) {
+                return Err(ApiError::invalid("entity_type", "unknown entity type"));
+            }
+            qb.push(" AND entity_type = ").push_bind(t.clone());
+            if let Some(id) = id {
+                qb.push(" AND entity_id = ").push_bind(id.clone());
+            }
+        }
     }
     if let Some((at, rid)) = pair_cursor(&p)? {
         let rid: i64 = rid

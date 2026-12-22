@@ -1,10 +1,13 @@
 use crate::app::AppState;
-use crate::auth::extract::{ApiJson, AuthUser};
+use crate::auth::accounts::{
+    confirm_identity, erase_user, event, other_active_admins, revoke_all_families, trash_content,
+};
+use crate::auth::extract::{ApiJson, GraceUser, MeUser};
+use crate::auth::session::{FamilySpec, family_flags};
 use crate::auth::{issue_pair, me_json, password, record_consent, valid_password, valid_pseudonym};
 use crate::domain::time;
 use crate::domain::{nests, observations};
 use crate::error::{ApiError, ApiResult, FieldError};
-use crate::photos::{full_key, thumb_key};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderValue, StatusCode, header};
@@ -15,23 +18,32 @@ use sqlx::Row;
 
 pub async fn get(
     State(state): State<AppState>,
-    AuthUser(actor): AuthUser,
+    GraceUser(actor): GraceUser,
 ) -> ApiResult<Json<Value>> {
     let mut conn = state.pool.acquire().await?;
-    let now = time::now();
+    let now = state.clock.stamp();
     sqlx::query("UPDATE users SET last_seen_at = ? WHERE id = ?")
         .bind(&now)
         .bind(&actor.id)
         .execute(&mut *conn)
         .await?;
     Ok(Json(
-        me_json(&mut conn, &actor.id, &state.config.privacy_policy_version).await?,
+        me_json(
+            &mut conn,
+            &actor.id,
+            (
+                &state.config.privacy_policy_version,
+                &state.config.terms_version,
+            ),
+            actor.mfa,
+        )
+        .await?,
     ))
 }
 
 pub async fn patch(
     State(state): State<AppState>,
-    AuthUser(actor): AuthUser,
+    MeUser(actor): MeUser,
     ApiJson(body): ApiJson<Value>,
 ) -> ApiResult<Json<Value>> {
     let mut errors = Vec::new();
@@ -70,13 +82,7 @@ pub async fn patch(
     }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     if let Some(p) = &pseudonym {
-        let taken: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE pseudonym = ? AND id != ?")
-                .bind(p)
-                .bind(&actor.id)
-                .fetch_one(&mut *tx)
-                .await?;
-        if taken > 0 {
+        if crate::auth::accounts::pseudonym_taken(&mut tx, p, &actor.id).await? {
             return Err(ApiError::conflict("pseudonym_taken"));
         }
         sqlx::query("UPDATE users SET pseudonym = ? WHERE id = ?")
@@ -104,7 +110,16 @@ pub async fn patch(
         .bind(&actor.id)
         .execute(&mut *tx)
         .await?;
-    let me = me_json(&mut tx, &actor.id, &state.config.privacy_policy_version).await?;
+    let me = me_json(
+        &mut tx,
+        &actor.id,
+        (
+            &state.config.privacy_policy_version,
+            &state.config.terms_version,
+        ),
+        actor.mfa,
+    )
+    .await?;
     tx.commit().await?;
     Ok(Json(me))
 }
@@ -112,75 +127,69 @@ pub async fn patch(
 #[derive(Deserialize)]
 pub struct DeleteReq {
     password: String,
+    code: Option<String>,
     observations: String,
+    #[serde(default)]
+    immediate: bool,
 }
 
 pub async fn delete(
     State(state): State<AppState>,
-    AuthUser(actor): AuthUser,
+    MeUser(actor): MeUser,
     ApiJson(req): ApiJson<DeleteReq>,
-) -> ApiResult<StatusCode> {
+) -> ApiResult<Response> {
     if req.observations != "anonymise" && req.observations != "delete" {
         return Err(ApiError::invalid(
             "observations",
             "must be anonymise or delete",
         ));
     }
-    let hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = ?")
-        .bind(&actor.id)
-        .fetch_one(&state.pool)
-        .await?;
-    if !password::verify(req.password, hash).await {
-        return Err(ApiError::unauthorized("invalid_credentials"));
-    }
+    super::security::throttle(&state, &actor.id)?;
+    confirm_identity(&state, &actor.id, req.password, req.code.as_deref(), false).await?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let mut photo_ids: Vec<String> = Vec::new();
-    if req.observations == "delete" {
-        photo_ids = sqlx::query_scalar(
-            "SELECT id FROM photos WHERE author_id = ?1
-             OR observation_id IN (SELECT id FROM observations WHERE author_id = ?1)
-             OR nest_id IN (SELECT id FROM nests WHERE author_id = ?1)",
-        )
-        .bind(&actor.id)
-        .fetch_all(&mut *tx)
-        .await?;
-        sqlx::query("DELETE FROM observations WHERE author_id = ?")
-            .bind(&actor.id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM nests WHERE author_id = ?")
-            .bind(&actor.id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM nest_visits WHERE author_id = ?")
-            .bind(&actor.id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM nest_chicks WHERE author_id = ?")
-            .bind(&actor.id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM photos WHERE author_id = ?")
-            .bind(&actor.id)
-            .execute(&mut *tx)
-            .await?;
+    if actor.is_admin() && other_active_admins(&mut tx, &actor.id).await? == 0 {
+        return Err(ApiError::invalid(
+            "role",
+            "at least one active administrator must remain",
+        ));
     }
+    if req.immediate {
+        tx.commit().await?;
+        erase_user(
+            &state.pool,
+            state.photos.as_ref(),
+            &actor.id,
+            &req.observations,
+        )
+        .await?;
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    let now = state.clock.now();
+    let at = time::fmt(now);
+    let due = time::fmt(
+        now + chrono::Duration::days(i64::from(state.config.account_deletion_grace_days.min(28))),
+    );
     sqlx::query(
-        "DELETE FROM nest_farmer_contacts WHERE nest_id IN (SELECT id FROM nests WHERE author_id = ?)",
+        "UPDATE users SET deletion_requested_at = ?, deletion_due_at = ?, deletion_mode = ?, updated_at = ? WHERE id = ?",
     )
+    .bind(&at)
+    .bind(&due)
+    .bind(&req.observations)
+    .bind(&at)
     .bind(&actor.id)
     .execute(&mut *tx)
     .await?;
-    sqlx::query("DELETE FROM users WHERE id = ?")
-        .bind(&actor.id)
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    for id in photo_ids {
-        let _ = state.photos.delete(&full_key(&id)).await;
-        let _ = state.photos.delete(&thumb_key(&id)).await;
+    revoke_all_families(&mut tx, &actor.id, &at).await?;
+    if req.observations == "delete" {
+        trash_content(&mut tx, &actor.id, &at).await?;
     }
-    Ok(StatusCode::NO_CONTENT)
+    event(&mut tx, &actor.id, "deletion_requested", None, &at).await?;
+    tx.commit().await?;
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(json!({ "deletion_due_at": due, "mode": req.observations })),
+    )
+        .into_response())
 }
 
 #[derive(Deserialize)]
@@ -191,46 +200,51 @@ pub struct PasswordReq {
 
 pub async fn change_password(
     State(state): State<AppState>,
-    AuthUser(actor): AuthUser,
+    MeUser(actor): MeUser,
+    headers: axum::http::HeaderMap,
     ApiJson(req): ApiJson<PasswordReq>,
-) -> ApiResult<Json<Value>> {
-    let hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = ?")
-        .bind(&actor.id)
-        .fetch_one(&state.pool)
-        .await?;
-    if !password::verify(req.current_password, hash).await {
-        return Err(ApiError::unauthorized("invalid_credentials"));
-    }
+) -> ApiResult<Response> {
+    super::security::throttle(&state, &actor.id)?;
+    crate::auth::accounts::check_password(&state, &actor.id, req.current_password).await?;
     if !valid_password(&req.new_password) {
         return Err(ApiError::invalid("new_password", "10 to 128 characters"));
     }
     let new_hash = password::hash(req.new_password)
         .await
         .map_err(ApiError::internal)?;
-    let now = time::now();
+    let at = state.clock.stamp();
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    sqlx::query("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?")
-        .bind(new_hash)
-        .bind(&now)
-        .bind(&actor.id)
-        .execute(&mut *tx)
-        .await?;
+    let flags = if actor.sid.is_empty() {
+        None
+    } else {
+        family_flags(&mut tx, &actor.sid).await?
+    };
     sqlx::query(
-        "UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
+        "UPDATE users SET password_hash = ?, password_changed_at = ?, updated_at = ? WHERE id = ?",
     )
-    .bind(&now)
+    .bind(new_hash)
+    .bind(&at)
+    .bind(&at)
     .bind(&actor.id)
     .execute(&mut *tx)
     .await?;
-    let family = uuid::Uuid::now_v7().to_string();
-    let pair = issue_pair(&state, &mut tx, &actor.id, actor.role.as_str(), &family).await?;
+    revoke_all_families(&mut tx, &actor.id, &at).await?;
+    event(&mut tx, &actor.id, "password_changed", None, &at).await?;
+    let mut spec = FamilySpec::new(&state, actor.mfa, false, false).device(&headers);
+    if let Some((_, web, expires)) = flags
+        && web
+    {
+        spec.web = true;
+        spec.expires_at = expires;
+    }
+    let out = issue_pair(&state, &mut tx, &actor.id, actor.role.as_str(), &spec).await?;
     tx.commit().await?;
-    Ok(Json(pair))
+    Ok(out.respond(StatusCode::OK))
 }
 
 pub async fn list_consents(
     State(state): State<AppState>,
-    AuthUser(actor): AuthUser,
+    MeUser(actor): MeUser,
 ) -> ApiResult<Json<Value>> {
     let rows = sqlx::query("SELECT privacy_policy_version, accepted_at FROM consents WHERE user_id = ? ORDER BY accepted_at DESC, rowid DESC")
         .bind(&actor.id)
@@ -253,7 +267,7 @@ pub struct ConsentReq {
 
 pub async fn give_consent(
     State(state): State<AppState>,
-    AuthUser(actor): AuthUser,
+    MeUser(actor): MeUser,
     ApiJson(req): ApiJson<ConsentReq>,
 ) -> ApiResult<Response> {
     if req.privacy_policy_version != state.config.privacy_policy_version {
@@ -274,34 +288,25 @@ pub async fn give_consent(
     Ok((StatusCode::CREATED, Json(consent_json(&row))).into_response())
 }
 
-pub async fn export(
-    State(state): State<AppState>,
-    AuthUser(actor): AuthUser,
-) -> ApiResult<Response> {
+pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> ApiResult<Response> {
     let mut conn = state.pool.acquire().await?;
     let grid = state.blur_grid();
-    let mut obs = Vec::new();
-    for row in sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "{} WHERE o.author_id = ? ORDER BY o.created_at, o.id",
         observations::SELECT
     )))
     .bind(&actor.id)
     .fetch_all(&mut *conn)
-    .await?
-    {
-        obs.push(observations::view_row(&mut conn, &row, &actor, grid, false).await?);
-    }
-    let mut nest_list = Vec::new();
-    for row in sqlx::query(sqlx::AssertSqlSafe(format!(
+    .await?;
+    let obs = observations::view_rows(&mut conn, &rows, &actor, grid, false, &state.signer).await?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "{} WHERE n.author_id = ? ORDER BY n.created_at, n.id",
         nests::SELECT
     )))
     .bind(&actor.id)
     .fetch_all(&mut *conn)
-    .await?
-    {
-        nest_list.push(nests::view_row(&mut conn, &row, &actor, grid).await?.0);
-    }
+    .await?;
+    let nest_list = nests::view_rows(&mut conn, &rows, &actor, grid, &state.signer).await?;
     let visits: Vec<Value> =
         sqlx::query("SELECT * FROM nest_visits WHERE author_id = ? ORDER BY created_at, id")
             .bind(&actor.id)
@@ -343,11 +348,64 @@ pub async fn export(
         .iter()
         .map(consent_json)
         .collect();
-    let user = me_json(&mut conn, &actor.id, &state.config.privacy_policy_version).await?;
+    let reports: Vec<Value> =
+        sqlx::query("SELECT * FROM reports WHERE reporter_id = ? ORDER BY created_at, id")
+            .bind(&actor.id)
+            .fetch_all(&mut *conn)
+            .await?
+            .iter()
+            .map(crate::routes::reports::report_json)
+            .collect();
+    let blocks: Vec<Value> = sqlx::query(
+        "SELECT blocked_id, created_at FROM user_blocks WHERE blocker_id = ? ORDER BY created_at",
+    )
+    .bind(&actor.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .iter()
+    .map(|r| json!({"user_id": r.get::<String, _>("blocked_id"), "created_at": r.get::<String, _>("created_at")}))
+    .collect();
+    let terms: Vec<Value> = sqlx::query(
+        "SELECT terms_version, accepted_at FROM terms_acceptances WHERE user_id = ? ORDER BY accepted_at",
+    )
+    .bind(&actor.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .iter()
+    .map(|r| json!({"terms_version": r.get::<String, _>("terms_version"), "accepted_at": r.get::<String, _>("accepted_at")}))
+    .collect();
+    let views: Vec<Value> =
+        sqlx::query("SELECT * FROM saved_views WHERE user_id = ? ORDER BY created_at, id")
+            .bind(&actor.id)
+            .fetch_all(&mut *conn)
+            .await?
+            .iter()
+            .map(crate::routes::views::view_json)
+            .collect();
+    let user = me_json(
+        &mut conn,
+        &actor.id,
+        (
+            &state.config.privacy_policy_version,
+            &state.config.terms_version,
+        ),
+        actor.mfa,
+    )
+    .await?;
+    let card_stored: bool =
+        sqlx::query_scalar("SELECT membership_card_key IS NOT NULL FROM users WHERE id = ?")
+            .bind(&actor.id)
+            .fetch_one(&mut *conn)
+            .await?;
     let body = json!({
         "generated_at": time::now(),
         "user": user,
+        "membership_card_url": card_stored.then_some("/api/v1/me/membership-card"),
         "consents": consents,
+        "terms_acceptances": terms,
+        "reports": reports,
+        "blocks": blocks,
+        "saved_views": views,
         "observations": obs,
         "nests": nest_list,
         "nest_visits": visits,

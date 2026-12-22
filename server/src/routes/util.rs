@@ -1,3 +1,4 @@
+use crate::domain::observations::Precondition;
 use crate::domain::reference::SPECIES;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult, FieldError};
@@ -118,4 +119,119 @@ pub fn int(p: &Params, key: &str) -> ApiResult<Option<i64>> {
 pub fn page(items: Vec<serde_json::Value>, next: Option<(String, String)>) -> serde_json::Value {
     let cursor = next.map(|(a, b)| encode_cursor(&[&a, &b]));
     serde_json::json!({ "items": items, "next_cursor": cursor })
+}
+
+pub fn if_match(headers: &axum::http::HeaderMap) -> ApiResult<Option<Precondition>> {
+    let Some(raw) = headers.get(axum::http::header::IF_MATCH) else {
+        return Ok(None);
+    };
+    raw.to_str()
+        .ok()
+        .and_then(Precondition::parse)
+        .map(Some)
+        .ok_or_else(|| ApiError::invalid("If-Match", "expected the version read from ETag"))
+}
+
+pub fn with_etag(record: serde_json::Value) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let etag = record
+        .get("updated_at")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|v| axum::http::HeaderValue::from_str(&format!("\"{v}\"")).ok());
+    let mut res = axum::Json(record).into_response();
+    if let Some(v) = etag {
+        res.headers_mut().insert(axum::http::header::ETAG, v);
+    }
+    res
+}
+
+pub fn stale_for(pre: &Option<Precondition>, record: serde_json::Value) -> ApiError {
+    let mut e = ApiError::stale(record);
+    if pre.is_some() {
+        e.status = axum::http::StatusCode::PRECONDITION_FAILED;
+    }
+    e
+}
+
+pub async fn stale_with_editor(
+    state: &crate::app::AppState,
+    actor: &crate::domain::actor::Actor,
+    pre: &Option<Precondition>,
+    table: &str,
+    id: &str,
+    record: serde_json::Value,
+) -> ApiResult<ApiError> {
+    let at = record
+        .get("updated_at")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string);
+    let visible = record
+        .get("location_precision")
+        .is_none_or(|p| p == "exact");
+    let mut e = stale_for(pre, record);
+    if let Some(at) = at {
+        let mut pseudonym = None;
+        if visible {
+            let mut conn = state.pool.acquire().await?;
+            let editor: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                "SELECT updated_by FROM {table} WHERE id = ?"
+            )))
+            .bind(id)
+            .fetch_optional(&mut *conn)
+            .await?
+            .flatten();
+            if let Some(editor) = editor
+                && !crate::moderation::is_blocked(&mut conn, &actor.id, Some(&editor)).await?
+            {
+                pseudonym = sqlx::query_scalar("SELECT pseudonym FROM users WHERE id = ?")
+                    .bind(&editor)
+                    .fetch_optional(&mut *conn)
+                    .await?;
+            }
+        }
+        e.last_edit = Some(Box::new((at, pseudonym)));
+    }
+    Ok(e)
+}
+
+pub fn view_of(p: &Params) -> ApiResult<bool> {
+    match p.get("view").map(String::as_str) {
+        None | Some("full") => Ok(false),
+        Some("summary") => Ok(true),
+        Some(_) => Err(ApiError::invalid("view", "must be full or summary")),
+    }
+}
+
+pub fn list_limit(p: &Params, summary: bool) -> ApiResult<i64> {
+    use crate::domain::listing::{FULL_LIMIT, SUMMARY_LIMIT};
+    limit(p, 100, if summary { SUMMARY_LIMIT } else { FULL_LIMIT })
+}
+
+pub fn text(p: &Params, key: &str, min: usize, max: usize) -> ApiResult<Option<String>> {
+    match p.get(key) {
+        None => Ok(None),
+        Some(s) => {
+            let s = s.trim();
+            let n = s.chars().count();
+            if n < min || n > max {
+                return Err(ApiError::invalid(
+                    key,
+                    &format!("between {min} and {max} characters"),
+                ));
+            }
+            Ok(Some(s.to_string()))
+        }
+    }
+}
+
+pub fn uuid_param(p: &Params, key: &str) -> ApiResult<Option<String>> {
+    match p.get(key) {
+        None => Ok(None),
+        Some(s) if crate::domain::spec::valid_id(s) => Ok(Some(s.clone())),
+        Some(_) => Err(ApiError::invalid(key, "must be a lowercase UUID")),
+    }
+}
+
+pub fn codes(c: crate::domain::reference::Codes) -> Vec<&'static str> {
+    c.iter().map(|(k, _)| *k).collect()
 }

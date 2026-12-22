@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -6,14 +5,13 @@ import 'support/harness.dart';
 import 'support/qa_step.dart';
 
 int count(WidgetTester tester, String key) =>
-    int.parse(RegExp(r'\((\d+)\)').firstMatch(textIn(tester, key))!.group(1)!);
+    int.parse(RegExp(r'·\s*(\d+)').firstMatch(textIn(tester, key))!.group(1)!);
 
 double score(WidgetTester tester) => double.parse(
   RegExp(r'(\d+,\d+)').firstMatch(textIn(tester, 'obs_detail.score'))!.group(1)!.replaceAll(',', '.'),
 );
 
-bool active(WidgetTester tester, String key) =>
-    find.descendant(of: byQa(key), matching: find.byType(FilledButton)).evaluate().isNotEmpty;
+bool active(WidgetTester tester, String key) => isActive(tester, key);
 
 Future<void> waitCount(WidgetTester tester, String key, int expected) async {
   final deadline = DateTime.now().add(qaWait());
@@ -33,7 +31,7 @@ void main() {
     final target = ids['OBS_BRUNO_PUBLIC']!;
     const at = LatLng(48.699, 5.905);
     await launchApp(tester);
-    await loginAs(tester, 'alice@example.test');
+    await loginAs(tester, 'obs_alice');
     late int up0;
     late int down0;
     late double score0;
@@ -41,7 +39,7 @@ void main() {
 
     await qaStep(tester, 'P10.01', 'Alice vote « Fiable »', () async {
       await openObservationFromMap(tester, target, at);
-      await waitFor(tester, byQa('obs_detail.vote_up'));
+      await revealQa(tester, 'obs_detail.vote_up');
       up0 = count(tester, 'obs_detail.vote_up');
       down0 = count(tester, 'obs_detail.vote_down');
       score0 = score(tester);
@@ -77,7 +75,7 @@ void main() {
 
     await qaStep(tester, 'P10.05', 'obs_novice vote « Fiable »', () async {
       await logoutViaSettings(tester);
-      await loginFromLoginScreen(tester, 'novice@example.test');
+      await loginFromLoginScreen(tester, 'obs_novice');
       await waitFor(tester, byQa('shell.nav.map'));
       await openObservationFromMap(tester, target, at);
       await tapQa(tester, 'obs_detail.vote_up');

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ZONES } from './zones.mjs'
@@ -56,15 +56,27 @@ const dateOnly = (year, month, day) => new Date(Date.UTC(year, month - 1, day)).
 const plusHours = (s, h) => iso(new Date(new Date(s).getTime() + h * 3600e3))
 
 const PASSWORD = 'Busard-QA-2026!'
+const TOTP_SECRET_DAN = 'QABUSARDQAFAKE2FAQABUSARDQAFAKE2'
+const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567'
+const argAfter = (flag) => (process.argv.includes(flag) ? process.argv[process.argv.indexOf(flag) + 1] : null)
+const outDir = argAfter('--out') ?? here
+const NOW = process.argv.includes('--now') ? process.argv[process.argv.indexOf('--now') + 1] : '2026-06-15T10:00:00Z'
+const daysAgo = (n) => iso(new Date(new Date(NOW).getTime() - n * 86400e3))
+function recoveryCodes(seed) {
+  return Array.from({ length: 10 }, (_, i) => {
+    const bytes = createHash('sha256').update(`recovery:${seed}:${i}`).digest()
+    const chars = Array.from({ length: 12 }, (_, j) => BASE32[bytes[j] & 31])
+    return `${chars.slice(0, 4).join('')}-${chars.slice(4, 8).join('')}-${chars.slice(8).join('')}`
+  })
+}
 const users = []
 function user(key, pseudonym, role, extra = {}) {
-  const email = `${pseudonym.replace(/^(obs_|coord_|admin_)/, '').replace(/_/g, '')}@example.test`
-  users.push({ id: id(key), email, pseudonym, password: PASSWORD, role, ...extra })
+  users.push({ id: id(key), pseudonym, password: PASSWORD, role, status: 'active', ...extra })
 }
-user('USER_ALICE', 'obs_alice', 'observer', { created_at: '2026-04-16T08:00:00Z' })
-user('USER_BRUNO', 'obs_bruno', 'observer', { created_at: '2026-01-10T08:00:00Z' })
+user('USER_ALICE', 'obs_alice', 'observer', { created_at: '2026-04-16T08:00:00Z', recovery_codes: recoveryCodes('obs_alice') })
+user('USER_BRUNO', 'obs_bruno', 'observer', { created_at: '2026-01-10T08:00:00Z', recovery_codes: recoveryCodes('obs_bruno') })
 user('USER_CHLOE', 'coord_chloe', 'coordinator', { created_at: '2026-01-05T08:00:00Z' })
-user('USER_DAN', 'admin_dan', 'admin', { created_at: '2026-01-05T08:00:00Z' })
+user('USER_DAN', 'admin_dan', 'admin', { created_at: '2026-01-05T08:00:00Z', totp_secret: TOTP_SECRET_DAN })
 user('USER_NOVICE', 'obs_novice', 'observer')
 user('USER_ANCIEN', 'obs_ancien', 'observer', { created_at: '2025-02-01T08:00:00Z', consent_version: '2025-01-01' })
 user('USER_PARTANT', 'obs_partant', 'observer', { created_at: '2025-12-01T08:00:00Z' })
@@ -72,9 +84,6 @@ user('USER_PARTANT2', 'obs_partant2', 'observer', { created_at: '2025-12-01T08:0
 user('USER_EXTRA1', 'obs_extra_1', 'observer', { created_at: '2025-03-01T08:00:00Z' })
 user('USER_EXTRA2', 'obs_extra_2', 'observer', { created_at: '2025-03-01T08:00:00Z' })
 user('USER_EXTRA3', 'obs_extra_3', 'observer', { created_at: '2025-03-01T08:00:00Z' })
-users.find((u) => u.pseudonym === 'obs_extra_1').email = 'extra1@example.test'
-users.find((u) => u.pseudonym === 'obs_extra_2').email = 'extra2@example.test'
-users.find((u) => u.pseudonym === 'obs_extra_3').email = 'extra3@example.test'
 
 const sectors = [
   {
@@ -371,7 +380,6 @@ nest('NEST_PARTANT_1', 'USER_PARTANT', {
   lon: 6.0822,
   nest_found_on: '2025-05-20'
 })
-
 const nestVisits = []
 const nestChicks = []
 const fledgedNests = nests.filter((n) => n.status === 'fledged_cleared' && n.season_year === 2025).slice(0, 3)
@@ -426,7 +434,92 @@ const endorsements = [
   { user_id: id('USER_ALICE'), endorser_id: id('USER_BRUNO') }
 ]
 
-const dataset = { users, sectors, observations, nests, nest_visits: nestVisits, nest_chicks: nestChicks, votes, endorsements }
-writeFileSync(join(here, 'dataset.json'), JSON.stringify(dataset, null, 2) + '\n')
-writeFileSync(join(here, 'ids.json'), JSON.stringify(Object.fromEntries(registry), null, 2) + '\n')
+user('USER_ATTENTE', 'obs_attente', 'observer', { status: 'pending', registration_note: 'Bénévole fictif du groupe local', created_at: daysAgo(1) })
+user('USER_ATTENTE2', 'obs_attente2', 'observer', { status: 'pending', registration_note: 'Bénévole fictif, présenté par le groupe local', created_at: daysAgo(2) })
+user('USER_ATTENTE_VIEUX', 'obs_attente_vieux', 'observer', { status: 'pending', created_at: daysAgo(20) })
+user('USER_REFUSE', 'obs_refuse', 'observer', { status: 'rejected', status_reason: 'Compte de test refusé', status_changed_at: daysAgo(3), created_at: daysAgo(5) })
+user('USER_SUSPENDU', 'obs_suspendu', 'observer', { status: 'suspended', status_reason: 'Compte de test suspendu', status_changed_at: daysAgo(10), created_at: '2026-03-01T08:00:00Z' })
+user('USER_TEMOIN1', 'obs_temoin1', 'observer', { created_at: '2026-03-02T08:00:00Z' })
+user('USER_TEMOIN2', 'obs_temoin2', 'observer', { created_at: '2026-03-02T08:00:00Z' })
+user('USER_REGLES', 'obs_regles', 'observer', { created_at: '2026-03-03T08:00:00Z', terms_version: '2026-01-01' })
+
+const photos = [
+  {
+    id: id('PHOTO_BRUNO_1'),
+    observation_id: id('OBS_BRUNO_PUBLIC'),
+    author_id: id('USER_BRUNO'),
+    width: 1600,
+    height: 1200,
+    file: 'images/harrier_1.jpg',
+    created_at: '2026-06-01T09:00:00Z'
+  }
+]
+const reports = ['USER_TEMOIN1', 'USER_TEMOIN2'].map((reporter, i) => ({
+  id: id(`REPORT_PHOTO_BRUNO_1_${i + 1}`),
+  reporter_id: id(reporter),
+  target_type: 'photo',
+  target_id: id('PHOTO_BRUNO_1'),
+  target_author_id: id('USER_BRUNO'),
+  reason: 'inappropriate',
+  created_at: daysAgo(2 - i)
+}))
+
+user('USER_ADMIN_SANS2FA', 'admin_sans2fa', 'admin', { created_at: '2026-01-05T08:00:00Z' })
+nest('NEST_SUD', 'USER_BRUNO', {
+  season_year: 2026,
+  species: 'pygargus',
+  status: 'located',
+  lat: 48.35231,
+  lon: 5.69417,
+  nest_found_on: '2026-05-21'
+})
+
+const dan = id('USER_DAN')
+user('USER_OBS_CARTE', 'obs_carte', 'observer', {
+  status: 'pending',
+  registration_note: 'Bénévole fictif, carte jointe',
+  created_at: daysAgo(1),
+  membership_card: { state: 'submitted', file: 'images/membership_card.jpg', submitted_at: daysAgo(1) }
+})
+user('USER_OBS_SANS_CARTE', 'obs_sans_carte', 'observer', {
+  status: 'pending',
+  created_at: daysAgo(1),
+  membership_card: { state: 'missing' }
+})
+user('USER_OBS_CARTE_DEMANDEE', 'obs_carte_demandee', 'observer', {
+  status: 'pending',
+  created_at: daysAgo(3),
+  membership_card: {
+    state: 'requested',
+    file: 'images/membership_card.jpg',
+    resubmit_reason: 'unreadable',
+    submitted_at: daysAgo(3),
+    requested_at: daysAgo(2)
+  }
+})
+user('USER_OBS_CARTE_ACTIVE', 'obs_carte_active', 'observer', {
+  created_at: daysAgo(450),
+  membership_card: {
+    state: 'submitted',
+    file: 'images/membership_card_2.jpg',
+    submitted_at: daysAgo(1),
+    verified_at: daysAgo(400),
+    verified_by: dan
+  }
+})
+user('USER_OBS_CARTE_EXPIREE', 'obs_carte_expiree', 'observer', {
+  created_at: daysAgo(100),
+  membership_card: {
+    state: 'verified',
+    file: 'images/membership_card.jpg',
+    submitted_at: daysAgo(100),
+    verified_at: daysAgo(90),
+    verified_by: dan
+  }
+})
+
+const dataset = { users, sectors, observations, nests, nest_visits: nestVisits, nest_chicks: nestChicks, votes, endorsements, photos, reports }
+mkdirSync(outDir, { recursive: true })
+writeFileSync(join(outDir, 'dataset.json'), JSON.stringify(dataset, null, 2) + '\n')
+writeFileSync(join(outDir, 'ids.json'), JSON.stringify(Object.fromEntries(registry), null, 2) + '\n')
 console.log(`dataset.json: ${users.length} users, ${observations.length} observations, ${nests.length} nests, ${nestVisits.length} visits, ${nestChicks.length} chicks`)

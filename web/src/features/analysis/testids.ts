@@ -1,0 +1,25 @@
+export const TID = {
+  nav: {
+    analysis: 'sidebar.item.analysis',
+    phenology: 'sidebar.item.phenology',
+    reproduction: 'sidebar.item.reproduction',
+    effort: 'sidebar.item.effort',
+    compare: 'sidebar.item.compare',
+    tags: 'sidebar.item.tags',
+    quality: 'sidebar.item.quality',
+  },
+  screen: 'analysis.screen',
+  snapshotDate: 'analysis.snapshot_date',
+  tile: (key: string) => `analysis.tile.${key}`,
+  map: 'analysis.map',
+  chart: (key: string) => `analysis.chart.${key}`,
+  chip: (key: string) => `analysis.crossfilter.chip.${key}`,
+  compareYears: 'analysis.compare_years',
+  compareTable: 'analysis.compare.table',
+  tags: {
+    search: 'analysis.tags.search',
+    submit: 'analysis.tags.submit',
+    result: 'analysis.tags.result',
+    empty: 'analysis.tags.empty',
+  },
+} as const;

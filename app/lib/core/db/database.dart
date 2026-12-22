@@ -9,6 +9,7 @@ part 'database.g.dart';
   tables: [
     Observations,
     PhotosLocal,
+    VideosLocal,
     Nests,
     NestVisits,
     NestChicks,
@@ -26,10 +27,16 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(photosLocal, photosLocal.thumb);
+            await m.createTable(videosLocal);
+          }
+        },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },
@@ -40,6 +47,7 @@ class AppDatabase extends _$AppDatabase {
       for (final table in <TableInfo<Table, dynamic>>[
         observations,
         photosLocal,
+        videosLocal,
         nests,
         nestVisits,
         nestChicks,

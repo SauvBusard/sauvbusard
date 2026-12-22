@@ -13,7 +13,13 @@ const SALT: &str = "test-salt-test-salt";
 async fn qa_app(salt: &str) -> TestApp {
     let app = TestApp::with_args(&["--snapshot-salt", salt]).await;
     let doc = dataset();
-    seed::run(&app.state, &doc).await.expect("seed");
+    seed::run_in(
+        &app.state,
+        &doc,
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../qa/seed"),
+    )
+    .await
+    .expect("seed");
     app
 }
 
@@ -39,7 +45,10 @@ fn header_of(dir: &Path, name: &str) -> Vec<String> {
 }
 
 fn web_columns(table: &str) -> Vec<String> {
-    let path = format!("{}/../web/src/lib/schema.ts", env!("CARGO_MANIFEST_DIR"));
+    let path = format!(
+        "{}/../web/src/lib/opendata/schema.ts",
+        env!("CARGO_MANIFEST_DIR")
+    );
     let src = std::fs::read_to_string(path).expect("schema.ts");
     let at = src.find(&format!("name: '{table}'")).expect("table");
     let rest = &src[at..];
@@ -341,7 +350,7 @@ async fn pseudonyms_are_stable_salted_and_empty_after_anonymisation() {
             Method::DELETE,
             "/api/v1/me",
             Some(&token),
-            Some(json!({ "password": common::PASSWORD, "observations": "anonymise" })),
+            Some(json!({ "password": common::PASSWORD, "observations": "anonymise", "immediate": true })),
         )
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
