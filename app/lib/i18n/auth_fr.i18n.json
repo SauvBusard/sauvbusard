@@ -32,6 +32,7 @@
     "title": "Créer un compte",
     "group_identity": "Votre identité",
     "group_admin": "Pour l'administrateur",
+    "group_card": "Votre adhésion à la LPO",
     "group_commitments": "Vos engagements",
     "pseudonym": "Pseudonyme",
     "pseudonym_placeholder": "ex. busard_lorrain",
@@ -55,7 +56,20 @@
     "password_required": "Choisissez un mot de passe",
     "pseudonym_taken": "Ce pseudonyme est déjà pris",
     "closed": "Les inscriptions sont fermées pour le moment",
-    "to_login": "J'ai déjà un compte"
+    "to_login": "J'ai déjà un compte",
+    "card_label": "Carte d'adhérent LPO",
+    "card_help": "Pour vérifier votre adhésion, joignez une photo de votre carte d'adhérent LPO en cours de validité (ou une capture de votre carte numérique). Seuls les administrateurs de l'association la voient. Elle est conservée tant que votre compte existe et effacée avec lui.",
+    "card_help_hide": "Seuls votre nom, votre numéro d'adhérent et la date de validité sont utiles : vous pouvez cacher le reste.",
+    "card_camera": "Prendre une photo",
+    "card_gallery": "Choisir dans la galerie",
+    "card_preparing": "Préparation de l'image…",
+    "card_ready": "Carte prête à l'envoi",
+    "card_edit": "Retoucher",
+    "card_change": "Changer",
+    "card_preview_label": "Aperçu de votre carte d'adhérent",
+    "card_too_small": "Image trop petite : photographiez la carte de plus près.",
+    "card_unreadable": "Impossible de lire cette image. Essayez une autre photo.",
+    "submit_reason_card": "Ajoutez votre carte d'adhérent et cochez les deux engagements pour continuer"
   },
   "recovery_codes": {
     "title": "Vos 10 codes de secours",
@@ -66,7 +80,10 @@
     "confirm": "J'ai noté mes codes en lieu sûr",
     "continue_": "Continuer",
     "file_name": "sauvbusard-codes-de-secours.txt",
-    "file_header": "Codes de secours SauvBusard. Chaque code ne sert qu'une fois. Gardez ce fichier en lieu sûr."
+    "file_header": "Codes de secours SauvBusard. Chaque code ne sert qu'une fois. Gardez ce fichier en lieu sûr.",
+    "card_sending": "Envoi de votre carte d'adhérent… $percent %",
+    "card_sent": "Carte d'adhérent envoyée.",
+    "card_failed": "Votre carte n'a pas pu être envoyée. Vous pourrez la renvoyer depuis l'écran suivant."
   },
   "pending": {
     "title": "Votre compte attend la validation d'un administrateur",
@@ -157,5 +174,35 @@
   "generic_error": "Une erreur est survenue, réessayez",
   "rate_limited": "Trop de tentatives, réessayez dans une minute",
   "reference_unavailable": "Serveur injoignable : impossible de lire la politique de confidentialité en vigueur",
-  "reference_unavailable_terms": "Serveur injoignable : impossible de lire la version en vigueur des règles"
+  "reference_unavailable_terms": "Serveur injoignable : impossible de lire la version en vigueur des règles",
+  "card": {
+    "title": "Carte d'adhérent",
+    "sheet_title": "Carte d'adhérent LPO",
+    "camera": "Appareil photo",
+    "gallery": "Galerie",
+    "sending": "Envoi de votre carte d'adhérent… $percent %",
+    "sent": "Carte d'adhérent envoyée.",
+    "retry": "Réessayer",
+    "state_missing": "Il reste à envoyer votre carte d'adhérent LPO : un administrateur ne peut pas valider votre compte sans elle.",
+    "state_requested": "Un administrateur demande une nouvelle carte d'adhérent : $reason.",
+    "state_submitted": "Carte d'adhérent envoyée le $date. Un administrateur va la vérifier.",
+    "state_verified": "Carte d'adhérent vérifiée.",
+    "send_missing": "Envoyer ma carte",
+    "send_requested": "Envoyer une nouvelle carte",
+    "replace": "Remplacer la carte",
+    "reasons": {
+      "unreadable": "Carte illisible (floue, coupée ou avec un reflet)",
+      "invalid": "Carte non valide (autre association ou autre document)",
+      "expired": "Carte expirée : envoyez la carte de l'année en cours"
+    },
+    "errors": {
+      "too_large": "Image trop lourde (1,5 Mo au plus). Recadrez la carte ou choisissez une autre photo.",
+      "refused": "Image refusée : choisissez une autre photo de votre carte.",
+      "not_expected": "Votre compte n'attend pas de carte d'adhérent.",
+      "rate_limited": "Trop d'envois rapprochés. Réessayez dans quelques minutes.",
+      "storage_full": "Le serveur est plein. Réessayez plus tard ou prévenez l'association.",
+      "network": "Pas de connexion au serveur. Réessayez quand le réseau revient.",
+      "generic": "L'envoi de la carte a échoué. Réessayez dans un instant."
+    }
+  }
 }

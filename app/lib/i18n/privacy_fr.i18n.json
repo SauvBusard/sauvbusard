@@ -22,8 +22,12 @@
       "body": "Les photos sont recompressées sur votre appareil et sur le serveur : les métadonnées EXIF, dont la position GPS, sont supprimées."
     },
     {
+      "title": "Carte d'adhérent LPO",
+      "body": "Pour vérifier que vous êtes adhérent de la LPO, vous joignez une photo de votre carte d'adhérent à l'inscription. Elle est compressée sur votre appareil, sans position GPS. Seuls vous et les administrateurs de l'association la voient ; chaque consultation par un administrateur est enregistrée. Base légale : intérêt légitime (réserver l'accès aux positions des nids aux adhérents). Elle est conservée tant que votre compte existe et effacée à sa suppression ; une carte remplacée est effacée aussitôt."
+    },
+    {
       "title": "Conservation",
-      "body": "Les comptes inactifs depuis trois ans sont supprimés et leurs observations anonymisées. Les éléments supprimés sont effacés définitivement après 90 jours."
+      "body": "Les comptes inactifs depuis trois ans sont supprimés et leurs observations anonymisées. Les éléments supprimés sont effacés définitivement après 90 jours. La carte d'adhérent est conservée tant que le compte existe."
     },
     {
       "title": "Vos droits",

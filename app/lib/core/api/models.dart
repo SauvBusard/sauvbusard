@@ -31,6 +31,7 @@ class Me {
     this.openReports,
     this.acceptedTermsVersion,
     this.termsRequired = false,
+    this.membershipCard = const MembershipCard.notRequired(),
   });
 
   factory Me.fromJson(Map<String, dynamic> json) => Me(
@@ -58,6 +59,9 @@ class Me {
         openReports: (json['open_reports'] as num?)?.toInt(),
         acceptedTermsVersion: json['accepted_terms_version'] as String?,
         termsRequired: json['terms_required'] as bool? ?? false,
+        membershipCard: MembershipCard.fromJson(
+          json['membership_card'] as Map<String, dynamic>?,
+        ),
       );
 
   final String id;
@@ -79,6 +83,7 @@ class Me {
   final int? openReports;
   final String? acceptedTermsVersion;
   final bool termsRequired;
+  final MembershipCard membershipCard;
 
   bool get isCoordinator => role == 'coordinator' || role == 'admin';
   bool get isAdmin => role == 'admin';
@@ -94,6 +99,7 @@ class Me {
     int? recoveryCodesRemaining,
     DateTime? deletionDueAt,
     bool clearDeletion = false,
+    MembershipCard? membershipCard,
   }) =>
       Me(
         id: id,
@@ -117,6 +123,7 @@ class Me {
         openReports: openReports,
         acceptedTermsVersion: acceptedTermsVersion ?? this.acceptedTermsVersion,
         termsRequired: termsRequired ?? this.termsRequired,
+        membershipCard: membershipCard ?? this.membershipCard,
       );
 
   Map<String, dynamic> toJson() => {
@@ -139,7 +146,88 @@ class Me {
         'open_reports': openReports,
         'accepted_terms_version': acceptedTermsVersion,
         'terms_required': termsRequired,
+        'membership_card': membershipCard.toJson(),
       };
+}
+
+enum MembershipCardState {
+  notRequired('not_required'),
+  missing('missing'),
+  submitted('submitted'),
+  verified('verified'),
+  requested('requested');
+
+  const MembershipCardState(this.wire);
+
+  final String wire;
+
+  static MembershipCardState parse(String? value) => values.firstWhere(
+        (s) => s.wire == value,
+        orElse: () => MembershipCardState.notRequired,
+      );
+}
+
+class MembershipCard {
+  const MembershipCard({
+    required this.state,
+    this.submittedAt,
+    this.resubmitReason,
+    this.requestedAt,
+    this.verifiedAt,
+  });
+
+  const MembershipCard.notRequired() : this(state: MembershipCardState.notRequired);
+
+  factory MembershipCard.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const MembershipCard.notRequired();
+    return MembershipCard(
+      state: MembershipCardState.parse(json['state'] as String?),
+      submittedAt: DateTime.tryParse(json['submitted_at'] as String? ?? ''),
+      resubmitReason: json['resubmit_reason'] as String?,
+      requestedAt: DateTime.tryParse(json['requested_at'] as String? ?? ''),
+      verifiedAt: DateTime.tryParse(json['verified_at'] as String? ?? ''),
+    );
+  }
+
+  final MembershipCardState state;
+  final DateTime? submittedAt;
+  final String? resubmitReason;
+  final DateTime? requestedAt;
+  final DateTime? verifiedAt;
+
+  bool get isRequired => state != MembershipCardState.notRequired;
+
+  Map<String, dynamic> toJson() => {
+        'state': state.wire,
+        'submitted_at': submittedAt?.toUtc().toIso8601String(),
+        'resubmit_reason': resubmitReason,
+        'requested_at': requestedAt?.toUtc().toIso8601String(),
+        'verified_at': verifiedAt?.toUtc().toIso8601String(),
+      };
+}
+
+class MembershipCardPolicy {
+  const MembershipCardPolicy({
+    this.required = false,
+    this.maxBytes = 1572864,
+    this.maxLongSide = 2048,
+    this.minShortSide = 64,
+  });
+
+  factory MembershipCardPolicy.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const MembershipCardPolicy();
+    return MembershipCardPolicy(
+      required: json['required'] as bool? ?? false,
+      maxBytes: (json['max_bytes'] as num?)?.toInt() ?? 1572864,
+      maxLongSide: (json['max_long_side'] as num?)?.toInt() ?? 2048,
+      minShortSide: (json['min_short_side'] as num?)?.toInt() ?? 64,
+    );
+  }
+
+  final bool required;
+  final int maxBytes;
+  final int maxLongSide;
+  final int minShortSide;
 }
 
 class TokenPair {
@@ -288,6 +376,7 @@ class Reference {
     required this.nestStatusTransitions,
     required this.departements,
     required this.raw,
+    this.membershipCard = const MembershipCardPolicy(),
   });
 
   factory Reference.fromJson(Map<String, dynamic> json) {
@@ -313,9 +402,13 @@ class Reference {
           Departement.fromJson(d as Map<String, dynamic>),
       ],
       raw: json,
+      membershipCard: MembershipCardPolicy.fromJson(
+        json['membership_card'] as Map<String, dynamic>?,
+      ),
     );
   }
 
+  final MembershipCardPolicy membershipCard;
   final String privacyPolicyVersion;
   final String termsVersion;
   final bool registrationOpen;
