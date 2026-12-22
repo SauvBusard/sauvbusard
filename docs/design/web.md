@@ -9,7 +9,7 @@ Ton visuel recherché : un **instrument de terrain sérieux** pour naturalistes.
 | Élément | Valeur |
 |---|---|
 | Cible | 1440 × 900 et plus ; utilisable dès 1024 × 768 ; repli téléphone (`web-product.md` §3) |
-| Barre latérale | 232 px dépliée, 56 px en rail |
+| Barre latérale | 232 px dépliée, 56 px en rail ; dès 768 px le choix de l'utilisateur (conservé entre pages et rechargements) prime, sans choix : dépliée dès 1280, rail en dessous ; sous 768 px, tiroir fermé à chaque navigation |
 | Barre supérieure | 48 px |
 | Barre de filtres | 44 px (une ligne ; au-delà, « + 3 filtres ») |
 | Panneau de détail | 480 px par défaut, 400 à 640 px, redimensionnable |
@@ -271,7 +271,7 @@ Vérifiées le 2026-12-21 sur le registre npm (`npm view <paquet> version licens
 ## 13. Confidentialité côté navigateur
 
 - Aucun traceur, aucune mesure d'audience, aucun CDN, aucune police ou script tiers. Seuls tiers contactés : tuiles OpenFreeMap (`tiles.openfreemap.org`) et orthophotos IGN Géoplateforme (`data.geopf.fr`), déjà déclarés dans la politique (`docs/privacy.md` §6), sans cookie ni `Referer` (`Referrer-Policy: no-referrer`).
-- Stockage local (`localStorage`, préfixe `sb.`) : préférences (`sb.theme`, `sb.density`, `sb.shortcuts`, `sb.motion`), historique SQL (`sb.sql.history`, données publiques), et clés liées à l'utilisateur `sb.u.*` (récents, derniers choix de saisie, état replié de la barre latérale) effacées à la déconnexion. Jamais de jeton, de coordonnée exacte ni de contact agriculteur. Pas de bannière cookies nécessaire (stockage technique, contrat).
+- Stockage local (`localStorage`, préfixe `sb.`) : préférences (`sb.theme`, `sb.density`, `sb.shortcuts`, `sb.motion`), historique SQL (`sb.sql.history`, données publiques), et clés liées à l'utilisateur `sb.u.*` (récents, derniers choix de saisie, choix explicite de la barre latérale, `1` repliée, `0` dépliée, absent tant que non choisi) effacées à la déconnexion. Jamais de jeton, de coordonnée exacte ni de contact agriculteur. Pas de bannière cookies nécessaire (stockage technique, contrat).
 - Exports CSV produits dans le navigateur : uniquement les colonnes reçues de l'API pour l'utilisateur, jamais `farmer_contact`, jamais de média ni d'URL signée.
 - Fichiers locaux chargés dans l'atelier SQL : mémoire de l'onglet seulement.
 
