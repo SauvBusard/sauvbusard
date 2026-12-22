@@ -4,6 +4,8 @@
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
   import ExpandIcon from '@lucide/svelte/icons/expand';
   import FlagIcon from '@lucide/svelte/icons/flag';
+  import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
+  import { auditLink } from '../../lib/url/auditTarget';
   import LinkIcon from '@lucide/svelte/icons/link';
   import NavigationIcon from '@lucide/svelte/icons/navigation';
   import PencilIcon from '@lucide/svelte/icons/pencil';
@@ -214,6 +216,8 @@
       const author = detail.author_id;
       list.push({ id: 'block', label: 'Masquer cet utilisateur', icon: UserXIcon, testid: TID.block, onselect: () => void toggleBlock(author) });
     }
+    if (session.me?.role === 'admin')
+      list.push({ id: 'audit', label: 'Voir le journal de cet élément', icon: ScrollTextIcon, separatorBefore: list.length > 0, testid: TID.auditLink, onselect: () => navigate(auditLink('observation', id)) });
     list.push({ id: 'link', label: 'Copier le lien', icon: LinkIcon, separatorBefore: list.length > 0, testid: TID.copyLink, onselect: copyLink });
     if (geo) list.push({ id: 'phone', label: 'Envoyer au téléphone', icon: SmartphoneIcon, testid: TID.sendToPhone, onselect: () => (phoneOpen = true) });
     if (view.canTrash)

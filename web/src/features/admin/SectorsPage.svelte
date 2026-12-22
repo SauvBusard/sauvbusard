@@ -24,6 +24,7 @@
   import Confirm from './Confirm.svelte';
   import { GeoJsonError, MAX_NAME, nameFor, parseGeoJson, type Candidate, type ParsedGeoJson } from './geojson';
   import SectorMap from './SectorMap.svelte';
+  import { seasonCount, seasonHeader } from './season';
   import { TID } from './testids';
   import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
@@ -265,7 +266,7 @@
       <div class="sb-table-wrap">
         <table class="sb-table" aria-label="Secteurs">
           <thead>
-            <tr><th>Nom</th><th>Coordinateurs</th><th><span class="sr-only">Actions</span></th></tr>
+            <tr><th>Nom</th><th>Coordinateurs</th><th class="num">{seasonHeader(features)}</th><th><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             {#each features as f (f.id)}
@@ -296,6 +297,7 @@
                     {/each}
                   </div>
                 </td>
+                <td class="num tnum" data-testid={TID.sectors.seasonCount(f.id)}>{seasonCount(f)}</td>
                 <td class="act">
                   <span class="row-actions">
                     <IconButton icon={UsersIcon} label="Coordinateurs de {f.properties.name}" size="sm" onclick={() => openCoordinators(f)} testid={TID.sectors.coordinators(f.id)} />

@@ -10,6 +10,7 @@
   import { formatBytes, formatDateTime, formatInt, formatRelative, formatTime } from '../../lib/ui/format';
   import { adminMessage, EVENT_LABEL, getEvents, getHealth, getStorage, getSummary, TARGET_LABEL } from './api';
   import StackedBar from './StackedBar.svelte';
+  import { pendingAge } from './pending';
   import { TID } from './testids';
   import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
@@ -19,6 +20,7 @@
   const health = useQuery(() => 'admin/health-home', (s) => getHealth(s));
   const events = useQuery(() => 'admin/events-home', (s) => getEvents({ limit: 10 }, s));
 
+  const oldest = $derived(pendingAge(summary.data?.oldest_pending_at));
   const dead = $derived(summary.data ? Object.values(summary.data.dead_counts).reduce((a, b) => a + b, 0) : 0);
 
   function onkeydown(e: KeyboardEvent) {
@@ -56,6 +58,9 @@
             <Skeleton variant="line" width="48px" height="32px" />
           {/if}
           <p class="note">{tile.note}</p>
+          {#if tile.id === TID.summary.pending && oldest}
+            <p class={['age', oldest.tone]} data-testid={TID.summary.pendingAge} data-tone={oldest.tone}>{oldest.label}</p>
+          {/if}
           <a class="go" href={href(tile.to)} data-testid="{tile.id}.link">{tile.action}{#if tile.key}<Kbd keys={tile.key} />{/if}</a>
         </div>
       {/each}
@@ -156,6 +161,18 @@
     font: var(--text-sm);
     color: var(--text-muted);
     min-height: 2.25rem;
+  }
+  .tile:has(.age) .note {
+    min-height: 0;
+  }
+  .age {
+    font: var(--text-sm);
+    color: var(--text-muted);
+    min-height: 1.25rem;
+  }
+  .age.warning {
+    color: var(--warning-text, var(--warning));
+    font-weight: 600;
   }
   .go {
     display: inline-flex;

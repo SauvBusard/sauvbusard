@@ -4,13 +4,17 @@
   import CopyIcon from '@lucide/svelte/icons/copy';
   import DownloadIcon from '@lucide/svelte/icons/download';
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+  import FileSpreadsheetIcon from '@lucide/svelte/icons/file-spreadsheet';
   import FlagIcon from '@lucide/svelte/icons/flag';
+  import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
   import PencilIcon from '@lucide/svelte/icons/pencil';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import UserXIcon from '@lucide/svelte/icons/user-x';
   import { setPageCrumb } from '../../app/pagemeta.svelte';
   import { href, navigate } from '../../app/router.svelte';
   import { api, apiUrl } from '../../lib/api';
+  import { auditLink } from '../../lib/url/auditTarget';
+  import { EXACT_SHEET_CONFIRM, exactSheetError, exactSheetUrl } from './exactSheet';
   import { useQuery } from '../../lib/data';
   import { lightboxItems, openLightbox } from '../../lib/media';
   import { downloadBlob } from '../../lib/export/download';
@@ -82,6 +86,8 @@
 
   let trashOpen = $state(false);
   let exporting = $state(false);
+  let sheetOpen = $state(false);
+  let sheetBusy = $state(false);
 
   const tabs = $derived([
     { value: 'chronologie', label: 'Chronologie' },
@@ -145,6 +151,24 @@
     }
   }
 
+  async function exportSheet() {
+    if (!nest) return;
+    sheetBusy = true;
+    try {
+      const response = await authorizedFetch(exactSheetUrl(id));
+      if (!response.ok) {
+        toast(exactSheetError(response.status), { tone: 'error' });
+        return;
+      }
+      downloadBlob(await response.blob(), exportFileName('fiche-exacte', [nest.national_code ?? id.slice(-8)], 'csv'));
+      toast('Fiche exacte exportée. L’accès est enregistré dans le journal.', { tone: 'success' });
+    } catch {
+      toast('Export de la fiche impossible : connexion perdue.', { tone: 'error' });
+    } finally {
+      sheetBusy = false;
+    }
+  }
+
   function focusVisit(visitId: string) {
     tab = 'chronologie';
     queueMicrotask(() => {
@@ -157,6 +181,8 @@
   const moreItems = $derived<MenuItem[]>([
     { id: 'copy', label: 'Copier le lien', icon: CopyIcon, onselect: copyLink },
     { id: 'report', label: 'Signaler', icon: FlagIcon, testid: 'nest.report', onselect: () => void openReportDialog({ type: 'nest', id, authorId: nest?.author_id, label: nest?.national_code ?? 'Nid' }) },
+    ...(can?.exactSheet ? [{ id: 'sheet', label: 'Exporter la fiche exacte (CSV)', icon: FileSpreadsheetIcon, testid: TID.exportSheet, onselect: () => (sheetOpen = true) } satisfies MenuItem] : []),
+    ...(session.me?.role === 'admin' ? [{ id: 'audit', label: 'Voir le journal de cet élément', icon: ScrollTextIcon, testid: TID.auditLink, onselect: () => navigate(auditLink('nest', id)) } satisfies MenuItem] : []),
     ...(canBlock ? [{ id: 'block', label: 'Masquer cet utilisateur', icon: UserXIcon, onselect: () => void toggleBlock(nest!.author_id!) } satisfies MenuItem] : []),
     ...(can?.trash ? [{ id: 'trash', label: 'Mettre à la corbeille', icon: Trash2Icon, danger: true, separatorBefore: true, onselect: () => (trashOpen = true) } satisfies MenuItem] : []),
   ]);
@@ -306,6 +332,7 @@
       </aside>
     </div>
 
+    <ConfirmDialog bind:open={sheetOpen} title="Exporter la fiche exacte ?" message={EXACT_SHEET_CONFIRM} confirmLabel="Exporter" busy={sheetBusy} onconfirm={exportSheet} testid={TID.exportSheetConfirm} />
     <ConfirmDialog bind:open={trashOpen} title="Mettre ce nid à la corbeille ?" message="Le nid, ses visites et ses poussins seront restaurables pendant 90 jours." confirmLabel="Mettre à la corbeille" danger onconfirm={trash} />
   {/if}
 </div>
