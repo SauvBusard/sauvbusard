@@ -61,6 +61,8 @@ export interface ReportGroup {
   status: ReportStatus;
   open_count: number;
   first_reported_at: string;
+  decision: Decision | null;
+  resolved_at: string | null;
   reports: ReportItem[];
 }
 
@@ -147,6 +149,10 @@ export function effectText(decision: Decision, group: ReportGroup, reason: strin
 
 export function decisionTitle(decision: Decision): string {
   return { dismiss: 'Classer sans suite', trash: 'Mettre en corbeille', suspend: 'Suspendre l’auteur', trash_and_suspend: 'Corbeille et suspension' }[decision];
+}
+
+export function decisionRecap(decision: Decision): string {
+  return { dismiss: 'Classé sans suite', trash: 'Mis en corbeille', suspend: 'Auteur suspendu', trash_and_suspend: 'Mis en corbeille et auteur suspendu' }[decision];
 }
 
 export function doneMessage(decision: Decision, group: ReportGroup): string {

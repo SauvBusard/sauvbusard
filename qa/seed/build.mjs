@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ZONES } from './zones.mjs'
@@ -58,6 +58,8 @@ const plusHours = (s, h) => iso(new Date(new Date(s).getTime() + h * 3600e3))
 const PASSWORD = 'Busard-QA-2026!'
 const TOTP_SECRET_DAN = 'QABUSARDQAFAKE2FAQABUSARDQAFAKE2'
 const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567'
+const argAfter = (flag) => (process.argv.includes(flag) ? process.argv[process.argv.indexOf(flag) + 1] : null)
+const outDir = argAfter('--out') ?? here
 const NOW = process.argv.includes('--now') ? process.argv[process.argv.indexOf('--now') + 1] : '2026-06-15T10:00:00Z'
 const daysAgo = (n) => iso(new Date(new Date(NOW).getTime() - n * 86400e3))
 function recoveryCodes(seed) {
@@ -378,7 +380,6 @@ nest('NEST_PARTANT_1', 'USER_PARTANT', {
   lon: 6.0822,
   nest_found_on: '2025-05-20'
 })
-
 const nestVisits = []
 const nestChicks = []
 const fledgedNests = nests.filter((n) => n.status === 'fledged_cleared' && n.season_year === 2025).slice(0, 3)
@@ -463,7 +464,18 @@ const reports = ['USER_TEMOIN1', 'USER_TEMOIN2'].map((reporter, i) => ({
   created_at: daysAgo(2 - i)
 }))
 
+user('USER_ADMIN_SANS2FA', 'admin_sans2fa', 'admin', { created_at: '2026-01-05T08:00:00Z' })
+nest('NEST_SUD', 'USER_BRUNO', {
+  season_year: 2026,
+  species: 'pygargus',
+  status: 'located',
+  lat: 48.35,
+  lon: 5.7,
+  nest_found_on: '2026-05-21'
+})
+
 const dataset = { users, sectors, observations, nests, nest_visits: nestVisits, nest_chicks: nestChicks, votes, endorsements, photos, reports }
-writeFileSync(join(here, 'dataset.json'), JSON.stringify(dataset, null, 2) + '\n')
-writeFileSync(join(here, 'ids.json'), JSON.stringify(Object.fromEntries(registry), null, 2) + '\n')
+mkdirSync(outDir, { recursive: true })
+writeFileSync(join(outDir, 'dataset.json'), JSON.stringify(dataset, null, 2) + '\n')
+writeFileSync(join(outDir, 'ids.json'), JSON.stringify(Object.fromEntries(registry), null, 2) + '\n')
 console.log(`dataset.json: ${users.length} users, ${observations.length} observations, ${nests.length} nests, ${nestVisits.length} visits, ${nestChicks.length} chicks`)

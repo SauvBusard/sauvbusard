@@ -24,7 +24,7 @@ Reproductible : trois constructions depuis un état propre donnent `jpegli.wasm`
 
 ## Interface
 
-`glue.cc` exporte `jpegli_encode(pixels, width, height, channels, quality, progressive, out_len_ptr)` : pixels RGBA (alpha ignoré) ou RGB, renvoie un tampon `malloc` à libérer par `_free`. Réglages : `jpegli_set_quality(q, force_baseline)`, quantification adaptative et sous-échantillonnage par défaut de jpegli, pas de XYB, progressif niveau 2 ou séquentiel, Huffman optimisé, seul un APP0 JFIF 1.01 (densité 1:1) est écrit. Une erreur interne de jpegli exécute `__builtin_trap()` au lieu d'un `longjmp` (pas de runtime setjmp) ; le worker jette alors l'instance et en crée une nouvelle.
+`glue.cc` exporte `jpegli_encode(pixels, width, height, channels, quality, progressive, out_len_ptr)` : pixels RGBA (alpha ignoré) ou RGB, renvoie un tampon `malloc` à libérer par `_free`. Réglages : `jpegli_set_distance(jpegli_quality_to_distance(q), force_baseline)`, quantification adaptative, sans sous-échantillonnage (4:4:4, comme le plugin mobile et `cjpegli`), pas de XYB, progressif niveau 2 ou séquentiel, Huffman optimisé, seul un APP0 JFIF 1.01 (densité 1:1) est écrit. Une erreur interne de jpegli exécute `__builtin_trap()` au lieu d'un `longjmp` (pas de runtime setjmp) ; le worker jette alors l'instance et en crée une nouvelle.
 
 ## Mesures (Chromium headless de Playwright 1.66, machine chargée)
 

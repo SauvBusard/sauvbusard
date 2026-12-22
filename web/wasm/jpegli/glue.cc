@@ -44,7 +44,9 @@ __attribute__((used, visibility("default"))) uint8_t* jpegli_encode(
   cinfo.input_components = channels;
   cinfo.in_color_space = channels == 4 ? JCS_EXT_RGBA : JCS_RGB;
   jpegli_set_defaults(&cinfo);
-  jpegli_set_quality(&cinfo, quality, TRUE);
+  cinfo.comp_info[0].h_samp_factor = 1;
+  cinfo.comp_info[0].v_samp_factor = 1;
+  jpegli_set_distance(&cinfo, jpegli_quality_to_distance(quality), TRUE);
   jpegli_set_progressive_level(&cinfo, progressive ? 2 : 0);
   cinfo.write_JFIF_header = TRUE;
   cinfo.optimize_coding = TRUE;
