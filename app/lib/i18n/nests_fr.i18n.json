@@ -142,6 +142,7 @@
     "loading": "Chargement de la fiche",
     "retry": "Réessayer",
     "delete_menu": "Supprimer ce nid",
+    "report_menu": "Signaler",
     "unavailable_hint": "Ouvrez la fiche une fois en ligne pour la garder disponible.",
     "info_empty": "Aucune information complémentaire",
     "chick_age_line": "$days jours · né le $date",
