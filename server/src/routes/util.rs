@@ -153,6 +153,47 @@ pub fn stale_for(pre: &Option<Precondition>, record: serde_json::Value) -> ApiEr
     e
 }
 
+pub async fn stale_with_editor(
+    state: &crate::app::AppState,
+    actor: &crate::domain::actor::Actor,
+    pre: &Option<Precondition>,
+    table: &str,
+    id: &str,
+    record: serde_json::Value,
+) -> ApiResult<ApiError> {
+    let at = record
+        .get("updated_at")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string);
+    let visible = record
+        .get("location_precision")
+        .is_none_or(|p| p == "exact");
+    let mut e = stale_for(pre, record);
+    if let Some(at) = at {
+        let mut pseudonym = None;
+        if visible {
+            let mut conn = state.pool.acquire().await?;
+            let editor: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                "SELECT updated_by FROM {table} WHERE id = ?"
+            )))
+            .bind(id)
+            .fetch_optional(&mut *conn)
+            .await?
+            .flatten();
+            if let Some(editor) = editor
+                && !crate::moderation::is_blocked(&mut conn, &actor.id, Some(&editor)).await?
+            {
+                pseudonym = sqlx::query_scalar("SELECT pseudonym FROM users WHERE id = ?")
+                    .bind(&editor)
+                    .fetch_optional(&mut *conn)
+                    .await?;
+            }
+        }
+        e.last_edit = Some((at, pseudonym));
+    }
+    Ok(e)
+}
+
 pub fn view_of(p: &Params) -> ApiResult<bool> {
     match p.get("view").map(String::as_str) {
         None | Some("full") => Ok(false),

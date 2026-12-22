@@ -373,6 +373,7 @@ pub async fn write_with(
     }
     let seq = db::next_seq(&mut tx).await?;
     vals.insert("author_id".into(), Value::from(actor.id.clone()));
+    vals.insert("updated_by".into(), Value::from(actor.id.clone()));
     vals.insert("seq".into(), Value::from(seq));
     vals.insert(
         "region_code".into(),
@@ -506,10 +507,13 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
         content_deleted(&mut tx, actor, "nest", id, author.as_deref(), &now).await?;
     }
     let seq = db::next_seq(&mut tx).await?;
-    sqlx::query("UPDATE nests SET deleted_at = ?1, updated_at = ?1, seq = ?2 WHERE id = ?3")
-        .bind(&now)
-        .bind(seq)
-        .bind(id)
+    sqlx::query(
+        "UPDATE nests SET deleted_at = ?1, updated_at = ?1, seq = ?2, updated_by = ?4 WHERE id = ?3",
+    )
+    .bind(&now)
+    .bind(seq)
+    .bind(id)
+    .bind(&actor.id)
         .execute(&mut *tx)
         .await?;
     cascade_delete(&mut tx, id, &now).await?;
@@ -675,6 +679,7 @@ pub async fn write_child_with(
     }
     let seq = db::next_seq(&mut tx).await?;
     vals.insert("author_id".into(), Value::from(actor.id.clone()));
+    vals.insert("updated_by".into(), Value::from(actor.id.clone()));
     vals.insert("seq".into(), Value::from(seq));
     upsert(&mut tx, sp.table, &vals, &["id", "created_at", "author_id"]).await?;
     tx.commit().await?;

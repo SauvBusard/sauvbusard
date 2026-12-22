@@ -100,7 +100,7 @@ pub async fn put(
     let record = current(&state, &actor, &id).await?;
     match outcome {
         Outcome::Applied => Ok(with_etag(record)),
-        Outcome::Stale => Err(stale_for(&pre, record)),
+        Outcome::Stale => Err(stale_with_editor(&state, &actor, &pre, "nests", &id, record).await?),
     }
 }
 
@@ -210,7 +210,9 @@ async fn child_put(
         .ok_or_else(ApiError::not_found)?;
     match outcome {
         Outcome::Applied => Ok(with_etag(record)),
-        Outcome::Stale => Err(stale_for(&pre, record)),
+        Outcome::Stale => {
+            Err(stale_with_editor(&state, &actor, &pre, kind.spec().table, &id, record).await?)
+        }
     }
 }
 

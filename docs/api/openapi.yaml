@@ -2342,6 +2342,13 @@ components:
         server_record:
           type: object
           description: Present with code `stale`
+        updated_at:
+          type: string
+          format: date-time
+          description: 'Present with code `stale` on the PUT routes: version of the stored record (same as `server_record.updated_at`)'
+        updated_by_pseudonym:
+          type: [string, 'null']
+          description: 'Present with code `stale` on the PUT routes: pseudonym of the last account that wrote the record. null when unknown (written before this field existed), when the editor is blocked by the caller, or when the caller is not allowed to see the record exactly. Trash and restore through /trash count as writes only when made by the owner routes (DELETE /observations, DELETE /nests).'
 
     AccountStatus:
       type: string
