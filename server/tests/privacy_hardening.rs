@@ -203,6 +203,7 @@ async fn api_responses_carry_security_headers() {
         .await;
     assert_eq!(h["x-content-type-options"], "nosniff");
     assert_eq!(h["x-frame-options"], "DENY");
+    assert_eq!(h["strict-transport-security"], "max-age=31536000");
     assert_eq!(h["cache-control"], "no-store");
     assert!(h.contains_key("content-security-policy"));
 }
