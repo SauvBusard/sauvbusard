@@ -203,6 +203,7 @@ const parseSvg = (name, source) => {
   const paths = [];
   const stack = [{ style: { fill: 'currentColor', stroke: 'none', sw: 1, cap: 'butt', join: 'miter', dash: null, op: 1, fop: 1, sop: 1, rule: 'nonzero', miter: 4 }, m: parseTransform(rootAttrs.transform) }];
   const body = source.slice(root.index + root[0].length).replace(/<!--[\s\S]*?-->/g, '');
+  if (body.includes('<!--')) throw new Error(`${name}: unterminated comment`);
   for (const tag of body.matchAll(/<(\/?)(\w+)\b([^>]*?)(\/?)>/g)) {
     const [, closing, el, rawAttrs, selfClosing] = tag;
     if (el === 'svg' || el === 'title' || el === 'desc' || el === 'defs') continue;
