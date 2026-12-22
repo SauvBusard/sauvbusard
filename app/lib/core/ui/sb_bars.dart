@@ -77,7 +77,7 @@ class SbAppBar extends StatelessWidget {
         children: [
           if (leading != SbLeading.none)
             sbQa(
-              leadingQaKey,
+              leadingQaKey ?? (leading == SbLeading.back ? 'shell.back' : 'shell.close'),
               SbPressable(
                 onTap: onLeading,
                 radius: 24,

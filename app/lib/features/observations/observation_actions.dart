@@ -21,6 +21,7 @@ Future<void> trashObservation(
   SbToast.show(
     context,
     message: t.observations.delete.toast,
+    qaKey: TrashKeys.toast,
     actionLabel: t.observations.delete.undo,
     actionQaKey: TrashKeys.undo,
     onAction: () async {

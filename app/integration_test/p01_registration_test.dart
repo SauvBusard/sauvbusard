@@ -25,13 +25,13 @@ void main() {
     await qaStep(tester, 'P01.03', 'Saisir pseudonyme et mot de passe trop court', () async {
       await enterQa(tester, 'auth.register.pseudonym', pseudonym);
       await enterQa(tester, 'auth.register.password', 'court');
-      await expectFieldText(tester, 'auth.register.password', contains('10 caractères minimum'));
+      await expectTextIn(tester, 'auth.register.password.error', contains('10 caractères minimum'));
       expect(await enabled(tester, 'auth.register.submit'), isFalse);
     });
 
     await qaStep(tester, 'P01.04', 'Remplacer le mot de passe par un mot de passe valide', () async {
       await enterQa(tester, 'auth.register.password', qaPassword);
-      await expectFieldText(tester, 'auth.register.password', isNot(contains('10 caractères minimum')));
+      await waitGone(tester, byQa('auth.register.password.error'));
       expect(await enabled(tester, 'auth.register.submit'), isFalse);
     });
 

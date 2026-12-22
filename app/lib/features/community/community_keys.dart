@@ -16,6 +16,7 @@ abstract final class CommunityKeys {
   static const profileVotes = 'profile.votes';
   static const blockConfirm = 'block.confirm';
   static const blockCancel = 'block.cancel';
+  static const blockToast = 'block.toast';
   static const reportSheet = 'report.sheet';
   static const reportComment = 'report.comment';
   static const reportCommentError = 'report.comment.error';

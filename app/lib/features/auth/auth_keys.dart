@@ -66,6 +66,8 @@ abstract final class AuthKeys {
   static const deletionCancel = 'deletion.cancel';
   static const deletionNow = 'deletion.erase_now';
   static const deletionNowConfirm = 'deletion.erase_now.confirm';
+  static const deletionNowDialogConfirm = 'deletion.erase_now.dialog.confirm';
+  static const deletionNowDialogCancel = 'deletion.erase_now.dialog.cancel';
   static const deletionPassword = 'deletion.password';
   static const deletionCode = 'deletion.code';
   static const deletionLogout = 'deletion.logout';

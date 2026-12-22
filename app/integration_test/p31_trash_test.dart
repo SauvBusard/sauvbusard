@@ -1,7 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
-import 'package:sauvbusard/core/ui/ui.dart' show SbButton;
 
 import 'support/harness.dart';
 import 'support/qa_step.dart';
@@ -72,13 +69,7 @@ void main() {
         await tapQa(tester, 'obs_detail.delete.confirm');
         await waitGone(tester, byQa('mine.item.$first'));
         await waitFor(tester, byQa('trash.undo'));
-        expect(
-          find.descendant(
-            of: find.byType(SnackBar),
-            matching: find.text('Observation mise à la corbeille'),
-          ),
-          findsOneWidget,
-        );
+        await expectTextIn(tester, 'trash.toast', equals('Observation mise à la corbeille'));
       },
     );
 
@@ -298,8 +289,7 @@ void main() {
       await loginFromLoginScreen(tester, name);
       await waitFor(tester, byQa('deletion.screen'));
       await tapQa(tester, 'deletion.erase_now');
-      await tester.tap(find.widgetWithText(SbButton, 'Effacer').last);
-      await tester.pump(const Duration(milliseconds: 400));
+      await tapQa(tester, 'deletion.erase_now.dialog.confirm');
       await enterQa(tester, 'deletion.password', qaPassword);
       await tapQa(tester, 'deletion.erase_now.confirm');
       await waitFor(tester, byQa('auth.login.screen'));
