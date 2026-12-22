@@ -84,6 +84,7 @@ test('P40 Fiche de nid au bureau @web-mock', async ({ page, mock, step, context 
 
   await step('P40.07', 'Bordereau exact', async () => {
     const file = await download(page, () => T(page, 'nest.export_exact').click())
+    expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/)
     const lines = readText(file.path).replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean)
     expect(lines.length).toBeGreaterThan(1)
     expect(lines[0]).not.toMatch(/agriculteur|farmer|contact/i)
