@@ -57,6 +57,11 @@ pub fn api(state: &AppState) -> Router<AppState> {
         .route("/me/2fa/enable", post(security::enable_totp))
         .route("/me/2fa/disable", post(security::disable_totp))
         .route("/me/security-events", get(security::security_events))
+        .route("/me/sessions", get(crate::auth::session::list))
+        .route(
+            "/me/sessions/{id}",
+            axum::routing::delete(crate::auth::session::revoke),
+        )
         .route(
             "/me/trash",
             get(trash::my_trash).delete(trash::empty_my_trash),

@@ -454,6 +454,39 @@ paths:
                 items: { $ref: '#/components/schemas/SecurityEvent' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /me/sessions:
+    get:
+      tags: [me]
+      operationId: listSessions
+      description: |
+        Active sessions of the caller: one per refresh-token family that still has a live token (not revoked, not expired), most recently used first.
+        `device` is a coarse family derived from the User-Agent at login ("Firefox sur Linux", "Application SauvBusard"), null when unknown; no IP address is stored.
+        `created_at` is the oldest retained token of the family (revoked tokens are purged after 30 days), `last_used_at` the last refresh.
+      responses:
+        '200':
+          description: Sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/sessions/{id}:
+    delete:
+      tags: [me]
+      operationId: revokeSession
+      description: Revokes one session of the caller (the current one included: it behaves like a logout). Its access token stops working at once. 404 for an unknown, already revoked or foreign session.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /me/trash:
     get:
       tags: [me]
@@ -2373,6 +2406,16 @@ components:
       required: [code]
       properties:
         code: { type: string, pattern: '^[0-9]{6}$' }
+    Session:
+      type: object
+      required: [id, current, device, web, created_at, last_used_at]
+      properties:
+        id: { type: string, description: 'Opaque; equals the `sid` claim of the access tokens of that session' }
+        current: { type: boolean, description: 'The session of the access token used for this call' }
+        device: { type: [string, 'null'] }
+        web: { type: boolean, description: 'Cookie session of the web site' }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time }
     SecurityEvent:
       type: object
       required: [kind, at, by_admin]

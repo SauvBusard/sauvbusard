@@ -251,7 +251,7 @@ pub async fn register(
     crate::routes::reports::record_terms(&mut tx, &id, &state.config.terms_version, &now).await?;
     event(&mut tx, &id, "registered", None, &now).await?;
     let codes = new_recovery_codes(&state, &mut tx, &id, &now).await?;
-    let spec = FamilySpec::new(&state, false, web, web && req.remember);
+    let spec = FamilySpec::new(&state, false, web, web && req.remember).device(&headers);
     let out = issue_pair(&state, &mut tx, &id, "observer", &spec).await?;
     tx.commit().await?;
     Ok(out
@@ -301,8 +301,8 @@ async fn finish_login(
     conn: &mut SqliteConnection,
     user_id: &str,
     role: &str,
-    kind: SessionKind,
-    remember: bool,
+    (kind, remember): (SessionKind, bool),
+    device: Option<String>,
     mfa_enabled: bool,
 ) -> ApiResult<Response> {
     let web = kind == SessionKind::Web;
@@ -318,7 +318,8 @@ async fn finish_login(
         }))
         .into_response());
     }
-    let spec = FamilySpec::new(state, false, web, remember);
+    let mut spec = FamilySpec::new(state, false, web, remember);
+    spec.device = device;
     Ok(issue_pair(state, conn, user_id, role, &spec)
         .await?
         .respond(StatusCode::OK))
@@ -391,8 +392,8 @@ pub async fn login(
         &mut tx,
         &id,
         &user.role,
-        req.session,
-        req.remember,
+        (req.session, req.remember),
+        session::device_label(&headers),
         user.totp == 1,
     )
     .await?;
@@ -409,6 +410,7 @@ pub struct MfaReq {
 pub async fn login_mfa(
     State(state): State<AppState>,
     ClientIp(ip): ClientIp,
+    headers: HeaderMap,
     ApiJson(req): ApiJson<MfaReq>,
 ) -> ApiResult<Response> {
     throttle(&state, &ip, "auth")?;
@@ -442,7 +444,7 @@ pub async fn login_mfa(
         return Err(ApiError::unauthorized("mfa_invalid"));
     }
     state.challenges.finish(&req.mfa_token);
-    let spec = FamilySpec::new(&state, true, web, remember);
+    let spec = FamilySpec::new(&state, true, web, remember).device(&headers);
     let out = issue_pair(
         &state,
         &mut tx,
@@ -580,8 +582,8 @@ pub async fn recover(
         &mut tx,
         &user_id,
         &user.get::<String, _>("role"),
-        req.session,
-        req.remember,
+        (req.session, req.remember),
+        session::device_label(&headers),
         user.get::<i64, _>("totp") == 1,
     )
     .await?;

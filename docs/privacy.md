@@ -70,7 +70,7 @@ Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œu
 | Compte dont la suppression est demandée | délai de grâce de 28 jours (annulable), puis effacement ; immédiat sur « Effacer immédiatement » ou action d'un admin |
 | Contenu supprimé (observations, nids, visites, poussins, photos, vidéos) | corbeille de 90 jours (restauration possible), puis effacement définitif, fichiers compris ; immédiat sur « Supprimer définitivement » ou « Vider la corbeille » |
 | Envoi de vidéo inachevé | 24 h sans progrès, puis effacement |
-| Jetons de rafraîchissement | 30 jours après expiration ou révocation |
+| Jetons de rafraîchissement et libellé d'appareil de la session (famille du navigateur et du système tirée du User-Agent, ex. « Firefox sur Linux » ; aucune adresse IP) | 30 jours après expiration ou révocation ; visible et révocable par l'utilisateur (`GET /me/sessions`, `DELETE /me/sessions/{id}`) |
 | Audit d'accès | 1 an |
 | Signalement | ouvert jusqu'à la décision, puis 1 an après la décision (preuve de la modération, récidive), puis effacement ; auteur du signalement remplacé par « compte effacé » si son compte est supprimé |
 | Masquages | jusqu'à « Ne plus masquer » ou suppression de l'un des deux comptes |

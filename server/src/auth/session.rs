@@ -1,12 +1,13 @@
 use super::accounts::{blocked_for, revoke_all_families};
+use super::extract::MeUser;
 use super::{me_json, token};
 use crate::app::AppState;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult};
 use axum::Json;
 use axum::body::Bytes;
-use axum::extract::State;
-use axum::http::header::{COOKIE, ORIGIN, SET_COOKIE};
+use axum::extract::{Path, State};
+use axum::http::header::{COOKIE, ORIGIN, SET_COOKIE, USER_AGENT};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::Duration;
@@ -24,6 +25,7 @@ pub struct FamilySpec {
     pub mfa: bool,
     pub web: bool,
     pub expires_at: Option<String>,
+    pub device: Option<String>,
 }
 
 impl FamilySpec {
@@ -37,8 +39,50 @@ impl FamilySpec {
                     .clock
                     .stamp_in(Duration::hours(state.config.web_session_ttl_h as i64))
             }),
+            device: None,
         }
     }
+
+    pub fn device(mut self, headers: &HeaderMap) -> Self {
+        self.device = device_label(headers);
+        self
+    }
+}
+
+pub fn device_label(headers: &HeaderMap) -> Option<String> {
+    let ua = headers.get(USER_AGENT)?.to_str().ok()?;
+    let browser = if ua.starts_with("Dart/") {
+        "Application SauvBusard"
+    } else if ua.contains("Edg/") {
+        "Edge"
+    } else if ua.contains("OPR/") {
+        "Opera"
+    } else if ua.contains("Firefox/") {
+        "Firefox"
+    } else if ua.contains("Chrome/") || ua.contains("Chromium/") {
+        "Chrome"
+    } else if ua.contains("Safari/") {
+        "Safari"
+    } else {
+        return None;
+    };
+    let system = if ua.contains("Android") {
+        Some("Android")
+    } else if ua.contains("iPhone") || ua.contains("iPad") {
+        Some("iOS")
+    } else if ua.contains("Windows") {
+        Some("Windows")
+    } else if ua.contains("Mac OS X") || ua.contains("Macintosh") {
+        Some("macOS")
+    } else if ua.contains("Linux") || ua.contains("X11") {
+        Some("Linux")
+    } else {
+        None
+    };
+    Some(match system {
+        Some(os) => format!("{browser} sur {os}"),
+        None => browser.to_string(),
+    })
 }
 
 pub struct SessionOut {
@@ -90,8 +134,8 @@ pub async fn issue_pair(
         expires = expires.min(limit);
     }
     sqlx::query(
-        "INSERT INTO refresh_tokens (token_hash, user_id, family_id, issued_at, expires_at, mfa, web, family_expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO refresh_tokens (token_hash, user_id, family_id, issued_at, expires_at, mfa, web, family_expires_at, device)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(hash)
     .bind(user_id)
@@ -101,6 +145,7 @@ pub async fn issue_pair(
     .bind(i64::from(spec.mfa))
     .bind(i64::from(spec.web))
     .bind(&spec.expires_at)
+    .bind(&spec.device)
     .execute(&mut *conn)
     .await?;
     let access = token::issue_access(
@@ -205,7 +250,7 @@ pub async fn refresh(
     let hash = token::hash_refresh(&presented);
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let row = sqlx::query(
-        "SELECT user_id, family_id, expires_at, revoked_at, mfa, web, family_expires_at FROM refresh_tokens WHERE token_hash = ?",
+        "SELECT user_id, family_id, expires_at, revoked_at, mfa, web, family_expires_at, device FROM refresh_tokens WHERE token_hash = ?",
     )
     .bind(&hash)
     .fetch_optional(&mut *tx)
@@ -259,6 +304,7 @@ pub async fn refresh(
         mfa: row.get::<i64, _>("mfa") == 1,
         web: row.get::<i64, _>("web") == 1,
         expires_at: row.get("family_expires_at"),
+        device: row.get("device"),
     };
     let out = issue_pair(
         &state,
@@ -316,4 +362,91 @@ pub async fn family_flags(
             r.get("family_expires_at"),
         )
     }))
+}
+
+pub async fn list(State(state): State<AppState>, MeUser(actor): MeUser) -> ApiResult<Json<Value>> {
+    let now = time::fmt(state.clock.now());
+    let rows = sqlx::query(
+        "SELECT family_id, MIN(issued_at) AS created_at, MAX(issued_at) AS last_used_at, MAX(web) AS web, MAX(device) AS device
+         FROM refresh_tokens WHERE user_id = ?1 GROUP BY family_id
+         HAVING SUM(revoked_at IS NULL AND expires_at > ?2 AND (family_expires_at IS NULL OR family_expires_at > ?2)) > 0
+         ORDER BY last_used_at DESC, family_id",
+    )
+    .bind(&actor.id)
+    .bind(&now)
+    .fetch_all(&state.pool)
+    .await?;
+    let items: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            let id: String = r.get("family_id");
+            json!({
+                "current": id == actor.sid,
+                "id": id,
+                "device": r.get::<Option<String>, _>("device"),
+                "web": r.get::<i64, _>("web") == 1,
+                "created_at": r.get::<String, _>("created_at"),
+                "last_used_at": r.get::<String, _>("last_used_at"),
+            })
+        })
+        .collect();
+    Ok(Json(Value::Array(items)))
+}
+
+pub async fn revoke(
+    State(state): State<AppState>,
+    MeUser(actor): MeUser,
+    Path(id): Path<String>,
+) -> ApiResult<StatusCode> {
+    let done = sqlx::query(
+        "UPDATE refresh_tokens SET revoked_at = ? WHERE family_id = ? AND user_id = ? AND revoked_at IS NULL",
+    )
+    .bind(state.clock.stamp())
+    .bind(&id)
+    .bind(&actor.id)
+    .execute(&state.pool)
+    .await?
+    .rows_affected();
+    if done == 0 {
+        return Err(ApiError::not_found());
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn label(ua: &str) -> Option<String> {
+        let mut h = HeaderMap::new();
+        h.insert(USER_AGENT, HeaderValue::from_str(ua).unwrap());
+        device_label(&h)
+    }
+
+    #[test]
+    fn user_agents_reduce_to_a_browser_and_system_family() {
+        let cases = [
+            (
+                "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0",
+                "Firefox sur Linux",
+            ),
+            (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36 Edg/128.0.0.0",
+                "Edge sur Windows",
+            ),
+            (
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+                "Safari sur macOS",
+            ),
+            (
+                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36",
+                "Chrome sur Android",
+            ),
+            ("Dart/3.5 (dart:io)", "Application SauvBusard"),
+        ];
+        for (ua, expected) in cases {
+            assert_eq!(label(ua).as_deref(), Some(expected), "{ua}");
+        }
+        assert_eq!(label("curl/8.0"), None);
+    }
 }
