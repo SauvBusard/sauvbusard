@@ -6,17 +6,17 @@
 
 **Recenser les busards, suivre leurs nids, protéger les nichées.**
 
-App de terrain hors ligne, API, application de bureau et analyse des données ouvertes.
+App de terrain hors ligne, API, application de bureau et analyse des données réservée aux membres.
 
 [![CI](https://github.com/SauvBusard/sauvbusard/actions/workflows/ci.yml/badge.svg)](https://github.com/SauvBusard/sauvbusard/actions/workflows/ci.yml)
 [![Security](https://github.com/SauvBusard/sauvbusard/actions/workflows/security.yml/badge.svg)](https://github.com/SauvBusard/sauvbusard/actions/workflows/security.yml)
 [![Licence MIT](https://img.shields.io/badge/code-MIT-14503F)](LICENSE)
-[![Données ODbL](https://img.shields.io/badge/donn%C3%A9es-ODbL%201.0-14503F)](docs/analytics.md)
+[![Données réservées aux membres](https://img.shields.io/badge/donn%C3%A9es-r%C3%A9serv%C3%A9es%20aux%20membres-14503F)](docs/analytics.md)
 [![Plateformes](https://img.shields.io/badge/plateformes-Android%20%C2%B7%20iOS%20%C2%B7%20web-F2B632)](#installer)
 
 [Fonctionnalités](#fonctionnalités) ·
 [Installer](#installer) ·
-[Données ouvertes](#données-ouvertes) ·
+[Données](#données-réservées-aux-membres) ·
 [Vie privée](#vie-privée) ·
 [Développer](#développer) ·
 [Contribuer](#contribuer)
@@ -25,7 +25,7 @@ App de terrain hors ligne, API, application de bureau et analyse des données ou
 
 ---
 
-Les busards nichent au sol, souvent dans les céréales, et leurs poussins ne volent pas encore quand passe la moissonneuse. Chaque printemps, des bénévoles repèrent les couples, localisent les nids, préviennent les agriculteurs et posent des protections. SauvBusard est leur carnet de terrain : il fonctionne sans réseau au milieu d'un champ, partage les observations avec l'équipe et transforme une saison de suivi en données ouvertes.
+Les busards nichent au sol, souvent dans les céréales, et leurs poussins ne volent pas encore quand passe la moissonneuse. Chaque printemps, des bénévoles repèrent les couples, localisent les nids, préviennent les agriculteurs et posent des protections. SauvBusard est leur carnet de terrain : il fonctionne sans réseau au milieu d'un champ, partage les observations avec l'équipe et transforme une saison de suivi en bilan de protection.
 
 Le projet est mené avec **LPO Meurthe-et-Moselle, Meuse, Vosges** (association locale LPO), partenaire, co-titulaire du copyright et responsable du traitement des données.
 
@@ -59,7 +59,7 @@ Le projet est mené avec **LPO Meurthe-et-Moselle, Meuse, Vosges** (association 
 ### Pour l'analyse
 
 - **Statistiques dans l'app** : tuiles et graphiques par année, zone et espèce, exportables en PNG et CSV.
-- **Application de bureau** : espace de travail (carte et tableaux synchronisés, saisie, médias), analyse des données ouvertes (tableau de bord, phénologie, succès des nids, marques alaires), administration et modération.
+- **Application de bureau** : espace de travail (carte et tableaux synchronisés, saisie, médias), analyse des données réservée aux membres validés (tableau de bord, phénologie, succès des nids, marques alaires), administration et modération.
 - **Vos propres requêtes** : un éditeur SQL interroge les données publiques directement dans le navigateur, sans serveur.
 
 <p align="center">
@@ -82,11 +82,11 @@ Busard cendré, busard Saint-Martin, busard des roseaux, busard pâle, et « bus
 | iOS | IPA des releases GitHub, installée par [SideStore](docs/install/sidestore.md) | à la première release |
 | Navigateur (bureau) | application de bureau sur `https://bird.bb-bbb.com` (l'app Flutter n'existe pas sur le web) | au déploiement |
 
-## Données ouvertes
+## Données réservées aux membres
 
-Le serveur publie régulièrement un export public sous licence **ODbL 1.0**, téléchargeable en CSV et interrogeable en SQL depuis le site d'analyse. Le dictionnaire des tables et des indicateurs est dans [`docs/analytics.md`](docs/analytics.md).
+Les données ne sont pas publiques : la localisation des nids, même approximative, pourrait servir à les détruire. Le serveur produit chaque jour un jeu de données d'analyse, téléchargeable en CSV et interrogeable en SQL depuis l'application de bureau, réservé aux comptes validés et actifs de l'association (session ou jeton d'accès personnel, chaque téléchargement journalisé). Aucune licence n'est accordée sur ces données. Le dictionnaire des tables et des indicateurs est dans [`docs/analytics.md`](docs/analytics.md).
 
-Ouvrir les données ne doit jamais désigner un nid. L'export public :
+Même entre membres, ce jeu de données ne désigne jamais un nid :
 
 - ramène la position des nids et des indices de reproduction probables à une maille d'environ 5 km ;
 - arrondit les autres positions à environ 1 km et retire l'heure ;
@@ -113,7 +113,7 @@ flowchart LR
   subgraph Serveur
     api["API Rust (axum)<br>SQLite"]
     photos[("Photos<br>stockage objet")]
-    snap["Export public<br>flouté, sans donnée personnelle"]
+    snap["Snapshot membres<br>flouté, sans donnée personnelle"]
   end
   subgraph Analyse
     web["Application de bureau Svelte<br>DuckDB-WASM"]
@@ -127,8 +127,8 @@ flowchart LR
 | Dossier | Rôle | Pile |
 |---|---|---|
 | [`app/`](app/) | App Android et iOS : saisie hors ligne, carte, nids, statistiques | Flutter, Riverpod, drift |
-| [`server/`](server/) | API REST, synchronisation, photos, floutage, exports, export public | Rust, axum, sqlx, SQLite |
-| [`web/`](web/) | Application de bureau (navigateur) : analyse des données ouvertes, administration | Svelte 5, DuckDB-WASM, MapLibre |
+| [`server/`](server/) | API REST, synchronisation, photos, floutage, exports, snapshot réservé aux membres | Rust, axum, sqlx, SQLite |
+| [`web/`](web/) | Application de bureau (navigateur) : analyse des données (membres validés), administration | Svelte 5, DuckDB-WASM, MapLibre |
 | [`qa/`](qa/) | Parcours QA automatisé de bout en bout | Playwright, `integration_test` |
 | [`brand/`](brand/) | Logo, icônes, logo partenaire | SVG |
 | [`store/`](store/) | Fiches des stores, source SideStore | texte, JSON |
@@ -178,7 +178,7 @@ qa/run.sh --only app|web
 | Architecture | [`docs/architecture.md`](docs/architecture.md) |
 | Référence métier | [`docs/domain/reference.md`](docs/domain/reference.md) |
 | API | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) |
-| Données ouvertes et indicateurs | [`docs/analytics.md`](docs/analytics.md) |
+| Données d'analyse et indicateurs | [`docs/analytics.md`](docs/analytics.md) |
 | Confidentialité | [`docs/privacy.md`](docs/privacy.md) |
 | Parcours QA | [`docs/qa/parcours.md`](docs/qa/parcours.md), [runbook](docs/qa/agent-runbook.md) |
 | Publication | [`docs/release/`](docs/release/) |
@@ -193,7 +193,7 @@ Les contributions sont bienvenues, que vous soyez développeur, ornithologue ou 
 | Quoi | Licence |
 |---|---|
 | Code | [MIT](LICENSE) |
-| Données publiées | ODbL 1.0 |
+| Données | aucune licence : réservées aux membres validés de l'association |
 | Documentation | CC BY 4.0 |
 
 Le logo de la LPO Meurthe-et-Moselle, Meuse, Vosges appartient à l'association ; il est reproduit avec son accord et n'est pas couvert par ces licences.

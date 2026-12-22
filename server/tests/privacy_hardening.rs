@@ -144,6 +144,7 @@ async fn public_export_bounds_are_whole_paris_days() {
     o["observed_at"] = json!("2026-05-20T14:37:00+02:00");
     let (s, _) = app.post("/observations", BOB, o).await;
     assert_eq!(s, StatusCode::CREATED);
+    let member = app.token(BOB);
     let mut seen = Vec::new();
     for from in [
         "2026-05-20T14:36:00%2B02:00",
@@ -155,7 +156,7 @@ async fn public_export_bounds_are_whole_paris_days() {
             .send_raw(
                 axum::http::Method::GET,
                 &format!("/api/v1/exports/observations.csv?from={from}&to={from}"),
-                None,
+                Some(&member),
                 None,
             )
             .await;
@@ -167,7 +168,7 @@ async fn public_export_bounds_are_whole_paris_days() {
         .send_raw(
             axum::http::Method::GET,
             "/api/v1/exports/observations.csv?from=2026-05-21",
-            None,
+            Some(&member),
             None,
         )
         .await;

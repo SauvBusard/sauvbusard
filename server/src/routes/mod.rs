@@ -16,6 +16,7 @@ pub mod reports;
 pub mod search;
 pub mod security;
 pub mod system;
+pub mod tokens;
 pub mod trash;
 pub mod util;
 pub mod videos;
@@ -66,6 +67,8 @@ pub fn api(state: &AppState) -> Router<AppState> {
         .route("/me/2fa/disable", post(security::disable_totp))
         .route("/me/security-events", get(security::security_events))
         .route("/me/sessions", get(crate::auth::session::list))
+        .route("/me/tokens", get(tokens::list).post(tokens::create))
+        .route("/me/tokens/{id}", axum::routing::delete(tokens::revoke))
         .route(
             "/me/sessions/{id}",
             axum::routing::delete(crate::auth::session::revoke),
@@ -260,6 +263,7 @@ pub fn app(state: AppState) -> Router {
         axum::http::header::CONTENT_RANGE,
         axum::http::header::ACCEPT_RANGES,
         axum::http::header::ETAG,
+        axum::http::header::CONTENT_LENGTH,
         header::HeaderName::from_static("upload-offset"),
     ];
     if origins.iter().any(|o| o == "*") {
@@ -287,6 +291,8 @@ pub fn app(state: AppState) -> Router {
                     header::CONTENT_RANGE,
                     header::RANGE,
                     header::IF_MATCH,
+                    header::IF_NONE_MATCH,
+                    header::IF_RANGE,
                     header::HeaderName::from_static("x-requested-with"),
                 ])
                 .allow_origin(

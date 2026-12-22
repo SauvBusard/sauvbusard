@@ -5,6 +5,7 @@ pub mod extract;
 pub mod limiter;
 pub mod mfa;
 pub mod password;
+pub mod pat;
 pub mod session;
 pub mod token;
 

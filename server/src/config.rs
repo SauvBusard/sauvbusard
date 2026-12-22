@@ -82,7 +82,7 @@ pub struct Config {
     pub snapshot_salt: Option<String>,
     #[arg(long, env = "BLUR_GRID_M", default_value_t = 5000)]
     pub blur_grid_m: u32,
-    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-22")]
+    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-23")]
     pub privacy_policy_version: String,
     #[arg(long, env = "ACCESS_TOKEN_TTL_S", default_value_t = 900)]
     pub access_token_ttl_s: u64,

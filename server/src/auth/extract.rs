@@ -92,6 +92,29 @@ impl FromRequestParts<AppState> for AuthUser {
     }
 }
 
+pub struct SnapshotUser(pub Actor);
+
+impl FromRequestParts<AppState> for SnapshotUser {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        let personal = parts
+            .headers
+            .get(AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|h| h.strip_prefix("Bearer "))
+            .filter(|t| t.starts_with(super::pat::PREFIX));
+        if let Some(token) = personal {
+            return super::pat::authenticate(state, token)
+                .await
+                .map(SnapshotUser);
+        }
+        AuthUser::from_request_parts(parts, state)
+            .await
+            .map(|AuthUser(a)| SnapshotUser(a))
+    }
+}
+
 pub struct MeUser(pub Actor);
 
 impl FromRequestParts<AppState> for MeUser {

@@ -85,7 +85,8 @@ async fn snapshot_lists_every_file_with_matching_hashes_and_columns() {
     let out = app.dir.path().join("snap");
     let manifest = generate(&app, &out).await;
     assert_eq!(manifest["schema_version"], 1);
-    assert_eq!(manifest["licence"], "ODbL-1.0");
+    assert_eq!(manifest["access"], "members");
+    assert!(manifest.get("licence").is_none());
     assert_eq!(manifest["attribution"], "Contributeurs SauvBusard");
     assert_eq!(manifest["blur_grid_m"], 5000);
     let on_disk: Value =
@@ -381,7 +382,7 @@ async fn snapshot_requires_a_salt() {
 }
 
 #[tokio::test]
-async fn snapshot_files_are_served_publicly_with_cors() {
+async fn snapshot_files_are_served_to_members_only() {
     let dir = tempfile::tempdir().expect("dir");
     let snap = dir.path().join("served");
     let args = [
@@ -392,18 +393,20 @@ async fn snapshot_files_are_served_publicly_with_cors() {
     ];
     let app = TestApp::with_args(&args).await;
     app.seed().await;
+    let alice = app.token(ALICE);
+    let member = Some(alice.as_str());
 
     let (status, _, _) = app
-        .send_raw(Method::GET, "/snapshot/manifest.json", None, None)
+        .send_raw(Method::GET, "/snapshot/manifest.json", member, None)
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
     generate(&app, &snap).await;
     let (status, headers, bytes) = app
-        .send_raw(Method::GET, "/snapshot/manifest.json", None, None)
+        .send_raw(Method::GET, "/snapshot/manifest.json", member, None)
         .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(headers[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+    assert!(!headers.contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN));
     assert!(
         headers[header::CONTENT_TYPE]
             .to_str()
@@ -414,10 +417,10 @@ async fn snapshot_files_are_served_publicly_with_cors() {
     for f in manifest["files"].as_array().expect("files") {
         let name = f["name"].as_str().expect("name");
         let (status, headers, body) = app
-            .send_raw(Method::GET, &format!("/snapshot/{name}"), None, None)
+            .send_raw(Method::GET, &format!("/snapshot/{name}"), member, None)
             .await;
         assert_eq!(status, StatusCode::OK, "{name}");
-        assert_eq!(headers[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+        assert!(!headers.contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN));
         assert_eq!(body.len() as u64, f["bytes"].as_u64().expect("bytes"));
     }
     for bad in [
@@ -426,7 +429,13 @@ async fn snapshot_files_are_served_publicly_with_cors() {
         "/snapshot/.observations.csv.tmp",
         "/snapshot/a/b",
     ] {
-        let (status, _, _) = app.send_raw(Method::GET, bad, None, None).await;
+        let (status, _, _) = app.send_raw(Method::GET, bad, member, None).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{bad}");
+        let (status, _, _) = app.send_raw(Method::GET, bad, None, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{bad}");
     }
+    let (status, _, _) = app
+        .send_raw(Method::GET, "/snapshot/manifest.json", None, None)
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
