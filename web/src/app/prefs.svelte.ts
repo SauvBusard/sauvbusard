@@ -1,6 +1,7 @@
 export type ThemePref = 'system' | 'light' | 'dark';
 export type Density = 'compact' | 'standard' | 'comfortable';
 export type MotionPref = 'system' | 'reduce' | 'full';
+export type SidebarChoice = '1' | '0' | '';
 
 function read<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
   try {
@@ -26,7 +27,7 @@ export const prefs = $state({
   density: read<Density>('sb.density', ['compact', 'standard', 'comfortable'], 'standard'),
   shortcuts: read<'on' | 'off'>('sb.shortcuts', ['on', 'off'], 'on') === 'on',
   motion: read<MotionPref>('sb.motion', ['system', 'reduce', 'full'], 'system'),
-  sidebarCollapsed: read<'1' | '0'>('sb.u.sidebar', ['1', '0'], '0') === '1',
+  sidebar: read<'1' | '0' | ''>('sb.u.sidebar', ['1', '0', ''], '') as SidebarChoice,
   systemDark: media?.matches ?? false,
 });
 
@@ -74,7 +75,12 @@ export function setMotion(motion: MotionPref): void {
   applyPrefs();
 }
 
+export function sidebarCollapsed(phone: boolean, compact: boolean, choice: SidebarChoice): boolean {
+  if (phone) return false;
+  return choice === '' ? compact : choice === '1';
+}
+
 export function setSidebarCollapsed(collapsed: boolean): void {
-  prefs.sidebarCollapsed = collapsed;
-  write('sb.u.sidebar', collapsed ? '1' : '0');
+  prefs.sidebar = collapsed ? '1' : '0';
+  write('sb.u.sidebar', prefs.sidebar);
 }
