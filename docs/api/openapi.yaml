@@ -2383,7 +2383,7 @@ components:
         mode: { type: string, enum: [anonymise, delete] }
     TrashItem:
       type: object
-      required: [type, id, author_id, author_pseudonym, label, deleted_at, purge_at, parent_type, parent_id]
+      required: [type, id, author_id, author_pseudonym, label, deleted_at, purge_at, parent_type, parent_id, children_count]
       properties:
         type: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video] }
         id: { type: string, format: uuid }
@@ -2396,6 +2396,7 @@ components:
         parent_id: { type: [string, 'null'], format: uuid }
         bytes: { type: [integer, 'null'], description: 'Media only' }
         url_thumb: { type: [string, 'null'], description: 'Photo thumbnail or video poster thumbnail' }
+        children_count: { type: integer, description: 'Nests only (0 otherwise): visits and chicks trashed together with the nest. They are not listed on their own and come back with the nest when it is restored.' }
     TrashPage:
       type: object
       required: [items, next_cursor]
