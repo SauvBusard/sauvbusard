@@ -9,10 +9,23 @@
   import SnapshotBadge from '../../lib/opendata/SnapshotBadge.svelte';
   import { DICTIONARY, OTHER_FILES } from '../../lib/opendata/dictionary';
   import { snapshot } from '../../lib/opendata/snapshot.svelte';
+  import { messageOf, snapshotFetch } from '../../lib/opendata/access';
+  import { EXPORT_NOTICE } from '../../lib/opendata/notice';
+  import { downloadBlob } from '../../lib/export/download';
+  import Banner from '../../lib/ui/Banner.svelte';
   import { TID } from './testids';
 
   const manifest = $derived(snapshot.manifest);
-  const url = (file: string) => new URL(file, snapshot.baseUrl).toString();
+  let failed = $state('');
+  async function save(file: string) {
+    failed = '';
+    try {
+      const response = await snapshotFetch(new URL(file, snapshot.baseUrl), file);
+      downloadBlob(await response.blob(), file);
+    } catch (e) {
+      failed = messageOf(e);
+    }
+  }
   const describe = (file: string) => DICTIONARY.find((d) => d.file === file)?.title ?? OTHER_FILES.find((o) => o.file === file)?.description ?? '';
 
   function copy(text: string) {
@@ -26,11 +39,14 @@
 <section class="page" data-testid={TID.data.screen}>
   <header>
     <div class="titles">
-      <h1 tabindex="-1">Données ouvertes</h1>
-      <p class="lead">Le snapshot public est mis à jour chaque jour. Les mêmes fichiers alimentent l’analyse et l’atelier SQL.</p>
+      <h1 tabindex="-1">Jeux de données</h1>
+      <p class="lead">Les données du suivi sont mises à jour chaque jour et réservées aux membres inscrits et validés. Les mêmes fichiers alimentent l’analyse et l’atelier SQL.</p>
     </div>
     <SnapshotBadge testid="data.snapshot_date" />
   </header>
+
+  <Banner tone="warning" testid="data.notice">{EXPORT_NOTICE}</Banner>
+  {#if failed}<Banner tone="error" testid="data.error">{failed}</Banner>{/if}
 
   <div class="cols">
     <section class="card">
@@ -45,13 +61,13 @@
           </thead>
           <tbody>
             <tr>
-              <td><a data-testid={TID.data.download('manifest.json')} href={url('manifest.json')} download><DownloadIcon size={14} strokeWidth={1.75} aria-hidden="true" />manifest.json</a></td>
+              <td><button type="button" class="file" data-testid={TID.data.download('manifest.json')} onclick={() => save('manifest.json')}><DownloadIcon size={14} strokeWidth={1.75} aria-hidden="true" />manifest.json</button></td>
               <td class="muted">{describe('manifest.json')}</td>
               <td class="num">–</td><td class="num">–</td><td></td>
             </tr>
             {#each manifest?.files ?? [] as f (f.name)}
               <tr>
-                <td><a data-testid={TID.data.download(f.name)} href={url(f.name)} download><DownloadIcon size={14} strokeWidth={1.75} aria-hidden="true" />{f.name}</a></td>
+                <td><button type="button" class="file" data-testid={TID.data.download(f.name)} onclick={() => save(f.name)}><DownloadIcon size={14} strokeWidth={1.75} aria-hidden="true" />{f.name}</button></td>
                 <td class="muted desc">{describe(f.name)}</td>
                 <td class="num">{formatInt(f.rows)}</td>
                 <td class="num">{formatBytes(f.bytes)}</td>
@@ -68,18 +84,16 @@
 
     <aside class="side">
       <section class="card">
-        <h2>Licence</h2>
-        <p>
-          <a href="https://opendatacommons.org/licenses/odbl/1-0/" rel="noreferrer">Open Database License 1.0</a>. Attribution : « {manifest?.attribution ?? 'Contributeurs SauvBusard'} ».
-        </p>
+        <h2>Usage</h2>
+        <p>Ces données sont réservées aux membres inscrits et validés, pour le travail de conservation. Ne les republiez pas et ne diffusez pas les localisations de nids.</p>
       </section>
       <section class="card">
-        <h2>Règles de publication</h2>
+        <h2>Contenu des fichiers</h2>
         <ul>
           <li>Aucune donnée personnelle : ni pseudonyme, ni nom, ni contact, ni note libre.</li>
           <li>Positions sensibles floutées au centre d’une maille de {formatInt((manifest?.blur_grid_m ?? 5000) / 1000)} km, les autres arrondies à environ 1 km.</li>
           <li>Dates seulement, sans heure.</li>
-          <li>Aucun média publié, seulement le nombre de photos.</li>
+          <li>Aucun média, seulement le nombre de photos.</li>
         </ul>
       </section>
     </aside>
@@ -169,8 +183,15 @@
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
-  td a {
+  td .file {
     display: inline-flex;
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--primary);
+    cursor: pointer;
+    text-decoration: underline;
+    align-items: center;
     align-items: center;
     gap: var(--space-2);
     font-family: var(--font-mono);
@@ -180,7 +201,7 @@
     white-space: normal;
     min-width: 200px;
   }
-  td a :global(svg) {
+  td .file :global(svg) {
     flex: none;
   }
   .hash {

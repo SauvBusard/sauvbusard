@@ -1,5 +1,7 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { defineConfig, loadEnv } from 'vite';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 const VENDOR_CHUNKS: [RegExp, string][] = [
   [/node_modules\/maplibre-gl\//, 'vendor-map'],
@@ -9,13 +11,24 @@ const VENDOR_CHUNKS: [RegExp, string][] = [
   [/node_modules\/@duckdb\//, 'vendor-duckdb'],
 ];
 
-export default defineConfig(({ mode }) => {
+function withoutSampleData(): Plugin {
+  return {
+    name: 'without-sample-data',
+    apply: 'build',
+    writeBundle(options) {
+      if (options.dir) rmSync(join(options.dir, 'sample-snapshot'), { recursive: true, force: true });
+    },
+  };
+}
+
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
+  if (command === 'build' && !env.VITE_SNAPSHOT_URL) throw new Error('VITE_SNAPSHOT_URL est obligatoire pour construire le site : le snapshot n’est servi qu’aux membres par l’API.');
   const raw = env.VITE_BASE ?? '/';
   const base = raw.endsWith('/') ? raw : `${raw}/`;
   return {
     base,
-    plugins: [svelte()],
+    plugins: [svelte(), withoutSampleData()],
     optimizeDeps: { exclude: ['@duckdb/duckdb-wasm'] },
     build: {
       manifest: true,

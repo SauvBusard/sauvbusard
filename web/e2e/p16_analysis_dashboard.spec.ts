@@ -1,6 +1,7 @@
 import { test, expect } from './support/step'
 import { expected } from './support/seed'
 import { download, isPng, readText, tid } from './support/web'
+import { login } from './support/real'
 
 const tileKeys = ['pairs_observed', 'nests_located', 'nests_with_intervention', 'nests_failed', 'nests_success', 'fledged_total'] as const
 
@@ -8,9 +9,9 @@ async function expectTotals(page: import('@playwright/test').Page, totals: Recor
   for (const k of tileKeys) await expect(tid(page, `analysis.tile.${k}`).locator('.value'), k).toHaveText(String(totals[k] ?? 0), { timeout: 30_000 })
 }
 
-test('P16 Données ouvertes : tableau de bord @web', async ({ page, step }) => {
+test('P16 Données : tableau de bord @web', async ({ page, step }) => {
   await step('P16.01', 'Ouvrir /analyse', async () => {
-    await page.goto('/analyse')
+    await login(page, 'obs_alice', { next: '/analyse' })
     await expect(tid(page, 'analysis.screen')).toBeVisible({ timeout: 60_000 })
     await expect(tid(page, 'sidebar.group.analysis')).toBeVisible()
     await expect(tid(page, 'analysis.tile.pairs_observed')).toBeVisible()
@@ -67,15 +68,20 @@ test('P16 Données ouvertes : tableau de bord @web', async ({ page, step }) => {
     expect(asIso).toEqual([...asIso].sort())
   })
 
-  await step('P16.07', 'Données ouvertes : liens et dictionnaire', async () => {
+  await step('P16.07', 'Jeux de données : téléchargements authentifiés et dictionnaire', async () => {
     await tid(page, 'sidebar.item.data').click()
     await expect(tid(page, 'data.screen')).toBeVisible()
     await expect(tid(page, 'data.snapshot_date')).toBeVisible()
+    await expect(tid(page, 'data.notice')).toContainText('ne diffusez pas les localisations de nids')
     const links = page.locator('[data-testid^="data.download."]')
     await expect(links.first()).toBeVisible()
-    const hrefs = await links.evaluateAll((els) => els.map((e) => (e as HTMLAnchorElement).href))
-    expect(hrefs.length).toBeGreaterThan(1)
-    for (const href of hrefs) expect((await page.request.get(href)).status(), href).toBe(200)
+    const names = await links.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid!.replace('data.download.', '')))
+    expect(names.length).toBeGreaterThan(1)
+    for (const name of names) {
+      const file = await download(page, () => tid(page, `data.download.${name}`).click())
+      expect(file.name).toBe(name)
+      expect(file.size, name).toBeGreaterThan(0)
+    }
     await tid(page, 'data.dictionary_link').click()
     await expect(page).toHaveURL(/\/donnees\/dictionnaire/)
     await expect(tid(page, 'data.dictionary')).toBeVisible()

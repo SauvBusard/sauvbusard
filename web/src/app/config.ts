@@ -8,7 +8,7 @@ function resolveBase(url: string): string {
 
 export const config = {
   base,
-  snapshotUrl: () => resolveBase(import.meta.env.VITE_SNAPSHOT_URL ?? './sample-snapshot/'),
+  snapshotUrl: () => resolveBase(import.meta.env.VITE_SNAPSHOT_URL ?? (import.meta.env.DEV ? '/snapshot/' : '')),
   mapStyleUrl: import.meta.env.VITE_MAP_STYLE_URL ?? 'https://tiles.openfreemap.org/styles/liberty',
   codeUrl: import.meta.env.VITE_CODE_URL ?? 'https://github.com/SauvBusard/sauvbusard',
   publicUrl: (file: string) => `${base}${file}`,

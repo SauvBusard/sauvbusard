@@ -374,6 +374,14 @@ Future<Set<String>> localObservationIds(WidgetTester tester) async {
   return {for (final o in rows!) o.id};
 }
 
+Future<String> localVideoStates(WidgetTester tester) async {
+  final db = readProvider(tester, appDatabaseProvider);
+  final rows = await tester.runAsync(() => db.select(db.videosLocal).get());
+  return rows!
+      .map((v) => '${v.id.substring(0, 8)} reçu=${v.receivedBytes}/${v.bytes} prêt=${v.readyAt != null} erreur=${v.syncError}')
+      .join('; ');
+}
+
 Future<String> newObservationId(WidgetTester tester, Set<String> before) async {
   final deadline = DateTime.now().add(qaWait());
   while (true) {

@@ -25,6 +25,7 @@ pub struct Report {
     pub photos: u64,
     pub videos: u64,
     pub refresh_tokens: u64,
+    pub personal_tokens: u64,
     pub audit: u64,
     pub pending_accounts: u64,
     pub rejected_accounts: u64,
@@ -143,6 +144,14 @@ pub async fn purge_at(
     let tokens = before(TOKEN_DAYS);
     report.refresh_tokens = sqlx::query(
         "DELETE FROM refresh_tokens WHERE expires_at < ?1 OR (revoked_at IS NOT NULL AND revoked_at < ?1)",
+    )
+    .bind(&tokens)
+    .execute(&mut *tx)
+    .await
+    .map_err(e)?
+    .rows_affected();
+    report.personal_tokens = sqlx::query(
+        "DELETE FROM personal_tokens WHERE expires_at < ?1 OR (revoked_at IS NOT NULL AND revoked_at < ?1)",
     )
     .bind(&tokens)
     .execute(&mut *tx)

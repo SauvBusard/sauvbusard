@@ -19,19 +19,21 @@ Document de conception, pas la politique de confidentialité publiée. SauvBusar
 | Coordination avec les agriculteurs | contact agriculteur (texte libre) saisi sur un nid | Intérêt légitime (6.1.f) ; information de l'agriculteur par le bénévole qui le contacte |
 | Communauté (votes, recommandations, réputation) | votes, recommandations | Exécution des conditions d'utilisation |
 | Modération (signalements, masquages, règles de la communauté) | signalement : auteur du signalement, cible et son auteur, motif, commentaire facultatif, décision ; liste des utilisateurs masqués ; version et date d'acceptation des règles | Signalement et décision : intérêt légitime (6.1.f) à garder un espace sans contenu abusif, et obligation des stores ; masquage et acceptation des règles : exécution des conditions d'utilisation (6.1.b) |
-| Données ouvertes | données pseudonymisées et floutées (`docs/analytics.md`) | Intérêt légitime ; les données publiées ne sont plus des données personnelles directes |
+| Analyse des données par les membres (site, atelier SQL, téléchargements, outils locaux) | snapshot pseudonymisé et flouté (`docs/analytics.md`), statistiques, exports ; réservés aux comptes validés et actifs, plus publiés (décision du propriétaire du 2026-12-22 : la localisation des nids pourrait servir à les détruire) | Intérêt légitime (6.1.f) : suivi et bilan de la protection par l'association |
+| Jetons d'accès personnels (scripts, serveur MCP) | nom choisi, empreinte SHA-256 du secret (jamais le secret), dates de création, d'expiration, de dernier usage (à l'heure près) et de révocation | Exécution des conditions d'utilisation (6.1.b), à la demande du membre |
+| Journal des téléchargements de données | pseudonyme et id du compte, fichier du snapshot ou export et filtres, jour et heure du premier téléchargement du jour ; jamais le jeton | Intérêt légitime et obligation de sécurité (art. 32) : savoir qui a téléchargé les positions, même floutées, en cas de fuite |
 | Sécurité | journal d'audit des accès aux positions exactes, journal des actions d'administration, journal de sécurité du compte, journaux techniques | Intérêt légitime et obligation de sécurité (art. 32) |
 
 Le consentement enregistré (`consents`, version de politique) prouve l'information et l'acceptation ; un changement de version bloque l'app jusqu'à nouvelle acceptation (`Me.consent_required`).
 
 ## 3. Inventaire des données
 
-| Donnée | Où | Qui y accède | Export public |
+| Donnée | Où | Qui y accède | Snapshot et exports (membres validés seulement) |
 |---|---|---|---|
 | Pseudonyme, nom affiché | `users` | tous les connectés | jamais (remplacé par `observer_pid`) |
 | Hash argon2id | `users.password_hash` | personne | jamais |
 | État du compte, motif, note de présentation | `users` | l'utilisateur, admins | jamais |
-| Carte d'adhérent LPO (image) | stockage objet, préfixe privé `private/membership-cards/`, clé aléatoire, sans métadonnées | la personne elle-même ; administrateurs en session 2FA (file des validations, fiche utilisateur), chaque consultation journalisée | jamais (ni export public, ni snapshot, ni synchro, ni profil ; l'export RGPD de la personne en donne le lien) |
+| Carte d'adhérent LPO (image) | stockage objet, préfixe privé `private/membership-cards/`, clé aléatoire, sans métadonnées | la personne elle-même ; administrateurs en session 2FA (file des validations, fiche utilisateur), chaque consultation journalisée | jamais (ni export, ni snapshot, ni synchro, ni profil ; l'export RGPD de la personne en donne le lien) |
 | État de la carte, dates d'envoi et de vérification, administrateur vérificateur | `users.membership_card_*` | la personne (sans le nom de l'admin), admins | jamais |
 | Secret 2FA | `users.totp_secret`, chiffré AES-256-GCM (clé `ACCOUNT_SECRETS_KEY` hors base) | personne | jamais |
 | Codes de secours et de réinitialisation | `recovery_codes`, `reset_codes`, HMAC poivré | personne | jamais |
@@ -45,11 +47,12 @@ Le consentement enregistré (`consents`, version de politique) prouve l'informat
 | Acceptation des règles de la communauté | `terms_acceptances` | l'utilisateur, admins | jamais |
 | Signalements (auteur du signalement, personne visée, motif, commentaire, décision) | `reports` | auteur du signalement (les siens, état seulement), admins (tout) ; la personne visée ne voit ni l'auteur ni le commentaire, seulement le motif d'une mesure prise | jamais |
 | Utilisateurs masqués | `user_blocks` | l'utilisateur qui masque seulement ; jamais notifié | jamais |
-| Votes, recommandations | `votes`, `endorsements` | agrégats publics, détail jamais exposé | agrégats |
+| Votes, recommandations | `votes`, `endorsements` | agrégats visibles des comptes actifs, détail jamais exposé | agrégats |
 | Jetons de rafraîchissement | `refresh_tokens` (hachés) ; sur le web, cookie `sb_refresh` `HttpOnly` | personne | jamais |
+| Jetons d'accès personnels | `personal_tokens` (empreinte SHA-256, nom, dates) ; le secret n'est montré qu'une fois au membre | le membre (liste sans secret, révocation) | jamais |
 | Vues enregistrées du site (filtres, tri, colonnes, requêtes SQL) | `saved_views` | l'utilisateur | jamais (incluses dans son export RGPD) |
-| Préférences et historique dans le navigateur | `localStorage` du poste (thème, densité, historique SQL sur données publiques, éléments récents et derniers choix de saisie effacés à la déconnexion) | l'utilisateur sur ce poste | jamais ; aucun jeton, aucune position exacte, aucun contact agriculteur |
-| Audit | `access_audit` | admins | jamais |
+| Préférences et historique dans le navigateur | `localStorage` du poste (thème, densité, historique SQL sur le snapshot, éléments récents et derniers choix de saisie effacés à la déconnexion) | l'utilisateur sur ce poste | jamais ; aucun jeton, aucune position exacte, aucun contact agriculteur |
+| Audit (accès exacts, téléchargements du snapshot et des exports) | `access_audit` | admins | jamais |
 | Adresse IP | mémoire uniquement (limitation de débit) ; journaux de l'hébergeur | admins système | jamais |
 
 Minimisation : pas d'email (aucun serveur de courrier ; connexion par pseudonyme, récupération par codes de secours ou code remis en personne par un admin ; la migration `0003` efface les emails déjà saisis), pas de date de naissance, pas de téléphone, pas de géolocalisation en arrière-plan, pas de suivi de trace GPS en v1, `member_since` publié au mois près.
@@ -83,7 +86,8 @@ Carte d'adhérent LPO (règles : `docs/domain/reference.md` « Carte d'adhérent
 | Contenu supprimé (observations, nids, visites, poussins, photos, vidéos) | corbeille de 90 jours (restauration possible), puis effacement définitif, fichiers compris ; immédiat sur « Supprimer définitivement » ou « Vider la corbeille » |
 | Envoi de vidéo inachevé | 24 h sans progrès, puis effacement |
 | Jetons de rafraîchissement et libellé d'appareil de la session (famille du navigateur et du système tirée du User-Agent, ex. « Firefox sur Linux » ; aucune adresse IP) | 30 jours après expiration ou révocation ; visible et révocable par l'utilisateur (`GET /me/sessions`, `DELETE /me/sessions/{id}`) |
-| Audit d'accès | 1 an |
+| Audit d'accès, dont le journal des téléchargements (une ligne par compte, fichier et jour) | 1 an |
+| Jetons d'accès personnels | jusqu'à expiration (1 à 365 jours, 90 par défaut) ou révocation, puis 30 jours ; révoqués avec les sessions (changement ou récupération du mot de passe, suspension, refus, demande de suppression) ; effacés avec le compte |
 | Signalement | ouvert jusqu'à la décision, puis 1 an après la décision (preuve de la modération, récidive), puis effacement ; auteur du signalement remplacé par « compte effacé » si son compte est supprimé |
 | Masquages | jusqu'à « Ne plus masquer » ou suppression de l'un des deux comptes |
 | Acceptation des règles | durée du compte |
@@ -114,13 +118,13 @@ Carte d'adhérent LPO (règles : `docs/domain/reference.md` « Carte d'adhérent
 - Tuiles de carte : OpenFreeMap et IGN Géoplateforme reçoivent l'adresse IP et la zone affichée (pas de compte, pas de cookie). À mentionner dans la politique.
 - Navigation externe (« rejoindre ») : ouverte dans l'app de navigation choisie par l'utilisateur, hors du traitement.
 - Aucun traceur, aucune mesure d'audience, aucun SDK publicitaire ou de crash tiers. Pas de bannière cookies nécessaire (seuls le cookie de session et un stockage local techniques). L'application web de bureau est servie par le conteneur auto-hébergé, sans CDN ni police ou script tiers, avec `Referrer-Policy: no-referrer`.
-- GitHub (code, site statique, releases) : contient uniquement des données publiques pseudonymisées.
+- GitHub (code, site statique, releases) : aucune donnée d'observation ; le snapshot n'est jamais publié hors du serveur.
 
 Politique et fiches des stores : indiquer le signalement dans l'app, le masquage, le délai de premier examen (24 h), les mesures possibles (retrait, suspension), le contact `SUPPORT_CONTACT`.
 
 ## 7. Sécurité
 
-TLS obligatoire, argon2id, jetons courts et rotation, 2FA TOTP facultative (obligatoire pour l'administration), validation humaine des comptes, session web à cookie `HttpOnly`/`SameSite=Strict` pour tous les utilisateurs du site (24 h au plus, ou 30 jours glissants avec « Rester connecté », sans coupure d'inactivité ; jeton d'accès en mémoire seulement) et CSP stricte, exports CSV du site sans contact agriculteur, limitation de débit, floutage côté serveur, contact agriculteur isolé, audit des accès exacts, sauvegardes chiffrées chez l'hébergeur objet, dépendances surveillées (Dependabot, OSV, cargo-deny, CodeQL, Trivy). Les jeux de données de test sont entièrement fictifs.
+TLS obligatoire, argon2id, jetons courts et rotation, 2FA TOTP facultative (obligatoire pour l'administration), validation humaine des comptes, session web à cookie `HttpOnly`/`SameSite=Strict` pour tous les utilisateurs du site (24 h au plus, ou 30 jours glissants avec « Rester connecté », sans coupure d'inactivité ; jeton d'accès en mémoire seulement) et CSP stricte, données (statistiques, exports, snapshot) réservées aux comptes validés et actifs, téléchargements journalisés, jetons personnels limités à la lecture du snapshot, exports CSV du site sans contact agriculteur, limitation de débit, floutage côté serveur, contact agriculteur isolé, audit des accès exacts, sauvegardes chiffrées chez l'hébergeur objet, dépendances surveillées (Dependabot, OSV, cargo-deny, CodeQL, Trivy). Les jeux de données de test sont entièrement fictifs.
 
 ## 8. Analyse d'impact (AIPD)
 
@@ -140,3 +144,4 @@ Critères CNIL potentiellement réunis : données de localisation, croisement av
 10. Indiquer dans la politique l'absence d'email, le délai de grâce de 28 jours, la corbeille de 90 jours, l'option d'effacement immédiat et la persistance de 30 jours dans les sauvegardes.
 11. Remplir les questionnaires des stores (Play « Sécurité des données », App Store « Confidentialité de l'app ») à partir du §3 : voir `store/`.
 12. Rédiger et publier les règles de la communauté (texte de `docs/domain/reference.md`) avec leur date (`TERMS_VERSION`) ; renseigner `SUPPORT_CONTACT` (ou laisser le défaut `PRIVACY_CONTACT_EMAIL`) ; s'organiser pour qu'un admin regarde les signalements au moins une fois par jour.
+13. Politique version `2026-12-23` (`PRIVACY_POLICY_VERSION`, page `site/privacy/`) : les données ne sont plus publiées (réservées aux membres validés), jetons d'accès personnels et journal des téléchargements ajoutés ; chaque compte revoit l'écran de consentement une fois. Vérifier que la mise à jour des questionnaires des stores (`store/`) suit.

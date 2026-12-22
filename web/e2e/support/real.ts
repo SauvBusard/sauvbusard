@@ -36,8 +36,8 @@ export async function freshTotp(secret = TOTP_SECRET): Promise<string> {
 
 export const serverLog = (): string => readFileSync(join(runDir, 'server.log'), 'utf8')
 
-export async function login(page: Page, pseudonym: string, opts: { pass?: string; remember?: boolean; code?: string } = {}): Promise<void> {
-  await page.goto('/connexion')
+export async function login(page: Page, pseudonym: string, opts: { pass?: string; remember?: boolean; code?: string; next?: string } = {}): Promise<void> {
+  await page.goto(opts.next ? `/connexion?suite=${encodeURIComponent(opts.next)}` : '/connexion')
   await page.getByTestId('auth.login.login').fill(pseudonym)
   await page.getByTestId('auth.login.password').fill(opts.pass ?? password)
   if (opts.remember) await page.getByTestId('auth.login.remember').check()

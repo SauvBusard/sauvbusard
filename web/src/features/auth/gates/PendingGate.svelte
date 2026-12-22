@@ -40,7 +40,7 @@
       <Button href={href('/compte/securite')}>Sécurité et codes de secours</Button>
       <Button href={href('/compte/donnees')}>Mes données</Button>
     </div>
-    <p class="muted small">En attendant, l’<a href={href('/analyse')}>analyse des données ouvertes</a> reste accessible.</p>
+    <p class="muted small">L’analyse des données sera accessible dès la validation de votre compte.</p>
 </GatePanel>
 
 <style>

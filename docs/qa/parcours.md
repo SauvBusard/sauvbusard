@@ -8,6 +8,7 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 
 - **app** : Flutter `integration_test` sur Linux desktop (`xvfb-run`), faux matériel, serveur local réel.
 - **web** : application web de bureau `web/` (build statique, `VITE_API_URL` du serveur QA, `VITE_QA=true`, snapshot produit depuis la même base seedée) pilotée par Playwright dans Chromium, fenêtre **1440 × 900**, souris et clavier réels (`click`, `dblclick`, `hover`, `mouse.move`/`down`/`up` pour les glissers, `keyboard.press`, `pressSequentially` ; `fill` n'est permis que pour coller un texte long). Les étapes marquées « (1024) » ou « (390) » changent la fenêtre en 1024 × 768 ou 390 × 844. Les étapes vidéo (P41) tournent dans le projet `web-chrome` (Google Chrome stable : H.264 dans WebCodecs et `<video>`). Les scénarios web s'exécutent dans l'ordre numérique sur une seule base seedée : une étape qui dépend d'une précédente le dit.
+- **serveur** : tests d'intégration `server/tests/*.rs` (`cargo test`), sans capture ; la colonne testid cite le test. Pour les règles que seule l'API peut prouver (toutes les routes, horloge injectée).
 - La cible **web-app** (app Flutter compilée pour le navigateur) est retirée avec la publication web de l'app : les étapes qu'elle couvrait sont reprises sur le bureau (P01, P02, P28, P33 → P36 et P44 ; P08 → P37 ; P27 → P41 ; fumée P00 → P35 étape 1).
 
 ### Clés
@@ -51,7 +52,7 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 
 Fichiers ajoutés pour le web : `qa/fixtures/serie.tsv` (5 lignes de saisie en série, dont une espèce « BSM » et une heure vide), `qa/fixtures/local.csv` (3 lignes fictives), `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid d'`obs_alice`), `qa/images/blurry.jpg`, `qa/media/harrier.heic`.
 
-Cartes d'adhérent du seed : images fictives générées par `qa/seed/images.mjs` (`membership_card.jpg` et `membership_card_2.jpg`, 1600 × 1000, « Camille Exemple », `EX-0000-0001` et `EX-0000-0002`, aucun logo ni oiseau ni mot « LPO » ; `membership_card_tiny.jpg`, 40 × 30, refusée par le serveur). Les autres comptes du seed restent `not_required`. Le serveur QA garde le défaut `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true`. Le seed enregistre le consentement à la version courante de la politique (`2026-12-22`), sauf `obs_ancien`.
+Cartes d'adhérent du seed : images fictives générées par `qa/seed/images.mjs` (`membership_card.jpg` et `membership_card_2.jpg`, 1600 × 1000, « Camille Exemple », `EX-0000-0001` et `EX-0000-0002`, aucun logo ni oiseau ni mot « LPO » ; `membership_card_tiny.jpg`, 40 × 30, refusée par le serveur). Les autres comptes du seed restent `not_required`. Le serveur QA garde le défaut `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true`. Le seed enregistre le consentement à la version courante de la politique (`2026-12-23`), sauf `obs_ancien`.
 
 Mot de passe commun : `Busard-QA-2026!`. Ids fixes dans `qa/seed/ids.json`. En plus : ~200 observations et ~40 nids sur 2023-2026 dans les départements 54, 55, 88 pour les stats. Les valeurs attendues des stats sont calculées une fois et stockées dans `qa/seed/expected.json`.
 
@@ -185,6 +186,9 @@ Connecté `obs_alice`.
 | 8 | Appuyer OBS_BRUNO_PUBLIC | « Busard cendré » ; « 01/06/2026 » ; « obs_bruno » ; « Score » | `map.legend.toggle`, `map.layer.species.pygargus`, `map.filter.period.all`, `map.popup` |
 | 9 | Voir | Étape réussie | `map.popup.open`, `obs_detail.screen`, `map.view` |
 | 10 | Ma position | Étape réussie | `map.my_location` |
+| 11 | API : secteurs refusés sans compte (décision du propriétaire du 2026-12-22 : données réservées aux membres validés) | 401 `unauthorized` | — |
+
+Les secteurs, les observations et les nids de la carte sont demandés avec la session ; test widget `stats_members_only_test.dart` : un 403 `account_*` affiche l'explication « Réservé aux membres validés » (`map.members_only`) et vide les caches de la carte et des secteurs.
 
 ### P09 Rejoindre une observation — app
 
@@ -268,32 +272,37 @@ La cause saisie dans la boîte de transition est écrite dans `failure_cause` du
 | 4b | Données d'un graphe en tableau | Étape réussie | `stats.chart.phenology`, `stats.data.phenology`, `stats.data_sheet.phenology` |
 | 5 | Exporter la phénologie en PNG | « .png » | `stats.export_png.phenology`, `share.done` |
 | 6 | Hors ligne : Stats en cache | « Statistiques en cache » | `shell.nav.map`, `shell.nav.stats`, `stats.cache_notice` |
+| 7 | Retour en ligne, déconnexion, nouvelle connexion `obs_alice`, hors ligne puis onglet Stats | Aucune statistique en cache : erreur de chargement, ni tuile ni `stats.cache_notice` (le cache est vidé à la déconnexion) | `stats.load_error`, `stats.cache_notice` (absent), `stats.tile.pairs_observed` (absent) |
+| 8 | API : statistiques refusées sans compte | 401 `unauthorized` | — |
+
+Les statistiques exigent un compte validé. Test widget `stats_members_only_test.dart` : un 403 `account_*` affiche « Réservé aux membres validés » (`stats.members_only`) au lieu de l'erreur ou du cache, et vide le cache ; `test/core/members_only/` : en-tête `Authorization` sur `/stats/*`, `/sectors` et `/exports/*`, caches vidés à la déconnexion (même avec des observations en file), au changement de compte et quand le compte cesse d'être actif ; `test/core/sync/consent_bump_test.dart` : nouvelle version de la politique, file conservée puis envoyée après acceptation.
 
 ### P15 Export CSV — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Télécharger les observations (CSV) | « observations.csv » | `shell.nav.stats`, `stats.screen`, `stats.export_csv.observations`, `share.done` |
+| 1 | Télécharger les observations (CSV) ; la carte d'export porte la mention d'usage | « ne partagez pas les positions des nids » ; « observations.csv » | `shell.nav.stats`, `stats.screen`, `stats.exports.notice`, `stats.export_csv.observations`, `share.done` |
 | 2 | Lire le fichier | « @ » | — |
 | 3 | Bordereau des nids (CSV) | « nests.csv » ; « farmer » ; « Agriculteur Fictif » | `stats.export_csv.nests`, `share.done` |
+| 4 | API : exports refusés sans compte (`observations.csv`, `observations.geojson`, `nests.csv`) | 401 `unauthorized` | — |
 
-### P16 Données ouvertes : tableau de bord — web
+### P16 Données : tableau de bord — web
 
-Anonyme. Toutes les valeurs attendues viennent de `qa/seed/expected.json`.
+Connecté en `obs_alice` (compte actif : les données ne sont servies qu'aux membres validés). Toutes les valeurs attendues viennent de `qa/seed/expected.json`.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Ouvrir `/analyse` | Coquille avec barre latérale (groupe Analyse) ; tuiles du bilan 2026 ; carte ; phénologie ; « Données du <date> » | `analysis.screen`, `analysis.tile.pairs_observed`, `analysis.map`, `analysis.chart.phenology`, `analysis.snapshot_date` |
+| 1 | Se connecter `obs_alice` avec `suite=/analyse` | Coquille avec barre latérale (groupe Analyse) ; tuiles du bilan 2026 ; carte ; phénologie ; « Données du <date> » | `analysis.screen`, `analysis.tile.pairs_observed`, `analysis.map`, `analysis.chart.phenology`, `analysis.snapshot_date` |
 | 2 | Saison 2025 dans la barre de filtres | Tuiles = `expected.json` 2025 ; URL `annee=2025` | `filters.year` |
 | 3 | Région Grand Est puis département 88 | Valeurs mises à jour, carte cadrée sur le 88 | `filters.region`, `filters.departement` |
 | 4 | « Exporter PNG » sur la phénologie | PNG téléchargé non vide | `analysis.chart.phenology.export_png` |
 | 5 | Barre latérale « Reproduction » : bascule « Tableau » du succès par culture, « Exporter CSV » | CSV téléchargé, lignes = tableau | `sidebar.item.reproduction`, `analysis.chart.success_habitat.toggle`, `analysis.chart.success_habitat.export_csv` |
 | 6 | « Marques » : chercher `R12` | Historique chronologique | `sidebar.item.tags`, `analysis.tags.search`, `analysis.tags.result` |
-| 7 | « Données ouvertes » : chaque lien | Répond 200 ; date du snapshot visible ; « Dictionnaire des colonnes » (`/donnees/dictionnaire`) liste les colonnes de `observations.csv`, la recherche « date » filtre les colonnes | `sidebar.item.data`, `data.screen`, `data.snapshot_date`, `data.download.<fichier>`, `data.dictionary_link`, `data.dictionary`, `data.dictionary.search` |
+| 7 | « Jeux de données » : rappel de réserve à la conservation ; chaque fichier | Téléchargé avec l'identité du membre (bouton, pas un lien direct), non vide, nom conservé ; date du snapshot visible ; « Dictionnaire des colonnes » (`/donnees/dictionnaire`) liste les colonnes de `observations.csv`, la recherche « date » filtre les colonnes | `sidebar.item.data`, `data.screen`, `data.snapshot_date`, `data.download.<fichier>`, `data.dictionary_link`, `data.dictionary`, `data.dictionary.search` |
 
 ### P17 Atelier SQL — web
 
-Anonyme, puis `obs_alice` aux étapes 11-12.
+Connecté en `obs_alice` (les données sont réservées aux membres validés).
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
@@ -440,10 +449,10 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Inscription : codes de secours | « Carte d'adhérent envoyée » | `auth.login.screen`, `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.note`, `auth.register.card.camera`, `auth.register.card.preview`, `auth.register.consent`, `auth.register.rules`, `auth.register.submit`, `auth.recovery_codes.screen`, `auth.recovery_codes.card_status`, `auth.recovery_codes.continue`, `auth.recovery_codes.confirm` |
-| 2 | Écran d'attente, carte envoyée | « attend la validation d'un administrateur » ; « envoyée » ; `shell.nav.map` absent | `auth.recovery_codes.continue`, `pending.status`, `pending.card.status` |
+| 2 | Écran d'attente, carte envoyée | « attend la validation d'un administrateur » ; « envoyée » ; les statistiques, exports et la carte de la communauté sont annoncés comme ouverts à la validation ; `shell.nav.map` absent | `auth.recovery_codes.continue`, `pending.status`, `pending.card.status`, `pending.members_data` |
 | 3 | L'administrateur voit le bandeau de validation | Étape réussie | `shell.admin_pending_banner` |
 | 4 | Saisir en attendant : badge 1 | Étape réussie | `pending.status`, `pending.capture`, `capture.screen`, `capture.save`, `capture.saved` |
-| 5 | API : compte en attente | Étape réussie | — |
+| 5 | API : compte en attente (`/observations`, `/sync/push`, `/sectors`, `/stats/summary`, `/exports/observations.csv`) | 403 `account_pending` partout | — |
 | 6 | Validation par l'administrateur puis rafraîchissement | Étape réussie | `pending.refresh`, `shell.nav.map` |
 | 7 | Compte refusé | « Compte refusé : Compte de test refusé » | `shell.nav.settings`, `settings.logout`, `account.blocked.screen`, `auth.error`, `account.blocked.logout`, `auth.login.screen` |
 | 8 | Compte suspendu | Étape réussie | `account.blocked.screen` |
@@ -578,12 +587,14 @@ Automatisation web : `web/e2e/p34_moderation.spec.ts` (`@web-mock`) couvre les �
 
 ### P35 Accueil public, navigation, palette — web
 
+Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confidentialité et « À propos » s'ouvrent ; aucune page ne montre de donnée d'analyse (voir P54).
+
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Ouvrir `/` (anonyme) | Accueil plein largeur sans barre latérale : accroche, 4 tuiles de la saison = `expected.json`, carte des mailles, « Saison 2026 · données du jj/mm/aaaa », pied de page avec responsable et contact (`privacy@example.test`, `support@example.test`) et logo partenaire s'il est présent | `home.screen`, `home.tile.observations`, `home.tile.nests_followed`, `home.tile.nests_success`, `home.tile.fledged_total`, `home.map`, `home.snapshot_date`, `legal.footer.contact` |
-| 2 | « Explorer les données » | `/analyse` dans la coquille ; barre latérale : groupe Analyse, « Données ouvertes », « Règles », « Se connecter » ; pas de groupe Terrain | `home.explore`, `sidebar`, `sidebar.group.analysis`, `sidebar.group.field` (absent), `sidebar.login` |
-| 3 | `Ctrl+K`, taper `sql`, `Entrée` | Palette ouverte, « Atelier SQL » en tête ; `/sql` ; le focus n'est pas déplacé sur le titre (écart connu, `step.bug` P35.3b) | `palette.dialog`, `palette.input`, `palette.item.0`, `sql.editor` |
-| 4 | Touches `g` puis `d` | `/donnees` ; fil d'Ariane « Analyse › Données ouvertes » | `topbar.breadcrumbs`, `data.screen` |
+| 1 | Ouvrir `/` (anonyme) | Accueil plein largeur sans barre latérale : accroche, bloc « Espace réservé aux membres », « Créer un compte », pied de page avec responsable et contact (`privacy@example.test`, `support@example.test`) et logo partenaire s'il est présent ; ni carte, ni tuile, ni date de snapshot, aucun texte « données ouvertes » ; aucune requête vers le snapshot | `home.screen`, `home.members`, `home.register`, `home.map` (absent), `home.tile.observations` (absent), `home.snapshot_date` (absent), `legal.footer.contact` |
+| 2 | Lien « Règles » de l'accueil | `/regles` dans la coquille ; barre latérale : « Règles », « Se connecter » ; ni groupe Analyse, ni groupe Terrain | `sidebar`, `sidebar.group.analysis` (absent), `sidebar.item.rules`, `sidebar.login`, `sidebar.group.field` (absent) |
+| 3 | `Ctrl+K`, taper `sql` | Aucune entrée « Atelier SQL » ni « Tableau de bord » ; `Échap` ferme | `palette.dialog`, `palette.input` |
+| 4 | Touches `g` puis `d` | Sans effet : l'adresse reste `/regles`, aucune requête vers le snapshot | `data.screen` (absent) |
 | 5 | Barre latérale « Règles » | Les 5 règles et leur version | `sidebar.item.rules`, `legal.rules.list`, `legal.rules.version` |
 | 6 | Touche `[` ; recharger | Barre latérale en rail de 56 px, conservée au rechargement | `sidebar.toggle`, `sidebar.rail` |
 | 6b | (1100) ouvrir la barre latérale (`sidebar.toggle`), « Données ouvertes » puis « Règles » ; recharger ; la replier, naviguer, recharger | Ouverte : 232 px, libellés visibles, `aria-expanded="true"`, contenu repoussé (pas de superposition), conservée entre sections et au rechargement ; repliée : rail de 56 px, `aria-expanded="false"`, conservée de même. Sans choix, le défaut dépend de la largeur (rail sous 1280, ouverte au-dessus) | `sidebar`, `sidebar.rail`, `sidebar.toggle`, `sidebar.item.data`, `sidebar.item.rules` |
@@ -713,7 +724,7 @@ Connectée `obs_alice`. Étapes 6 à 8 dans le projet `web-chrome`. Fichiers : `
 
 ### P42 Analyse avancée — web
 
-Anonyme. Valeurs attendues dans `qa/seed/expected.json` (taux, bornes de Wilson, moyennes interannuelles, indice d'effort).
+Connecté en `obs_alice`. Valeurs attendues dans `qa/seed/expected.json` (taux, bornes de Wilson, moyennes interannuelles, indice d'effort).
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
@@ -726,7 +737,7 @@ Anonyme. Valeurs attendues dans `qa/seed/expected.json` (taux, bornes de Wilson,
 | 4d | `/analyse/reproduction?annee=2025`, graphe « Causes de pertes » | Échelle de 0 à 100 %, libellés « 0 % (0) » : aucune barre pleine largeur sans valeur | `analysis.chart.losses` |
 | 4e | « Exporter PNG » de la carte, mode Départements puis Mailles | Le PNG contient la légende (classes de taux, effectif faible, ou classes de mailles et espèces) | `analysis.map.card.export_png` |
 | 5 | `/analyse/comparaison` | Tableau saison N contre moyenne des 3 précédentes par département = `expected.json` ; écarts colorés en divergente avec signe, flèche et texte « intervalles disjoints » ; second tableau par secteur | `analysis.compare.table`, `analysis.compare.table.sector` |
-| 6 | `/analyse/effort` | Observations pour 100 jours-observateur par année et département avec intervalles de Poisson = `expected.json` | `analysis.chart.effort_index` |
+| 6 | `/analyse/effort` | Observations pour 100 jours-observateur par année et département avec intervalles de Poisson = `expected.json` ; processeur ralenti ×8 : le tableau n’affiche jamais « Aucune donnée » pendant le chargement | `analysis.chart.effort_index` |
 | 7 | Carte du tableau de bord : mode « Secteurs » | Choroplèthe des secteurs ; secteur à moins de 3 nids hachuré « effectif faible » | `analysis.map`, `analysis.map.mode.sectors` |
 | 8 | « Exporter PNG » et « Exporter CSV » d'un graphe | Deux fichiers non vides ; (test) le PNG est plus large que 800 px | `analysis.chart.effort_index.export_png`, `analysis.chart.effort_index.export_csv` |
 | 9 | `/analyse/phenologie`, « Superposer les saisons » | Une courbe par saison, légende des années ; URL `comparer=1` | `analysis.compare_years`, `analysis.chart.phenology` |
@@ -775,7 +786,7 @@ Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Anonyme : `/analyse`, `/sql`, `/donnees` ; puis `/nids/NEST_BRUNO` et `/admin` | Les trois premières s'ouvrent ; les deux autres redirigent vers la connexion | `analysis.screen`, `auth.login.screen` |
+| 1 | Anonyme : `/analyse`, `/analyse/phenologie`, `/sql`, `/donnees`, `/donnees/dictionnaire`, puis `/nids/NEST_BRUNO` et `/admin` ; puis `/regles`, `/a-propos`, `/confidentialite` | Les données, le nid et l'administration redirigent vers la connexion (`suite=`), aucune requête vers le snapshot ; les trois pages légales s'ouvrent | `analysis.screen` (absent), `data.screen` (absent), `auth.login.screen` |
 | 2 | `obs_alice` : `/admin` | « Accès réservé aux administrateurs » ; (test) aucun morceau JS d'administration téléchargé | `admin.forbidden` |
 | 3 | `obs_alice` : palette, taper le lieu-dit de `NEST_BRUNO` (`qa/seed/dataset.json`) | Aucun résultat de nid | `palette.input`, `palette.empty` |
 | 4 | `coord_chloe` : même recherche | `NEST_BRUNO` trouvé | `palette.result.0` |
@@ -891,7 +902,7 @@ Cible `web` (serveur réel, `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true` par dé
 | 18 | Se connecter `obs_carte_expiree` | Carte, bandeau « Un administrateur demande une nouvelle carte d'adhérent : Carte expirée : envoyez la carte de l'année en cours. » ; groupe Terrain et liste des nids accessibles (non bloquant) | `banner.membership_card`, `ws.map`, `sidebar.group.field`, `ws.table` |
 | 19 | « Envoyer » du bandeau, choisir `membership_card_2.jpg`, « Envoyer », confirmer | Page Compte : « Nouvelle carte demandée : Carte expirée… » puis, après la confirmation « Votre nouvelle carte sera vérifiée par un administrateur. L'ancienne sera effacée. Votre compte reste actif. », « Envoyée le {date}, en attente de vérification » ; bandeau disparu ; « Voir ma carte » affiche l'image (taille non nulle, pas noire) ; (test) nombre de fichiers inchangé (l'ancien est effacé), `membership_cards_to_review = 1` | `banner.membership_card.send`, `account.card.status`, `account.card.input`, `account.card.preview`, `account.card.send`, `confirm.dialog`, `confirm.ok`, `account.card.view`, `account.card.viewer`, `account.card.viewer.image` |
 | 20 | (test) `GET /admin/users/{id}/membership-card` en `obs_alice` ; `coord_chloe` ; `admin_sans2fa` ; sans jeton ; `POST …/verify` et `…/request` en `obs_alice` ; `GET` et `PUT /me/membership-card` en `obs_alice` | 403 `forbidden` ; 403 `forbidden` ; 403 `mfa_enrolment_required` ; 401 ; 403 `forbidden` ; 404 puis 409 `membership_card_not_expected` ; aucun octet d'image dans les refus | — |
-| 21 | (test) `obs_carte_expiree` : `GET /me/export`, `GET /me/membership-card` ; exports publics et snapshot | `membership_card_url` présent, aucun octet d'image dans l'export ; image servie avec `no-store`, `nosniff`, `inline`, sans EXIF ; `observations.csv`, `observations.geojson`, `nests.csv`, `snapshot/manifest.json` et chacun de ses fichiers : aucune trace de carte (`membership`, `adhérent`, `EX-0000`, `Camille`, `/9j/`) ; profil public et synchro sans carte | — |
+| 21 | (test) `obs_carte_expiree` : `GET /me/export`, `GET /me/membership-card` ; exports et snapshot avec le jeton d'un compte actif | `membership_card_url` présent, aucun octet d'image dans l'export ; image servie avec `no-store`, `nosniff`, `inline`, sans EXIF ; `observations.csv`, `observations.geojson`, `nests.csv`, `snapshot/manifest.json` et chacun de ses fichiers : aucune trace de carte (`membership`, `adhérent`, `EX-0000`, `Camille`, `/9j/`) ; profil public et synchro sans carte | — |
 | 22 | (test) `obs_carte_expiree` : `DELETE /me` avec `immediate = true` | 204 ; compte introuvable (`GET /admin/users/{id}` 404, carte 404) ; un fichier de moins dans `private/membership-cards/` (les autres intacts) ; connexion refusée | — |
 | 23 | (390) File des validations puis visionneuse de `obs_carte_demandee` | Visionneuse plein écran (390 × 844) ; image rendue ; « Refuser », « Demander une nouvelle carte », « Pivoter » et « Fermer » entièrement dans la fenêtre | `admin.approvals.card.<id>`, `admin.approvals.view_card.<id>`, `admin.card_viewer.dialog`, `admin.card_viewer.request`, `admin.card_viewer.reject`, `admin.card_viewer.close`, `admin.card_viewer.rotate` |
 | 24 | Inscription `qa_carte2_<run>` avec carte, envoi coupé en 503, puis (test) route rétablie, « Réessayer » | « Carte d'adhérent envoyée. » et « Réessayer » disparu ; (test) `GET /me` `submitted` ; écran d'attente « Carte d'adhérent envoyée le … » | `auth.register.card.input`, `auth.recovery_codes.card_retry`, `auth.recovery_codes.card_status`, `gate.pending.card.status` |
@@ -904,6 +915,43 @@ Cible `web` (serveur réel, `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true` par dé
 | 31 | (web-mock) `obs_louise` (active, carte demandée « illisible ») : bandeau, « Plus tard », navigation, rechargement | Bandeau « … Carte illisible (floue, coupée ou avec un reflet). » ; masqué après « Plus tard » et pendant la navigation ; de retour au rechargement | `banner.membership_card`, `banner.membership_card.later`, `sidebar.item.nests`, `ws.table` |
 
 Non testé par les parcours : la purge d'un compte `pending` ou `rejected` après 30 jours, la purge d'un compte inactif (3 ans) et le balayage des objets orphelins (couverts par `server/tests/membership_card.rs` ; l'horloge réelle du serveur QA ne les atteint pas) ; l'effacement à la fin du délai de grâce ; la compression réduite de jpegli (repli) ; l'envoi hors ligne (aucun envoi différé : côté app, P52).
+
+### P54 Données réservées aux membres validés et jetons d'accès — web
+
+Le snapshot (`/snapshot/*`) exige `Authorization: Bearer` (jeton de session ou jeton d'accès personnel) ; la décision du propriétaire : données ouvertes aux inscrits validés uniquement, jamais en accès libre. Le site charge manifeste et fichiers avec son `fetch` authentifié (renouvellement du jeton sur 401, une reprise), les confie à DuckDB-WASM en tampons mémoire puis libère les tampons ; rien n'est écrit dans IndexedDB, Cache Storage ni localStorage ; la déconnexion arrête DuckDB. `web/public/sample-snapshot/` ne sert qu'aux tests (`web/e2e/support/mock/snapshot.js`) et n'est plus publié par le site.
+
+Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 27.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Anonyme : `/analyse`, `/analyse?annee=2025&x=semaine:20-26`, `/analyse/reproduction`, `/sql`, `/donnees`, `/donnees/dictionnaire` ; palette `Ctrl+K` « analyse » ; requête directe `GET /snapshot/manifest.json` sans jeton | Chaque page redirige vers `/connexion?suite=` ; la palette ne propose aucune page de données ; aucune requête du site vers le snapshot ; la requête directe répond 401 `unauthorized` | `auth.login.screen`, `palette.dialog` |
+| 2 | Se connecter `obs_attente` (compte `pending`), ouvrir `/analyse`, `/sql`, `/donnees` | Écran d'attente à chaque fois, aucune requête vers le snapshot | `gate.pending`, `analysis.screen` (absent) |
+| 3 | Se connecter `obs_alice` avec `suite=/analyse` ; ouvrir l'atelier SQL puis « Jeux de données » | Tuiles = `expected.json` 2026 ; les dix fichiers sont demandés, chaque requête porte `Authorization: Bearer` de la session et reçoit 200 ; aucune requête vers `sample-snapshot` ; la page des jeux de données montre le rappel de réserve et aucun texte « données ouvertes », « ODbL » ou « snapshot public » | `analysis.screen`, `analysis.tile.<key>`, `sidebar.item.sql`, `sql.screen`, `sidebar.item.data`, `data.screen`, `data.notice` |
+| 4 | « Exporter en CSV » sur la phénologie | Notification « Export réservé au travail de conservation : ne diffusez pas les localisations de nids. » | `analysis.chart.phenology.export_csv` |
+| 5 | « Jeux de données » : télécharger `nests.csv` | Fichier `nests.csv` reçu ; la requête porte le jeton du membre | `data.download.nests.csv` |
+| 6 | Jeton de session rejeté (expiré côté serveur) puis ouvrir l'analyse | Une réponse 401 `unauthorized`, renouvellement du jeton, reprise avec un nouveau jeton, tuiles affichées sans action de l'utilisateur | `analysis.screen` |
+| 7 | Se déconnecter ; `Précédent` ; `Suivant` ; se reconnecter | Le worker DuckDB est arrêté ; ni retour arrière ni avance n'affichent de données (connexion) ; la reconnexion refait les requêtes | `topbar.account`, `account.logout`, `auth.login.screen`, `analysis.screen` (absent) |
+| 8 | Deux onglets connectés ; déconnexion dans l'un | L'autre onglet passe à la connexion, sans donnée, worker DuckDB arrêté | `auth.login.screen` |
+| 9 | Session morte (refus du renouvellement) puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
+| 10 | Compte suspendu pendant la session, puis ouvrir l'analyse | « Accès aux données non autorisé » (403 `account_suspended`), lien vers le compte, aucune donnée | `app.error`, `app.error.account` |
+| 11 | Requêtes snapshot coupées (hors ligne), ouvrir l'analyse ; rétablir et « Réessayer » | « Connexion impossible… » puis tuiles | `app.error`, `analysis.screen` |
+| 20 | `obs_alice` : Compte > Sécurité, section « Jetons d'accès » | Texte « lecture seule » ; état vide ; « Créer un jeton » actif | `account.tokens`, `account.tokens.empty`, `account.tokens.create` |
+| 21 | « Créer un jeton » : nom « assistant MCP », durée 1 an, mauvais mot de passe | Bouton inactif tant que nom ou mot de passe manquent ; erreur « incorrect » ; aucun jeton créé | `account.tokens.dialog`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.password`, `account.tokens.submit`, `account.tokens.error` |
+| 22 | Bon mot de passe ; « Copier » ; « J'ai copié le jeton » | Secret `sbp_…` affiché une fois avec l'avertissement « ne sera plus jamais affiché » ; requête `{name, expires_in_days: 365, password}` ; presse-papiers = secret ; une fois fermé, le secret n'est plus dans la page | `account.tokens.secret`, `account.tokens.copy`, `account.tokens.done` |
+| 23 | Liste | Une ligne (nom, dates, « Jamais ») ; l'API ne renvoie que `id, name, created_at, expires_at, last_used_at` | `account.tokens.list` |
+| 24 | Le jeton sur `GET /snapshot/manifest.json`, puis « Révoquer » (annuler, puis confirmer) | 200 ; après révocation l'état vide revient et le même jeton reçoit 401 | `account.tokens.revoke.<id>`, `account.tokens.confirm.dialog`, `account.tokens.confirm.cancel`, `account.tokens.confirm.ok`, `account.tokens.empty` |
+| 25 | Créer 4 jetons ; un 5e actif apparaît côté serveur ; créer un 6e | 409 : « Vous avez déjà 5 jetons actifs… » ; après rechargement, bandeau de limite et « Créer un jeton » inactif | `account.tokens.error`, `account.tokens.limit`, `account.tokens.create` |
+| 26 | Clavier : révoquer un jeton, `Entrée` sur « Créer un jeton », `Échap` | Focus dans le champ nom ; à la fermeture, focus rendu au bouton | `account.tokens.name`, `account.tokens.create` |
+| 27 | `admin_dan` (2FA) : créer un jeton | Champ code exigé ; code faux « Code incorrect. » ; bon code : secret affiché | `account.tokens.code`, `account.tokens.secret` |
+
+Serveur réel (`web`, `p54_real_snapshot.spec.ts`) : P16, P17 et P42 se connectent en `obs_alice` puis lisent le snapshot du seed avec le jeton de session (TTL de 5 s en QA : le renouvellement est exercé en continu).
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 30 | `GET /snapshot/<fichier>` sans jeton, avec `sbp_invalide`, `HEAD` sans jeton | 401, code `unauthorized` | — |
+| 31 | `obs_attente` : même requête avec son jeton de session | 403, code `account_pending` | — |
+| 32 | `obs_alice` : `observations.csv`, `If-None-Match`, `Range`, préambule CORS depuis l'origine du site puis d'une autre origine | 200 avec ETag et `Cache-Control: private` ; 304 ; 206 ; origine du site autorisée avec `Authorization`, autre origine refusée | — |
+| 33 | Créer un jeton depuis Compte > Sécurité, l'essayer sur le snapshot et sur `/api/v1/me`, le révoquer | 200 sur le snapshot ; 401 ou 403 sur l'API ; 401 après révocation | `account.tokens.create`, `account.tokens.name`, `account.tokens.password`, `account.tokens.submit`, `account.tokens.secret`, `account.tokens.done`, `account.tokens.list`, `account.tokens.confirm.ok`, `account.tokens.empty` |
 
 ### P52 Carte d'adhérent LPO — app
 
@@ -951,11 +999,44 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P48 | `p48_server_fields.spec.ts` | `web-mock` | automatisé |
 | P49 | `p49_session_guards.spec.ts` | `web-mock` | automatisé ; `step.bug` P49.4b |
 | P50 | `p50_exact_sheet.spec.ts` | `web` | automatisé |
+| P54 | `p54_members_only_data.spec.ts` (`web-mock`), `p54_real_snapshot.spec.ts` (`web`, étapes 30 à 33) | | automatisé |
 | P51 | `p51_membership_card.spec.ts` | `web` (étapes 1 à 27, dont 8b), `web-mock` (étapes 28 à 31) | automatisé ; nécessite `QA_PHOTO_DIR` (posé par `qa/run.sh`) |
+| P53 | `server/tests/members_only.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
 
 Étape optionnelle de `qa/run.sh --only web` : la vérification de la politique de sécurité de contenu (`web/scripts/csp-check.sh`, `web/scripts/csp.spec.ts`) construit le site avec une API fictive, le sert avec `deploy/web/Caddyfile` dans l'image `caddy:2-alpine` et joue carte, analyse, atelier SQL, export PNG, encodage de photo, compte et administration dans Chromium en collectant toute violation. Elle ne tourne que si Docker répond (`docker info`) ; sinon un message l'indique et l'étape est ignorée. `QA_SKIP_CSP=1` la désactive ; la sortie est dans `artifacts/<run>/web/csp.log` et un échec fait échouer la cible.
 
 Clés réelles à retenir : `ws.layer.secteurs`, `ws.layer.densite`, `ws.layer.mailles` ; `filters.option.add.<clé>` ; `ws.actions.clear` ; les champs de date et d'heure sont des textes `jj/mm/aaaa` et `hh:mm`.
+
+### P53 Données réservées aux membres et jetons d'accès personnels — serveur
+
+Décision du propriétaire du 2026-12-22 (`docs/analytics.md` §0, `docs/architecture.md` §8.8 et §10). Tests de `server/tests/members_only.rs` sauf mention ; seed minimal, snapshot généré, `CORS_ORIGINS` = une origine de site fictive.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Anonyme, jeton invalide, jeton `sbp_` inconnu : `GET` et `HEAD /snapshot/observations.csv` | 401, `application/problem+json`, code `unauthorized` | `snapshot_answers_only_active_approved_accounts` |
+| 2 | Compte en attente (jeton de session) : `GET /snapshot/manifest.json` | 403 `account_pending` | `snapshot_answers_only_active_approved_accounts` |
+| 3 | Compte actif : `GET` et `HEAD /snapshot/nests.csv` | 200 ; `Cache-Control: private, max-age=300, must-revalidate` ; `Vary` contient `Authorization` et `Origin` ; aucun `Access-Control-Allow-Origin: *` | `snapshot_answers_only_active_approved_accounts` |
+| 4 | Même compte passé en délai de suppression, puis comptes suspendu et refusé | 403 `account_deletion_pending`, `account_suspended`, `account_rejected` | `snapshot_answers_only_active_approved_accounts` |
+| 5 | Jeton personnel : `Range`, `If-Range`, `If-None-Match` ; puis `If-None-Match` sans jeton | 206 avec `Content-Range` exact, 304 avec le même `ETag` ; sans jeton 401 (jamais 304) | `personal_token_keeps_etag_range_and_conditional_requests`, `snapshot_cache.rs` |
+| 6 | Prévol CORS depuis l'origine du site (`Authorization`, `Range`, `If-Range`, `If-None-Match`), puis depuis une autre origine ; `GET` avec `Origin` | Site : origine renvoyée, en-têtes admis ; autre : aucun `Access-Control-Allow-Origin` ; `ETag`, `Content-Range`, `Accept-Ranges`, `Content-Length` exposés | `cors_admits_the_site_origin_only` |
+| 7 | Deux téléchargements ; 400 requêtes rapides | `access_audit` : `export`, `snapshot/manifest.json` et `snapshot/codes.csv` au pseudonyme du compte, sans jeton ; 429 avant 400, un autre compte toujours servi | `snapshot_downloads_are_rate_limited_per_account_and_logged` |
+| 8 | `POST /me/tokens` : compte en attente ; sans `password` ; mauvais mot de passe ; noms vide, blanc, 61 caractères, avec saut de ligne ; durée 0 et 366 | 403 `account_pending` ; 422 ; 401 `invalid_credentials` ; 422 `validation` ; aucune ligne créée | `token_creation_requires_reauthentication_and_an_active_account` |
+| 9 | Création valide (60 caractères accentués), puis `expires_in_days` 365 | 201 ; `token` = `sbp_` + 43 caractères base64url ; expiration à 90 jours par défaut, 365 sinon | `token_creation_requires_reauthentication_and_an_active_account` |
+| 10 | Compte avec 2FA : création sans `code`, puis avec un code TOTP | 401 `mfa_invalid`, puis 201 | `token_creation_asks_for_the_second_factor_when_enabled` |
+| 11 | `GET /me/tokens` ; usage ; usage 30 min plus tard ; 61 min plus tard (horloge injectée) | Liste sans secret ni empreinte ; empreinte en base = SHA-256 du jeton ; `last_used_at` posé au premier usage, inchangé à 30 min, avancé après 1 h | `token_lifecycle_list_use_revoke_and_audit` |
+| 12 | `DELETE /me/tokens/{id}` par un autre compte, par le titulaire, puis à nouveau | 404 (le jeton marche encore) ; 204 et le jeton reçoit 401 ; 404 ; liste vide | `token_lifecycle_list_use_revoke_and_audit` |
+| 13 | Journal | `account_events` `token_created` puis `token_revoked`, cible `personal_token` et id du jeton, visibles dans `GET /me/security-events` ; le secret n'apparaît dans aucun journal | `token_lifecycle_list_use_revoke_and_audit` |
+| 14 | Six créations | Sixième : 409 `token_limit_reached` ; après une révocation, création possible | `at_most_five_active_tokens_per_account` |
+| 15 | Jeton d'un jour : usage à 23 h puis à 25 h | 200 puis 401 ; absent de la liste ; ne compte plus dans la limite | `expired_tokens_stop_working_and_leave_the_list` |
+| 16 | Changement de mot de passe, récupération par code admin, suspension puis réactivation, demande de suppression, effacement immédiat | Jeton révoqué (401) dans chaque cas ; effacement : plus aucune ligne du compte | `tokens_die_with_password_change_reset_suspension_deletion_and_erasure` |
+| 17 | Chaque route déclarée dans `server/src` (méthodes GET, HEAD, POST, PUT, PATCH, DELETE) avec un jeton personnel | 401 ou 405 partout sauf `GET`/`HEAD /snapshot/*` (200) et `/health`, `/reference`, `/auth/*` | `personal_tokens_open_nothing_but_the_snapshot` |
+| 18 | Les mêmes routes sans jeton, puis avec un compte en attente | Sans jeton : 401 ou 405 partout sauf `/health`, `/reference`, `/auth/*` ; en attente : aucune réponse 2xx hors `/me` | `no_route_answers_data_without_an_active_account` |
+| 19 | Routes découvertes contre `docs/api/openapi.yaml` | Chaque chemin du contrat est routé et chaque route est au contrat | `route_discovery_covers_the_whole_contract` |
+| 20 | Compte actif puis anonyme : `/stats/*`, `/exports/*`, `GET /sectors` | 200 ; anonyme 401 `unauthorized` ; compte en attente 403 `account_pending` (`accounts_flow.rs`) | `data_surfaces_answer_an_active_member` |
+| 21 | Base en migration `0013` avec un compte et son journal, migration `0014` | Compte et événements conservés (motifs, cibles, motif de carte) ; `token_created` accepté ; nom de jeton vide ou de 61 caractères refusé ; aucune violation de clé étrangère ; jetons effacés avec le compte | `migration_0014_keeps_accounts_and_their_history` |
+| 22 | `purge` avec des jetons expirés ou révoqués depuis 31 et 2 jours | Seuls ceux de plus de 30 jours effacés | `retention_purge.rs` |
+
+Page « Jetons d'accès » du compte sur le site (scénario web P54, écrit avec la branche du site) : clés `account.tokens.list`, `account.tokens.create`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.secret`, `account.tokens.copy`, `account.tokens.revoke.<id>`. Le secret n'est affiché qu'une fois, après la confirmation du mot de passe (et du code 2FA si active) ; la liste montre nom, création, expiration, dernier usage ; la révocation passe par `confirm.dialog` ; au-delà de 5 jetons, message d'erreur pour `token_limit_reached`.
 
 ## 2. Clés transverses
 
@@ -1003,7 +1084,10 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Export PNG (app) | P14 |
 | Export CSV (app) | P15 |
 | Cache hors ligne carte et stats | P06, P14 |
-| Données ouvertes : tableau de bord, filtres, carte, exports | P16, P42 |
+| Analyse : tableau de bord, filtres, carte, exports (membres validés) | P16, P42 |
+| Données réservées aux comptes actifs : snapshot, statistiques, exports, secteurs ; en-têtes privés, CORS, journal des téléchargements, limite de débit | P53 |
+| Jetons d'accès personnels : création avec réauthentification, liste, usage, expiration, révocation, limite de 5, portée limitée au snapshot | P53 |
+| Données réservées aux membres validés : aucune donnée anonyme, compte en attente, jeton Bearer sur chaque fichier, session expirée, compte suspendu, hors ligne, effacement à la déconnexion, jetons d'accès | P54 |
 | Atelier SQL : complétion, schéma, graphe, exports, partage, limites, historique, requêtes enregistrées, fichier local | P17 |
 | Export RGPD | P18 |
 | Suppression de compte | P19 |
@@ -1014,7 +1098,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Vidéo : envoi reprenable après coupure réseau | P25 |
 | Médias : métadonnées retirées sans réencodage (EXIF, GPS, boîtes MP4) | P24, P27 |
 | Médias : visibilité des comptes actifs, refus des comptes en attente, modération par admin | P26 |
-| Médias : export RGPD, suppression de compte, absence des données ouvertes | P26 |
+| Médias : export RGPD, suppression de compte, absence du snapshot et des exports | P26 |
 | Photos : encodage sur l'appareil (jpegli), vignette, limites | P27 |
 | Comptes : inscription sans email, codes de secours, validation, refus, suspension, saisie locale en attente | P28, P32 |
 | Récupération sans email : codes de secours, code administrateur | P29, P32 |
@@ -1064,7 +1148,7 @@ Chaque case renvoie à l'étape qui la vérifie. « exact » = position et champ
 
 | Capacité | Anonyme | Observateur | Coordinateur (son secteur) | Coordinateur (hors secteur) | Admin sans 2FA | Admin avec 2FA |
 |---|---|---|---|---|---|---|
-| Analyse, SQL, données ouvertes | oui (P45.1) | oui | oui | oui | oui | oui |
+| Analyse, SQL, jeux de données (comptes actifs et validés uniquement) | non → connexion (P45.1, P53, P54.1) ; compte en attente : écran d'attente (P54.2) | oui (P54.3) | oui | oui | oui | oui |
 | Espace carte, tableaux | non → connexion (P35.8) | oui (P37.13) | oui (P37.1) | oui | oui | oui |
 | Nid d'autrui sensible | — | flouté (P40.9) | exact + contact (P40.1) | flouté (P45.5) | exact | exact |
 | Observation sensible d'autrui | — | flouté, sans notes (P44.12) | exact dans le secteur | flouté | exact | exact |

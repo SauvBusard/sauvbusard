@@ -30,13 +30,13 @@ RÈGLES ET MODÉRATION
 • Les signalements sont examinés par l'équipe, premier examen sous 24 h ; le contenu peut être retiré et le compte suspendu.
 • Règles, contact et recours : sauvbusard.github.io/sauvbusard/rules/
 
-STATISTIQUES ET DONNÉES OUVERTES
+STATISTIQUES ET ANALYSE
 • Tableaux de bord, export des graphiques en image et export des données en CSV.
-• Les données publiques sont pseudonymisées et publiées sous licence ODbL.
+• Les données sont réservées aux membres validés de l'association : rien n'est publié, pour qu'elles ne servent jamais à détruire un nid.
 • Une application de bureau (bird.bb-bbb.com) permet l'analyse approfondie et l'administration.
 
 RESPECT DE LA VIE PRIVÉE ET DES ESPÈCES
-• Les positions sensibles (nids, indices de reproduction à partir de 3) sont floutées pour le public.
+• Les positions sensibles (nids, indices de reproduction à partir de 3) sont floutées, sauf pour leur auteur, les coordinateurs du secteur et les administrateurs.
 • Pas de publicité, pas de traceur, pas de mesure d'audience.
 • Vous pouvez exporter toutes vos données et supprimer votre compte depuis les réglages.
 

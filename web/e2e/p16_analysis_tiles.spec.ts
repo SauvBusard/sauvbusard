@@ -1,6 +1,7 @@
 import { test, expect } from './support/step'
 import { expected } from './support/seed'
 import { tid } from './support/web'
+import { login } from './support/real'
 
 const tileKeys = ['pairs_observed', 'nests_located', 'nests_with_intervention', 'nests_failed', 'nests_success', 'fledged_total', 'fledged_thanks_to_protection'] as const
 
@@ -17,7 +18,8 @@ const cases: [string, string, string][] = [
 test('P16 Tableau de bord : tuiles du snapshot d\'exemple contre expected.json @web', async ({ page, step }) => {
   for (const [id, key, query] of cases) {
     await step(id, `Tuiles ${key}`, async () => {
-      await page.goto(`/analyse?${query}`)
+      if (id === 'P16.A1') await login(page, 'obs_alice', { next: `/analyse?${query}` })
+      else await page.goto(`/analyse?${query}`)
       await expect(tid(page, 'analysis.tile.pairs_observed')).toBeVisible({ timeout: 60_000 })
       const totals = expected.summary[key].totals as Record<string, number>
       for (const k of tileKeys) {

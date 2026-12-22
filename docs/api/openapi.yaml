@@ -23,9 +23,14 @@ info:
     `ETag: "<updated_at>"`; a PUT carrying `If-Match` is applied only if the stored `updated_at` still matches (otherwise 412 `stale` with
     `server_record`) and the server then sets `updated_at` itself. Lists accept `view = summary`, `sort` and `include_total` for dense tables;
     `POST /batch` applies up to 200 independent operations with per-item results.
+    Members-only data (owner decision 2026-12-22, docs/architecture.md §10): every route that returns observations, nests, visits, chicks, media,
+    sectors, statistics, exports or snapshot files requires an `active` account outside any deletion grace period. Only `/health`, `/reference`
+    and `/auth/*` answer without credentials. No credentials: 401 `unauthorized`; pending, rejected, suspended or deleting account: 403
+    `account_pending`, `account_rejected`, `account_suspended`, `account_deletion_pending`. A personal access token (`sbp_…`, scheme `personalToken`,
+    created by `POST /me/tokens`) is accepted by `GET`/`HEAD /snapshot/{file}` only and returns 401 `unauthorized` on every other route.
     LPO membership card (reference.md "Carte d'adhérent LPO"): sent by its holder right after POST /auth/register with the returned session
     (PUT /me/membership-card), kept while the account exists, viewable only by its holder and by admins with a 2FA session (each admin view audited),
-    never in public exports, the snapshot, sync payloads, public profiles or logs; always served with `Cache-Control: no-store`.
+    never in exports, the snapshot, sync payloads, public profiles or logs; always served with `Cache-Control: no-store`.
   license:
     name: MIT
     identifier: MIT
@@ -542,6 +547,59 @@ paths:
           in: path
           required: true
           schema: { type: string }
+      responses:
+        '204': { description: Revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /me/tokens:
+    get:
+      tags: [me]
+      operationId: listPersonalTokens
+      description: The caller's active personal access tokens (not revoked, not expired), newest first. Never the secret nor its hash.
+      responses:
+        '200':
+          description: Tokens
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PersonalToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [me]
+      operationId: createPersonalToken
+      description: |
+        Creates a personal access token for scripts and local tools (e.g. an MCP server) that read the snapshot. Active account only (403 otherwise).
+        Re-authentication in the same request, like other sensitive account actions: current `password`, plus `code` (TOTP or recovery code) when 2FA
+        is enabled (401 `invalid_credentials` or `mfa_invalid`). The secret is 32 random bytes from the operating system, returned once as
+        `sbp_` + base64url without padding; only its SHA-256 is stored. At most 5 active tokens per account: 409 `token_limit_reached`.
+        Scope: `GET`/`HEAD /snapshot/{file}` only. Revoked with all sessions on password change or recovery, admin 2FA reset, suspension,
+        rejection, deletion request and erasure (rows deleted with the account). Recorded as security event `token_created`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonalTokenInput' }
+      responses:
+        '201':
+          description: Created; `token` is shown only now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonalTokenCreated' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /me/tokens/{id}:
+    delete:
+      tags: [me]
+      operationId: revokePersonalToken
+      description: Revokes one of the caller's tokens at once (security event `token_revoked`). 404 for an unknown, already revoked or foreign token.
+      parameters:
+        - $ref: '#/components/parameters/Id'
       responses:
         '204': { description: Revoked }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1954,14 +2012,16 @@ paths:
   /sectors:
     get:
       tags: [sectors]
-      security: []
       operationId: listSectors
+      description: Active account (members-only data).
       responses:
         '200':
           description: All sectors
           content:
             application/geo+json:
               schema: { $ref: '#/components/schemas/SectorCollection' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [admin]
       operationId: createSector
@@ -2057,7 +2117,6 @@ paths:
   /stats/summary:
     get:
       tags: [stats]
-      security: []
       operationId: statsSummary
       description: Annual synthesis ("bilan Mission rapaces") per species for the filtered area. Definitions in StatsSpeciesRow.
       parameters:
@@ -2072,11 +2131,12 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/StatsSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /stats/areas:
     get:
       tags: [stats]
-      security: []
       operationId: statsAreas
       parameters:
         - name: level
@@ -2094,11 +2154,12 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/StatsAreaRow' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /stats/years:
     get:
       tags: [stats]
-      security: []
       operationId: statsYears
       parameters:
         - $ref: '#/components/parameters/SpeciesList'
@@ -2112,11 +2173,12 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/StatsYearRow' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /stats/phenology:
     get:
       tags: [stats]
-      security: []
       operationId: statsPhenology
       parameters:
         - $ref: '#/components/parameters/Year'
@@ -2131,11 +2193,12 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/StatsWeekRow' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /stats/habitats:
     get:
       tags: [stats]
-      security: []
       operationId: statsHabitats
       parameters:
         - $ref: '#/components/parameters/Year'
@@ -2150,11 +2213,12 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/StatsBreakdownRow' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /stats/protections:
     get:
       tags: [stats]
-      security: []
       operationId: statsProtections
       parameters:
         - $ref: '#/components/parameters/Year'
@@ -2169,11 +2233,12 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/StatsBreakdownRow' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /stats/effort:
     get:
       tags: [stats]
-      security: []
       operationId: statsEffort
       parameters:
         - $ref: '#/components/parameters/Year'
@@ -2185,13 +2250,14 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/StatsEffort' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /exports/observations.csv:
     get:
       tags: [exports]
-      security: []
       operationId: exportObservationsCsv
-      description: Public, blurred, pseudonymous. Columns exactly as `observations.csv` in docs/analytics.md. `from` and `to` are compared with `observed_on` (Europe/Paris date, both inclusive); a date-time is reduced to its Paris date so the export never reveals an observation time. `Content-Disposition` attachment.
+      description: Active account. Blurred, pseudonymous; each call is recorded in the access audit (entity_type `export`, entity_id `exports/observations.csv?<query>`). Columns exactly as `observations.csv` in docs/analytics.md. `from` and `to` are compared with `observed_on` (Europe/Paris date, both inclusive); a date-time is reduced to its Paris date so the export never reveals an observation time. `Content-Disposition` attachment.
       parameters:
         - $ref: '#/components/parameters/SpeciesList'
         - $ref: '#/components/parameters/From'
@@ -2204,13 +2270,14 @@ paths:
           content:
             text/csv:
               schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /exports/observations.geojson:
     get:
       tags: [exports]
-      security: []
       operationId: exportObservationsGeojson
-      description: Same rows as the CSV as a FeatureCollection of Points; properties = CSV columns minus lat/lon.
+      description: Active account, audited like the CSV. Same rows as the CSV as a FeatureCollection of Points; properties = CSV columns minus lat/lon.
       parameters:
         - $ref: '#/components/parameters/SpeciesList'
         - $ref: '#/components/parameters/From'
@@ -2223,14 +2290,15 @@ paths:
           content:
             application/geo+json:
               schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /exports/nests.csv:
     get:
       tags: [exports]
-      security: []
       operationId: exportNestsCsv
       description: |
-        "Bordereau de nids", one row per nest. Default: public columns of `nests.csv` (docs/analytics.md), blurred, no auth needed.
+        "Bordereau de nids", one row per nest. Active account. Default: columns of `nests.csv` (docs/analytics.md), blurred, audited as entity_type `export`, entity_id `exports/nests.csv?<query>`.
         `exact=true` requires a coordinator (only nests of their sectors) or admin: adds `national_code`, `local_code`, `commune_insee`, `lieu_dit`,
         `failure_cause`, `remarks` and exact coordinates; audited (entity_type `export`). Farmer contact is never exported.
         `nest_id` (only with `exact=true`, ignored otherwise) restricts the export to one nest: 404 when it is absent or in the trash, 403 unless the caller is
@@ -2263,7 +2331,7 @@ paths:
       tags: [admin]
       operationId: adminRefreshSnapshot
       description: |
-        Regenerates the public snapshot files now (the daily job does it otherwise) and returns the new manifest. Admin with a 2FA session.
+        Regenerates the snapshot files now (the daily job does it otherwise) and returns the new manifest. Admin with a 2FA session.
         Audited (admin event `snapshot_refreshed`, target type `snapshot`). At most once every 10 minutes for the whole server: 429 `rate_limited`
         with `Retry-After`. 503 `unavailable` when SNAPSHOT_SALT is not configured.
       responses:
@@ -2282,15 +2350,82 @@ paths:
       - url: http://localhost:8787
     get:
       tags: [exports]
-      security: []
+      security:
+        - bearer: []
+        - personalToken: []
       operationId: snapshotManifest
-      description: Served at `/snapshot/manifest.json` (outside `/api/v1`), CORS `*`. Listed files are served at `/snapshot/{name}`.
+      description: |
+        Served at `/snapshot/manifest.json` (outside `/api/v1`), same access rules, headers and CORS as `/snapshot/{file}`. Listed files are served
+        at `/snapshot/{name}`.
       responses:
         '200':
           description: Manifest
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SnapshotManifest' }
+        '304': { description: Not modified (If-None-Match) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /snapshot/{file}:
+    servers:
+      - url: http://localhost:8787
+    parameters:
+      - name: file
+        in: path
+        required: true
+        schema: { type: string, enum: [manifest.json, observations.csv, nests.csv, nest_visits.csv, chicks.csv, departements.csv, species.csv, codes.csv, observations.geojson, sectors.geojson, departements.geojson] }
+    get:
+      tags: [exports]
+      security:
+        - bearer: []
+        - personalToken: []
+      operationId: snapshotFile
+      description: |
+        Members-only snapshot file (docs/analytics.md), outside `/api/v1`. `Authorization: Bearer <token>` with either a session access token or a
+        personal access token (`sbp_…`); no cookie. Status and validity are re-checked on every request: no or invalid, expired or revoked credentials
+        401 `unauthorized` (an expired session JWT gives `token_expired`); account not active 403 (`account_pending`, `account_rejected`,
+        `account_suspended`, `account_deletion_pending`). Reference files (départements, species, codes) follow the same rule.
+        Strong `ETag` (SHA-256 of the file), `If-None-Match` (304), `Range` (single range, 206, 416) and `If-Range`; `Accept-Ranges: bytes`.
+        `Cache-Control: private, max-age=300, must-revalidate` and `Vary: Authorization, Origin`: never stored by a shared cache.
+        CORS: only the origins of `CORS_ORIGINS` (credentials allowed), request headers `Authorization`, `Range`, `If-Range`, `If-None-Match`,
+        exposed `ETag`, `Content-Range`, `Accept-Ranges`, `Content-Length`; no wildcard.
+        At most 300 requests per minute per account (429 `rate_limited` with `Retry-After`). Every 200/206 is recorded in the access audit
+        (`GET /admin/audit`: entity_type `export`, entity_id `snapshot/<file>`, first time per account, file and day, kept 1 year); tokens are never logged.
+      responses:
+        '200':
+          description: File
+          headers:
+            ETag: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, enum: ['private, max-age=300, must-revalidate'] } }
+            Vary: { schema: { type: string } }
+          content:
+            text/csv:
+              schema: { type: string }
+            application/geo+json:
+              schema: { type: object }
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotManifest' }
+        '206': { description: Partial content (Range) }
+        '304': { description: Not modified (If-None-Match) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '416': { description: Range not satisfiable }
+        '429': { $ref: '#/components/responses/TooMany' }
+    head:
+      tags: [exports]
+      security:
+        - bearer: []
+        - personalToken: []
+      operationId: snapshotFileHead
+      description: Same as GET without a body.
+      responses:
+        '200': { description: File headers }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
 components:
   securitySchemes:
@@ -2298,6 +2433,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    personalToken:
+      type: http
+      scheme: bearer
+      bearerFormat: 'sbp_ + 43 base64url characters'
+      description: Personal access token from POST /me/tokens; accepted by GET/HEAD /snapshot/{file} only.
 
   parameters:
     TrashType:
@@ -2467,7 +2607,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected]
+          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached]
         detail: { type: string }
         errors:
           type: array
@@ -2561,15 +2701,41 @@ components:
         web: { type: boolean, description: 'Cookie session of the web site' }
         created_at: { type: string, format: date-time }
         last_used_at: { type: string, format: date-time }
+    PersonalToken:
+      type: object
+      required: [id, name, created_at, expires_at, last_used_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        last_used_at: { type: [string, 'null'], format: date-time, description: 'Updated at most once per hour' }
+    PersonalTokenInput:
+      type: object
+      required: [name, password]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60, description: 'Trimmed; no control characters' }
+        expires_in_days: { type: integer, minimum: 1, maximum: 365, default: 90 }
+        password: { type: string }
+        code: { type: string, description: 'TOTP or recovery code, required when 2FA is enabled' }
+    PersonalTokenCreated:
+      type: object
+      required: [id, name, token, created_at, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        token: { type: string, pattern: '^sbp_[A-Za-z0-9_-]{43}$', description: 'Shown once, never stored in clear' }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
     SecurityEvent:
       type: object
       required: [kind, at, by_admin]
       properties:
-        kind: { type: string, enum: [registered, approved, rejected, suspended, reactivated, password_changed, password_recovered, password_reset_by_admin, reset_code_issued, recovery_codes_regenerated, mfa_enabled, mfa_disabled, mfa_reset_by_admin, role_changed, deletion_requested, deletion_cancelled, content_moderated, membership_card_requested] }
+        kind: { type: string, enum: [registered, approved, rejected, suspended, reactivated, password_changed, password_recovered, password_reset_by_admin, reset_code_issued, recovery_codes_regenerated, mfa_enabled, mfa_disabled, mfa_reset_by_admin, role_changed, deletion_requested, deletion_cancelled, content_moderated, membership_card_requested, token_created, token_revoked] }
         at: { type: string, format: date-time }
         by_admin: { type: boolean, description: 'The admin is not named to the user' }
         reason: { oneOf: [{ $ref: '#/components/schemas/ReportReason' }, { type: 'null' }], description: 'For content_moderated and suspended by moderation: statement of reason' }
-        target_type: { type: [string, 'null'], description: 'For content_moderated' }
+        target_type: { type: [string, 'null'], description: 'For content_moderated; `personal_token` for token_created and token_revoked (target_id = token id)' }
         target_id: { type: [string, 'null'] }
         membership_card_reason: { oneOf: [{ $ref: '#/components/schemas/MembershipCardReason' }, { type: 'null' }], description: 'For membership_card_requested' }
     AccountDeletion:
@@ -3930,11 +4096,11 @@ components:
 
     SnapshotManifest:
       type: object
-      required: [generated_at, schema_version, licence, attribution, blur_grid_m, files]
+      required: [generated_at, schema_version, access, attribution, blur_grid_m, files]
       properties:
         generated_at: { type: string, format: date-time }
         schema_version: { type: integer, enum: [1] }
-        licence: { type: string, enum: [ODbL-1.0] }
+        access: { type: string, enum: [members], description: 'Reserved to validated members of the association; no licence is granted on the data' }
         attribution: { type: string, example: 'Contributeurs SauvBusard' }
         blur_grid_m: { type: integer }
         files:

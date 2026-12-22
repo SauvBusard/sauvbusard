@@ -22,18 +22,25 @@ test('P45 Rôles, floutage et accès au bureau @web-mock', async ({ page, mock, 
   const blurredFor = (kind: 'nests' | 'observations'): Hidden[] =>
     (mock.state[kind] as Rec[]).filter((r) => !r.deleted_at && (kind === 'nests' || r.sensitive) && r.author_id !== chloe.id && !(kind === 'nests' && chloe.coordinator_sector_ids.includes(r.sector_id)) && !(kind === 'observations' && chloe.coordinator_sector_ids.includes(r.sector_id))).map((r) => ({ id: r.id, lat: r.lat, lon: r.lon }))
 
-  await step('P45.01', 'Anonyme : pages publiques et pages protégées', async () => {
-    for (const path of ['/analyse', '/sql', '/donnees']) {
+  await step('P45.01', 'Anonyme : pages publiques, aucune page de données', async () => {
+    for (const path of ['/analyse', '/analyse/phenologie', '/sql', '/donnees', '/donnees/dictionnaire']) {
+      await page.goto(path)
+      await expect(page).toHaveURL(/\/connexion\?suite=/)
+      await expect(T(page, 'auth.login.screen')).toBeVisible()
+      await expect(T(page, 'analysis.screen')).toHaveCount(0)
+      await expect(T(page, 'data.screen')).toHaveCount(0)
+    }
+    for (const path of ['/regles', '/a-propos', '/confidentialite']) {
       await page.goto(path)
       await expect(page).toHaveURL(new RegExp(path))
       await expect(T(page, 'auth.login.screen')).toHaveCount(0)
     }
-    await expect(T(page, 'data.screen')).toBeVisible()
     for (const path of [`/nids/${ids.nestBruno}`, '/admin']) {
       await page.goto(path)
       await expect(page).toHaveURL(/\/connexion\?suite=/)
       await expect(T(page, 'auth.login.screen')).toBeVisible()
     }
+    expect(mock.snapshotCalls).toEqual([])
   })
 
   await step('P45.02', 'Observateur : /admin refusé, aucun JS d’administration', async () => {

@@ -2,7 +2,7 @@
 
 Contrat de référence : `docs/domain/reference.md`, `docs/architecture.md`, `docs/api/openapi.yaml`, `server/migrations/0001_init.sql`, `docs/analytics.md`, `docs/privacy.md`, `docs/qa/parcours.md`, `docs/qa/agent-runbook.md`. En cas de contradiction : reference.md > openapi.yaml > architecture.md > le reste ; signaler la contradiction au lead dans `docs/plan/requests/<id-tâche>.md`.
 
-Projet **SauvBusard**, mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO). Org GitHub `SauvBusard`, dépôt `SauvBusard/sauvbusard`. Identifiant d'app / bundle id `org.sauvbusard.app`. Package Dart `sauvbusard`. Crate Rust `sauvbusard-server` (binaire `sauvbusard-server`). Licence du code MIT (`LICENSE` existe, ne jamais le modifier ; `license = "MIT"` dans Cargo.toml, `"license": "MIT"` dans les package.json), données ODbL 1.0, docs CC BY 4.0.
+Projet **SauvBusard**, mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO). Org GitHub `SauvBusard`, dépôt `SauvBusard/sauvbusard`. Identifiant d'app / bundle id `org.sauvbusard.app`. Package Dart `sauvbusard`. Crate Rust `sauvbusard-server` (binaire `sauvbusard-server`). Licence du code MIT (`LICENSE` existe, ne jamais le modifier ; `license = "MIT"` dans Cargo.toml, `"license": "MIT"` dans les package.json), docs CC BY 4.0 ; données sans licence, réservées aux membres validés (décision du propriétaire du 2026-12-22, remplace l'ODbL).
 
 ## 1. Arborescence cible
 

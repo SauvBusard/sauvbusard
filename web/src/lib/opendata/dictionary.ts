@@ -86,7 +86,7 @@ const nests: [string, string, string][] = [
 
 export const DICTIONARY: DictFile[] = [
   { file: 'observations.csv', title: 'Observations', columns: obs },
-  { file: 'nests.csv', title: 'Nids (bordereau public)', columns: nests },
+  { file: 'nests.csv', title: 'Nids (bordereau)', columns: nests },
   {
     file: 'nest_visits.csv',
     title: 'Visites de nid',
@@ -147,7 +147,7 @@ export const DICTIONARY: DictFile[] = [
 ];
 
 export const OTHER_FILES: { file: string; description: string }[] = [
-  { file: 'manifest.json', description: 'Date de génération, licence, tailles et empreintes SHA-256.' },
+  { file: 'manifest.json', description: 'Date de génération, accès, tailles et empreintes SHA-256.' },
   { file: 'observations.geojson', description: 'Observations en points (propriétés = colonnes de observations.csv sauf lat/lon).' },
   { file: 'sectors.geojson', description: 'Secteurs de suivi.' },
   { file: 'departements.geojson', description: 'Contours simplifiés des départements.' },
