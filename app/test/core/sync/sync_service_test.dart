@@ -116,6 +116,7 @@ class _Harness {
       onNotice: notices.add,
       scheduleRetry: (delay, action) {
         delays.add(delay);
+        retryActions.add(action);
         return Timer(const Duration(days: 1), action);
       },
     );
@@ -131,6 +132,7 @@ class _Harness {
   final phases = <SyncPhase>[];
   final notices = <SyncNotice>[];
   final delays = <Duration>[];
+  final retryActions = <void Function()>[];
   bool allowed = true;
   bool online = true;
 
@@ -502,7 +504,8 @@ void main() {
     );
 
     await h.service.syncNow();
-    await h.service.syncNow();
+    h.retryActions.last();
+    await h.service.settled;
 
     expect(h.phases.last, SyncPhase.failed);
     expect(await h.db.outboxDao.count(), 1);
@@ -522,6 +525,39 @@ void main() {
     expect(h.phases.last, SyncPhase.idle);
     expect(await h.db.outboxDao.count(), 1);
     expect(h.service.retryScheduled, isTrue);
+  });
+
+  test('offline failures do not grow the backoff', () async {
+    final h = _Harness((h, options) async {
+      throw DioException.connectionError(requestOptions: options, reason: 'x');
+    });
+    addTearDown(h.dispose);
+    h.online = false;
+    await h.db.nestsDao.saveNest(_nest(), now: DateTime.utc(2026, 6, 15, 9));
+
+    await h.service.syncNow();
+    await h.service.syncNow();
+    await h.service.syncNow();
+
+    expect(h.delays, everyElement(const Duration(seconds: 5)));
+  });
+
+  test('a new trigger after reconnecting restarts the backoff from the base delay', () async {
+    final h = _Harness((h, options) async => (status: 500, body: _problem(500, 'internal')));
+    addTearDown(h.dispose);
+    await h.db.nestsDao.saveNest(_nest(), now: DateTime.utc(2026, 6, 15, 9));
+
+    await h.service.syncNow();
+    h.retryActions.last();
+    await h.service.settled;
+    expect(h.delays, [const Duration(seconds: 5), const Duration(seconds: 10)]);
+    h.retryActions.last();
+    await h.service.settled;
+    expect(h.delays.last, const Duration(seconds: 20));
+    expect(h.service.retryScheduled, isTrue);
+
+    await h.service.syncNow();
+    expect(h.delays.last, const Duration(seconds: 5));
   });
 
   test('nothing is sent when the session cannot sync', () async {
