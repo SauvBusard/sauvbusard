@@ -68,10 +68,10 @@ SemVer `MAJOR.MINOR.PATCH` pour l'ensemble (tag `v<version>`), plus un numéro d
 
 ## Release résumée
 
-Publication manuelle uniquement (`workflow_dispatch`, workflows épinglés dans l'onglet Actions) :
+Publication manuelle uniquement (`workflow_dispatch`, workflow épinglé dans l'onglet Actions) :
 
 - « Release — apps » : APK signés (universel et par ABI), AAB, IPA signé (TestFlight) et non signé (SideStore), sommes SHA-256, GitHub Release, envoi optionnel Play interne et TestFlight.
-- « Release — server » : image multi-arch `ghcr.io/sauvbusard/sauvbusard-server`.
+- Serveur et site : pas de workflow de release, Coolify les construit depuis `docker-compose.yml` à chaque push sur `main`.
 - « Pages » (automatique) : site public `site/` sur GitHub Pages ; l'application de bureau (`https://bird.bb-bbb.com`) est servie par la pile Coolify (`docker-compose.yml`).
 
 Procédure : [`release/release-process.md`](release/release-process.md).

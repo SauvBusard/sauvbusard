@@ -10,7 +10,7 @@ Projet **SauvBusard**, mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (associa
 .
 ├── LICENSE  README.md  CLAUDE.md  CONTRIBUTING.md  SECURITY.md  CODE_OF_CONDUCT.md
 ├── .github/
-│   ├── workflows/   ci.yml  qa.yml  security.yml  dependabot-automerge.yml  release-apps.yml  release-server.yml  release-web.yml
+│   ├── workflows/   ci.yml  qa.yml  security.yml  dependabot-automerge.yml  release-apps.yml
 │   └── dependabot.yml  CODEOWNERS  pull_request_template.md  ISSUE_TEMPLATE/  redocly.yaml
 ├── app/                    Flutter (package sauvbusard)
 │   ├── lib/                main.dart  bootstrap.dart  app/  core/  features/  i18n/
@@ -148,7 +148,7 @@ Reste à faire pour une version 2 publiable :
 2. QA complète verte : `qa/run.sh` (app, web, web-mock), y compris P41 étapes vidéo sur Chrome stable ; corriger les entrées ouvertes de `qa/BUGS.md` et les écarts produit de `requests/T70.md`.
 3. Un run du workflow `iOS check` (plugin `busard_media`, `video_player`, micro, ITSAppUsesNonExemptEncryption), groupé.
 4. Captures des stores (T13) sur le design v2.
-5. Répétition de publication sans envoi (T18) : `Release — apps` et `Release — server`.
+5. Répétition de publication sans envoi (T18) : `Release — apps`.
 6. Déploiement Coolify réel (variables de `docs/deploy/coolify.md`, `PRIVACY_CONTACT_EMAIL`), puis vérification du site et de l'app contre la production : rien n'a encore été exécuté contre un serveur déployé.
 7. Compte de démonstration pour la revue des stores (identifiants à créer par le propriétaire, jamais dans le dépôt).
 8. Mesures sur appareil : encodage jpegli et transcodage 30 s sur un téléphone Android de milieu de gamme, taille de l'APK release.
@@ -273,7 +273,7 @@ Livrables :
   - `android` (ubuntu-latest) : keystore décodé, `flutter build appbundle`, `flutter build apk --split-per-abi`, `flutter build apk` (universel), dart-define `BUSARD_API_URL=${{ vars.API_BASE_URL }}`, fastlane `supply` (lane `deploy` de `app/android/fastlane/Fastfile`) si `play_track != none`, fichiers renommés `SauvBusard-<version>-<abi|universal>.apk`, `SauvBusard-<version>.aab`.
   - `ios` (**un seul** job `xcode-27`) : trousseau temporaire, certificat de distribution et profil depuis les secrets, `flutter build ipa --export-options-plist=ios/ExportOptions.plist`, `flutter build ios --release --no-codesign` puis zip `Payload/` → `SauvBusard-<version>-unsigned.ipa`, fastlane `pilot` (lane `beta`, clé API App Store Connect) si `upload_testflight`.
   - `release` (ubuntu) : `SHA256SUMS.txt`, `gh release create v<version>` (APK universel et par ABI, AAB, IPA signé, IPA non signé, sommes) ; génère `apps.json` SideStore (version, date, taille, `downloadURL` de l'IPA non signé), l'attache à la release et ouvre une PR mettant à jour `store/sidestore/apps.json`.
-- `release-server.yml`, `name: Release — server` : `workflow_dispatch` (`version`), build natif amd64 (ubuntu-latest) et arm64 (ubuntu-24.04-arm), push `ghcr.io/sauvbusard/sauvbusard-server:<version>` et `:latest` (manifeste multi-arch), attestation de provenance.
+- Serveur et site : pas de workflow de release, Coolify construit depuis `docker-compose.yml` à chaque push sur `main`.
 - `release-web.yml`, `name: Release — web` : `workflow_dispatch` (`api_url`, `snapshot_url`) ; `brand/sync-partners.sh` ; `web/public/legal.json` récupéré depuis `<api_url>/api/v1/reference` ; build `web/` (racine) et Flutter web (`--base-href /app/`) ; déploiement Pages (`actions/upload-pages-artifact`, `actions/deploy-pages`).
 - Toutes les actions épinglées par SHA + `# vX.Y.Z`.
 - Secrets : `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`, `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64`, `APPLE_TEAM_ID`, `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_API_KEY_P8_BASE64`. Variables : `API_BASE_URL`, `SNAPSHOT_URL`, `PRIVACY_CONTACT_EMAIL` (même valeur que la config serveur ; utilisée par fastlane pour l'email de contact et de confidentialité des fiches). GHCR et Pages via `GITHUB_TOKEN`.
@@ -283,7 +283,7 @@ Livrables :
 - `store/sidestore/apps.json` (source AltStore/SideStore : `name`, `identifier`, `sourceURL`, `apps[]` avec `name`, `bundleIdentifier`, `developerName`, `localizedDescription`, `iconURL`, `versions[]` `{version, date, size, downloadURL, minOSVersion}`), version initiale `0.0.0`.
 - `store/README.md` : index pour l'agent navigateur, fichier → champ de console, tailles des captures (T13), commande de contrôle des longueurs.
 - `docs/release/` (français, pas à pas pour un agent navigateur « Claude dans Chrome » : URL, où cliquer, quoi saisir, quoi vérifier) :
-  - `github.md` : l'org `SauvBusard` existe ; créer le dépôt public `sauvbusard` ; Dependabot alerts et security updates, secret scanning et push protection, CodeQL ; auto-merge autorisé, squash seul, suppression des branches fusionnées ; protection de `main` (PR obligatoire, check requis `ci-ok`, historique linéaire) ; Pages via GitHub Actions ; environnement `release` avec approbation ; création de chaque secret et variable ; épinglage des workflows « Release — apps », « Release — server », « Release — web » (onglet Actions > workflow > menu « … » > « Pin workflow ») ; paquet GHCR public.
+  - `github.md` : l'org `SauvBusard` existe ; créer le dépôt public `sauvbusard` ; Dependabot alerts et security updates, secret scanning et push protection, CodeQL ; auto-merge autorisé, squash seul, suppression des branches fusionnées ; protection de `main` (PR obligatoire, check requis `ci-ok`, historique linéaire) ; Pages via GitHub Actions ; environnement `release` avec approbation ; création de chaque secret et variable ; épinglage du workflow « Release — apps » (onglet Actions > workflow > menu « … » > « Pin workflow ») ; paquet GHCR public.
   - `android-keystore.md` : commandes locales `keytool` (clé d'envoi dédiée `upload-keystore.jks`, alias `upload`), base64, stockage hors dépôt ; ne pas réutiliser une clé d'une autre app.
   - `play-console.md` : création de l'app (fr-FR, gratuite), Play App Signing, premier AAB envoyé à la main en tests internes (obligatoire avant l'API), compte de service Google Cloud + clé JSON + invitation avec droits de release, « Sécurité des données », classification, public cible, fiche depuis `store/android/`, captures `store/screenshots/android/`.
   - `app-store-connect.md` : identifiant `org.sauvbusard.app`, certificat Apple Distribution existant exporté en .p12, profil App Store, clé API (rôle App Manager), création de l'app, « Confidentialité de l'app », classification d'âge, fiche depuis `store/ios/`, captures `store/screenshots/ios/`, testeurs TestFlight internes.
@@ -354,7 +354,7 @@ Un agent par domaine en échec (au plus 3 lourds simultanés) ; runbook §4 jusq
 
 ### T18 Répétition de publication — vague 4, lead
 
-Pousser le dépôt, appliquer `docs/release/github.md`, lancer « Release — server », « Release — web », puis « Release — apps » avec `play_track=none`, `upload_testflight=false`, `prerelease=true` ; vérifier artefacts, sommes et `apps.json` ; puis uploads réels quand les comptes stores sont prêts.
+Pousser le dépôt, appliquer `docs/release/github.md`, lancer « Release — apps » avec `play_track=none`, `upload_testflight=false`, `prerelease=true` ; vérifier artefacts, sommes et `apps.json` ; puis uploads réels quand les comptes stores sont prêts.
 
 ### Vague 5 : médias sur l'appareil (photos jpegli, vidéos courtes)
 
