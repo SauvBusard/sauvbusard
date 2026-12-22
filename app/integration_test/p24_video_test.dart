@@ -34,6 +34,7 @@ void main() {
     await qaStep(tester, 'P24.02', 'Caméra : progression puis vignette', () async {
       await tapQa(tester, 'capture.video.source.camera');
       await waitFor(tester, byQa('capture.video.thumb'));
+      await waitGone(tester, byQa('capture.video.progress'));
       await expectAbsent(tester, 'capture.video.progress');
       expect(find.text('0:12'), findsOneWidget);
     });
