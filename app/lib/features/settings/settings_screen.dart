@@ -13,6 +13,7 @@ import '../../core/reference/labels.dart';
 import '../../core/ui/share_feedback.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import 'membership_card_screen.dart';
 import 'settings_keys.dart';
 import 'settings_page.dart';
 
@@ -87,6 +88,15 @@ class SettingsScreen extends ConsumerWidget {
                 chevron: true,
                 onTap: () => context.push('/settings/security'),
               ),
+              if (user?.membershipCard.isRequired ?? false)
+                SbListRow(
+                  qaKey: SettingsKeys.membershipCard,
+                  leading: const Icon(Icons.badge_outlined),
+                  title: s.membership_card,
+                  subtitle: membershipCardStatusText(user!.membershipCard),
+                  chevron: true,
+                  onTap: () => context.push('/settings/membership-card'),
+                ),
             ],
           ),
           SettingsGroup(
