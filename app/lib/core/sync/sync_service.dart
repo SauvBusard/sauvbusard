@@ -112,6 +112,7 @@ class SyncService implements SyncEngine {
   }
 
   Future<void> _runOnce() async {
+    await Future<void>.value();
     if (!canSync()) return;
     _retry?.cancel();
     onPhase(SyncPhase.syncing);
