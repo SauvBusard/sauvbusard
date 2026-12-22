@@ -290,6 +290,14 @@ pub async fn write_with(
             None => {}
         }
     }
+    own_trash_stamp(
+        state,
+        existing
+            .as_ref()
+            .and_then(|r| r.get::<Option<String>, _>("deleted_at"))
+            .as_deref(),
+        &mut vals,
+    );
     let placement = geo::place(
         &mut tx,
         vals["lat"].as_f64().unwrap_or(0.0),
@@ -325,6 +333,13 @@ pub async fn write_with(
     .await?;
     tx.commit().await?;
     Ok((id, Outcome::Applied))
+}
+
+pub fn own_trash_stamp(state: &AppState, stored: Option<&str>, vals: &mut spec::Obj) {
+    if vals.get("deleted_at").is_some_and(|v| !v.is_null()) {
+        let stamp = stored.map_or_else(|| state.clock.stamp(), str::to_string);
+        vals.insert("deleted_at".into(), Value::String(stamp));
+    }
 }
 
 pub async fn keep_moderated_trash(

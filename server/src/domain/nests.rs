@@ -346,6 +346,7 @@ pub async fn write_with(
         national_code = row.get("national_code");
         old_status = Some(from);
     }
+    super::observations::own_trash_stamp(state, old_deleted.as_deref(), &mut vals);
     let placement = geo::place(
         &mut tx,
         vals["lat"].as_f64().unwrap_or(0.0),
@@ -627,13 +628,8 @@ pub async fn write_child_with(
     };
     let p_author: Option<String> = parent.get("author_id");
     let p_sector: Option<String> = parent.get("sector_id");
-    if let Some(at) = parent.get::<Option<String>, _>("deleted_at")
-        && vals.get("deleted_at").is_none_or(Value::is_null)
-    {
-        vals.insert("deleted_at".into(), Value::String(at));
-    }
     let existing = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT author_id, nest_id, updated_at FROM {} WHERE id = ?",
+        "SELECT author_id, nest_id, updated_at, deleted_at FROM {} WHERE id = ?",
         sp.table
     )))
     .bind(&id)
@@ -660,6 +656,18 @@ pub async fn write_child_with(
         }
     } else if !actor.can_edit(p_author.as_deref(), p_sector.as_deref()) {
         return Err(ApiError::forbidden("forbidden"));
+    }
+    let parent_deleted: Option<String> = parent.get("deleted_at");
+    let stored_deleted = existing
+        .as_ref()
+        .and_then(|row| row.get::<Option<String>, _>("deleted_at"))
+        .filter(|at| parent_deleted.as_ref() != Some(at));
+    if vals.get("deleted_at").is_none_or(Value::is_null) {
+        if let Some(at) = parent_deleted {
+            vals.insert("deleted_at".into(), Value::String(at));
+        }
+    } else {
+        super::observations::own_trash_stamp(state, stored_deleted.as_deref(), &mut vals);
     }
     if kind == Child::Chick {
         let species: String = parent.get("species");
