@@ -469,8 +469,8 @@ nest('NEST_SUD', 'USER_BRUNO', {
   season_year: 2026,
   species: 'pygargus',
   status: 'located',
-  lat: 48.35,
-  lon: 5.7,
+  lat: 48.35231,
+  lon: 5.69417,
   nest_found_on: '2026-05-21'
 })
 

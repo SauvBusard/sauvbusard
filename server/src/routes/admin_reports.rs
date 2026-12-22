@@ -94,7 +94,7 @@ async fn group_json(
     resolved_at: Option<&str>,
 ) -> Result<Value, sqlx::Error> {
     let rows = sqlx::query(
-        "SELECT r.id, r.reporter_id, r.reason, r.comment, r.created_at, r.target_author_id, u.pseudonym AS reporter_pseudonym
+        "SELECT r.id, r.reporter_id, r.reason, r.comment, r.created_at, r.resolved_at, r.resolution, r.target_author_id, u.pseudonym AS reporter_pseudonym
          FROM reports r LEFT JOIN users u ON u.id = r.reporter_id
          WHERE r.target_type = ?1 AND r.target_id = ?2 AND r.status = ?3 AND (?4 IS NULL OR r.resolved_at = ?4)
          ORDER BY r.created_at, r.id",
@@ -132,6 +132,16 @@ async fn group_json(
         .first()
         .map(|r| r.get::<String, _>("created_at"))
         .unwrap_or_default();
+    let closed = rows
+        .iter()
+        .filter_map(|r| {
+            Some((
+                r.get::<Option<String>, _>("resolved_at")?,
+                r.get::<Option<String>, _>("resolution")?,
+            ))
+        })
+        .max_by(|a, b| a.0.cmp(&b.0));
+    let (resolved_at, decision) = closed.unzip();
     Ok(json!({
         "target_type": target.as_str(),
         "target_id": id,
@@ -143,6 +153,8 @@ async fn group_json(
         "status": status,
         "open_count": open_count,
         "first_reported_at": first,
+        "decision": decision,
+        "resolved_at": resolved_at,
         "reports": rows.iter().map(|r| json!({
             "id": r.get::<String, _>("id"),
             "reporter_id": r.get::<Option<String>, _>("reporter_id"),
