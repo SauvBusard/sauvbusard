@@ -8,6 +8,10 @@ async function project(page: import('@playwright/test').Page, id: string) {
   return found ?? { x: 0, y: 0, visible: false }
 }
 
+async function settled(page: import('@playwright/test').Page) {
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __sbQa: { map: { settled: () => boolean } } }).__sbQa.map.settled()), { message: 'carte stable (plus de mouvement, tuiles chargées)' }).toBe(true)
+}
+
 test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ page, mock, step, context }) => {
   let target = ''
   await signIn(page, 'coord_chloe', { next: '/carte' })
@@ -57,12 +61,12 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await page.keyboard.press('Escape')
     await expect(T(page, `grid.row.${target}`)).toHaveAttribute('aria-selected', 'false')
     await expect.poll(async () => (await project(page, target)).visible).toBe(true)
-    await expect.poll(async () => {
-      const pos = await project(page, target)
-      await page.mouse.move(pos.x, pos.y)
-      return T(page, 'ws.map').getAttribute('data-hover-id')
-    }).toBe(target)
+    await settled(page)
     const pos = await project(page, target)
+    await page.mouse.move(pos.x, pos.y)
+    await expect(T(page, 'ws.map')).toHaveAttribute('data-hover-id', target)
+    await settled(page)
+    expect(await project(page, target), 'le losange a bougé avant le clic').toMatchObject({ x: pos.x, y: pos.y })
     await page.mouse.click(pos.x, pos.y)
     await expect(T(page, `grid.row.${target}`)).toHaveAttribute('aria-selected', 'true')
     await expect(T(page, `grid.row.${target}`)).toBeInViewport()
@@ -84,16 +88,7 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     const inSector = mock.state.nests.filter((n: { sector_id: string; deleted_at: string | null }) => n.sector_id === fixtures.ids.sectors.nord && !n.deleted_at)
     const all = mock.state.nests.filter((n: { deleted_at: string | null }) => !n.deleted_at)
     await expect.poll(async () => (await project(page, inSector[0].id)).visible).toBe(true)
-    let last = ''
-    await expect
-      .poll(async () => {
-        const p = await project(page, inSector[0].id)
-        const now = `${p.x.toFixed(1)},${p.y.toFixed(1)}`
-        const settled = now === last
-        last = now
-        return settled
-      })
-      .toBe(true)
+    await settled(page)
     const pts = new Map<string, { x: number; y: number; visible: boolean }>()
     for (const n of all) pts.set(n.id, await project(page, n.id))
     const sectorPts = inSector.map((n: { id: string }) => pts.get(n.id)!).filter((p: { visible: boolean }) => p.visible)

@@ -592,6 +592,7 @@
       w.__sbQa = {
         ...w.__sbQa,
         map: {
+          settled: () => !m.isMoving() && m.loaded(),
           project(id: string) {
             const e = byKey.get(id) ?? entities.find((x) => x.id === id);
             if (!e || !wrap) return null;
