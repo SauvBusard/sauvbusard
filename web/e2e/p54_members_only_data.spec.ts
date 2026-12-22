@@ -101,8 +101,6 @@ test('P54 Données réservées aux membres validés @web-mock', async ({ page, c
     await expect(T(page, 'topbar.account')).toBeVisible()
     mock.snapshotCalls.length = 0
     mock.expireAccess()
-    await page.goto('/compte')
-    mock.expireAccess()
     await T(page, 'sidebar.item.analysis').click()
     await expectTiles(page)
     const statuses = mock.snapshotCalls.map((c: { status: number }) => c.status)

@@ -78,14 +78,14 @@ test('P35 Accueil public, navigation, palette @web-mock', async ({ page, mock, s
   const openedAt = async (width: number) => {
     await page.setViewportSize({ width, height: 800 })
     await page.evaluate(() => localStorage.removeItem('sb.u.sidebar'))
-    await page.goto('/analyse')
+    await page.goto('/regles')
     if ((await T(page, 'sidebar.rail').count()) > 0) await T(page, 'sidebar.toggle').click()
   }
   const expectOpen = async () => {
     await expect(T(page, 'sidebar')).toBeVisible()
     await expect(T(page, 'sidebar.rail')).toHaveCount(0)
     await expect(T(page, 'sidebar.toggle')).toHaveAttribute('aria-expanded', 'true')
-    await expect(T(page, 'sidebar.item.data')).toContainText('Données ouvertes')
+    await expect(T(page, 'sidebar.item.rules')).toContainText('Règles')
     await expect.poll(() => T(page, 'sidebar').evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(232)
     await expect.poll(() => page.locator('main').evaluate((el) => Math.round(el.getBoundingClientRect().left))).toBeGreaterThanOrEqual(232)
   }
@@ -95,8 +95,8 @@ test('P35 Accueil public, navigation, palette @web-mock', async ({ page, mock, s
     await expect.poll(() => T(page, 'sidebar.rail').evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(56)
   }
   const sections = async () => {
-    await T(page, 'sidebar.item.data').click()
-    await expect(T(page, 'data.screen')).toBeVisible()
+    await page.getByRole('link', { name: 'À propos' }).last().click()
+    await expect(T(page, 'legal.about.screen')).toBeVisible()
     await T(page, 'sidebar.item.rules').click()
     await expect(T(page, 'legal.rules.list')).toBeVisible()
   }
@@ -111,8 +111,8 @@ test('P35 Accueil public, navigation, palette @web-mock', async ({ page, mock, s
       await expectOpen()
       await T(page, 'sidebar.toggle').click()
       await expectRail()
-      await T(page, 'sidebar.item.data').click()
-      await expect(T(page, 'data.screen')).toBeVisible()
+      await T(page, 'sidebar.item.rules').click()
+      await expect(T(page, 'legal.rules.list')).toBeVisible()
       await expectRail()
       await page.reload()
       await expectRail()
@@ -121,12 +121,12 @@ test('P35 Accueil public, navigation, palette @web-mock', async ({ page, mock, s
 
   await step('P35.06d', '390 px : tiroir fermé à chaque navigation', async () => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/analyse')
+    await page.goto('/a-propos')
     await expect(T(page, 'sidebar')).toHaveCount(0)
     await page.getByRole('button', { name: 'Menu', exact: true }).click()
     await expect(T(page, 'sidebar')).toBeVisible()
-    await T(page, 'sidebar.item.data').click()
-    await expect(page).toHaveURL(/\/donnees/)
+    await T(page, 'sidebar.item.rules').click()
+    await expect(page).toHaveURL(/\/regles/)
     await expect(T(page, 'sidebar')).toHaveCount(0)
     await page.setViewportSize({ width: 1440, height: 900 })
   })

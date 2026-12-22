@@ -2,18 +2,11 @@ import { test, expect } from './support/step'
 import { tid } from './support/web'
 import { apiUrl, password } from './support/seed'
 import { login } from './support/real'
+import { token } from './support/card'
 
 const webOrigin = new URL(process.env.QA_WEB_URL ?? 'http://127.0.0.1:18789').origin
 
-async function accessTokenOf(pseudonym: string): Promise<string> {
-  const res = await fetch(`${apiUrl}/api/v1/auth/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-requested-with': 'sauvbusard' },
-    body: JSON.stringify({ login: pseudonym, password, session: 'web' })
-  })
-  expect(res.status, pseudonym).toBe(200)
-  return ((await res.json()) as { access_token: string }).access_token
-}
+const accessTokenOf = (pseudonym: string) => token(pseudonym)
 
 const snapshot = (file: string, init: RequestInit = {}) => fetch(`${apiUrl}/snapshot/${file}`, init)
 const bearer = (token: string, extra: Record<string, string> = {}) => ({ headers: { authorization: `Bearer ${token}`, ...extra } })

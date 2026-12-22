@@ -120,7 +120,7 @@ test('P17 Atelier SQL @web', async ({ page, step, context }) => {
   await step('P17.09', 'Lien de partage dans un nouvel onglet', async () => {
     await replaceEditor(page, speciesSql)
     await tid(page, 'sql.share').click()
-    await expect(tid(page, 'toast')).toBeVisible()
+    await expect(tid(page, 'toast').last()).toBeVisible()
     const link = await tid(page, 'sql.share').getAttribute('data-href')
     expect(link).toMatch(/\/sql#q=/)
     const other = await context.newPage()
