@@ -4,6 +4,7 @@
   import LinkIcon from '@lucide/svelte/icons/link';
   import PlayIcon from '@lucide/svelte/icons/play';
   import SaveIcon from '@lucide/svelte/icons/save';
+  import SparklesIcon from '@lucide/svelte/icons/sparkles';
   import SquareIcon from '@lucide/svelte/icons/square';
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
   import { onMount } from 'svelte';
@@ -55,6 +56,7 @@
     type SavedQuery,
   } from './history';
   import SchemaTree from './SchemaTree.svelte';
+  import { SQL_AI } from '../analysis/ai/testids';
   import { TID } from './testids';
   import VirtualTable from './VirtualTable.svelte';
 
@@ -67,6 +69,7 @@
   let cancelled = false;
   let error = $state('');
   let errorWhere = $state('');
+  let failedSql = $state('');
   let columns = $state<string[]>([]);
   let rows = $state<Cell[][]>([]);
   let truncated = $state(false);
@@ -163,6 +166,7 @@
     cancelled = false;
     error = '';
     errorWhere = '';
+    failedSql = '';
     editor?.clearError();
     const started = performance.now();
     try {
@@ -188,6 +192,7 @@
       } else {
         const message = readableError(e);
         error = message.split('\nLINE')[0] ?? message;
+        failedSql = text;
         const pos = errorPosition(message, text);
         if (pos) {
           errorWhere = `ligne ${pos.line}, colonne ${pos.column}`;
@@ -196,6 +201,17 @@
       }
     } finally {
       if (mine === token) running = false;
+    }
+  }
+
+  async function copyForAssistant() {
+    try {
+      const [{ loadAiGuide }, { errorPrompt }] = await Promise.all([import('../analysis/ai/data'), import('../analysis/ai/prompt')]);
+      const { guide } = await loadAiGuide();
+      await navigator.clipboard.writeText(errorPrompt(guide, snapshot.manifest?.generated_at ?? null, failedSql, error));
+      toast('Guide, requête et erreur copiés pour votre assistant.', { tone: 'success' });
+    } catch {
+      toast('Impossible de copier pour l’assistant.', { tone: 'error' });
     }
   }
 
@@ -370,6 +386,7 @@
           <Button size="sm" icon={BookmarkIcon} iconEnd={ChevronDownIcon} testid={TID.sql.saved} {...props}>Mes requêtes</Button>
         {/snippet}
       </Menu>
+      <Button size="sm" icon={SparklesIcon} href="/analyse/aide-ia" testid={SQL_AI.help} title="Aide IA pour écrire des requêtes (g puis i)">Aide IA</Button>
       <Button size="sm" icon={FileUpIcon} testid={TID.sql.loadFile} onclick={() => fileInput?.click()}>Charger un fichier CSV</Button>
       <input
         bind:this={fileInput}
@@ -412,6 +429,12 @@
         <div class="alert" role="alert" data-testid={TID.sql.error} data-position={errorWhere}>
           <strong>Erreur</strong> <span>{error}</span>
           {#if errorWhere}<span class="where">({errorWhere})</span>{/if}
+          {#if failedSql}
+            <div class="ai-row">
+              <Button size="sm" icon={SparklesIcon} testid={SQL_AI.copyError} onclick={copyForAssistant}>Copier pour mon assistant</Button>
+              <span class="ai-note">Seuls le guide, la requête et ce message sont copiés, jamais de résultat ni de position de nid.</span>
+            </div>
+          {/if}
         </div>
       {/if}
       {#if localLoaded}
@@ -610,6 +633,16 @@
     white-space: pre-wrap;
   }
   .where {
+    opacity: 0.85;
+  }
+  .ai-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+  }
+  .ai-note {
+    font: var(--text-xs);
     opacity: 0.85;
   }
   .results {
