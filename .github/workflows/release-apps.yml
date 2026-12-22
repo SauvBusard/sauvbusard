@@ -87,7 +87,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       BUILD_NUMBER: ${{ inputs.build_number }}
       API_BASE_URL: ${{ vars.API_BASE_URL || 'https://api-bird.bb-bbb.com' }}
-      BUNDLE_GEMFILE: fastlane/Gemfile
+      BUNDLE_GEMFILE: ${{ github.workspace }}/app/android/fastlane/Gemfile
     steps:
       - name: Validate inputs
         run: |
@@ -113,7 +113,6 @@ jobs:
         with:
           ruby-version: ruby
           bundler-cache: true
-          working-directory: app/android/fastlane
 
       - name: Prepare signing key
         env:
@@ -212,7 +211,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       BUILD_NUMBER: ${{ inputs.build_number }}
       API_BASE_URL: ${{ vars.API_BASE_URL || 'https://api-bird.bb-bbb.com' }}
-      BUNDLE_GEMFILE: fastlane/Gemfile
+      BUNDLE_GEMFILE: ${{ github.workspace }}/app/ios/fastlane/Gemfile
     steps:
       - name: Validate inputs
         run: |
@@ -232,7 +231,6 @@ jobs:
         with:
           ruby-version: ruby
           bundler-cache: true
-          working-directory: app/ios/fastlane
 
       - name: Prepare Flutter project
         working-directory: app
