@@ -86,7 +86,9 @@
     if (brush.selected?.[0] !== lo || brush.selected?.[1] !== hi) brush.onbrush([lo, hi]);
   }
 
-  const empty = $derived(!loading && (spec === null || spec.rows.length === 0));
+  const noRows = $derived(spec === null || spec.rows.length === 0);
+  const empty = $derived(!loading && noRows);
+  const pending = $derived(loading && noRows);
   const pal = $derived(palette());
 
   $effect(() => {
@@ -235,7 +237,9 @@
     </div>
   {/snippet}
   {#snippet table()}
-    {#if spec}
+    {#if pending}
+      <Skeleton variant="block" height="220px" />
+    {:else if spec}
       <StatTable columns={spec.columns} rows={spec.rows} testid={`${testid}.table`} caption={spec.title} maxHeight="360px" />
     {/if}
   {/snippet}

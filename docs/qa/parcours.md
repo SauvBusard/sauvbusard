@@ -737,7 +737,7 @@ Connecté en `obs_alice`. Valeurs attendues dans `qa/seed/expected.json` (taux, 
 | 4d | `/analyse/reproduction?annee=2025`, graphe « Causes de pertes » | Échelle de 0 à 100 %, libellés « 0 % (0) » : aucune barre pleine largeur sans valeur | `analysis.chart.losses` |
 | 4e | « Exporter PNG » de la carte, mode Départements puis Mailles | Le PNG contient la légende (classes de taux, effectif faible, ou classes de mailles et espèces) | `analysis.map.card.export_png` |
 | 5 | `/analyse/comparaison` | Tableau saison N contre moyenne des 3 précédentes par département = `expected.json` ; écarts colorés en divergente avec signe, flèche et texte « intervalles disjoints » ; second tableau par secteur | `analysis.compare.table`, `analysis.compare.table.sector` |
-| 6 | `/analyse/effort` | Observations pour 100 jours-observateur par année et département avec intervalles de Poisson = `expected.json` | `analysis.chart.effort_index` |
+| 6 | `/analyse/effort` | Observations pour 100 jours-observateur par année et département avec intervalles de Poisson = `expected.json` ; processeur ralenti ×8 : le tableau n’affiche jamais « Aucune donnée » pendant le chargement | `analysis.chart.effort_index` |
 | 7 | Carte du tableau de bord : mode « Secteurs » | Choroplèthe des secteurs ; secteur à moins de 3 nids hachuré « effectif faible » | `analysis.map`, `analysis.map.mode.sectors` |
 | 8 | « Exporter PNG » et « Exporter CSV » d'un graphe | Deux fichiers non vides ; (test) le PNG est plus large que 800 px | `analysis.chart.effort_index.export_png`, `analysis.chart.effort_index.export_csv` |
 | 9 | `/analyse/phenologie`, « Superposer les saisons » | Une courbe par saison, légende des années ; URL `comparer=1` | `analysis.compare_years`, `analysis.chart.phenology` |

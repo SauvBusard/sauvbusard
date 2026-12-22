@@ -123,12 +123,15 @@ test('P42 Analyse avancée @web', async ({ page, step }) => {
   })
 
   await step('P42.06', 'Effort : indice par année et département', async () => {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 })
     await page.goto('/analyse/effort')
     const chart = tid(page, 'analysis.chart.effort_index')
     await expect(chart).toBeVisible({ timeout: 60_000 })
     await tid(page, 'analysis.chart.effort_index.toggle.table').click()
     const table = tid(page, 'analysis.chart.effort_index.table')
     await expect(table.locator('tbody tr').first()).toBeVisible()
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
     const cells: string[][] = await table.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('td, th')].map((c) => (c.textContent ?? '').trim())))
     for (const [dep, rows] of Object.entries(effort)) {
       for (const r of rows.filter((x) => x.index !== null)) {
