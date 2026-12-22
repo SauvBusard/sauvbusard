@@ -49,6 +49,9 @@ void main() {
     expect(redirectFor(s, '/pending'), isNull);
     expect(redirectFor(s, '/mine'), isNull);
     expect(redirectFor(s, '/capture'), isNull);
+    expect(redirectFor(s, '/photo-editor'), isNull);
+    expect(redirectFor(s, '/location-picker'), isNull);
+    expect(redirectFor(s, '/video-trim'), isNull);
     expect(redirectFor(s, '/rules'), isNull);
     expect(redirectFor(s, '/settings'), isNull);
     expect(redirectFor(s, '/map'), '/pending');

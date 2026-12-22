@@ -37,6 +37,7 @@
   "security": "Sécurité du compte",
   "security_on": "Double authentification active",
   "security_off": "Double authentification inactive",
+  "membership_card": "Carte d'adhérent",
   "blocked_users": "Utilisateurs masqués",
   "my_reports": "Mes signalements",
   "my_reports_hint": "Suivre l'état de vos signalements",
@@ -232,5 +233,26 @@
     "observation": "observation",
     "nest": "nid",
     "export": "export"
+  },
+  "card": {
+    "title": "Carte d'adhérent LPO",
+    "caption": "Visible de vous et des administrateurs de l'association. Conservée tant que votre compte existe, effacée avec lui.",
+    "status_submitted": "Envoyée le $date, en attente de vérification",
+    "status_verified": "Vérifiée le $date",
+    "status_requested": "Nouvelle carte demandée : $reason",
+    "status_missing": "Aucune carte envoyée",
+    "status_not_required": "Aucune carte requise pour votre compte",
+    "view": "Voir ma carte",
+    "replace": "Remplacer la carte",
+    "send": "Envoyer une carte",
+    "replace_title": "Remplacer la carte",
+    "replace_message": "Votre nouvelle carte sera vérifiée par un administrateur. L'ancienne sera effacée. Votre compte reste actif.",
+    "replace_confirm": "Envoyer",
+    "viewer_title": "Ma carte d'adhérent",
+    "viewer_close": "Fermer la carte",
+    "viewer_label": "Image de votre carte d'adhérent",
+    "viewer_loading": "Chargement de la carte…",
+    "viewer_not_found": "Aucune carte n'est enregistrée pour votre compte.",
+    "viewer_failed": "Impossible d'afficher la carte."
   }
 }
