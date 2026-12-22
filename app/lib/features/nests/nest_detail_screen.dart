@@ -377,7 +377,7 @@ class NestBody extends ConsumerWidget {
             title: d.video_delete_title,
             trashMessage: d.trash_video,
             delete: () => actions.deleteVideo(video.id),
-            restore: () => actions.restoreVideo(video.id),
+            restore: () => actions.restoreVideo(video, nest.id),
           ),
           onDeletePhoto: (photo, _) => _confirmThenDelete(
             context,

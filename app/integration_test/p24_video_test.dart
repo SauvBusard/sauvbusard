@@ -139,7 +139,7 @@ void main() {
       );
     });
 
-    await qaBug(tester, 'P24.10b', 'La fiche ne montre plus la vidéo retirée', 'video-removed-still-shown', () async {
+    await qaStep(tester, 'P24.10b', 'La fiche ne montre plus la vidéo retirée', () async {
       await waitGone(tester, byQa('obs_detail.video.0'));
     });
     qaFinish();

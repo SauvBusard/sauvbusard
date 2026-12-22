@@ -104,6 +104,13 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
     _hasLocal = true;
     final photos = await dao.photos(id);
     final videos = await dao.videos(id);
+    final current = {for (final v in videos) v.id};
+    _removedVideos
+      ..removeAll(current)
+      ..addAll(_seenVideos.difference(current));
+    _seenVideos
+      ..clear()
+      ..addAll(current);
     state = state.copyWith(
       view: _withExtras(ObservationView.fromLocal(row, photos, videos)),
     );
@@ -155,6 +162,7 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
 
   ObservationView? _remoteExtras;
   final _removedVideos = <String>{};
+  final _seenVideos = <String>{};
 
   ObservationView? _withExtras(ObservationView? local) {
     final extras = _remoteExtras;
@@ -236,7 +244,7 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
     if (ok) {
       _removedVideos.remove(videoId);
       await _refreshLocal();
-      if (!_hasLocal) await _fetchRemote();
+      await _fetchRemote();
     }
     return ok;
   }
