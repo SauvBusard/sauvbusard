@@ -4,6 +4,7 @@ pub mod admin_system;
 pub mod admin_users;
 pub mod batch;
 pub mod community;
+pub mod drain;
 pub mod me;
 pub mod media;
 pub mod media_common;
@@ -238,7 +239,9 @@ pub fn app(state: AppState) -> Router {
     let mut router = Router::new()
         .nest(
             "/api/v1",
-            api(&state).layer(axum::middleware::map_response(security_headers)),
+            api(&state)
+                .layer(axum::middleware::from_fn(drain::drain_unread_body))
+                .layer(axum::middleware::map_response(security_headers)),
         )
         .merge(crate::snapshot::router())
         .fallback(fallback)
