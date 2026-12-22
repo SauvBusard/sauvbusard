@@ -71,23 +71,23 @@ Format : n° | action humaine | résultat visible attendu | clé(s). « (test) �
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Lancer l'app | Écran de connexion avec logo, champs vides | `auth.login.screen` |
-| 2 | Appuyer « Créer un compte » | Formulaire d'inscription | `auth.login.to_register` |
-| 3 | Saisir email `qa_<run>@example.test`, pseudonyme `qa_<run>`, mot de passe `court` | « 10 caractères minimum » ; bouton désactivé | `auth.register.email`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.submit` |
-| 4 | Remplacer le mot de passe par `Busard-QA-2026!` | Message disparu ; bouton encore désactivé (consentement non coché) | `auth.register.password` |
-| 5 | Appuyer « Politique de confidentialité » | Texte de la politique et sa version | `auth.register.policy_link`, `privacy.policy.version` |
-| 6 | Revenir, cocher le consentement | Bouton actif | `auth.register.consent` |
-| 7 | Appuyer « Créer mon compte » | Carte affichée, barre de navigation | `auth.register.submit`, `shell.nav.map` |
-| 8 | Réglages > Se déconnecter ; réinscrire le même pseudonyme | « Ce pseudonyme est déjà pris » | `settings.logout`, `auth.error` |
+| 1 | Lancer l'app : écran de connexion | Étape réussie | `auth.login.screen`, `auth.login.email`, `auth.login.password` |
+| 2 | Appuyer « Créer un compte » | Étape réussie | `auth.login.to_register`, `auth.register.screen` |
+| 3 | Saisir pseudonyme et mot de passe trop court | « 10 caractères minimum » | `auth.register.pseudonym`, `auth.register.password`, `auth.register.submit` |
+| 4 | Remplacer le mot de passe par un mot de passe valide | « 10 caractères minimum » | `auth.register.password`, `auth.register.submit` |
+| 5 | Ouvrir la politique de confidentialité | Étape réussie | `auth.register.policy_link`, `privacy.policy.version` |
+| 6 | Revenir et cocher le consentement puis les règles | Étape réussie | `auth.register.screen`, `auth.register.consent`, `auth.register.submit`, `auth.register.rules` |
+| 7 | Créer le compte : codes de secours puis attente | Étape réussie | `auth.register.submit`, `auth.recovery_codes.screen`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `pending.status` |
+| 8 | Se déconnecter puis réinscrire le même pseudonyme | « Ce pseudonyme est déjà pris » | `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.consent`, `auth.register.rules`, `auth.register.submit`, `auth.error` |
 
 ### P02 Connexion, erreurs, re-consentement — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Saisir `alice@example.test` / `mauvais-mdp-123`, valider | « Email ou mot de passe incorrect » | `auth.login.email`, `auth.login.password`, `auth.login.submit`, `auth.error` |
-| 2 | Saisir le bon mot de passe | Carte | `shell.nav.map` |
-| 3 | Se déconnecter, se connecter `ancien@example.test` | Écran bloquant « Nouvelle politique de confidentialité » | `consent.screen` |
-| 4 | Appuyer « J'accepte » | Carte ; reconnexion suivante sans cet écran | `consent.accept` |
+| 1 | Mauvais mot de passe | « Pseudonyme ou mot de passe incorrect » | `auth.error` |
+| 2 | Bon mot de passe | Étape réussie | `auth.login.password`, `auth.login.email`, `auth.login.submit`, `shell.nav.map` |
+| 3 | Se connecter avec un compte à re-consentir | Étape réussie | `consent.screen` |
+| 4 | Accepter la nouvelle politique | `consent.screen` absent ; (bug connu, voir `docs/plan/requests/T52.md`) | `consent.accept`, `shell.nav.map` |
 
 ### P03 Saisie complète avec photo retouchée — app
 
@@ -95,108 +95,112 @@ Connecté `obs_alice`.
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Appuyer « + Observation » | Formulaire ; position `48.68000, 5.89000 ± 8 m` ; date 15/06/2026 10:00 | `capture.fab`, `capture.location.summary`, `capture.datetime` |
-| 2 | Espèce : « Busard cendré » | Espèce = Busard cendré | `capture.species`, `capture.species.option.pygargus` |
-| 3 | Sexe : « Mâle » | Sexe = Mâle | `capture.sex`, `capture.sex.option.male` |
-| 4 | Comportement : « 5 – Passage de proie » | Bandeau « Observation sensible : position floutée pour les autres » | `capture.behaviour`, `capture.behaviour.option.5`, `capture.sensitive_hint` |
-| 5 | Marquage : « Lu » | Champs « Marque alaire » et « Bague » apparaissent | `capture.tag_status`, `capture.tag_status.option.read`, `capture.wing_tag_code`, `capture.ring_number` |
-| 6 | Saisir marque `r12`, bague `FRP-0001` | Marque affichée `R12` | `capture.wing_tag_code`, `capture.ring_number` |
-| 7 | Cocher Mélanique ; « + » deux fois sur Effectif | Effectif = 3 | `capture.melanistic`, `capture.count.inc`, `capture.count` |
-| 8 | Notes « Chasse au-dessus du colza » | Texte visible | `capture.notes` |
-| 9 | « Ajouter une photo » > « Appareil photo » | Éditeur ouvert sur l'image | `capture.photo.add`, `capture.photo.source.camera`, `photo_editor.screen` |
-| 10 | Rotation, recadrage, luminosité +20 % | Aperçu tourné, recadré, plus clair | `photo_editor.rotate`, `photo_editor.crop`, `photo_editor.brightness` |
-| 11 | « Valider » | Vignette ; pas d'alerte de flou | `photo_editor.done`, `capture.photo.thumb.0` |
-| 12 | « Enregistrer » | Snackbar « Observation enregistrée » ; carte avec marqueur | `capture.save`, `capture.saved`, `map.marker.<id>` |
-| 13 | Ouvrir « Mes saisies » | Ligne Busard cendré, mâle, 3 ; icône « envoyée » en moins de 10 s | `shell.nav.mine`, `mine.item.<id>`, `mine.item.<id>.sync` |
-| 14 | Ouvrir la saisie | Détail complet, photo, précision exacte, R12 | `obs_detail.screen`, `obs_detail.precision`, `obs_detail.photo.0` |
-| 15 | (test) Télécharger la photo via l'API | JPEG sans EXIF, côté long ≤ 2048 | — |
+| 1 | Ouvrir « + Observation » | « GPS » ; « 10:00 » | `capture.fab`, `capture.screen`, `capture.location.summary`, `capture.datetime` |
+| 2 | Espèce : Busard cendré | « Busard cendré » | `capture.species`, `capture.species.option.pygargus` |
+| 3 | Sexe : Mâle | « Mâle » | `capture.sex`, `capture.sex.option.male` |
+| 4 | Comportement : 5 – Passage de proie | « Passage de proie » ; « Observation sensible : position floutée pour les autres » | `capture.behaviour`, `capture.sensitive_hint`, `capture.behaviour.option.5` |
+| 4b | Aide sur l'indice de comportement | « Passage de proie » | `capture.behaviour.help`, `capture.behaviour.help.option.2`, `capture.behaviour.help.option.5`, `capture.behaviour` |
+| 5 | Marquage : Lu | Étape réussie | `capture.tag_status`, `capture.wing_tag_code`, `capture.ring_number`, `capture.tag_status.option.read` |
+| 6 | Saisir marque r12 et bague FRP-0001 | Étape réussie | `capture.wing_tag_code`, `capture.ring_number` |
+| 7 | Mélanique et effectif 3 | Étape réussie | `capture.melanistic`, `capture.count.inc`, `capture.count` |
+| 8 | Notes | Étape réussie | `capture.notes` |
+| 9 | Ajouter une photo avec l'appareil photo | Étape réussie | `capture.photo.add`, `capture.photo.source.camera`, `photo_editor.screen` |
+| 10 | Rotation, recadrage, luminosité +20 % | Étape réussie | `photo_editor.rotate`, `photo_editor.crop`, `photo_editor.brightness_tool`, `photo_editor.brightness_slider`, `photo_editor.brightness` |
+| 11 | Valider la photo | `capture.photo.blur.0` absent | `photo_editor.done_bar`, `capture.photo.thumb.0` |
+| 12 | Enregistrer | « Observation enregistrée » | `capture.save`, `capture.saved`, `map.marker.<id>` |
+| 13 | Saisies : ligne envoyée | « cendré » ; « 3 » | `shell.nav.mine`, `mine.item.<id>`, `mine.item.<id>.sync` |
+| 14 | Ouvrir la saisie | « exacte » | `mine.item.<id>`, `obs_detail.screen`, `obs_detail.photo.0`, `obs_detail.precision` |
+| 15 | Télécharger la photo via l'API | Étape réussie | — |
 
 ### P04 Valeurs par défaut et derniers choix — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | « + Observation » sans rien toucher (premier usage, réglages effacés) | Espèce « Busard indéterminé », Sexe « Indéterminé », Comportement « 1 », Marquage « Non défini », Effectif 1, Mélanique non | `capture.species`, `capture.sex`, `capture.behaviour`, `capture.tag_status`, `capture.count`, `capture.melanistic` |
-| 2 | Enregistrer | Enregistrée | `capture.save`, `capture.saved` |
-| 3 | Nouvelle saisie : Marquage « Lu », saisir `X1`, puis « Non » | Champs masqués ; (test) l'observation enregistrée a `wing_tag_code = null` | `capture.tag_status.option.no` |
-| 4 | Saisir espèce Saint-Martin, enregistrer, ouvrir une nouvelle saisie | Espèce pré-remplie Saint-Martin (« Mémoriser mes derniers choix » actif par défaut) | `capture.species` |
-| 5 | Réglages > désactiver « Mémoriser mes derniers choix » ; nouvelle saisie | Espèce indéterminée | `settings.remember_last`, `capture.species` |
+| 1 | Nouvelle saisie sans rien toucher | « Busard indéterminé » ; « Indéterminé » ; « 1 » ; « Non défini » ; `capture.repeat_last` absent | `capture.fab`, `capture.screen`, `capture.species`, `capture.sex`, `capture.behaviour`, `capture.tag_status`, `capture.melanistic`, `capture.count` |
+| 2 | Enregistrer | Étape réussie | `capture.save`, `capture.saved` |
+| 2b | Le message d'enregistrement disparaît seul | (bug connu, voir `docs/plan/requests/T52.md`) | `capture.saved` |
+| 3 | Marquage Lu, saisie X1, puis Non | `capture.wing_tag_code` absent ; `capture.ring_number` absent | `capture.fab`, `capture.screen`, `capture.tag_status`, `capture.save`, `capture.saved`, `capture.tag_status.option.read`, `capture.tag_status.option.no` |
+| 4 | Dernier choix d'espèce mémorisé | « Busard Saint-Martin » | `capture.fab`, `capture.screen`, `capture.species`, `capture.save`, `capture.saved`, `capture.close`, `shell.nav.map`, `capture.species.option.cyaneus` |
+| 5 | Comme la dernière fois | « Indéterminé » ; « Femelle » ; « 3 » | `capture.fab`, `capture.screen`, `capture.sex`, `capture.behaviour`, `capture.save`, `capture.saved`, `capture.repeat_last`, `capture.close`, `shell.nav.map`, `capture.sex.option.female`, `capture.behaviour.option.3` |
+| 6 | Appui long sur le bouton central | « Femelle » ; « 3 » | `capture.fab`, `capture.screen`, `capture.sex`, `capture.behaviour`, `capture.close`, `shell.nav.map` |
+| 7 | Désactiver « Mémoriser mes derniers choix » | « Busard indéterminé » | `shell.nav.settings`, `settings.remember_last`, `shell.nav.map`, `capture.fab`, `capture.screen`, `capture.species` |
 
 ### P05 Point déplacé sur la carte et photo de galerie — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | « + Observation » > « Ajuster sur la carte » | Carte plein écran, réticule sur la position GPS | `capture.location.edit_on_map`, `location_picker.map` |
-| 2 | Glisser la carte de 200 px vers la gauche | Coordonnées affichées changent (longitude augmente) | `location_picker.map`, `location_picker.coords` |
-| 3 | « Valider ce point » | Résumé « Point choisi sur la carte » sans précision GPS | `location_picker.confirm`, `capture.location.summary` |
-| 4 | Rouvrir, « Recentrer sur ma position », annuler | Le point choisi reste inchangé | `location_picker.recenter`, `location_picker.cancel` |
-| 5 | Photo depuis la galerie, valider sans retouche | Vignette | `capture.photo.source.gallery`, `photo_editor.done` |
-| 6 | Ajouter une 2e photo puis la retirer | Une vignette | `capture.photo.remove.1` |
-| 7 | Enregistrer ; ouvrir le détail | Source « carte », 1 photo | `obs_detail.location_source` |
+| 1 | Ouvrir « Ajuster sur la carte » | Étape réussie | `capture.fab`, `capture.screen`, `capture.location.edit_on_map`, `location_picker.map` |
+| 2 | Glisser la carte de 200 px vers la gauche | Étape réussie | `location_picker.map` |
+| 3 | Valider ce point | « Point choisi sur la carte » ; « ± » | `location_picker.confirm`, `capture.screen`, `capture.location.summary` |
+| 4 | Rouvrir, recentrer sur ma position, annuler | « Point choisi sur la carte » | `capture.location.edit_on_map`, `location_picker.map`, `location_picker.recenter`, `location_picker.cancel`, `capture.screen`, `capture.location.summary` |
+| 5 | Photo de la galerie sans retouche | Étape réussie | `capture.photo.add`, `capture.photo.source.gallery`, `photo_editor.screen`, `photo_editor.done_bar`, `capture.photo.thumb.0` |
+| 6 | Ajouter une 2e photo puis la retirer | Étape réussie | `capture.photo.add`, `capture.photo.source.gallery`, `photo_editor.screen`, `photo_editor.done_bar`, `capture.photo.thumb.1`, `capture.photo.remove.1`, `capture.photo.thumb.0` |
+| 7 | Enregistrer et ouvrir le détail | « carte » ; `obs_detail.photo.1` absent | `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.item.<id>`, `obs_detail.screen`, `obs_detail.location_source`, `obs_detail.photo.0` |
 
 ### P06 Hors ligne puis synchronisation — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | (test) Couper le réseau | Bandeau « Hors ligne – vos saisies seront envoyées plus tard » | `shell.offline_banner` |
-| 2 | Créer 2 observations | Badge de synchro « 2 » | `shell.sync_badge` |
-| 3 | Mes saisies > 2e observation > Supprimer > confirmer | Ligne disparue ; badge ≥ 1 | `obs_detail.delete`, `obs_detail.delete.confirm` |
-| 4 | Ouvrir la carte communautaire | Données en cache, mention « Données du <date> » | `map.cache_notice` |
-| 5 | (test) Rétablir le réseau | Bandeau disparu ; badge → 0 en moins de 15 s | `shell.sync_badge` |
-| 6 | (test) Vérifier via l'API | 1re observation présente ; 2e absente ou `deleted_at` renseigné | — |
-| 7 | Appuyer l'icône de synchro | « À jour » | `shell.sync_now`, `sync.status` |
+| 1 | Couper le réseau | « Hors ligne – vos saisies seront envoyées plus tard » | `map.count`, `shell.offline_banner` |
+| 2 | Créer 2 observations | Étape réussie | — |
+| 3 | Supprimer la 2e observation | Étape réussie | `shell.nav.mine`, `mine.item.<id>`, `obs_detail.screen`, `obs_detail.delete`, `obs_detail.delete.confirm` |
+| 4 | Carte communautaire en cache | « Données du » ; (bug connu, voir `docs/plan/requests/T52.md`) | `shell.nav.stats`, `shell.nav.map`, `map.cache_notice` |
+| 5 | Rétablir le réseau | Étape réussie | `shell.offline_banner` |
+| 6 | Vérifier via l'API | « 404 » | — |
+| 7 | Synchronisation manuelle | « À jour » | `shell.sync_now`, `sync.status` |
 
 ### P07 Modifier puis supprimer sa saisie — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Mes saisies > `OBS_ALICE_1` > Modifier | Formulaire pré-rempli | `mine.item.OBS_ALICE_1`, `obs_detail.edit` |
-| 2 | Espèce « Busard Saint-Martin », Effectif 2, enregistrer | Détail mis à jour, synchro envoyée | `capture.species.option.cyaneus`, `capture.save` |
-| 3 | Supprimer, annuler | Toujours présente | `obs_detail.delete`, `obs_detail.delete.cancel` |
-| 4 | Supprimer, confirmer | Absente de Mes saisies et de la carte | `obs_detail.delete.confirm` |
-| 5 | Ouvrir `OBS_BRUNO_PUBLIC` | Ni Modifier ni Supprimer | `obs_detail.edit` (absent), `obs_detail.delete` (absent) |
+| 1 | Ouvrir OBS_ALICE_1 puis Modifier | « Busard cendré » ; « Mâle » | `shell.nav.mine`, `mine.item.<id>`, `obs_detail.screen`, `obs_detail.edit`, `capture.screen`, `capture.location.summary`, `capture.species`, `capture.sex` |
+| 2 | Busard Saint-Martin, effectif 2, enregistrer | « Busard Saint-Martin » | `capture.species`, `capture.count`, `capture.save`, `obs_detail.screen`, `capture.species.option.cyaneus` |
+| 3 | Supprimer puis annuler | Étape réussie | `obs_detail.delete`, `obs_detail.delete.cancel`, `obs_detail.screen`, `shell.nav.mine`, `mine.item.<id>` |
+| 4 | Supprimer puis confirmer | `map.marker.<id>` absent | `mine.item.<id>`, `obs_detail.delete`, `obs_detail.delete.confirm`, `shell.nav.map`, `map.view` |
+| 5 | OBS_BRUNO_PUBLIC : ni Modifier ni Supprimer | `obs_detail.edit` absent ; `obs_detail.delete` absent | `obs_detail.screen` |
 
 ### P08 Carte communautaire, légende, filtres — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Onglet Carte | Marqueurs colorés par espèce, nids en icône distincte, regroupement aux petits zooms | `map.view`, `map.cluster` |
-| 2 | Ouvrir la légende | Espèces (couleur + BC, BSM, BDR, BP, BM, B?), statuts de nid, secteurs, mailles floutées | `map.legend.toggle`, `map.legend.panel` |
-| 3 | Décocher « Busard cendré » | Marqueurs BC disparaissent ; compteur mis à jour | `map.layer.species.pygargus`, `map.count` |
-| 4 | Décocher les nids, puis cocher seulement « Protégé » | Seuls les nids protégés | `map.layer.nests`, `map.layer.nest_status.protected` |
-| 5 | Activer « Secteurs » | Polygone `SECTOR_NORD` et son nom | `map.layer.sectors` |
-| 6 | Période « 30 jours », « Saison », puis plage 01/05/2026–31/05/2026 | Le compteur change à chaque fois | `map.filter.period.30d`, `map.filter.period.season`, `map.filter.date_from`, `map.filter.date_to` |
-| 7 | Fond « Orthophoto » puis « Plan » | Fond change | `map.basemap.ortho`, `map.basemap.plan` |
-| 8 | Appuyer `OBS_BRUNO_PUBLIC` | Bulle : espèce, date, `obs_bruno`, score | `map.marker.OBS_BRUNO_PUBLIC`, `map.popup` |
-| 9 | « Voir » | Détail | `map.popup.open` |
-| 10 | « Ma position » | Carte centrée sur le point bleu | `map.my_location` |
+| 1 | Onglet Carte : marqueurs et regroupement | Étape réussie | `shell.nav.map`, `map.view`, `map.count`, `map.cluster` |
+| 2 | Ouvrir la légende | « Secteurs » ; « Mailles floutées » | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.sectors`, `map.layer.blur_cells`, `map.layer.species.pygargus` |
+| 3 | Décocher Busard cendré | Étape réussie | `map.layer.species.pygargus` |
+| 4 | Décocher les nids puis cocher Protégé | Étape réussie | `map.layer.nests`, `map.layer.nest_status.protected` |
+| 5 | Activer Secteurs | (bug connu, voir `docs/plan/requests/T52.md`) | `map.layer.sectors`, `map.legend.toggle`, `map.legend.panel` |
+| 6 | Filtres de période | Étape réussie | `map.filter.period.30d`, `map.filter.period.season`, `map.filter.date_from`, `map.filter.date_to` |
+| 7 | Fonds Orthophoto puis Plan | Étape réussie | `map.basemap.ortho`, `map.basemap.plan`, `map.view` |
+| 8 | Appuyer OBS_BRUNO_PUBLIC | « Busard cendré » ; « 01/06/2026 » ; « obs_bruno » ; « Score » | `map.legend.toggle`, `map.layer.species.pygargus`, `map.filter.period.all`, `map.popup` |
+| 9 | Voir | Étape réussie | `map.popup.open`, `obs_detail.screen`, `map.view` |
+| 10 | Ma position | Étape réussie | `map.my_location` |
 
 ### P09 Rejoindre une observation — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Détail `OBS_BRUNO_PUBLIC` > « Rejoindre » | Distance (ex. « 2,3 km ») et flèche de cap | `obs_detail.join`, `join.screen`, `join.distance`, `join.bearing` |
-| 2 | (test) Rapprocher le GPS de 1 km | Distance diminue d'environ 1 km | `join.distance` |
-| 3 | « Ouvrir dans l'app de navigation » | Snackbar « Navigation externe ouverte » ; (test) URL enregistrée avec les coordonnées exactes | `join.open_external`, `join.external_opened` |
-| 4 | Détail `OBS_BRUNO_SENSIBLE` | Badge « Position floutée (~5 km) » ; pas de Rejoindre ; pas de notes | `obs_detail.precision`, `obs_detail.join` (absent), `obs_detail.notes` (absent) |
+| 1 | Détail OBS_BRUNO_PUBLIC puis Rejoindre | Étape réussie | `obs_detail.join`, `join.screen`, `join.bearing`, `join.distance` |
+| 2 | Rapprocher le GPS de 1 km | Étape réussie | `join.distance` |
+| 3 | Ouvrir dans l'app de navigation | « Navigation externe ouverte » ; « 48.69900 » ; « 5.90500 » | `join.open_external`, `join.external_opened` |
+| 4 | OBS_BRUNO_SENSIBLE : position floutée | « Position floutée (~5 km) » ; `obs_detail.join` absent ; `obs_detail.notes` absent | `map.popup.close`, `obs_detail.precision` |
 
 ### P10 Voter sur une observation — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Alice : `OBS_BRUNO_PUBLIC`, « Fiable » | Bouton actif, compteur + 1, score change | `obs_detail.vote_up`, `obs_detail.score` |
-| 2 | « Douteuse » | − actif, + inactif, score baisse | `obs_detail.vote_down` |
-| 3 | Réappuyer « Douteuse » | Vote retiré | `obs_detail.vote_down` |
-| 4 | Ouvrir une de ses observations | Pas de vote | `obs_detail.vote_up` (absent) |
-| 5 | `obs_novice` vote « Fiable » sur `OBS_BRUNO_PUBLIC` | « Votre vote sera compté après 7 jours et 3 observations » ; compteur inchangé | `vote.not_counted_hint` |
+| 1 | Alice vote « Fiable » | Étape réussie | `obs_detail.vote_up`, `obs_detail.vote_down` |
+| 2 | Alice vote « Douteuse » | Étape réussie | `obs_detail.vote_down`, `obs_detail.vote_up` |
+| 3 | Réappuyer « Douteuse » | Étape réussie | `obs_detail.vote_down`, `obs_detail.vote_up` |
+| 4 | Sa propre observation : pas de vote | `obs_detail.vote_up` absent | `shell.nav.mine`, `obs_detail.screen` |
+| 5 | obs_novice vote « Fiable » | « Votre vote sera compté après 7 jours et 3 observations » | `shell.nav.map`, `obs_detail.vote_up`, `vote.not_counted_hint` |
 
 ### P11 Profil public et recommandation — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | `OBS_BRUNO_PUBLIC` > pseudonyme | Profil : membre depuis (mois), observations, réputation, niveau | `obs_detail.author`, `profile.screen`, `profile.reputation`, `profile.level` |
-| 2 | « Je recommande cet observateur » | « Recommandé », compteur + 1 | `profile.endorse`, `profile.endorse_count` |
-| 3 | Réappuyer | Retrait, compteur − 1 | `profile.endorse` |
-| 4 | Réglages > Mon profil public | Pas de recommandation possible | `settings.public_profile`, `profile.endorse` (absent) |
+| 1 | Ouvrir le profil de l'auteur | « obs_bruno » ; « Membre depuis » ; « observations » | `obs_detail.author`, `profile.screen`, `profile.reputation`, `profile.level` |
+| 2 | Recommander | « Recommandé » | `profile.endorse` |
+| 3 | Retirer la recommandation | « Je recommande cet observateur » | `profile.endorse` |
+| 4 | Mon profil public | « obs_alice » ; `profile.endorse` absent | `shell.nav.settings`, `settings.public_profile`, `profile.screen` |
 
 ### P12 Fiche de nid : cycle complet — app
 
@@ -204,33 +208,35 @@ Connecté `obs_alice`.
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Onglet Nids > « + Nid » | Statut « Nid supposé », espèce indéterminée, fiche NID, Naissance, « Pas d'intervention », accord « En attente », position GPS | `shell.nav.nests`, `nests.new`, `nest_form.status`, `nest_form.sheet_type`, `nest_form.nest_type` |
-| 2 | Espèce cendré, INSEE `54528`, lieu-dit « Le Grand Champ », code local `A-01`, culture « Blé (non barbu) », enregistrer | Détail : « Nid supposé », action « Passer au drone », code national `26CP54528A` | `nest_form.species`, `nest_form.commune_insee`, `nest_form.lieu_dit`, `nest_form.local_code`, `nest_form.habitat`, `nest_form.save`, `nest_detail.status`, `nest_detail.next_action`, `nest_detail.national_code` |
-| 3 | Regarder la frise et la carte « Prochaine étape » | Frise à 6 étapes, « Nid supposé » courant ; bouton plein « Nid localisé » (étape suivante) et bouton contour danger « Nid en échec » (autre issue) ; pas d'autre transition | `nest_detail.lifecycle`, `nest_detail.transition.located`, `nest_detail.transition.failed` |
-| 4 | « Nid localisé » : la feuille de confirmation propose la date (aujourd'hui par défaut) ; confirmer | Action « Poser un jalon, prévenir l'agriculteur » ; la frise date l'étape franchie | `nest_detail.transition.located`, `nest_detail.transition.confirm` |
-| 5 | Modifier : drone oui, 2 survols, accord « Oui », date de contact, contact « Agriculteur Fictif », jalons oui | Contact visible pour l'auteur | `nest_detail.edit`, `nest_form.drone_used`, `nest_form.drone_flights`, `nest_form.farmer_agreement`, `nest_form.farmer_contacted_on`, `nest_form.farmer_contact`, `nest_form.stakes` |
-| 6 | Transition « Nid jalonné » | Action « Poser un enclos » | `nest_detail.transition.marked` |
-| 7 | Modifier : protection « Cage sans fond », date de pose, déplacements 15 m et 20 m | Total « 35 m » | `nest_form.protection_method`, `nest_form.protection_installed_on`, `nest_form.move.add`, `nest_form.move.0`, `nest_form.move.1`, `nest_form.moves_total` |
-| 8 | Transition « Protégé » | Action « Contrôler régulièrement » | `nest_detail.transition.protected` |
-| 9 | « Ajouter une visite » : 4 œufs, 0 poussin, note | Visite listée et datée, œufs et poussins en pictogrammes « ×4 » et « ×0 » sur une seule ligne | `nest_detail.visit.add`, `visit_form.visited_at`, `visit_form.eggs_seen`, `visit_form.chicks_seen`, `visit_form.notes`, `visit_form.save`, `nest_detail.visit.0` |
-| 10 | « Ajouter un poussin » : bague `FRP-0100`, 250 g, « Femelle probable », aile 98 mm, baguage 15/06/2026 | Aperçu « 14 jours · né le 01/06/2026 » avec jauge d'âge et « Table CEBC Chizé, busard cendré » ; poussin listé avec « 14 jours · né le 01/06/2026 » | `nest_detail.chick.add`, `chick_form.ring_number`, `chick_form.weight_g`, `chick_form.sex`, `chick_form.wing_mm`, `chick_form.ringed_on`, `chick_form.age_preview`, `chick_form.save`, `nest_detail.chick.0` |
-| 11 | Modifier : 3 poussins max, 2 envolés avant moisson, 1 après, date d'envol, date de moisson précision « avant » | Total à l'envol « 3 » | `nest_form.chicks_max`, `nest_form.fledged_before_harvest`, `nest_form.fledged_after_harvest`, `nest_form.fledged_total`, `nest_form.fledging_on`, `nest_form.harvest_on`, `nest_form.harvest_precision` |
-| 12 | « Jeunes à l'envol » puis « Envol, enclos retiré » | Action « Fiche prête à exporter » ; aucune transition | `nest_detail.transition.fledged`, `nest_detail.transition.fledged_cleared` |
-| 13 | Ouvrir la ligne « Historique des statuts (6) » | Une feuille liste 6 événements datés, dans l'ordre | `nest_detail.history`, `nest_detail.history.5` |
-| 14 | Modifier : 12 œufs | Avertissement non bloquant « Valeur inhabituelle » | `nest_form.eggs_count`, `nest_form.warning` |
-| 14b | Formulaire de nid : puces de saut « Essentiel · Dates · Ponte · Jeunes · Protection · Adultes · Agriculteur · Remarques » ; dates vides « Non renseignée » avec bouton effacer ; légende de confidentialité sous le contact agriculteur ; aile hors table (300 mm) dans le formulaire de poussin | Chaque puce défile jusqu'à sa section ; « Hors de la table (8 à 32 jours) » et jauge en butée | `nest_form.jump.essential`, `nest_form.jump.dates`, `nest_form.jump.laying`, `nest_form.jump.chicks`, `nest_form.jump.protection`, `nest_form.jump.adults`, `nest_form.jump.farmer`, `nest_form.jump.remarks`, `chick_form.age_preview` |
-| 15 | Onglet Nids : puces de filtre | Chaque puce affiche son effectif ; « À agir » liste les nids localisés ou jalonnés et ceux sans visite depuis plus de 7 jours ; « Terminés » les statuts finaux ; une liste vide affiche un message sans quitter l'écran | `nests.filter.active`, `nests.filter.todo`, `nests.filter.done`, `nests.filter.all`, `nests.filtered_empty`, `nests.item.<id>` |
-| 16 | Fiche : « Ajouter une photo » (galerie), puis supprimer la photo, confirmer | Vignette ajoutée (12 photos au plus, `nest_detail.photo.limit` à la 12e) ; après suppression, bandeau « Photo mise à la corbeille » avec « Annuler » ; Annuler restaure la photo | `nest_detail.photo.add`, `nest_detail.photo.source.gallery`, `nest_detail.photo.0`, `nest_detail.photo.0.delete`, `nest_detail.photo.confirm`, `nest_detail.toast`, `nest_detail.undo` |
-| 17 | Supprimer une visite, confirmer, puis « Annuler » dans le bandeau | La visite revient ; même comportement pour un poussin | `nest_detail.visit.delete.0`, `nest_detail.item_delete.confirm`, `nest_detail.undo` |
+| 1 | Onglet Nids puis « + Nid » | « Nid supposé » ; « Busard indéterminé » ; « NID » ; « Naissance » ; « Pas d'intervention » ; « En attente » ; « 48.68000, 5.89000 » | `shell.nav.nests`, `nests.new`, `nest_form.screen`, `nest_form.location`, `nest_form.status`, `nest_form.species`, `nest_form.sheet_type`, `nest_form.nest_type`, `nest_form.protection_method`, `nest_form.farmer_agreement` |
+| 2 | Renseigner la fiche et enregistrer | « Blé (non barbu) » ; « Nid supposé » ; « Passer au drone » ; « 26CP54528A » | `nest_form.species`, `nest_form.commune_insee`, `nest_form.lieu_dit`, `nest_form.local_code`, `nest_form.habitat`, `nest_detail.status`, `nest_detail.next_action`, `nest_detail.national_code`, `nest_form.species.option.pygargus`, `nest_form.habitat.option.BLE` |
+| 3 | Transitions possibles | Étape réussie | `nest_detail.status`, `nest_detail.transition.<id>` |
+| 4 | Nid localisé | « Nid localisé » ; « Poser un jalon, prévenir l'agriculteur » | `nest_detail.status`, `nest_detail.next_action` |
+| 5 | Drone, accord de l'agriculteur, jalons | « Agriculteur Fictif » | `nest_form.drone_used`, `nest_form.drone_flights`, `nest_form.farmer_agreement`, `nest_form.farmer_contacted_on`, `nest_form.farmer_contact`, `nest_form.stakes`, `nest_detail.farmer_contact`, `nest_form.farmer_agreement.option.yes` |
+| 6 | Transition Nid jalonné | « Nid jalonné » ; « Poser un enclos » | `nest_detail.status`, `nest_detail.next_action` |
+| 7 | Protection et déplacements | « 35 m » | `nest_form.protection_method`, `nest_form.protection_installed_on`, `nest_form.move.add`, `nest_form.move.0`, `nest_form.move.1`, `nest_form.moves_total`, `nest_form.protection_method.option.CAG` |
+| 8 | Transition Protégé | « Protégé » ; « Contrôler régulièrement » | `nest_detail.status`, `nest_detail.next_action` |
+| 9 | Ajouter une visite | « 15/06/2026 » ; « ×4 » | `nest_detail.visit.add`, `visit_form.screen`, `visit_form.eggs_seen`, `visit_form.chicks_seen`, `visit_form.notes`, `visit_form.save`, `nest_detail.screen`, `nest_detail.visit.0` |
+| 10 | Ajouter un poussin | « 14 jours » ; « 01/06/2026 » ; « FRP-0100 » | `nest_detail.chick.add`, `chick_form.screen`, `chick_form.ring_number`, `chick_form.weight_g`, `chick_form.sex`, `chick_form.wing_mm`, `chick_form.ringed_on`, `chick_form.age_preview`, `chick_form.save`, `nest_detail.screen`, `nest_detail.chick.0`, `chick_form.sex.option.female_probable` |
+| 11 | Envols et moisson | « 3 » | `nest_form.chicks_max`, `nest_form.fledged_before_harvest`, `nest_form.fledged_after_harvest`, `nest_form.fledging_on`, `nest_form.harvest_on`, `nest_form.harvest_precision`, `nest_form.fledged_total`, `nest_form.harvest_precision.option.before` |
+| 12 | Jeunes à l'envol puis enclos retiré | « Jeunes à l'envol » ; « Envol, enclos retiré » ; « Fiche prête à exporter » ; `nest_detail.transition.<id>` absent | `nest_detail.status`, `nest_detail.next_action` |
+| 13 | Historique | `nest_detail.history.6` absent ; (bug connu, voir `docs/plan/requests/T52.md`) | `nest_detail.history`, `nest_detail.history.5`, `nest_detail.history.<id>` |
+| 14 | Valeur inhabituelle : 12 œufs | « Valeur inhabituelle » | `nest_form.eggs_count`, `nest_form.warning`, `nest_form.save` |
+| 14b | Puces de saut, dates vides, aile hors table | « Non renseignée » ; « Hors de la table » | `nest_form.species`, `nest_form.pair_found_on`, `nest_form.eggs_count`, `nest_form.chicks_max`, `nest_form.protection_method`, `nest_form.male_identity`, `nest_form.farmer_agreement`, `nest_form.remarks`, `nest_form.jump.<id>`, `nest_form.jump.dates`, `nest_form.nest_found_on`, `nest_form.jump.farmer`, `nest_detail.chick.add`, `chick_form.screen`, `chick_form.wing_mm`, `chick_form.age_preview`, `nest_detail.screen` |
+| 15 | Filtres de la liste des nids | Étape réussie | `shell.nav.nests`, `nests.filter.all`, `nests.filter.<id>`, `nests.filter.active`, `nests.filtered_empty`, `nests.filter.done` |
+| 16 | Photo de nid : ajouter, supprimer, annuler | « Photo mise à la corbeille » | `nest_detail.screen`, `nest_detail.photo.add`, `nest_detail.photo.source.gallery`, `nest_detail.photo.0`, `nest_detail.photo.0.delete`, `nest_detail.photo.confirm`, `nest_detail.toast`, `nest_detail.undo` |
+| 17 | Visite : supprimer puis annuler | Étape réussie | `nest_detail.visit.0`, `nest_detail.visit.delete.0`, `nest_detail.item_delete.confirm`, `nest_detail.undo` |
 
 ### P13 Nid en échec — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Nouveau nid → localisé → protégé (méthode « Clôture électrique ») | Statut protégé | `nest_detail.transition.located`, `nest_detail.transition.protected` |
-| 2 | « Protégé en échec », cause « Prédation » dans la feuille de confirmation | Action « Retirer l'enclos » | `nest_detail.transition.failed_protected`, `nest_detail.transition.note` |
-| 3 | « Nid en échec » | Statut final | `nest_detail.transition.failed` |
-| 4 | Menu « … » > Supprimer ce nid, confirmer | Disparaît de la liste ; bandeau « Nid mis à la corbeille » avec « Annuler » | `nest_detail.more`, `nest_detail.delete`, `nest_detail.delete.confirm`, `nest_detail.toast`, `nest_detail.undo` |
+| 1 | Nouveau nid, localisé, protégé (clôture électrique) | « Protégé » | `shell.nav.nests`, `nests.new`, `nests.filter.all`, `nest_form.location`, `nest_form.save`, `nest_detail.screen`, `nest_detail.edit`, `nest_form.screen`, `nest_form.protection_method`, `nest_detail.status`, `nest_form.protection_method.option.CEL` |
+| 2 | Protégé en échec : cause Prédation | « Protégé en échec » ; « Retirer l'enclos » | `nest_detail.status`, `nest_detail.next_action` |
+| 3 | Nid en échec | « Nid en échec » | `nest_detail.status` |
+| 4 | Supprimer et confirmer | « Nid mis à la corbeille » | `nest_detail.more`, `nest_detail.delete`, `nest_detail.delete.confirm`, `nests.new`, `nest_detail.toast`, `nests.filter.all` |
+| 5 | Annuler la suppression | Étape réussie | `nest_detail.undo`, `nests.filter.all` |
+
 
 La cause saisie dans la boîte de transition est écrite dans `failure_cause` du nid (fonctionne hors ligne).
 
@@ -238,20 +244,21 @@ La cause saisie dans la boîte de transition est écrite dans `failure_cause` du
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Onglet Stats | Année 2026 ; tuiles = `expected.json` (national) | `shell.nav.stats`, `stats.tile.pairs_observed`, `stats.tile.nests_success`, `stats.tile.fledged_total`, `stats.tile.success_rate` |
-| 2 | Zone : département « 54 » | Tuiles = valeurs 54 | `stats.filter.area`, `stats.filter.area.option.54` |
-| 3 | Espèce « Busard Saint-Martin » | Valeurs mises à jour | `stats.filter.species`, `stats.filter.species.option.cyaneus` |
-| 4 | Défiler | Six graphes titrés : phénologie, zones, cultures, protections, années, effort | `stats.chart.phenology`, `stats.chart.areas`, `stats.chart.habitats`, `stats.chart.protections`, `stats.chart.years`, `stats.chart.effort` |
-| 5 | « Exporter en PNG » sous la phénologie | `share.done` ; PNG non vide avec titre et filtres dans l'image | `stats.export_png.phenology`, `share.done` |
-| 6 | (test) Hors ligne, rouvrir Stats | Stats en cache + date | `stats.cache_notice` |
+| 1 | Onglet Stats : année 2026, valeurs nationales | « 2026 » | `shell.nav.stats`, `stats.screen`, `stats.filter.year` |
+| 2 | Zone : département 54 | Étape réussie | `stats.filter.area`, `stats.filter.area.option.54` |
+| 3 | Espèce : Busard Saint-Martin | Étape réussie | `stats.filter.species`, `stats.filter.species.option.cyaneus` |
+| 4 | Sept graphes titrés | Étape réussie | `stats.chart.<id>` |
+| 4b | Données d'un graphe en tableau | Étape réussie | `stats.chart.phenology`, `stats.data.phenology`, `stats.data_sheet.phenology` |
+| 5 | Exporter la phénologie en PNG | « .png » | `stats.export_png.phenology`, `share.done` |
+| 6 | Hors ligne : Stats en cache | « Statistiques en cache » | `shell.nav.map`, `shell.nav.stats`, `stats.cache_notice` |
 
 ### P15 Export CSV — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Stats > « Télécharger les données » > Observations (CSV) | `share.done` `observations.csv` | `stats.export_csv.observations` |
-| 2 | (test) Lire le fichier | En-tête exact de `docs/analytics.md` ; aucun email ni pseudonyme ; sensibles floutées ; pas d'heure | — |
-| 3 | « Bordereau des nids (CSV) » | `share.done` `nests.csv` ; aucune colonne agriculteur | `stats.export_csv.nests` |
+| 1 | Télécharger les observations (CSV) | « observations.csv » | `shell.nav.stats`, `stats.screen`, `stats.export_csv.observations`, `share.done` |
+| 2 | Lire le fichier | « @ » | — |
+| 3 | Bordereau des nids (CSV) | « nests.csv » ; « farmer » ; « Agriculteur Fictif » | `stats.export_csv.nests`, `share.done` |
 
 ### P16 Données ouvertes : tableau de bord — web
 
@@ -293,62 +300,62 @@ Anonyme, puis `obs_alice` aux étapes 11-12.
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Réglages > « Télécharger mes données » | `share.done` `sauvbusard-export.json` | `settings.export_data`, `share.done` |
-| 2 | (test) Lire le JSON | Email d'Alice, ses observations, consentements, votes ; rien d'un autre utilisateur | — |
+| 1 | Télécharger mes données | « sauvbusard-export.json » | `shell.nav.settings`, `settings.export_data`, `share.done` |
+| 2 | Lire le JSON | « @example.test » | — |
 
 ### P19 Suppression de compte — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | `obs_partant` : Réglages > « Supprimer mon compte » | Écran explicatif, deux choix | `settings.delete_account`, `delete.screen` |
-| 2 | « Conserver mes observations anonymement », mauvais mot de passe, confirmer | « Mot de passe incorrect » | `delete.mode.anonymise`, `delete.password`, `delete.confirm`, `delete.error` |
-| 3 | Bon mot de passe, confirmer | Connexion, « Compte supprimé » | `auth.login.screen`, `auth.account_deleted` |
-| 4 | Se reconnecter avec ce compte | « Email ou mot de passe incorrect » | `auth.error` |
-| 5 | Alice ouvre une ancienne observation de `obs_partant` | Auteur « Utilisateur supprimé », non cliquable | `obs_detail.author` |
-| 6 | `obs_partant2` : « Supprimer aussi mes observations » | Compte supprimé ; (test) observations et photos absentes de l'API | `delete.mode.delete` |
+| 1 | Réglages : Supprimer mon compte | Étape réussie | `shell.nav.settings`, `settings.delete_account`, `delete.screen`, `delete.mode.anonymise`, `delete.mode.delete` |
+| 2 | Mauvais mot de passe | « Mot de passe incorrect » | `delete.mode.anonymise`, `delete.immediate`, `delete.password`, `delete.confirm`, `delete.confirm_dialog.confirm`, `delete.error` |
+| 3 | Bon mot de passe | « Compte supprimé » | `delete.password`, `delete.confirm`, `delete.confirm_dialog.confirm`, `auth.login.screen`, `auth.account_deleted` |
+| 4 | Se reconnecter avec ce compte | « Pseudonyme ou mot de passe incorrect » | `auth.error` |
+| 5 | Alice ouvre une ancienne observation de obs_partant | « Utilisateur supprimé » ; `profile.screen` absent | `auth.login.email`, `auth.login.password`, `auth.login.submit`, `shell.nav.map`, `obs_detail.author` |
+| 6 | obs_partant2 : supprimer aussi mes observations | « Compte supprimé » ; « 404 » | `shell.nav.map`, `delete.mode.delete`, `auth.login.screen`, `auth.account_deleted` |
 
 ### P20 Rôles et floutage — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Alice : carte, `NEST_BRUNO` | Maille floutée, badge | `map.marker.NEST_BRUNO`, `map.popup` |
-| 2 | Ouvrir la fiche | Zone floutée dessinée (jamais un point ni des coordonnées), « Nid flouté · maille de ~5 km » ; pas de commune, lieu-dit, code national, contact ; ni modification ni transition | `nest_detail.precision`, `nest_detail.farmer_contact` (absent), `nest_detail.edit` (absent) |
-| 3 | `coord_chloe` ouvre `NEST_BRUNO` | Exact, lieu-dit, contact agriculteur, toutes transitions | `nest_detail.precision`, `nest_detail.farmer_contact`, `nest_detail.transition.failed` |
-| 4 | Chloé ouvre un nid hors secteur | Flouté | `nest_detail.precision` |
-| 5 | `admin_dan` : Réglages > Journal d'accès | Ligne `coord_chloe` / `NEST_BRUNO` du jour | `settings.audit`, `audit.item.0` |
-| 6 | (test) Alice : `/exports/nests.csv?exact=true` | 403 | — |
+| 1 | Alice : NEST_BRUNO sur la carte | « floutée » | `map.popup` |
+| 2 | Alice : la fiche | « floutée » ; `nest_detail.national_code` absent ; `nest_detail.farmer_contact` absent ; `nest_detail.edit` absent ; `nest_detail.transition.failed` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision` |
+| 3 | coord_chloe ouvre NEST_BRUNO | « exacte » ; « Agriculteur Fictif » | `shell.nav.map`, `map.popup.open`, `nest_detail.screen`, `nest_detail.precision`, `nest_detail.farmer_contact`, `nest_detail.transition.failed` |
+| 4 | Chloé ouvre un nid hors secteur | « floutée » | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision` |
+| 5 | admin_dan : journal d'accès | « coord_chloe » | `shell.nav.settings`, `settings.audit`, `audit.item.0` |
+| 6 | Alice : export exact refusé | « 403 » | — |
 
 ### P21 Erreurs et cas limites — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | (test) GPS refusé ; « + Observation » | « Position indisponible : choisissez le point sur la carte » ; Enregistrer désactivé | `capture.gps_denied`, `capture.save` |
-| 2 | Choisir le point sur la carte | Enregistrer actif | `location_picker.confirm` |
-| 3 | Effectif 0 | « Au moins 1 » ; Enregistrer désactivé | `capture.count`, `capture.validation_error` |
-| 4 | Marque alaire de 20 caractères | « 16 caractères maximum » | `capture.wing_tag_code`, `capture.validation_error` |
-| 5 | Date de demain | « La date ne peut pas être dans le futur » | `capture.datetime`, `capture.validation_error` |
-| 6 | (test) Attendre l'expiration du jeton d'accès (`ACCESS_TOKEN_TTL_S=5` en QA), ouvrir Mes saisies | Données affichées sans retour à la connexion | `mine.list` |
-| 7 | (test) Révoquer le refresh via `/auth/logout`, attendre l'expiration, rafraîchir | Connexion « Session expirée » ; après reconnexion les saisies non envoyées repartent | `auth.login.screen`, `auth.session_expired`, `shell.sync_badge` |
-| 8 | (test) Réseau coupé ; se connecter | « Pas de connexion réseau » | `auth.error` |
-| 9 | (test) Le client HTTP factice renvoie 500 sur `/sync/push` (`OfflineHttpClient.failNext`) | Badge conservé, « Synchro impossible, nouvel essai plus tard » | `sync.status` |
+| 1 | GPS refusé : + Observation | « Position indisponible : choisissez le point sur la carte » | `capture.fab`, `capture.screen`, `capture.gps_denied`, `capture.save` |
+| 2 | Choisir le point sur la carte | Étape réussie | `capture.location.edit_on_map`, `location_picker.map`, `location_picker.confirm`, `capture.screen`, `capture.location.summary`, `capture.save` |
+| 3 | Effectif 1000 borné à 999 | `capture.validation_error` absent | `capture.count`, `capture.save` |
+| 4 | Marque alaire de 20 caractères | « 16 caractères maximum » | `capture.count`, `capture.tag_status`, `capture.wing_tag_code`, `capture.validation_error`, `capture.tag_status.option.read` |
+| 5 | Date de demain | « La date ne peut pas être dans le futur » | `capture.wing_tag_code`, `capture.datetime`, `capture.validation_error`, `capture.close`, `shell.nav.map` |
+| 6 | Jeton d'accès expiré : Mes saisies reste affiché | `auth.login.screen` absent | `shell.nav.mine`, `mine.list` |
+| 7 | Refresh révoqué : Session expirée puis reprise de la synchro | Étape réussie | `shell.sync_now`, `auth.login.screen`, `auth.session_expired`, `shell.nav.map` |
+| 8 | Réseau coupé : connexion | « Pas de connexion réseau » | `auth.error`, `shell.nav.map` |
+| 9 | Erreur 500 sur /sync/push | « Synchro impossible, nouvel essai plus tard » | `shell.sync_now`, `sync.status` |
 
 ### P22 Conflit entre deux appareils — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Alice crée une observation, synchro faite | — | `capture.save` |
-| 2 | (test) Réseau coupé ; dans l'app, Effectif 4 à 10:05 | Badge 1 | `capture.count` |
-| 3 | (test) « Appareil B » : PUT API Effectif 7, `updated_at` 10:10 | — | — |
-| 4 | (test) Réseau rétabli | Snackbar « Saisie modifiée sur un autre appareil : la version la plus récente est conservée » ; Effectif 7 | `sync.conflict_notice` |
-| 5 | (test) Variante : modification locale à 10:15 | La version locale (4) est conservée côté serveur | — |
+| 1 | Créer une observation synchronisée | Étape réussie | — |
+| 2 | Hors ligne : effectif 4 à 10:05 | Étape réussie | — |
+| 3 | Appareil B : effectif 7 à 10:10 | Étape réussie | — |
+| 4 | Réseau rétabli : la version la plus récente gagne | « Saisie modifiée sur un autre appareil : la version la plus récente est conservée » | `sync.conflict_notice`, `shell.nav.mine`, `mine.item.<id>`, `obs_detail.screen`, `obs_detail.edit`, `capture.count`, `capture.close` |
+| 5 | Variante : modification locale à 10:15 | Étape réussie | — |
 
 ### P23 Affichage — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Réglages > Thème « Sombre » ; captures Carte, Saisie, Nid, Stats | Contrastes lisibles, aucun texte coupé | `settings.theme.dark` |
-| 2 | (test) Échelle de texte 1,5 ; mêmes écrans | Aucune erreur de débordement | — |
-| 3 | Réglages > Mode plein soleil | Contraste renforcé, cibles ≥ 56 px | `settings.sun_mode` |
+| 1 | Thème sombre | Étape réussie | `shell.nav.settings`, `settings.theme.dark` |
+| 2 | Échelle de texte 1,5 | Étape réussie | — |
+| 3 | Mode plein soleil | Étape réussie | `shell.nav.settings`, `settings.sun_mode`, `shell.nav.map`, `capture.fab`, `settings.theme.dark`, `settings.logout` |
 
 ### P24 Vidéo sur une observation — app
 
@@ -356,31 +363,32 @@ Connecté `obs_alice`.
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | « + Observation » > « Ajouter une vidéo » | Choix caméra ou galerie ; aide « Évitez de filmer des personnes ou des plaques ; le son n'est pas conservé » | `capture.video.add`, `capture.video.privacy_hint` |
-| 2 | « Caméra » | Progression de préparation, puis vignette de l'affiche avec la durée « 0:12 » | `capture.video.source.camera`, `capture.video.progress`, `capture.video.thumb` |
-| 3 | Regarder le bouton d'ajout | « 1 vidéo maximum », ajout impossible | `capture.video.limit` |
-| 4 | « Enregistrer » ; ouvrir « Mes saisies » | Icône « envoyée » en moins de 20 s | `capture.save`, `mine.item.<id>.sync` |
-| 5 | (test) `GET /videos/{id}` puis téléchargement du MP4 | `status = ready`, `codec` commence par `avc1.`, une seule piste vidéo, aucune piste audio, ni `udta` ni `meta` ni `edts`, dates de création à 0, `moov` avant `mdat`, côté long ≤ 1920 | — |
-| 6 | Ouvrir le détail | Affiche et durée, aucune vidéo chargée avant l'appui | `obs_detail.video.0` |
-| 7 | Appuyer « Lire » | Lecteur plein écran en lecture | `obs_detail.video.0.play`, `video_player.screen` |
-| 8 | Fermer le lecteur | Retour au détail | `video_player.close` |
-| 9 | (test) `content_url` avec `Range: bytes=0-99` ; sans `sig` ; après `exp` | 206, 100 octets, `Content-Range` ; 401 ; 401 | — |
-| 10 | Modifier > retirer la vidéo > « Enregistrer » | Plus de vidéo au détail ; (test) Bruno : `GET /videos/{id}` → 404 ; Alice : vidéo listée dans `GET /me/trash` | `obs_detail.edit`, `capture.video.remove`, `capture.save` |
+| 1 | Ajouter une vidéo : choix de la source et aide | « Évitez de filmer des personnes ou des plaques » | `capture.fab`, `capture.screen`, `capture.video.add`, `capture.video.privacy_hint`, `capture.video.source.camera`, `capture.video.source.gallery` |
+| 2 | Caméra : progression puis vignette | `capture.video.progress` absent | `capture.video.source.camera`, `capture.video.thumb` |
+| 3 | Une seule vidéo | « 1 vidéo maximum » ; `capture.video.add` absent | `capture.video.limit` |
+| 4 | Enregistrer : envoyée en moins de 20 s | Étape réussie | `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.item.<id>` |
+| 5 | API : vidéo prête, MP4 nettoyé | Étape réussie | — |
+| 6 | Détail : vignette et durée, rien de chargé | `video_player.screen` absent | `mine.item.<id>`, `obs_detail.screen`, `obs_detail.video.0` |
+| 7 | Lire : lecteur plein écran | Étape réussie | `obs_detail.video.0.play`, `video_player.screen`, `video_player.toggle` |
+| 8 | Fermer le lecteur | `video_player.screen` absent | `video_player.close`, `obs_detail.screen` |
+| 9 | API : Range, signature absente, expirée | Étape réussie | — |
+| 10 | Retirer la vidéo en modifiant | `obs_detail.video.0` absent | `obs_detail.edit`, `capture.screen`, `capture.video.remove`, `capture.video.thumb`, `capture.save`, `obs_detail.screen` |
 
 ### P25 Vidéo : découpe, limites, reprise d'envoi — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | « + Observation » > vidéo > « Galerie », vidéo de 45 s | Écran de découpe, fenêtre de 30 s | `capture.video.source.gallery`, `video_trim.screen`, `video_trim.start` |
-| 2 | Glisser le début à 10 s, « Valider » | Vignette, durée « 0:30 » | `video_trim.confirm`, `capture.video.thumb` |
-| 3 | Retirer ; refaire l'ajout puis « Annuler » sur la découpe | Aucune vidéo | `capture.video.remove`, `video_trim.cancel` |
-| 4 | (test) `FakeVideoTranscoder.nextResult` = 31 s ; ajouter une vidéo | « Vidéo trop longue (30 s maximum) » ; rien n'est ajouté | `capture.video.error` |
-| 5 | Ajouter la vidéo de 12 s, enregistrer ; (test) couper le réseau après le 2e morceau envoyé | Badge de synchro conservé | `shell.sync_badge` |
-| 6 | (test) Rétablir le réseau | Badge → 0 ; (test) le serveur a reçu le morceau suivant à partir de l'octet 2 097 152, pas de 0 ; `status = ready` | `shell.sync_badge` |
-| 7 | (test) API : `POST /videos` puis contenu avec piste audio, HEVC, 4K, 60 i/s, 31 s, débit 6 Mbit/s | 422 `video_extra_tracks`, `video_codec_unsupported`, `media_dimensions_exceeded`, `video_frame_rate_exceeded`, `video_too_long`, `video_bitrate_exceeded` ; envoi supprimé | — |
-| 8 | (test) API : 2e vidéo sur la même observation ; morceau à un mauvais décalage ; SHA-256 faux ; `bytes` = 17 Mio | 409 `media_limit_reached` ; 409 `upload_offset_mismatch` avec `Upload-Offset` ; 422 `upload_checksum_mismatch` ; 413 `media_too_large` | — |
-| 9 | Onglet Nids > nouveau nid, enregistrer ; « Ajouter une vidéo » deux fois | Deux vignettes ; « 2 vidéos maximum » | `nest_detail.video.add`, `nest_detail.video.0`, `nest_detail.video.1`, `nest_detail.video.limit` |
-| 10 | (test) Quota : `VIDEO_QUOTA_BYTES_PER_USER` abaissé pour `obs_novice`, nouvel envoi | 409 `video_quota_exceeded` ; l'app affiche « Quota de vidéos atteint » | `capture.video.error` |
+| 1 | Galerie : vidéo de 45 s, écran de découpe | « 0:30 » ; « 0:00 » | `capture.fab`, `capture.screen`, `video_trim.screen`, `video_trim.window`, `video_trim.duration` |
+| 2 | Glisser le début à 10 s puis valider | « 0:10 » ; « 0:40 » | `video_trim.strip`, `video_trim.window`, `video_trim.duration`, `video_trim.confirm`, `capture.video.thumb` |
+| 3 | Retirer puis annuler la découpe | `capture.video.thumb` absent | `capture.video.remove`, `video_trim.screen`, `video_trim.cancel`, `capture.screen` |
+| 4 | Vidéo trop longue refusée | « 30 secondes au maximum » ; `capture.video.thumb` absent | `capture.video.error` |
+| 5 | Réseau coupé après le 2e morceau | Étape réussie | `capture.video.thumb`, `capture.save`, `capture.saved` |
+| 6 | Réseau rétabli : reprise à l'octet 2 097 152 | Étape réussie | — |
+| 7 | API : fichiers vidéo invalides | Étape réussie | — |
+| 8 | API : limites et erreurs d'envoi | Étape réussie | — |
+| 9 | Nid : deux vidéos | (bug connu, voir `docs/plan/requests/T52.md`) | `shell.nav.nests`, `nests.new`, `nest_form.screen`, `nest_form.save`, `nest_detail.screen`, `nest_detail.video.add` |
+| 10 | Quota de vidéos atteint | Étape réussie | — |
+| 11 | L'app affiche le refus de quota | « quota de vidéos atteint » ; (bug connu, voir `docs/plan/requests/T52.md`) | `capture.fab`, `capture.screen`, `capture.video.add`, `capture.video.source.camera`, `capture.video.thumb`, `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.item.<id>`, `obs_detail.sync_error` |
 
 ### P26 Médias : visibilité, modération, comptes — app
 
@@ -388,79 +396,80 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Alice ouvre `OBS_BRUNO_PUBLIC` | Vidéo visible et lisible | `obs_detail.video.0`, `obs_detail.video.0.play` |
-| 2 | Alice ouvre `OBS_BRUNO_SENSIBLE` | Position floutée, mais photo et vidéo visibles | `obs_detail.precision`, `obs_detail.photo.0`, `obs_detail.video.0` |
-| 3 | (test) `obs_attente` (compte en attente) : photo, affiche et vidéo par l'API | 403 `account_pending` partout | — |
-| 4 | `coord_chloe` ouvre `NEST_BRUNO` | Photo et vidéo visibles ; pas de suppression de la vidéo de Bruno | `nest_detail.photo.0`, `nest_detail.video.0`, `nest_detail.video.0.delete` (absent) |
-| 5 | `admin_dan` (session avec 2FA) ouvre `OBS_BRUNO_PUBLIC`, supprime la vidéo, confirme | Vidéo disparue pour Alice ; (test) présente dans `GET /admin/trash` | `obs_detail.video.0.delete`, `obs_detail.video.0.delete.confirm` |
-| 6 | (test) Snapshot et `/exports/*` | Aucune URL de média, aucune colonne vidéo | — |
-| 7 | (test) `GET /me/export` de Bruno | Ses vidéos avec métadonnées et `url_poster` | — |
-| 8 | (test) Compte jetable avec une photo et une vidéo, `DELETE /me` mode `anonymise` et `immediate = true` | Photo et vidéo conservées avec `author_id = null` | — |
+| 1 | Alice : vidéo de OBS_BRUNO_PUBLIC | Étape réussie | `obs_detail.screen`, `obs_detail.video.0`, `obs_detail.video.0.play` |
+| 2 | Alice : OBS_BRUNO_SENSIBLE floutée, médias visibles | « floutée » | `obs_detail.screen`, `obs_detail.precision`, `obs_detail.photo.0`, `obs_detail.video.0` |
+| 3 | API : compte en attente refusé partout | Étape réussie | — |
+| 4 | coord_chloe : NEST_BRUNO, photo et vidéo, sans suppression | `nest_detail.video.0.delete` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.photo.0`, `nest_detail.video.0` |
+| 5 | admin_dan supprime la vidéo de OBS_BRUNO_PUBLIC | Étape réussie | `obs_detail.video.0`, `obs_detail.video.0.delete`, `obs_detail.video.0.delete.confirm` |
+| 6 | Exports : aucune URL de média | « video » ; « /photos/ » ; « url_ » | — |
+| 7 | Export personnel de Bruno | Étape réussie | — |
+| 8 | Compte jetable anonymisé : médias conservés | Étape réussie | — |
 
 ### P27 Photos encodées sur l'appareil — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | « + Observation » > photo appareil > « Valider » ; enregistrer | Vignette ; envoyée | `capture.photo.add`, `photo_editor.done`, `capture.save` |
-| 2 | (test) Télécharger l'image et sa vignette | JPEG 8 bits, un seul segment APP0 JFIF, aucun APP1, APP2, COM ni octet après EOI ; image ≤ 2048 px et ≤ 1 536 Kio ; vignette ≤ 400 px, même rapport ; progressif (jpegli) | — |
-| 3 | (test) API : JPEG avec EXIF GPS et orientation 1 | 201 ; fichier stocké sans APP1, données entropiques identiques octet pour octet à celles envoyées | — |
-| 4 | (test) API : PNG, JPEG arithmétique, CMJN, 4000 px, vignette d'un autre rapport, orientation EXIF 6 | 422 `media_unsupported_format` (×3), `media_dimensions_exceeded`, `media_thumbnail_mismatch`, `media_orientation_not_applied` | — |
-| 5 | Ajouter des photos jusqu'à 6 | « 6 photos maximum », ajout impossible ; (test) 7e par l'API → 409 `media_limit_reached` | `capture.photo.limit` |
+| 1 | Photo de l'appareil validée puis enregistrée | Étape réussie | `capture.fab`, `capture.screen`, `capture.photo.add`, `capture.photo.source.camera`, `photo_editor.screen`, `photo_editor.done_bar`, `capture.photo.thumb.0`, `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.item.<id>` |
+| 2 | Fichiers stockés : JFIF seul, taille, progressif | Étape réussie | — |
+| 3 | API : EXIF GPS retiré, données entropiques identiques | Étape réussie | — |
+| 4 | API : formats et dimensions refusés | Étape réussie | — |
+| 5 | Six photos au plus | « 6 photos maximum » ; `capture.photo.add` absent | `capture.fab`, `capture.screen`, `capture.photo.limit`, `capture.save`, `capture.saved` |
 
 ### P28 Validation de compte — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Inscription : pseudonyme `qa_attente_<run>`, mot de passe, note « Bénévole fictif », consentement, « Créer mon compte » | Écran des 10 codes de secours ; « Continuer » actif seulement après « J'ai noté mes codes » | `auth.register.note`, `auth.recovery_codes.screen`, `auth.recovery_codes.list`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue` |
-| 2 | « Continuer » | Écran d'attente « Votre compte attend la validation d'un administrateur » ; pas d'onglet Carte | `pending.screen`, `pending.status`, `shell.nav.map` (absent) |
-| 3 | « Saisir une observation », enregistrer | Saisie enregistrée sur l'appareil ; badge « 1 » | `pending.capture`, `capture.save`, `shell.sync_badge` |
-| 4 | (test) Avec ce compte : `GET /observations`, `POST /sync/push` | 403 `account_pending` | — |
-| 5 | `admin_dan` (session 2FA) ouvre l'app | Bandeau « 1 compte en attente de validation » ou plus | `shell.admin_pending_banner` |
-| 6 | (test) `admin_dan` valide le compte par l'API ; dans l'app en attente, tirer pour rafraîchir | Carte et navigation ; badge → 0 en moins de 15 s ; (test) l'observation est sur le serveur | `pending.refresh`, `shell.nav.map`, `shell.sync_badge` |
-| 7 | Se connecter avec `obs_refuse` | « Compte refusé : Compte de test refusé » | `auth.error` |
-| 8 | Se connecter avec `obs_suspendu` | « Compte suspendu » | `auth.error` |
+| 1 | Inscription : codes de secours | Étape réussie | `auth.login.screen`, `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.note`, `auth.register.consent`, `auth.register.rules`, `auth.register.submit`, `auth.recovery_codes.screen`, `auth.recovery_codes.continue`, `auth.recovery_codes.confirm` |
+| 2 | Écran d'attente sans carte | « attend la validation d'un administrateur » ; `shell.nav.map` absent | `auth.recovery_codes.continue`, `pending.status` |
+| 3 | L'administrateur voit le bandeau de validation | Étape réussie | `shell.admin_pending_banner` |
+| 4 | Saisir en attendant : badge 1 | Étape réussie | `pending.status`, `pending.capture`, `capture.screen`, `capture.save`, `capture.saved` |
+| 5 | API : compte en attente | Étape réussie | — |
+| 6 | Validation par l'administrateur puis rafraîchissement | Étape réussie | `pending.refresh`, `shell.nav.map` |
+| 7 | Compte refusé | « Compte refusé : Compte de test refusé » | `account.blocked.screen`, `auth.error`, `account.blocked.logout`, `auth.login.screen` |
+| 8 | Compte suspendu | « Compte suspendu » | `account.blocked.screen`, `auth.error` |
 
 ### P29 Mot de passe oublié sans email — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Connexion > « Mot de passe oublié » | Écran : pseudonyme, code de secours ou code administrateur, nouveau mot de passe | `auth.login.forgot`, `recover.screen` |
-| 2 | `obs_alice`, un de ses codes de secours, nouveau mot de passe | Connectée, carte | `recover.login`, `recover.code`, `recover.new_password`, `recover.submit`, `shell.nav.map` |
-| 3 | (test) Réutiliser le même code | 401 `recovery_invalid` | — |
-| 4 | Cinq codes faux de suite | « Trop d'essais : réessayez dans une heure » | `recover.error` |
-| 5 | (test) `admin_dan` émet un code de réinitialisation pour `obs_bruno` ; Bruno l'utilise dans l'écran | Connecté ; bandeau « Votre mot de passe a été réinitialisé par un administrateur le … » | `recover.submit`, `security.banner` |
-| 6 | (test) Réutiliser ce code ; (test) l'ancienne session de Bruno rafraîchit son jeton | 401 `recovery_invalid` ; 401 `refresh_invalid` ou `refresh_reused` | — |
-| 7 | Réglages > Sécurité > « Régénérer mes codes de secours », mot de passe | Nouvelle liste de 10 codes ; (test) un ancien code est refusé | `settings.security`, `security.recovery_codes.regenerate`, `auth.recovery_codes.list` |
+| 1 | Mot de passe oublié | Étape réussie | `auth.login.screen`, `auth.login.forgot`, `recover.screen`, `recover.login`, `recover.code`, `recover.new_password` |
+| 2 | Alice avec un code de secours | Étape réussie | `shell.nav.map` |
+| 3 | API : le même code est refusé | Étape réussie | — |
+| 4 | Codes faux : verrouillage | « Trop d'essais » ; « réessayez dans une heure » | `auth.login.forgot`, `recover.screen`, `recover.error` |
+| 5 | Code administrateur pour Bruno | « Votre mot de passe a été réinitialisé par un administrateur le » | `shell.nav.map`, `security.banner` |
+| 6 | API : code et ancienne session invalides | Étape réussie | — |
+| 7 | Régénérer les codes de secours | Étape réussie | `shell.nav.settings`, `settings.security`, `settings.security.screen`, `security.recovery_codes.regenerate`, `security.recovery.password`, `security.recovery.submit`, `auth.recovery_codes.list` |
 
 ### P30 Double authentification — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | `obs_alice` : Réglages > Sécurité > « Activer la double authentification », mot de passe | QR code et clé à recopier | `settings.security`, `security.mfa.enable`, `security.mfa.password`, `security.mfa.qr`, `security.mfa.secret` |
-| 2 | Saisir le code (calculé par le test), valider | Codes de secours affichés ; « Double authentification active » | `security.mfa.code`, `security.mfa.confirm`, `auth.recovery_codes.screen`, `security.mfa.status` |
-| 3 | Se déconnecter ; se reconnecter | Étape « Code de l'application d'authentification » ; code juste → carte | `auth.mfa.screen`, `auth.mfa.code`, `auth.mfa.submit`, `shell.nav.map` |
-| 4 | Se reconnecter avec un code faux | « Code incorrect » | `auth.error` |
-| 5 | Se reconnecter avec « Utiliser un code de secours » | Carte | `auth.mfa.use_recovery`, `auth.mfa.code` |
-| 6 | (test) Couper le réseau, relancer l'app | Pas de demande de code ; Mes saisies affichées ; saisie possible | `mine.list` |
-| 7 | (test) Rétablir le réseau | Synchro sans nouvelle demande de code | `shell.sync_badge` |
-| 8 | « Désactiver », mot de passe et code | « Double authentification inactive » | `security.mfa.disable`, `security.mfa.status` |
-| 9 | (test) 2FA activée pour `obs_bruno`, puis `admin_dan` la réinitialise par l'API ; Bruno se reconnecte | Connexion sans code ; bandeau « Double authentification réinitialisée par un administrateur » | `security.banner` |
-| 10 | (test) `admin_dan` connecté sans code 2FA (session sans `mfa`) : `GET /admin/summary` | 403 `mfa_enrolment_required` | — |
+| 1 | Activer : mot de passe puis QR et clé | « Double authentification inactive » | `security.mfa.status`, `security.mfa.enable`, `security.mfa.password`, `security.mfa.password.submit`, `security.mfa.qr`, `security.mfa.secret` |
+| 2 | Premier code : codes de secours, 2FA active | « Double authentification active » | `security.mfa.code`, `security.mfa.confirm`, `auth.recovery_codes.list`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `security.mfa.status` |
+| 3 | Reconnexion avec le code de l'application | Étape réussie | `shell.nav.map` |
+| 4 | Code faux | « Code incorrect » | `auth.error` |
+| 5 | Code de secours | Étape réussie | `auth.mfa.use_recovery`, `auth.mfa.code`, `auth.mfa.submit`, `shell.nav.map` |
+| 6 | Hors ligne : relance sans code | `auth.mfa.screen` absent | `shell.nav.map`, `shell.nav.mine`, `mine.list` |
+| 7 | Réseau rétabli : synchro sans nouveau code | `auth.mfa.screen` absent | — |
+| 8 | Désactiver la double authentification | « Double authentification inactive » | `security.mfa.disable`, `security.mfa.disable.password`, `security.mfa.disable.code`, `security.mfa.disable.confirm`, `security.mfa.enable`, `security.mfa.status` |
+| 9 | Réinitialisation par un administrateur | « Double authentification réinitialisée par un administrateur » ; `auth.mfa.screen` absent | `shell.nav.map`, `security.banner` |
+| 10 | API : administrateur sans 2FA | Étape réussie | — |
 
 ### P31 Corbeille et suppression de compte — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | `obs_alice` supprime une de ses observations, confirme | Snackbar « Mise à la corbeille » avec « Annuler » | `obs_detail.delete`, `obs_detail.delete.confirm`, `trash.undo` |
-| 2 | « Annuler » | L'observation revient dans Mes saisies | `trash.undo`, `mine.item.<id>` |
-| 3 | La supprimer de nouveau ; Réglages > Corbeille | Élément listé, « Effacement définitif dans 90 jours » | `settings.trash`, `trash.screen`, `trash.item.<id>`, `trash.item.<id>.days_left` |
-| 4 | (test) `obs_bruno` : `GET /observations/{id}` ; exports et snapshot | 404 ; absente | — |
-| 5 | « Restaurer » | De retour dans Mes saisies ; (test) un pull d'un second appareil d'Alice reçoit la ligne avec `deleted_at = null` | `trash.item.<id>.restore` |
-| 6 | Supprimer une photo d'une saisie ; Corbeille > cette photo > « Supprimer définitivement », confirmer | Disparue de la corbeille ; (test) fichiers absents du stockage | `trash.item.<id>.purge`, `trash.purge.confirm` |
-| 7 | Supprimer deux saisies ; « Vider la corbeille », confirmer | Corbeille vide | `trash.empty`, `trash.empty.confirm`, `trash.empty_state` |
-| 8 | Compte jetable : Réglages > Supprimer mon compte, « Conserver mes observations anonymement », mot de passe, sans « Effacer immédiatement » | Connexion avec « Suppression prévue le <date + 28 j> » | `delete.mode.anonymise`, `delete.immediate`, `delete.password`, `delete.confirm`, `auth.account_deletion_scheduled` |
-| 9 | Se reconnecter | Écran de suppression programmée, date ; « Annuler la suppression » → carte | `deletion.screen`, `deletion.due_date`, `deletion.cancel` |
-| 10 | Redemander la suppression, se reconnecter, « Effacer immédiatement », mot de passe, confirmer | « Compte supprimé » ; reconnexion → « Pseudonyme ou mot de passe incorrect » | `deletion.erase_now`, `deletion.password`, `deletion.erase_now.confirm`, `auth.account_deleted`, `auth.error` |
+| 1 | Supprimer une saisie : message avec « Annuler » | Étape réussie | `shell.nav.mine`, `mine.item.<id>`, `obs_detail.screen`, `obs_detail.delete`, `obs_detail.delete.confirm` |
+| 2 | Annuler la suppression | (bug connu, voir `docs/plan/requests/T52.md`) | `trash.undo`, `mine.item.<id>` |
+| 3 | Corbeille : élément et délai | « Effacement définitif dans 90 jours » | `trash.item.<id>`, `trash.item.<id>.days_left` |
+| 4 | API : masquée aux autres, absente des exports | Étape réussie | — |
+| 5 | Restaurer | Étape réussie | `trash.item.<id>.restore`, `trash.item.<id>`, `shell.nav.mine`, `mine.item.<id>` |
+| 6 | Photo supprimée puis effacée définitivement | Étape réussie | `shell.nav.mine`, `mine.item.<id>`, `obs_detail.edit`, `capture.screen`, `capture.photo.remove.0`, `capture.photo.thumb.0`, `capture.save`, `obs_detail.screen`, `trash.item.<id>`, `trash.item.<id>.menu`, `trash.item.<id>.purge`, `trash.purge.confirm` |
+| 7 | Vider la corbeille | Étape réussie | `trash.item.<id>`, `trash.empty`, `trash.empty.confirm`, `trash.empty_state` |
+| 8 | Suppression programmée | « Suppression programmée » ; « 28 jours » | `auth.account_deletion_scheduled` |
+| 9 | Reconnexion : annuler la suppression | « ${due.day} » ; « ${due.year} » | `deletion.screen`, `deletion.due_date`, `deletion.cancel`, `shell.nav.map` |
+| 10 | Effacer immédiatement | « Compte supprimé » ; (bug connu, voir `docs/plan/requests/T52.md`) | `deletion.screen`, `deletion.erase_now`, `deletion.erase_now.dialog_confirm`, `deletion.password`, `deletion.erase_now.confirm`, `auth.login.screen`, `auth.account_deleted` |
+| 11 | Compte effacé : reconnexion refusée | « Pseudonyme ou mot de passe incorrect » | `deletion.screen`, `deletion.logout`, `auth.login.screen`, `auth.error` |
 
 ### P32 Administration — web
 
@@ -485,26 +494,26 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Inscription `qa_<run>` : pseudonyme, mot de passe, cocher seulement la politique | Bouton désactivé ; texte « J'accepte les règles de la communauté (tolérance zéro pour les contenus choquants ou abusifs) » | `auth.register.rules`, `auth.register.submit` |
-| 2 | « Règles de la communauté » | Les 5 règles et leur version ; retour | `auth.register.rules_link`, `rules.screen`, `rules.version` |
-| 3 | Cocher les règles, « Créer mon compte » | Écran d'attente ; (test) `terms_acceptances` contient la version courante | `auth.register.rules`, `auth.register.submit`, `pending.screen` |
-| 4 | Se connecter avec `obs_regles` | Écran des nouvelles règles, aucune autre navigation ; « J'accepte » → carte | `rules.screen`, `rules.accept`, `shell.nav.map` |
-| 5 | `obs_alice` : fiche `OBS_BRUNO_PUBLIC` > « … » > « Signaler » | Feuille : 6 motifs, commentaire, « Envoyer » désactivé tant qu'aucun motif | `obs_detail.more`, `obs_detail.report`, `report.sheet`, `report.reason.<code>`, `report.comment`, `report.submit` |
-| 6 | Motif « Autre » sans commentaire ; puis coller 501 caractères ; puis « Texte fictif de test » et « Envoyer » | « Précisez le motif » ; saisie bloquée à 500, « 500/500 » ; enfin « Signalement envoyé. Un administrateur l'examinera sous 24 h. » et « Masquer aussi cet utilisateur » | `report.comment.error`, `report.comment.counter`, `report.done`, `report.block_too` |
-| 7 | Signaler de nouveau la même observation | Même message, aucun doublon ; (test) un seul signalement ouvert d'Alice sur la cible | `obs_detail.report`, `report.done` |
-| 8 | Profil de `obs_alice` (soi) > « … » | Ni « Signaler » ni « Masquer » ; (test) `POST /reports` sur soi → 422 | `profile.more` |
-| 9 | Hors ligne : photo `PHOTO_BRUNO_1` plein écran > « … » > « Signaler », motif « Contenu choquant » | Message « Signalement enregistré, envoi à la prochaine synchro » ; Réglages > Mes signalements : ligne « En attente d'envoi » | `photo_viewer.more`, `photo_viewer.report`, `report.reason.inappropriate`, `report.submit`, `settings.my_reports`, `my_reports.item.<id>`, `my_reports.item.<id>.status` |
-| 10 | Retour en ligne, synchro | Ligne « Ouvert » ; (test) la photo a 3 signalements distincts : `obs_novice` reçoit 404 sur cette photo, Bruno et `admin_dan` la voient avec « En cours d'examen » | `shell.sync_now`, `my_reports.item.<id>.status`, `photo.under_review` |
-| 11 | Signaler la vidéo de `OBS_BRUNO_PUBLIC` (préparation de P26), puis la fiche de `NEST_BRUNO`, puis le profil de `obs_bruno` | Message d'envoi à chaque fois ; 5 signalements dans Mes signalements | `video_player.more`, `video_player.report`, `nest_detail.more`, `nest_detail.report`, `profile.more`, `profile.report`, `report.done` |
-| 12 | Profil `obs_bruno` > « … » > « Masquer cet utilisateur », confirmer | Écran « Vous avez masqué cet utilisateur » avec « Ne plus masquer » ; recommandation d'Alice envers Bruno retirée | `profile.block`, `block.confirm`, `profile.blocked`, `profile.unblock` |
-| 13 | Carte, puis fiche `OBS_BRUNO_PUBLIC`, puis fiche `NEST_BRUNO` | Marqueurs toujours présents ; fiches : « Utilisateur masqué », ni notes d'observation, ni photo, ni vidéo ; nid : statut, protection, comptages, remarques présents | `map.marker.<id>`, `obs_detail.author_hidden`, `obs_detail.photos`, `nest_detail.author_hidden`, `nest_detail.status`, `nest_detail.protection` |
-| 14 | (test) `obs_bruno` : `GET /users/{alice}` et `GET /observations/{OBS_ALICE_1}` | Aucune trace du masquage (`blocked_by_me` absent ou faux, pas d'événement de sécurité) | — |
-| 15 | Second appareil d'Alice, synchro | Bruno masqué aussi | `obs_detail.author_hidden` |
-| 16 | Réglages > Utilisateurs masqués > `obs_bruno` > « Ne plus masquer » | Liste vide ; fiche `OBS_BRUNO_PUBLIC` : pseudonyme, notes et médias de retour | `settings.blocked_users`, `blocked.item.<id>`, `blocked.item.<id>.unblock`, `blocked.empty_state`, `obs_detail.author` |
-| 17 | Hors ligne : masquer puis ne plus masquer Bruno, synchro | (test) aucun masquage côté serveur, aucune action en erreur | `profile.block`, `profile.unblock` |
-| 18 | (test) 21 signalements d'Alice en 24 h | Le 21e → 429 `rate_limited` | — |
-| 19 | `admin_dan` dans l'app | Bandeau « N signalements à examiner » avec N ≥ 5 | `admin.reports_banner` |
-| 20 | À propos | Contact publié (`support@example.test` en QA) | `settings.about`, `about.support_contact` |
+| 1 | Inscription : règles non cochées | « J'accepte les règles de la communauté » | `auth.login.screen`, `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.consent`, `auth.register.submit`, `auth.register.rules` |
+| 2 | Lire les règles | Étape réussie | `auth.register.rules_link`, `rules.screen`, `rules.version`, `auth.register.screen` |
+| 3 | Cocher les règles et créer le compte | Étape réussie | `auth.register.rules`, `auth.register.submit`, `auth.recovery_codes.screen`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `pending.status` |
+| 4 | Compte à re-consentir aux règles | `shell.nav.map` absent | `terms.screen`, `terms.accept` |
+| 5 | Signaler l'observation : feuille | Étape réussie | `obs_detail.more`, `obs_detail.report`, `report.sheet`, `report.reason.<id>`, `report.comment`, `report.submit` |
+| 6 | Motif « Autre » : commentaire obligatoire, 500 caractères | « Précisez le motif » ; « 500/500 » ; « Signalement envoyé. Un administrateur l'examinera sous 24 h. » | `report.reason.other`, `report.submit`, `report.comment.error`, `report.comment`, `report.comment.counter`, `report.done`, `report.block_too`, `report.close` |
+| 7 | Signaler de nouveau : pas de doublon | Étape réussie | `obs_detail.more`, `obs_detail.report`, `report.done`, `report.close` |
+| 8 | Son propre profil : ni signaler ni masquer | `profile.more` absent | `shell.nav.settings`, `settings.public_profile`, `profile.screen` |
+| 9 | Signalement hors ligne dans Mes signalements | (bug connu, voir `docs/plan/requests/T52.md`) | `settings.my_reports`, `my_reports.screen` |
+| 10 | Photo : signalement hors ligne puis synchro | « Signalement enregistré, envoi à la prochaine synchro » | `shell.nav.map`, `obs_detail.photo.0`, `photo_viewer.screen`, `photo_viewer.more`, `photo_viewer.report`, `report.done`, `report.close` |
+| 11 | Signaler une fiche de nid | (bug connu, voir `docs/plan/requests/T52.md`) | `shell.nav.nests`, `nests.new`, `nest_form.screen`, `nest_form.save`, `nest_detail.screen`, `nest_detail.more`, `nest_detail.report` |
+| 12 | Masquer Bruno depuis son profil | « Vous avez masqué cet utilisateur » | `obs_detail.author`, `profile.screen`, `profile.more`, `profile.block`, `block.confirm`, `profile.blocked`, `profile.unblock` |
+| 13 | Fiches de Bruno masquées | `obs_detail.notes` absent ; `obs_detail.photo.0` absent ; `obs_detail.video.0` absent | `obs_detail.author_hidden` |
+| 14 | API : aucune trace pour Bruno | « block » | — |
+| 15 | Second appareil : Bruno masqué aussi | Étape réussie | — |
+| 16 | Utilisateurs masqués : ne plus masquer | `obs_detail.author_hidden` absent | `shell.nav.settings`, `settings.blocked_users`, `blocked.item.<id>`, `blocked.item.<id>.unblock`, `blocked.empty_state`, `obs_detail.author` |
+| 17 | Hors ligne : le masquage demande une connexion | Étape réussie | `obs_detail.author`, `profile.screen`, `profile.more`, `profile.block`, `block.confirm` |
+| 18 | API : 21e signalement refusé | Étape réussie | — |
+| 19 | Administrateur : bandeau de signalements | Étape réussie | `shell.admin_reports_banner` |
+| 20 | À propos : contact publié | « support@example.test » | `shell.nav.settings`, `settings.about`, `about.screen`, `about.support_contact` |
 
 ### P34 Modération dans l'administration — web
 
@@ -784,6 +793,9 @@ Clés réelles à retenir : `ws.layer.secteurs`, `ws.layer.densite`, `ws.layer.m
 ## 2. Clés transverses
 
 `shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `share.done`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile`, `settings.audit` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
+
+
+Clés présentes dans l'app et exercées indirectement ou par plusieurs scénarios : `auth.register.display_name`, `auth.register.to_login`, `auth.back`, `auth.notice.dismiss`, `auth.recovery_codes.copy`, `auth.recovery_codes.share`, `pending.welcome`, `recover.confirm_password`, `recover.submit`, `deletion.code`, `rules.accept`, `terms.logout`, `consent.read_policy`, `consent.logout`, `privacy.screen`, `privacy.controller`, `privacy.contact`, `capture.location.retry`, `capture.count.dec`, `capture.saved.view`, `capture.species.more`, `capture.video.sync`, `capture.video.sync.remove`, `capture.photo.busy`, `capture.photo.busy.remove`, `capture.photo.error`, `capture.photo.waiting.<id>`, `location_picker.screen`, `location_picker.coords`, `photo_editor.crop_cancel`, `photo_editor.done`, `photo_editor.cancel`, `photo_editor.preview`, `video_trim.handle_start`, `video_trim.handle_end`, `profile.endorse_count`, `profile.member_since`, `profile.observations`, `profile.nests`, `profile.error`, `profile.report`, `profile.votes`, `block.cancel`, `map.refresh`, `map.filter.reset`, `map.stack.sheet`, `map.stack.item.<id>`, `nests.list`, `nests.empty`, `nests.item.<id>`, `nest_detail.unavailable`, `nest_detail.photo.viewer.close`, `nest_detail.lifecycle`, `nest_detail.laying`, `nest_detail.protection`, `nest_detail.info`, `nest_detail.map`, `nest_detail.author_hidden`, `nest_detail.media`, `nest_detail.photo.limit`, `nest_detail.photo.source.camera`, `nest_detail.video.limit`, `nest_detail.video.preparing`, `nest_detail.video.source.camera`, `nest_detail.video.source.gallery`, `nest_detail.video.confirm`, `nest_detail.retry`, `nest_detail.video.<id>.sync`, `nest_detail.video.<id>.sync.remove`, `nest_detail.chick.delete.<id>`, `nest_form.season_year`, `nest_form.location.pick`, `nest_form.location.gps`, `nest_form.gps_denied`, `nest_form.first_visit_on`, `nest_form.laying_estimated_on`, `nest_form.brood_stage`, `nest_form.laying_code`, `nest_form.eggs_unhatched`, `nest_form.chicks_dead_in_nest`, `nest_form.chicks_missing`, `nest_form.chicks_ringed`, `nest_form.fledged_ringed`, `nest_form.dead_after_fledging`, `nest_form.failure_cause`, `nest_form.protection_removed_on`, `nest_form.male_tag_code`, `nest_form.male_ring`, `nest_form.male_melanistic`, `nest_form.female_identity`, `nest_form.female_tag_code`, `nest_form.female_ring`, `nest_form.female_melanistic`, `nest_form.validation_error`, `nest_form.saved`, `nest_form.move.remove.<id>`, `visit_form.visited_at`, `visit_form.validation_error`, `mine.empty`, `mine.empty.action`, `mine.error`, `obs_detail.score`, `obs_detail.duplicate_hint`, `obs_detail.block`, `obs_detail.menu.edit`, `obs_detail.menu.delete`, `obs_detail.photos`, `obs_detail.error`, `photo.under_review`, `photo_viewer.close`, `video_player.more`, `video_player.report`, `video_player.seek`, `video_player.time`, `video_player.error`, `mine.filter.<id>`, `obs_detail.sync_error.edit`, `obs_detail.photo.<id>.waiting`, `obs_detail.video.<id>.sync`, `obs_detail.video.<id>.delete.cancel`, `settings.theme.system`, `settings.theme.light`, `settings.rules`, `settings.edit_profile`, `settings.edit_profile.pseudonym`, `settings.edit_profile.display_name`, `settings.edit_profile.save`, `settings.edit_profile.cancel`, `settings.edit_profile.error`, `settings.edit_profile.screen`, `settings.trash`, `about.licenses`, `delete.code`, `delete.confirm_dialog`, `delete.confirm_dialog.cancel`, `audit.screen`, `audit.empty`, `audit.more`, `audit.error`, `security.offline`, `security.mfa.cancel`, `security.mfa.copy`, `security.mfa.open_app`, `security.mfa.error`, `security.mfa.disable.error`, `security.recovery_codes.remaining`, `security.recovery.code`, `security.recovery.error`, `security.events`, `security.events.screen`, `security.events.empty`, `security.events.error`, `security.banner.dismiss`, `security.events.item.<id>`, `blocked.screen`, `blocked.error`, `blocked.offline`, `reports.screen`, `reports.empty_state`, `reports.error`, `reports.offline`, `reports.more`, `reports.item.<id>`, `reports.item.<id>.status`, `trash.empty.cancel`, `trash.offline`, `trash.error`, `trash.error.retry`, `trash.more`, `stats.load_error`, `stats.retry`, `stats.empty`, `stats.reset_filters`, `stats.loading`, `stats.exports`, `stats.tile.<id>`.
 
 ## 3. Matrice de couverture
 

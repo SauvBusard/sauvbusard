@@ -39,7 +39,7 @@ void main() {
 
     await qaStep(tester, 'P10.01', 'Alice vote « Fiable »', () async {
       await openObservationFromMap(tester, target, at);
-      await waitFor(tester, byQa('obs_detail.vote_up'));
+      await revealQa(tester, 'obs_detail.vote_up');
       up0 = count(tester, 'obs_detail.vote_up');
       down0 = count(tester, 'obs_detail.vote_down');
       score0 = score(tester);

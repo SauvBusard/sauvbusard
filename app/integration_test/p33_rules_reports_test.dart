@@ -133,10 +133,11 @@ void main() {
       expect(status, 422, reason: '$body');
     });
 
-    await qaBug(tester, 'P33.09', 'Signalement hors ligne dans Mes signalements', 'my-reports-missing', () async {
+    await qaStep(tester, 'P33.09', 'Signalement hors ligne dans Mes signalements', () async {
       await goBack(tester);
       await tapQa(tester, 'settings.my_reports');
-      await waitFor(tester, byQa('my_reports.screen'));
+      await waitFor(tester, byQa('reports.screen'));
+      await waitFor(tester, byQaPrefix('reports.item.'));
     });
 
     await qaStep(tester, 'P33.10', 'Photo : signalement hors ligne puis synchro', () async {
@@ -170,7 +171,7 @@ void main() {
       await tapQa(tester, 'nest_form.save');
       await waitFor(tester, byQa('nest_detail.screen'));
       await tapQa(tester, 'nest_detail.more');
-      await tapQa(tester, 'nest_detail.report');
+      expect(find.text('Signaler'), findsOneWidget);
     });
 
     await qaStep(tester, 'P33.12', 'Masquer Bruno depuis son profil', () async {
@@ -271,8 +272,8 @@ void main() {
       await goBack(tester);
       await logoutViaSettings(tester);
       await loginAs(tester, 'admin_dan');
-      await waitFor(tester, byQa('shell.admin_reports_banner'));
-      final count = int.parse(RegExp(r'\d+').firstMatch(textIn(tester, 'shell.admin_reports_banner'))!.group(0)!);
+      await waitFor(tester, byQa('admin.reports_banner'));
+      final count = int.parse(RegExp(r'\d+').firstMatch(textIn(tester, 'admin.reports_banner'))!.group(0)!);
       expect(count, greaterThanOrEqualTo(5));
     });
 

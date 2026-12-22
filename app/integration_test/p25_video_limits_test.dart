@@ -157,13 +157,19 @@ void main() {
       expect(huge.code, 'media_too_large');
     });
 
-    await qaBug(tester, 'P25.09', 'Nid : deux vidéos', 'nest-video-add', () async {
+    await qaStep(tester, 'P25.09', 'Nid : deux vidéos au plus', () async {
       await tapQa(tester, 'shell.nav.nests');
       await tapQa(tester, 'nests.new');
       await waitFor(tester, byQa('nest_form.screen'));
       await tapQa(tester, 'nest_form.save');
       await waitFor(tester, byQa('nest_detail.screen'));
-      await revealQa(tester, 'nest_detail.video.add');
+      for (var i = 0; i < 2; i++) {
+        await tapQa(tester, 'nest_detail.video.add');
+        await tapQa(tester, 'nest_detail.video.source.camera');
+        await revealQa(tester, 'nest_detail.video.$i');
+      }
+      await revealQa(tester, 'nest_detail.video.limit');
+      await expectAbsent(tester, 'nest_detail.video.add');
     });
     qaFinish();
   });

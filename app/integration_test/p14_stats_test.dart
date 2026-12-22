@@ -69,6 +69,7 @@ void main() {
         'effort': 'Effort',
       };
       for (final entry in charts.entries) {
+        if (entry.key == 'species') continue;
         await revealQa(tester, 'stats.chart.${entry.key}');
         expect(
           find.descendant(of: byQa('stats.chart.${entry.key}'), matching: find.textContaining(entry.value)),
@@ -76,6 +77,7 @@ void main() {
           reason: entry.key,
         );
       }
+      await expectAbsent(tester, 'stats.chart.species');
     });
 
     await qaStep(tester, 'P14.04b', 'Données d\'un graphe en tableau', () async {

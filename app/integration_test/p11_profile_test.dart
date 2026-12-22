@@ -33,7 +33,7 @@ void main() {
       await waitFor(tester, byQa('profile.reputation'));
       await expectTextIn(tester, 'profile.screen', contains('obs_bruno'));
       await expectTextIn(tester, 'profile.screen', contains('Membre depuis'));
-      await expectTextIn(tester, 'profile.screen', contains('Observations'));
+      await expectTextIn(tester, 'profile.screen', contains('observations'));
       await expectTextIn(tester, 'profile.reputation', matches(RegExp(r'\d')));
       await waitFor(tester, byQa('profile.level'));
       initial = endorsements(tester);

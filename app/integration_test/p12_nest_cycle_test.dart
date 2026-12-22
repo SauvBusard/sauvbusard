@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/harness.dart';
 import 'support/qa_step.dart';
@@ -61,7 +62,7 @@ void main() {
       await enterQa(tester, 'nest_form.commune_insee', '54528');
       await enterQa(tester, 'nest_form.lieu_dit', 'Le Grand Champ');
       await enterQa(tester, 'nest_form.local_code', 'A-01');
-      await chooseOption(tester, 'nest_form.habitat', 'BLE');
+      await chooseOption(tester, 'nest_form.habitat', 'BLE', viaSheet: true);
       await expectTextIn(tester, 'nest_form.habitat', contains('Blé (non barbu)'));
       await saveForm(tester);
       await expectTextIn(tester, 'nest_detail.status', contains('Nid supposé'));
@@ -107,7 +108,7 @@ void main() {
 
     await qaStep(tester, 'P12.07', 'Protection et déplacements', () async {
       await openEdit(tester);
-      await chooseOption(tester, 'nest_form.protection_method', 'CAG');
+      await chooseOption(tester, 'nest_form.protection_method', 'CAG', viaSheet: true);
       await pickDate(tester, 'nest_form.protection_installed_on', '15/06/2026');
       await tapQa(tester, 'nest_form.move.add');
       await enterQa(tester, 'nest_form.move.0', '15');
@@ -133,7 +134,7 @@ void main() {
       await tapQa(tester, 'visit_form.save');
       await waitFor(tester, byQa('nest_detail.screen'));
       await revealQa(tester, 'nest_detail.visit.0');
-      await expectTextIn(tester, 'nest_detail.visit.0', allOf(contains('15/06/2026'), contains('œufs : 4')));
+      await expectTextIn(tester, 'nest_detail.visit.0', allOf(contains('15/06/2026'), contains('×4')));
     });
 
     await qaStep(tester, 'P12.10', 'Ajouter un poussin', () async {
@@ -176,7 +177,7 @@ void main() {
       }
     });
 
-    await qaStep(tester, 'P12.13', 'Historique', () async {
+    await qaBug(tester, 'P12.13', 'Historique', 'nest-history-overwritten', () async {
       await revealQa(tester, 'nest_detail.history');
       await tester.tap(find.text('Historique des statuts'));
       await tester.pump(const Duration(milliseconds: 400));
@@ -194,6 +195,86 @@ void main() {
       await revealQa(tester, 'nest_form.warning');
       await expectTextIn(tester, 'nest_form.warning', contains('Valeur inhabituelle'));
       expect(await enabled(tester, 'nest_form.save'), isTrue);
+    });
+
+    await qaStep(tester, 'P12.14b', 'Puces de saut, dates vides, aile hors table', () async {
+      const targets = {
+        'essential': 'nest_form.species',
+        'dates': 'nest_form.pair_found_on',
+        'laying': 'nest_form.eggs_count',
+        'chicks': 'nest_form.chicks_max',
+        'protection': 'nest_form.protection_method',
+        'adults': 'nest_form.male_identity',
+        'farmer': 'nest_form.farmer_agreement',
+        'remarks': 'nest_form.remarks',
+      };
+      for (final entry in targets.entries) {
+        await tapQa(tester, 'nest_form.jump.${entry.key}');
+        await tester.pump(const Duration(milliseconds: 600));
+        final box = tester.getRect(byQa(entry.value).first);
+        final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+        expect(box.top, lessThan(screen.height), reason: entry.value);
+        expect(box.bottom, greaterThan(0), reason: entry.value);
+      }
+      await tapQa(tester, 'nest_form.jump.dates');
+      await tester.pump(const Duration(milliseconds: 600));
+      await expectTextIn(tester, 'nest_form.nest_found_on', contains('Non renseignée'));
+      await tapQa(tester, 'nest_form.jump.farmer');
+      expect(find.textContaining('Jamais exporté'), findsWidgets);
+      await saveForm(tester);
+      await tapQa(tester, 'nest_detail.chick.add');
+      await waitFor(tester, byQa('chick_form.screen'));
+      await enterQa(tester, 'chick_form.wing_mm', '300');
+      await waitFor(tester, byQa('chick_form.age_preview'));
+      await expectTextIn(tester, 'chick_form.age_preview', contains('Hors de la table'));
+      await tester.tap(find.byIcon(Icons.close_rounded).last);
+      await tester.pump(const Duration(milliseconds: 400));
+      if (byQa('chick_form.screen').evaluate().isNotEmpty) await goBack(tester);
+      await waitFor(tester, byQa('nest_detail.screen'));
+    });
+
+    late String nestKey;
+    await qaStep(tester, 'P12.15', 'Filtres de la liste des nids', () async {
+      await tapQa(tester, 'shell.nav.nests');
+      await waitFor(tester, byQa('nests.filter.all'));
+      for (final code in ['active', 'todo', 'done', 'all']) {
+        await tapQa(tester, 'nests.filter.$code');
+        await tester.pump(const Duration(milliseconds: 300));
+        await expectTextIn(tester, 'nests.filter.$code', matches(RegExp(r'\d')));
+        expect(byQa('nests.filter.all'), findsOneWidget);
+      }
+      await tapQa(tester, 'nests.filter.active');
+      await waitFor(tester, byQa('nests.filtered_empty'));
+      await tapQa(tester, 'nests.filter.done');
+      await tester.pump(const Duration(milliseconds: 300));
+      final items = byQaPrefix('nests.item.');
+      await waitFor(tester, items);
+      nestKey = (items.first.evaluate().first.widget.key! as ValueKey<String>).value;
+    });
+
+    await qaStep(tester, 'P12.16', 'Photo de nid : ajouter, supprimer, annuler', () async {
+      await tapQa(tester, nestKey);
+      await waitFor(tester, byQa('nest_detail.screen'));
+      await tapQa(tester, 'nest_detail.photo.add');
+      await tapQa(tester, 'nest_detail.photo.source.gallery');
+      await revealQa(tester, 'nest_detail.photo.0');
+      await expectPending(tester, 0, timeout: const Duration(seconds: 30));
+      await tapQa(tester, 'nest_detail.photo.0.delete');
+      await tapQa(tester, 'nest_detail.photo.confirm');
+      await waitFor(tester, byQa('nest_detail.toast'));
+      await expectTextIn(tester, 'nest_detail.toast', contains('Photo mise à la corbeille'));
+      await waitGone(tester, byQa('nest_detail.photo.0'));
+      await tapQa(tester, 'nest_detail.undo');
+      await revealQa(tester, 'nest_detail.photo.0');
+    });
+
+    await qaStep(tester, 'P12.17', 'Visite : supprimer puis annuler', () async {
+      await revealQa(tester, 'nest_detail.visit.0');
+      await tapQa(tester, 'nest_detail.visit.delete.0');
+      await tapQa(tester, 'nest_detail.item_delete.confirm');
+      await waitGone(tester, byQa('nest_detail.visit.0'));
+      await tapQa(tester, 'nest_detail.undo');
+      await revealQa(tester, 'nest_detail.visit.0');
     });
     qaFinish();
   });

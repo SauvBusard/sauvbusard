@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:sauvbusard/core/ui/ui.dart' show SbButton;
+
 import 'support/harness.dart';
 import 'support/qa_step.dart';
 
@@ -65,12 +67,17 @@ void main() {
       expect(toast, findsOneWidget);
     });
 
-    await qaBug(tester, 'P31.02', 'Annuler la suppression', 'delete-toast-keys', () async {
+    await qaStep(tester, 'P31.02', 'Annuler la suppression', () async {
       await tapToastAction(tester, 'trash.undo');
       await revealQa(tester, 'mine.item.$first');
     });
 
     await qaStep(tester, 'P31.03', 'Corbeille : élément et délai', () async {
+      await tapQa(tester, 'mine.item.$first');
+      await waitFor(tester, byQa('obs_detail.screen'));
+      await tapQa(tester, 'obs_detail.delete');
+      await tapQa(tester, 'obs_detail.delete.confirm');
+      await waitGone(tester, byQa('mine.item.$first'));
       await expectPending(tester, 0, timeout: const Duration(seconds: 30));
       await waitToastGone(tester);
       await openTrash(tester);
@@ -183,7 +190,8 @@ void main() {
       await loginFromLoginScreen(tester, name);
       await waitFor(tester, byQa('deletion.screen'));
       await tapQa(tester, 'deletion.erase_now');
-      await tapQa(tester, 'deletion.erase_now.dialog_confirm');
+      await tester.tap(find.widgetWithText(SbButton, 'Effacer').last);
+      await tester.pump(const Duration(milliseconds: 400));
       await enterQa(tester, 'deletion.password', qaPassword);
       await tapQa(tester, 'deletion.erase_now.confirm');
       await waitFor(tester, byQa('auth.login.screen'));

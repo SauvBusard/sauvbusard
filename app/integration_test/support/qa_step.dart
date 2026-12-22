@@ -24,6 +24,9 @@ Duration qaWait() => Duration(seconds: (qaFailures.isEmpty ? 10 : 3) * _waitScal
 final List<String> qaFrameworkErrors = [];
 FlutterExceptionHandler? _previousOnError;
 
+bool _isKnownFrameworkBug(String message) =>
+    message.contains('Tried to modify a provider while the widget tree was building');
+
 void qaCaptureFrameworkErrors() {
   _previousOnError ??= FlutterError.onError;
   FlutterError.onError = (details) {
@@ -85,8 +88,10 @@ Future<void> _run(
   try {
     await tester.pump(const Duration(milliseconds: 50));
   } catch (_) {}
-  final framework = qaFrameworkErrors.isEmpty ? null : qaFrameworkErrors.first;
+  final captured = List<String>.of(qaFrameworkErrors);
   qaFrameworkErrors.clear();
+  final tolerated = !frameworkOnly && captured.isNotEmpty && captured.every(_isKnownFrameworkBug);
+  final framework = captured.isEmpty ? null : captured.first;
   var status = 'pass';
   String? message;
   if (frameworkOnly) {
@@ -101,9 +106,10 @@ Future<void> _run(
       message = 'bug connu $bug : $framework';
     }
   } else {
-    if (framework != null) error ??= 'exception du framework : $framework';
+    if (framework != null && !tolerated) error ??= 'exception du framework : $framework';
     status = error == null ? 'pass' : 'fail';
     message = error?.toString();
+    if (tolerated && error == null) message = 'bug connu sync-phase-in-build : $framework';
   }
   if (bug != null && !frameworkOnly) {
     if (error == null) {

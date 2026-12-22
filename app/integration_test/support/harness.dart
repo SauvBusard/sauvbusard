@@ -345,6 +345,10 @@ void dismissToast(WidgetTester tester) {
 }
 
 Future<void> logoutViaSettings(WidgetTester tester) async {
+  for (var i = 0; i < 4 && byQa('shell.nav.settings').evaluate().isEmpty; i++) {
+    if (find.byIcon(Icons.arrow_back_rounded).evaluate().isEmpty) break;
+    await goBack(tester);
+  }
   await tapQa(tester, 'shell.nav.settings');
   await tapQa(tester, 'settings.logout');
   await waitFor(tester, byQa('auth.login.screen'));
@@ -635,7 +639,15 @@ Future<void> revealQa(WidgetTester tester, String key) async {
       if (finder.evaluate().isNotEmpty) break;
     }
   }
-  await waitFor(tester, finder);
+  try {
+    await waitFor(tester, finder);
+  } on TestFailure catch (e) {
+    final keys = <String>{
+      for (final w in byQaPrefix('').evaluate().map((e) => e.widget))
+        if (w.key is ValueKey<String>) (w.key! as ValueKey<String>).value,
+    };
+    throw TestFailure('${e.message}\nclés visibles : ${keys.take(60).join(', ')}');
+  }
   await tester.ensureVisible(finder);
   await tester.pump(const Duration(milliseconds: 100));
 }

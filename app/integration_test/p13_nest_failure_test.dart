@@ -29,7 +29,7 @@ void main() {
     await qaStep(tester, 'P13.01', 'Nouveau nid, localisé, protégé (clôture électrique)', () async {
       await tapQa(tester, 'shell.nav.nests');
       await waitFor(tester, byQa('nests.new'));
-      await tapQa(tester, 'nests.filter.all');
+      if (byQa('nests.filter.all').evaluate().isNotEmpty) await tapQa(tester, 'nests.filter.all');
       await settle(tester);
       before = nestItemKeys();
       await tapQa(tester, 'nests.new');
@@ -66,13 +66,14 @@ void main() {
       await tapQa(tester, 'nest_detail.delete.confirm');
       await waitFor(tester, byQa('nests.new'));
       await expectTextIn(tester, 'nest_detail.toast', contains('Nid mis à la corbeille'));
-      await tapQa(tester, 'nests.filter.all');
+      if (byQa('nests.filter.all').evaluate().isNotEmpty) await tapQa(tester, 'nests.filter.all');
       await settle(tester);
       expect(nestItemKeys(), before);
     });
 
     await qaStep(tester, 'P13.05', 'Annuler la suppression', () async {
       await tapToastAction(tester, 'nest_detail.undo');
+      await waitFor(tester, byQa('nests.filter.all'));
       await tapQa(tester, 'nests.filter.all');
       await settle(tester);
       expect(nestItemKeys().length, before.length + 1);

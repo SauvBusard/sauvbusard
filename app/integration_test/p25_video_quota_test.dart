@@ -27,7 +27,7 @@ void main() {
       expect(second.code, 'video_quota_exceeded');
     });
 
-    await qaBug(tester, 'P25.11', 'L\'app affiche le refus de quota', 'video-refusal-hidden', () async {
+    await qaStep(tester, 'P25.11', 'L\'app affiche le refus de quota', () async {
       final before = await localObservationIds(tester);
       await tapQa(tester, 'capture.fab');
       await waitFor(tester, byQa('capture.screen'));
@@ -40,8 +40,8 @@ void main() {
       final id = await newObservationId(tester, before);
       await tapQa(tester, 'shell.nav.mine');
       await tapQa(tester, 'mine.item.$id');
-      await waitFor(tester, byQa('obs_detail.sync_error'));
-      await expectTextIn(tester, 'obs_detail.sync_error', contains('quota de vidéos atteint'));
+      await revealQa(tester, 'obs_detail.video.0.sync');
+      await expectTextIn(tester, 'obs_detail.video.0.sync', contains('Vidéo refusée'));
     });
     qaFinish();
   });
