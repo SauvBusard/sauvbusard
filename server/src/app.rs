@@ -11,7 +11,14 @@ use sqlx::SqlitePool;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Semaphore;
 
-pub type BackupCache = Mutex<Option<(std::time::Instant, Option<DateTime<Utc>>)>>;
+#[derive(Default)]
+pub struct BackupState {
+    pub fetched_at: Option<std::time::Instant>,
+    pub sample: Option<(f64, f64)>,
+    pub last_ok: Option<DateTime<Utc>>,
+}
+
+pub type BackupCache = Mutex<BackupState>;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -53,7 +60,7 @@ impl AppState {
             keys,
             challenges: Arc::new(Challenges::default()),
             started_at: Utc::now(),
-            backup_cache: Arc::new(Mutex::new(None)),
+            backup_cache: Arc::new(Mutex::new(BackupState::default())),
             signer,
             video_slots: Arc::new(Semaphore::new(2)),
         }

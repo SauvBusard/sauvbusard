@@ -193,7 +193,7 @@ async fn health_reports_the_build_the_database_the_store_and_the_last_purge() {
 
 #[tokio::test]
 async fn health_reads_the_litestream_metrics_once_per_cache_window() {
-    let body = "# HELP x\nlitestream_db_size{db=\"a\"} 4096\nlitestream_replica_last_success_timestamp_seconds{db=\"a\",name=\"s3\"} 1766275200\nother 1\n".to_string();
+    let body = "# HELP x\nlitestream_db_size{db=\"a\"} 4096\nlitestream_sync_count{db=\"a\"} 42\nlitestream_sync_error_count{db=\"a\"} 0\nother 1\n".to_string();
     let (url, hits) = serve_metrics(body).await;
     let app = TestApp::with_args(&["--litestream-metrics-url", &url]).await;
     app.seed().await;
@@ -202,7 +202,7 @@ async fn health_reads_the_litestream_metrics_once_per_cache_window() {
         assert_eq!(s, StatusCode::OK);
         assert_eq!(
             v["backup"],
-            json!({"source": "litestream_metrics", "last_replicated_at": "2025-12-21T00:00:00.000Z"})
+            json!({"source": "litestream_metrics", "last_replicated_at": time::fmt(app.state.clock.now())})
         );
     }
     assert_eq!(hits.load(Ordering::SeqCst), 1);

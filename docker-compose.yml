@@ -81,6 +81,7 @@ services:
       REGISTRATION_OPEN: ${REGISTRATION_OPEN:-true}
       ACCOUNT_DELETION_GRACE_DAYS: ${ACCOUNT_DELETION_GRACE_DAYS:-28}
       SUPPORT_CONTACT: ${SUPPORT_CONTACT:-}
+      LITESTREAM_METRICS_URL: http://backup:9090/metrics
       RUST_LOG: ${RUST_LOG:-info}
     volumes:
       - data:/data
@@ -107,6 +108,8 @@ services:
     environment:
       SERVICE_FQDN_WEB_8080: /
       API_UPSTREAM: server:8787
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}
+      PUBLIC_SNAPSHOT_URL: ${PUBLIC_SNAPSHOT_URL:-${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}}
 
 volumes:
   s3-data:
