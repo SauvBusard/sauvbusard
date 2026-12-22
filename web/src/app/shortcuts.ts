@@ -9,6 +9,7 @@ export const SHORTCUTS: { group: string; rows: ShortcutRow[] }[] = [
     rows: [
       { keys: 'Mod+K', label: 'Palette de commandes' },
       { keys: '?', label: 'Aide des raccourcis' },
+      { keys: 'h', label: 'Aide et tutoriels' },
       { keys: '[', label: 'Replier ou déplier la barre latérale' },
       { keys: 'g c', label: 'Aller à la carte' },
       { keys: 'g o', label: 'Aller aux observations' },
