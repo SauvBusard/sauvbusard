@@ -1,16 +1,25 @@
 import { test, expect } from './support/step'
 import { tid, download, readText } from './support/web'
 import { apiUrl, ids, password } from './support/seed'
-import { login, totp } from './support/real'
+import { freshTotp, login } from './support/real'
 
 const api = `${apiUrl}/api/v1`
 
-async function token(pseudonym: string, withCode = false, drift = 0): Promise<string> {
-  const post = (path: string, body: unknown) => fetch(`${api}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  const first = await (await post('/auth/login', { login: pseudonym, password })).json()
+async function token(pseudonym: string, withCode = false): Promise<string> {
+  const post = async (path: string, body: unknown) => {
+    const res = await fetch(`${api}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    if (!res.ok) throw new Error(`POST ${path} pour ${pseudonym} : ${res.status} ${await res.text()}`)
+    return res.json()
+  }
+  const first = await post('/auth/login', { login: pseudonym, password })
   if (!withCode) return first.access_token
-  const second = await (await post('/auth/login/mfa', { mfa_token: first.mfa_token, code: totp(undefined, Date.now() + drift) })).json()
-  return second.access_token
+  return (await post('/auth/login/mfa', { mfa_token: first.mfa_token, code: await freshTotp() })).access_token
+}
+
+async function items(path: string, bearer: string): Promise<{ actor_pseudonym: string; entity_id: string }[]> {
+  const res = await call(path, bearer)
+  if (!res.ok) throw new Error(`GET ${path} : ${res.status} ${await res.text()}`)
+  return (await res.json()).items
 }
 
 const call = (path: string, bearer: string, init: RequestInit = {}) =>
@@ -35,16 +44,16 @@ test('P50 Fiche exacte d’un nid sur le serveur réel @web', async ({ page, ste
 
   await step('P50.02', 'Le journal d’audit contient l’accès à ce nid, au nom du coordinateur', async () => {
     const admin = await token('admin_dan', true)
-    const nestRows = await (await call(`/admin/audit?entity_type=nest&entity_id=${nest}`, admin)).json()
-    expect(nestRows.items.some((e: { actor_pseudonym: string; entity_id: string }) => e.actor_pseudonym === 'coord_chloe' && e.entity_id === nest)).toBe(true)
-    const exportRows = await (await call('/admin/audit?entity_type=export', admin)).json()
-    expect(exportRows.items.some((e: { actor_pseudonym: string; entity_id: string }) => e.actor_pseudonym === 'coord_chloe' && e.entity_id.includes(nest))).toBe(true)
+    const nestRows = await items(`/admin/audit?entity_type=nest&entity_id=${nest}`, admin)
+    expect(nestRows.some((e) => e.actor_pseudonym === 'coord_chloe' && e.entity_id === nest)).toBe(true)
+    const exportRows = await items('/admin/audit?entity_type=export', admin)
+    expect(exportRows.some((e) => e.actor_pseudonym === 'coord_chloe' && e.entity_id.includes(nest))).toBe(true)
     const lonely = await call(`/admin/audit?entity_id=${nest}`, admin)
     expect(lonely.status).toBe(422)
   })
 
   await step('P50.03', 'Coordinateur d’un autre secteur et observateur : refusés, nid absent : 404', async () => {
-    const admin = await token('admin_dan', true, 30_000)
+    const admin = await token('admin_dan', true)
     const alice = ids.USER_ALICE
     const created = await call('/sectors', admin, {
       method: 'POST',
