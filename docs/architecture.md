@@ -7,7 +7,7 @@ Document de référence technique. Les codes métier viennent de `docs/domain/re
 | Dossier | Rôle | Pile |
 |---|---|---|
 | `app/` | Saisie terrain hors-ligne, carte communautaire, nids, stats. iOS et Android (Linux desktop uniquement pour les tests QA) ; n'est plus publiée sur le web | Flutter 3.50, Riverpod, go_router, drift (SQLite), flutter_map, geolocator, image_picker + éditeur d'image, video_player, plugin local `busard_media` (jpegli par FFI, transcodage vidéo matériel), slang (i18n) |
-| `server/` | API REST, synchro, validation et assainissement des médias (sans réencodage), floutage, stats agrégées, exports, snapshot public | Rust 1.99, axum, tokio, sqlx (SQLite, WAL), argon2, jsonwebtoken, image (décodage de contrôle seulement), analyseurs JPEG et MP4 écrits à la main ; binaire unique + Dockerfile, sans ffmpeg |
+| `server/` | API REST, synchro, validation et assainissement des médias (sans réencodage), floutage, stats agrégées, exports, snapshot public | Rust 1.100, axum, tokio, sqlx (SQLite, WAL), argon2, jsonwebtoken, image (décodage de contrôle seulement), analyseurs JPEG et MP4 écrits à la main ; binaire unique + Dockerfile, sans ffmpeg |
 | `web/` | Application web de bureau complète (§16) : espace de travail authentifié (carte et tableaux synchronisés, fiches, saisie, médias, compte, corbeille), administration et modération, exploration publique des données ouvertes et atelier SQL | Vite, TypeScript, Svelte 5, MapLibre GL JS, Observable Plot, DuckDB-WASM, CodeMirror 6, Lucide, Mediabunny (WebCodecs), jpegli WebAssembly |
 | `qa/` | Parcours QA automatisé de bout en bout, jeu de données factice, rapport | bash, Node (Playwright), Flutter `integration_test` |
 | `brand/` | Logo SVG, sources d'icônes | SVG |

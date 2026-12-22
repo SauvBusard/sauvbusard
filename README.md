@@ -141,7 +141,7 @@ Quelques choix expliqués :
 
 ## Développer
 
-Prérequis : Flutter 3.50, Rust 1.99, Node 24 et pnpm.
+Prérequis : Flutter 3.50, Rust 1.100, Node 24 et pnpm.
 
 ```bash
 # Serveur : http://localhost:8787/api/v1/health
