@@ -23,7 +23,7 @@ cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && c
 cd app && ./tool/gen.sh && flutter analyze && flutter test && flutter build web
 cd web && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build
 cd qa && pnpm install --frozen-lockfile && node --test
-qa/run.sh [--only app|web-app|web] [--scenario Pxx]
+qa/run.sh [--only app|web|web-mock] [--scenario Pxx]
 npx @redocly/cli lint docs/api/openapi.yaml
 ```
 
