@@ -11,3 +11,11 @@ paths = [
   '''\.test\.ts$''',
   '''\.env\.example$''',
 ]
+
+[[allowlists]]
+description = "Keyboard shortcut labels and the public fake QA key, matched by content so squash merges do not invalidate them"
+regexTarget = "line"
+regexes = [
+  '''keys(=|: )["'](Mod|Shift|Ctrl|Alt)\+[A-Za-z+]+["']''',
+  '''ACCOUNT_SECRETS_KEY="cWEtb25seS1mYWtl''',
+]
