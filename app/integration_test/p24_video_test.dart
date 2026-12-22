@@ -131,7 +131,13 @@ void main() {
       await tapQa(tester, 'capture.save');
       await waitFor(tester, byQa('obs_detail.screen'));
       await expectPending(tester, 0, timeout: const Duration(seconds: 30));
-      final (status, _) = await bruno.raw(tester, 'GET', '/api/v1/videos/${video['id']}');
+      final deadline = DateTime.now().add(qaWait());
+      var status = 0;
+      while (true) {
+        (status, _) = await bruno.raw(tester, 'GET', '/api/v1/videos/${video['id']}');
+        if (status == 404 || DateTime.now().isAfter(deadline)) break;
+        await tester.pump(const Duration(milliseconds: 500));
+      }
       expect(status, 404, reason: 'serveur : vidéo encore servie');
       final trash = await alice.get(tester, '/api/v1/me/trash') as Map<String, dynamic>;
       expect(
