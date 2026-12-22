@@ -57,7 +57,7 @@ on:
       - '.github/workflows/qa.yml'
 
 concurrency:
-  group: qa-${{ inputs.ref || github.ref }}-${{ inputs.tier || (contains(github.event.pull_request.labels.*.name, 'qa-full') && 'full' || 'smoke') }}
+  group: qa-${{ inputs.ref || github.ref }}-${{ inputs.target }}-${{ inputs.scenario }}-${{ inputs.tier || (contains(github.event.pull_request.labels.*.name, 'qa-full') && 'full' || 'smoke') }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -149,7 +149,7 @@ jobs:
             b="$(basename "$f")"
             if [ "$smoke" = true ] && ! jq -e --arg b "$b" '.app | map(. + "_test.dart") | index($b)' qa/smoke.json > /dev/null; then continue; fi
             if [ -n "$QA_SCENARIO" ] && ! grep -qE "$QA_SCENARIO" "$f"; then continue; fi
-            printf '%s\t%s\n' "$b" "$(stat -c %s "$f")" >> files.tsv
+            printf '%s\t%s\n' "$b" "$(jq --arg p "${b%%_*}" '(.[$p] // 30) + 15' qa/durations.json)" >> files.tsv
           done
           [ -s files.tsv ] || app=false
           app_matrix="$(jq -Rsc --argjson g "$groups" '
@@ -243,7 +243,7 @@ jobs:
       - name: System packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-3-dev libsqlite3-dev libsecret-1-dev clang cmake ninja-build pkg-config ffmpeg
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libsqlite3-dev libsecret-1-dev clang cmake ninja-build pkg-config ffmpeg imagemagick
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
@@ -253,13 +253,19 @@ jobs:
         with:
           scope: qa
       - uses: ./.github/actions/qa-node
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            app/build/linux
+            app/.dart_tool
+          key: qa-linux-build-${{ runner.os }}-${{ hashFiles('app/pubspec.lock', 'app/linux/**', 'app/packages/busard_media/native/**', 'app/packages/busard_media/hook/**') }}
       - name: Build the Linux test bundle once
         env:
           QA_BUILD_ONLY: "1"
           QA_SERVER_BIN: /bin/true
         run: |
           qa/run.sh --only app
-          tar -C app/build/linux/x64/debug -czf app-bundle.tgz bundle
+          tar -czf app-bundle.tgz app/build/linux/x64/debug/bundle qa/media/generated app/assets/qa
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qa-app-bundle
@@ -285,7 +291,7 @@ jobs:
       - name: System packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0t64 libsecret-1-0 libgles2 libegl1 libegl-mesa0 libgl1-mesa-dri ffmpeg
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0t64 libsecret-1-0 libgles2 libegl1 libegl-mesa0 libgl1-mesa-dri
       - uses: ./.github/actions/qa-node
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -297,8 +303,7 @@ jobs:
           path: dl
       - run: |
           chmod +x bin/sauvbusard-server
-          mkdir -p app/build/linux/x64/debug
-          tar -C app/build/linux/x64/debug -xzf dl/app-bundle.tgz
+          tar -xzf dl/app-bundle.tgz
       - name: Run scenario files
         env:
           QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
@@ -420,10 +425,10 @@ jobs:
           name: qa-site
           path: site
       - run: chmod +x bin/sauvbusard-server
-      - name: ffmpeg for the video scenario
+      - name: ffmpeg and ImageMagick for the media specs
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          sudo apt-get install -y --no-install-recommends ffmpeg imagemagick
       - name: Run shard
         env:
           QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
@@ -479,6 +484,10 @@ jobs:
           name: qa-site
           path: site
       - run: chmod +x bin/sauvbusard-server
+      - name: ffmpeg and ImageMagick for the media specs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg imagemagick
       - name: Run shard
         env:
           QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
