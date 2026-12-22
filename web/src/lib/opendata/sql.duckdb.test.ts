@@ -15,6 +15,7 @@ const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 const snapshotDir = resolve(here, '../../../public/sample-snapshot');
 const expected = JSON.parse(readFileSync(resolve(here, '../../../../qa/seed/expected.json'), 'utf8'));
+const dataset = JSON.parse(readFileSync(resolve(here, '../../../../qa/seed/dataset.json'), 'utf8'));
 
 interface Conn {
   query(sql: string): { toArray(): { toJSON(): Record<string, unknown> }[] };
@@ -52,6 +53,16 @@ beforeAll(async () => {
 afterAll(() => db?.terminate?.());
 
 const f = (patch: Partial<Filters>): Filters => ({ ...NO_FILTERS, ...patch });
+
+describe('sample snapshot', () => {
+  it('holds the nests and observations of qa/seed/dataset.json (run web/scripts/refresh-sample.sh when it does not)', () => {
+    const live = (list: { deleted_at?: string | null }[]) => list.filter((r) => !r.deleted_at).length;
+    const [n] = rows<{ n: number }>('SELECT count(*)::BIGINT AS n FROM nests');
+    const [o] = rows<{ n: number }>('SELECT count(*)::BIGINT AS n FROM observations');
+    expect(n!.n, 'nests').toBe(live(dataset.nests));
+    expect(o!.n, 'observations').toBe(live(dataset.observations));
+  });
+});
 
 type Tiles = Record<string, number>;
 const KEYS = ['pairs_observed', 'nests_located', 'nests_with_intervention', 'nests_failed', 'nests_success', 'fledged_total', 'fledged_thanks_to_protection'];

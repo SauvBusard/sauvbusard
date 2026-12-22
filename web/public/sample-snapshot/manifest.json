@@ -7,14 +7,14 @@
       "media_type": "text/csv",
       "name": "observations.csv",
       "rows": 203,
-      "sha256": "42709ffb3814772f65367e8508554ac8e433c11fbc4faa22bd6a755dd6c89f91"
+      "sha256": "7e9276d49eee59967d26799af796375fb42430356d1ea918ea8fa8f9bf0785b0"
     },
     {
-      "bytes": 11759,
+      "bytes": 11964,
       "media_type": "text/csv",
       "name": "nests.csv",
-      "rows": 42,
-      "sha256": "28ccdae17e85bf09c10c77ebab0d6d07beda06024538bf2a9a7b55eb61262e09"
+      "rows": 43,
+      "sha256": "a6d655f54c4e532f8b3605c47710b6a47c97ce29a0f08b51b3fadd47c52bab38"
     },
     {
       "bytes": 940,
@@ -56,7 +56,7 @@
       "media_type": "application/geo+json",
       "name": "observations.geojson",
       "rows": 203,
-      "sha256": "f02f9b9a29f2d2a5f090bc59a910b71f49d1da1a768a5321a5ad8b0f3eb835a9"
+      "sha256": "ed1f89a4beba9e9c44fcb6f37fc497df8a1076a6823b05bfb8d7a38bdc91b33e"
     },
     {
       "bytes": 261,
@@ -73,7 +73,7 @@
       "sha256": "680f92bad9806ed78464f80c113d13e50659962152adc06e77c8673cae47d224"
     }
   ],
-  "generated_at": "2026-12-21T15:17:26Z",
+  "generated_at": "2026-12-22T17:47:14Z",
   "licence": "ODbL-1.0",
   "schema_version": 1
 }

@@ -68,6 +68,8 @@ jobs:
               - 'web/src/lib/opendata/**'
               - 'web/public/sample-snapshot/**'
               - 'qa/seed/expected.json'
+              - 'qa/seed/dataset.json'
+              - 'qa/seed/expected.mjs'
               - 'web/package.json'
               - '.github/workflows/ci.yml'
             docker:
