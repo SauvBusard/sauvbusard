@@ -74,12 +74,17 @@ class RemoteMapNotifier extends AsyncNotifier<MapData> {
     if (user == null) return const MapData();
     ref.listen(onlineProvider, (previous, next) {
       if (previous?.value == false && next.value == true) refresh();
+      if (previous?.value == true && next.value == false) showCached();
     });
     return _load();
   }
 
   Future<void> refresh() async {
     state = await AsyncValue.guard(_load);
+  }
+
+  Future<void> showCached() async {
+    state = await AsyncValue.guard(_fromCache);
   }
 
   Future<MapData> _load() async {

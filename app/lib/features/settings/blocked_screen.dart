@@ -7,6 +7,7 @@ import '../../core/auth/session.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../community/moderation.dart';
 import 'settings_keys.dart';
 import 'settings_page.dart';
 
@@ -32,6 +33,7 @@ class _BlockedScreenState extends ConsumerState<BlockedScreen> {
     try {
       await ref.read(apiClientProvider).unblock(user.userId);
       ref.invalidate(blockedUsersProvider);
+      await ref.read(blocksProvider.notifier).refresh();
       if (mounted) {
         SbToast.show(context, message: t.settings.blocked.unblocked(name: name));
       }
