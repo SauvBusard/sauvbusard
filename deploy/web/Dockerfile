@@ -18,7 +18,16 @@ ARG PUBLIC_API_URL=https://api-bird.bb-bbb.com
 ARG PUBLIC_SNAPSHOT_URL=
 RUN VITE_BASE=/ VITE_API_URL="$PUBLIC_API_URL/api/v1" VITE_SNAPSHOT_URL="${PUBLIC_SNAPSHOT_URL:-$PUBLIC_API_URL/snapshot/}" pnpm build
 
+FROM caddy:2-builder-alpine AS caddy
+# The released Caddy binary embeds x/net, klauspost/compress and a Go runtime with known advisories: rebuild the same modules on patched ones
+RUN xcaddy build \
+    --replace golang.org/x/net=golang.org/x/net@v0.64.0 \
+    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \
+    --output /caddy
+
 FROM caddy:2-alpine
+RUN apk upgrade --no-cache
+COPY --from=caddy /caddy /usr/bin/caddy
 RUN adduser -D -u 10001 www && chown -R www /srv
 COPY deploy/web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=site /w/web/dist/ /srv/
