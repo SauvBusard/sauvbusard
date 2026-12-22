@@ -855,3 +855,18 @@ async fn a_new_observation_can_be_created_trashed_and_restored_through_the_api()
     let (s, _) = app.get(&format!("/observations/{id}"), BOB).await;
     assert_eq!(s, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn deleting_a_child_then_its_nest_back_to_back_never_shares_one_trash_stamp() {
+    for _ in 0..25 {
+        let app = app().await;
+        app.delete(&format!("/nest-visits/{VISIT}"), ALICE).await;
+        app.delete(&format!("/nests/{NEST}"), ALICE).await;
+        let stamps = app
+            .count(&format!(
+                "SELECT COUNT(*) FROM nest_visits v JOIN nests n ON n.id = v.nest_id WHERE v.id = '{VISIT}' AND v.deleted_at = n.deleted_at"
+            ))
+            .await;
+        assert_eq!(stamps, 0);
+    }
+}
