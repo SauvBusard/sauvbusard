@@ -135,7 +135,7 @@ La CI (`ci.yml`, jobs `docker-compose` et `docker-build`) valide `docker-compose
    ```
 
    Ouvrir `https://bird.bb-bbb.com/` : le site charge le snapshot depuis l'API (CORS limité à `PUBLIC_SITE_URL`). Se connecter avec le compte créé. Le cookie de session (`sb_refresh`) est posé par `api-bird.bb-bbb.com` (`Secure`, `HttpOnly`, `SameSite=Strict`, chemin `/api/v1/auth`) : les deux noms partageant le domaine enregistrable `bb-bbb.com`, le navigateur le renvoie depuis le site. Si le site et l'API étaient sur deux domaines différents, la connexion cesserait de fonctionner.
-5. Pointer les builds mobiles sur l'API : `API_BASE_URL=https://api-bird.bb-bbb.com` dans le workflow de release des apps.
+6. Pointer les builds mobiles sur l'API : `API_BASE_URL=https://api-bird.bb-bbb.com` dans le workflow de release des apps.
 
 ## 7. Sauvegarde et restauration
 
