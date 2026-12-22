@@ -23,6 +23,7 @@
   import Dialog from '../../lib/ui/Dialog.svelte';
   import ErrorState from '../../lib/ui/ErrorState.svelte';
   import { formatDate, formatInt } from '../../lib/ui/format';
+  import { intentOfKey, settleIntent, type RecordIntent } from '../../lib/ui/intent';
   import { isTypingTarget } from '../../lib/ui/keys';
   import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
   import PrecisionBadge from '../../lib/ui/PrecisionBadge.svelte';
@@ -108,15 +109,30 @@
     ...(can?.trash ? [{ id: 'trash', label: 'Mettre à la corbeille', icon: Trash2Icon, danger: true, separatorBefore: true, shortcut: 'Delete', testid: TID.panelTrash, onselect: () => (trashOpen = true) } satisfies MenuItem] : []),
   ]);
 
+  let pending = $state<RecordIntent | null>(null);
+
+  $effect(() => {
+    void id;
+    pending = null;
+  });
+
+  $effect(() => {
+    if (!pending) return;
+    const outcome = settleIntent(pending, can, !!query.error && !query.data);
+    if (outcome === 'wait') return;
+    const intent = pending;
+    pending = null;
+    if (outcome !== 'run') return;
+    if (intent === 'edit') navigate(`${fullPath}?onglet=form`);
+    else trashOpen = true;
+  });
+
   function onkeydown(event: KeyboardEvent) {
-    if (!can || isTypingTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === 'e' && can.edit) {
-      event.preventDefault();
-      navigate(`${fullPath}?onglet=form`);
-    } else if (event.key === 'Delete' && can.trash) {
-      event.preventDefault();
-      trashOpen = true;
-    }
+    if (isTypingTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    const intent = intentOfKey(event.key);
+    if (!intent) return;
+    event.preventDefault();
+    pending = intent;
   }
 </script>
 

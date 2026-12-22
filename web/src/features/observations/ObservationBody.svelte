@@ -30,6 +30,7 @@
   import ErrorState from '../../lib/ui/ErrorState.svelte';
   import { NBSP, formatDateTime, formatInt, formatNumber } from '../../lib/ui/format';
   import IconButton from '../../lib/ui/IconButton.svelte';
+  import { intentOfKey, settleIntent, type RecordIntent } from '../../lib/ui/intent';
   import { isTypingTarget } from '../../lib/ui/keys';
   import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
   import QrCode from '../../lib/ui/QrCode.svelte';
@@ -225,16 +226,30 @@
     return list;
   });
 
+  let pending = $state<RecordIntent | null>(null);
+
+  $effect(() => {
+    void id;
+    pending = null;
+  });
+
+  $effect(() => {
+    if (!pending) return;
+    const outcome = settleIntent(pending, view ? { edit: view.canEdit, trash: view.canTrash } : null, notFound || (!!query.error && !detail));
+    if (outcome === 'wait') return;
+    const intent = pending;
+    pending = null;
+    if (outcome !== 'run') return;
+    if (intent === 'edit') edit();
+    else void trash();
+  });
+
   function onkeydown(event: KeyboardEvent) {
-    if (!view || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
-    if (document.querySelector('dialog[open]')) return;
-    if (event.key === 'e' && view.canEdit) {
-      event.preventDefault();
-      edit();
-    } else if (event.key === 'Delete' && view.canTrash) {
-      event.preventDefault();
-      void trash();
-    }
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
+    const intent = intentOfKey(event.key);
+    if (!intent || document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    pending = intent;
   }
 </script>
 

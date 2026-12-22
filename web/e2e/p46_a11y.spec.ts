@@ -168,4 +168,24 @@ test('P46 Clavier seul, accessibilité, largeurs, thème @web-mock', async ({ pa
     )
     expect(unnamed).toEqual([])
   })
+
+  await step('P46.11', 'e pressé pendant le chargement de la fiche : la modification s’ouvre dès qu’elle est prête', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const held = /\/api\/v1\/observations\/[^/?]+$/
+    await page.route(held, async (route) => {
+      await gate
+      await route.fallback()
+    })
+    await page.goto('/observations?mes=1')
+    await page.locator('[data-testid^="grid.row."]').first().focus()
+    const id = await page.locator('[data-testid^="grid.row."]').first().getAttribute('data-row-id')
+    await page.keyboard.press('Enter')
+    await expect(T(page, 'panel.obs')).toBeVisible()
+    await page.keyboard.press('e')
+    await expect(page).not.toHaveURL(/modifier/)
+    release()
+    await expect(page).toHaveURL(new RegExp(`/observations/${id}/modifier`))
+    await page.unroute(held)
+  })
 })

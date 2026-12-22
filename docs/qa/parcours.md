@@ -795,6 +795,7 @@ Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou
 | 8 | (390) `admin_dan` : `/admin/validations` | Une colonne, valider possible | `admin.approvals.row.<id>` |
 | 9 | Zoom du navigateur 200 % sur `/connexion` et `/compte` | Aucun défilement horizontal, rien de masqué | — |
 | 10 | (test) `ariaSnapshot()` de `/observations` | Chaque contrôle a un nom accessible ; `grid` avec `aria-rowcount` ; régions `navigation`, `banner`, `main` | `grid` |
+| 11 | Ouvrir une ligne avec `Entrée` puis presser `e` avant la fin du chargement de la fiche (réponse retenue) | Aucune navigation tant que la fiche charge ; dès qu'elle est prête, le formulaire `/observations/<id>/modifier` s'ouvre | `grid.row.<id>`, `panel.obs` |
 
 ### P47 Secteurs et coordinateurs — web
 
