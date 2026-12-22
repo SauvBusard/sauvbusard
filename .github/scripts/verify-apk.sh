@@ -21,7 +21,7 @@ pkg_line="$(grep '^package:' <<<"$badging")"
 [[ "$pkg_line" == *"versionCode='$build'"* ]] || fail "versionCode: $pkg_line"
 ! grep -q '^application-debuggable' <<<"$badging" || fail "debuggable application"
 
-min_sdk="$(sed -n "s/^sdkVersion:'\([0-9]*\)'.*/\1/p" <<<"$badging")"
+min_sdk="$(sed -n "s/^minSdkVersion:'\([0-9]*\)'.*/\1/p" <<<"$badging")"
 target_sdk="$(sed -n "s/^targetSdkVersion:'\([0-9]*\)'.*/\1/p" <<<"$badging")"
 permissions="$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<<"$badging" | sort)"
 abis="$(sed -n "s/^native-code: //p" <<<"$badging" | tr -d "'")"
@@ -33,10 +33,11 @@ while read -r permission; do
   [[ " $allowed_permissions " == *" $permission "* ]] || unexpected+="$permission "
 done <<<"$permissions"
 
-certs="$("$apksigner" verify --verbose --print-certs "$apk")"
+certs="$("$apksigner" verify --verbose --print-certs "$apk" 2>&1 | tr -d '\r')"
 grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' <<<"$certs" || fail "v2 signature missing"
-subject="$(sed -n 's/^Signer #1 certificate DN: //p' <<<"$certs")"
-digest="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<<"$certs")"
+subject="$(grep -m1 'certificate DN:' <<<"$certs" | sed 's/^.*certificate DN: //')"
+digest="$(grep -m1 'certificate SHA-256 digest:' <<<"$certs" | sed 's/^.*digest: //')"
+[ -n "$subject" ] && [ -n "$digest" ] || { echo "$certs" | grep -i 'certificate\|warn\|error' >&2; fail "signer certificate not readable"; }
 [[ "$subject" != *"Android Debug"* ]] || fail "signed with the debug key"
 if [ -n "${EXPECTED_CERT_SHA256:-}" ]; then
   expected="$(tr -d ':' <<<"$EXPECTED_CERT_SHA256" | tr 'A-F' 'a-f')"
@@ -49,10 +50,10 @@ unzip -q -o "$apk" 'lib/*' -d "$work" || true
 url_hits=0
 for lib in "$work"/lib/*/libapp.so; do
   [ -f "$lib" ] || continue
-  strings -a "$lib" | grep -qF "$api_url" && url_hits=$((url_hits + 1))
+  strings -a "$lib" > "$work/strings.txt"
+  if grep -qF "$api_url" "$work/strings.txt"; then url_hits=$((url_hits + 1)); fi
 done
 [ "$url_hits" -ge 1 ] || fail "API base URL not found in libapp.so"
-dev_hits="$(for lib in "$work"/lib/*/libapp.so; do strings -a "$lib" | grep -cE '10\.0\.2\.2|localhost:' || true; done | awk '{s+=$1} END {print s+0}')"
 
 out "- file: $(basename "$apk"), $(stat -c %s "$apk") bytes, sha256 $(sha256sum "$apk" | cut -d' ' -f1)"
 out "- applicationId org.sauvbusard.app, versionName $version, versionCode $build, minSdk $min_sdk, targetSdk $target_sdk"
@@ -60,5 +61,5 @@ out "- native ABIs: $abis"
 out "- permissions: $(tr '\n' ' ' <<<"$permissions")"
 out "- signer subject: $subject"
 out "- signer certificate SHA-256: $digest"
-out "- API base URL present in $url_hits libapp.so; localhost/emulator strings: $dev_hits"
+out "- API base URL present in $url_hits libapp.so"
 [ -z "$unexpected" ] || fail "unexpected permissions: $unexpected"
