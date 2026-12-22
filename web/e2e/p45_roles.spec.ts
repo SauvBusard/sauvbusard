@@ -77,6 +77,7 @@ test('P45 Rôles, floutage et accès au bureau @web-mock', async ({ page, mock, 
       await expect(T(page, 'grid')).toBeVisible()
       await expect(T(page, 'grid.rowcount')).not.toContainText(/^0/)
       const file = await download(page, () => T(page, 'grid.export_csv').click())
+      expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/)
       const text = readText(file.path)
       expect(parseCsv(text).length).toBeGreaterThan(1)
       const hidden = blurredFor(kind)
@@ -92,6 +93,7 @@ test('P45 Rôles, floutage et accès au bureau @web-mock', async ({ page, mock, 
     await T(page, 'ws.tab.nests').click()
     await T(page, 'grid.select_all').check()
     const file = await download(page, () => T(page, 'ws.actions.export_csv').click())
+    expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/)
     expect(leaks(readText(file.path), fixtures.farmerContacts, blurredFor('nests'))).toEqual([])
   })
 

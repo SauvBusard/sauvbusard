@@ -287,6 +287,7 @@ Anonyme, puis `obs_alice` aux étapes 11-12.
 | 10 | `SELECT * FROM range(1000000)`, exécuter | « 100 000 premières lignes affichées » ; « Annuler » disponible pendant l'exécution ; défilement jusqu'à la dernière ligne affichée | `sql.result.truncated`, `sql.cancel` |
 | 11 | Onglet « Historique » | Les requêtes des étapes précédentes, la plus récente en tête ; clic = rechargée | `sql.tab.history`, `sql.history.row.0` |
 | 12 | Connecté `obs_alice` : « Enregistrer… » nom « Bilan 54 » ; menu « Mes requêtes » | Requête listée ; (test) `GET /me/views?kind=sql` la contient | `sql.save`, `views.name`, `views.confirm`, `sql.saved`, `sql.saved.row.0` |
+| 12b | « Mes requêtes » > « Gérer mes requêtes… » > « Supprimer » sur « Bilan 54 », confirmer ; « Annuler » dans le toast | Liste vide (« Aucune requête enregistrée »), puis « Bilan 54 » revient | `sql.saved.manage`, `sql.saved.manage.dialog`, `sql.saved.delete.0`, `sql.saved.delete.confirm`, `toast.undo` |
 | 13 | « Charger un fichier CSV » : `qa/fixtures/local.csv` | Table `fichier_local` dans le schéma, bandeau « Données privées chargées dans cet onglet » ; `SELECT count(*) FROM fichier_local` = 3 ; le lien de partage ne contient pas le fichier | `sql.load_file`, `sql.local_banner`, `sql.schema.table.fichier_local` |
 
 ### P18 Export RGPD — app
@@ -758,6 +759,57 @@ Connecté `admin_dan` (session 2FA). Fichier `qa/fixtures/secteur_sud.geojson` (
 | 5 | « Utilisateurs » > fiche `obs_bruno` > rôle « Observateur » | Rôle mis à jour, secteurs vidés | `admin.user.role` |
 | 6 | « Journal » | `sector_created`, `sector_updated`, `sector_deleted`, `role_changed` par `admin_dan` | `admin.audit.row.0` |
 
+### P48 Sessions actives, conflit, corbeille, journal, fiche exacte, quota — web
+
+Doublure d'API (`web-mock`). Connectée `obs_alice` (étapes 1 à 6), puis `admin_dan` (session 2FA, étapes 7 à 11) ; `obs_alice` à l'étape 12.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `/compte/securite` : section « Sessions actives » | Trois sessions (navigateurs et application), la session courante porte « Cette session » ; aucune adresse IP | `account.sessions`, `account.sessions.list`, `account.sessions.row.<i>`, `account.sessions.row.<i>.current` |
+| 2 | « Déconnecter » sur une autre session, confirmer | Session retirée de la liste ; (test) `DELETE /me/sessions/{id}` une fois | `account.sessions.row.<i>.revoke`, `account.sessions.confirm` |
+| 3 | « Déconnecter les autres sessions », une seule confirmation | Ne reste que la session courante, le bouton disparaît ; (test) un `DELETE` par autre session | `account.sessions.revoke_others`, `account.sessions.confirm` |
+| 4 | « Déconnecter » sur la session courante | La confirmation prévient « vous serez déconnecté » ; écran de connexion | `account.sessions.row.0.revoke`, `auth.login.screen` |
+| 5 | Modifier une observation dont une autre personne a changé la version entre-temps (le test avance `updated_at` et `updated_by`), enregistrer | Dialogue « Dernière modification par <pseudonyme> il y a … (jj/mm/aaaa hh:mm) » ; sans pseudonyme : « un autre utilisateur » ; « Prendre l'actuelle » ferme | `conflict.dialog`, `conflict.take_theirs` |
+| 6 | Mettre à la corbeille un nid qui a des visites et des poussins ; `/corbeille` de son auteur | Mention « avec N visites et poussins » (« avec 1 visite ou poussin » pour 1), libellé du serveur affiché tel quel | `trash.row.<id>.children` |
+| 7 | `/admin` avec un compte en attente depuis 40 jours, puis 2 jours | « Le plus ancien attend depuis 40 jours », ton d'avertissement (`data-tone="warning"`) à partir de 7 jours ; sinon neutre | `admin.summary.pending.age` |
+| 8 | `/admin/secteurs` | Colonne « Nids de la saison 2026 » égale au nombre de nids du secteur | `admin.sectors.row.<id>.season_count` |
+| 9 | `/admin/journal`, onglet « Accès exacts », filtre « Type de cible » = nid, puis identifiant | Requête avec `entity_type` puis `entity_id` ; URL `journal=acces&cible=nest&cibleid=<id>` | `admin.audit.tab.access`, `admin.audit.filter.target_type`, `admin.audit.filter.target_id` |
+| 10 | Fiche d'un nid puis d'une observation, « Plus d'actions » > « Voir le journal de cet élément » (administrateur) | Journal ouvert sur « Accès exacts », filtre prérempli | `nest.audit_link`, `obs.audit_link` |
+| 11 | Fiche d'un nid, « Plus d'actions » > « Exporter la fiche exacte (CSV) » | La confirmation indique que l'accès est enregistré dans le journal d'audit ; fichier `sauvbusard_fiche-exacte_<code>_<date>.csv` d'une ligne ; requête `exact=true&nest_id=<id>` ; ligne ajoutée au journal | `nest.export_sheet`, `nest.export_sheet.confirm` |
+| 12 | Fiche d'un nid dont `obs_alice` ne voit que la position floutée | Aucune entrée « Exporter la fiche exacte » ni lien du journal | `nest.more` |
+| 13 | `/compte/donnees` | « Espace de stockage » : quota de photos (50 Mio dans la doublure) et vidéo utilisée | `account.storage`, `account.storage.photo_quota`, `account.storage.video_usage` |
+| 14 | Modifier une observation, déposer une photo alors que le quota est atteint, enregistrer | « Quota de photos atteint : supprimez d'anciennes photos (la corbeille compte aussi) puis réessayez. » ; aucune photo ajoutée | `upload.dropzone`, `upload.item.0.status` |
+
+### P49 Reconnexion en place, garde de sortie, colonnes masquées, messages d'erreur — web
+
+Doublure d'API (`web-mock`), connectée `obs_alice`.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Formulaire de modification d'une observation, saisir 13 ; (test) la session serveur disparaît | Fenêtre « Session expirée » avec le compte ; la saisie reste dans le formulaire ; rien d'enregistré | `session.reauth`, `entry.obs.count` |
+| 2 | Se reconnecter avec les identifiants d'un autre compte (le test réécrit le pseudonyme) | « Reconnectez-vous avec le compte obs_alice… », fenêtre ouverte, saisie conservée | `session.reauth.password`, `session.reauth.submit`, `session.reauth.error` |
+| 3 | Bon mot de passe | Fenêtre fermée ; la saisie est conservée, l'enregistrement suivant aboutit une seule fois (`PUT` avec `If-Match`) | `session.reauth.submit` |
+| 4 | Même situation, « Abandonner la saisie » | Écran de connexion, rien d'enregistré | `session.reauth.abandon` |
+| 4b | Session expirée au moment même d'enregistrer (`Ctrl+Entrée`) | La fenêtre de reconnexion s'ouvre (voir écarts : aujourd'hui déconnexion) | `session.reauth` |
+| 5 | Fiche d'observation > « Modifier », saisir, bouton Précédent du navigateur | Confirmation « Des modifications ne sont pas enregistrées… » ; refuser : on reste, saisie conservée ; accepter : on quitte sans enregistrer | `entry.obs.screen` |
+| 6 | Saisie non enregistrée, fermer l'onglet | L'événement `beforeunload` est annulable (avertissement du navigateur) | |
+| 7 | Fenêtre de 1024 px, `/observations` | « n colonnes masquées » ; menu « Colonnes » > « Tout afficher » : toutes les colonnes, le bouton devient « Masquer selon la largeur » | `grid.hidden_cue`, `grid.columns`, `grid.columns.show_all` |
+| 8 | Fiche d'observation avec une réponse 403, 409, 412, 422, 429, 500, 502, 503, 504 (corps anglais du serveur) | Message français propre au statut (« Vous n'avez pas les droits nécessaires… », « Trop de requêtes… », « Erreur du serveur… », etc.), aucun texte du serveur, titre `h1` « Impossible de charger l'observation » | `obs.error` |
+| 9 | Même fiche : réseau coupé | « Connexion impossible au serveur. » ; écran « introuvable » | `obs.error` |
+| 10 | Même fiche : réponse 404 | Écran « introuvable », sans texte du serveur | `obs.not_found` |
+
+Noms de fichiers exportés (toutes les étapes d'export de P16, P17, P32, P37, P38, P40, P42, P45) : `sauvbusard_<objet>_<filtres>_<aaaa-mm-jj>.<csv|png|parquet>`, vérifié par expression régulière sur le nom reçu.
+
+### P50 Fiche exacte d'un nid sur le serveur réel — web
+
+Cible `web` (serveur réel). Connecté `coord_chloe` pour l'export ; `admin_dan` (code calculé) et `obs_alice` par l'API.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Fiche de `NEST_BRUNO` > « Plus d'actions » > « Exporter la fiche exacte (CSV) », confirmer | Fichier `sauvbusard_fiche-exacte_<code>_<date>.csv` : en-tête et une ligne contenant l'identifiant du nid | `nest.export_sheet`, `nest.export_sheet.confirm` |
+| 2 | (test) `GET /admin/audit?entity_type=nest&entity_id=<nid>` et `entity_type=export` | Lignes au nom de `coord_chloe` ; `entity_id` seul : 422 | |
+| 3 | (test) Admin crée un secteur éloigné et y nomme `obs_alice` coordinatrice ; `GET /exports/nests.csv?exact=true&nest_id=<nid>` par elle | 403 ; 404 pour un nid inexistant ; 403 aussi après retour au rôle observateur ; le secteur est supprimé en fin de test | |
+
 ### Automatisation web (T70)
 
 Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`), `web-mock` (site statique et API simulée par `web/e2e/support/mock/`, étiquette `@web-mock`), `web-chrome` (Google Chrome, étiquette `@web-chrome`). `qa/run.sh --only web` lance les trois (Chrome ignoré s'il est absent) ; `qa/run.sh --only web-mock` ne demande ni serveur ni seed.
@@ -778,6 +830,11 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P45 | `p45_roles.spec.ts` | `web-mock` | automatisé |
 | P46 | `p46_a11y.spec.ts` | `web-mock` | automatisé ; le zoom 200 % est émulé par une fenêtre de 720 x 450 ; le thème sombre est contrôlé par les ratios de contraste des jetons |
 | P47 | `p47_sectors.spec.ts` | `web-mock` | automatisé |
+| P48 | `p48_server_fields.spec.ts` | `web-mock` | automatisé |
+| P49 | `p49_session_guards.spec.ts` | `web-mock` | automatisé ; `step.bug` P49.4b |
+| P50 | `p50_exact_sheet.spec.ts` | `web` | automatisé |
+
+Étape optionnelle de `qa/run.sh --only web` : la vérification de la politique de sécurité de contenu (`web/scripts/csp-check.sh`, `web/scripts/csp.spec.ts`) construit le site avec une API fictive, le sert avec `deploy/web/Caddyfile` dans l'image `caddy:2-alpine` et joue carte, analyse, atelier SQL, export PNG, encodage de photo, compte et administration dans Chromium en collectant toute violation. Elle ne tourne que si Docker répond (`docker info`) ; sinon un message l'indique et l'étape est ignorée. `QA_SKIP_CSP=1` la désactive ; la sortie est dans `artifacts/<run>/web/csp.log` et un échec fait échouer la cible.
 
 Clés réelles à retenir : `ws.layer.secteurs`, `ws.layer.densite`, `ws.layer.mailles` ; `filters.option.add.<clé>` ; `ws.actions.clear` ; les champs de date et d'heure sont des textes `jj/mm/aaaa` et `hh:mm`.
 
@@ -840,6 +897,19 @@ Clés réelles à retenir : `ws.layer.secteurs`, `ws.layer.densite`, `ws.layer.m
 | Suppression de compte : délai de grâce, annulation, effacement immédiat | P31 |
 | Administration web : comptes, validations au clavier, comptes morts, stockage, état, corbeille en lot, journal, anciennes routes | P32 |
 | Secteurs et coordinateurs (import GeoJSON) | P47 |
+| Sessions actives (liste, révocation, autres sessions, session courante) | P48 |
+| Conflit de version avec nom du dernier éditeur | P39, P48 |
+| Corbeille : nid avec visites et poussins | P48 |
+| Tuile d'ancienneté des comptes en attente, colonne de saison des secteurs | P48 |
+| Journal des accès exacts : filtre de cible et lien depuis une fiche | P48 |
+| Fiche exacte d'un nid (confirmation, audit, droits) | P48, P50 |
+| Quota de photos, espace de stockage | P48 |
+| Reconnexion en place, retour arrière et fermeture avec saisie non enregistrée | P49 |
+| Colonnes masquées selon la largeur | P49 |
+| Messages d'erreur français (403, 404, 409, 412, 422, 429, 5xx, réseau) | P49 |
+| Noms de fichiers exportés | P16, P17, P32, P37, P38, P40, P42, P45 |
+| Requête SQL enregistrée : suppression et annulation | P17 |
+| Groupes de signalements clos : décision et date | P34 |
 | Règles de la communauté : acceptation à l'inscription, nouvelle version | P33 |
 | Signalement : observation, nid, photo, vidéo, profil ; motifs, commentaire, unicité, limite, hors ligne, Mes signalements | P33 |
 | Mise en retrait automatique à 3 signalements | P33, P34 |
