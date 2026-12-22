@@ -46,7 +46,7 @@ on:
       - '.github/actions/**'
       - '.github/workflows/qa.yml'
   push:
-    branches: [main]
+    branches: [main, ci/sharded-qa]
     paths:
       - 'app/**'
       - 'server/**'
@@ -313,6 +313,8 @@ jobs:
           name: qa-site
           path: site
       - run: chmod +x bin/sauvbusard-server
+      - name: ffmpeg for the video scenario
+        run: sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Run shard
         env:
           QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
