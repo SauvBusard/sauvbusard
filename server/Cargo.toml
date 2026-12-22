@@ -15,30 +15,30 @@ name = "sauvbusard-server"
 path = "src/main.rs"
 
 [dependencies]
-aes-gcm = "0.10"
-argon2 = "0.5"
+aes-gcm = "0.11"
+argon2 = "0.6"
 axum = { version = "0.8", features = ["multipart"] }
-base64 = "0.22"
+base64 = "0.23"
 bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive", "env"] }
 csv = "1"
-hkdf = "0.12"
+hkdf = "0.13"
 http-body = "1"
 http-body-util = "0.1"
-hmac = "0.12"
+hmac = "0.13"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
 object_store = { version = "0.14", default-features = false, features = ["aws", "fs"] }
-rand = "0.8"
+rand = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha1 = "0.10"
-sha2 = "0.10"
+sha1 = "0.11"
+sha2 = "0.11"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate"] }
 subtle = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "fs", "io-util", "sync"] }
-tower-http = { version = "0.6", features = ["cors", "trace", "limit", "compression-gzip"] }
+tower-http = { version = "0.7", features = ["cors", "trace", "limit", "compression-gzip"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v7"] }

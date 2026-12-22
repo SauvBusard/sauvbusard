@@ -4,20 +4,38 @@ updates:
     directory: /server
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
     groups:
+      rustcrypto:
+        patterns: [sha2, sha1, hmac, hkdf, digest, aes-gcm, argon2, password-hash, subtle, crypto-common, cipher, aead]
+      rand:
+        patterns: [rand, rand_core, rand_chacha, getrandom]
       cargo-minor-patch:
         update-types: [minor, patch]
   - package-ecosystem: pub
     directory: /app
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
     groups:
       pub-minor-patch:
         update-types: [minor, patch]
   - package-ecosystem: npm
-    directories: [/web, /qa, /brand]
+    directory: /web
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directories: [/qa, /brand]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
@@ -25,6 +43,7 @@ updates:
     directories: [/, /.github/actions/jpegli-wasm, /.github/actions/media-hook-cache]
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
     groups:
       actions:
         patterns: ['*']
@@ -32,6 +51,7 @@ updates:
     directories: [/server, /deploy/web, /deploy/backup, /deploy/garage]
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
     ignore:
       - dependency-name: emscripten/emsdk
     groups:

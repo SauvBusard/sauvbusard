@@ -70,8 +70,8 @@ impl Challenges {
 }
 
 fn rand_bytes() -> [u8; 32] {
-    use rand::RngCore;
+    use rand::Rng;
     let mut b = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut b);
+    rand::rng().fill_bytes(&mut b);
     b
 }

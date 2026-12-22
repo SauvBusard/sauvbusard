@@ -5,7 +5,7 @@ use crate::domain::spec::{self, Obj, row_json};
 use crate::domain::store::{ELIGIBLE_USER, eligibility_cutoff};
 use crate::domain::time;
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc, Weekday};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde_json::{Map, Value, json};
 use sha2::Sha256;
 use sqlx::{QueryBuilder, Row, Sqlite, SqlitePool};

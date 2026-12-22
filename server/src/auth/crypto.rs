@@ -4,7 +4,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac};
-use rand::Rng;
+use rand::RngExt;
 use sha1::Sha1;
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
@@ -45,7 +45,7 @@ impl AccountKeys {
         let nonce: [u8; 12] = rand::random();
         let ct = cipher
             .encrypt(
-                Nonce::from_slice(&nonce),
+                &Nonce::from(nonce),
                 Payload {
                     msg: plaintext,
                     aad: user_id.as_bytes(),
@@ -66,7 +66,7 @@ impl AccountKeys {
         Aes256Gcm::new_from_slice(&self.enc)
             .ok()?
             .decrypt(
-                Nonce::from_slice(nonce),
+                &Nonce::try_from(nonce).ok()?,
                 Payload {
                     msg: ct,
                     aad: user_id.as_bytes(),
@@ -76,7 +76,7 @@ impl AccountKeys {
     }
 
     fn mac(&self, kind: &str, normalized: &str) -> Hmac<Sha256> {
-        let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(&self.pepper).expect("hmac key");
+        let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(&self.pepper).expect("hmac key");
         mac.update(kind.as_bytes());
         mac.update(&[0]);
         mac.update(normalized.as_bytes());
@@ -154,9 +154,9 @@ pub fn new_totp_secret() -> [u8; 20] {
 }
 
 fn random_base32(len: usize) -> String {
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     (0..len)
-        .map(|_| char::from(B32[rng.gen_range(0..32)]))
+        .map(|_| char::from(B32[rng.random_range(0..32)]))
         .collect()
 }
 
@@ -178,7 +178,7 @@ pub fn normalize_code(code: &str) -> String {
 }
 
 pub fn hotp(secret: &[u8], counter: u64, digits: u32) -> String {
-    let mut mac = <Hmac<Sha1> as Mac>::new_from_slice(secret).expect("hmac key");
+    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(secret).expect("hmac key");
     mac.update(&counter.to_be_bytes());
     let h = mac.finalize().into_bytes();
     let offset = (h[19] & 0x0f) as usize;

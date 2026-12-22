@@ -4,7 +4,7 @@ Boucle à suivre par un agent (ou un humain) pour atteindre zéro échec sur `do
 
 ## 1. Prérequis (Linux)
 
-Flutter 3.50 (fvm), Rust 1.99, Node 24 + pnpm, `xvfb-run`, GTK 3, clang, cmake, ninja. Une seule fois : `rtk pnpm -C qa install && rtk pnpm -C qa exec playwright install chromium` (Chromium fourni par Playwright ; aucun Chrome système requis). En CI : `playwright install --with-deps chromium`.
+Flutter 3.50 (fvm), Rust 1.100, Node 24 + pnpm, `xvfb-run`, GTK 3, clang, cmake, ninja. Une seule fois : `rtk pnpm -C qa install && rtk pnpm -C qa exec playwright install chromium` (Chromium fourni par Playwright ; aucun Chrome système requis). En CI : `playwright install --with-deps chromium`.
 
 ## 2. Lancer
 
