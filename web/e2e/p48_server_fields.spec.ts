@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { download, readText } from './support/web'
 import { makeMedia } from './support/media'
+import { BASE_NOW } from './support/mock/fixtures.js'
 
 const ids = fixtures.ids
 const input = (page: Page, id: string) => page.locator(`input[data-testid="${id}"], textarea[data-testid="${id}"], [data-testid="${id}"] input, [data-testid="${id}"] textarea`).first()
@@ -88,7 +89,8 @@ test('P48 Sessions actives, conflit, corbeille, journal, fiche exacte, quota @we
 
   await step('P48.07', 'Accueil admin : le plus ancien compte en attente, ton d’avertissement à 7 jours', async () => {
     await signIn(page, 'admin_dan', { code: TOTP, next: '/admin' })
-    await expect(T(page, 'admin.summary.pending.age')).toHaveText('Le plus ancien attend depuis 40 jours')
+    const waited = 40 + Math.floor((Date.now() - BASE_NOW) / 86_400_000)
+    await expect(T(page, 'admin.summary.pending.age')).toHaveText(`Le plus ancien attend depuis ${waited} jours`)
     await expect(T(page, 'admin.summary.pending.age')).toHaveAttribute('data-tone', 'warning')
     for (const u of mock.state.users.filter((x: { status: string; created_at: string }) => x.status === 'pending')) u.created_at = new Date(Date.now() - 2 * 86400000).toISOString()
     await page.reload()
