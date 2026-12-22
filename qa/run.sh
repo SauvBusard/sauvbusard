@@ -54,6 +54,7 @@ mkdir -p "$run_dir"
 ln -sfn "$run_id" "$QA/artifacts/latest"
 tmp="$(mktemp -d)"
 pids=()
+spec_index=0
 
 stop_pid() {
   local pid="$1"
@@ -192,11 +193,14 @@ playwright_run() {
   mkdir -p "$run_dir/$out"
   local grep_args=()
   [[ -n "$scenario" ]] && grep_args=(--grep "$scenario")
-  [[ -n "$shard" ]] && grep_args+=(--shard "$shard")
   local spec name part
   for spec in "$ROOT"/web/e2e/*.spec.ts; do
     grep -qE "$tag" "$spec" || continue
     if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$spec"; then continue; fi
+    if [[ -n "$shard" ]]; then
+      spec_index=$((spec_index + 1))
+      [[ $(((spec_index - 1) % ${shard#*/} + 1)) == "${shard%/*}" ]] || continue
+    fi
     name="$(basename "$spec" .spec.ts)"
     part="$run_dir/$out/part-$project-$name.json"
     QA_RUN_DIR="$run_dir" \
@@ -221,7 +225,7 @@ target_app() {
   local status=0 file
   for file in "$ROOT"/app/integration_test/p*_test.dart; do
     if [[ -n "$scenario" ]] && ! grep -qE "$scenario" "$file"; then continue; fi
-    if [[ -n "$file_filter" && "$(basename "$file")" != "$file_filter"* ]]; then continue; fi
+    if [[ -n "$file_filter" && ! "$(basename "$file")" =~ ^($file_filter) ]]; then continue; fi
     fresh_server "app-$(basename "$file" _test.dart)"
     (
       cd "$ROOT/app"

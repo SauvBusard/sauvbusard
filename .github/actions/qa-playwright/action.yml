@@ -12,6 +12,3 @@ runs:
     - if: steps.playwright.outputs.cache-hit != 'true'
       shell: bash
       run: pnpm -C qa exec playwright install --with-deps chromium
-    - if: steps.playwright.outputs.cache-hit == 'true'
-      shell: bash
-      run: pnpm -C qa exec playwright install-deps chromium

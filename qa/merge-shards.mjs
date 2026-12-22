@@ -18,6 +18,15 @@ function copyTree(from, to, shard) {
   }
 }
 
+export function addEvidence(evidenceDir, outDir) {
+  if (!existsSync(evidenceDir)) return
+  for (const shard of readdirSync(evidenceDir).sort()) {
+    const base = join(evidenceDir, shard)
+    if (!statSync(base).isDirectory()) continue
+    for (const target of TARGETS) if (existsSync(join(base, target))) copyTree(join(base, target), join(outDir, target), shard)
+  }
+}
+
 export function mergeShards(shardsDir, outDir) {
   mkdirSync(outDir, { recursive: true })
   const ran = new Set()
@@ -77,8 +86,9 @@ export function renderSummary(steps, runUrl, brokenJobs) {
 }
 
 function main() {
-  const [shardsDir, outDir] = process.argv.slice(2).map((p) => resolve(p))
+  const [shardsDir, outDir, evidenceDir] = process.argv.slice(2).map((p) => resolve(p))
   const ran = mergeShards(shardsDir, outDir)
+  if (evidenceDir) addEvidence(evidenceDir, outDir)
   const broken = Object.entries(JSON.parse(process.env.QA_NEEDS ?? '{}'))
     .filter(([, v]) => v.result !== 'success' && v.result !== 'skipped')
     .map(([k, v]) => `${k}=${v.result}`)

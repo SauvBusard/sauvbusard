@@ -3,20 +3,40 @@ name: QA
 on:
   workflow_dispatch:
     inputs:
+      tier:
+        description: smoke (critical scenarios) or full (every scenario)
+        type: choice
+        options: [full, smoke]
+        default: full
       target:
         description: Targets to run
         type: choice
         options: [all, app, web, web-mock]
         default: all
       scenario:
-        description: Scenario regex, for example P12 (empty runs everything)
+        description: Scenario regex, for example P12 (overrides the smoke list)
         type: string
         default: ""
       ref:
         description: Branch, tag or SHA to test (empty uses the dispatched ref)
         type: string
         default: ""
+  workflow_call:
+    inputs:
+      tier:
+        type: string
+        default: full
+      target:
+        type: string
+        default: all
+      scenario:
+        type: string
+        default: ""
+      ref:
+        type: string
+        default: ""
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'app/**'
       - 'server/**'
@@ -37,7 +57,7 @@ on:
       - '.github/workflows/qa.yml'
 
 concurrency:
-  group: qa-${{ inputs.ref || github.ref }}
+  group: qa-${{ inputs.ref || github.ref }}-${{ inputs.tier || (contains(github.event.pull_request.labels.*.name, 'qa-full') && 'full' || 'smoke') }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -46,6 +66,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   SQLX_OFFLINE: "true"
+  QA_TIER: ${{ inputs.tier || (contains(github.event.pull_request.labels.*.name, 'qa-full') && 'full' || 'smoke') }}
   QA_TARGET: ${{ inputs.target || 'all' }}
   QA_SCENARIO: ${{ inputs.scenario }}
   QA_API_PORT: "18787"
@@ -55,45 +76,108 @@ env:
 
 jobs:
   plan:
+    if: github.event.action != 'labeled' || github.event.label.name == 'qa-full'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
+      tier: ${{ steps.matrix.outputs.tier }}
+      limit: ${{ steps.matrix.outputs.limit }}
+      any: ${{ steps.matrix.outputs.any }}
       app: ${{ steps.matrix.outputs.app }}
       app_matrix: ${{ steps.matrix.outputs.app_matrix }}
       web: ${{ steps.matrix.outputs.web }}
+      web_matrix: ${{ steps.matrix.outputs.web_matrix }}
+      web_scenario: ${{ steps.matrix.outputs.web_scenario }}
       web_mock: ${{ steps.matrix.outputs.web_mock }}
+      mock_matrix: ${{ steps.matrix.outputs.mock_matrix }}
+      mock_scenario: ${{ steps.matrix.outputs.mock_scenario }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ inputs.ref }}
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        with:
+          filters: |
+            app:
+              - 'app/**'
+            web:
+              - 'web/**'
+            shared:
+              - 'server/**'
+              - 'qa/**'
+              - 'docs/api/openapi.yaml'
+              - '.github/actions/**'
+              - '.github/workflows/qa.yml'
       - uses: ./.github/actions/qa-node
       - run: pnpm -C qa test
       - id: matrix
+        env:
+          F_APP: ${{ steps.filter.outputs.app }}
+          F_WEB: ${{ steps.filter.outputs.web }}
+          F_SHARED: ${{ steps.filter.outputs.shared }}
+          EVENT: ${{ github.event_name }}
         run: |
+          all=false
+          case "$EVENT" in pull_request|push) ;; *) all=true ;; esac
+          [ "$F_SHARED" = true ] && all=true
           want() { [ "$QA_TARGET" = all ] || [ "$QA_TARGET" = "$1" ]; }
+          touched() { [ "$all" = true ] || [ "$1" = true ]; }
           app=false; web=false; web_mock=false
-          want app && app=true
-          want web && web=true
-          if [ "$QA_TARGET" = all ] || [ "$QA_TARGET" = web-mock ]; then web_mock=true; fi
-          files=()
+          if want app && touched "$F_APP"; then app=true; fi
+          if want web && touched "$F_WEB"; then web=true; fi
+          if { [ "$QA_TARGET" = all ] || [ "$QA_TARGET" = web-mock ]; } && touched "$F_WEB"; then web_mock=true; fi
+          smoke=false
+          if [ "$QA_TIER" = smoke ] && [ -z "$QA_SCENARIO" ]; then smoke=true; fi
+          if [ "$QA_TIER" = full ]; then groups=8; web_n=3; mock_n=3; limit=25; else groups=2; web_n=1; mock_n=1; limit=15; fi
+          web_scenario="$QA_SCENARIO"; mock_scenario="$QA_SCENARIO"
+          if [ "$smoke" = true ]; then
+            web_scenario="$(jq -r '.web' qa/smoke.json)"
+            mock_scenario="$(jq -r '."web-mock"' qa/smoke.json)"
+          fi
+          : > files.tsv
           for f in app/integration_test/p*_test.dart; do
+            b="$(basename "$f")"
+            if [ "$smoke" = true ] && ! jq -e --arg b "$b" '.app | map(. + "_test.dart") | index($b)' qa/smoke.json > /dev/null; then continue; fi
             if [ -n "$QA_SCENARIO" ] && ! grep -qE "$QA_SCENARIO" "$f"; then continue; fi
-            files+=("$(basename "$f")")
+            printf '%s\t%s\n' "$b" "$(stat -c %s "$f")" >> files.tsv
           done
-          if [ ${#files[@]} -eq 0 ]; then app=false; fi
-          matrix="$(printf '%s\n' "${files[@]}" | jq -Rsc '[split("\n")[] | select(length > 0) | {file: ., name: sub("_test.dart$"; "")}] | {include: .}')"
+          [ -s files.tsv ] || app=false
+          app_matrix="$(jq -Rsc --argjson g "$groups" '
+            [split("\n")[] | select(length > 0) | split("\t") | {file: .[0], size: (.[1] | tonumber)}]
+            | sort_by(-.size)
+            | reduce .[] as $f ([range(0; $g) | {load: 0, files: []}];
+                (to_entries | min_by(.value.load).key) as $i
+                | .[$i].load += $f.size | .[$i].files += [$f.file])
+            | [to_entries[] | select(.value.files | length > 0) | {name: "g\(.key + 1)", files: (.value.files | join("|"))}]
+            | {include: .}' files.tsv)"
+          shards() { seq 1 "$1" | jq -Rsc --argjson n "$1" '{include: [split("\n")[] | select(length > 0) | {shard: ., total: $n}]}'; }
+          any=false
+          if [ "$app" = true ] || [ "$web" = true ] || [ "$web_mock" = true ]; then any=true; fi
           {
+            echo "tier=$QA_TIER"
+            echo "limit=$limit"
+            echo "any=$any"
             echo "app=$app"
             echo "web=$web"
             echo "web_mock=$web_mock"
-            echo "app_matrix=$matrix"
+            echo "app_matrix=$app_matrix"
+            echo "web_matrix=$(shards "$web_n")"
+            echo "mock_matrix=$(shards "$mock_n")"
+            echo "web_scenario=$web_scenario"
+            echo "mock_scenario=$mock_scenario"
           } >> "$GITHUB_OUTPUT"
 
   server:
     needs: plan
+    if: needs.plan.outputs.any == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,20 +187,21 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
+          shared-key: qa-release
           save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
       - run: cargo build --release --locked --manifest-path server/Cargo.toml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qa-server
           path: server/target/release/sauvbusard-server
-          retention-days: 3
+          retention-days: 1
           if-no-files-found: error
 
   site:
     needs: plan
     if: needs.plan.outputs.web == 'true' || needs.plan.outputs.web_mock == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,17 +222,16 @@ jobs:
         with:
           name: qa-site
           path: qa-dist-*
-          retention-days: 3
+          retention-days: 1
           if-no-files-found: error
 
   app:
     needs: [plan, server]
     if: needs.plan.outputs.app == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
     strategy:
       fail-fast: false
-      max-parallel: 16
       matrix: ${{ fromJSON(needs.plan.outputs.app_matrix) }}
     name: app ${{ matrix.name }}
     steps:
@@ -158,7 +242,7 @@ jobs:
       - name: System packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-dev libsqlite3-dev clang cmake ninja-build pkg-config libsecret-1-dev libegl1 libegl-mesa0 libgl1-mesa-dri
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-dev libsqlite3-dev libsecret-1-dev clang cmake ninja-build pkg-config libegl1 libegl-mesa0 libgl1-mesa-dri
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
@@ -175,28 +259,44 @@ jobs:
       - run: chmod +x bin/sauvbusard-server
       - name: App bundle (switch point)
         run: app/tool/gen.sh
-      - name: Run scenario file
+      - name: Run scenario files
         env:
           QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
-        run: qa/run.sh --only app --file "${{ matrix.file }}" ${QA_SCENARIO:+--scenario "$QA_SCENARIO"}
+          QA_FILES: ${{ matrix.files }}
+        run: qa/run.sh --only app --file "$QA_FILES" ${QA_SCENARIO:+--scenario "$QA_SCENARIO"}
+      - name: Result marker
+        if: always()
+        run: |
+          mkdir -p qa/artifacts/shard
+          echo '{}' > qa/artifacts/shard/shard.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: qa-shard-app-${{ matrix.name }}
+          name: qa-result-app-${{ matrix.name }}
+          path: |
+            qa/artifacts/shard/shard.json
+            qa/artifacts/shard/*/steps.jsonl
+            qa/artifacts/shard/*/playwright.json
+            qa/artifacts/shard/*/exit_code
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: qa-evidence-app-${{ matrix.name }}
           path: qa/artifacts/shard/
-          retention-days: 14
+          retention-days: 7
           if-no-files-found: warn
 
   web:
     needs: [plan, server, site]
     if: needs.plan.outputs.web == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
     strategy:
       fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6]
-    name: web ${{ matrix.shard }}/6
+      matrix: ${{ fromJSON(needs.plan.outputs.web_matrix) }}
+    name: web ${{ matrix.shard }}/${{ matrix.total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -217,25 +317,41 @@ jobs:
         env:
           QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
           QA_WEB_DIST: ${{ github.workspace }}/site/qa-dist-web
-        run: qa/run.sh --only web --shard "${{ matrix.shard }}/6" ${QA_SCENARIO:+--scenario "$QA_SCENARIO"}
+          QA_SCEN: ${{ needs.plan.outputs.web_scenario }}
+        run: qa/run.sh --only web --shard "${{ matrix.shard }}/${{ matrix.total }}" ${QA_SCEN:+--scenario "$QA_SCEN"}
+      - name: Result marker
+        if: always()
+        run: |
+          mkdir -p qa/artifacts/shard
+          echo '{}' > qa/artifacts/shard/shard.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: qa-shard-web-${{ matrix.shard }}
+          name: qa-result-web-${{ matrix.shard }}
+          path: |
+            qa/artifacts/shard/shard.json
+            qa/artifacts/shard/*/steps.jsonl
+            qa/artifacts/shard/*/playwright.json
+            qa/artifacts/shard/*/exit_code
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: qa-evidence-web-${{ matrix.shard }}
           path: qa/artifacts/shard/
-          retention-days: 14
+          retention-days: 7
           if-no-files-found: warn
 
   web-mock:
     needs: [plan, server, site]
     if: needs.plan.outputs.web_mock == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
     strategy:
       fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    name: web-mock ${{ matrix.shard }}/3
+      matrix: ${{ fromJSON(needs.plan.outputs.mock_matrix) }}
+    name: web-mock ${{ matrix.shard }}/${{ matrix.total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -256,18 +372,35 @@ jobs:
         env:
           QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
           QA_WEB_DIST: ${{ github.workspace }}/site/qa-dist-mock
-        run: qa/run.sh --only web-mock --shard "${{ matrix.shard }}/3" ${QA_SCENARIO:+--scenario "$QA_SCENARIO"}
+          QA_SCEN: ${{ needs.plan.outputs.mock_scenario }}
+        run: qa/run.sh --only web-mock --shard "${{ matrix.shard }}/${{ matrix.total }}" ${QA_SCEN:+--scenario "$QA_SCEN"}
+      - name: Result marker
+        if: always()
+        run: |
+          mkdir -p qa/artifacts/shard
+          echo '{}' > qa/artifacts/shard/shard.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: qa-shard-web-mock-${{ matrix.shard }}
+          name: qa-result-web-mock-${{ matrix.shard }}
+          path: |
+            qa/artifacts/shard/shard.json
+            qa/artifacts/shard/*/steps.jsonl
+            qa/artifacts/shard/*/playwright.json
+            qa/artifacts/shard/*/exit_code
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: qa-evidence-web-mock-${{ matrix.shard }}
           path: qa/artifacts/shard/
-          retention-days: 14
+          retention-days: 7
           if-no-files-found: warn
 
   report:
     needs: [plan, server, site, app, web, web-mock]
-    if: always() && needs.plan.result == 'success'
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.any == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -278,26 +411,43 @@ jobs:
       - uses: ./.github/actions/qa-node
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: qa-shard-*
+          pattern: qa-result-*
           path: shards
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: qa-evidence-*
+          path: evidence
       - name: Merge
         env:
           QA_NEEDS: ${{ toJSON(needs) }}
         run: |
-          mkdir -p shards
+          mkdir -p shards evidence
           status=0
-          node qa/merge-shards.mjs shards merged || status=$?
-          node qa/coverage.mjs > merged/coverage.log 2>&1 || {
-            status=1
-            echo "BROKEN coverage: $(tail -1 merged/coverage.log)"
-            printf '\nCouverture QA en échec : %s\n' "$(tail -1 merged/coverage.log)" >> merged/summary.md
-          }
-          [ -f merged/summary.md ] && cat merged/summary.md >> "$GITHUB_STEP_SUMMARY"
+          node qa/merge-shards.mjs shards merged evidence || status=$?
+          if [ "$QA_TIER" = full ] && [ -z "$QA_SCENARIO" ]; then
+            node qa/coverage.mjs > merged/coverage.log 2>&1 || {
+              status=1
+              echo "BROKEN coverage: $(tail -1 merged/coverage.log)"
+              printf '\nCouverture QA en échec : %s\n' "$(tail -1 merged/coverage.log)" >> merged/summary.md
+            }
+          fi
+          printf '\nPalier : %s\n' "$QA_TIER" >> merged/summary.md
+          cat merged/summary.md >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: qa-merged
+          path: |
+            merged/failures.json
+            merged/report.json
+            merged/summary.md
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: qa-merged-evidence
           path: merged/
-          retention-days: 14
+          retention-days: 7
           if-no-files-found: warn
