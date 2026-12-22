@@ -23,6 +23,7 @@ export interface Me {
   accepted_terms_version: string | null;
   terms_required: boolean;
   video_bytes_used?: number;
+  photo_bytes_used?: number;
 }
 
 export interface TokenPair {

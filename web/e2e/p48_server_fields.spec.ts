@@ -165,9 +165,11 @@ test('P48 Sessions actives, conflit, corbeille, journal, fiche exacte, quota @we
 
   await step('P48.13', 'Espace de stockage : quota de photos et jauge vidéo', async () => {
     alice.video_bytes_used = 67108864
+    alice.photo_bytes_used = 10485760
     await page.goto('/compte/donnees')
     await expect(T(page, 'account.storage')).toBeVisible()
     await expect(T(page, 'account.storage.photo_quota')).toContainText('50')
+    await expect(T(page, 'account.storage.photo_usage')).toContainText('10')
     await expect(T(page, 'account.storage.video_usage')).toContainText('64')
   })
 })

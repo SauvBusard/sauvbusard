@@ -10,6 +10,15 @@ export interface Toast {
 
 export const toasts = $state<{ items: Toast[] }>({ items: [] });
 
+export const modals = $state<{ stack: HTMLElement[] }>({ stack: [] });
+
+export function enterModal(el: HTMLElement): () => void {
+  modals.stack = [...modals.stack, el];
+  return () => {
+    modals.stack = modals.stack.filter((m) => m !== el);
+  };
+}
+
 let seq = 0;
 
 export function toast(message: string, options: { tone?: ToastTone; undo?: Toast['undo'] } = {}): number {

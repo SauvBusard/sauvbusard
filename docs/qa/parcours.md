@@ -777,7 +777,7 @@ Doublure d'API (`web-mock`). Connectée `obs_alice` (étapes 1 à 6), puis `admi
 | 10 | Fiche d'un nid puis d'une observation, « Plus d'actions » > « Voir le journal de cet élément » (administrateur) | Journal ouvert sur « Accès exacts », filtre prérempli | `nest.audit_link`, `obs.audit_link` |
 | 11 | Fiche d'un nid, « Plus d'actions » > « Exporter la fiche exacte (CSV) » | La confirmation indique que l'accès est enregistré dans le journal d'audit ; fichier `sauvbusard_fiche-exacte_<code>_<date>.csv` d'une ligne ; requête `exact=true&nest_id=<id>` ; ligne ajoutée au journal | `nest.export_sheet`, `nest.export_sheet.confirm` |
 | 12 | Fiche d'un nid dont `obs_alice` ne voit que la position floutée | Aucune entrée « Exporter la fiche exacte » ni lien du journal | `nest.more` |
-| 13 | `/compte/donnees` | « Espace de stockage » : quota de photos (50 Mio dans la doublure) et vidéo utilisée | `account.storage`, `account.storage.photo_quota`, `account.storage.video_usage` |
+| 13 | `/compte/donnees` | « Espace de stockage » : quota de photos (50 Mio dans la doublure) et photos et vidéo utilisées | `account.storage`, `account.storage.photo_quota`, `account.storage.photo_usage`, `account.storage.video_usage` |
 | 14 | Modifier une observation, déposer une photo alors que le quota est atteint, enregistrer | « Quota de photos atteint : supprimez d'anciennes photos (la corbeille compte aussi) puis réessayez. » ; aucune photo ajoutée | `upload.dropzone`, `upload.item.0.status` |
 
 ### P49 Reconnexion en place, garde de sortie, colonnes masquées, messages d'erreur — web

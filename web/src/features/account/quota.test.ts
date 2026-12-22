@@ -22,6 +22,7 @@ describe('quotas', () => {
     expect(usageOf(3, 2)?.ratio).toBe(1);
     expect(usageOf(undefined, 2)).toBeNull();
     expect(usageOf(1, null)).toBeNull();
+    expect(usageOf(10 * 1024 * 1024, photoQuotaBytes({ photo_quota_bytes_per_user: 50 * 1024 * 1024 }))?.ratio).toBeCloseTo(0.2);
   });
 
   it('turns a 409 photo_quota_exceeded into a French message', () => {

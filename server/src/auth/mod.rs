@@ -112,6 +112,11 @@ pub async fn me_json(
     .bind(id)
     .fetch_one(&mut *conn)
     .await?;
+    let photo_bytes: i64 =
+        sqlx::query_scalar("SELECT COALESCE(SUM(bytes), 0) FROM photos WHERE author_id = ?")
+            .bind(id)
+            .fetch_one(&mut *conn)
+            .await?;
     Ok(json!({
         "id": u.get::<String, _>("id"),
         "pseudonym": u.get::<String, _>("pseudonym"),
@@ -133,6 +138,7 @@ pub async fn me_json(
         "accepted_terms_version": accepted_terms,
         "terms_required": !terms_current,
         "video_bytes_used": video_bytes,
+        "photo_bytes_used": photo_bytes,
     }))
 }
 

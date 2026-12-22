@@ -85,7 +85,7 @@
   const existing = $derived({ photos: record?.photos?.length ?? 0, videos: record?.videos?.length ?? 0 });
   const remaining = $derived(remainingFor('observation', existing, ref?.media_limits));
   const dirty = $derived(JSON.stringify(draft) !== baseline || queue.items.length > 0);
-  trackUnsaved(() => dirty && !saving);
+  trackUnsaved(() => dirty, () => saving || queue.uploading);
   const sensitive = $derived(isSensitive(draft.breeding));
   const list = $derived(orderedErrors(errors));
 

@@ -211,7 +211,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       totp_enabled: u.totp_enabled, mfa_session: u.totp_enabled && u.mfaSession !== false, recovery_codes_remaining: u.recovery_codes_remaining, deletion_due_at: u.deletion_due_at,
       pending_approvals: admin ? state.users.filter((x) => x.status === 'pending').length : null,
       open_reports: admin ? openReportGroups().length : null,
-      accepted_terms_version: u.accepted_terms_version, terms_required: u.accepted_terms_version !== '2026-12-21', video_bytes_used: u.video_bytes_used ?? 0,
+      accepted_terms_version: u.accepted_terms_version, terms_required: u.accepted_terms_version !== '2026-12-21', video_bytes_used: u.video_bytes_used ?? 0, photo_bytes_used: u.photo_bytes_used ?? 0,
     };
   };
 

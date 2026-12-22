@@ -413,3 +413,35 @@ async fn coordinators_edit_inside_their_sector_only() {
         "loin@example.test"
     );
 }
+
+#[tokio::test]
+async fn a_stale_result_names_the_last_editor_unless_the_caller_blocked_them() {
+    let app = TestApp::seeded().await;
+    let path = format!("/nests/{NEST}");
+    let old = version(&app, &path, ALICE).await;
+    let (_, v) = batch(
+        &app,
+        COORD,
+        vec![json!({"op": "update", "type": "nest", "id": NEST, "if_match": old, "changes": {"remarks": "coord edit"}})],
+    )
+    .await;
+    assert_eq!(statuses(&v), ["applied"]);
+    let op = json!({"op": "update", "type": "nest", "id": NEST, "if_match": old, "changes": {"remarks": "mine"}});
+    let (_, v) = batch(&app, ALICE, vec![op.clone()]).await;
+    assert_eq!(statuses(&v), ["stale"]);
+    let r = &v["results"][0];
+    assert_eq!(r["error"]["code"], "stale");
+    assert_eq!(r["error"]["updated_at"], r["record"]["updated_at"]);
+    assert_eq!(r["error"]["updated_by_pseudonym"], "coord_test");
+    assert!(r["error"].get("server_record").is_none());
+
+    let (s, _) = app
+        .put(&format!("/me/blocks/{COORD}"), ALICE, json!({}))
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    let (_, v) = batch(&app, ALICE, vec![op]).await;
+    assert_eq!(
+        v["results"][0]["error"]["updated_by_pseudonym"],
+        Value::Null
+    );
+}

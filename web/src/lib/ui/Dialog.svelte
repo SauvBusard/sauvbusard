@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import XIcon from '@lucide/svelte/icons/x';
   import IconButton from './IconButton.svelte';
+  import { enterModal } from './toasts.svelte';
 
   let {
     open = $bindable(false),
@@ -40,6 +41,7 @@
     if (open && !dialog.open) {
       opener = document.activeElement;
       dialog.showModal();
+      leaveModal = enterModal(dialog);
       const target = dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog.querySelector<HTMLElement>('h2');
       target?.focus();
     } else if (!open && dialog.open) {
@@ -47,7 +49,13 @@
     }
   });
 
+  let leaveModal: (() => void) | null = null;
+
+  $effect(() => () => leaveModal?.());
+
   function finish() {
+    leaveModal?.();
+    leaveModal = null;
     open = false;
     onclose?.();
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus();

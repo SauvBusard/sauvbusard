@@ -3,7 +3,7 @@
   import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
   import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
   import IconButton from './IconButton.svelte';
-  import { dismissToast, toasts, type Toast } from './toasts.svelte';
+  import { dismissToast, modals, toasts, type Toast } from './toasts.svelte';
 
   const timers = new Map<number, { left: number; start: number; handle: ReturnType<typeof setTimeout> | null }>();
 
@@ -32,12 +32,23 @@
     for (const id of [...timers.keys()]) if (!toasts.items.some((t) => t.id === id)) timers.delete(id);
   });
 
+  let host = $state<HTMLDivElement>();
+  let home: HTMLElement | null = null;
+
+  $effect(() => {
+    if (!host) return;
+    home ??= host.parentElement;
+    const target = modals.stack.at(-1) ?? home;
+    if (target && host.parentElement !== target) target.appendChild(host);
+  });
+
   async function undo(t: Toast) {
     dismissToast(t.id);
     await t.undo?.();
   }
 </script>
 
+<div class="host" bind:this={host}>
 <div class="region" aria-live="polite" aria-relevant="additions">
   {#each toasts.items.filter((t) => t.tone !== 'error') as t (t.id)}
     {@render item(t)}
@@ -47,6 +58,7 @@
   {#each toasts.items.filter((t) => t.tone === 'error') as t (t.id)}
     {@render item(t)}
   {/each}
+</div>
 </div>
 
 {#snippet item(t: Toast)}
@@ -68,6 +80,9 @@
 {/snippet}
 
 <style>
+  .host {
+    display: contents;
+  }
   .region {
     position: fixed;
     left: var(--space-4);

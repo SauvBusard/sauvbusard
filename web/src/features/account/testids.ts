@@ -81,6 +81,7 @@ export const TID = {
   storage: {
     section: 'account.storage',
     photoQuota: 'account.storage.photo_quota',
+    photoUsage: 'account.storage.photo_usage',
     videoUsage: 'account.storage.video_usage',
   },
   delete: {
