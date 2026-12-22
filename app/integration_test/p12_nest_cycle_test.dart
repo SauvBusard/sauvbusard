@@ -259,6 +259,7 @@ void main() {
       await tapQa(tester, 'nest_detail.photo.source.gallery');
       await revealQa(tester, 'nest_detail.photo.0');
       await expectPending(tester, 0, timeout: const Duration(seconds: 30));
+      tick(tester);
       await tapQa(tester, 'nest_detail.photo.0.delete');
       await tapQa(tester, 'nest_detail.photo.confirm');
       await waitFor(tester, byQa('nest_detail.toast'));
@@ -267,6 +268,7 @@ void main() {
     });
 
     await qaBug(tester, 'P12.16b', 'Photo de nid : annuler la suppression', 'nest-photo-undo-not-restored', () async {
+      tick(tester);
       await tapQa(tester, 'nest_detail.undo');
       await revealQa(tester, 'nest_detail.photo.0');
     });

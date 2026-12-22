@@ -158,7 +158,7 @@ void main() {
       while (true) {
         final reports = await alice.get(tester, '/api/v1/me/reports') as Map<String, dynamic>;
         if ((reports['items'] as List).any((r) => r['target_type'] == 'photo')) break;
-        if (DateTime.now().isAfter(deadline)) fail('signalement hors ligne non envoyé');
+        if (DateTime.now().isAfter(deadline)) fail('signalement hors ligne non envoyé : ${reports['items']}');
         await tester.pump(const Duration(milliseconds: 500));
       }
     });
@@ -228,7 +228,7 @@ void main() {
       await expectAbsent(tester, 'obs_detail.author_hidden');
     });
 
-    await qaStep(tester, 'P33.17', 'Hors ligne : le masquage demande une connexion', () async {
+    await qaStep(tester, 'P33.17', 'Hors ligne : le masquage est mis en attente puis envoyé', () async {
       if (byQa('obs_detail.author').evaluate().isEmpty) {
         await relaunchApp(tester);
         await waitFor(tester, byQa('shell.nav.map'));
@@ -240,10 +240,18 @@ void main() {
       await tapQa(tester, 'profile.more');
       await tapQa(tester, 'profile.block');
       await tapQa(tester, 'block.confirm');
-      await waitFor(tester, find.text('Hors ligne : le masquage nécessite une connexion'));
-      await setOnline(tester, true);
-      final blocks = await alice.get(tester, '/api/v1/me/blocks') as Map<String, dynamic>;
+      await waitFor(tester, byQa('profile.blocked'));
+      var blocks = await alice.get(tester, '/api/v1/me/blocks') as Map<String, dynamic>;
       expect(blocks['items'], isEmpty);
+      await setOnline(tester, true);
+      final deadline = DateTime.now().add(qaWait());
+      while ((blocks['items'] as List).isEmpty) {
+        if (DateTime.now().isAfter(deadline)) fail('masquage hors ligne non envoyé');
+        await tester.pump(const Duration(milliseconds: 500));
+        blocks = await alice.get(tester, '/api/v1/me/blocks') as Map<String, dynamic>;
+      }
+      await tapQa(tester, 'profile.unblock');
+      await waitGone(tester, byQa('profile.blocked'));
     });
 
     await qaStep(tester, 'P33.18', 'API : 21e signalement refusé', () async {

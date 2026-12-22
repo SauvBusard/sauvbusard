@@ -74,6 +74,8 @@ void main() {
     });
 
     await qaStep(tester, 'P28.07', 'Compte refusé', () async {
+      await tapQa(tester, 'shell.nav.settings');
+      await tester.pump(const Duration(seconds: 2));
       await logoutViaSettings(tester);
       await loginFromLoginScreen(tester, 'obs_refuse');
       await waitFor(tester, byQa('account.blocked.screen'));
