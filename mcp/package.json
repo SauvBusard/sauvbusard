@@ -1,0 +1,42 @@
+{
+  "name": "sauvbusard-mcp",
+  "version": "0.1.0",
+  "description": "Serveur MCP local pour écrire et exécuter des requêtes SQL DuckDB sur les données SauvBusard (accès réservé aux membres validés, jeton personnel)",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "sauvbusard-mcp": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SauvBusard/sauvbusard.git",
+    "directory": "mcp"
+  },
+  "scripts": {
+    "gen": "node scripts/gen-fallback.mjs",
+    "build": "node scripts/gen-fallback.mjs && tsc -p tsconfig.build.json && node scripts/postbuild.mjs",
+    "typecheck": "node scripts/gen-fallback.mjs && tsc --noEmit -p .",
+    "test": "node scripts/gen-fallback.mjs && vitest run"
+  },
+  "dependencies": {
+    "@duckdb/node-api": "^2.0.1-r.2",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@11.1.2"
+}
