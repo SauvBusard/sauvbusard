@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import '../onboarding/tutorial_screen.dart';
 import 'about_screen.dart';
 import 'audit_screen.dart';
 import 'blocked_screen.dart';
@@ -31,6 +32,7 @@ List<RouteBase> settingsRoutes() => [
   _page('/settings/reports', (_, _) => const MyReportsScreen()),
   _page('/settings/delete', (_, _) => const DeleteAccountScreen()),
   _page('/settings/audit', (_, _) => const AuditScreen()),
+  _page('/settings/tutorial', (_, _) => const TutorialScreen()),
   _page('/about', (_, _) => const AboutScreen()),
   ...trashRoutes(),
 ];

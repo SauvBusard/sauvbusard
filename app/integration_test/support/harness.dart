@@ -29,6 +29,7 @@ import 'package:sauvbusard/core/db/database.dart' show AppDatabase;
 import 'package:sauvbusard/core/db/db_provider.dart';
 import 'package:sauvbusard/core/sync/sync_engine.dart' show syncPhaseProvider;
 import 'package:sauvbusard/core/ui/ui.dart' show SbPressable;
+import 'package:sauvbusard/features/onboarding/onboarding_controller.dart' show onboardingPromptsProvider;
 import 'qa_step.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 
@@ -56,10 +57,14 @@ Finder byQaPrefix(String prefix) => find.byWidgetPredicate((w) {
 String qaKeyOf(Finder finder) =>
     ((finder.evaluate().first.widget.key) as ValueKey<String>).value;
 
+List<Override> _prompts(bool tutorial) =>
+    tutorial ? const [] : [onboardingPromptsProvider.overrideWithValue(false)];
+
 Future<void> launchApp(
   WidgetTester tester, {
   List<Override> overrides = const [],
   Size logicalSize = const Size(412, 892),
+  bool tutorial = false,
 }) async {
   tester.view.devicePixelRatio = 1.0;
   tester.view.physicalSize = logicalSize;
@@ -74,7 +79,7 @@ Future<void> launchApp(
     qaMode: false,
     qaArtifactsDir: env.qaArtifactsDir,
   );
-  await runBusard(config: config, overrides: overrides);
+  await runBusard(config: config, overrides: [..._prompts(tutorial), ...overrides]);
   await tester.pump(const Duration(milliseconds: 200));
 }
 
@@ -1246,9 +1251,10 @@ Future<String> createObservationApi(
   return id;
 }
 
-Future<void> relaunchApp(WidgetTester tester) async {
+Future<void> relaunchApp(WidgetTester tester, {bool tutorial = false}) async {
   final c = containerOf(tester);
   final overrides = <Override>[
+    ..._prompts(tutorial),
     tokenStoreProvider.overrideWithValue(c.read(tokenStoreProvider)),
     connectivityProvider.overrideWithValue(c.read(connectivityProvider)),
     offlineHttpClientProvider.overrideWithValue(c.read(offlineHttpClientProvider)),

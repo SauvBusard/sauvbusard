@@ -16,6 +16,8 @@ import '../../core/ui/map_tiles.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../capture/location_picker_screen.dart' show defaultMapCenter;
+import '../onboarding/onboarding_controller.dart';
+import '../onboarding/tutorial_model.dart';
 import 'geo.dart';
 import 'map_controls.dart';
 import 'map_keys.dart';
@@ -458,10 +460,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           open: _legendOpen,
                           active: filters.hasLayerFilters,
                           countText: countText,
-                          onTap: () => setState(() {
-                            _legendOpen = !_legendOpen;
-                            if (_legendOpen) _selected = null;
-                          }),
+                          onTap: () {
+                            setState(() {
+                              _legendOpen = !_legendOpen;
+                              if (_legendOpen) _selected = null;
+                            });
+                            if (_legendOpen) {
+                              ref.read(onboardingProvider.notifier).markTask(FirstStepTask.legend);
+                            }
+                          },
                         ),
                       ),
                     ),
