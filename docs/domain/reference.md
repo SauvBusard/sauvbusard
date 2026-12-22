@@ -179,7 +179,7 @@ Principe : l'application n'est pas un espace de stockage. Tout l'encodage se fai
 | Orientation | appliquée dans les pixels par l'appareil ; un fichier portant une orientation EXIF différente de 1 est refusé |
 | Image pleine | côté long ≤ 2048 px, côté court ≥ 64 px, ≤ 1 536 Kio (1 572 864 octets) |
 | Vignette | produite par l'appareil, côté long ≤ 400 px, même rapport largeur/hauteur que l'image pleine (écart ≤ 1 px), ≤ 100 Kio (102 400 octets) |
-| Qualité de l'encodeur (indicatif, appareil) | jpegli qualité 85, progressif, quantification adaptative, sans mode XYB ; vignette qualité 80 |
+| Qualité de l'encodeur (indicatif, appareil) | jpegli qualité 85, progressif, quantification adaptative, sans mode XYB ; vignette qualité 80 ; si le plafond d'octets est dépassé, la qualité descend par paliers de 5 jusqu'à 50 (`encodeJpegWithin`) |
 | Nombre | 6 par observation, 12 par fiche de nid |
 | Métadonnées | EXIF, XMP, IPTC, commentaires, ICC, MPF, miniatures JFIF et tout octet après la fin d'image retirés par le serveur |
 

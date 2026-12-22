@@ -5,3 +5,5 @@
 3. `web/wasm/jpegli/docker-build.sh` duplique l'image emsdk épinglée de `deploy/web/Dockerfile` ; lire l'image depuis le Dockerfile éviterait deux épingles à garder alignées. Dependabot ignore `emscripten/emsdk` car `build.sh` exige `EMSCRIPTEN_VERSION`.
 4. Les tests du plugin `busard_media` (`app-media`) supposent clang et ld présents sur `ubuntu-24.04` (image de runner GitHub) ; non vérifié ici, à confirmer au premier run.
 5. `LITESTREAM_METRICS_URL` n'est pas branché : le service `backup` n'expose pas de métriques (`deploy/backup/litestream.yml` sans `addr`). À traiter avec l'administration système si le propriétaire veut l'état de la réplication.
+
+Résolu au 2026-12-22 : 1 (`docs/architecture.md` §9.1 et §15 réécrits ; `.github/actions/jpegli-wasm/action.yml`) ; 2 (`server/Dockerfile:12` (`--mount=type=cache`)). Détail dans `STATUS.md`.

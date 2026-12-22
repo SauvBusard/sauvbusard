@@ -68,40 +68,42 @@ Ratios calculés (WCAG 2.1) sur le fond indiqué. Seuils : 4,5 pour le texte, 3 
 | `--warning` | `#8A5A00` (texte), surface `#FDF3DC` avec `#7A4A00` 6,78 | 5,93 | `#E8B04B`, surface `#33290F` 7,33 | 8,03 | avertissements non bloquants |
 | `--info` | `#1F4E8C`, surface `#E7EEF8` 7,12 | 8,31 | `#9CC3F5`, surface `#1A2B40` 7,88 | 8,62 | informations, statut « localisé » |
 | `--focus` | `#1F6FEB` | 4,63 (surface), 4,29 (canvas), 3,98 (selected) | `#7FB2FF` | 7,26 | anneau de focus 2 px + décalage 2 px |
-| `--control-border` | `#8F8566` | 3,67 / 3,25 (muted) | `#5B7888` | 3,35 / 3,77 (canvas) | bord des champs, cases, interrupteurs |
+| `--control-border` | `#8F8566` | 3,67 / 3,25 (muted) | `#6F8796` | 3,67 sur `--surface-muted` | bord des champs, cases, interrupteurs |
 | `--border` | `#E2D7B3` | décoratif | `#2B3F4B` | décoratif | filets de séparation (jamais seule limite d'un contrôle) |
 
 Règles : une information n'est jamais portée par la couleur seule (icône, forme ou libellé l'accompagnent) ; l'or est un fond (texte encre) ou un trait, jamais un texte sur fond clair ; le rouge est réservé aux erreurs et suppressions (pas aux statuts « échec » des nids, qui ont leur propre teinte, §4.3).
 
 ### 4.2 Espèces (identiques à l'app et aux graphes)
 
-Les teintes de `app/lib/core/reference/` et `web/src/lib/species.ts` sont conservées (l'utilisateur reconnaît une espèce d'un support à l'autre). Variante sombre pour les graphes en thème sombre seulement là où le contraste graphique (3:1 sur `#16252E`) manque.
+Source de vérité : `docs/design/app.md` § 2.4 (valeurs) et `brand/tokens.json` (fichier source dont le code de l'app est généré par `brand/tokens.mjs`). Le site lit une copie, `web/src/styles/brand.json`, qui porte les mêmes valeurs en attendant sa génération automatique ; en cas d'écart, `docs/design/app.md` puis `brand/tokens.json` font foi. L'ancienne palette « Tableau 10 » (`#1f77b4`, `#2ca02c`…) est abandonnée.
 
-| Espèce | Abrév. | Clair | sur blanc | Sombre | sur `#16252E` |
-|---|---|---|---|---|---|
-| Busard cendré `pygargus` | BC | `#1f77b4` | 4,82 | `#4C9BD6` | 5,21 |
-| Busard Saint-Martin `cyaneus` | BSM | `#2ca02c` | 3,40 | `#2ca02c` | 4,61 |
-| Busard des roseaux `aeruginosus` | BDR | `#d62728` | 5,02 | `#E05A5B` | 4,32 |
-| Busard pâle `macrourus` | BP | `#9467bd` | 4,26 | `#B39DDB` | 6,55 |
-| Busard de Maillard `maillardi` | BM | `#8c564b` | 5,92 | `#B07A6E` | 4,38 |
-| Indéterminé `unknown` | B? | `#7f7f7f` | 4,00 | `#9E9E9E` | 5,86 |
+| Espèce | Abrév. | Clair | Sombre (sur `#16252E` et `#0F1A21`) |
+|---|---|---|---|
+| Busard cendré `pygargus` | BC | `#1F5FA6` | `#7DB3F0` |
+| Busard Saint-Martin `cyaneus` | BSM | `#0F7A5C` | `#5CCB9F` |
+| Busard des roseaux `aeruginosus` | BDR | `#B8461B` | `#F39468` |
+| Busard pâle `macrourus` | BP | `#8E4585` | `#D99ACB` |
+| Busard de Maillard `maillardi` | BM | `#6F5B2E` | `#CDB57A` |
+| Indéterminé `unknown` | B? | `#5E6A72` | `#A9B4BB` |
 
-Sur la carte, la lisibilité ne dépend pas du fond (plan clair, plan sombre, orthophoto) : chaque symbole a un contour de 1,5 px (`#FFFFFF` sur le plan clair, `#0F1A21` sur l'orthophoto et le plan sombre), et l'abréviation (BC, BSM…) apparaît dans les infobulles, la légende et les tableaux. Dans les tableaux, la pastille d'espèce est toujours suivie du nom.
+Les rapports de contraste et les motifs de graphe (plein, hachures, points, croisillons, vide) sont dans `docs/design/app.md` § 2.4. Sur la carte, la lisibilité ne dépend pas du fond (plan clair, plan sombre, orthophoto) : chaque symbole a un contour de 1,5 px (`#FFFFFF` sur le plan clair, `#0F1A21` sur l'orthophoto et le plan sombre), et l'abréviation (BC, BSM…) apparaît dans les infobulles, la légende et les tableaux. Dans les tableaux, la pastille d'espèce est toujours suivie du nom.
 
 ### 4.3 Statuts de nid
 
-Forme et libellé avec chaque couleur (pastille de statut = icône + texte ; sur la carte, losange plein, creux ou barré). Contraste graphique sur blanc : `#7A909D` 3,33, `#1F4E8C` 8,31, `#8A5A00` 5,93, `#14503F` 9,34, `#7A3B33` 8,40 ; l'or (1,82 sur blanc) est toujours bordé d'encre. Sur `#16252E` : toutes les teintes sombres ≥ 6,9.
+Source de vérité : `docs/design/app.md` § 2.5 et `brand/tokens.json` (`nestStatus`), copie `web/src/styles/brand.json`. Un nid est un carré arrondi (l'observation est un disque) ; le statut se lit par la couleur de fond, le glyphe et le libellé, jamais par la couleur seule.
 
-| Statut | Symbole | Clair | Sombre |
+| Statut | Fond | Glyphe | Forme |
 |---|---|---|---|
-| `suspected` Nid supposé | losange creux pointillé | `#7A909D` | `#A9BAC4` |
-| `located` Nid localisé | losange creux | `#1F4E8C` | `#9CC3F5` |
-| `marked` Jalonné | losange plein + point | `#8A5A00` | `#E8B04B` |
-| `protected` Protégé | losange plein | `#14503F` | `#6FCFA6` |
-| `fledged` Jeunes à l'envol | losange plein or, contour encre | `#F2B632` | `#F2B632` |
-| `fledged_cleared` Envol, enclos retiré | losange creux or épais, bordé d'encre 1 px | `#F2B632` | `#F2B632` |
-| `failed_protected` Protégé en échec | losange barré | `#7A3B33` | `#E39A8E` |
-| `failed` Nid en échec | losange creux barré | `#7A3B33` | `#E39A8E` |
+| `suspected` Nid supposé | `#FFFFFF`, bordure pointillée `#5E6A72` | `?` `#5E6A72` | creux pointillé |
+| `located` Nid localisé | `#F2B632`, bordure encre | cible `#0F1A21` | plein |
+| `marked` Nid jalonné | `#A65800` | jalon `#FFFFFF` | plein + point |
+| `protected` Protégé | `#14503F` | bouclier `#FFFFFF` | plein |
+| `fledged` Jeunes à l'envol | `#155E75` | aile `#FFFFFF` | plein |
+| `fledged_cleared` Envol, enclos retiré | `#155E75` | coche `#FFFFFF` | creux |
+| `failed_protected` Protégé en échec | `#B3261E` | bouclier brisé `#FFFFFF` | barré |
+| `failed` Nid en échec | `#5C1A14` | croix `#FFFFFF` | creux barré |
+
+Les variantes sombres, contrastes et étapes de la frise sont dans `docs/design/app.md` § 2.5.
 
 Entité floutée : maille carrée de la grille `BLUR_GRID_M`, hachures à 45° de la couleur de l'espèce ou du statut, opacité 0,35, contour 1 px ; jamais de point.
 
