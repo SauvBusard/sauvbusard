@@ -2,6 +2,7 @@ ARG GARAGE_VERSION=v2.6.0
 FROM dxflrs/garage:${GARAGE_VERSION} AS garage
 
 FROM alpine:3
+RUN apk upgrade --no-cache
 COPY --from=garage /garage /usr/local/bin/garage
 RUN adduser -D -u 10001 garage \
  && install -d -o garage -g garage /var/lib/garage/meta /var/lib/garage/data
