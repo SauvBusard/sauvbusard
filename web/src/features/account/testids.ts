@@ -78,6 +78,11 @@ export const TID = {
     unblock: (id: string) => `account.blocked.row.${id}.unblock`,
   },
   export: 'account.export',
+  storage: {
+    section: 'account.storage',
+    photoQuota: 'account.storage.photo_quota',
+    videoUsage: 'account.storage.video_usage',
+  },
   delete: {
     open: 'account.delete',
     dialog: 'account.delete.dialog',

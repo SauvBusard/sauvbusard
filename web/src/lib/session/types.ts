@@ -22,6 +22,7 @@ export interface Me {
   open_reports: number | null;
   accepted_terms_version: string | null;
   terms_required: boolean;
+  video_bytes_used?: number;
 }
 
 export interface TokenPair {

@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   refresh_reused: 'Votre session a été fermée par sécurité : reconnectez-vous.',
   network: 'Connexion impossible au serveur.',
   validation: 'Certaines valeurs sont invalides.',
+  photo_quota_exceeded: 'Quota de photos atteint : supprimez d’anciennes photos (la corbeille compte aussi) puis réessayez.',
   unavailable: 'Service momentanément indisponible.',
 };
 

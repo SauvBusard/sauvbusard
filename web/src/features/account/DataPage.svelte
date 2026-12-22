@@ -2,6 +2,9 @@
   import DownloadIcon from '@lucide/svelte/icons/download';
   import { reference } from '../../app/reference.svelte';
   import { api } from '../../lib/api';
+  import { loadFullReference } from '../entry/refdata';
+  import Meter from '../../lib/ui/Meter.svelte';
+  import { photoQuotaBytes, photoQuotaLine, usageOf, videoQuotaBytes } from './quota';
   import { downloadText } from '../../lib/export/download';
   import { ApiError, manager, problemMessage, session } from '../../lib/session/index.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -17,6 +20,14 @@
 
   const graceDays = $derived(reference.value?.account_deletion_grace_days ?? 28);
   const totp = $derived(session.me?.totp_enabled ?? false);
+
+  let limits = $state<unknown>(null);
+  void loadFullReference().then(
+    (r) => (limits = r.media_limits),
+    () => undefined,
+  );
+  const photoQuota = $derived(photoQuotaBytes(limits));
+  const videoUsage = $derived(usageOf(session.me?.video_bytes_used, videoQuotaBytes(limits)));
 
   let exporting = $state(false);
   let exportError = $state<string | null>(null);
@@ -79,6 +90,13 @@
     <div class="row">
       <Button variant="secondary" icon={DownloadIcon} loading={exporting} onclick={download} testid={TID.export}>Télécharger mes données</Button>
     </div>
+  </Section>
+
+  <Section title="Espace de stockage" description="Ce que vos médias peuvent occuper sur le serveur." testid={TID.storage.section}>
+    <p data-testid={TID.storage.photoQuota}>{photoQuotaLine(photoQuota)}</p>
+    {#if videoUsage}
+      <Meter label="Vidéos" value={videoUsage.ratio * 100} high={90} text={videoUsage.text} testid={TID.storage.videoUsage} />
+    {/if}
   </Section>
 
   <Section title="Supprimer mon compte" description="Par défaut, le compte est supprimé après {graceDays} jours. Pendant ce délai vous pouvez annuler en vous reconnectant." tone="danger">
