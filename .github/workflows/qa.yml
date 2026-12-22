@@ -46,7 +46,7 @@ on:
       - '.github/actions/**'
       - '.github/workflows/qa.yml'
   push:
-    branches: [main, ci/sharded-qa]
+    branches: [main]
     paths:
       - 'app/**'
       - 'server/**'
@@ -88,6 +88,7 @@ jobs:
       any: ${{ steps.matrix.outputs.any }}
       app: ${{ steps.matrix.outputs.app }}
       app_matrix: ${{ steps.matrix.outputs.app_matrix }}
+      bundle: ${{ steps.matrix.outputs.bundle }}
       web: ${{ steps.matrix.outputs.web }}
       web_matrix: ${{ steps.matrix.outputs.web_matrix }}
       web_scenario: ${{ steps.matrix.outputs.web_scenario }}
@@ -134,7 +135,10 @@ jobs:
           if { [ "$QA_TARGET" = all ] || [ "$QA_TARGET" = web-mock ]; } && touched "$F_WEB"; then web_mock=true; fi
           smoke=false
           if [ "$QA_TIER" = smoke ] && [ -z "$QA_SCENARIO" ]; then smoke=true; fi
+          bundle=false
+          grep -q QA_BUILD_ONLY qa/run.sh && bundle=true
           if [ "$QA_TIER" = full ]; then groups=8; web_n=3; mock_n=3; limit=25; else groups=2; web_n=1; mock_n=1; limit=15; fi
+          if [ "$bundle" = true ] && [ "$QA_TIER" = full ]; then groups=6; fi
           web_scenario="$QA_SCENARIO"; mock_scenario="$QA_SCENARIO"
           if [ "$smoke" = true ]; then
             web_scenario="$(jq -r '.web' qa/smoke.json)"
@@ -164,6 +168,7 @@ jobs:
             echo "limit=$limit"
             echo "any=$any"
             echo "app=$app"
+            echo "bundle=$bundle"
             echo "web=$web"
             echo "web_mock=$web_mock"
             echo "app_matrix=$app_matrix"
@@ -225,9 +230,111 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  app-bundle:
+    needs: plan
+    if: needs.plan.outputs.app == 'true' && needs.plan.outputs.bundle == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libsqlite3-dev libsecret-1-dev clang cmake ninja-build pkg-config ffmpeg
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.x
+          cache: true
+      - uses: ./.github/actions/media-hook-cache
+        with:
+          scope: qa
+      - uses: ./.github/actions/qa-node
+      - name: Build the Linux test bundle once
+        env:
+          QA_BUILD_ONLY: "1"
+          QA_SERVER_BIN: /bin/true
+        run: |
+          qa/run.sh --only app
+          tar -C app/build/linux/x64/debug -czf app-bundle.tgz bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-app-bundle
+          path: app-bundle.tgz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  app-bundled:
+    needs: [plan, server, app-bundle]
+    if: needs.plan.outputs.app == 'true' && needs.plan.outputs.bundle == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.app_matrix) }}
+    name: app ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0t64 libsecret-1-0 libgles2 libegl1 libegl-mesa0 libgl1-mesa-dri ffmpeg
+      - uses: ./.github/actions/qa-node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-server
+          path: bin
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-app-bundle
+          path: dl
+      - run: |
+          chmod +x bin/sauvbusard-server
+          mkdir -p app/build/linux/x64/debug
+          tar -C app/build/linux/x64/debug -xzf dl/app-bundle.tgz
+      - name: Run scenario files
+        env:
+          QA_SERVER_BIN: ${{ github.workspace }}/bin/sauvbusard-server
+          QA_FILES: ${{ matrix.files }}
+          QA_SKIP_BUILD: "1"
+          QA_SKIP_GEN: "1"
+          QA_JOBS: "2"
+        run: qa/run.sh --only app --file "$QA_FILES" ${QA_SCENARIO:+--scenario "$QA_SCENARIO"}
+
+      - name: Result marker
+        if: always()
+        run: |
+          mkdir -p qa/artifacts/shard
+          echo '{}' > qa/artifacts/shard/shard.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qa-result-app-${{ matrix.name }}
+          path: |
+            qa/artifacts/shard/shard.json
+            qa/artifacts/shard/*/steps.jsonl
+            qa/artifacts/shard/*/playwright.json
+            qa/artifacts/shard/*/exit_code
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: qa-evidence-app-${{ matrix.name }}
+          path: qa/artifacts/shard/
+          retention-days: 7
+          if-no-files-found: warn
+
   app:
     needs: [plan, server]
-    if: needs.plan.outputs.app == 'true'
+    if: needs.plan.outputs.app == 'true' && needs.plan.outputs.bundle != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ fromJSON(needs.plan.outputs.limit) }}
     strategy:
@@ -403,7 +510,7 @@ jobs:
           if-no-files-found: warn
 
   report:
-    needs: [plan, server, site, app, web, web-mock]
+    needs: [plan, server, site, app-bundle, app-bundled, app, web, web-mock]
     if: always() && needs.plan.result == 'success' && needs.plan.outputs.any == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
