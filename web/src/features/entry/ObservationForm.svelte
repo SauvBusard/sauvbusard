@@ -238,7 +238,7 @@
         navigate(returnTo);
       }
     } catch (e) {
-      if (e instanceof ApiError && e.status === 412) await reportConflict(body);
+      if (e instanceof ApiError && e.status === 412) await reportConflict(body, e.problem?.updated_by_pseudonym ?? null);
       else if (e instanceof ApiError && e.status === 422) applyServerErrors(e);
       else banner = e instanceof ApiError && e.code === 'network' ? 'Connexion impossible au serveur.' : e instanceof ApiError ? (problemMessage(e)) : 'Enregistrement impossible.';
     } finally {
@@ -246,7 +246,7 @@
     }
   }
 
-  async function reportConflict(input: object) {
+  async function reportConflict(input: object, updatedBy: string | null) {
     const body = input as Record<string, unknown>;
     let current: ObservationRecord | null = null;
     try {
@@ -263,6 +263,7 @@
     };
     reportStale({
       title: 'Observation',
+      updatedBy,
       mine: changedFields(body, record as unknown as Record<string, unknown>),
       record: normalizedRecord(current as unknown as Record<string, unknown>),
       labels: CONFLICT_LABELS,

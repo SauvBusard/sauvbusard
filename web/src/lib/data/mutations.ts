@@ -28,6 +28,10 @@ export const BATCH_LIMIT = 200;
 export const BATCH_WINDOW_MS = 25;
 export const UNDO_DEPTH = 20;
 
+function pseudonymOf(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value : null;
+}
+
 export interface ConflictRow {
   field: string;
   label: string;
@@ -39,6 +43,7 @@ export interface Conflict {
   id: number;
   title: string;
   updatedAt: string | null;
+  updatedBy: string | null;
   rows: ConflictRow[];
   keepMine(): Promise<void>;
   takeTheirs(): void;
@@ -204,6 +209,7 @@ export class Mutator {
       id: ++this.sequence,
       title: options.label ?? 'Modification',
       updatedAt: version,
+      updatedBy: pseudonymOf(result.error?.updated_by_pseudonym ?? record.updated_by_pseudonym),
       rows: conflictRows(operation.changes ?? {}, record, options.labels, options.format),
       keepMine: async () => {
         this.removeConflict(conflict.id);
@@ -218,12 +224,13 @@ export class Mutator {
     this.deps.onChange();
   }
 
-  reportStale(input: { title: string; mine: Record<string, unknown>; record: Record<string, unknown> | null; labels?: Record<string, string>; format?: (field: string, value: unknown) => unknown; keepMine(version: string): Promise<void>; takeTheirs?(): void }): void {
+  reportStale(input: { title: string; mine: Record<string, unknown>; record: Record<string, unknown> | null; labels?: Record<string, string>; format?: (field: string, value: unknown) => unknown; updatedBy?: string | null; keepMine(version: string): Promise<void>; takeTheirs?(): void }): void {
     const version = typeof input.record?.updated_at === 'string' ? input.record.updated_at : null;
     const conflict: Conflict = {
       id: ++this.sequence,
       title: input.title,
       updatedAt: version,
+      updatedBy: pseudonymOf(input.updatedBy ?? input.record?.updated_by_pseudonym),
       rows: conflictRows(input.mine, input.record ?? {}, input.labels, input.format),
       keepMine: async () => {
         this.removeConflict(conflict.id);

@@ -61,6 +61,8 @@ export interface Problem {
   detail?: string;
   errors?: { field: string; message: string }[];
   server_record?: Record<string, unknown>;
+  updated_at?: string;
+  updated_by_pseudonym?: string | null;
 }
 
 export type Gate = 'deletion' | 'consent' | 'terms' | 'pending' | null;
