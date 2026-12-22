@@ -56,6 +56,11 @@ describe('auditDetail', () => {
     expect(auditDetail({ anything: 'x' }, { action: 'membership_card_verified' })).toEqual([]);
   });
 
+  it('labels the card state of an approval in French', () => {
+    expect(auditDetail({ membership_card: 'verified' }, { action: 'user_approved' })).toEqual([{ key: 'membership_card', label: 'Carte d’adhérent', value: 'Vérifiée' }]);
+    expect(auditDetail({ membership_card: 'not_required' }, { action: 'user_approved' })[0]?.value).toBe('Non requise');
+  });
+
   it('labels the three card actions in the journal', () => {
     expect(EVENT_LABEL.membership_card_viewed).toBe('a consulté la carte d’adhérent de');
     expect(EVENT_LABEL.membership_card_verified).toBe('a vérifié la carte d’adhérent de');
