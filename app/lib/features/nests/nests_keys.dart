@@ -17,6 +17,7 @@ abstract final class NestsKeys {
   static const detailFarmerContact = 'nest_detail.farmer_contact';
   static const detailEdit = 'nest_detail.edit';
   static const detailDelete = 'nest_detail.delete';
+  static const detailReport = 'nest_detail.report';
   static const detailDeleteConfirm = 'nest_detail.delete.confirm';
   static const transitionConfirm = 'nest_detail.transition.confirm';
   static const transitionNote = 'nest_detail.transition.note';

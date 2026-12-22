@@ -15,6 +15,8 @@ import '../../i18n/strings.g.dart';
 import '../capture/media/capture_media.dart';
 import '../capture/media/video_error_text.dart';
 import '../capture/video_trim_screen.dart';
+import '../community/moderation.dart';
+import '../community/report_sheet.dart';
 import 'nest_detail_sections.dart';
 import 'nest_lifecycle.dart';
 import 'nest_record.dart';
@@ -44,18 +46,32 @@ class NestDetailScreen extends ConsumerWidget {
               context.canPop() ? context.pop() : context.go('/nests'),
           actions: [
             const SyncStatusChip(),
-            if (editable)
+            if (data != null && (editable || data.nest.authorId != me?.id))
               SbOverflowMenu(
                 qaKey: NestsKeys.detailMore,
                 semanticLabel: t.nests.detail.more,
                 entries: [
-                  SbMenuEntry(
-                    qaKey: NestsKeys.detailDelete,
-                    label: t.nests.detail.delete_menu,
-                    icon: Icons.delete_outline_rounded,
-                    danger: true,
-                    onTap: () => _deleteNest(context, ref, data),
-                  ),
+                  if (data.nest.authorId != me?.id)
+                    SbMenuEntry(
+                      qaKey: NestsKeys.detailReport,
+                      label: t.nests.detail.report_menu,
+                      icon: Icons.flag_outlined,
+                      onTap: () => showReportSheet(
+                        context,
+                        target: ReportTarget.nest,
+                        targetId: data.nest.id,
+                        authorId: data.nest.authorId,
+                        authorPseudonym: data.nest.authorPseudonym,
+                      ),
+                    ),
+                  if (editable)
+                    SbMenuEntry(
+                      qaKey: NestsKeys.detailDelete,
+                      label: t.nests.detail.delete_menu,
+                      icon: Icons.delete_outline_rounded,
+                      danger: true,
+                      onTap: () => _deleteNest(context, ref, data),
+                    ),
                 ],
               ),
           ],
@@ -370,7 +386,7 @@ class NestBody extends ConsumerWidget {
             title: d.photo_delete_title,
             trashMessage: d.trash_photo,
             delete: () => actions.deletePhoto(photo, nest.id),
-            restore: () => actions.restorePhoto(photo.id),
+            restore: () => actions.restorePhoto(photo, nest.id),
           ),
         ),
       InfoGroups(nest: nest),
