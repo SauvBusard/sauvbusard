@@ -98,14 +98,14 @@ class VideoUploader {
         return;
       }
       var server = await _create(video);
-      var offset = server.receivedBytes;
+      var offset = _resumeOffset(video, server);
       var resyncs = 0;
       var restarted = false;
       while (!server.isReady) {
         if (offset >= video.bytes) {
           if (++resyncs > _maxResyncs) throw const ApiException.unexpected();
           server = await _create(video);
-          offset = server.receivedBytes;
+          offset = _resumeOffset(video, server);
           continue;
         }
         final length = math.min(chunkBytes, video.bytes - offset);
@@ -146,6 +146,13 @@ class VideoUploader {
       if (isTransientMediaError(e, storageFullIsFinal: true)) rethrow;
       await _refuse(video, e.code ?? 'validation');
     }
+  }
+
+  int _resumeOffset(VideosLocalData video, ApiVideo server) {
+    if (server.isReady || server.receivedBytes < video.bytes) {
+      return server.receivedBytes;
+    }
+    return ((video.bytes - 1) ~/ chunkBytes) * chunkBytes;
   }
 
   Future<File?> _localFile(VideosLocalData video) async {

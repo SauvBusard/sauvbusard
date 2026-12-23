@@ -228,6 +228,30 @@ void main() {
     expect((await h.video()).readyAt, isNotNull);
   });
 
+  test('a finalisation that failed after the last byte is retried by resending the last chunk', () async {
+    final h = _Harness(chunkBytes: 4);
+    addTearDown(h.dispose);
+    final file = await h.addVideo(_bytes(10));
+    h.server.transientFinalisationFailures = 1;
+
+    await h.service.syncNow();
+
+    expect(h.phases.last, SyncPhase.failed);
+    expect(h.server.received.length, 10);
+    expect(h.server.ready, isFalse);
+    expect((await h.video()).syncError, isNull);
+    expect(file.existsSync(), isTrue);
+
+    await h.service.syncNow();
+
+    expect(h.server.ready, isTrue);
+    expect(h.server.ranges.last, 'bytes 8-9/10');
+    expect(h.phases.last, SyncPhase.upToDate);
+    expect((await h.video()).readyAt, isNotNull);
+    expect((await h.video()).syncError, isNull);
+    expect(file.existsSync(), isFalse);
+  });
+
   test(
     'a restart between chunks resumes from the offset the server reports',
     () async {

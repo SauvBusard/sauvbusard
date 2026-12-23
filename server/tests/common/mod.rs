@@ -14,6 +14,7 @@ use sauvbusard_server::config::Cli;
 use sauvbusard_server::{db, photos, routes, seed};
 use serde_json::{Value, json};
 use std::net::SocketAddr;
+use std::sync::Arc;
 use tower::ServiceExt;
 
 pub const ADMIN: &str = "01900000-0000-7000-8000-000000000001";
@@ -84,6 +85,25 @@ impl TestApp {
         let router = routes::app(state.clone())
             .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 4000))));
         Self { state, router, dir }
+    }
+
+    pub async fn seeded_with_store(
+        wrap: impl FnOnce(Arc<dyn photos::PhotoStore>) -> Arc<dyn photos::PhotoStore>,
+    ) -> Self {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let cli = config_args(dir.path(), &[]);
+        let pool = db::connect(&cli.config.database_url).await.expect("db");
+        db::migrate(&pool).await.expect("migrate");
+        sauvbusard_server::geo::sync_blur(&pool, f64::from(cli.config.blur_grid_m))
+            .await
+            .expect("blur");
+        let store = wrap(photos::from_config(&cli.config).expect("photos"));
+        let state = AppState::new(pool, cli.config, store);
+        let router = routes::app(state.clone())
+            .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 4000))));
+        let app = Self { state, router, dir };
+        app.seed().await;
+        app
     }
 
     pub async fn seeded() -> Self {
