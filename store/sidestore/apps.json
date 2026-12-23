@@ -16,11 +16,12 @@
       "category": "utilities",
       "versions": [
         {
-          "version": "0.0.0",
-          "buildVersion": "0",
-          "date": "2026-01-01T00:00:00Z",
-          "size": 0,
-          "downloadURL": "https://github.com/SauvBusard/sauvbusard/releases/download/v0.0.0/SauvBusard-0.0.0-unsigned.ipa",
+          "version": "0.1.0",
+          "buildVersion": "1",
+          "date": "2026-12-23T11:48:47Z",
+          "size": 12100808,
+          "sha256": "7c5316e3e625f4f6dac4309072676146a40afd36733b96f607cb9fb1c33d39d5",
+          "downloadURL": "https://github.com/SauvBusard/sauvbusard/releases/download/v0.1.0/SauvBusard-0.1.0-unsigned.ipa",
           "minOSVersion": "15.0"
         }
       ],
