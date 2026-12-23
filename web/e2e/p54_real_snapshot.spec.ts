@@ -102,6 +102,7 @@ test('P54 Snapshot réservé aux membres validés sur le serveur réel @web', as
     await expect(row).toContainText('Modification')
     await row.getByRole('button', { name: /Révoquer/ }).click()
     await tid(page, 'account.tokens.confirm.ok').click()
+    await expect(row).toHaveCount(0)
     expect((await fetch(`${apiUrl}/api/v1/observations/${id}`, bearer(writer))).status).toBe(401)
   })
 })
