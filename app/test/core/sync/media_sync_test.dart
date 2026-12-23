@@ -253,6 +253,51 @@ void main() {
     expect((await h.video()).readyAt, isNotNull);
   });
 
+  test(
+    'a video deleted during its upload stops and is removed from the server',
+    () async {
+      final h = _Harness(chunkBytes: 4);
+      addTearDown(h.dispose);
+      final file = await h.addVideo(_bytes(10));
+      h.server.override = (options) =>
+          options.method == 'DELETE' ? reply(204, null) : null;
+      h.beforeFetch = (options) async {
+        if (options.method == 'PUT' && h.server.chunks == 1) {
+          await (h.db.delete(h.db.videosLocal)).go();
+        }
+      };
+
+      await h.service.syncNow();
+
+      expect(h.server.ranges, ['bytes 0-3/10', 'bytes 4-7/10']);
+      expect(h.requests('DELETE', '/videos/$_videoId'), hasLength(1));
+      expect(await h.db.select(h.db.videosLocal).get(), isEmpty);
+      expect(h.progress.last, (_videoId, null));
+      expect(h.phases.last, SyncPhase.upToDate);
+      expect(file.existsSync(), isTrue);
+    },
+  );
+
+  test('a video deleted while its local file disappears mid-upload is abandoned without error', () async {
+    final h = _Harness(chunkBytes: 4);
+    addTearDown(h.dispose);
+    final file = await h.addVideo(_bytes(10));
+    h.server.override = (options) =>
+        options.method == 'DELETE' ? reply(204, null) : null;
+    h.beforeFetch = (options) async {
+      if (options.method == 'PUT' && h.server.chunks == 0) {
+        await (h.db.update(h.db.videosLocal))
+            .write(VideosLocalCompanion(deletedAt: Value(_t0)));
+        file.deleteSync();
+      }
+    };
+
+    await h.service.syncNow();
+
+    expect(h.requests('DELETE', '/videos/$_videoId'), hasLength(1));
+    expect(h.phases.last, SyncPhase.upToDate);
+  });
+
   test('a finalisation that failed after the last byte is retried by resending the last chunk', () async {
     final h = _Harness(chunkBytes: 4);
     addTearDown(h.dispose);

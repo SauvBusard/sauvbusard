@@ -409,6 +409,18 @@ Future<String> localVideoStates(WidgetTester tester) async {
       .join('; ');
 }
 
+Future<void> expectVideosSent(WidgetTester tester) async {
+  final db = readProvider(tester, appDatabaseProvider);
+  final deadline = DateTime.now().add(const Duration(seconds: 40));
+  while (true) {
+    final rows = await tester.runAsync(() => db.select(db.videosLocal).get());
+    final pending = rows!.where((v) => v.readyAt == null && v.deletedAt == null && v.syncError == null);
+    if (pending.isEmpty) return;
+    if (DateTime.now().isAfter(deadline)) fail('vidéos non envoyées : ${await localVideoStates(tester)}');
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
 Future<String> newObservationId(WidgetTester tester, Set<String> before) async {
   final deadline = DateTime.now().add(qaWait());
   while (true) {

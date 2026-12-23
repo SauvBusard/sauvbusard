@@ -180,6 +180,7 @@ void main() {
     });
 
     await qaStep(tester, 'P25.09b', 'Nid : supprimer une vidéo puis annuler', () async {
+      await expectVideosSent(tester);
       await expectPending(tester, 0, timeout: const Duration(seconds: 40));
       tick(tester);
       await tapQa(tester, 'nest_detail.video.1.delete');
