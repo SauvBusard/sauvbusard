@@ -99,8 +99,9 @@ void main() {
     });
 
     await qaStep(tester, 'P08.05', 'Calques : activer Secteurs', () async {
-      await tapQa(tester, 'map.legend.toggle');
+      await tapQa(tester, 'map.legend.close');
       await waitGone(tester, byQa('map.legend.panel'));
+      await waitFor(tester, byQa('map.legend.toggle'));
       await tapQa(tester, 'map.layers');
       await waitFor(tester, byQa('map.layers.sheet'));
       await expectTextIn(tester, 'map.layers.sheet', contains('Détails de la carte'));
@@ -145,7 +146,8 @@ void main() {
     await qaStep(tester, 'P08.08', 'Appuyer OBS_BRUNO_PUBLIC', () async {
       await tapQa(tester, 'map.legend.toggle');
       await tapQa(tester, 'map.layer.species.pygargus');
-      await tapQa(tester, 'map.legend.toggle');
+      await tapQa(tester, 'map.legend.close');
+      await waitGone(tester, byQa('map.legend.panel'));
       await tapQa(tester, 'map.filter.period.all');
       await selectMarkerOnMap(tester, ids['OBS_BRUNO_PUBLIC']!, const LatLng(48.699, 5.905));
       final popup = textIn(tester, 'map.popup');
@@ -174,6 +176,37 @@ void main() {
       final (status, body) = await QaApi().raw(tester, 'GET', '/api/v1/sectors', authenticated: false);
       expect(status, 401);
       expect((body as Map)['code'], 'unauthorized');
+    });
+    await qaStep(tester, 'P08.12', 'Fermer la légende par gestes', () async {
+      Future<void> open() async {
+        await tapQa(tester, 'map.legend.toggle');
+        await waitFor(tester, byQa('map.legend.panel'));
+        await waitFor(tester, byQa('map.legend.handle'));
+      }
+
+      await open();
+      await tester.drag(byQa('map.legend.handle'), const Offset(0, -400));
+      await tester.pump(const Duration(milliseconds: 400));
+      final close = tester.getRect(byQa('map.legend.close'));
+      expect(close.top, greaterThanOrEqualTo(0));
+      for (final key in ['map.count', 'map.layer.species.pygargus', 'map.layer.nests']) {
+        expect(tester.getRect(byQa(key)).overlaps(close), isFalse, reason: key);
+      }
+      await tester.fling(byQa('map.legend.handle'), const Offset(0, 600), 2000);
+      await waitGone(tester, byQa('map.legend.panel'));
+      await waitFor(tester, byQa('map.legend.toggle'));
+
+      await open();
+      final sheetTop = tester.getRect(byQa('map.legend.handle')).top;
+      await tester.tapAt(Offset(20, sheetTop - 60));
+      await waitGone(tester, byQa('map.legend.panel'));
+      await waitFor(tester, byQa('map.legend.toggle'));
+
+      await open();
+      await tester.binding.handlePopRoute();
+      await waitGone(tester, byQa('map.legend.panel'));
+      expect(byQa('map.view'), findsOneWidget);
+      await waitFor(tester, byQa('map.legend.toggle'));
     });
     qaFinish();
   });

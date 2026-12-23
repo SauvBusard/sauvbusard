@@ -195,6 +195,26 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     expect(isPng(file.path)).toBe(true)
   })
 
+  await step('P37.16', 'Légende : croix, Échap et clic extérieur la ferment', async () => {
+    const toggle = T(page, 'ws.legend.toggle')
+    await toggle.click()
+    await expect(T(page, 'ws.legend')).toBeVisible()
+    const close = (await T(page, 'ws.legend.close').boundingBox())!
+    const content = (await T(page, 'ws.legend').boundingBox())!
+    expect(close.y + close.height).toBeLessThanOrEqual(content.y)
+    await T(page, 'ws.legend.close').click()
+    await expect(T(page, 'ws.legend')).toHaveCount(0)
+    await expect(toggle).toBeFocused()
+    await toggle.click()
+    await expect(T(page, 'ws.legend')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(T(page, 'ws.legend')).toHaveCount(0)
+    await toggle.click()
+    await expect(T(page, 'ws.legend')).toBeVisible()
+    await T(page, 'ws.count').click()
+    await expect(T(page, 'ws.legend')).toHaveCount(0)
+  })
+
   await step('P37.14', 'Paramètres d’URL conservés au rechargement et à la navigation', async () => {
     await page.goto('/carte?esp=pygargus&statut=protected&fond=ortho')
     await expect(T(page, 'filters.chip.species')).toBeVisible()
