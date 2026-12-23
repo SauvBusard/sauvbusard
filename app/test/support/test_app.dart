@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
@@ -11,6 +13,7 @@ import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/db/db_provider.dart';
 import 'package:sauvbusard/core/sync/sync_engine.dart';
 import 'package:sauvbusard/core/device/providers.dart';
+import 'package:sauvbusard/features/nests/places.dart';
 import 'package:sauvbusard/features/onboarding/onboarding_controller.dart';
 import 'package:sauvbusard/i18n/strings.g.dart';
 
@@ -35,6 +38,10 @@ class FakeSession extends SessionController {
   SessionState build() => initial;
 }
 
+final Gazetteer testGazetteer = Gazetteer.decode(
+  File(placesAsset).readAsBytesSync(),
+);
+
 AppDatabase memoryDatabase() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   return AppDatabase(NativeDatabase.memory());
@@ -51,6 +58,7 @@ List<Override> testOverrides(
     sessionProvider.overrideWith(() => FakeSession(session)),
     syncAutoStartProvider.overrideWithValue(false),
     onboardingPromptsProvider.overrideWithValue(onboardingPrompts),
+    gazetteerProvider.overrideWith((ref) async => testGazetteer),
   ];
 }
 

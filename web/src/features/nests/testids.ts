@@ -47,6 +47,8 @@ export const TID = {
   form: 'nest.form',
   formField: (key: string) => `nest.form.${key}`,
   formSave: 'nest.form.save',
+  formPlace: 'nest.form.place',
+  formCommune: 'nest.form.commune',
   formWarning: 'nest.form.warning',
   formSection: (key: string) => `nest.form.section.${key}`,
   history: 'nest.history',

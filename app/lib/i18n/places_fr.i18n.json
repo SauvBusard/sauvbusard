@@ -1,0 +1,22 @@
+{
+  "commune_detail": "$departement · $region",
+  "commune": "Commune",
+  "commune_placeholder": "Nom ou code postal, ex. Toul ou 54200",
+  "commune_none": "Aucune commune trouvée dans la zone couverte.",
+  "insee": "INSEE $insee",
+  "manual_insee": "Saisir un code INSEE",
+  "manual_insee_label": "Code INSEE",
+  "manual_insee_hint": "Pour une commune absente de la liste.",
+  "auto": "Rempli depuis la position",
+  "fill": "Remplir depuis la position",
+  "differs": "La position est dans $commune",
+  "out_of_area": "Position hors de la zone couverte hors ligne (Meurthe-et-Moselle, Meuse, Vosges et alentours) : renseignez la commune et le lieu-dit à la main.",
+  "online": "Rechercher en ligne",
+  "online_hint": "Envoie la position arrondie à environ 100 m à geo.api.gouv.fr et à l'IGN, seulement quand vous appuyez.",
+  "online_error": "Recherche impossible : vérifiez la connexion puis réessayez.",
+  "online_none": "Aucune commune trouvée pour cette position.",
+  "lieu_dit_auto": "Lieu-dit le plus proche, à $distance · rempli depuis la position",
+  "local_code_auto": "Proposé automatiquement : commune, année, numéro. Modifiable.",
+  "unknown_commune": "Commune $insee",
+  "credits": "Communes et codes postaux : IGN Admin Express et La Poste via geo.api.gouv.fr ; lieux-dits : IGN BD TOPO. Licence Ouverte Etalab 2.0."
+}

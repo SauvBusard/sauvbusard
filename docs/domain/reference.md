@@ -66,9 +66,9 @@ Tous les champs à liste sont obligatoires et ont une valeur par défaut.
 
 - Type de fiche : `NID` (œufs ou jeunes présents), `CPL` (couple sans œufs ni jeunes).
 - Type de nid : `birth` (Naissance), `host` (Accueil), `care_center` (CDS), `hack` (Taquet), `release_site` (Site de lâcher).
-- Code local : libre, propre au responsable de secteur.
+- Code local : libre, propre au responsable de secteur. À la création, l'app et le site proposent une valeur modifiable si le champ est vide : `<commune courte>-<AA>-<n>` (ex. `Toul-26-3`), commune sans accents ni espaces (`Saint-` abrégé `St-`, 20 caractères au plus), `AA` = saison, `n` = rang du nid parmi ceux de l'auteur dans la saison, incrémenté jusqu'à ne reprendre aucun code local existant de l'auteur. Une valeur saisie ou existante n'est jamais remplacée.
 - Code national : calculé, `AA` + code espèce + INSEE commune + lettre d'ordre dans la commune (`A`, `B`…), ex. `26CP10175A`.
-- Localisation : région, département, commune (INSEE), lieu-dit, lat/lon.
+- Localisation : région, département, commune (INSEE), lieu-dit, lat/lon. La commune (nom, code postal, INSEE), le département, la région et le lieu-dit le plus proche (rayon 1,5 km, distance affichée) sont remplis depuis la position, hors ligne (`docs/geodata.md`) ; les champs restent modifiables et une saisie de l'utilisateur n'est remplacée que par l'action « Remplir depuis la position ». La commune se corrige par son nom ou son code postal (recherche sans accents ni casse dans les communes embarquées, département affiché pour les homonymes) ; le code INSEE est stocké en arrière-plan, affiché en petit, et ne se saisit qu'en dépliant « Saisir un code INSEE » pour une commune absente de la liste. Région et département restent calculés par le serveur depuis lat/lon ; le serveur accepte tout code INSEE bien formé (communes fusionnées, fiches anciennes) et reste seul à attribuer le code national.
 - Dates : couple localisé, nid localisé, première visite, ponte estimée, envol, moisson + précision (`exact`, `before`, `after`).
 - Stade de la nichée à la première visite : texte court (ex. « 2 œufs et 3 jeunes de 10 à 15 j »).
 - Drone : oui/non, nombre de survols.

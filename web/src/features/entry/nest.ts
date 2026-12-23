@@ -48,7 +48,7 @@ export const NEST_LABEL: Record<NestField, string> = {
   position: 'Position',
   species: 'Espèce',
   season: 'Saison',
-  commune: 'Commune (INSEE)',
+  commune: 'Commune',
   lieuDit: 'Lieu-dit',
   localCode: 'Code local',
   droneFlights: 'Survols de drone',
