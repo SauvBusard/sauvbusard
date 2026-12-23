@@ -1,5 +1,7 @@
 # Application web de bureau : produit et écrans
 
+Mise à jour du 2026-12-23 : plus aucune position n'est floutée (accès sécurisé par la carte d'adhérent LPO). Les mentions résiduelles de mailles floutées dans les maquettes sont historiques ; la source de vérité est `docs/architecture.md` §5.
+
 Contrat de la tâche T39. Le site `web/` (Svelte 5, Vite, TypeScript) devient **l'application de bureau complète** de SauvBusard. L'app Flutter n'est plus publiée sur le web : elle reste Android et iOS (Linux desktop pour la QA seulement). Système de design, budgets et dépendances : `docs/design/web.md`. Contrat technique : `docs/architecture.md` §8.5 et §16, `docs/api/openapi.yaml`. Scénarios : `docs/qa/parcours.md` P16, P17, P32, P34, P35 à P47.
 
 ## 1. Pour qui, pour quoi
@@ -9,14 +11,14 @@ Contrat de la tâche T39. Le site `web/` (Svelte 5, Vite, TypeScript) devient **
 | Bénévole de terrain, de retour chez lui | clavier, souris, grand écran, carnet papier à côté | relire la saison sur une carte et un tableau en même temps, corriger en série, saisir d'après ses notes, importer ses photos de l'appareil photo, retrouver une marque alaire |
 | Coordinateur de secteur | bilan de fin de saison, contacts agriculteurs, export bordereau | fiche de nid complète sur une page (chronologie, poussins, protection), tri et filtres denses sur tous les nids du secteur, transitions en lot, export exact audité |
 | Administrateur | une session par jour pour la modération | file des comptes et des signalements au clavier, actions en lot, état du serveur, stockage, corbeille, journaux |
-| Membre validé, chercheur de l'association | compte actif | analyser les données (floutées) : tableau de bord croisé, phénologie, succès de reproduction avec intervalles de confiance, SQL, téléchargements ; sans compte, rien n'est montré des données (décision du propriétaire du 2026-12-22) |
+| Membre validé, chercheur de l'association | compte actif | analyser les données (positions exactes, membres vérifiés) : tableau de bord croisé, phénologie, succès de reproduction avec intervalles de confiance, SQL, téléchargements ; sans compte, rien n'est montré des données (décision du propriétaire du 2026-12-22) |
 
 Principes de produit :
 1. **Le bureau est un poste de travail, pas un écran de téléphone agrandi** : plusieurs informations visibles à la fois (carte + tableau + fiche), densité réglable, aucune navigation plein écran pour consulter un élément.
 2. **Tout état d'écran est dans l'URL** : un lien collé dans un message rouvre exactement la même vue (filtres, tri, colonnes, sélection, emprise de carte, onglet).
 3. **Le clavier suffit** pour tout parcours ; la souris accélère (glisser, sélectionner, redimensionner).
 4. **Rien n'est perdu** : toute suppression est annulable (corbeille de 90 jours du contrat) et toute modification en ligne a son « Annuler ».
-5. **La protection passe avant tout** : floutage, audit des accès exacts et contacts agriculteurs sont appliqués par le serveur ; le client ne montre que ce qu'il reçoit et n'exporte jamais un contact agriculteur.
+5. **La protection passe avant tout** : la validation des comptes (carte d'adhérent LPO), le journal des téléchargements et la confidentialité des contacts agriculteurs sont appliqués par le serveur ; le client ne montre que ce qu'il reçoit et n'exporte jamais un contact agriculteur.
 
 ## 2. Structure du produit
 
@@ -39,7 +41,7 @@ Sans compte                                 Espace de travail (compte actif)    
 ```
 
 - L'**analyse** (`/analyse/*`), l'**atelier SQL** et les **téléchargements** sont réservés aux comptes actifs (décision du propriétaire du 2026-12-22, `docs/analytics.md` §0) : ils lisent le snapshot dans DuckDB-WASM avec le jeton d'accès de la session (`Authorization: Bearer`), identique pour tous les rôles ; un visiteur ou un compte en attente est envoyé vers la connexion ou l'écran d'attente. Un utilisateur connecté les retrouve dans sa barre latérale ; un coordinateur peut en plus charger dans l'atelier SQL un fichier qu'il a exporté (bordereau exact de son secteur), qui reste dans la mémoire de l'onglet (§7.10).
-- L'**espace de travail** lit et écrit l'API en direct (données vivantes, floutage selon les droits, audit).
+- L'**espace de travail** lit et écrit l'API en direct (données vivantes, droits appliqués par le serveur).
 - L'**administration** est une section de l'espace de travail, chargée à la demande (morceau JS séparé jamais téléchargé par un non-admin), réservée au rôle `admin` en session 2FA.
 - Compte `pending`, en délai de suppression, ou dont la politique ou les règles sont à accepter : seuls l'écran bloquant correspondant, `/compte/*` autorisés par le contrat et les pages publiques sont accessibles (§5.4).
 
@@ -312,7 +314,7 @@ Maquettes ASCII à 1440 px de large (1 caractère ≈ 12 px). `▣` case cochée
 │                                                                                                                    │
 │  Protéger les nids de busards                                ┌───────────────────────────────────────────────────┐ │
 │  dans les cultures                                           │                                                   │ │
-│                                                              │   carte des mailles floutées de la saison,        │ │
+│                                                              │   carte des nids de la saison,                  │ │
 │  Bénévoles et coordinateurs de LPO Meurthe-et-Moselle,       │   choroplèthe par département (snapshot)          │ │
 │  Meuse, Vosges suivent les busards et protègent leurs nids   │                                                   │ │
 │  avant la moisson.                                           └───────────────────────────────────────────────────┘ │
@@ -346,7 +348,7 @@ Le même composant sert les trois routes : `/carte` affiche les deux couches et 
 │      │      carte MapLibre                       ║ ▣ 26CP54528A BC   ● Protégé  BLE   12/06 │ Busard cendré · NID   │
 │  ▤   │   ◆ nids (couleur = statut)               ║ ▣ 26CP54528B BC   ● Jalonné  ORH   11/06 │ ● Protégé             │
 │  ∿   │   ● observations (couleur = espèce)       ║ □ 26CC55012A BSM  ○ Localisé COL   10/06 │ Contrôler réguliè-    │
-│  ✓   │   ▨ mailles floutées 5 km                 ║ □ —          BC   ◌ Supposé  —     09/06 │ rement                │
+│  ✓   │   ▨ nids de la saison                     ║ □ —          BC   ◌ Supposé  —     09/06 │ rement                │
 │  ⌁   │   ┄ secteurs                              ║ □ 26CP88160A BC   ✓ Envol    BLE   08/06 │ [Jeunes à l'envol]    │
 │  ⇄   │                                           ║   … 58 autres (défilement virtuel)       │ [Protégé en échec]    │
 │  ⌗   │  [+][−] [⌖ Ma position] [▢ Cadrer f]      ║                                           │───────────────────────│
@@ -360,7 +362,7 @@ Comportement :
 - **Séparateur** carte/tableau glissable (souris, ou `←/→` quand il a le focus, pas de 5 %), double-clic = 50/50 ; `m` et `t` agrandissent une zone. Valeur dans `partage`.
 - **Synchronisation** : survol d'une ligne = halo du point sur la carte ; survol d'un point = ligne surlignée et amenée dans la zone visible si elle est hors écran (sans voler le focus) ; clic sur un point = sélection de la ligne et ouverture du panneau ; `Ctrl+clic` = ajout à la sélection ; rectangle de sélection sur la carte avec `Maj+glisser`. « Filtrer à l'emprise » (case dans le menu Couches) restreint le tableau à ce que montre la carte.
 - **Sélection multiple** : cases à cocher, `Maj+clic` pour une plage ; la barre d'actions apparaît au-dessus du tableau avec les seules actions permises sur **toute** la sélection (sinon grisées avec la raison en infobulle : « 2 éléments ne vous appartiennent pas »). Actions : Exporter CSV (toujours), Mettre à la corbeille (auteur, admin ; coordinateur pour les nids de son secteur), Transition (nids, si une transition commune est permise), Modifier un champ (§7.4), Restaurer (corbeille).
-- **Carte** : points WebGL (couche `circle`), regroupement sous le zoom 9 au-delà de 2 000 points, nids en carré arrondi, observations en disque, contour blanc 1,5 px (encre sur l'orthophoto) ; sélection : anneau or de 3 px ; entités floutées dessinées comme une maille carrée hachurée de 5 km (jamais comme un point), avec le nombre d'entités dans la maille ; couche densité (MapLibre `heatmap`) au choix ; secteurs en contour pointillé avec nom. Popup uniquement au survol clavier ou souris ; aucune fiche dans une popup (le panneau s'en charge).
+- **Carte** : points WebGL (couche `circle`), regroupement sous le zoom 9 au-delà de 2 000 points, nids en carré arrondi, observations en disque, contour blanc 1,5 px (encre sur l'orthophoto) ; sélection : anneau or de 3 px  ; couche densité (MapLibre `heatmap`) au choix ; secteurs en contour pointillé avec nom. Popup uniquement au survol clavier ou souris ; aucune fiche dans une popup (le panneau s'en charge).
 - **Panneau** : W5. Fermer par `✕` ou `Échap` ; `,` et `.` passent à l'élément précédent et suivant **dans l'ordre du tableau**.
 - **Vide** : « Aucun nid ne correspond aux filtres » + « Effacer les filtres ». **Chargement** : squelettes de lignes, carte grisée. **Erreur** : bandeau avec « Réessayer ».
 - **1024 px** : rail ; carte et tableau empilés avec une bascule à trois positions (`partage=carte|tableau|0.5`) ; panneau en tiroir au-dessus du tableau.
@@ -400,7 +402,7 @@ Comportement :
 ┌──────────────────────────────────────────────┐
 │ ● Busard cendré · Mâle · ×3            ⋯  ✕ │
 │ 14/06/2026 09:32 · obs_alice (or · 78)       │
-│ ▨ Position floutée (~5 km)  | ✓ exacte ±8 m  │
+│ ✓ exacte ±8 m                              │
 ├──────────────────────────────────────────────┤
 │ [Détails] [Médias 3] [Votes] [Historique]    │
 │                                              │
@@ -454,7 +456,7 @@ Comportement :
 - **Transition ▾** : seulement les statuts permis par le graphe et le rôle ; note obligatoire pour les échecs (cause écrite dans `failure_cause`, contrat existant).
 - **Fiche complète** : formulaire de tous les champs du bordereau en sections repliables (Localisation, Dates, Ponte, Jeunes, Protection, Adultes, Accord, Remarques) ; avertissements non bloquants en ligne.
 - **Export** : « Bordereau exact (CSV) » pour le coordinateur du secteur et l'admin (`/exports/nests.csv?exact=true&…`, audité).
-- Floutée pour le lecteur : pas de lieu-dit, commune, codes, contact, remarques, ni actions ; bandeau « Position floutée (~5 km) ».
+- Autre lecteur : tous les champs visibles sauf le contact agriculteur ; pas d'actions d'édition hors droits.
 - 1024 px : la colonne de droite passe sous la chronologie.
 
 ### 7.7 W7 Saisie d'observation `/observations/nouvelle` (et panneau de modification)
@@ -469,7 +471,7 @@ Comportement :
 │      │ Espèce *    [Busard cendré          ▾]  (c, s, r…)   │         observations du même jour à 2 km                 │
 │      │ Sexe/âge *  (Mâle)(Femelle)(Couple)(Imm.)(Type f.)(?)│         en gris (repérer un doublon)                     │
 │      │ Comportement * [5 – Passage de proie   ▾]            │                                                          │
-│      │   ▨ Observation sensible : position floutée pour les │                                                          │
+│      │   ▨ Observation sensible : à manipuler avec soin     │                                                          │
 │      │     autres                                           │                                                          │
 │      │ Marquage *  (Non)(Non lu)(Lu)(Non défini)            │                                                          │
 │      │   Marque alaire [R12]  Bague [FRP-0001]              │                                                          │
@@ -575,7 +577,7 @@ Règles de l'analyse :
 - **Intervalles** : taux (succès, part) : Wilson 95 % ; moyennes (jeunes par nid) : intervalle de Student si n ≥ 5 ; taux par jour-observateur : Poisson approché de Byar ; en dessous de n = 5 : valeur affichée en gris, « n trop faible », pas d'intervalle. Les écarts interannuels sont présentés comme des indications (« intervalles disjoints »), pas comme des tests.
 - **Graphe ou tableau** : chaque graphe a la bascule « Graphe | Tableau » (le tableau est l'alternative textuelle accessible et l'export CSV) ; titre, unité, n et date des données dans le graphe et dans le PNG exporté.
 - **Exports** : chaque graphe en PNG (titre et filtres incrustés) et en CSV ; la carte en PNG ; l'ensemble de la page en lien.
-- **Cartes** : mailles du snapshot (positions floutées ou arrondies, jamais plus précises), choroplèthes par département (`departements.geojson`) et par secteur (`sectors.geojson`) ; une zone à moins de 3 nids est hachurée « effectif faible » pour ne pas sur-interpréter et ne pas désigner un nid isolé.
+- **Cartes** : mailles du snapshot (positions exactes agrégées par maille), choroplèthes par département (`departements.geojson`) et par secteur (`sectors.geojson`) ; une zone à moins de 3 nids est hachurée « effectif faible » pour ne pas sur-interpréter et ne pas désigner un nid isolé.
 - **Fichier local (coordinateur)** : dans l'atelier SQL seulement, « Charger un fichier CSV » (le bordereau exact exporté, par exemple) crée une table en mémoire de l'onglet ; le fichier n'est ni envoyé ni gardé ; bandeau « Données privées chargées dans cet onglet : ne partagez pas de capture ».
 
 ### 7.11 W13 Atelier SQL `/sql`

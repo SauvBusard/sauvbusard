@@ -128,7 +128,7 @@ Map<String, Object?> remoteObservation(
     'ring_number': ring,
     'melanistic': false,
     'count': 3,
-    'notes': authorHidden || precision != 'exact' ? '' : notes,
+    'notes': authorHidden ? '' : notes,
     'location_precision': precision,
     'sensitive': breeding >= 3,
     'photos': authorHidden ? <Object?>[] : photos,

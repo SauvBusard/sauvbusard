@@ -20,7 +20,7 @@
 <p class="lead">Version du 24 décembre 2026. Elle s'applique à l'application mobile SauvBusard (Android, iOS), à l'application de bureau (<a href="https://bird.bb-bbb.com">bird.bb-bbb.com</a>), à leur serveur et à ce site. Les <a href="../rules/">règles de la communauté</a> sont publiées séparément.</p>
 
 <div class="note">
-<strong>En bref.</strong> Pas d'adresse e-mail, pas de publicité, pas de traceur. Un pseudonyme suffit. Tout signalement est examiné par une personne. Les données ne sont pas publiques : seuls les membres validés de l'association y ont accès, et les positions des nids ne leur sont montrées que floutées, sauf à leurs auteurs, coordinateurs et administrateurs. Vous pouvez exporter vos données et supprimer votre compte depuis l'application.
+<strong>En bref.</strong> Pas d'adresse e-mail, pas de publicité, pas de traceur. Un pseudonyme suffit. Tout signalement est examiné par une personne. Les données ne sont pas publiques : seuls les membres validés de l'association y ont accès, chaque compte étant validé avec la carte d'adhérent LPO ; les positions leur sont montrées telles que saisies. Vous pouvez exporter vos données et supprimer votre compte depuis l'application.
 </div>
 
 <h2>1. Qui est responsable</h2>
@@ -37,10 +37,10 @@
 <tr><td>Coordonner la protection avec les agriculteurs</td><td>Contact de l'agriculteur saisi en texte libre sur une fiche de nid</td><td>Intérêt légitime</td></tr>
 <tr><td>Vie de la communauté</td><td>Votes sur les observations, recommandations entre observateurs</td><td>Exécution des conditions d'utilisation</td></tr>
 <tr><td>Modérer les contenus (<a href="../rules/">règles de la communauté</a>)</td><td>Version et date d'acceptation des règles ; signalements (auteur du signalement, contenu ou compte visé, motif, commentaire facultatif de 500 caractères, décision) ; liste des utilisateurs que vous masquez</td><td>Signalements et décisions : intérêt légitime à garder un espace sans contenu abusif. Acceptation des règles et masquage : exécution des conditions d'utilisation.</td></tr>
-<tr><td>Permettre aux membres validés d'analyser les données (statistiques, atelier SQL, téléchargements, outils personnels)</td><td>Données pseudonymisées et floutées (voir section 5)</td><td>Intérêt légitime : suivi et bilan de la protection par l'association</td></tr>
+<tr><td>Permettre aux membres validés d'analyser les données (statistiques, atelier SQL, téléchargements, outils personnels)</td><td>Données pseudonymisées (voir section 5)</td><td>Intérêt légitime : suivi et bilan de la protection par l'association</td></tr>
 <tr><td>Jetons d'accès personnels, si vous en créez (scripts, assistant d'IA local)</td><td>Nom que vous choisissez, empreinte du jeton (jamais le jeton lui-même), dates de création, d'expiration, de dernier usage et de révocation</td><td>Exécution des conditions d'utilisation, à votre demande</td></tr>
 <tr><td>Prévenir les administrateurs d'une nouvelle demande d'inscription (notification sur leur téléphone, administrateurs seulement, s'ils l'activent dans l'application)</td><td>Identifiant de notification du téléphone (jeton Apple sur iPhone, jeton Firebase de Google sur Android), plateforme, version de l'application, dates d'enregistrement et de dernière utilisation. La notification ne contient aucune donnée personnelle : seulement le nombre de demandes en attente.</td><td>Intérêt légitime : valider les comptes sans surveiller l'écran d'administration</td></tr>
-<tr><td>Sécurité</td><td>Journal des accès aux positions exactes, journal des téléchargements de données (compte, fichier, date), journal des actions d'administration, journal de sécurité de votre compte, adresse IP en mémoire pour limiter les abus</td><td>Intérêt légitime et obligation de sécurité</td></tr>
+<tr><td>Sécurité</td><td>Journal des téléchargements de données (compte, fichier, date), journal des actions d'administration, journal de sécurité de votre compte, adresse IP en mémoire pour limiter les abus</td><td>Intérêt légitime et obligation de sécurité</td></tr>
 </table>
 <p>Nous ne collectons ni adresse e-mail, ni numéro de téléphone, ni date de naissance. L'application ne vous localise pas en arrière-plan et n'enregistre pas vos trajets : la position n'est lue que lorsque vous créez une observation ou affichez votre position sur la carte.</p>
 
@@ -68,7 +68,7 @@
 <tr><th>Donnée</th><th>Visible par</th></tr>
 <tr><td>Pseudonyme, nom affiché</td><td>Les utilisateurs dont le compte est validé</td></tr>
 <tr><td>Observations, photos et vidéos</td><td>Les utilisateurs dont le compte est validé</td></tr>
-<tr><td>Position exacte d'un nid ou d'un indice de reproduction</td><td>Son auteur, les coordinateurs du secteur et les administrateurs. Les autres utilisateurs voient une position floutée.</td></tr>
+<tr><td>Position exacte d'un nid ou d'un indice de reproduction</td><td>Tous les membres validés (compte validé par un administrateur avec la carte d'adhérent LPO). Elle n'est jamais publique.</td></tr>
 <tr><td>Carte d'adhérent LPO</td><td>Vous et les administrateurs de l'association ; chaque consultation par un administrateur est enregistrée</td></tr>
 <tr><td>Contact d'un agriculteur</td><td>L'auteur de la fiche, les coordinateurs du secteur et les administrateurs</td></tr>
 <tr><td>Signalements que vous faites</td><td>Les administrateurs, avec votre pseudonyme. La personne signalée ne voit ni votre identité ni votre commentaire, seulement le motif d'une mesure prise.</td></tr>
@@ -78,11 +78,10 @@
 <p>Un compte n'accède à aucune donnée tant qu'un administrateur de l'association ne l'a pas validé.</p>
 
 <h2>5. Données d'analyse réservées aux membres</h2>
-<p>Les données ne sont pas publiées : la localisation des nids, même approximative, pourrait servir à les détruire. Les statistiques, les exports et le jeu de données d'analyse sont réservés aux membres validés de l'association dont le compte est actif ; aucune licence n'est accordée sur ces données. Chaque téléchargement est enregistré (compte, fichier, date) et conservé 1 an. Dans ce jeu de données :</p>
+<p>Les données ne sont pas publiées : la localisation des nids pourrait servir à les détruire. Les statistiques, les exports et le jeu de données d'analyse sont réservés aux membres validés de l'association dont le compte est actif ; aucune licence n'est accordée sur ces données. Chaque téléchargement est enregistré (compte, fichier, date) et conservé 1 an. Dans ce jeu de données :</p>
 <ul>
 <li>votre pseudonyme est remplacé par un identifiant technique qui ne permet pas de vous retrouver ;</li>
-<li>la position des nids et des indices de reproduction est ramenée à une maille d'environ 5 km ;</li>
-<li>les autres positions sont arrondies à environ 1 km et l'heure est retirée ;</li>
+<li>les positions sont exactes, réservées aux membres validés, et l'heure d'observation est retirée ;</li>
 <li>les photos, les vidéos, les notes libres, les cartes d'adhérent et les contacts d'agriculteurs n'y figurent jamais.</li>
 </ul>
 
@@ -98,7 +97,7 @@
 <tr><td>Signalement</td><td>Ouvert jusqu'à la décision, puis conservé 1 an après la décision pour garder la preuve de la modération et repérer les récidives ; votre pseudonyme y est remplacé par « compte effacé » si vous supprimez votre compte</td></tr>
 <tr><td>Utilisateurs masqués</td><td>Jusqu'à « Ne plus masquer » ou jusqu'à la suppression de l'un des deux comptes</td></tr>
 <tr><td>Acceptation des règles de la communauté</td><td>Durée du compte</td></tr>
-<tr><td>Journaux de sécurité, d'accès et de téléchargement</td><td>1 an</td></tr>
+<tr><td>Journaux de sécurité et de téléchargement</td><td>1 an</td></tr>
 <tr><td>Jeton d'accès personnel</td><td>Jusqu'à son expiration (1 à 365 jours, 90 par défaut) ou sa révocation, puis 30 jours. Tous vos jetons sont révoqués quand vous changez ou récupérez votre mot de passe, si votre compte est suspendu ou refusé et quand vous demandez sa suppression.</td></tr>
 <tr><td>Identifiant de notification d'un administrateur</td><td>Jusqu'à la déconnexion ou la désactivation des notifications ; effacé aussi à la perte du rôle d'administrateur, à la suspension, au changement ou à la récupération du mot de passe, à la demande de suppression du compte, et quand le service de notification le déclare invalide</td></tr>
 <tr><td>Sauvegardes</td><td>30 jours : une donnée effacée peut y subsister jusqu'à 30 jours, sans être réutilisée, sauf restauration après un sinistre</td></tr>
@@ -139,7 +138,7 @@
 <p>Vos données ne sont ni vendues ni transmises à des fins publicitaires. L'application ne contient aucun outil de mesure d'audience ni de suivi publicitaire.</p>
 
 <h2>11. Sécurité</h2>
-<p>Les échanges sont chiffrés, les mots de passe ne sont jamais stockés en clair, la double authentification (application d'authentification) est facultative pour tous et obligatoire pour les administrateurs, et chaque accès à une position exacte est journalisé. Le code source est public et peut être vérifié.</p>
+<p>Les échanges sont chiffrés, les mots de passe ne sont jamais stockés en clair, la double authentification (application d'authentification) est facultative pour tous et obligatoire pour les administrateurs, et chaque téléchargement de données est journalisé. Le code source est public et peut être vérifié.</p>
 
 <h2>12. Modifications</h2>
 <p>Toute modification importante de cette politique vous est présentée dans l'application, qui vous demande de l'accepter à nouveau avant de continuer. Les règles de la communauté ont leur propre version et leur propre acceptation.</p>

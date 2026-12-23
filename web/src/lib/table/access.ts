@@ -14,7 +14,6 @@ export function viewerOf(me: Me | null | undefined): Viewer | null {
 export interface Owned {
   author_id: string | null;
   sector_id: string | null;
-  location_precision: 'exact' | 'blurred';
 }
 
 export const HIDDEN_AUTHOR = 'Utilisateur masqué';
@@ -41,7 +40,7 @@ export function canTrashObservation(v: Viewer | null, r: Pick<Owned, 'author_id'
 }
 
 export function canEditNest(v: Viewer | null, r: Owned): boolean {
-  return hasExactPosition(r) && (isAuthor(v, r) || isAdminViewer(v) || coordinatesSector(v, r));
+  return isAuthor(v, r) || isAdminViewer(v) || coordinatesSector(v, r);
 }
 
 export function canTrashNest(v: Viewer | null, r: Owned): boolean {
@@ -49,20 +48,11 @@ export function canTrashNest(v: Viewer | null, r: Owned): boolean {
 }
 
 export function canSeeFarmerContact(v: Viewer | null, r: Owned): boolean {
-  if (r.location_precision !== 'exact') return false;
   return isAuthor(v, r) || isAdminViewer(v) || coordinatesSector(v, r);
 }
 
-export function canExportExactSheet(v: Viewer | null, r: Pick<Owned, 'sector_id'>): boolean {
-  return isAdminViewer(v) || coordinatesSector(v, r);
-}
-
-export function hasExactPosition(r: Pick<Owned, 'location_precision'>): boolean {
-  return r.location_precision === 'exact';
-}
-
-export function canNavigateTo(r: { location_precision: 'exact' | 'blurred'; sensitive: boolean }): boolean {
-  return r.location_precision === 'exact' || !r.sensitive;
+export function canExportExactSheet(v: Viewer | null): boolean {
+  return v !== null;
 }
 
 export function allowedTransitions(
@@ -97,17 +87,12 @@ export function foreignReason(foreign: number): string {
 
 export function stripSensitiveNest<T extends Record<string, unknown>>(record: T, v: Viewer | null): T {
   const out: Record<string, unknown> = { ...record };
-  const blurred = out.location_precision !== 'exact';
-  if (blurred) {
-    for (const k of ['commune_insee', 'lieu_dit', 'local_code', 'national_code', 'remarks', 'failure_cause']) out[k] = null;
-  }
   if (!canSeeFarmerContact(v, out as unknown as Owned)) delete out.farmer_contact;
   return out as T;
 }
 
 export function stripSensitiveObservation<T extends Record<string, unknown>>(record: T): T {
   const out: Record<string, unknown> = { ...record };
-  if (out.location_precision !== 'exact' && out.sensitive) out.notes = '';
   if (out.author_hidden) {
     out.notes = '';
     out.photos = [];
@@ -116,39 +101,31 @@ export function stripSensitiveObservation<T extends Record<string, unknown>>(rec
   return out as T;
 }
 
-const LOCATING = ['commune_insee', 'lieu_dit', 'local_code', 'national_code', 'remarks', 'failure_cause'] as const;
-
 export interface NestPermissions {
-  exact: boolean;
   edit: boolean;
   transition: boolean;
   addChildren: boolean;
   trash: boolean;
   farmerContact: boolean;
   exactSheet: boolean;
-  directions: boolean;
   authorHidden: boolean;
 }
 
 export function nestPermissions(nest: Owned & { author_hidden: boolean }, viewer: Viewer | null): NestPermissions {
-  const exact = hasExactPosition(nest);
   const edit = canEditNest(viewer, nest);
   return {
-    exact,
     edit,
     transition: edit,
     addChildren: edit,
     trash: canTrashNest(viewer, nest),
     farmerContact: canSeeFarmerContact(viewer, nest),
-    exactSheet: exact && canExportExactSheet(viewer, nest),
-    directions: exact,
+    exactSheet: canExportExactSheet(viewer),
     authorHidden: nest.author_hidden,
   };
 }
 
 export function nestView<T extends Owned & { author_hidden: boolean; author_pseudonym: string | null }>(detail: T, viewer: Viewer | null): T {
   const out = { ...detail } as unknown as Record<string, unknown>;
-  if (!hasExactPosition(detail)) for (const k of LOCATING) out[k] = null;
   if (!canSeeFarmerContact(viewer, detail)) delete out.farmer_contact;
   if (detail.author_hidden) {
     out.author_pseudonym = null;
@@ -164,9 +141,7 @@ export interface ObservationView {
   authorLinkId: string | null;
   showNotes: boolean;
   showMedia: boolean;
-  showCoordinates: boolean;
   showUnderReview: boolean;
-  canNavigate: boolean;
   canEdit: boolean;
   canTrash: boolean;
   canVote: boolean;
@@ -175,23 +150,19 @@ export interface ObservationView {
 }
 
 export function observationView(
-  r: Owned & { author_pseudonym: string | null; author_hidden: boolean; under_review: boolean; sensitive: boolean; notes: string },
+  r: Owned & { author_pseudonym: string | null; author_hidden: boolean; under_review: boolean; notes: string },
   viewer: Viewer | null,
 ): ObservationView {
   const own = isAuthor(viewer, r);
   const privileged = own || isAdminViewer(viewer);
-  const restricted = r.location_precision !== 'exact' && r.sensitive;
   const reviewed = r.under_review && !privileged;
-  const navigable = canNavigateTo(r);
   return {
     own,
     author: authorLabel(r),
     authorLinkId: r.author_hidden ? null : r.author_id,
-    showNotes: !r.author_hidden && !restricted && !reviewed && r.notes.trim() !== '',
+    showNotes: !r.author_hidden && !reviewed && r.notes.trim() !== '',
     showMedia: !r.author_hidden,
-    showCoordinates: navigable,
     showUnderReview: r.under_review && privileged,
-    canNavigate: navigable,
     canEdit: canEditObservation(viewer, r),
     canTrash: canTrashObservation(viewer, r),
     canVote: !!viewer && !own && !!r.author_id,

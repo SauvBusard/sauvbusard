@@ -31,7 +31,6 @@ class NestRecord {
   int get seasonYear => (json['season_year'] as num?)?.toInt() ?? 0;
   String? get authorId => json['author_id'] as String?;
   String? get sectorId => json['sector_id'] as String?;
-  bool get blurred => json['location_precision'] == 'blurred';
   bool get authorHidden => json['author_hidden'] == true;
   bool get underReview => json['under_review'] == true;
   String? get authorPseudonym => json['author_pseudonym'] as String?;

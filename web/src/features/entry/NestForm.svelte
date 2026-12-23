@@ -294,7 +294,7 @@
       </div>
       <aside class="mapcol" aria-label="Carte de pointage">
         <PointMap value={draft.position} onpick={(p: Coordinates) => (draft.position = p)} testid={TID.nest.map} label="Carte : cliquez pour placer le nid" />
-        <p class="legend">Un clic place le point, le marqueur se déplace. Un nid est toujours une donnée sensible : sa position est floutée pour les autres.</p>
+        <p class="legend">Un clic place le point, le marqueur se déplace. Un nid est toujours une donnée sensible : sa position exacte est réservée aux membres vérifiés.</p>
       </aside>
     </div>
 

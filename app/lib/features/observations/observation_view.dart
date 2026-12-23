@@ -112,7 +112,6 @@ class ObservationView {
     required this.melanistic,
     required this.count,
     required this.notes,
-    required this.locationPrecision,
     required this.sensitive,
     required this.votesUp,
     required this.votesDown,
@@ -148,7 +147,6 @@ class ObservationView {
     melanistic: o.melanistic,
     count: o.count,
     notes: o.notes,
-    locationPrecision: o.locationPrecision,
     sensitive: o.sensitive || o.breedingIndex >= 3,
     votesUp: o.votesUp,
     votesDown: o.votesDown,
@@ -191,7 +189,6 @@ class ObservationView {
       melanistic: json['melanistic'] as bool? ?? false,
       count: intOf(json['count'], 1),
       notes: json['notes'] as String? ?? '',
-      locationPrecision: json['location_precision'] as String? ?? 'exact',
       sensitive: json['sensitive'] as bool? ?? breeding >= 3,
       votesUp: intOf(json['votes_up'], 0),
       votesDown: intOf(json['votes_down'], 0),
@@ -232,7 +229,6 @@ class ObservationView {
   final bool melanistic;
   final int count;
   final String notes;
-  final String locationPrecision;
   final bool sensitive;
   final int votesUp;
   final int votesDown;
@@ -244,8 +240,6 @@ class ObservationView {
   final bool underReview;
   final String? syncError;
   final bool local;
-
-  bool get exact => locationPrecision == 'exact';
 
   bool isOwnedBy(String? userId) => userId != null && authorId == userId;
 
@@ -275,7 +269,6 @@ class ObservationView {
     melanistic: melanistic,
     count: count,
     notes: notes,
-    locationPrecision: locationPrecision,
     sensitive: sensitive,
     votesUp: votesUp ?? this.votesUp,
     votesDown: votesDown ?? this.votesDown,

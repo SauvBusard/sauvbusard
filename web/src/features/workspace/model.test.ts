@@ -9,7 +9,6 @@ const obs = normalizeObservation({
   species: 'pygargus',
   lat: 48.7,
   lon: 5.9,
-  location_precision: 'exact',
   author_id: 'u1',
   author_pseudonym: 'obs_alice',
   updated_at: '2026-06-14T07:32:00Z',
@@ -20,26 +19,28 @@ const nest = normalizeNest({
   status: 'protected',
   lat: 48.5,
   lon: 6,
-  location_precision: 'blurred',
   season_year: 2026,
   national_code: '26CP54528A',
   updated_at: '2026-06-12T10:00:00Z',
 });
 
 describe('map entities', () => {
+  it('keeps the exact coordinates of observations and nests on the map', () => {
+    expect(observationEntity(obs)).toMatchObject({ lat: 48.7, lon: 5.9 });
+    expect(nestEntity(nest)).toMatchObject({ lat: 48.5, lon: 6 });
+  });
   it('builds keys shared with the tables', () => {
     expect(rowKey('observation', 'A1')).toBe('o:A1');
     expect(parseKey('n:N1')).toEqual({ kind: 'nest', id: 'N1' });
     expect(parseKey('zz')).toBeNull();
   });
   it('colours observations by species and nests by status', () => {
-    expect(observationEntity(obs)).toMatchObject({ key: 'o:A1', kind: 'observation', code: 'pygargus', blurred: false });
-    expect(nestEntity(nest)).toMatchObject({ key: 'n:N1', kind: 'nest', code: 'protected', blurred: true });
+    expect(observationEntity(obs)).toMatchObject({ key: 'o:A1', kind: 'observation', code: 'pygargus' });
+    expect(nestEntity(nest)).toMatchObject({ key: 'n:N1', kind: 'nest', code: 'protected' });
   });
-  it('labels without leaking the code of a blurred nest', () => {
+  it('labels a nest with its national code', () => {
     expect(observationLabel(obs)).toBe('Busard cendré · obs_alice');
-    expect(nestLabel(nest)).toContain('Nid');
-    expect(nestLabel(nest)).not.toContain('26CP54528A');
+    expect(nestLabel(nest)).toContain('26CP54528A');
   });
 });
 

@@ -180,7 +180,6 @@ Future<void> _seedList(AppDatabase db) async {
     status: 'protected',
     code: 'E-05',
     lieu: 'Champ des Vignes',
-    precision: 'blurred',
     author: 'other',
     updated: _now.subtract(const Duration(days: 3)),
     history: _history([
@@ -286,7 +285,6 @@ Future<void> _seedDetail(AppDatabase db) async {
     status: 'protected',
     code: 'E-05',
     lieu: 'Champ des Vignes',
-    precision: 'blurred',
     author: 'other',
     extra: {'eggs': 3, 'contact': 'Agriculteur Fictif'},
     history: _history([
@@ -416,10 +414,10 @@ void main() {
       );
     }, skip: !linux);
 
-    testWidgets('detail blurred $m', (tester) async {
+    testWidgets('detail community $m', (tester) async {
       await _golden(
         tester,
-        'detail_blurred_${m}_x1',
+        'detail_community_${m}_x1',
         db,
         const NestDetailScreen(id: 'D4'),
         mode: mode,

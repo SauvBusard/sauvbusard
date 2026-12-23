@@ -4,37 +4,19 @@ use axum::http::{Method, StatusCode};
 use common::*;
 use serde_json::{Value, json};
 
-fn blurred(v: &Value) -> bool {
-    v["location_precision"] == "blurred"
-}
-
 #[tokio::test]
-async fn sensitive_observation_is_blurred_for_strangers_and_exact_for_privileged() {
+async fn sensitive_observation_is_exact_for_every_active_member() {
     let app = TestApp::seeded().await;
     let path = format!("/observations/{OBS_SENSITIVE}");
-
-    let (_, as_author) = app.get(&path, ALICE).await;
-    assert_eq!(as_author["location_precision"], "exact");
-    assert_eq!(as_author["lat"], 48.69012);
-    assert_eq!(as_author["notes"], "Note fictive localisante");
-
-    let (_, as_observer) = app.get(&path, BOB).await;
-    assert!(blurred(&as_observer));
-    assert_eq!(as_observer["sensitive"], true);
-    assert_eq!(as_observer["notes"], "");
-    assert_ne!(as_observer["lat"], 48.69012);
-    assert_ne!(as_observer["lon"], 6.18234);
-    let (lat, lon) = (
-        as_observer["lat"].as_f64().unwrap(),
-        as_observer["lon"].as_f64().unwrap(),
-    );
-    assert!((lat - 48.69012).abs() < 0.05 && (lon - 6.18234).abs() < 0.05);
-
-    let (_, as_coord) = app.get(&path, COORD).await;
-    assert_eq!(as_coord["location_precision"], "exact");
-    assert_eq!(as_coord["lat"], 48.69012);
-    let (_, as_admin) = app.get(&path, ADMIN).await;
-    assert_eq!(as_admin["location_precision"], "exact");
+    for who in [ALICE, BOB, COORD, ADMIN] {
+        let (s, v) = app.get(&path, who).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(v["location_precision"], "exact");
+        assert_eq!(v["sensitive"], true);
+        assert_eq!(v["lat"], 48.69012);
+        assert_eq!(v["lon"], 6.18234);
+        assert_eq!(v["notes"], "Note fictive localisante");
+    }
 
     let (_, plain) = app.get(&format!("/observations/{OBS_PLAIN}"), BOB).await;
     assert_eq!(plain["location_precision"], "exact");
@@ -43,7 +25,7 @@ async fn sensitive_observation_is_blurred_for_strangers_and_exact_for_privileged
 }
 
 #[tokio::test]
-async fn coordinator_outside_sector_is_blurred() {
+async fn coordinator_outside_sector_sees_exact_position() {
     let app = TestApp::seeded().await;
     let id = uid(9500);
     let mut far = obs(&id, "2026-06-01T10:00:00Z");
@@ -51,103 +33,89 @@ async fn coordinator_outside_sector_is_blurred() {
     far["lon"] = json!(6.45);
     far["breeding_index"] = json!(8);
     app.post("/observations", BOB, far).await;
-    let (_, v) = app.get(&format!("/observations/{id}"), COORD).await;
-    assert!(blurred(&v));
-    let (_, v) = app.get(&format!("/observations/{id}"), ADMIN).await;
-    assert_eq!(v["location_precision"], "exact");
+    for who in [COORD, ALICE, ADMIN] {
+        let (_, v) = app.get(&format!("/observations/{id}"), who).await;
+        assert_eq!(v["location_precision"], "exact");
+        assert_eq!(
+            (v["lat"].as_f64(), v["lon"].as_f64()),
+            (Some(48.17), Some(6.45))
+        );
+    }
 }
 
 #[tokio::test]
-async fn exact_access_by_non_author_is_audited_once_per_day() {
-    let app = TestApp::seeded().await;
+async fn position_views_are_not_audited_and_audit_lists_exports_only() {
+    let app = TestApp::with_args(&["--snapshot-salt", "test-salt-test-salt"]).await;
+    app.seed().await;
     let path = format!("/observations/{OBS_SENSITIVE}");
     app.get(&path, COORD).await;
-    app.get(&path, COORD).await;
-    app.get(&path, ALICE).await;
     app.get(&path, BOB).await;
     app.get(&format!("/nests/{NEST}"), ADMIN).await;
+    app.get(&format!("/nests/{NEST}"), BOB).await;
+    app.get("/nests", BOB).await;
     let (s, v) = app.get("/admin/audit", ADMIN).await;
     assert_eq!(s, StatusCode::OK);
+    assert_eq!(v["items"], json!([]));
+    let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM access_audit")
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, 0);
+
+    let (s, _) = app.get("/exports/nests.csv?year=2026", BOB).await;
+    assert_eq!(s, StatusCode::OK);
+    let (_, v) = app.get("/admin/audit", ADMIN).await;
     let items = v["items"].as_array().unwrap();
-    assert_eq!(items.len(), 2);
-    assert!(items.iter().any(|i| i["actor_pseudonym"] == "coord_test"
-        && i["entity_type"] == "observation"
-        && i["entity_id"] == OBS_SENSITIVE));
-    assert!(
-        items
-            .iter()
-            .any(|i| i["actor_pseudonym"] == "admin_test" && i["entity_type"] == "nest")
-    );
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["actor_pseudonym"], "bob_test");
+    assert_eq!(items[0]["entity_type"], "export");
+    assert_eq!(items[0]["entity_id"], "exports/nests.csv?year=2026");
+
     let (s, _) = app.get("/admin/audit", COORD).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
     let (_, filtered) = app
-        .get(&format!("/admin/audit?actor_id={COORD}"), ADMIN)
+        .get(&format!("/admin/audit?actor_id={BOB}"), ADMIN)
         .await;
     assert_eq!(filtered["items"].as_array().unwrap().len(), 1);
-    let (_, by_target) = app
-        .get(
-            &format!("/admin/audit?entity_type=nest&entity_id={NEST}"),
-            ADMIN,
-        )
-        .await;
-    let items = by_target["items"].as_array().unwrap();
-    assert_eq!(items.len(), 1);
-    assert_eq!(items[0]["entity_id"], NEST);
-    let (_, by_type) = app.get("/admin/audit?entity_type=observation", ADMIN).await;
+    let (_, by_type) = app.get("/admin/audit?entity_type=export", ADMIN).await;
     assert_eq!(by_type["items"].as_array().unwrap().len(), 1);
+    for kind in ["nest", "observation", "photo"] {
+        let (s, _) = app
+            .get(&format!("/admin/audit?entity_type={kind}"), ADMIN)
+            .await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{kind}");
+    }
     let (s, _) = app
         .get(&format!("/admin/audit?entity_id={NEST}"), ADMIN)
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
-    let (s, _) = app.get("/admin/audit?entity_type=photo", ADMIN).await;
-    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
 #[tokio::test]
-async fn nest_is_blurred_and_stripped_for_strangers() {
+async fn nest_is_exact_for_members_but_farmer_contact_stays_private() {
     let app = TestApp::seeded().await;
     let path = format!("/nests/{NEST}");
-    let (_, own) = app.get(&path, ALICE).await;
-    assert_eq!(own["location_precision"], "exact");
-    assert_eq!(own["national_code"], "26CP54395A");
-    assert_eq!(own["commune_insee"], "54395");
-    assert_eq!(own["lieu_dit"], "Lieu-dit fictif");
-    assert_eq!(own["remarks"], "Remarque fictive");
-    assert_eq!(
-        own["farmer_contact"],
-        "agriculteur-fictif@example.test 00 00 00 00 00"
-    );
-
-    let (_, other) = app.get(&path, BOB).await;
-    assert!(blurred(&other));
-    for k in [
-        "commune_insee",
-        "lieu_dit",
-        "local_code",
-        "national_code",
-        "remarks",
-        "failure_cause",
-        "farmer_contact",
-    ] {
-        assert_eq!(other[k], Value::Null, "{k} leaked");
+    let contact = "agriculteur-fictif@example.test 00 00 00 00 00";
+    for who in [ALICE, BOB, COORD, ADMIN] {
+        let (_, v) = app.get(&path, who).await;
+        assert_eq!(v["location_precision"], "exact");
+        assert_eq!(v["lat"], 48.69012);
+        assert_eq!(v["national_code"], "26CP54395A");
+        assert_eq!(v["commune_insee"], "54395");
+        assert_eq!(v["lieu_dit"], "Lieu-dit fictif");
+        assert_eq!(v["remarks"], "Remarque fictive");
+        assert_eq!(v["status"], "located");
+        assert_eq!(v["visits"][0]["notes"], "Visite fictive");
+        assert_eq!(v["visits"][0]["eggs_seen"], 4);
+        let expected = if who == BOB {
+            Value::Null
+        } else {
+            json!(contact)
+        };
+        assert_eq!(v["farmer_contact"], expected, "{who}");
     }
-    assert_ne!(other["lat"], 48.69012);
-    assert_eq!(other["status"], "located");
-    assert_eq!(other["visits"][0]["notes"], Value::Null);
-    assert_eq!(other["visits"][0]["eggs_seen"], 4);
-
-    let (_, coord) = app.get(&path, COORD).await;
-    assert_eq!(coord["location_precision"], "exact");
-    assert_eq!(
-        coord["farmer_contact"],
-        "agriculteur-fictif@example.test 00 00 00 00 00"
-    );
-    assert_eq!(coord["visits"][0]["notes"], "Visite fictive");
-    let (_, admin) = app.get(&path, ADMIN).await;
-    assert_eq!(
-        admin["farmer_contact"],
-        "agriculteur-fictif@example.test 00 00 00 00 00"
-    );
+    let (_, visits) = app.get(&format!("{path}/visits"), BOB).await;
+    assert_eq!(visits[0]["notes"], "Visite fictive");
 }
 
 #[tokio::test]
@@ -156,7 +124,8 @@ async fn farmer_contact_never_reaches_third_parties() {
     let (_, list) = app.get("/nests", BOB).await;
     assert_eq!(list["items"].as_array().unwrap().len(), 1);
     assert_eq!(list["items"][0]["farmer_contact"], Value::Null);
-    assert!(blurred(&list["items"][0]));
+    assert_eq!(list["items"][0]["location_precision"], "exact");
+    assert_eq!(list["items"][0]["lat"], 48.69012);
 
     let (_, pull) = app.get("/sync/pull", BOB).await;
     assert_eq!(pull["nests"].as_array().unwrap().len(), 0);
