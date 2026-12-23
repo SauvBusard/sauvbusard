@@ -64,19 +64,36 @@ class _PartnerLogoState extends State<PartnerLogo> {
         return Container(
           width: double.infinity,
           color: sb.colors.surface,
-          padding: EdgeInsets.fromLTRB(sb.margin, 6, sb.margin, 6),
-          alignment: Alignment.centerLeft,
-          child: sbQa(
-            partnerLogoQaKey,
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFFFFF),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: sb.colors.line, width: sb.borderWidth),
+          padding: EdgeInsets.fromLTRB(sb.margin, 3, sb.margin, 3),
+          child: Row(
+            children: [
+              sbQa(
+                partnerLogoQaKey,
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFFFF),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: sb.colors.line, width: sb.borderWidth),
+                  ),
+                  child: logo,
+                ),
               ),
-              child: logo,
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ExcludeSemantics(
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.3,
+                    child: Text(
+                      t.common.partner_band_text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: sb.text.labelSmall.copyWith(color: sb.colors.inkMuted),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },

@@ -29,6 +29,11 @@ void main() {
           expect(logo.top, greaterThanOrEqualTo(bar.bottom));
           expect(logo.left, greaterThanOrEqualTo(0));
           expect(logo.right, lessThanOrEqualTo(size.width));
+          expect(tester.getRect(find.byType(PartnerLogo)).height, lessThanOrEqualTo(56));
+          expect(logo.height, greaterThanOrEqualTo(44));
+          final text = tester.getRect(find.text('En partenariat avec la LPO Meurthe-et-Moselle, Meuse, Vosges'));
+          expect(text.left, greaterThanOrEqualTo(logo.right));
+          expect(text.right, lessThanOrEqualTo(size.width));
           for (final key in ['shell.sync_now', ShellKeys.navSettings]) {
             expect(logo.overlaps(tester.getRect(qa(key))), isFalse, reason: key);
           }

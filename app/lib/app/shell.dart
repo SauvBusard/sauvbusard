@@ -231,7 +231,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     ),
                   ],
                 ),
-                const PartnerLogo(height: 30, band: true),
+                const PartnerLogo(height: 44, band: true),
                 SbNoticeStack(
                   notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _adminNotice(user)],
                 ),
