@@ -29,3 +29,7 @@ export function whenHeading<T>(host: HeadingHost<T>, timeoutMs = 8000): { promis
   stopTimer = host.later(() => finish(null), timeoutMs);
   return { promise, cancel: () => finish(null) };
 }
+
+export function focusLostWithPage<T extends { isConnected: boolean }>(active: T | null, body: T | null, inPage: (node: T) => boolean): boolean {
+  return !active || active === body || !active.isConnected || inPage(active);
+}

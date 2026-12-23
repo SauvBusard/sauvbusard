@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { whenHeading, type HeadingHost } from './focus';
+import { focusLostWithPage, whenHeading, type HeadingHost } from './focus';
 
 function fake() {
   let heading: string | null = null;
@@ -59,5 +59,24 @@ describe('whenHeading', () => {
     waitB.cancel();
     expect(await waitB.promise).toBeNull();
     expect(b.watching).toBe(0);
+  });
+});
+
+describe('focusLostWithPage', () => {
+  const node = (isConnected = true) => ({ isConnected });
+  const body = node();
+
+  it('takes focus when nothing, the body or a removed element holds it', () => {
+    expect(focusLostWithPage(null, body, () => false)).toBe(true);
+    expect(focusLostWithPage(body, body, () => false)).toBe(true);
+    expect(focusLostWithPage(node(false), body, () => false)).toBe(true);
+  });
+
+  it('takes focus from the replaced page content', () => {
+    expect(focusLostWithPage(node(), body, () => true)).toBe(true);
+  });
+
+  it('leaves focus in persistent chrome such as the sidebar, the dock popover or a dialog', () => {
+    expect(focusLostWithPage(node(), body, () => false)).toBe(false);
   });
 });
