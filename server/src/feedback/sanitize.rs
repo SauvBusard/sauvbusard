@@ -168,11 +168,26 @@ static COLOUR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"#[0-9A-Fa-f]{3,8}(?-u:\b)|(?i:rgba?|hsla?)\([^)]*\)").expect("colour")
 });
 static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[0-9]+").expect("number"));
+static DURATION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?-u:\b)[0-9]+ ms(?-u:\b)").expect("duration"));
+static REQUEST: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?-u:\b)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \S+ ([0-9]{3}|réseau)")
+        .expect("request")
+});
 
 fn similarity_key(line: &str) -> String {
-    NUMBER
-        .replace_all(&COLOUR.replace_all(line, "#"), "0")
-        .into_owned()
+    let line = DURATION.replace_all(line, "0 ms");
+    let line = COLOUR.replace_all(&line, "#");
+    let numbers = |s: &str| NUMBER.replace_all(s, "0").into_owned();
+    match REQUEST.find(&line) {
+        Some(m) => format!(
+            "{}{}{}",
+            numbers(&line[..m.start()]),
+            m.as_str(),
+            numbers(&line[m.end()..])
+        ),
+        None => numbers(&line),
+    }
 }
 
 pub fn collapse_repeats(lines: Vec<String>) -> Vec<String> {

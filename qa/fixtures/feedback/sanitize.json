@@ -323,6 +323,21 @@
       "name": "répétitions non consécutives conservées",
       "input": "12:00:01.000 W console avertissement 1\n12:00:02.000 I démarrage\n12:00:03.000 W console avertissement 2",
       "expected": "12:00:01.000 W console avertissement 1\n12:00:02.000 I démarrage\n12:00:03.000 W console avertissement 2"
+    },
+    {
+      "name": "statut HTTP différent jamais regroupé",
+      "input": "12:00:01.000 I GET /api/v1/nests 200 31 ms\n12:00:02.000 I GET /api/v1/nests 500 12 ms\n12:00:03.000 W GET /api/v1/nests 404 9 ms\n12:00:04.000 W GET /api/v1/nests 403 9 ms",
+      "expected": "12:00:01.000 I GET /api/v1/nests 200 31 ms\n12:00:02.000 I GET /api/v1/nests 500 12 ms\n12:00:03.000 W GET /api/v1/nests 404 9 ms\n12:00:04.000 W GET /api/v1/nests 403 9 ms"
+    },
+    {
+      "name": "même requête, durées différentes regroupées",
+      "input": "12:00:01.000 I GET /api/v1/nests 200 31 ms\n12:00:02.000 I GET /api/v1/nests 200 45 ms\n12:00:03.000 I POST /api/v1/nests 200 45 ms",
+      "expected": "12:00:01.000 I GET /api/v1/nests 200 31 ms (×2)\n12:00:03.000 I POST /api/v1/nests 200 45 ms"
+    },
+    {
+      "name": "niveau différent jamais regroupé",
+      "input": "12:00:01.000 W console tuile absente\n12:00:02.000 E console tuile absente",
+      "expected": "12:00:01.000 W console tuile absente\n12:00:02.000 E console tuile absente"
     }
   ]
 }

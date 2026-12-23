@@ -8,8 +8,18 @@ final _colour = RegExp(
 );
 final _number = RegExp(r'[0-9]+');
 
-String similarityKey(String line) =>
-    line.replaceAll(_colour, '#').replaceAll(_number, '0');
+final _duration = RegExp(r'\b[0-9]+ ms\b');
+final _request = RegExp(
+  r'\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \S+ (?:[0-9]{3}|réseau)',
+);
+
+String similarityKey(String line) {
+  final s = line.replaceAll(_duration, '0 ms').replaceAll(_colour, '#');
+  String numbers(String t) => t.replaceAll(_number, '0');
+  final m = _request.firstMatch(s);
+  if (m == null) return numbers(s);
+  return numbers(s.substring(0, m.start)) + m[0]! + numbers(s.substring(m.end));
+}
 
 class AppLog {
   AppLog({this.capacity = 300, DateTime Function()? now})

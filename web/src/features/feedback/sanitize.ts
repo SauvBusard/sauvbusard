@@ -81,8 +81,13 @@ export function sanitizeText(raw: string, names: readonly string[] = []): string
 
 const REPEAT = / \(×(\d+)\)$/;
 
+const REQUEST = /\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \S+ (?:[0-9]{3}|réseau)/;
+
 export function similarityKey(line: string): string {
-  return line.replace(/#[0-9A-Fa-f]{3,8}\b|(?:rgba?|hsla?|RGBA?|HSLA?)\([^)]*\)/g, '#').replace(/[0-9]+/g, '0');
+  const s = line.replace(/\b[0-9]+ ms\b/g, '0 ms').replace(/#[0-9A-Fa-f]{3,8}\b|(?:rgba?|hsla?|RGBA?|HSLA?)\([^)]*\)/g, '#');
+  const numbers = (t: string) => t.replace(/[0-9]+/g, '0');
+  const m = REQUEST.exec(s);
+  return m ? numbers(s.slice(0, m.index)) + m[0] + numbers(s.slice(m.index + m[0].length)) : numbers(s);
 }
 
 export function collapseRepeats(lines: readonly string[]): string[] {
