@@ -88,14 +88,18 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
 
   Future<void> _init() async {
     await _refreshLocal();
+    if (!ref.mounted) return;
     if (!_hasLocal) await _loadCache();
+    if (!ref.mounted) return;
     await _fetchRemote();
+    if (!ref.mounted) return;
     state = state.copyWith(loading: false);
   }
 
   Future<void> _refreshLocal() async {
     final dao = ref.read(observationsDaoProvider);
     final row = await dao.byId(id);
+    if (!ref.mounted) return;
     if (row == null || row.deletedAt != null) {
       _hasLocal = false;
       if (row != null) state = state.copyWith(view: null);
@@ -104,6 +108,7 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
     _hasLocal = true;
     final photos = await dao.photos(id);
     final videos = await dao.videos(id);
+    if (!ref.mounted) return;
     final current = {for (final v in videos) v.id};
     _removedVideos
       ..removeAll(current)
@@ -121,7 +126,7 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
     final cached = await (db.select(
       db.publicObservationsCache,
     )..where((c) => c.id.equals(id))).getSingleOrNull();
-    if (cached == null) return;
+    if (cached == null || !ref.mounted) return;
     try {
       final view = ObservationView.fromJson(
         jsonDecode(cached.json) as Map<String, dynamic>,
@@ -137,6 +142,7 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
       final json = await ref
           .read(apiClientProvider)
           .get('/observations/$id', (d) => d as Map<String, dynamic>);
+      if (!ref.mounted) return;
       final duplicates = [
         for (final d
             in (json['possible_duplicate_ids'] as List<dynamic>? ?? const []))
