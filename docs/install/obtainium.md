@@ -10,19 +10,13 @@ Télécharger Obtainium depuis la page de ses releases (`https://github.com/Imra
 
 ### Option A : lien direct (le plus simple)
 
-Ouvrir sur le téléphone, avec Obtainium installé :
-
-```
-obtainium://add/https://github.com/SauvBusard/sauvbusard
-```
-
-Obtainium s'ouvre sur l'écran « Ajouter une app » avec l'URL préremplie. Appuyer sur « Ajouter ». Si Obtainium demande de choisir un APK, voir « Filtre » ci-dessous.
+Ouvrir sur le téléphone, avec Obtainium installé, le lien de l'option C : il ajoute l'app avec les bons réglages. Le lien court `obtainium://add/https://github.com/SauvBusard/sauvbusard` préremplit seulement l'URL : il faut alors régler à la main les deux paramètres de l'étape 3 de l'option B, sinon Obtainium ne trouve plus l'app quand la release la plus récente du dépôt est celle du serveur MCP (sans APK).
 
 ### Option B : à la main
 
 1. Obtainium > « Ajouter une app ».
 2. URL de la source : `https://github.com/SauvBusard/sauvbusard`.
-3. Ouvrir « Paramètres supplémentaires » et renseigner « Filtrer les APK par expression régulière » : `SauvBusard-.*-(arm64-v8a|universal)\.apk$`.
+3. Ouvrir « Paramètres supplémentaires » : « Filtrer les APK par expression régulière » : `SauvBusard-.*-(arm64-v8a|universal)\.apk$` ; « Filtrer les titres des releases par expression régulière » : `^SauvBusard [0-9]` ; activer « Revenir aux releases plus anciennes ». Le dépôt publie aussi les releases du serveur MCP (`SauvBusard MCP …`, sans APK) : sans ces deux réglages, Obtainium s'arrête sur la plus récente et ne trouve pas d'APK.
 4. Laisser « Inclure les préversions » désactivé, sauf pour tester une préversion.
 5. « Ajouter », puis « Installer ».
 
@@ -39,7 +33,7 @@ Enregistrer le JSON suivant dans un fichier `sauvbusard-obtainium.json`, puis Ob
       "author": "SauvBusard",
       "name": "SauvBusard",
       "preferredApkIndex": 0,
-      "additionalSettings": "{\"includePrereleases\":false,\"apkFilterRegEx\":\"SauvBusard-.*-(arm64-v8a|universal)\\\\.apk$\"}"
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^SauvBusard [0-9]\",\"apkFilterRegEx\":\"SauvBusard-.*-(arm64-v8a|universal)\\\\.apk$\"}"
     }
   ]
 }
@@ -48,7 +42,7 @@ Enregistrer le JSON suivant dans un fichier `sauvbusard-obtainium.json`, puis Ob
 Lien équivalent qui ajoute directement cette configuration (après confirmation dans une boîte de dialogue) :
 
 ```
-obtainium://app/%7B%22id%22%3A%22org.sauvbusard.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSauvBusard%2Fsauvbusard%22%2C%22author%22%3A%22SauvBusard%22%2C%22name%22%3A%22SauvBusard%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22SauvBusard-.%2A-%28arm64-v8a%7Cuniversal%29%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D
+obtainium://app/%7B%22id%22%3A%22org.sauvbusard.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSauvBusard%2Fsauvbusard%22%2C%22author%22%3A%22SauvBusard%22%2C%22name%22%3A%22SauvBusard%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5ESauvBusard%20%5B0-9%5D%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22SauvBusard-.%2A-%28arm64-v8a%7Cuniversal%29%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D
 ```
 
 Le format du lien `obtainium://app/<json encodé>` et du fichier d'import est tiré du code source d'Obtainium (non testé sur un téléphone depuis ce dépôt). Si Obtainium refuse la configuration, utiliser l'option A ou B.
