@@ -1,6 +1,7 @@
 import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
 import HexagonIcon from '@lucide/svelte/icons/hexagon';
 import HouseIcon from '@lucide/svelte/icons/house';
+import HistoryIcon from '@lucide/svelte/icons/history';
 import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
 import ServerIcon from '@lucide/svelte/icons/server';
 import Trash2Icon from '@lucide/svelte/icons/trash-2';
@@ -93,6 +94,15 @@ export const routes: RouteDef[] = [
     nav: { group: 'admin', icon: ScrollTextIcon, order: 100, label: 'Journal', testid: TID.nav.audit },
   },
   {
+    path: '/admin/modifications',
+    load: () => import('./VersionsPage.svelte'),
+    title: 'Dernières modifications',
+    crumbs: [{ label: 'Administration', path: '/admin' }, { label: 'Dernières modifications' }],
+    access: 'admin',
+    narrowOk: false,
+    nav: { group: 'admin', icon: HistoryIcon, order: 95, label: 'Dernières modifications', testid: TID.nav.versions },
+  },
+  {
     path: '/admin/utilisateurs/:id',
     load: () => import('./UsersPage.svelte'),
     title: 'Utilisateur',
@@ -107,6 +117,7 @@ export const routes: RouteDef[] = [
   { path: '/admin/health', load: () => import('./HomePage.svelte'), title: '', crumbs: [], access: 'admin', redirect: '/admin/etat' },
   { path: '/admin/trash', load: () => import('./HomePage.svelte'), title: '', crumbs: [], access: 'admin', redirect: '/admin/corbeille' },
   { path: '/admin/reports', load: () => import('./HomePage.svelte'), title: '', crumbs: [], access: 'admin', redirect: '/admin/signalements' },
+  { path: '/admin/versions', load: () => import('./HomePage.svelte'), title: '', crumbs: [], access: 'admin', redirect: '/admin/modifications' },
   { path: '/admin/audit', load: () => import('./HomePage.svelte'), title: '', crumbs: [], access: 'admin', redirect: '/admin/journal' },
   { path: '/admin/login', load: () => import('./HomePage.svelte'), title: '', crumbs: [], access: 'public', redirect: '/connexion?suite=%2Fadmin' },
 ];

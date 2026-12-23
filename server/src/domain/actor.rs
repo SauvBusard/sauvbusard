@@ -33,6 +33,7 @@ pub struct Actor {
     pub sectors: Vec<String>,
     pub mfa: bool,
     pub sid: String,
+    pub via: &'static str,
 }
 
 impl Actor {
@@ -44,6 +45,7 @@ impl Actor {
             sectors: Vec::new(),
             mfa: false,
             sid: String::new(),
+            via: "system",
         }
     }
 
@@ -123,5 +125,6 @@ pub async fn load_actor(
         },
         mfa: false,
         sid: String::new(),
+        via: "system",
     }))
 }

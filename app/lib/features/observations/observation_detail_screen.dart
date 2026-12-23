@@ -17,9 +17,11 @@ import '../../i18n/strings.g.dart';
 import '../community/block_dialog.dart';
 import '../community/moderation.dart';
 import '../community/report_sheet.dart';
+import '../history/history_screen.dart';
 import '../settings/trash/trash_keys.dart';
 import 'media_sync.dart';
 import 'media_viewer.dart';
+import 'mine_screen.dart' show pendingObservationIdsProvider;
 import 'observation_actions.dart';
 import 'observation_detail_controller.dart';
 import 'observation_view.dart';
@@ -397,6 +399,10 @@ class _DetailBody extends ConsumerWidget {
           const SizedBox(height: 12),
           _VoteSection(view: view, state: state),
         ],
+        if (_showHistory(ref)) ...[
+          const SizedBox(height: 12),
+          HistoryOpenRow(path: '/observations/${view.id}/history'),
+        ],
         if (view.exact) ...[
           const SizedBox(height: 16),
           SbButton(
@@ -438,6 +444,13 @@ class _DetailBody extends ConsumerWidget {
         ],
       ],
     );
+  }
+
+  bool _showHistory(WidgetRef ref) {
+    if (view.local && ref.watch(pendingObservationIdsProvider).value?.contains(view.id) != false) {
+      return false;
+    }
+    return canOpenHistory(ref.watch(currentUserProvider), view.authorId);
   }
 
   bool _hasMarking(ObservationView v) =>

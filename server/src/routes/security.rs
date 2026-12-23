@@ -219,6 +219,7 @@ pub async fn cancel_deletion(
     .bind(&actor.id)
     .execute(&mut *tx)
     .await?;
+    crate::history::begin_as(&mut tx, &actor, &at).await?;
     restore_content(&mut tx, &actor.id, &requested, &at).await?;
     event(&mut tx, &actor.id, "deletion_cancelled", None, &at).await?;
     let me = me_json(
@@ -231,7 +232,7 @@ pub async fn cancel_deletion(
         actor.mfa,
     )
     .await?;
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     Ok(Json(me))
 }
 

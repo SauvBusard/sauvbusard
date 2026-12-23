@@ -455,6 +455,36 @@ Administration (site seulement ; l'app n'a pas d'écran d'administration) :
 | Quota | un média en corbeille compte dans le quota vidéo et le plafond global jusqu'à son effacement |
 | Compte | suppression avec délai de grâce de 28 jours (annulable), ou « Effacer immédiatement » ; voir architecture.md §8.6 |
 
+## Historique et retour arrière
+
+Exigence du propriétaire du 2026-12-23 : « la donnée doit toujours être safe : on update, on n'écrase pas ; on veut pouvoir revenir en arrière facilement pour un admin ». Mise en œuvre : `architecture.md` §4.2.
+
+| Règle | Valeur |
+|---|---|
+| Contenu concerné | observations, nids, visites, poussins, photos, vidéos prêtes (métadonnées ; le fichier d'un média n'est jamais remplacé) ; le contact agriculteur n'est jamais historisé (donnée d'un tiers, table à part) |
+| Ce qui fait une version | création, modification d'un champ saisi, mise en corbeille, restauration, retour arrière ; une écriture qui ne change aucun champ saisi (renvoi identique par la synchro, recalcul de secteur, de maille floutée ou de département) n'en fait pas |
+| Contenu d'une version | numéro (1, 2, 3… par élément), nature (`initial` état trouvé au démarrage de l'historique, `create`, `update`, `trash`, `restore`, `revert`), ligne complète après le changement, compte, rôle et canal de l'auteur du changement (`app`, `web`, `token`, `admin`, `system`), date, motif facultatif (500 caractères) |
+| Immuabilité | une version n'est jamais modifiée ni effacée, sauf l'anonymisation à l'effacement d'un compte et l'effacement définitif de l'élément (fin de corbeille, « Supprimer définitivement », effacement d'un compte avec ses observations), qui efface ses versions avec lui |
+| Lire l'historique | qui voit l'élément en exact et peut le modifier : auteur, coordinateur du secteur (nids, visites, poussins, observations de son secteur), admin en session 2FA ; une lecture par un autre que l'auteur d'un élément sensible est inscrite au journal des accès exacts |
+| Auteur affiché | pseudonyme, ou « un membre » si le compte est effacé, en délai de suppression ou masqué par le lecteur |
+| Revenir à une version | admin en session 2FA (règle unique `can_revert`, à étendre aux futurs grades) ; écrit une nouvelle version égale à la version choisie, les versions suivantes restent ; champs saisis et état de corbeille de la version choisie ; champs calculés recalculés ; auteur et code national conservés ; un nid remis en corbeille emporte ses visites et poussins, un nid restauré les ramène ; concurrence optimiste (`If-Match` = numéro de version courant) ; journal d'administration `content_reverted` |
+| Annuler les modifications d'un membre | admin en session 2FA : chaque élément changé par le membre sur la période (via l'app, le site ou un jeton ; les écritures automatiques `system` ne comptent pas) revient à la version d'avant son premier changement ; un élément qu'il a créé part en corbeille ; aperçu (nombre et liste, changements des autres faits après lui signalés) puis confirmation avec le nombre prévisualisé ; une seule transaction, chaque élément reçoit une version `revert` du même lot ; 5000 éléments au plus ; journal d'administration `content_bulk_reverted` |
+| Dernières modifications | administration : toutes les versions, la plus récente d'abord, filtres membre, type, dates ; retour à la version précédente en un clic (avec confirmation) |
+| Snapshot, exports, statistiques | versions courantes seulement, inchangés |
+
+### Textes des clients (site et app)
+
+| Élément | Texte |
+|---|---|
+| Onglet ou bouton | Historique |
+| Nature | `initial` « État initial » ; `create` « Création » ; `update` « Modification » ; `trash` « Mise en corbeille » ; `restore` « Restauration » ; `revert` « Retour à la version {n} » (0 : « Annulation de la création ») |
+| Canal | `app` « via l'app » ; `web` « via le site » ; `token` « via un jeton » ; `admin` « par l'administration » ; `system` « automatique » |
+| Résumé d'un changement | « {libellé} : {avant} → {après} », valeurs en clair (libellé du code, « oui »/« non », JJ/MM/AAAA, heure de Paris, « — » si vide) |
+| Bouton (admin) | Revenir à cette version ; dialogue « Revenir à la version {n} ? » avec le résumé des changements et un motif facultatif ; « Revenir à cette version » / « Annuler » ; succès « Version {n} restaurée » |
+| Conflit (412) | Cet élément a changé entre-temps. L'historique est rechargé : vérifiez avant de recommencer. |
+| Annulation en masse | « Annuler les modifications d'un membre » ; « {n} éléments seront rétablis » ; « Annuler ces {n} modifications » ; aperçu périmé (409 `preview_outdated`) : « La liste a changé : prévisualisez à nouveau. » |
+| App hors ligne | Historique disponible en ligne seulement. |
+
 ## Modération : règles, signalement, masquage
 
 Exigences des stores pour un contenu partagé entre utilisateurs (Google Play « Contenu généré par l'utilisateur », App Store 1.2) : conditions acceptées avant de publier, définition du contenu interdit, signalement et masquage dans l'app, modération par l'exploitant, contact publié. Filtrage en amont : chaque compte est validé par un administrateur avant de publier (« Comptes »), les médias sont vérifiés par le serveur (« Médias »).

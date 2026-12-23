@@ -16,6 +16,8 @@ info:
     An admin without such a session has no exact access and no edit right on others' content: positions are blurred and farmer contacts hidden as for an observer.
     An access token dies with its session: once the refresh family is revoked (logout, password change or recovery, 2FA change, suspension), the token returns 401.
     Deletions (observations, nests, visits, chicks, photos, videos) move the item to a 90-day trash (`deleted_at`); see the /trash routes.
+    History (reference.md "Historique et retour arrière"): every create, update, trash, restore and revert of these items writes an immutable
+    version (`/{collection}/{id}/versions`); an admin returns an item to any earlier version, which writes a new version and never deletes one.
     Moderation (reference.md "Modération"): for a viewer who blocked an author, projections return `author_hidden = true`, `author_id` and
     `author_pseudonym` null, no photos or videos and, for observations, empty `notes`; nest tracking fields stay. Content `under_review`
     (3 open reports) hides photos, videos, observation notes and nest remarks from everyone except the author and admins.
@@ -338,7 +340,7 @@ paths:
     get:
       tags: [me]
       operationId: exportMe
-      description: RGPD art. 15/20. Everything linked to the user, exact coordinates and farmer contacts of own nests included. Includes the user's reports (target, reason, comment, state) and blocks; never reports made about the user. The membership card is given as `membership_card_url` (link to GET /me/membership-card, like photo URLs), never as bytes. `Content-Disposition` attachment `sauvbusard-export.json`.
+      description: RGPD art. 15/20. Everything linked to the user, exact coordinates and farmer contacts of own nests included. Includes the user's reports (target, reason, comment, state) and blocks; never reports made about the user. `content_changes` lists the versions the user wrote (history, reference.md "Historique et retour arrière"), without the snapshots of other people's items. The membership card is given as `membership_card_url` (link to GET /me/membership-card, like photo URLs), never as bytes. `Content-Disposition` attachment `sauvbusard-export.json`.
       responses:
         '200':
           description: Full personal export
@@ -1239,6 +1241,522 @@ paths:
         '204': { description: 'Erased' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /observations/{id}/versions:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [observations]
+      operationId: listObservationVersions
+      description: |
+        History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
+        previous one. Readable by whoever sees the item exactly and may edit it: author, sector coordinator, admin with a 2FA session (a non-author
+        read of a sensitive item is written to the exact-access audit). Others: 403 `forbidden` (404 for an item in the trash).
+      responses:
+        '200':
+          description: Versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionList' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /observations/{id}/versions/{n}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    get:
+      tags: [observations]
+      operationId: getObservationVersion
+      description: One version with its full snapshot and its changes against `compare_to` (default `n - 1`). Same read rights as the list.
+      parameters:
+        - $ref: '#/components/parameters/CompareTo'
+      responses:
+        '200':
+          description: Version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /observations/{id}/versions/{n}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    post:
+      tags: [observations]
+      operationId: revertObservation
+      description: |
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
+        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
+        fields (département, région, secteur, floutage) are recomputed, the national nest code and the author are kept. A nest restored from the
+        trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
+        409 `version_is_current` when version `n` already equals the current content.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: '`"<current_version>"` read from the version list'
+          schema: { type: string, example: '"4"' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevertRequest' }
+      responses:
+        '200':
+          description: The new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /nests/{id}/versions:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [nests]
+      operationId: listNestVersions
+      description: |
+        History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
+        previous one. Readable by whoever sees the item exactly and may edit it: author, sector coordinator, admin with a 2FA session (a non-author
+        read of a sensitive item is written to the exact-access audit). Others: 403 `forbidden` (404 for an item in the trash).
+      responses:
+        '200':
+          description: Versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionList' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /nests/{id}/versions/{n}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    get:
+      tags: [nests]
+      operationId: getNestVersion
+      description: One version with its full snapshot and its changes against `compare_to` (default `n - 1`). Same read rights as the list.
+      parameters:
+        - $ref: '#/components/parameters/CompareTo'
+      responses:
+        '200':
+          description: Version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /nests/{id}/versions/{n}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    post:
+      tags: [nests]
+      operationId: revertNest
+      description: |
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
+        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
+        fields (département, région, secteur, floutage) are recomputed, the national nest code and the author are kept. A nest restored from the
+        trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
+        409 `version_is_current` when version `n` already equals the current content.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: '`"<current_version>"` read from the version list'
+          schema: { type: string, example: '"4"' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevertRequest' }
+      responses:
+        '200':
+          description: The new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /nest-visits/{id}/versions:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [nests]
+      operationId: listNestVisitVersions
+      description: |
+        History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
+        previous one. Readable by whoever sees the item exactly and may edit it: author, sector coordinator, admin with a 2FA session (a non-author
+        read of a sensitive item is written to the exact-access audit). Others: 403 `forbidden` (404 for an item in the trash).
+      responses:
+        '200':
+          description: Versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionList' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /nest-visits/{id}/versions/{n}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    get:
+      tags: [nests]
+      operationId: getNestVisitVersion
+      description: One version with its full snapshot and its changes against `compare_to` (default `n - 1`). Same read rights as the list.
+      parameters:
+        - $ref: '#/components/parameters/CompareTo'
+      responses:
+        '200':
+          description: Version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /nest-visits/{id}/versions/{n}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    post:
+      tags: [nests]
+      operationId: revertNestVisit
+      description: |
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
+        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
+        fields (département, région, secteur, floutage) are recomputed, the national nest code and the author are kept. A nest restored from the
+        trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
+        409 `version_is_current` when version `n` already equals the current content.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: '`"<current_version>"` read from the version list'
+          schema: { type: string, example: '"4"' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevertRequest' }
+      responses:
+        '200':
+          description: The new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /nest-chicks/{id}/versions:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [nests]
+      operationId: listNestChickVersions
+      description: |
+        History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
+        previous one. Readable by whoever sees the item exactly and may edit it: author, sector coordinator, admin with a 2FA session (a non-author
+        read of a sensitive item is written to the exact-access audit). Others: 403 `forbidden` (404 for an item in the trash).
+      responses:
+        '200':
+          description: Versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionList' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /nest-chicks/{id}/versions/{n}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    get:
+      tags: [nests]
+      operationId: getNestChickVersion
+      description: One version with its full snapshot and its changes against `compare_to` (default `n - 1`). Same read rights as the list.
+      parameters:
+        - $ref: '#/components/parameters/CompareTo'
+      responses:
+        '200':
+          description: Version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /nest-chicks/{id}/versions/{n}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    post:
+      tags: [nests]
+      operationId: revertNestChick
+      description: |
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
+        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
+        fields (département, région, secteur, floutage) are recomputed, the national nest code and the author are kept. A nest restored from the
+        trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
+        409 `version_is_current` when version `n` already equals the current content.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: '`"<current_version>"` read from the version list'
+          schema: { type: string, example: '"4"' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevertRequest' }
+      responses:
+        '200':
+          description: The new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /photos/{id}/versions:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [photos]
+      operationId: listPhotoVersions
+      description: |
+        History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
+        previous one. Readable by whoever sees the item exactly and may edit it: author, sector coordinator, admin with a 2FA session (a non-author
+        read of a sensitive item is written to the exact-access audit). Others: 403 `forbidden` (404 for an item in the trash).
+      responses:
+        '200':
+          description: Versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionList' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /photos/{id}/versions/{n}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    get:
+      tags: [photos]
+      operationId: getPhotoVersion
+      description: One version with its full snapshot and its changes against `compare_to` (default `n - 1`). Same read rights as the list.
+      parameters:
+        - $ref: '#/components/parameters/CompareTo'
+      responses:
+        '200':
+          description: Version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /photos/{id}/versions/{n}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    post:
+      tags: [photos]
+      operationId: revertPhoto
+      description: |
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
+        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
+        fields (département, région, secteur, floutage) are recomputed, the national nest code and the author are kept. A nest restored from the
+        trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
+        409 `version_is_current` when version `n` already equals the current content.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: '`"<current_version>"` read from the version list'
+          schema: { type: string, example: '"4"' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevertRequest' }
+      responses:
+        '200':
+          description: The new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /videos/{id}/versions:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [videos]
+      operationId: listVideoVersions
+      description: |
+        History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
+        previous one. Readable by whoever sees the item exactly and may edit it: author, sector coordinator, admin with a 2FA session (a non-author
+        read of a sensitive item is written to the exact-access audit). Others: 403 `forbidden` (404 for an item in the trash).
+      responses:
+        '200':
+          description: Versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionList' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /videos/{id}/versions/{n}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    get:
+      tags: [videos]
+      operationId: getVideoVersion
+      description: One version with its full snapshot and its changes against `compare_to` (default `n - 1`). Same read rights as the list.
+      parameters:
+        - $ref: '#/components/parameters/CompareTo'
+      responses:
+        '200':
+          description: Version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /videos/{id}/versions/{n}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionNumber'
+    post:
+      tags: [videos]
+      operationId: revertVideo
+      description: |
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
+        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
+        fields (département, région, secteur, floutage) are recomputed, the national nest code and the author are kept. A nest restored from the
+        trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
+        409 `version_is_current` when version `n` already equals the current content.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: '`"<current_version>"` read from the version list'
+          schema: { type: string, example: '"4"' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevertRequest' }
+      responses:
+        '200':
+          description: The new version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  /admin/versions:
+    get:
+      tags: [admin]
+      operationId: adminListVersions
+      description: |
+        "Dernières modifications": every version written to any item (initial backfill excluded), newest first, with its changes against the
+        previous version. Admin with a 2FA session.
+      parameters:
+        - name: actor_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: entity_type
+          in: query
+          schema: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video] }
+        - name: from
+          in: query
+          description: Inclusive lower bound (date or date-time) on the version time
+          schema: { type: string }
+        - name: to
+          in: query
+          description: Inclusive upper bound (date = whole day included, or date-time)
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionFeed' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /admin/versions/bulk-revert:
+    post:
+      tags: [admin]
+      operationId: adminBulkRevert
+      description: |
+        "Annuler toutes les modifications de {membre} depuis {date}": for every item that the member changed in the period (versions with `via = system`, such as imports or seeding, do not count), returns it to the
+        version just before the member's first change (an item the member created goes to the trash). `dry_run = true` returns the preview
+        without writing; the confirmation repeats the request with `dry_run = false` and `expected_count` = the previewed count (409
+        `preview_outdated` if the count changed). One transaction; each item gets a new version of kind `revert` sharing `batch_id`; one
+        `admin_events` `content_bulk_reverted` (target: the member). At most 5000 items (422 `too_many_changes`). Admin with a 2FA session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkRevertRequest' }
+      responses:
+        '200':
+          description: Preview or result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkRevertResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
 
   /admin/reports:
     get:
@@ -2626,6 +3144,17 @@ components:
       description: 'Version read by the client: `"<updated_at>"` as returned in ETag or the record'
       schema: { type: string, example: '"2026-06-14T07:32:00.000Z"' }
 
+    VersionNumber:
+      name: n
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    CompareTo:
+      name: compare_to
+      in: query
+      description: Version to compare with (default n - 1)
+      schema: { type: integer, minimum: 1 }
+
   headers:
     ETag:
       description: '`"<updated_at>"` of the returned record (UTC, milliseconds, `Z`)'
@@ -2648,7 +3177,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Uniqueness (`pseudonym_taken`), last-write-wins (`stale`, with `server_record`), membership card (`membership_card_missing`, `membership_card_not_expected`), limits (`token_limit_reached`, `device_limit_reached`)
+      description: Uniqueness (`pseudonym_taken`), last-write-wins (`stale`, with `server_record`), membership card (`membership_card_missing`, `membership_card_not_expected`), limits (`token_limit_reached`, `device_limit_reached`), history (`version_is_current`, `preview_outdated`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2688,8 +3217,13 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    PreconditionRequired:
+      description: '`precondition_required`: the route needs an If-Match header'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Invalid:
-      description: Validation failed (`validation`, `invalid_transition`, `consent_version_mismatch`), details in `errors`
+      description: Validation failed (`validation`, `invalid_transition`, `consent_version_mismatch`, `too_many_changes`), details in `errors`
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2714,7 +3248,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, device_limit_reached]
+          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, device_limit_reached, precondition_required, version_is_current, preview_outdated, too_many_changes]
         detail: { type: string }
         errors:
           type: array
@@ -2936,6 +3470,115 @@ components:
         bytes: { type: [integer, 'null'], description: 'Media only' }
         url_thumb: { type: [string, 'null'], description: 'Photo thumbnail or video poster thumbnail' }
         children_count: { type: integer, description: 'Nests only (0 otherwise): visits and chicks trashed together with the nest. They are not listed on their own and come back with the nest when it is restored.' }
+    FieldChange:
+      type: object
+      required: [field, label, before, after, before_text, after_text]
+      properties:
+        field: { type: string, description: 'API field name, e.g. `breeding_index`' }
+        label: { type: string, description: 'French label, e.g. "Indice"' }
+        before: { description: 'Raw value before (any JSON type)' }
+        after: { description: 'Raw value after (any JSON type)' }
+        before_text: { type: string, description: 'Value in plain French: code label, "oui"/"non", JJ/MM/AAAA, JJ/MM/AAAA HH:MM (heure de Paris), "—" when empty' }
+        after_text: { type: string }
+    ContentVersion:
+      type: object
+      required: [entity_type, entity_id, version, kind, label, summary, created_at, actor_id, actor_pseudonym, actor_role, via, reason, reverted_to, batch_id, changes]
+      properties:
+        entity_type: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video] }
+        entity_id: { type: string, format: uuid }
+        version: { type: integer, minimum: 1, description: 'Starts at 1 for each item, +1 per change' }
+        kind:
+          type: string
+          enum: [initial, create, update, trash, restore, revert]
+          description: '`initial` = state found when history started (migration 0021)'
+        label: { type: string, description: 'French kind label: "État initial", "Création", "Modification", "Mise en corbeille", "Restauration", "Retour à la version {n}", "Annulation de la création"' }
+        summary: { type: string, description: 'Plain French summary, e.g. "Indice : 3 → 4 ; Effectif : 1 → 2"' }
+        created_at: { type: string, format: date-time }
+        actor_id: { type: [string, 'null'], format: uuid, description: 'null for the initial state and once the actor account is erased' }
+        actor_pseudonym: { type: [string, 'null'], description: 'null when unknown, erased, in deletion grace or blocked by the caller: clients show « un membre »' }
+        actor_role: { type: [string, 'null'], enum: [observer, coordinator, admin, null] }
+        via: { type: string, enum: [app, web, token, admin, system] }
+        reason: { type: [string, 'null'], maxLength: 500 }
+        reverted_to: { type: [integer, 'null'], description: 'With kind `revert`: the version restored (0 = creation undone by a bulk revert)' }
+        batch_id: { type: [string, 'null'], format: uuid, description: 'Bulk revert that wrote this version' }
+        changes:
+          type: array
+          description: Changed fields against the previous version (empty for version 1, trash and restore)
+          items: { $ref: '#/components/schemas/FieldChange' }
+    VersionList:
+      type: object
+      required: [entity_type, entity_id, current_version, can_revert, items]
+      properties:
+        entity_type: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video] }
+        entity_id: { type: string, format: uuid }
+        current_version: { type: [integer, 'null'], description: 'Value to send in If-Match to revert; null for a video still uploading' }
+        can_revert: { type: boolean, description: 'Result of the can_revert policy for the caller' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ContentVersion' }
+    VersionDetail:
+      allOf:
+        - $ref: '#/components/schemas/ContentVersion'
+        - type: object
+          required: [snapshot, compare_to, current_version]
+          properties:
+            snapshot: { type: object, description: 'Full stored row after the change (API field names, booleans as booleans, farmer contact never included)' }
+            compare_to: { type: [integer, 'null'], description: 'Version the changes are computed against' }
+            current_version: { type: [integer, 'null'] }
+    VersionFeedItem:
+      allOf:
+        - $ref: '#/components/schemas/ContentVersion'
+        - type: object
+          required: [current_version, entity_label]
+          properties:
+            current_version: { type: integer }
+            entity_label: { type: string, description: 'Short French label, e.g. "Busard cendré, 14/06/2026"' }
+    VersionFeed:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/VersionFeedItem' }
+        next_cursor: { type: [string, 'null'] }
+    RevertRequest:
+      type: object
+      properties:
+        reason: { type: [string, 'null'], maxLength: 500 }
+    BulkRevertRequest:
+      type: object
+      required: [actor_id, since]
+      properties:
+        actor_id: { type: string, format: uuid, description: 'Member whose changes are undone' }
+        since: { type: string, description: 'Inclusive lower bound (date or date-time)' }
+        until: { type: [string, 'null'], description: 'Inclusive upper bound (date = whole day, or date-time); open when absent' }
+        dry_run: { type: boolean, default: false }
+        expected_count: { type: [integer, 'null'], description: 'Required when dry_run is false: the previewed count' }
+        reason: { type: [string, 'null'], maxLength: 500 }
+    BulkRevertItem:
+      type: object
+      required: [entity_type, entity_id, label, from_version, to_version, action, later_changes_by_others, changes]
+      properties:
+        entity_type: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video] }
+        entity_id: { type: string, format: uuid }
+        label: { type: string }
+        from_version: { type: integer, description: 'Current version' }
+        to_version: { type: integer, description: 'Version restored; 0 = the member created the item, it goes to the trash' }
+        action: { type: string, enum: [revert, trash, restore] }
+        later_changes_by_others: { type: boolean, description: 'Someone else changed the item after the member: their changes are undone too' }
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/FieldChange' }
+    BulkRevertResponse:
+      type: object
+      required: [dry_run, count, batch_id, items]
+      properties:
+        dry_run: { type: boolean }
+        count: { type: integer }
+        batch_id: { type: [string, 'null'], format: uuid }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/BulkRevertItem' }
     TrashPage:
       type: object
       required: [items, next_cursor]
@@ -3085,10 +3728,10 @@ components:
         id: { type: string, format: uuid }
         actor_id: { type: string }
         actor_pseudonym: { type: string }
-        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, sector_created, sector_updated, sector_deleted, report_dismissed, report_actioned, snapshot_refreshed, membership_card_viewed, membership_card_verified, membership_card_requested] }
+        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, sector_created, sector_updated, sector_deleted, report_dismissed, report_actioned, snapshot_refreshed, membership_card_viewed, membership_card_verified, membership_card_requested, content_reverted, content_bulk_reverted] }
         target_type: { type: string, enum: [user, observation, nest, nest_visit, nest_chick, photo, video, sector, snapshot] }
         target_id: { type: string }
-        detail: { type: object, description: 'Never contains a password, code, secret, membership card image, storage key or anything read on a card. `user_approved` adds `membership_card` (`verified` or `not_required`)' }
+        detail: { type: object, description: 'Never contains a password, code, secret, membership card image, storage key or anything read on a card. `user_approved` adds `membership_card` (`verified` or `not_required`); `content_reverted` adds `to_version`, `new_version`, `author_id`, `reason`; `content_bulk_reverted` (target: the member) adds `since`, `until`, `count`, `batch_id`, `reason`' }
         at: { type: string, format: date-time }
     AdminEventPage:
       type: object
@@ -3380,6 +4023,19 @@ components:
               observation_id: { type: string, format: uuid }
               value: { type: integer, enum: [-1, 1] }
               updated_at: { type: string, format: date-time }
+        content_changes:
+          type: array
+          items:
+            type: object
+            required: [entity_type, entity_id, version, kind, via, reason, created_at]
+            properties:
+              entity_type: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video] }
+              entity_id: { type: string, format: uuid }
+              version: { type: integer }
+              kind: { type: string, enum: [initial, create, update, trash, restore, revert] }
+              via: { type: string, enum: [app, web, token, admin, system] }
+              reason: { type: [string, 'null'] }
+              created_at: { type: string, format: date-time }
         endorsements_given:
           type: array
           items:

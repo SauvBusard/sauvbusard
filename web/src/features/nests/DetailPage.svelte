@@ -44,6 +44,7 @@
   import { buildTimeline, nestWarnings, nextAction } from './lifecycle';
   import NestForm from './NestForm.svelte';
   import { nestAuthor, nestPermissions, nestView } from './privacy';
+  import { TID as HISTORY_TID } from '../history/testids';
   import { TID } from './testids';
   import Thumb from './Thumb.svelte';
   import TimelineStrip from './TimelineStrip.svelte';
@@ -95,7 +96,7 @@
     { value: 'protection', label: 'Protection' },
     { value: 'media', label: 'Médias', count: nest ? nest.photos.length : undefined },
     ...(can?.edit ? [{ value: 'form', label: 'Fiche complète' }] : []),
-    { value: 'history', label: 'Historique' },
+    { value: 'history', label: 'Historique', testid: HISTORY_TID.tab },
   ]);
 
   $effect(() => {
@@ -275,6 +276,12 @@
             {:else if value === 'form' && can.edit}
               <NestForm {nest} canContact={can.farmerContact} onchanged={refresh} />
             {:else if value === 'history'}
+              {#if can.edit}
+                {#await import('../history/HistoryPanel.svelte') then { default: HistoryPanel }}
+                  <HistoryPanel type="nest" {id} />
+                {/await}
+                <h3 class="status-title">Changements de statut</h3>
+              {/if}
               <ol class="history" data-testid={TID.history}>
                 {#each [...nest.status_history].reverse() as e (e.id)}
                   <li>
@@ -444,6 +451,14 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+  }
+  .status-title {
+    margin: var(--space-4) 0 var(--space-2);
+    font: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
   }
   .history {
     display: grid;

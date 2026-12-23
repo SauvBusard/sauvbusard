@@ -5,6 +5,7 @@ pub mod admin_users;
 pub mod batch;
 pub mod community;
 pub mod drain;
+pub mod history;
 pub mod me;
 pub mod media;
 pub mod media_common;
@@ -245,6 +246,7 @@ pub fn api(state: &AppState) -> Router<AppState> {
         .route("/admin/audit", get(admin::list_audit))
         .merge(crate::stats::router())
         .merge(crate::exports::router())
+        .merge(history::routes())
 }
 
 pub fn app(state: AppState) -> Router {

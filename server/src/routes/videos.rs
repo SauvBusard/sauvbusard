@@ -419,6 +419,7 @@ async fn finalize_once(
     let info = rewritten.info;
     let now = state.clock.stamp();
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::history::begin_as(&mut tx, actor, &now).await?;
     let done = sqlx::query("UPDATE videos SET status = 'ready', bytes = ?1, received_bytes = ?1, width = ?2, height = ?3, rotation = ?4, duration_ms = ?5, frame_rate = ?6, codec = ?7, ready_at = ?8, updated_at = ?8 WHERE id = ?9 AND status = 'uploading'")
         .bind(size)
         .bind(i64::from(info.width))
@@ -439,7 +440,7 @@ async fn finalize_once(
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     let _ = tokio::fs::remove_file(part_path(state, id)).await;
     Ok(json_of(state, actor, &row).await?.into_response())
 }

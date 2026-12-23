@@ -68,9 +68,10 @@ pub async fn authenticate(state: &AppState, presented: &str) -> Result<Actor, Ap
     if status != "active" {
         return Err(ApiError::forbidden("account_pending"));
     }
-    let actor = load_actor(&mut conn, &account)
+    let mut actor = load_actor(&mut conn, &account)
         .await?
         .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
+    actor.via = "token";
     let stale = row
         .get::<Option<String>, _>("last_used_at")
         .and_then(|t| time::parse(&t))

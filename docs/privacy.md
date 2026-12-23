@@ -23,6 +23,7 @@ Document de conception, pas la politique de confidentialité publiée. SauvBusar
 | Jetons d'accès personnels (scripts, serveur MCP) | nom choisi, empreinte SHA-256 du secret (jamais le secret), dates de création, d'expiration, de dernier usage (à l'heure près) et de révocation | Exécution des conditions d'utilisation (6.1.b), à la demande du membre |
 | Notifications push des administrateurs (nouvelle demande d'inscription à valider, décision du propriétaire du 2026-12-23) | jeton d'appareil APNs (iOS) ou jeton d'enregistrement Firebase Cloud Messaging (Android), plateforme, version de l'app, dates d'enregistrement et de dernière utilisation ; comptes administrateurs seulement, à leur demande depuis l'app | Intérêt légitime (6.1.f), comme la validation des comptes : prévenir les administrateurs sans qu'ils surveillent l'écran d'administration ; le contenu de la notification ne porte aucune donnée personnelle (ni pseudonyme ni carte), seulement le nombre de demandes en attente |
 | Journal des téléchargements de données | pseudonyme et id du compte, fichier du snapshot ou export et filtres, jour et heure du premier téléchargement du jour ; jamais le jeton | Intérêt légitime et obligation de sécurité (art. 32) : savoir qui a téléchargé les positions, même floutées, en cas de fuite |
+| Intégrité et correction des données (historique des modifications, exigence du propriétaire du 2026-12-23) | pour chaque création, modification, mise en corbeille, restauration ou retour arrière d'une observation, d'un nid, d'une visite, d'un poussin, d'une photo ou d'une vidéo : id du compte auteur du changement, son rôle, le canal (app, site, jeton, administration), la date, le contenu complet de l'élément après le changement, un motif facultatif | Intérêt légitime (6.1.f) : protéger les données de recensement contre l'écrasement, l'erreur ou la malveillance (compte ou jeton compromis) et pouvoir les rétablir |
 | Sécurité | journal d'audit des accès aux positions exactes, journal des actions d'administration, journal de sécurité du compte, journaux techniques | Intérêt légitime et obligation de sécurité (art. 32) |
 
 Le consentement enregistré (`consents`, version de politique) prouve l'information et l'acceptation ; un changement de version bloque l'app jusqu'à nouvelle acceptation (`Me.consent_required`).
@@ -54,6 +55,7 @@ Le consentement enregistré (`consents`, version de politique) prouve l'informat
 | Appareils de notification des administrateurs | `push_devices` (jeton APNs ou jeton FCM, plateforme, version de l'app, dates) ; jamais dans les journaux (identifiant d'appareil seulement) | l'administrateur (liste sans le jeton, suppression) ; Apple (APNs) pour iOS, Google (Firebase Cloud Messaging) pour Android, sous-traitants qui acheminent la notification | jamais |
 | Vues enregistrées du site (filtres, tri, colonnes, requêtes SQL) | `saved_views` | l'utilisateur | jamais (incluses dans son export RGPD) |
 | Préférences et historique dans le navigateur | `localStorage` du poste (thème, densité, historique SQL sur le snapshot, éléments récents et derniers choix de saisie effacés à la déconnexion) | l'utilisateur sur ce poste | jamais ; aucun jeton, aucune position exacte, aucun contact agriculteur |
+| Historique des modifications | `content_versions` (versions immuables) | qui peut lire l'élément en exact et le modifier (auteur, coordinateur du secteur, admins en session 2FA), avec le pseudonyme de l'auteur du changement (« un membre » s'il est effacé ou masqué) ; dernières modifications et retour arrière : admins | jamais (versions courantes seulement) |
 | Audit (accès exacts, téléchargements du snapshot et des exports) | `access_audit` | admins | jamais |
 | Adresse IP | mémoire uniquement (limitation de débit) ; journaux de l'hébergeur | admins système | jamais |
 
@@ -98,6 +100,7 @@ Carte d'adhérent LPO (règles : `docs/domain/reference.md` « Carte d'adhérent
 | Session web | 24 h au plus, ou 30 jours glissants si « Rester connecté » est coché ; révoquée à la déconnexion |
 | Journal de sécurité du compte, journal d'administration | 1 an ; journal de sécurité effacé avec le compte |
 | Contact agriculteur | jusqu'à suppression par l'auteur ou suppression du nid ; recommandation : effacer en fin de saison (rappel dans l'app, plus tard) |
+| Historique des modifications | aussi longtemps que l'élément : effacé avec lui (fin de la corbeille de 90 jours, « Supprimer définitivement », effacement d'un compte avec ses observations) ; à l'effacement d'un compte, son id est retiré des versions (auteur du changement et auteur de l'élément) |
 | Sauvegardes Litestream | rétention 30 jours : une donnée effacée peut subsister jusqu'à 30 jours dans les sauvegardes chiffrées, jamais restaurée sauf sinistre (à indiquer dans la politique) |
 | Données observées anonymisées | illimitée (intérêt scientifique) |
 
@@ -105,7 +108,7 @@ Carte d'adhérent LPO (règles : `docs/domain/reference.md` « Carte d'adhérent
 
 | Droit | Mise en œuvre |
 |---|---|
-| Accès, portabilité (art. 15, 20) | `GET /me/export` (JSON complet, dont les métadonnées et adresses de ses photos et vidéos, téléchargeables tant que le compte existe), bouton dans Réglages |
+| Accès, portabilité (art. 15, 20) | `GET /me/export` (JSON complet, dont les métadonnées et adresses de ses photos et vidéos, téléchargeables tant que le compte existe, et la liste des modifications qu'il a faites, `content_changes`), bouton dans Réglages |
 | Rectification (art. 16) | `PATCH /me`, édition de ses observations et nids |
 | Effacement (art. 17) | `DELETE /me` avec choix anonymiser ou supprimer le contenu (photos et vidéos traitées comme les observations) ; délai de grâce de 28 jours annulable, ou « Effacer immédiatement » à tout moment ; contenu isolé : corbeille de 90 jours avec « Supprimer définitivement ». Règle de conformité : une demande explicite d'effacement est exécutée immédiatement sur demande, et dans tous les cas en moins d'un mois (art. 12.3) ; le délai de 28 jours reste sous ce plafond et la corbeille de 90 jours ne s'applique qu'aux suppressions ordinaires, jamais à une demande d'effacement, que l'utilisateur ou l'admin exécute tout de suite. Demande reçue par le responsable hors app : un admin efface le compte (`DELETE /admin/users/{id}`) ou le contenu (`DELETE /trash/...`) |
 | Récupération d'accès sans email | codes de secours ; code de réinitialisation remis par un admin après vérification d'identité en personne ou par téléphone (30 min, usage unique, journalisé, visible par l'utilisateur) |

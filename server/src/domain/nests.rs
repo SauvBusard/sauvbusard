@@ -306,6 +306,7 @@ pub async fn write_with(
     let new_status = vals["status"].as_str().unwrap_or("suspected").to_string();
 
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::history::begin_as(&mut tx, actor, &state.clock.stamp()).await?;
     let existing = sqlx::query(
         "SELECT author_id, sector_id, status, updated_at, national_code, deleted_at FROM nests WHERE id = ?",
     )
@@ -433,7 +434,7 @@ pub async fn write_with(
     } else if let Some(stamp) = &old_deleted {
         crate::trash::restore_children(&mut tx, &id, stamp, &updated_at).await?;
     }
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     Ok((id, Outcome::Applied))
 }
 
@@ -485,6 +486,7 @@ pub async fn content_deleted(
 
 pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult<()> {
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::history::begin_as(&mut tx, actor, &state.clock.stamp()).await?;
     let row = sqlx::query("SELECT author_id, sector_id, deleted_at FROM nests WHERE id = ?")
         .bind(id)
         .fetch_optional(&mut *tx)
@@ -518,7 +520,7 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
         .execute(&mut *tx)
         .await?;
     cascade_delete(&mut tx, id, &now).await?;
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     crate::stats::clear_cache();
     Ok(())
 }
@@ -618,6 +620,7 @@ pub async fn write_child_with(
         vals.insert("updated_at".into(), Value::String(time::now()));
     }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::history::begin_as(&mut tx, actor, &state.clock.stamp()).await?;
     let parent =
         sqlx::query("SELECT author_id, sector_id, species, deleted_at FROM nests WHERE id = ?")
             .bind(&nest_id)
@@ -690,7 +693,7 @@ pub async fn write_child_with(
     vals.insert("updated_by".into(), Value::from(actor.id.clone()));
     vals.insert("seq".into(), Value::from(seq));
     upsert(&mut tx, sp.table, &vals, &["id", "created_at", "author_id"]).await?;
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     Ok((id, Outcome::Applied))
 }
 
@@ -732,6 +735,7 @@ pub async fn soft_delete_child(
 ) -> ApiResult<()> {
     let sp = kind.spec();
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::history::begin_as(&mut tx, actor, &state.clock.stamp()).await?;
     let row = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT c.author_id, c.deleted_at, n.sector_id FROM {} c JOIN nests n ON n.id = c.nest_id WHERE c.id = ?",
         sp.table
@@ -771,7 +775,7 @@ pub async fn soft_delete_child(
     .bind(id)
     .execute(&mut *tx)
     .await?;
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     crate::stats::clear_cache();
     Ok(())
 }
