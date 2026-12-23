@@ -73,6 +73,10 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `REGISTRATION_OPEN`, `ACCOUNT_DELETION_GRACE_DAYS` | optionnelles | Inscriptions ouvertes (`true`) ; délai de grâce avant suppression d'un compte (28 jours, 1 à 28). |
 | `SUPPORT_CONTACT` | optionnelle | Contact d'assistance et de modération ; vide : reprend `PRIVACY_CONTACT_EMAIL`. Ne jamais le mettre dans le dépôt. |
 | `SOURCE_COMMIT` | fournie par Coolify | Commit déployé, passé en argument de build `SAUVBUSARD_GIT_SHA` du serveur (version affichée par l'administration : `<version>+<commit>`). `unknown` hors Coolify. |
+| `APNS_KEY_P8` | **à saisir** pour les notifications iOS | Clé d'authentification APNs (`AuthKey_<id>.p8`) créée dans le compte Apple Developer (Certificates, Identifiers & Profiles, **Keys**, service « Apple Push Notifications service (APNs) »). Saisir le contenu PEM, ou de préférence sa version base64 sur une ligne (`base64 -w0 AuthKey_XXXXXXXXXX.p8`), en variable secrète. Vide : APNs désactivé, l'inscription fonctionne. Ne jamais la mettre dans le dépôt. |
+| `APNS_KEY_ID`, `APNS_TEAM_ID` | **à saisir** avec la clé | Identifiant de la clé (10 caractères, affiché avec la clé) et Team ID du compte Apple Developer. |
+| `APNS_TOPIC`, `APNS_ENV` | optionnelles | Défauts `org.sauvbusard.app` (identifiant de bundle) et `production` (TestFlight et App Store utilisent l'environnement de production ; `sandbox` seulement pour une app installée depuis Xcode). |
+| `FCM_SERVICE_ACCOUNT_JSON` | **à saisir** pour les notifications Android | Clé JSON d'un compte de service Firebase Admin du projet Firebase « SauvBusard » (console Firebase, **Paramètres du projet**, **Comptes de service**, « Générer une nouvelle clé privée »). Saisir le JSON, ou de préférence sa version base64 sur une ligne (`base64 -w0 cle.json`), en variable secrète ; `project_id` est lu dans le JSON. Vide : FCM désactivé, l'inscription fonctionne. Ne jamais la mettre dans le dépôt. |
 | `PHOTO_BUCKET`, `BACKUP_LOCAL_BUCKET` | optionnelles | Défauts `sauvbusard-photos`, `sauvbusard-backup`. |
 | `BACKUP_S3_*` | optionnelles | Voir section 7 (sauvegarde hors site). |
 
@@ -91,6 +95,16 @@ Valeurs à saisir pour la chaîne Cloudflare, `cloudflared`, Traefik :
 Vérifier après le déploiement : au démarrage, le journal du serveur contient `client address policy` avec `trusted_proxies=[...] client_ip_header=...` (configuration seulement, jamais d'adresse de visiteur). Pour confirmer la résolution : `RUST_LOG=info,sauvbusard_server=debug` temporairement, une requête `POST /api/v1/auth/login` avec un mauvais mot de passe depuis deux réseaux différents, et lire les lignes `client address resolved` (niveau debug uniquement) ; elles doivent donner deux adresses différentes, la vôtre et non celle de `cloudflared` ou de Traefik. Remettre `RUST_LOG` ensuite. Test sans journal : 11 connexions ratées de suite depuis un réseau donnent 429, et une connexion depuis un autre réseau (téléphone en 4G) passe encore.
 
 Attention : `SERVICE_PASSWORD_64_SNAPSHOTSALT` doit rester stable (changer le sel change tous les pseudonymes `observer_pid` publiés) ; `SERVICE_PASSWORD_64_JWT` invalide les sessions s'il change (les utilisateurs se reconnectent). `SERVICE_PASSWORD_S3KEY` / `SERVICE_PASSWORD_64_S3SECRET` : si l'un change, changer les deux (Garage ne permet pas de recréer une clé supprimée avec le même identifiant, et `s3-init` échoue volontairement si le secret diffère pour un identifiant existant). Les anciennes clés restent valables dans Garage, sans conséquence.
+
+### 4 ter. Notifications push des administrateurs
+
+Le serveur prévient les administrateurs de chaque nouvelle inscription (`docs/architecture.md` §8.9), directement et sans service intermédiaire dans la pile : iOS par Apple APNs, Android par Firebase Cloud Messaging (API HTTP v1). Aucun domaine ni conteneur supplémentaire.
+
+- **Apple** : créer la clé APNs (voir `APNS_KEY_P8` ci-dessus ; une clé sert à toutes les apps de l'équipe, Apple ne la laisse télécharger qu'une fois).
+- **Firebase** : créer le projet « SauvBusard » dans la console Firebase, y ajouter l'app Android `org.sauvbusard.app` et télécharger `google-services.json` (pour le build de l'app), puis générer la clé du compte de service Firebase Admin (voir `FCM_SERVICE_ACCOUNT_JSON`). Le serveur l'échange contre un jeton d'accès OAuth 2.0 (portée `https://www.googleapis.com/auth/firebase.messaging`, gardé jusqu'à 5 minutes avant son expiration).
+- **Sauvegarde** : le fichier `.p8` (en base64), `APNS_KEY_ID`, `APNS_TEAM_ID` et la clé JSON Firebase (en base64) vont dans Infisical, dossier `/sauvbusard`, puis sont saisis dans Coolify ; redéployer. Clé compromise : la révoquer (Apple : **Keys** ; Google Cloud : **IAM**, **Comptes de service**, **Clés**), en créer une autre, mettre à jour Infisical et Coolify.
+
+Vérification : au démarrage, le journal du serveur contient `push enabled for APNs and FCM`, ou une ligne `push disabled` par service non configuré avec la raison.
 
 Générer à la main une valeur équivalente (si on préfère saisir soi-même) :
 

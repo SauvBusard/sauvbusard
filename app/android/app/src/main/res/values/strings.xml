@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_channel_name">Demandes d\'inscription</string>
+    <string name="push_channel_description">Une alerte à chaque nouvelle demande de compte à valider</string>
+</resources>

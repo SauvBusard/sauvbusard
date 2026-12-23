@@ -26,7 +26,7 @@ async fn register_creates_pending_account_with_recovery_codes() {
                 "display_name": "Nouveau Fictif",
                 "registration_note": "bénévole du groupe fictif",
                 "email": "ignored@example.test",
-                "accepted_privacy_policy_version": "2026-12-23", "accepted_terms_version": "2026-12-21",
+                "accepted_privacy_policy_version": "2026-12-24", "accepted_terms_version": "2026-12-21",
             })),
         )
         .await;
@@ -73,7 +73,7 @@ async fn register_creates_pending_account_with_recovery_codes() {
                 "pseudonym": "note_trop_longue",
                 "password": PASSWORD,
                 "registration_note": "x".repeat(281),
-                "accepted_privacy_policy_version": "2026-12-23", "accepted_terms_version": "2026-12-21",
+                "accepted_privacy_policy_version": "2026-12-24", "accepted_terms_version": "2026-12-21",
             })),
         )
         .await;

@@ -2380,6 +2380,7 @@ dependencies = [
  "jsonwebtoken",
  "object_store",
  "rand",
+ "reqwest",
  "serde",
  "serde_json",
  "sha1",
