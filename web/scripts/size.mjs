@@ -66,6 +66,8 @@ for (const row of rows) {
   failed ||= over;
   console.log(row.name.padEnd(28), fmt(row.size).padStart(12), `${row.budget} Kio`.padStart(10), over ? 'DÉPASSÉ' : row.size ? 'ok' : '-');
 }
+const geodata = Object.values(manifest).find((c) => /places\.bin-[^/]*\.gz$/.test(c.file));
+if (geodata) console.log('Communes et lieux-dits (gzip, à la demande)'.padEnd(28), fmt(readFileSync(join(dist, geodata.file)).length).padStart(12));
 const font = Object.values(manifest)
   .flatMap((c) => c.assets ?? [])
   .find((a) => a.endsWith('.woff2'));

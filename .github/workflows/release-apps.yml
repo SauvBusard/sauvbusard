@@ -192,6 +192,20 @@ jobs:
             echo "ANDROID_KEY_PASSWORD=$key_password"
           } >> "$GITHUB_ENV"
 
+      - name: Firebase configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::warning::GOOGLE_SERVICES_JSON is not set: this Android build has no push notifications"
+            echo "- push notifications: disabled (no GOOGLE_SERVICES_JSON)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/android/app/google-services.json
+          jq -e '.client[] | select(.client_info.android_client_info.package_name == "org.sauvbusard.app")' app/android/app/google-services.json > /dev/null \
+            || { echo "google-services.json has no Android client for org.sauvbusard.app"; exit 1; }
+          echo "- push notifications: Firebase project $(jq -r .project_info.project_id app/android/app/google-services.json)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Prepare Flutter project
         working-directory: app
         run: |

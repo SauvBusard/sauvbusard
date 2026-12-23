@@ -11,7 +11,7 @@ const dan: Viewer = { id: 'dan', role: 'admin', sectorIds: [] };
 describe('observation view', () => {
   it('shows everything to the author of an exact record', () => {
     const v = observationView(obsRow(), alice);
-    expect(v).toMatchObject({ own: true, showNotes: true, canNavigate: true, canEdit: true, canTrash: true, canVote: false, canReport: false, canBlock: false });
+    expect(v).toMatchObject({ own: true, showNotes: true, canEdit: true, canTrash: true, canVote: false, canReport: false, canBlock: false });
   });
 
   it('lets another observer vote, report and block but not edit', () => {
@@ -19,14 +19,9 @@ describe('observation view', () => {
     expect(v).toMatchObject({ canEdit: false, canTrash: false, canVote: true, canReport: true, canBlock: true, authorLinkId: 'alice' });
   });
 
-  it('removes notes, directions and coordinates for a blurred sensitive record', () => {
-    const v = observationView(obsRow({ location_precision: 'blurred', notes: '' }), bruno);
-    expect(v).toMatchObject({ showNotes: false, canNavigate: false, showCoordinates: false });
-  });
-
-  it('keeps directions for a non sensitive record', () => {
-    const v = observationView(obsRow({ sensitive: false, breeding_index: 1 }), bruno);
-    expect(v.canNavigate).toBe(true);
+  it('shows the notes of a sensitive record to another approved member', () => {
+    const v = observationView(obsRow({ sensitive: true, notes: 'Chasse au-dessus du colza' }), bruno);
+    expect(v).toMatchObject({ showNotes: true });
   });
 
   it('projects a hidden author as an anonymous, media-less record', () => {
@@ -45,9 +40,10 @@ describe('observation view', () => {
     expect(observationView(obsRow(), dan)).toMatchObject({ canTrash: true, canEdit: false });
   });
 
-  it('strips sensitive fields from raw records', () => {
-    const raw = { location_precision: 'blurred', sensitive: true, notes: 'x', author_hidden: false };
-    expect(project(raw).notes).toBe('');
+  it('keeps notes of a sensitive raw record and empties those of a hidden author', () => {
+    const raw = { sensitive: true, notes: 'x', author_hidden: false };
+    expect(project(raw).notes).toBe('x');
     expect(project(raw)).toEqual(stripSensitiveObservation(raw));
+    expect(project({ ...raw, author_hidden: true }).notes).toBe('');
   });
 });

@@ -31,7 +31,7 @@
       {/each}
     </tbody>
   </table>
-  <p class="lead">Les abréviations (BSM, BC, BDR…) sont reconnues comme des propositions : une correction groupée vous est proposée. Les positions des observations sensibles sont floutées pour les autres bénévoles, comme dans le formulaire.</p>
+  <p class="lead">Les abréviations (BSM, BC, BDR…) sont reconnues comme des propositions : une correction groupée vous est proposée.</p>
   {#snippet footer()}
     <Button variant="primary" onclick={() => (open = false)}>Fermer</Button>
   {/snippet}

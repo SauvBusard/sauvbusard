@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:sauvbusard/core/ui/map_tiles.dart' show Basemap;
+import 'package:sauvbusard/core/ui/ui.dart' show SbPressable;
 
 import 'support/harness.dart';
 import 'support/qa_step.dart';
@@ -27,6 +30,13 @@ Future<({int observations, int nests})> countsAfter(
   }
 }
 
+SbPressable _pressable(WidgetTester tester, String key) =>
+    tester.widget<SbPressable>(find.descendant(of: byQa(key), matching: find.byType(SbPressable)).first);
+
+String semanticsLabelOf(WidgetTester tester, String key) => _pressable(tester, key).semanticLabel ?? '';
+
+bool isSelectedQa(WidgetTester tester, String key) => _pressable(tester, key).selected ?? false;
+
 void main() {
   initBinding();
 
@@ -41,6 +51,7 @@ void main() {
     await qaStep(tester, 'P08.01', 'Onglet Carte : marqueurs et regroupement', () async {
       await tapQa(tester, 'shell.nav.map');
       await waitFor(tester, byQa('map.view'));
+      await waitFor(tester, byQa('app.partner_logo'));
       await waitFor(tester, byQa('map.count'));
       await expectTextIn(tester, 'map.count', matches(RegExp(r'Observations : \d{3}')));
       initial = counts(tester);
@@ -59,8 +70,8 @@ void main() {
       for (final status in ['suspected', 'located', 'marked', 'protected', 'fledged', 'fledged_cleared', 'failed_protected', 'failed']) {
         await revealQa(tester, 'map.layer.nest_status.$status');
       }
-      await expectTextIn(tester, 'map.layer.sectors', contains('Secteurs'));
-      await expectTextIn(tester, 'map.layer.blur_cells', contains('Mailles floutées'));
+      expect(byQa('map.layer.blur_cells'), findsNothing);
+      expect(byQa('map.layer.sectors'), findsNothing);
       for (final status in ['Nid supposé', 'Nid localisé', 'Protégé', 'Nid en échec']) {
         expect(find.descendant(of: byQa('map.legend.panel'), matching: find.textContaining(status)), findsWidgets, reason: status);
       }
@@ -88,11 +99,17 @@ void main() {
       await countsAfter(tester, (c) => c.nests == protectedNests);
     });
 
-    await qaStep(tester, 'P08.05', 'Activer Secteurs', () async {
+    await qaStep(tester, 'P08.05', 'Calques : activer Secteurs', () async {
+      await tapQa(tester, 'map.legend.close');
+      await waitGone(tester, byQa('map.legend.panel'));
+      await waitFor(tester, byQa('map.legend.toggle'));
+      await tapQa(tester, 'map.layers');
+      await waitFor(tester, byQa('map.layers.sheet'));
+      await expectTextIn(tester, 'map.layers.sheet', contains('Détails de la carte'));
       await tapQa(tester, 'map.layer.sectors');
       await tester.pump(const Duration(milliseconds: 500));
-      await tapQa(tester, 'map.legend.toggle');
-      await waitGone(tester, byQa('map.legend.panel'));
+      await tapQa(tester, 'map.layers.close');
+      await waitGone(tester, byQa('map.layers.sheet'));
       await zoomMap(tester, -1);
       expect(find.text('Secteur Nord (test)'), findsWidgets);
     });
@@ -110,18 +127,28 @@ void main() {
       await countsAfter(tester, (c) => c != previous);
     });
 
-    await qaStep(tester, 'P08.07', 'Fonds Orthophoto puis Plan', () async {
-      await tapQa(tester, 'map.basemap.ortho');
-      await tester.pump(const Duration(milliseconds: 500));
-      await tapQa(tester, 'map.basemap.plan');
-      await tester.pump(const Duration(milliseconds: 500));
+    await qaStep(tester, 'P08.07', 'Fond Photo en un appui, Plan en deux depuis Calques', () async {
+      expect(semanticsLabelOf(tester, 'map.layers.quick'), contains('Photo aérienne'));
+      await tapQa(tester, 'map.layers.quick');
+      await waitFor(tester, find.byKey(const ValueKey(Basemap.ortho)));
+      expect(semanticsLabelOf(tester, 'map.layers.quick'), contains('Plan'));
+      await tapQa(tester, 'map.layers');
+      await waitFor(tester, byQa('map.layers.sheet'));
+      expect(isSelectedQa(tester, 'map.layers.option.ortho'), isTrue);
+      expect(isSelectedQa(tester, 'map.layers.option.plan'), isFalse);
+      await tapQa(tester, 'map.layers.option.plan');
+      await waitFor(tester, find.byKey(const ValueKey(Basemap.plan)));
+      expect(isSelectedQa(tester, 'map.layers.option.plan'), isTrue);
+      await tapQa(tester, 'map.layers.close');
+      await waitGone(tester, byQa('map.layers.sheet'));
       await waitFor(tester, byQa('map.view'));
     });
 
     await qaStep(tester, 'P08.08', 'Appuyer OBS_BRUNO_PUBLIC', () async {
       await tapQa(tester, 'map.legend.toggle');
       await tapQa(tester, 'map.layer.species.pygargus');
-      await tapQa(tester, 'map.legend.toggle');
+      await tapQa(tester, 'map.legend.close');
+      await waitGone(tester, byQa('map.legend.panel'));
       await tapQa(tester, 'map.filter.period.all');
       await selectMarkerOnMap(tester, ids['OBS_BRUNO_PUBLIC']!, const LatLng(48.699, 5.905));
       final popup = textIn(tester, 'map.popup');
@@ -150,6 +177,37 @@ void main() {
       final (status, body) = await QaApi().raw(tester, 'GET', '/api/v1/sectors', authenticated: false);
       expect(status, 401);
       expect((body as Map)['code'], 'unauthorized');
+    });
+    await qaStep(tester, 'P08.12', 'Fermer la légende par gestes', () async {
+      Future<void> open() async {
+        await tapQa(tester, 'map.legend.toggle');
+        await waitFor(tester, byQa('map.legend.panel'));
+        await waitFor(tester, byQa('map.legend.handle'));
+      }
+
+      await open();
+      await tester.drag(byQa('map.legend.handle'), const Offset(0, -400));
+      await tester.pump(const Duration(milliseconds: 400));
+      final close = tester.getRect(byQa('map.legend.close'));
+      expect(close.top, greaterThanOrEqualTo(0));
+      for (final key in ['map.count', 'map.layer.species.pygargus', 'map.layer.nests']) {
+        expect(tester.getRect(byQa(key)).overlaps(close), isFalse, reason: key);
+      }
+      await tester.fling(byQa('map.legend.handle'), const Offset(0, 600), 2000);
+      await waitGone(tester, byQa('map.legend.panel'));
+      await waitFor(tester, byQa('map.legend.toggle'));
+
+      await open();
+      final sheetTop = tester.getRect(byQa('map.legend.handle')).top;
+      await tester.tapAt(Offset(20, sheetTop - 60));
+      await waitGone(tester, byQa('map.legend.panel'));
+      await waitFor(tester, byQa('map.legend.toggle'));
+
+      await open();
+      await tester.binding.handlePopRoute();
+      await waitGone(tester, byQa('map.legend.panel'));
+      expect(byQa('map.view'), findsOneWidget);
+      await waitFor(tester, byQa('map.legend.toggle'));
     });
     qaFinish();
   });

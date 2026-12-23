@@ -89,7 +89,7 @@ void main() {
       await expectTextIn(
         tester,
         'capture.sensitive_hint',
-        contains('Observation sensible : position floutée pour les autres'),
+        contains('Observation sensible : visible des seuls membres vérifiés'),
       );
     });
 

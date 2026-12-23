@@ -28,7 +28,6 @@ export type ObsRow = {
   count: number;
   lat: number;
   lon: number;
-  location_precision: 'exact' | 'blurred';
   sensitive: boolean;
   departement_code: string | null;
   sector_id: string | null;

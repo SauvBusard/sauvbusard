@@ -290,7 +290,6 @@ pub async fn give_consent(
 
 pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> ApiResult<Response> {
     let mut conn = state.pool.acquire().await?;
-    let grid = state.blur_grid();
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "{} WHERE o.author_id = ? ORDER BY o.created_at, o.id",
         observations::SELECT
@@ -298,7 +297,7 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
     .bind(&actor.id)
     .fetch_all(&mut *conn)
     .await?;
-    let obs = observations::view_rows(&mut conn, &rows, &actor, grid, false, &state.signer).await?;
+    let obs = observations::view_rows(&mut conn, &rows, &actor, false, &state.signer).await?;
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "{} WHERE n.author_id = ? ORDER BY n.created_at, n.id",
         nests::SELECT
@@ -306,14 +305,14 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
     .bind(&actor.id)
     .fetch_all(&mut *conn)
     .await?;
-    let nest_list = nests::view_rows(&mut conn, &rows, &actor, grid, &state.signer).await?;
+    let nest_list = nests::view_rows(&mut conn, &rows, &actor, &state.signer).await?;
     let visits: Vec<Value> =
         sqlx::query("SELECT * FROM nest_visits WHERE author_id = ? ORDER BY created_at, id")
             .bind(&actor.id)
             .fetch_all(&mut *conn)
             .await?
             .iter()
-            .map(|r| nests::visit_json(r, true))
+            .map(nests::visit_json)
             .collect();
     let chicks: Vec<Value> =
         sqlx::query("SELECT * FROM nest_chicks WHERE author_id = ? ORDER BY created_at, id")

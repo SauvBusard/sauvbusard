@@ -107,10 +107,9 @@ void main() {
     ctrl.next();
     ctrl.next();
     ctrl.next();
-    ctrl.next();
     ctrl.stop();
     await ctrl.flush();
-    expect(c.read(onboardingProvider).data.progress(Chapters.map), const ChapterProgress(ChapterStatus.inProgress, 4));
+    expect(c.read(onboardingProvider).data.progress(Chapters.map), const ChapterProgress(ChapterStatus.inProgress, 3));
 
     final other = make(user: _otherUser);
     await loaded(other);
@@ -212,7 +211,7 @@ void main() {
     final ctrl = c.read(onboardingProvider.notifier);
     ctrl.startChapter(Chapters.map);
     ctrl.skipMissing();
-    expect(c.read(onboardingProvider).run?.current.id, 'basemap');
+    expect(c.read(onboardingProvider).run?.current.id, 'layers_quick');
     expect(c.read(onboardingProvider).run!.canGoBack, isFalse);
     ctrl.next();
     expect(c.read(onboardingProvider).run!.canGoBack, isTrue);

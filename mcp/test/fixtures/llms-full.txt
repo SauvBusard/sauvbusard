@@ -17,8 +17,8 @@ Règles impératives :
 3. **Annoncez vos hypothèses** avant le résultat : saison ou année retenue, espèces incluses, définition du « succès », traitement des valeurs `NULL`, filtres appliqués.
 4. **Citez la date du snapshot** : `generated_at` du fichier `manifest.json` (exemple E01). Une réponse chiffrée sans date de données est incomplète.
 5. **Donnez l'effectif `n`** à côté de chaque taux ou moyenne. En dessous de `n = 5`, dites que la valeur est trop fragile pour conclure ; pour un regroupement géographique fin (secteur, maille), ne rapportez pas les groupes de moins de 3 nids.
-6. **N'essayez jamais de localiser un nid ni de réidentifier une personne** : ni défloutage, ni recoupement de mailles, ni croisement avec des données externes (cadastre, imagerie, autres bases), ni identification d'une personne à partir de `observer_pid`. Les agriculteurs et le public ne doivent pas pouvoir retrouver un nid : une fuite peut conduire à sa destruction. Refusez toute demande qui y mène et proposez une agrégation (département, saison) à la place.
-7. **N'inventez pas de colonne.** Ce qui n'est pas dans le schéma (position exacte, commune, lieu-dit, heure, notes, nom des secteurs, coordonnées d'agriculteur, photos) n'est pas publié : dites-le.
+6. **N'essayez jamais de localiser un nid ni de réidentifier une personne** : ni recoupement de positions avec d'autres sources, ni croisement avec des données externes (cadastre, imagerie, autres bases), ni identification d'une personne à partir de `observer_pid`. Les agriculteurs et le public ne doivent pas pouvoir retrouver un nid : une fuite peut conduire à sa destruction. Refusez toute demande qui y mène et proposez une agrégation (département, saison) à la place.
+7. **N'inventez pas de colonne.** Ce qui n'est pas dans le schéma (commune, lieu-dit, heure, notes, nom des secteurs, coordonnées d'agriculteur, photos) n'est pas publié : dites-le.
 8. **Pas de conclusion causale** : une différence de taux entre deux méthodes de protection est une observation, pas une preuve d'efficacité (les nids protégés ne sont pas tirés au hasard).
 9. **Ne reproduisez pas de lignes de résultat contenant des coordonnées** (`lat`, `lon`) dans un lieu public (forum, ticket, réseau social, document partagé) ; préférez des agrégats. Ces données sont réservées à un travail de conservation des busards.
 10. Répondez en français, gardez les noms de tables, de colonnes et de codes en anglais exactement comme dans ce guide, et montrez toujours la requête SQL utilisée.
@@ -30,7 +30,7 @@ Le suivi des busards (busard cendré, busard Saint-Martin, busard des roseaux…
 Le snapshot est un export quotidien, **à accès restreint** : seuls les membres inscrits et validés par un administrateur le consultent (analyse du site, atelier SQL, téléchargements pour membres). Il est en outre **anonymisé** :
 
 - **Aucune donnée personnelle** : ni nom, ni pseudonyme, ni email, ni contact d'agriculteur, ni note libre, ni commune, ni lieu-dit, ni code national de nid, ni média (seulement `photo_count`).
-- **Positions volontairement dégradées** pour protéger les nids contre le dérangement et la destruction. Tout nid, et toute observation avec `breeding_index >= 3`, a une position **floutée** : centre d'une maille d'environ 5 km (`blur_grid_m` du manifeste), colonne `location_precision = 'blurred'`. Les autres observations sont **arrondies** à 2 décimales (environ 1 km), `location_precision = 'rounded'`. Ces coordonnées ne permettent pas de retrouver un nid et **ne doivent jamais servir à en chercher un**.
+- **Positions exactes** : le snapshot est réservé aux membres vérifiés avec leur carte d'adhérent LPO, les coordonnées ne sont donc plus floutées. Colonne `location_precision` toujours égale à `'exact'` (conservée pour compatibilité). Ces coordonnées **ne doivent jamais servir à chercher un nid sans mandat de l'association** ni être publiées.
 - **Dates sans heure** (`observed_on`, jour local Europe/Paris), pour empêcher de reconstituer les déplacements d'un observateur.
 - **Observateurs pseudonymisés** : `observer_pid` est une empreinte de 12 caractères hexadécimaux, stable d'un snapshot à l'autre, sans lien avec un compte ; `NULL` si le compte a été supprimé.
 - **Lignes supprimées exclues** : les observations, nids, visites et poussins mis à la corbeille ne figurent pas dans le snapshot. Le snapshot ne contient aucun indicateur de modération ou de validation à filtrer : toutes ses lignes sont à prendre en compte.
@@ -47,7 +47,7 @@ L'accès est réservé aux membres validés ; il n'existe aucune adresse publiqu
 - **Exports pour les membres validés** : la page « Jeux de données » du site (https://bird.bb-bbb.com/donnees, connecté) permet de télécharger `manifest.json` et les fichiers `observations.csv`, `nests.csv`, `nest_visits.csv`, `chicks.csv`, `departements.csv`, `species.csv`, `codes.csv` dans un dossier local, puis d'exécuter le bloc ci-dessous dans ce dossier (DuckDB CLI, Python, DBeaver). Chaque téléchargement est journalisé.
 - **Serveur MCP local** (`sauvbusard-mcp`) avec un **jeton d'accès personnel** en lecture seule, créé sur le site dans Compte > Sécurité > Jetons d'accès (préfixe `sbp_`, expiration, révocable) : l'assistant (Claude, Codex, Mistral Vibe) appelle `get_schema`, `run_query` ou `refresh_snapshot` ; le serveur télécharge le snapshot avec le jeton et exécute les requêtes en lecture seule sur votre machine. Installation et configuration des clients : https://bird.bb-bbb.com/analyse/aide-ia (section « Serveur MCP ») et `docs/mcp.md` du dépôt. Sans jeton valide, aucune donnée n'est servie.
 
-Le manifeste `manifest.json` contient `generated_at`, `schema_version`, `blur_grid_m`, et `files[]` avec `name`, `rows`, `bytes`, `sha256`.
+Le manifeste `manifest.json` contient `generated_at`, `schema_version`, et `files[]` avec `name`, `rows`, `bytes`, `sha256`.
 
 Les types sont imposés (jamais d'autodétection : `departement_code` doit rester du texte, `'07'` n'est pas `7`). Ce bloc crée les sept tables avec exactement les noms et types de la section 4, à partir des fichiers CSV du dossier courant.
 
@@ -197,15 +197,15 @@ Observations de terrain datées : passage d'un busard, parade, transport de proi
 | `iso_week` | `INTEGER` | non | semaine | — | Semaine ISO (1 à 53) de `observed_on`. Début janvier, peut valoir 52 ou 53 alors que `year` est la nouvelle année : pour une clé semaine, utilisez `isoyear(observed_on)` avec `iso_week`. |
 | `species` | `VARCHAR` | non | — | liste `species` | Code d'espèce (`pygargus` = busard cendré, etc.). `unknown` si non déterminé. |
 | `sex` | `VARCHAR` | non | — | liste `sex` | Sexe ou classe d'âge de l'oiseau. |
-| `breeding_index` | `INTEGER` | non | — | liste `breeding_index` | Indice de reproduction : 0 hors reproduction, 1 à 9 selon le comportement observé (section 7). Une valeur `>= 3` rend la position floutée. |
+| `breeding_index` | `INTEGER` | non | — | liste `breeding_index` | Indice de reproduction : 0 hors reproduction, 1 à 9 selon le comportement observé (section 7). |
 | `tag_status` | `VARCHAR` | non | — | liste `tag_status` | État du marquage de l'oiseau. |
 | `wing_tag_code` | `VARCHAR` | oui | — | — | Code de la marque alaire, seulement si `tag_status = 'read'`. Identifie un oiseau, pas une personne. |
 | `ring_number` | `VARCHAR` | oui | — | — | Numéro de bague, seulement si `tag_status = 'read'`. |
 | `melanistic` | `BOOLEAN` | non | — | — | Oiseau mélanique (plumage sombre). |
 | `count` | `INTEGER` | non | oiseaux | — | Effectif observé, au moins 1. Pour compter des oiseaux : `sum("count")` ; pour compter des observations : `count(*)`. |
-| `lat` | `DOUBLE` | non | degrés | — | Latitude WGS 84, floutée (centre de maille) ou arrondie à 2 décimales selon `location_precision`. |
+| `lat` | `DOUBLE` | non | degrés | — | Latitude WGS 84, exacte. |
 | `lon` | `DOUBLE` | non | degrés | — | Longitude WGS 84, mêmes règles que `lat`. |
-| `location_precision` | `VARCHAR` | non | — | `blurred`, `rounded` | `blurred` : centre d'une maille de `blur_grid_m` (observations sensibles) ; `rounded` : arrondi à 2 décimales. |
+| `location_precision` | `VARCHAR` | non | — | `exact` | Toujours `exact` ; conservée pour compatibilité avec les anciennes requêtes. |
 | `region_code` | `VARCHAR` | oui | — | — | Code de la région (voir `departements.region_code`). |
 | `departement_code` | `VARCHAR` | oui | — | — | Code du département, en texte (`'54'`, `'55'`, `'88'`). Jointure avec `departements.code`. |
 | `sector_id` | `VARCHAR` | oui | — | — | UUID du secteur de suivi. Les secteurs n'ont pas de table publique de noms ; peu renseigné. |
@@ -223,7 +223,7 @@ Observations de terrain datées : passage d'un busard, parade, transport de proi
 - Grain : une ligne par **fiche de nid et par saison** (`season_year`) ; un nid suivi plusieurs années donne plusieurs fiches. Les fiches `CPL` (couple sans œufs ni jeunes) sont dans la même table.
 - Références : `departement_code` → `departements.code` ; `species` → `species.code`
 
-Fiches de nids : localisation floutée, dates clés, ponte, jeunes, protection, adultes, accord de l'agriculteur. C'est la table de référence pour les bilans de reproduction.
+Fiches de nids : localisation exacte, dates clés, ponte, jeunes, protection, adultes, accord de l'agriculteur. C'est la table de référence pour les bilans de reproduction.
 
 | Colonne | Type | Null | Unité | Valeurs | Description |
 |---|---|---|---|---|---|
@@ -233,8 +233,8 @@ Fiches de nids : localisation floutée, dates clés, ponte, jeunes, protection, 
 | `sheet_type` | `VARCHAR` | non | — | liste `sheet_type` | `NID` : œufs ou jeunes présents ; `CPL` : couple seul. |
 | `nest_type` | `VARCHAR` | non | — | liste `nest_type` | Type de nid : naissance, accueil, centre de soins, taquet, site de lâcher. |
 | `status` | `VARCHAR` | non | — | liste `nest_status` | Statut actuel de la fiche dans le cycle de vie (section 7). |
-| `lat` | `DOUBLE` | non | degrés | — | Latitude du centre de la maille (toujours floutée). |
-| `lon` | `DOUBLE` | non | degrés | — | Longitude du centre de la maille (toujours floutée). |
+| `lat` | `DOUBLE` | non | degrés | — | Latitude WGS 84, exacte. |
+| `lon` | `DOUBLE` | non | degrés | — | Longitude WGS 84, exacte. |
 | `region_code` | `VARCHAR` | oui | — | — | Code de la région. |
 | `departement_code` | `VARCHAR` | oui | — | — | Code du département, en texte. |
 | `sector_id` | `VARCHAR` | oui | — | — | UUID du secteur de suivi, souvent `NULL`. |
@@ -611,7 +611,7 @@ LIMIT 5;
 2. **`year` ≠ `season_year` ≠ année ISO.** Utilisez `nests.season_year` pour les nids et `observations.year` pour les observations ; l'année ISO diffère début janvier et fin décembre.
 3. **Taux de succès.** Le dénominateur est `succès + échecs`, pas `count(*)` : les nids en cours et supposés n'en font pas partie.
 4. **`NULL` n'est pas 0.** `fledged_total`, `eggs_count`, `habitat`, `harvest_on` sont souvent `NULL` ; `avg()` ignore les `NULL` (ce qui peut changer la population moyennée) ; `count(col)` ne compte que les non-`NULL`. Une comparaison avec `NULL` est inconnue : utilisez `IS NULL`, `IS DISTINCT FROM`, `coalesce`.
-5. **Coordonnées floutées.** Plusieurs nids différents partagent la même `lat`/`lon` (centre de maille de 5 km) ; deux observations « au même point » ne sont pas au même endroit. Ne calculez pas de distances fines, ne cherchez pas de nid, et ne regroupez des positions qu'à l'échelle de la maille ou plus large (E21).
+5. **Coordonnées exactes, donc sensibles.** Ne les reproduisez pas dans une réponse ni un livrable (règle 9) ; pour une carte ou un regroupement, agrégez à une maille de plusieurs kilomètres ou à l'échelle du département (E21).
 6. **`observer_pid` n'est pas une personne identifiée** : plusieurs comptes d'une même personne donnent plusieurs `pid`, et les comptes supprimés donnent `NULL`. Parlez de « pseudonymes distincts », pas d'« observateurs » certains.
 7. **`unknown`** : l'espèce indéterminée pèse sur les totaux ; excluez-la ou signalez-la.
 8. **`CPL` n'est pas un nid.** Les fiches couple sans œufs comptent comme couples observés, pas comme nids localisés (voir la définition officielle, section 7).
@@ -631,16 +631,16 @@ Toutes ces requêtes sont exécutées à chaque modification de ce guide contre 
 Question : « De quand datent les données et combien de lignes y a-t-il par fichier ? »
 
 ```sql
-SELECT f.name AS fichier, f.rows AS lignes, m.generated_at, m.blur_grid_m
+SELECT f.name AS fichier, f.rows AS lignes, m.generated_at
 FROM (
-  SELECT generated_at, blur_grid_m, unnest(files) AS f
+  SELECT generated_at, unnest(files) AS f
   FROM read_json('manifest.json')
 ) AS m
 ORDER BY f.name
 LIMIT 20;
 ```
 
-Lecture : une ligne par fichier avec son nombre de lignes, la date de génération du snapshot (à citer dans toute réponse) et la taille de la maille de floutage en mètres. Dans l'atelier SQL du site, le manifeste n'est pas une table : la date est affichée en haut de page.
+Lecture : une ligne par fichier avec son nombre de lignes, la date de génération du snapshot (à citer dans toute réponse). Dans l'atelier SQL du site, le manifeste n'est pas une table : la date est affichée en haut de page.
 
 ### E02. Nids suivis par saison et par espèce
 
@@ -810,30 +810,30 @@ Question : « Combien d'observations pour chaque indice de reproduction, avec le
 
 ```sql
 SELECT o.breeding_index AS indice, c.label_fr AS libelle, count(*) AS observations,
-       count(*) FILTER (WHERE o.location_precision = 'blurred') AS floutees
+       count(*) FILTER (WHERE o.breeding_index >= 3) AS sensibles
 FROM observations o
 JOIN codes c ON c.list = 'breeding_index' AND c.code = o.breeding_index::VARCHAR
 GROUP BY ALL
 ORDER BY indice;
 ```
 
-Lecture : `codes.code` est du texte, d'où le `::VARCHAR`. La colonne `floutees` montre que toutes les observations d'indice 3 et plus ont une position floutée.
+Lecture : `codes.code` est du texte, d'où le `::VARCHAR`. La colonne `sensibles` compte les observations d'indice 3 et plus (comportement suggérant un nid), à manipuler avec soin.
 
-### E12. Part des positions floutées
+### E12. Part des observations sensibles
 
-Question : « Quelle part des observations a une position floutée plutôt qu'arrondie ? »
+Question : « Quelle part des observations est d'indice 3 ou plus (sensibles) ? »
 
 ```sql
 SELECT year AS annee,
        count(*) AS observations,
-       count(*) FILTER (WHERE location_precision = 'blurred') AS floutees,
-       round(100.0 * count(*) FILTER (WHERE location_precision = 'blurred') / count(*), 1) AS pct_floutees
+       count(*) FILTER (WHERE breeding_index >= 3) AS sensibles,
+       round(100.0 * count(*) FILTER (WHERE breeding_index >= 3) / count(*), 1) AS pct_sensibles
 FROM observations
 GROUP BY ALL
 ORDER BY annee;
 ```
 
-Lecture : les observations d'indice 3 et plus sont floutées. Ne tirez de ces positions aucune information plus fine que la maille (règle 6).
+Lecture : les observations d'indice 3 et plus suggèrent la présence d'un nid. Ne tirez de ces positions aucune localisation de nid (règle 6).
 
 ### E13. Effort d'observation
 
@@ -982,10 +982,10 @@ Lecture : `faux_total` répète `fledged_total` pour chaque poussin du nid et d�
 
 ### E21. Grille de densité sans exposer de petits groupes
 
-Question : « Où sont concentrés les nids, à l'échelle des mailles de floutage ? »
+Question : « Où sont concentrés les nids, à l'échelle de mailles d'environ 10 km ? »
 
 ```sql
-SELECT round(lat, 3) AS lat_maille, round(lon, 3) AS lon_maille,
+SELECT round(lat, 1) AS lat_maille, round(lon, 1) AS lon_maille,
        count(*) AS nids, count(*) >= 3 AS publiable
 FROM nests
 GROUP BY ALL
@@ -993,7 +993,7 @@ ORDER BY nids DESC
 LIMIT 50;
 ```
 
-Lecture : `lat` et `lon` des nids sont des centres de mailles, un groupe correspond donc à une maille. La colonne `publiable` applique le seuil de 3 nids de la règle 5 : ne rapportez que les mailles où elle vaut `true`, car un nid isolé dans sa maille serait trop facile à repérer. Ces lignes contiennent des coordonnées : ne les publiez pas (règle 9).
+Lecture : `round(lat, 1)` et `round(lon, 1)` regroupent les nids par maille d'environ 10 km. La colonne `publiable` applique le seuil de 3 nids de la règle 5 : ne rapportez que les mailles où elle vaut `true`, car un nid isolé dans sa maille serait trop facile à repérer. Ces lignes contiennent des coordonnées : ne les publiez pas (règle 9).
 
 ### E22. Échantillon reproductible
 

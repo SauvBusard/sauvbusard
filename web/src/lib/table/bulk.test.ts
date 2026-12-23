@@ -6,7 +6,6 @@ const row = (id: string, extra: Record<string, unknown> = {}): BulkRow => ({
   updated_at: `2026-06-15T10:00:0${id}Z`,
   author_id: 'a',
   sector_id: null,
-  location_precision: 'exact',
   ...extra,
 });
 

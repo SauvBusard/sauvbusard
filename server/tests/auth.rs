@@ -1,6 +1,7 @@
 mod common;
 
 use axum::http::{Method, StatusCode, header};
+use chrono::Duration;
 use common::*;
 use serde_json::json;
 
@@ -14,7 +15,7 @@ async fn register_records_consent_and_logs_in() {
     assert_eq!(body["user"]["consent_required"], false);
     assert_eq!(
         body["user"]["accepted_privacy_policy_version"],
-        "2026-12-23"
+        "2026-12-24"
     );
     let token = body["access_token"].as_str().unwrap().to_string();
 
@@ -23,7 +24,7 @@ async fn register_records_consent_and_logs_in() {
         .await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(consents.as_array().unwrap().len(), 1);
-    assert_eq!(consents[0]["privacy_policy_version"], "2026-12-23");
+    assert_eq!(consents[0]["privacy_policy_version"], "2026-12-24");
 
     let (s, _, me) = app
         .send(Method::GET, "/api/v1/me", Some(&token), None)
@@ -48,7 +49,7 @@ async fn register_rejects_bad_input_and_duplicates() {
         .anon(
             Method::POST,
             "/auth/register",
-            Some(json!({"pseudonym": "user_c", "password": "short", "accepted_privacy_policy_version": "2026-12-23", "accepted_terms_version": "2026-12-21"})),
+            Some(json!({"pseudonym": "user_c", "password": "short", "accepted_privacy_policy_version": "2026-12-24", "accepted_terms_version": "2026-12-21"})),
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
@@ -83,7 +84,7 @@ async fn policy_change_requires_new_consent() {
     assert_eq!(login["user"]["consent_required"], true);
     assert_eq!(
         login["user"]["accepted_privacy_policy_version"],
-        "2026-12-23"
+        "2026-12-24"
     );
     let token = login["access_token"].as_str().unwrap().to_string();
 
@@ -92,7 +93,7 @@ async fn policy_change_requires_new_consent() {
             Method::POST,
             "/api/v1/me/consents",
             Some(&token),
-            Some(json!({"privacy_policy_version": "2026-12-23"})),
+            Some(json!({"privacy_policy_version": "2026-12-24"})),
         )
         .await;
     assert_eq!(
@@ -190,6 +191,7 @@ async fn refresh_rotates_and_detects_reuse() {
     let second_token = second["refresh_token"].as_str().unwrap().to_string();
     assert_ne!(first, second_token);
 
+    app.state.clock.advance(Duration::seconds(11));
     let (s, _, v) = app
         .anon(
             Method::POST,
@@ -436,8 +438,8 @@ async fn reference_and_health_are_public() {
         r["data_controller"],
         "LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO)"
     );
-    assert_eq!(r["privacy_policy_version"], "2026-12-23");
-    assert_eq!(r["blur_grid_m"], 5000);
+    assert_eq!(r["privacy_policy_version"], "2026-12-24");
+    assert!(r.get("blur_grid_m").is_none());
     assert_eq!(r["wing_age_table"].as_array().unwrap().len(), 25);
     assert_eq!(
         r["nest_status_transitions"]["protected"],
@@ -445,4 +447,55 @@ async fn reference_and_health_are_public() {
     );
     assert_eq!(r["species"][0]["taxref_cd_nom"], 2887);
     assert_eq!(r["departements"].as_array().unwrap().len(), 96);
+}
+
+#[tokio::test]
+async fn refresh_replay_within_grace_keeps_family_and_later_replay_revokes() {
+    let app = TestApp::seeded().await;
+    let (_, _, login) = app
+        .anon(
+            Method::POST,
+            "/auth/login",
+            Some(json!({"login": "alice_test", "password": PASSWORD})),
+        )
+        .await;
+    let first = login["refresh_token"].as_str().unwrap().to_string();
+    let refresh = |t: String| {
+        let app = &app;
+        async move {
+            app.anon(
+                Method::POST,
+                "/auth/refresh",
+                Some(json!({"refresh_token": t})),
+            )
+            .await
+        }
+    };
+
+    let (s, _, second) = refresh(first.clone()).await;
+    assert_eq!(s, StatusCode::OK);
+    let second_token = second["refresh_token"].as_str().unwrap().to_string();
+
+    app.state.clock.advance(Duration::seconds(2));
+    let (s, _, replay) = refresh(first.clone()).await;
+    assert_eq!(s, StatusCode::OK);
+    let replay_token = replay["refresh_token"].as_str().unwrap().to_string();
+    assert_ne!(replay_token, first);
+    assert_ne!(replay_token, second_token);
+    assert!(replay["access_token"].as_str().is_some());
+
+    let (s, _, _) = refresh(replay_token.clone()).await;
+    assert_eq!(s, StatusCode::OK);
+
+    app.state.clock.advance(Duration::seconds(30));
+    let (s, _, v) = refresh(first).await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::UNAUTHORIZED, Some("refresh_reused"))
+    );
+    let (s, _, v) = refresh(second_token).await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::UNAUTHORIZED, Some("refresh_reused"))
+    );
 }

@@ -14,22 +14,17 @@ import 'nest_lifecycle.dart';
 import 'nest_record.dart';
 import 'nests_keys.dart';
 import 'nests_providers.dart';
+import 'places.dart';
 
 String _date(DateTime value) => SbFormat.date(value.toLocal());
 
 String _nbsp(String value) => value.replaceAll(' ', SbFormat.nbsp);
 
 class NestHeader extends StatelessWidget {
-  const NestHeader({
-    super.key,
-    required this.data,
-    required this.now,
-    required this.blurKm,
-  });
+  const NestHeader({super.key, required this.data, required this.now});
 
   final NestDetailData data;
   final DateTime now;
-  final String blurKm;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +36,9 @@ class NestHeader extends StatelessWidget {
     final sinceLabel = days == null
         ? null
         : days <= 0
-        ? t.nests.detail.status_since_today(status: nestStatusLabel(nest.status))
+        ? t.nests.detail.status_since_today(
+            status: nestStatusLabel(nest.status),
+          )
         : t.nests.detail.status_since_days(
             status: nestStatusLabel(nest.status),
             n: days,
@@ -52,9 +49,7 @@ class NestHeader extends StatelessWidget {
     ].join(' · ');
     final code = nest.str('national_code');
     final d = t.nests.detail;
-    final author = nest.authorHidden
-        ? d.author_hidden
-        : nest.authorPseudonym;
+    final author = nest.authorHidden ? d.author_hidden : nest.authorPseudonym;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -79,22 +74,21 @@ class NestHeader extends StatelessWidget {
           ),
         ),
         if (sinceLabel != null)
-          Text(sinceLabel, style: sb.text.bodySmall.copyWith(color: c.inkMuted)),
-        const SizedBox(height: 8),
-        if (nest.blurred)
-          Text(d.blurred_header(km: blurKm), style: sb.text.titleSmall)
-        else if (place.isNotEmpty)
-          Text(place, style: sb.text.titleSmall),
-        if (code != null || !nest.blurred)
-          QaId(
-            NestsKeys.detailNationalCode,
-            child: Text(
-              code ?? d.national_code_pending,
-              style: code == null
-                  ? sb.text.bodySmall.copyWith(color: c.inkMuted)
-                  : sb.text.mono,
-            ),
+          Text(
+            sinceLabel,
+            style: sb.text.bodySmall.copyWith(color: c.inkMuted),
           ),
+        const SizedBox(height: 8),
+        if (place.isNotEmpty) Text(place, style: sb.text.titleSmall),
+        QaId(
+          NestsKeys.detailNationalCode,
+          child: Text(
+            code ?? d.national_code_pending,
+            style: code == null
+                ? sb.text.bodySmall.copyWith(color: c.inkMuted)
+                : sb.text.mono,
+          ),
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -103,12 +97,9 @@ class NestHeader extends StatelessWidget {
           children: [
             SbStatusPill(
               qaKey: NestsKeys.detailPrecision,
-              sbIcon: nest.blurred ? SbIcons.blurCell : null,
-              icon: nest.blurred ? null : Icons.place_rounded,
-              tone: nest.blurred ? SbTone.info : SbTone.neutral,
-              label: nest.blurred
-                  ? d.precision_blurred(km: blurKm)
-                  : d.precision_exact,
+              icon: Icons.place_rounded,
+              tone: SbTone.neutral,
+              label: d.precision_exact,
             ),
             if (nest.underReview)
               SbStatusPill(label: d.under_review, tone: SbTone.warning),
@@ -117,8 +108,13 @@ class NestHeader extends StatelessWidget {
         if (author != null) ...[
           const SizedBox(height: 8),
           QaId(
-            nest.authorHidden ? NestsKeys.detailAuthorHidden : 'nest_detail.author',
-            child: Text(author, style: sb.text.caption.copyWith(color: c.inkMuted)),
+            nest.authorHidden
+                ? NestsKeys.detailAuthorHidden
+                : 'nest_detail.author',
+            child: Text(
+              author,
+              style: sb.text.caption.copyWith(color: c.inkMuted),
+            ),
           ),
         ],
       ],
@@ -127,33 +123,14 @@ class NestHeader extends StatelessWidget {
 }
 
 class NestMapCard extends StatelessWidget {
-  const NestMapCard({super.key, required this.nest, required this.blurKm});
+  const NestMapCard({super.key, required this.nest});
 
   final NestRecord nest;
-  final String blurKm;
 
   @override
   Widget build(BuildContext context) {
     final sb = context.sb;
     final d = t.nests.detail;
-    if (nest.blurred) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SbMiniMap(
-            qaKey: NestsKeys.detailMap,
-            kind: SbMiniMapKind.blurred,
-            height: 120,
-            semanticLabel: d.blurred_map,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            d.blurred_area(km: blurKm),
-            style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted),
-          ),
-        ],
-      );
-    }
     final point = LatLng(nest.lat, nest.lon);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -317,7 +294,11 @@ class NextStepCard extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 3, right: 6),
-              child: Icon(Icons.arrow_forward_rounded, size: 20, color: c.primary),
+              child: Icon(
+                Icons.arrow_forward_rounded,
+                size: 20,
+                color: c.primary,
+              ),
             ),
             Expanded(
               child: QaId(
@@ -423,9 +404,15 @@ class LayingGroup extends StatelessWidget {
             runSpacing: 8,
             children: [
               if (eggs != null)
-                _CountPill(icon: SbIcons.egg, text: d.eggs_n(n: eggs)),
+                _CountPill(
+                  icon: SbIcons.egg,
+                  text: d.eggs_n(n: eggs),
+                ),
               if (chicks != null)
-                _CountPill(icon: SbIcons.chick, text: d.chicks_max_n(n: chicks)),
+                _CountPill(
+                  icon: SbIcons.chick,
+                  text: d.chicks_max_n(n: chicks),
+                ),
               if (fledged != null)
                 _CountPill(
                   icon: SbIcons.statusFledged,
@@ -470,7 +457,11 @@ class _RowDeleteButton extends StatelessWidget {
 }
 
 class _AddButton extends StatelessWidget {
-  const _AddButton({required this.qaKey, required this.label, required this.onTap});
+  const _AddButton({
+    required this.qaKey,
+    required this.label,
+    required this.onTap,
+  });
 
   final String qaKey;
   final String label;
@@ -513,7 +504,11 @@ class VisitsGroup extends StatelessWidget {
     return SbFactGroup(
       title: d.visits,
       action: editable
-          ? _AddButton(qaKey: NestsKeys.visitAdd, label: d.add_visit, onTap: onAdd)
+          ? _AddButton(
+              qaKey: NestsKeys.visitAdd,
+              label: d.add_visit,
+              onTap: onAdd,
+            )
           : null,
       children: [
         if (visits.isEmpty)
@@ -612,7 +607,11 @@ class _VisitRow extends StatelessWidget {
               : body,
         ),
         if (editable)
-          _RowDeleteButton(qaKey: deleteKey, label: d.delete_visit, onTap: onDelete),
+          _RowDeleteButton(
+            qaKey: deleteKey,
+            label: d.delete_visit,
+            onTap: onDelete,
+          ),
       ],
     );
   }
@@ -641,11 +640,18 @@ class ChicksGroup extends StatelessWidget {
     return SbFactGroup(
       title: d.chicks,
       action: editable
-          ? _AddButton(qaKey: NestsKeys.chickAdd, label: d.add_chick, onTap: onAdd)
+          ? _AddButton(
+              qaKey: NestsKeys.chickAdd,
+              label: d.add_chick,
+              onTap: onAdd,
+            )
           : null,
       children: [
         if (chicks.isEmpty)
-          Text(d.no_chicks, style: sb.text.body.copyWith(color: sb.colors.inkMuted)),
+          Text(
+            d.no_chicks,
+            style: sb.text.body.copyWith(color: sb.colors.inkMuted),
+          ),
         for (var i = 0; i < chicks.length; i++)
           QaId(
             NestsKeys.chick(i),
@@ -725,7 +731,11 @@ class _ChickRow extends StatelessWidget {
               : body,
         ),
         if (editable)
-          _RowDeleteButton(qaKey: deleteKey, label: d.delete_chick, onTap: onDelete),
+          _RowDeleteButton(
+            qaKey: deleteKey,
+            label: d.delete_chick,
+            onTap: onDelete,
+          ),
       ],
     );
   }
@@ -753,7 +763,9 @@ class ProtectionGroup extends StatelessWidget {
     final removed = isoDateShort(nest.str('protection_removed_on'));
     final code = method == 'NON' ? null : glossaryOptionCode('protection_method', method);
     final moves = nest.moves;
-    final total = nest.integer('protection_moves_total_m') ?? moves.fold<int>(0, (a, b) => a + b);
+    final total =
+        nest.integer('protection_moves_total_m') ??
+        moves.fold<int>(0, (a, b) => a + b);
     final lines = [
       if (installed != null) d.protection_installed(date: installed),
       if (removed != null) d.protection_removed(date: removed),
@@ -819,7 +831,9 @@ class FarmerGroup extends StatelessWidget {
     final d = t.nests.detail;
     final contact = nest.str('farmer_contact');
     final contacted = isoDateShort(nest.str('farmer_contacted_on'));
-    final agreement = farmerAgreementLabel(nest.str('farmer_agreement') ?? 'pending');
+    final agreement = farmerAgreementLabel(
+      nest.str('farmer_agreement') ?? 'pending',
+    );
     return SbFactGroup(
       title: d.farmer,
       action: Icon(Icons.lock_rounded, size: 20, color: c.inkMuted),
@@ -842,7 +856,10 @@ class FarmerGroup extends StatelessWidget {
         if (showContact && contact != null)
           QaId(
             NestsKeys.detailFarmerContact,
-            child: Text(d.farmer_contact(contact: contact), style: sb.text.body),
+            child: Text(
+              d.farmer_contact(contact: contact),
+              style: sb.text.body,
+            ),
           ),
         if (showContact)
           Text(
@@ -854,7 +871,7 @@ class FarmerGroup extends StatelessWidget {
   }
 }
 
-class InfoGroups extends StatelessWidget {
+class InfoGroups extends ConsumerWidget {
   const InfoGroups({super.key, required this.nest});
 
   final NestRecord nest;
@@ -870,9 +887,9 @@ class InfoGroups extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final f = t.nests.fields;
-    final blurred = nest.blurred;
+    final gazetteer = ref.watch(gazetteerProvider).value;
     String? date(String key) => isoDateShort(nest.str(key));
     final harvest = date('harvest_on');
     final sheetType = nest.str('sheet_type') ?? 'NID';
@@ -890,12 +907,14 @@ class InfoGroups extends StatelessWidget {
         nestTypeLabel(nestType),
         glossaryOptionCode('nest_type', nestType),
       ),
-      if (!blurred)
-        (
-          f.lieu_dit,
-          nest.str('lieu_dit'),
-          insee == null || insee.isEmpty ? null : t.nests.detail.insee(code: insee),
-        ),
+      (
+        t.places.commune,
+        insee == null || insee.isEmpty
+            ? null
+            : (gazetteer?.byInsee(insee)?.label ?? t.places.unknown_commune(insee: insee)),
+        insee == null || insee.isEmpty ? null : t.nests.detail.insee(code: insee),
+      ),
+      (f.lieu_dit, nest.str('lieu_dit'), null),
       (
         f.habitat,
         nest.str('habitat') == null ? null : habitatLabel(nest.str('habitat')!),
@@ -932,7 +951,7 @@ class InfoGroups extends StatelessWidget {
             valueWidget: r.$3 == null ? null : _withCode(context, r.$2!, r.$3!),
           ),
     ];
-    final remarks = blurred ? null : nest.str('remarks');
+    final remarks = nest.str('remarks');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1054,14 +1073,19 @@ class MediaGroup extends ConsumerWidget {
                     onTap: () => _open(context, media.photos[i]),
                     semanticLabel: d.photo_label(n: i + 1),
                     excludeChildSemantics: true,
-                    child: tile(_PhotoImage(photo: media.photos[i], full: false)),
+                    child: tile(
+                      _PhotoImage(photo: media.photos[i], full: false),
+                    ),
                   ),
                 ),
                 if (media.photos[i].underReview)
                   Positioned(
                     left: 4,
                     bottom: 4,
-                    child: SbStatusPill(label: d.under_review, tone: SbTone.warning),
+                    child: SbStatusPill(
+                      label: d.under_review,
+                      tone: SbTone.warning,
+                    ),
                   ),
                 if (editable && canDelete(media.photos[i].authorId))
                   Positioned(
@@ -1086,7 +1110,11 @@ class MediaGroup extends ConsumerWidget {
                                 shape: BoxShape.circle,
                                 border: Border.all(color: c.lineStrong),
                               ),
-                              child: Icon(Icons.close_rounded, size: 18, color: c.ink),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: c.ink,
+                              ),
                             ),
                           ),
                         ),
@@ -1133,17 +1161,25 @@ class MediaGroup extends ConsumerWidget {
                           else
                             ColoredBox(color: c.surfaceSunken),
                           Center(
-                            child: Icon(Icons.play_circle_fill_rounded, size: 36, color: c.ink),
+                            child: Icon(
+                              Icons.play_circle_fill_rounded,
+                              size: 36,
+                              color: c.ink,
+                            ),
                           ),
                           if (media.videos[i].durationMs != null)
                             Positioned(
                               right: 4,
                               bottom: 4,
                               child: Text(
-                                SbFormat.duration(media.videos[i].durationMs! ~/ 1000),
+                                SbFormat.duration(
+                                  media.videos[i].durationMs! ~/ 1000,
+                                ),
                                 style: sb.text.caption.copyWith(
                                   color: c.ink,
-                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                             ),
@@ -1175,7 +1211,11 @@ class MediaGroup extends ConsumerWidget {
                                 shape: BoxShape.circle,
                                 border: Border.all(color: c.lineStrong),
                               ),
-                              child: Icon(Icons.close_rounded, size: 18, color: c.ink),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: c.ink,
+                              ),
                             ),
                           ),
                         ),
@@ -1221,7 +1261,10 @@ class MediaGroup extends ConsumerWidget {
                 height: thumb,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(SbRadius.s),
-                  border: Border.all(color: c.lineStrong, width: sb.borderWidth),
+                  border: Border.all(
+                    color: c.lineStrong,
+                    width: sb.borderWidth,
+                  ),
                 ),
                 child: Icon(Icons.videocam_outlined, color: c.primary),
               ),
@@ -1242,7 +1285,10 @@ class MediaGroup extends ConsumerWidget {
                 height: thumb,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(SbRadius.s),
-                  border: Border.all(color: c.lineStrong, width: sb.borderWidth),
+                  border: Border.all(
+                    color: c.lineStrong,
+                    width: sb.borderWidth,
+                  ),
                 ),
                 child: Icon(Icons.add_a_photo_outlined, color: c.primary),
               ),
@@ -1279,12 +1325,18 @@ class MediaGroup extends ConsumerWidget {
         if (photoLimit)
           QaId(
             NestsKeys.photoLimit,
-            child: Text(d.photo_limit, style: sb.text.caption.copyWith(color: c.warning)),
+            child: Text(
+              d.photo_limit,
+              style: sb.text.caption.copyWith(color: c.warning),
+            ),
           ),
         if (videoLimit)
           QaId(
             NestsKeys.videoLimit,
-            child: Text(d.video_limit, style: sb.text.caption.copyWith(color: c.warning)),
+            child: Text(
+              d.video_limit,
+              style: sb.text.caption.copyWith(color: c.warning),
+            ),
           ),
       ],
     );
@@ -1301,7 +1353,8 @@ class MediaGroup extends ConsumerWidget {
               child: InteractiveViewer(
                 maxScale: 4,
                 child: Consumer(
-                  builder: (context, ref, _) => _PhotoImage(photo: photo, full: true),
+                  builder: (context, ref, _) =>
+                      _PhotoImage(photo: photo, full: true),
                 ),
               ),
             ),
@@ -1315,7 +1368,10 @@ class MediaGroup extends ConsumerWidget {
                     child: IconButton(
                       tooltip: t.common.close,
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded, color: Color(0xFFFFFFFF)),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Color(0xFFFFFFFF),
+                      ),
                     ),
                   ),
                 ),
@@ -1348,7 +1404,11 @@ class HistorySheet extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SbNestBadge(status: events[i].to, size: 24, reduceFinal: false),
+                  SbNestBadge(
+                    status: events[i].to,
+                    size: 24,
+                    reduceFinal: false,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -1377,7 +1437,11 @@ class HistorySheet extends StatelessWidget {
     final from = e.from;
     return from == null
         ? t.nests.detail.history_created(date: date, to: to)
-        : t.nests.detail.history_event(date: date, from: nestStatusLabel(from), to: to);
+        : t.nests.detail.history_event(
+            date: date,
+            from: nestStatusLabel(from),
+            to: to,
+          );
   }
 
   String? _sub(StatusEvent e) {

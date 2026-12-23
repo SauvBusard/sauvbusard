@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,12 +56,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final outcome = await ref
           .read(sessionProvider.notifier)
           .login(login: _login.text.trim(), password: _password.text);
+      TextInput.finishAutofillContext();
       if (outcome is MfaRequired && mounted) {
         _password.clear();
         await context.push('/login/mfa', extra: outcome.token);
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || ref.read(sessionProvider) is SessionBlocked) return;
       setState(() => _error = authErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);

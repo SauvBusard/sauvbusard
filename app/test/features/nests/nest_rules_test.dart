@@ -20,7 +20,6 @@ Me _me(String id, {String role = 'observer', List<String> sectors = const []}) =
 NestRecord _nest({
   String status = 'suspected',
   String author = 'alice',
-  String precision = 'exact',
   String sector = 'north',
 }) =>
     NestRecord({
@@ -30,7 +29,6 @@ NestRecord _nest({
       'season_year': 2026,
       'author_id': author,
       'sector_id': sector,
-      'location_precision': precision,
       'lat': 48.7,
       'lon': 6.2,
     });
@@ -71,15 +69,12 @@ void main() {
       );
     });
 
-    test('other users and blurred records have no transition nor edit', () {
+    test('other users have no transition nor edit, the author has', () {
       expect(allowedTransitions(_me('alice'), _nest(author: 'bruno')), isEmpty);
       expect(canEditNest(_me('alice'), _nest(author: 'bruno')), isFalse);
       final outside = _me('chloe', role: 'coordinator', sectors: ['south']);
       expect(canEditNest(outside, _nest(author: 'bruno')), isFalse);
-      expect(
-        canEditNest(_me('alice'), _nest(precision: 'blurred')),
-        isFalse,
-      );
+      expect(canEditNest(_me('alice'), _nest()), isTrue);
       expect(canEditNest(null, _nest()), isFalse);
     });
   });

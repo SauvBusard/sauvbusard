@@ -67,20 +67,6 @@ export function nestIcon(status: string, theme: Theme): ImageData {
   return pixels(c);
 }
 
-export function hatchIcon(color: string): ImageData {
-  const size = 12;
-  const [c, ctx] = canvas(size, size);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  for (const x of [-size, 0, size]) {
-    ctx.moveTo(x, size);
-    ctx.lineTo(x + size, 0);
-  }
-  ctx.stroke();
-  return pixels(c);
-}
-
 export function textIcon(text: string, options: { color: string; halo?: string; pill?: string; size?: number }): ImageData {
   const fontSize = options.size ?? 12;
   const probe = document.createElement('canvas').getContext('2d')!;
@@ -119,12 +105,8 @@ export function resolveMissing(id: string): ImageData | null {
     return textIcon(text, { color: theme === 'light' ? '#0F1A21' : '#F3EEDC', halo: theme === 'light' ? 'rgba(255,255,255,0.92)' : 'rgba(15,26,33,0.92)', size: 12 });
   }
   if (kind === 'nest' && a && (b === 'light' || b === 'dark')) return nestIcon(a, b);
-  if (kind === 'hatch' && a) return hatchIcon(a);
   if (kind === 'count' && a && (b === 'light' || b === 'dark')) {
     return textIcon(a, { color: b === 'light' ? '#ffffff' : '#0F1A21', size: 12 });
-  }
-  if (kind === 'cell' && a && (b === 'light' || b === 'dark')) {
-    return textIcon(a, { color: b === 'light' ? '#0F1A21' : '#F3EEDC', pill: b === 'light' ? 'rgba(255,255,255,0.94)' : 'rgba(22,37,46,0.94)', size: 11 });
   }
   return null;
 }

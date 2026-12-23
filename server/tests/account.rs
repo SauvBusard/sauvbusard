@@ -49,7 +49,8 @@ async fn delete_account_anonymises_data() {
     let (_, sens) = app
         .get(&format!("/observations/{OBS_SENSITIVE}"), BOB)
         .await;
-    assert_eq!(sens["location_precision"], "blurred");
+    assert_eq!(sens["location_precision"], "exact");
+    assert_eq!(sens["lat"], 48.69012);
     let (login, _, _) = app
         .anon(
             Method::POST,

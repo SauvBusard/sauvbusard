@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,13 +84,14 @@ class _RecoverScreenState extends ConsumerState<RecoverScreen> {
             code: normalizeRecoverCode(_code.text),
             newPassword: _password.text,
           );
+      TextInput.finishAutofillContext();
       if (outcome is MfaRequired && mounted) {
         _password.clear();
         _confirm.clear();
         await context.push('/login/mfa', extra: outcome.token);
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || ref.read(sessionProvider) is SessionBlocked) return;
       setState(() => _error = authErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -101,84 +103,86 @@ class _RecoverScreenState extends ConsumerState<RecoverScreen> {
     const gap = SizedBox(height: 12);
     return QaId(
       AuthKeys.recoverScreen,
-      child: AuthLayout(
-        showBack: true,
-        headline: t.auth.recover.title,
-        intro: t.auth.recover.body,
-        primary: SbButton(
-          label: t.auth.recover.submit,
-          expanded: true,
-          loading: _busy,
-          onPressed: _submit,
-          qaKey: AuthKeys.recoverSubmit,
-        ),
-        children: [
-          SbTextField(
-            controller: _login,
-            label: t.auth.recover.login,
-            qaKey: AuthKeys.recoverLogin,
-            errorText: _loginError,
-            autofillHints: const [AutofillHints.username],
-            textInputAction: TextInputAction.next,
-            onChanged: (_) => setState(() {}),
+      child: AutofillGroup(
+        child: AuthLayout(
+          showBack: true,
+          headline: t.auth.recover.title,
+          intro: t.auth.recover.body,
+          primary: SbButton(
+            label: t.auth.recover.submit,
+            expanded: true,
+            loading: _busy,
+            onPressed: _submit,
+            qaKey: AuthKeys.recoverSubmit,
           ),
-          gap,
-          SbTextField(
-            controller: _code,
-            label: t.auth.recover.code,
-            helper: t.auth.recover.code_hint,
-            qaKey: AuthKeys.recoverCode,
-            errorText: _codeError,
-            mono: true,
-            textInputAction: TextInputAction.next,
-            onChanged: (_) => setState(() {}),
-          ),
-          gap,
-          SbTextField(
-            controller: _password,
-            label: t.auth.recover.password,
-            qaKey: AuthKeys.recoverPassword,
-            obscure: true,
-            showLabel: t.auth.login.show_password,
-            hideLabel: t.auth.login.hide_password,
-            errorText: _passwordError,
-            autofillHints: const [AutofillHints.newPassword],
-            textInputAction: TextInputAction.next,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 8),
-          PasswordGauge(
-            length: _password.text.length,
-            hint: t.auth.register.password_hint,
-            okLabel: t.auth.register.password_ok,
-          ),
-          gap,
-          SbTextField(
-            controller: _confirm,
-            label: t.auth.recover.confirm,
-            qaKey: AuthKeys.recoverConfirm,
-            obscure: true,
-            showLabel: t.auth.login.show_password,
-            hideLabel: t.auth.login.hide_password,
-            errorText: _confirmError,
-            autofillHints: const [AutofillHints.newPassword],
-            textInputAction: TextInputAction.done,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _submit(),
-          ),
-          if (_error != null) ...[
-            gap,
-            AuthErrorBox(message: _error!, qaKey: AuthKeys.recoverError),
-          ],
-          const SizedBox(height: 16),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(SbRadius.s),
-            child: SbNotice(
-              message: t.auth.recover.keeps_2fa,
-              icon: Icons.shield_outlined,
+          children: [
+            SbTextField(
+              controller: _login,
+              label: t.auth.recover.login,
+              qaKey: AuthKeys.recoverLogin,
+              errorText: _loginError,
+              autofillHints: const [AutofillHints.username],
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() {}),
             ),
-          ),
-        ],
+            gap,
+            SbTextField(
+              controller: _code,
+              label: t.auth.recover.code,
+              helper: t.auth.recover.code_hint,
+              qaKey: AuthKeys.recoverCode,
+              errorText: _codeError,
+              mono: true,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() {}),
+            ),
+            gap,
+            SbTextField(
+              controller: _password,
+              label: t.auth.recover.password,
+              qaKey: AuthKeys.recoverPassword,
+              obscure: true,
+              showLabel: t.auth.login.show_password,
+              hideLabel: t.auth.login.hide_password,
+              errorText: _passwordError,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 8),
+            PasswordGauge(
+              length: _password.text.length,
+              hint: t.auth.register.password_hint,
+              okLabel: t.auth.register.password_ok,
+            ),
+            gap,
+            SbTextField(
+              controller: _confirm,
+              label: t.auth.recover.confirm,
+              qaKey: AuthKeys.recoverConfirm,
+              obscure: true,
+              showLabel: t.auth.login.show_password,
+              hideLabel: t.auth.login.hide_password,
+              errorText: _confirmError,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.done,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _submit(),
+            ),
+            if (_error != null) ...[
+              gap,
+              AuthErrorBox(message: _error!, qaKey: AuthKeys.recoverError),
+            ],
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(SbRadius.s),
+              child: SbNotice(
+                message: t.auth.recover.keeps_2fa,
+                icon: Icons.shield_outlined,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

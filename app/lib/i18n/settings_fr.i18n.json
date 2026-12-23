@@ -15,7 +15,6 @@
   "rules": "Règles de la communauté",
   "about": "À propos",
   "delete_title": "Supprimer mon compte",
-  "audit_title": "Journal d'accès",
   "about_title": "À propos",
   "about_licenses": "Licences open source",
   "about_licenses_hint": "Bibliothèques, polices et leurs licences",
@@ -47,8 +46,6 @@
   "export_data_hint": "Export complet au format JSON (RGPD)",
   "export_failed": "Export impossible pour le moment",
   "delete_account": "Supprimer mon compte",
-  "audit_open": "Journal d'accès",
-  "audit_hint": "Accès aux données exactes",
   "offline_only": "Disponible en ligne",
   "offline_only_hint": "Connectez-vous à internet pour utiliser cet écran.",
   "profile": {
@@ -75,7 +72,7 @@
     "step1_title": "Confirmez votre mot de passe",
     "step1_done": "Mot de passe confirmé",
     "step2_title": "Ajoutez SauvBusard à votre application",
-    "step2_hint": "Scannez le code avec votre application d'authentification, ou recopiez la clé.",
+    "step2_hint": "Ajoutez SauvBusard à votre gestionnaire de mots de passe (Mots de passe d'Apple, Proton Pass, Bitwarden, 1Password…), scannez le code avec votre application d'authentification, ou recopiez la clé.",
     "step3_title": "Saisissez le premier code",
     "step3_hint": "Les 6 chiffres affichés par l'application.",
     "password": "Mot de passe",
@@ -84,8 +81,8 @@
     "secret_label": "Clé à recopier",
     "copy": "Copier la clé",
     "copied": "Clé copiée, effacée du presse-papiers dans 60 secondes",
-    "open_app": "Ouvrir mon application d'authentification",
-    "open_app_failed": "Aucune application trouvée : recopiez la clé à la main.",
+    "open_app": "Ajouter à mon gestionnaire de mots de passe",
+    "open_app_failed": "Aucun gestionnaire de mots de passe ni application d'authentification trouvé : copiez la clé et collez-la dans votre gestionnaire.",
     "code": "Code à 6 chiffres",
     "code_or_recovery": "Code à 6 chiffres ou code de secours",
     "confirm": "Activer",
@@ -226,14 +223,6 @@
     "dialog_content_delete": "Vos observations seront effacées avec le compte.",
     "dialog_confirm": "Supprimer"
   },
-  "audit": {
-    "intro": "Accès aux données exactes par des coordinateurs ou administrateurs, une ligne par jour.",
-    "empty": "Aucun accès enregistré",
-    "more": "Charger la suite",
-    "observation": "observation",
-    "nest": "nid",
-    "export": "export"
-  },
   "card": {
     "title": "Carte d'adhérent LPO",
     "caption": "Visible de vous et des administrateurs de l'association. Conservée tant que votre compte existe, effacée avec lui.",
@@ -254,5 +243,19 @@
     "viewer_loading": "Chargement de la carte…",
     "viewer_not_found": "Aucune carte n'est enregistrée pour votre compte.",
     "viewer_failed": "Impossible d'afficher la carte."
+  },
+  "push": {
+    "title": "Notifications d'inscription",
+    "hint": "Une alerte sur ce téléphone à chaque nouvelle demande de compte",
+    "status_off": "Désactivées",
+    "status_registering": "Activation en cours…",
+    "status_active": "Activées : vous êtes prévenu à chaque nouvelle demande d'inscription.",
+    "status_permission_denied": "Les notifications sont refusées pour SauvBusard. Autorisez-les dans les réglages du téléphone.",
+    "status_unavailable": "Notifications indisponibles dans cette version de l'app.",
+    "status_limit_reached": "Dix appareils reçoivent déjà ces notifications. Désactivez-les sur un ancien appareil, puis réessayez.",
+    "status_forbidden": "Réservé aux administrateurs actifs.",
+    "status_failed": "Le serveur n'a pas pu enregistrer ce téléphone. Vérifiez la connexion, puis réessayez.",
+    "open_settings": "Ouvrir les réglages",
+    "retry": "Réessayer"
   }
 }

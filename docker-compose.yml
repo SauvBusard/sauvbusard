@@ -83,7 +83,6 @@ services:
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       DATA_CONTROLLER: ${DATA_CONTROLLER:-LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO)}
       PRIVACY_CONTACT_EMAIL: ${PRIVACY_CONTACT_EMAIL:?}
-      BLUR_GRID_M: ${BLUR_GRID_M:-5000}
       WEB_SESSION_TTL_H: ${WEB_SESSION_TTL_H:-24}
       WEB_SESSION_REMEMBER_DAYS: ${WEB_SESSION_REMEMBER_DAYS:-30}
       SNAPSHOT_INTERVAL_H: ${SNAPSHOT_INTERVAL_H:-24}
@@ -99,6 +98,12 @@ services:
       ACCOUNT_DELETION_GRACE_DAYS: ${ACCOUNT_DELETION_GRACE_DAYS:-28}
       SUPPORT_CONTACT: ${SUPPORT_CONTACT:-}
       LITESTREAM_METRICS_URL: http://backup:9090/metrics
+      APNS_KEY_P8: ${APNS_KEY_P8:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_TOPIC: ${APNS_TOPIC:-org.sauvbusard.app}
+      APNS_ENV: ${APNS_ENV:-production}
+      FCM_SERVICE_ACCOUNT_JSON: ${FCM_SERVICE_ACCOUNT_JSON:-}
       RUST_LOG: ${RUST_LOG:-info}
     volumes:
       - data:/data
@@ -139,6 +144,8 @@ services:
       API_UPSTREAM: server:8787
       PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}
       PUBLIC_SNAPSHOT_URL: ${PUBLIC_SNAPSHOT_URL:-${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      ANDROID_PLAY_SIGNING_SHA256: ${ANDROID_PLAY_SIGNING_SHA256:-}
 
 volumes:
   s3-data:

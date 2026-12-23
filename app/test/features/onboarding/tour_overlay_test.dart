@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/capture/capture_keys.dart';
+import 'package:sauvbusard/features/map/map_keys.dart';
 import 'package:sauvbusard/features/onboarding/onboarding_keys.dart';
 import 'package:sauvbusard/features/onboarding/spotlight.dart';
 import 'package:sauvbusard/features/onboarding/tutorial_chapters.dart';
@@ -140,7 +141,7 @@ void main() {
     final app = await pumpOnboarding(tester, db: db, data: _welcomed);
     app.controller.startChapter(Chapters.map);
     await waitCard(tester);
-    final route = find.bySemanticsLabel(RegExp(r'^Visite guidée « La carte », étape 1 sur 6'));
+    final route = find.bySemanticsLabel(RegExp(r'^Visite guidée « La carte », étape 1 sur 8'));
     expect(route, findsOneWidget);
     final data = tester.getSemantics(route).getSemanticsData();
     expect(data.flagsCollection.scopesRoute, isTrue);
@@ -167,6 +168,33 @@ void main() {
     app.controller.stop();
     await pumpFrames(tester, count: 8);
     expect(app.router.location, '/map');
+    await dispose(tester);
+  });
+
+  testWidgets('the map chapter walks through the layers sheet and closes it', (tester) async {
+    final app = await pumpOnboarding(tester, db: db, data: _welcomed);
+    app.controller.startChapter(Chapters.map);
+    await waitCard(tester);
+    await tester.tap(qaKey(OnboardingKeys.next));
+    await waitCard(tester);
+    expect(app.state.run?.current.id, 'layers_quick');
+    await tester.tap(qaKey(OnboardingKeys.next));
+    await waitCard(tester);
+    expect(app.state.run?.current.id, 'layers_open');
+    await tester.tap(qaKey(MapKeys.layers));
+    await waitCard(tester);
+    expect(qaKey(MapKeys.layersSheet), findsOneWidget);
+    expect(app.state.run?.current.id, 'details');
+    expect(app.state.run?.skipped, isEmpty);
+    await tester.tap(qaKey(OnboardingKeys.next));
+    await waitCard(tester);
+    expect(app.state.run?.current.id, 'layers_close');
+    await tester.tap(qaKey(MapKeys.layersClose));
+    await waitCard(tester);
+    await pumpFrames(tester, count: 8);
+    expect(qaKey(MapKeys.layersSheet), findsNothing);
+    expect(app.state.run?.current.id, 'legend_open');
+    expect(tester.takeException(), isNull);
     await dispose(tester);
   });
 

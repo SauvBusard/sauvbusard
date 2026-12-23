@@ -36,7 +36,7 @@ STATISTIQUES ET ANALYSE
 • Une application de bureau (bird.bb-bbb.com) permet l'analyse approfondie et l'administration.
 
 RESPECT DE LA VIE PRIVÉE ET DES ESPÈCES
-• Les positions sensibles (nids, indices de reproduction à partir de 3) sont floutées, sauf pour leur auteur, les coordinateurs du secteur et les administrateurs.
+• Accès réservé aux membres vérifiés : chaque compte est validé par un administrateur avec la carte d'adhérent LPO.
 • Pas de publicité, pas de traceur, pas de mesure d'audience.
 • Vous pouvez exporter toutes vos données et supprimer votre compte depuis les réglages.
 

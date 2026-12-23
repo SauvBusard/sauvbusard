@@ -8,7 +8,7 @@
   import { config } from '../../app/config';
   import { resolvedTheme } from '../../app/prefs.svelte';
   import { canvasToBlob, downloadBlob } from '../export/download';
-  import { boundsOfPoints, cellRing, CLUSTER_MAX_ZOOM, DEFAULT_GRID_M, groupBlurred, ringCenter, shouldCluster } from './geo';
+  import { boundsOfPoints, CLUSTER_MAX_ZOOM, ringCenter, shouldCluster } from './geo';
   import { IMAGE_OPTIONS, resolveMissing } from './icons';
   import { DENSITY_RAMP, GOLD, INK, nestPaint, speciesMatch, speciesPaint } from './palette';
   import { basemapStyle, BLANK_STYLE } from './style';
@@ -25,7 +25,6 @@
     layers,
     selectedKeys = [],
     hoverKey = null,
-    gridM = DEFAULT_GRID_M,
     pickKind = null,
     view = null,
     fit = null,
@@ -44,7 +43,6 @@
     layers: ReadonlySet<MapLayerId>;
     selectedKeys?: string[];
     hoverKey?: string | null;
-    gridM?: number;
     pickKind?: 'observation' | 'nest' | null;
     view?: MapView | null;
     fit?: { n: number; keys: string[] | null } | null;
@@ -73,9 +71,8 @@
     entities.filter((e) => (e.kind === 'observation' ? layers.has('obs') : layers.has('nids'))),
   );
   const byKey = $derived(new Map(entities.map((e) => [e.key, e])));
-  const obsPoints = $derived(visible.filter((e) => e.kind === 'observation' && !e.blurred));
-  const nestPoints = $derived(visible.filter((e) => e.kind === 'nest' && !e.blurred));
-  const cells = $derived(layers.has('mailles') ? groupBlurred(visible) : []);
+  const obsPoints = $derived(visible.filter((e) => e.kind === 'observation'));
+  const nestPoints = $derived(visible.filter((e) => e.kind === 'nest'));
   const clusterObs = $derived(shouldCluster(obsPoints.length));
   const clusterNests = $derived(shouldCluster(nestPoints.length));
   const ink = $derived(basemap === 'ortho' ? '#ffffff' : theme === 'dark' ? '#F3EEDC' : INK);
@@ -107,30 +104,6 @@
     setData('heat', pointFc(visible));
   }
 
-  function pushCells() {
-    const t = theme;
-    setData('cells', {
-      type: 'FeatureCollection',
-      features: cells.map((c) => ({
-        type: 'Feature',
-        properties: { keys: JSON.stringify(c.keys), kind: c.kind, hatch: `hatch|${cellColor(c.kind, c.code)}`, color: cellColor(c.kind, c.code) },
-        geometry: { type: 'Polygon', coordinates: [cellRing(c.lat, c.lon, gridM)] },
-      })),
-    });
-    setData('cell-labels', {
-      type: 'FeatureCollection',
-      features: cells.map((c) => ({
-        type: 'Feature',
-        properties: { label: `cell|${c.keys.length}|${t}` },
-        geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
-      })),
-    });
-  }
-
-  function cellColor(kind: string, code: string): string {
-    return kind === 'observation' ? speciesColor(code) : nestColor(code);
-  }
-
   const speciesColor = (code: string) => speciesPaint(code, theme);
   const nestColor = (code: string) => nestPaint(code, theme).stroke;
 
@@ -149,32 +122,19 @@
     setData('sector-labels', { type: 'FeatureCollection', features: labels });
   }
 
-  function selFeatures(keys: string[], extra: Record<string, unknown> = {}): { points: Fc; polys: Fc } {
-    const points: Fc['features'] = [];
-    const polys: Fc['features'] = [];
-    const seen = new Set<string>();
+  function selFeatures(keys: string[]): Fc {
+    const features: Fc['features'] = [];
     for (const k of keys) {
       const e = byKey.get(k);
       if (!e) continue;
-      if (e.blurred) {
-        const id = `${e.kind}|${e.lat.toFixed(5)},${e.lon.toFixed(5)}`;
-        if (seen.has(id)) continue;
-        seen.add(id);
-        polys.push({ type: 'Feature', properties: extra, geometry: { type: 'Polygon', coordinates: [cellRing(e.lat, e.lon, gridM)] } });
-      } else {
-        points.push({ type: 'Feature', properties: { r: sizeKey(e), ...extra }, geometry: { type: 'Point', coordinates: [e.lon, e.lat] } });
-      }
+      features.push({ type: 'Feature', properties: { r: sizeKey(e) }, geometry: { type: 'Point', coordinates: [e.lon, e.lat] } });
     }
-    return { points: { type: 'FeatureCollection', features: points }, polys: { type: 'FeatureCollection', features: polys } };
+    return { type: 'FeatureCollection', features };
   }
 
   function pushSelection() {
-    const s = selFeatures(selectedKeys);
-    setData('sel-pts', s.points);
-    setData('sel-cells', s.polys);
-    const h = selFeatures(hoverKey ? [hoverKey] : []);
-    setData('hover-pts', h.points);
-    setData('hover-cells', h.polys);
+    setData('sel-pts', selFeatures(selectedKeys));
+    setData('hover-pts', selFeatures(hoverKey ? [hoverKey] : []));
   }
 
   function clusterLayers(prefix: string, source: string) {
@@ -209,12 +169,12 @@
     const m = map;
     if (!m) return;
     for (const id of [
-      'heat', 'sectors-fill', 'sectors-line', 'sectors-name', 'cells-fill', 'cells-line', 'cells-label', 'obs-circle', 'obs-cluster', 'obs-cluster-count',
-      'nests-icon', 'nests-cluster', 'nests-cluster-count', 'hover-halo', 'hover-cell', 'sel-ring', 'sel-cell',
+      'heat', 'sectors-fill', 'sectors-line', 'sectors-name', 'obs-circle', 'obs-cluster', 'obs-cluster-count',
+      'nests-icon', 'nests-cluster', 'nests-cluster-count', 'hover-halo', 'sel-ring',
     ]) {
       if (m.getLayer(id)) m.removeLayer(id);
     }
-    for (const id of ['heat', 'sectors', 'sector-labels', 'cells', 'cell-labels', 'obs', 'nests', 'hover-pts', 'hover-cells', 'sel-pts', 'sel-cells']) {
+    for (const id of ['heat', 'sectors', 'sector-labels', 'obs', 'nests', 'hover-pts', 'sel-pts']) {
       if (m.getSource(id)) m.removeSource(id);
     }
     const empty: Fc = { type: 'FeatureCollection', features: [] };
@@ -222,11 +182,9 @@
     m.addSource('heat', { type: 'geojson', data: empty });
     m.addSource('sectors', { type: 'geojson', data: empty });
     m.addSource('sector-labels', { type: 'geojson', data: empty });
-    m.addSource('cells', { type: 'geojson', data: empty });
-    m.addSource('cell-labels', { type: 'geojson', data: empty });
     m.addSource('obs', { type: 'geojson', data: empty, ...cluster(clusterObs) });
     m.addSource('nests', { type: 'geojson', data: empty, ...cluster(clusterNests) });
-    for (const id of ['hover-pts', 'hover-cells', 'sel-pts', 'sel-cells']) m.addSource(id, { type: 'geojson', data: empty });
+    for (const id of ['hover-pts', 'sel-pts']) m.addSource(id, { type: 'geojson', data: empty });
 
     m.addLayer({
       id: 'heat',
@@ -271,24 +229,6 @@
       layout: { visibility: secVis, 'icon-image': ['get', 'label'], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
     });
     m.addLayer({
-      id: 'cells-fill',
-      type: 'fill',
-      source: 'cells',
-      paint: { 'fill-pattern': ['get', 'hatch'] as ExpressionSpecification, 'fill-opacity': 0.55 },
-    });
-    m.addLayer({
-      id: 'cells-line',
-      type: 'line',
-      source: 'cells',
-      paint: { 'line-color': ['get', 'color'] as ExpressionSpecification, 'line-width': 1.5, 'line-dasharray': [3, 2] },
-    });
-    m.addLayer({
-      id: 'cells-label',
-      type: 'symbol',
-      source: 'cell-labels',
-      layout: { 'icon-image': ['get', 'label'], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
-    });
-    m.addLayer({
       id: 'obs-circle',
       type: 'circle',
       source: 'obs',
@@ -315,12 +255,6 @@
     });
     clusterLayers('nests', 'nests');
     m.addLayer({
-      id: 'hover-cell',
-      type: 'fill',
-      source: 'hover-cells',
-      paint: { 'fill-color': GOLD, 'fill-opacity': 0.3 },
-    });
-    m.addLayer({
       id: 'hover-halo',
       type: 'circle',
       source: 'hover-pts',
@@ -332,7 +266,6 @@
         'circle-stroke-width': 1.5,
       },
     });
-    m.addLayer({ id: 'sel-cell', type: 'line', source: 'sel-cells', paint: { 'line-color': GOLD, 'line-width': 3.5 } });
     m.addLayer({
       id: 'sel-ring',
       type: 'circle',
@@ -353,12 +286,6 @@
     void nestPoints;
     void visible;
     if (installed) pushPoints();
-  });
-  $effect(() => {
-    void installed;
-    void cells;
-    void theme;
-    if (installed) pushCells();
   });
   $effect(() => {
     void installed;
@@ -405,7 +332,7 @@
       [x - 6, y - 6],
       [x + 6, y + 6],
     ];
-    const existing = ['nests-icon', 'obs-circle', 'obs-cluster', 'nests-cluster', 'cells-fill'].filter((id) => map!.getLayer(id));
+    const existing = ['nests-icon', 'obs-circle', 'obs-cluster', 'nests-cluster'].filter((id) => map!.getLayer(id));
     const found = map.queryRenderedFeatures(box, { layers: existing });
     let best: { d: number; keys: string[]; cluster: maplibregl.MapGeoJSONFeature | null } | null = null;
     for (const f of found) {
@@ -416,7 +343,6 @@
       }
       if (best && d >= best.d) continue;
       if (f.properties?.cluster) best = { d, keys: [], cluster: f };
-      else if (f.layer.id === 'cells-fill') best = { d, keys: JSON.parse(String(f.properties?.keys ?? '[]')) as string[], cluster: null };
       else if (f.properties?.key) best = { d, keys: [String(f.properties.key)], cluster: null };
     }
     if (best) return { keys: best.keys, cluster: best.cluster };
@@ -430,7 +356,7 @@
       m.getCanvas().style.cursor = keys.length || cluster ? 'pointer' : '';
       const key = keys[0] ?? null;
       if (key !== (hoverKey ?? null)) onhover?.(key);
-      if (key && labelFor) tip = { x: e.point.x, y: e.point.y, text: keys.length > 1 ? `${keys.length} éléments (position floutée)` : labelFor(key) };
+      if (key && labelFor) tip = { x: e.point.x, y: e.point.y, text: labelFor(key) };
       else tip = null;
     });
     m.getCanvas().addEventListener('mouseleave', () => {
@@ -454,10 +380,10 @@
       const b = m.getBounds();
       onbounds?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
     });
-    m.on('styleimagemissing', (e) => {
-      if (m.hasImage(e.id)) return;
-      const img = resolveMissing(e.id);
-      if (img) m.addImage(e.id, img, IMAGE_OPTIONS);
+    m.setMissingStyleImageResolver((id) => {
+      if (m.hasImage(id)) return;
+      const img = resolveMissing(id);
+      if (img) m.addImage(id, img, IMAGE_OPTIONS);
     });
     m.on('style.load', () => install());
     m.on('error', (e) => {
@@ -499,7 +425,6 @@
       for (const ent of entities) {
         if (pickKind && ent.kind !== pickKind) continue;
         if (!(ent.kind === 'observation' ? layers.has('obs') : layers.has('nids'))) continue;
-        if (ent.blurred && !layers.has('mailles')) continue;
         const p = map.project([ent.lon, ent.lat]);
         if (p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) keys.push(ent.key);
       }
@@ -622,7 +547,6 @@
   data-feature-count={visible.length}
   data-selected-ids={selectedKeys.map(raw).join(',')}
   data-hover-id={hoverKey ? raw(hoverKey) : ''}
-  data-blurred-count={cells.length}
   data-basemap={basemap}
   data-ready={installed > 0}
   data-loading={loading}

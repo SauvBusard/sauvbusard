@@ -364,8 +364,21 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           push: false
+          load: ${{ matrix.name == 'web' }}
+          tags: sauvbusard-${{ matrix.name }}:ci
           cache-from: type=gha,scope=smoke-${{ matrix.name }}
           cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope=smoke-{0}', matrix.name) || '' }}
+      - name: Password manager association files served by the web image
+        if: matrix.name == 'web'
+        run: |
+          docker run -d --name web -p 18080:8080 -e APPLE_TEAM_ID=ABCDE12345 -e ANDROID_PLAY_SIGNING_SHA256=AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99 sauvbusard-web:ci
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:18080/healthz || { docker logs web; exit 1; }
+          fetch() { curl -fsS -o "$2" -w '%{content_type}' "http://127.0.0.1:18080/.well-known/$1"; }
+          [ "$(fetch apple-app-site-association aasa.json)" = "application/json" ]
+          jq -e '.webcredentials.apps == ["ABCDE12345.org.sauvbusard.app"]' aasa.json
+          [ "$(fetch assetlinks.json assetlinks.json)" = "application/json" ]
+          jq -e '.[0].relation == ["delegate_permission/common.get_login_creds"] and .[0].target.package_name == "org.sauvbusard.app" and (.[0].target.sha256_cert_fingerprints | length == 2 and .[0] == "96:EB:CC:62:11:7B:63:2D:57:C1:0A:5A:03:76:88:86:51:59:7B:B8:FB:37:04:3E:DA:92:8B:A1:C9:F1:32:2E")' assetlinks.json
+          docker rm -f web
 
   mcp:
     needs: changes

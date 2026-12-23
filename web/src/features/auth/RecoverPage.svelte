@@ -2,6 +2,7 @@
   import { href, navigate } from '../../app/router.svelte';
   import { manager, problemMessage } from '../../lib/session/index.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import { PASSWORD_RULES } from '../../lib/ui/autofill';
   import TextField from '../../lib/ui/TextField.svelte';
   import AuthCard from './AuthCard.svelte';
   import ErrorLine from './ErrorLine.svelte';
@@ -43,10 +44,11 @@
 >
   <form onsubmit={submit} novalidate>
     <ErrorLine message={error} />
-    <TextField label="Pseudonyme" bind:value={login} autocomplete="username" autocapitalize="none" spellcheck="false" required testid={TID.recover.login} />
+    <TextField label="Pseudonyme" bind:value={login} name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required testid={TID.recover.login} />
     <TextField
       label="Code de secours ou de réinitialisation"
       bind:value={code}
+      name="recovery"
       autocomplete="off"
       spellcheck="false"
       mono
@@ -58,7 +60,9 @@
       label="Nouveau mot de passe"
       type="password"
       bind:value={password}
+      name="new-password"
       autocomplete="new-password"
+      passwordrules={PASSWORD_RULES}
       required
       help="10 caractères minimum."
       error={passwordError}

@@ -81,7 +81,6 @@ MapObservation obs(
   double lon, {
   String species = 'pygargus',
   String pseudonym = 'obs_bruno',
-  bool blurred = false,
 }) => MapObservation(
   id: id,
   lat: lat,
@@ -93,7 +92,6 @@ MapObservation obs(
   authorPseudonym: pseudonym,
   sex: 'male',
   score: 0.21,
-  blurred: blurred,
 );
 
 MapNest nest(
@@ -102,7 +100,6 @@ MapNest nest(
   double lon, {
   String status = 'protected',
   String species = 'pygargus',
-  bool blurred = false,
 }) => MapNest(
   id: id,
   lat: lat,
@@ -111,7 +108,6 @@ MapNest nest(
   status: status,
   seasonYear: 2026,
   authorPseudonym: 'obs_bruno',
-  blurred: blurred,
 );
 
 MapData sampleData({bool fromCache = false}) => MapData(
@@ -144,8 +140,8 @@ MapData sampleData({bool fromCache = false}) => MapData(
     obs('S1', 48.62, 6.45, species: 'pygargus'),
     obs('S2', 48.62, 6.45, species: 'cyaneus'),
     obs('S3', 48.62, 6.45, species: 'maillardi'),
-    obs('X1', 48.50, 5.85, blurred: true),
-    obs('X2', 48.50, 5.85, species: 'cyaneus', blurred: true),
+    obs('X1', 48.50, 5.85),
+    obs('X2', 48.50, 5.85, species: 'cyaneus'),
   ],
   nests: [
     nest('N1', 48.55, 6.30),
@@ -157,9 +153,8 @@ MapData sampleData({bool fromCache = false}) => MapData(
       6.55,
       status: 'located',
       species: 'aeruginosus',
-      blurred: true,
     ),
-    nest('N5', 48.50, 5.85, status: 'marked', blurred: true),
+    nest('N5', 48.50, 5.85, status: 'marked'),
   ],
   sectors: const [],
   fetchedAt: DateTime.utc(2026, 6, 14, 16, 20),
@@ -213,13 +208,14 @@ Widget mapApp(
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: themeFor(mode),
-        home: MediaQuery(
+        builder: (context, child) => MediaQuery(
           data: MediaQueryData(
             size: const Size(412, 892),
             textScaler: TextScaler.linear(scale),
           ),
-          child: const AppShell(location: '/map', child: MapScreen()),
+          child: child!,
         ),
+        home: const AppShell(location: '/map', child: MapScreen()),
       ),
     ),
   );

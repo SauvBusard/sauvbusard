@@ -19,7 +19,6 @@ export interface WingRow {
 }
 
 export interface FullReference {
-  blur_grid_m: number;
   species: SpeciesRef[];
   sexes: CodeLabel[];
   breeding_indices: { code: number; label_fr: string }[];

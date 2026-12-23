@@ -270,6 +270,9 @@ pub async fn register(
     let spec = FamilySpec::new(&state, false, web, web && req.remember).device(&headers);
     let out = issue_pair(&state, &mut tx, &id, "observer", &spec).await?;
     tx.commit().await?;
+    state
+        .push
+        .spawn_registration_pending(state.pool.clone(), state.clock.now());
     Ok(out
         .with("recovery_codes", json!(codes))
         .respond(StatusCode::CREATED))

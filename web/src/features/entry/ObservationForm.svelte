@@ -360,7 +360,7 @@
           <RadioGroup label="Sexe / âge" bind:value={draft.sex} options={toOptions(ref.sexes)} required size="sm" error={errors.sex} testid={TID.obs.sex} />
           <BreedingPicker label="Comportement" bind:value={draft.breeding} required error={errors.breeding} testid={TID.obs.behaviour} />
           {#if sensitive}
-            <p class="hint" role="status" data-testid={TID.obs.sensitiveHint}>Observation sensible : position floutée pour les autres</p>
+            <p class="hint" role="status" data-testid={TID.obs.sensitiveHint}>Observation sensible : ne diffusez pas sa localisation en dehors de l’association</p>
           {/if}
           <div data-testid={TID.obs.tagStatus}>
             <RadioGroup label="Marquage" bind:value={draft.tagStatus} options={toOptions(ref.tag_statuses)} required size="sm" error={errors.tagStatus} testid={TID.obs.tagStatus + '.option'} />

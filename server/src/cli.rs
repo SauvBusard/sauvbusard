@@ -13,7 +13,6 @@ const CLI_ACTOR: &str = "cli";
 async fn cli_state(config: Config) -> Result<AppState, Box<dyn Error>> {
     let pool = db::connect(&config.database_url).await?;
     db::migrate(&pool).await?;
-    crate::geo::sync_blur(&pool, f64::from(config.blur_grid_m)).await?;
     let store = photos::from_config(&config)?;
     Ok(AppState::new(pool, config, store))
 }
@@ -34,14 +33,12 @@ pub async fn run(cli: Cli) -> BoxResult {
         Command::Migrate => {
             let pool = db::connect(&config.database_url).await?;
             db::migrate(&pool).await?;
-            crate::geo::sync_blur(&pool, f64::from(config.blur_grid_m)).await?;
             println!("migrations applied");
             Ok(())
         }
         Command::Seed { file } => {
             let pool = db::connect(&config.database_url).await?;
             db::migrate(&pool).await?;
-            crate::geo::sync_blur(&pool, f64::from(config.blur_grid_m)).await?;
             let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&file)?)?;
             let store = photos::from_config(&config)?;
             let state = AppState::new(pool, config, store);
@@ -172,11 +169,11 @@ async fn serve(config: Config) -> BoxResult {
     }
     let pool = db::connect(&config.database_url).await?;
     db::migrate(&pool).await?;
-    crate::geo::sync_blur(&pool, f64::from(config.blur_grid_m)).await?;
     let store = photos::from_config(&config)?;
     let addr = config.bind_addr.clone();
     let state = AppState::new(pool, config, store);
     tracing::info!(policy = %state.client_ip_policy.describe(), "client address policy");
+    state.push.log_status();
     snapshot::spawn_scheduler(state.clone());
     retention::spawn_daily(state.clone());
     let app = routes::app(state);

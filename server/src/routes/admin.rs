@@ -353,6 +353,9 @@ pub async fn set_role(
             .execute(&mut *tx)
             .await?;
     }
+    if req.role != "admin" {
+        crate::push::remove_all(&mut tx, &id).await?;
+    }
     let at = state.clock.stamp();
     crate::auth::accounts::event(&mut tx, &id, "role_changed", Some(&actor.id), &at).await?;
     audit(
@@ -397,7 +400,7 @@ pub async fn list_audit(
             return Err(ApiError::invalid("entity_type", "required with entity_id"));
         }
         (Some(t), id) => {
-            if !["observation", "nest", "export"].contains(&t.as_str()) {
+            if t != "export" {
                 return Err(ApiError::invalid("entity_type", "unknown entity type"));
             }
             qb.push(" AND entity_type = ").push_bind(t.clone());

@@ -36,7 +36,7 @@ Questionnaire : répondre Non à toutes les rubriques de contenu (violence, sexe
 - Contenu généré par les utilisateurs : **Oui** (observations, photos, courtes vidéos, notes), modéré (signalement, masquage, retrait).
 - Messagerie ou discussion entre utilisateurs : **Non** (aucune).
 - Réseaux sociaux : **Non** (pas de fil social, pas de messages ; votes et recommandations ne font pas un réseau social). Si la console juge que oui, le noter et revoir avec le propriétaire.
-- Partage de la position avec d'autres utilisateurs : oui (positions floutées).
+- Partage de la position avec d'autres utilisateurs : oui (comptes validés avec la carte d'adhérent LPO).
 
 Les questions de la console évoluent : relever le résultat obtenu (attendu : 4+, ou 12+ si la console l'impose pour le contenu généré par les utilisateurs) dans le journal de la console.
 
@@ -54,6 +54,7 @@ Données collectées, toutes « liées à l'identité de l'utilisateur », final
 | Autres données | Numéro d'adhérent et nom lisibles sur la carte d'adhérent | Fonctionnalités de l'app |
 | Contenu utilisateur | Autre contenu (observations, nids, notes, votes, recommandations, signalements, utilisateurs masqués) | Fonctionnalités de l'app |
 | Identifiants | ID utilisateur | Fonctionnalités de l'app |
+| Identifiants | ID de l'appareil (jeton APNs des notifications « nouvelle demande d'inscription », comptes administrateurs seulement, jamais utilisé pour le suivi) | Fonctionnalités de l'app |
 
 Non collectés : adresse e-mail, téléphone, contacts, historique de navigation ou de recherche, données d'utilisation, diagnostics, achats, données financières, santé.
 

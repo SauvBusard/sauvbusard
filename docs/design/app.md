@@ -1,5 +1,7 @@
 # Design de l'application terrain SauvBusard
 
+Mise à jour du 2026-12-23 : plus aucune position n'est floutée (accès sécurisé par la carte d'adhérent LPO). Les mentions de mailles floutées, de pastille `blur_cell` et d'états « floutée » qui subsisteraient dans ce document sont historiques ; la source de vérité est `docs/architecture.md` §5.
+
 Spécification de refonte visuelle et ergonomique de l'app Flutter (Android, iOS, web). Elle s'implémente sans deviner : chaque écran a sa maquette, chaque composant ses tailles et ses états, chaque couleur sa valeur et son contraste calculé. Contrat fonctionnel inchangé : `docs/domain/reference.md`, `docs/architecture.md`, `docs/qa/parcours.md` priment. Ce document ne change aucun champ, code, route ni règle de confidentialité ; il change la forme.
 
 Base de l'audit : les 118 captures du passage QA `qa/artifacts/20261221-161036/app/` (412 × 892 px), le code de `app/lib/app/**`, `app/lib/core/ui/**`, `app/lib/features/**`, `brand/palette.md`, `web/src/app.css`, `web/src/lib/species.ts`.
@@ -37,7 +39,7 @@ Ce qui marche et que l'on garde : la palette papier/encre/vert/or, les cibles de
 1. **L'oiseau n'attend pas.** Une observation courante s'enregistre en 4 appuis sans défiler, d'une main. Tout ce qui est fréquent est visible et appuyable directement ; tout ce qui est rare est en dessous, jamais dans une liste déroulante.
 2. **La carte et la donnée d'abord, le chrome ensuite.** Une seule barre en haut, une seule en bas. Aucun élément fixe ne recouvre une action.
 3. **Lisible en plein soleil, avec des gants.** Corps 17, cibles 48 px (56 en plein soleil), contraste 4,5:1 minimum pour tout texte et 7:1 en plein soleil, jamais d'information portée par la seule couleur.
-4. **La protection se voit.** Le cycle de vie d'un nid, la prochaine action et le floutage sont des éléments visuels de premier rang, pas des lignes de texte. Une position floutée se dessine comme une zone, jamais comme un point.
+4. **La protection se voit.** Le cycle de vie d'un nid et la prochaine action sont des éléments visuels de premier rang, pas des lignes de texte. Les positions sont exactes pour tous les membres vérifiés (décision du 2026-12-23) : plus de zone floutée.
 5. **Calme et sobre.** Fonds papier, surfaces plates, une seule couleur d'action par écran ; les animations confirment, elles ne décorent pas. Rien ne tourne en continu.
 6. **Le champ de blé comme signature, avec retenue.** Un motif de sillons et une ligne de vol, issus de l'emblème, n'apparaissent qu'aux moments d'accueil (connexion, attente, états vides, confirmation, frise du nid). Jamais dans un formulaire, sur la carte ni dans une erreur.
 7. **Hors ligne est normal.** L'absence de réseau est un état calme, informatif, jamais une alerte rouge ; tout ce qui est en attente d'envoi est visible et rassurant.
@@ -68,7 +70,7 @@ L'emblème (`brand/logo.svg`) : disque vert `#14503F`, busard cendré mâle vu d
 
 Formes :
 - Rayons : `xs` 6 (badges), `s` 10 (puces, champs, segments), `m` 14 (cartes, tuiles), `l` 20 (haut des feuilles), `full` (bouton d'observation, pastilles d'avatar, marqueurs d'observation).
-- Marqueur d'**observation** = rond ; marqueur de **nid** = carré arrondi (rayon 8) ; **zone floutée** = carré de maille en pointillés. Cette grammaire forme/objet est la même partout (carte, listes, légende, site).
+- Marqueur d'**observation** = rond ; marqueur de **nid** = carré arrondi (rayon 8) . Cette grammaire forme/objet est la même partout (carte, listes, légende, site).
 - Surfaces plates : pas d'ombre sur le papier ; séparation par ton (`surface` sur `background`) et filets de 1 px. Ombre unique `0 2 8 rgba(15,26,33,0.18)` réservée à ce qui flotte au-dessus de la carte (commandes, feuille, aperçu) et au bouton d'observation. Plein soleil : aucune ombre, bordures encre 2 px.
 
 Où le motif apparaît : en-tête de l'écran de connexion et d'inscription (bande de sillons de 120 px sous l'emblème), écran d'attente de validation, écrans vides (illustrations), confirmation d'enregistrement (ligne de vol qui se trace une fois sous le message), connecteur de la frise de cycle de vie du nid, en-tête des statistiques (fine ligne de vol sous le chiffre héros).
@@ -101,7 +103,7 @@ Tous les jetons vivent dans `app/lib/core/ui/tokens.dart` (constantes) et `SbThe
 | `dangerContainer` | `#FCE4E1` | bandeau d'erreur | `onDangerContainer #7A1712` / `danger` dessus | 8,84 / 5,39 |
 | `warning` | `#8A5A00` | avertissement en texte | sur `background` | 5,48 |
 | `warningContainer` | `#FFF0C7` | bandeau « observation sensible », « valeur inhabituelle » | `onWarningContainer #5A3B00` / `inkMuted` dessus | 9,00 / 5,50 |
-| `info` | `#1D5E86` | lien, anneau de focus, position floutée | sur `background` | 6,48 |
+| `info` | `#1D5E86` | lien, anneau de focus | sur `background` | 6,48 |
 | `infoContainer` | `#E1EEF6` | bandeau hors ligne, information neutre | `onInfoContainer #0E3F5C` dessus | 9,43 |
 | `focus` | `#1D5E86` | anneau de focus clavier 2 px + 2 px d'écart | sur `background` | 6,48 |
 | `scrim` | `#0F1A21` à 40 % | voile sous les feuilles modales | — | — |
@@ -269,7 +271,6 @@ Icônes propres à dessiner (silhouettes vues de dessus, cohérentes avec l'embl
 | `wing_tag` | marque alaire : rectangle à coin coupé attaché à un bord d'aile. |
 | `ring` | bague : anneau en perspective (ellipse épaisse). |
 | `melanistic` | silhouette `pygargus` pleine sombre avec halo contour. |
-| `blur_cell` | carré pointillé avec point flou (trois cercles concentriques à opacité décroissante) : position floutée. |
 | `drone` | quadricoptère vu de dessus (4 cercles reliés en X). |
 | `farmer` | tracteur simplifié de profil (roue arrière grande). |
 | `stake_fence` | enclos : trois piquets reliés par un grillage en losanges. |
@@ -569,7 +570,7 @@ Composants :
 - **Commande de fond** (colonne droite, haut) : segment vertical 2 × 48 px « Plan » / « Photo », vignette 24 px du fond au-dessus du libellé.
 - **Position** (colonne droite, bas, 56 × 56, à 16 px au-dessus de la barre) : appui = centrer ; second appui = suivre le cap (icône change), troisième = libre. Point bleu = `#1D5E86` 14 px, anneau blanc 3 px, halo de précision `#1D5E86` à 12 %.
 - **Bouton Filtres + compteur** (bas gauche) : pilule `surface` 48 px « ▤ Filtres · Observations : 203 · Nids : 12 » (la sous-chaîne `Observations : 203` est conservée pour `map.count`, P08 en lit le motif). Un point `accent` sur l'icône signale des filtres actifs hors période.
-- **Panneau Filtres et légende** (`map.legend.panel`, `SbPanel` non modal, 55 % de la hauteur, extensible à 90 %) : la carte reste visible et manipulable au-dessus ; le bouton Filtres devient « ✕ Fermer » à la même place (`map.legend.toggle`, même clé, bascule).
+- **Panneau Filtres et légende** (`map.legend.panel`, feuille glissante non modale façon Google Maps, 55 % de la hauteur, extensible à 92 %) : poignée `map.legend.handle` (glisser vers le haut pour agrandir, vers le bas pour fermer ; actions lecteur d'écran « Agrandir » / « Fermer la légende »), en-tête titre + compteur `map.count` + petite croix `map.legend.close` (icône 24 px, cible 48 px, en haut à droite, hors du contenu) ; le contenu défile dans la feuille ; toucher la carte au-dessus ou le retour Android ferment la légende ; le bouton « Filtres » (`map.legend.toggle`) est masqué tant qu'elle est ouverte.
 
 ```
 │ ───── (poignée)                                 │
@@ -582,7 +583,6 @@ Composants :
 │ [⬠↗ Envol][⬠✓ Enclos retiré][⬠⛨̸ Éch. protégé][⬠✕ Échec]│
 │ Autres couches                                   │
 │ [ ] Secteurs                                     │ map.layer.sectors
-│ [▓] Mailles floutées  ┌┄┐ position à ~5 km près  │ map.layer.blur_cells
 ```
 
 Chaque puce est à la fois légende et filtre : marqueur miniature réel + libellé. Les noms sont affichés **en entier** (« Busard cendré », « Nid jalonné »…) sur 2 colonnes de puces de 182 px (le schéma ci-dessus abrège pour la largeur) : P08 lit les noms complets et les abréviations dans le panneau, et un nom complet évite toute ambiguïté.
@@ -590,16 +590,15 @@ Chaque puce est à la fois légende et filtre : marqueur miniature réel + libel
 - **Marqueurs** (`map.marker.<id>`) :
   - observation : rond 36 px (44 en plein soleil), remplissage espèce, abréviation blanche `labelSmall` 700, anneau blanc 2 px + filet encre 1 px extérieur (visible sur Plan clair et sur Photo sombre). Observation de l'utilisateur : petit point `accent` en haut à droite. Non synchronisée : anneau pointillé.
   - nid : carré arrondi 36 px, fond et glyphe du statut (§ 2.5), languette d'espèce ronde 18 px en bas à droite, fond espèce, anneau blanc 1,5 px, lettre distinctive en 13 px 700 blanc : `C` (cendré), `S` (Saint-Martin), `R` (roseaux), `P` (pâle), `M` (Maillard), `?` ; l'abréviation complète est dans l'aperçu (aucun texte sous 13 px).
-  - entité floutée : jamais un marqueur ponctuel. Carré de maille (5 km) en pointillés `#1D5E86` 1,5 px, remplissage 8 %, et pastille centrale de compte `blur_cell` (« 3 »). Appui = sélecteur d'empilement de la maille.
 - **Grappes** (`map.cluster`) : disque `surface`, bord encre 2 px, nombre `label` 700, entouré d'un anneau de 4 px découpé en arcs proportionnels aux espèces (couleurs § 2.4). Tailles 36 / 44 / 52 px pour < 10, < 100, ≥ 100. Appui = zoom.
-- **Marqueurs empilés** (même position exacte ou même maille floutée, au zoom max) : appui ouvre `SbPanel` « 12 éléments ici » (**nouvelles** `map.stack.sheet`, `map.stack.item.<id>`) : liste de lignes compactes (marqueur miniature, espèce, date, auteur), appui = aperçu.
+- **Marqueurs empilés** (même position exacte, au zoom max) : appui ouvre `SbPanel` « 12 éléments ici » (**nouvelles** `map.stack.sheet`, `map.stack.item.<id>`) : liste de lignes compactes (marqueur miniature, espèce, date, auteur), appui = aperçu.
 - **Aperçu** (`map.popup`, remplace la bulle) : carte ancrée en bas, pleine largeur, au-dessus de la barre (le bouton central n'est plus flottant : plus aucun recouvrement, corrige A3).
 
 ```
 │ ┌─────────────────────────────────────────────┐ │
 │ │ (BC) Busard cendré                    ✕     │ │ map.popup.close
 │ │ Mâle · indice 1 · 01/06/2026 10:15           │ │
-│ │ par obs_bruno · fiabilité 0,21  ⌖ exacte     │ │ ou ┌┄┐ « floutée ~5 km »
+│ │ par obs_bruno · fiabilité 0,21  ⌖ exacte     │ │
 │ │                          [  Voir la fiche › ]│ │ map.popup.open
 │ └─────────────────────────────────────────────┘ │
 ```
@@ -668,7 +667,7 @@ Spécifications :
 - **Tuiles d'espèce** : 2 colonnes × 2 rangées (Cendré, Saint-Martin, Roseaux, Indéterminé), 64 px (72 plein soleil), silhouette `SbIcons.species_*` 32 px teintée espèce, nom `label`, abréviation `caption`. Sélection : fond `primary`, texte et silhouette blancs, coche en haut à droite, bordure 2 px. « + Pâle, Maillard » déplie une 3e rangée (déplié d'office si l'espèce courante en fait partie). Ordre fixe (pas de tri par fréquence : la mémoire musculaire prime).
 - **Sexe / âge** : 3 × 2 segments, icônes `SbIcons.sex_*` + libellé. « Type femelle » abrégé en « Type fem. » visuellement, libellé accessible complet.
 - **Comportement** : 10 puces numérotées (« – » = hors reproduction) sur 2 rangées ; celles qui rendent l'observation sensible (≥ 3) portent un petit bouclier ⛨. Le libellé complet de l'indice choisi s'affiche dessous, toujours. Bouton « ? » (`capture.behaviour.help`, **nouvelle**) ouvre une feuille avec l'échelle complète et les pictogrammes `breeding_0..9` ; appuyer une ligne de la feuille choisit l'indice et ferme.
-- **Bandeau sensible** (`capture.sensitive_hint`) : dès l'indice ≥ 3, sous le libellé, `warningContainer`, icône bouclier : « Observation sensible : position floutée pour les autres ». Apparition en fondu 150 ms sans décaler l'écran au-dessus (il pousse le contenu vers le bas, la barre collante ne bouge pas).
+- **Bandeau sensible** (`capture.sensitive_hint`) : dès l'indice ≥ 3, sous le libellé, `warningContainer`, icône bouclier : « Observation sensible : traitez la position avec précaution ». Apparition en fondu 150 ms sans décaler l'écran au-dessus (il pousse le contenu vers le bas, la barre collante ne bouge pas).
 - **Position** : mini-carte non interactive 96 px (zoom 16, une seule couche de tuiles déjà en cache si possible), réticule centré, cercle de précision. À droite : « ± 8 m · GPS » (ou « Point choisi sur la carte », ou « Recherche de la position… » avec trois points statiques). Précision > 50 m : texte `warning` « Précision faible (± 120 m) ». GPS refusé (`capture.gps_denied`) : la mini-carte devient un bandeau `warningContainer` « Position indisponible : choisissez le point sur la carte » + bouton plein « Choisir sur la carte » ; `capture.location.retry` en lien. Hors ligne sans tuile : coordonnées en Mono à la place de la carte. Le flux GPS s'arrête quand la page se ferme.
 - **Date et heure** : puce en haut à droite « Auj. 10:00 », heure **locale** (corrige A11) ; appui = sélecteur date puis heure.
 - **« Comme la dernière fois »** (**nouvelle** `capture.repeat_last`) : visible si « Mémoriser mes derniers choix » est actif et qu'une saisie précédente existe ; un appui applique espèce, sexe, indice, marquage `undefined`, effectif 1. Différent du pré-remplissage existant (qui ne garde que l'espèce, P04) : le contrat P04 n'est pas modifié.
@@ -739,7 +738,7 @@ Après enregistrement : retour à l'écran d'origine ; vibration moyenne ; toast
 │ └──────────────────────────────────────────────┘│
 │ ┌ Comportement ────────────────────────────────┐│
 │ │ [pict.5] 5 · Passage de proie            ⛨   ││
-│ │ Observation sensible, floutée pour les autres││
+│ │ Observation sensible, à manipuler avec soin  ││
 │ └──────────────────────────────────────────────┘│
 │ ┌ Marquage ────────────────────────────────────┐│
 │ │ [wing_tag] R12          [ring] FRP-0001      ││ Mono
@@ -761,7 +760,6 @@ Après enregistrement : retour à l'écran d'origine ; vibration moyenne ; toast
 - Faits en **groupes** (cartes `surface` rayon 14, titre `caption` 600 en capitales légères), chaque groupe n'apparaît que s'il a du contenu. Plus aucun tableau clé/valeur.
 - Héros média : absent s'il n'y a pas de média (le titre remonte). Appui = visionneuse. Média « En cours d'examen » (auteur et admins) : voile `surfaceSunken` 70 % + pastille « En cours d'examen » (`photo.under_review`).
 - Votes : boutons segmentés ; état actif = fond `primaryContainer`, bordure `primary` 2 px, icône pleine ; jamais sur ses propres observations (absent). Vote non compté (`vote.not_counted_hint`) : ligne `caption` `inkMuted` « Votre vote sera compté après 7 jours et 3 observations ».
-- Floutée (`obs_detail.precision`) : pastille `info` `blur_cell` « Position floutée (~5 km) » ; mini-carte remplacée par la maille hachurée (motif sillons en `info` 20 %) sans point ; pas de « Rejoindre », pas de notes (absents).
 - Utilisateur masqué (`obs_detail.author_hidden`) : ligne auteur « Utilisateur masqué » en `inkMuted` italique, non appuyable ; groupe Notes et héros média absents ; tout le reste présent.
 - Auteur supprimé : « Utilisateur supprimé », non appuyable.
 - Menu « … » (`obs_detail.more`) : « Signaler » (`obs_detail.report`), « Masquer cet utilisateur » ; pour l'auteur : « Modifier », « Supprimer » aussi présents dans le menu.
@@ -791,7 +789,7 @@ Après enregistrement : retour à l'écran d'origine ; vibration moyenne ; toast
 ├─────────────────────────────────────────────────┤  au-dessus de la barre, pas de « + + »)
 ```
 
-- Carte de nid 104 px : marqueur de statut, code local · lieu-dit (ou « Nid flouté » pour les autres), espèce, statut + durée, prochaine action (§ référentiel), mini-frise.
+- Carte de nid 104 px : marqueur de statut, code local · lieu-dit, espèce, statut + durée, prochaine action (§ référentiel), mini-frise.
 - Filtre « À agir » : nids non finaux dont la dernière visite date de plus de 7 jours ou en `located`/`marked` (action humaine attendue). Tri par défaut : action attendue d'abord, puis dernière modification.
 - Vide (`nests.empty`) : illustration `illus_nest` ; « Aucun nid suivi » ; « Créez une fiche dès qu'un nid est supposé : la frise vous guidera jusqu'à l'envol. » ; bouton « Nouveau nid ».
 
@@ -846,7 +844,7 @@ Après enregistrement : retour à l'écran d'origine ; vibration moyenne ; toast
 - **Frise de cycle de vie** (`SbLifecycle`) : 6 étapes de la voie normale (supposé → localisé → jalonné → protégé → envol → enclos retiré). Étape franchie : disque plein 16 px couleur du statut, glyphe 10 px ; étape courante : disque 24 px avec anneau `accent` 3 px ; étape à venir : cercle contour `lineStrong`. Connecteurs : ligne de vol 2 px (or entre étapes franchies, `line` pointillé ensuite). Dates sous les étapes franchies (`caption`, Mono pour les chiffres). Échec : la frise se coupe après la dernière étape franchie et une branche rouge descend vers un disque `failed_protected` ou `failed` avec la date et la cause. Étapes sautées (transition hors graphe par un coordinateur) : disque contour pointillé « non renseigné ». Lecture d'écran : « Cycle du nid : étape 4 sur 6, Protégé depuis le 10 juin ; prochaine étape : Jeunes à l'envol ».
 - **Prochaine étape** : l'action conseillée du référentiel en `titleSmall` ; la transition « naturelle » suivante en bouton plein ; les autres transitions permises en boutons contour (échec en `danger`). Toutes gardent `nest_detail.transition.<code>`. Transition = feuille de confirmation (`nest_detail.transition.confirm`) avec date (défaut aujourd'hui) et note (`nest_detail.transition.note`, libellé « Cause de l'échec » pour les échecs).
 - Statut final : carte « Fiche prête à exporter » avec icône coche, plus de transition.
-- Floutée (autres utilisateurs) : pas de code local, lieu-dit, code national, commune, remarques ; en-tête « Nid flouté · maille de ~5 km » ; aucun bouton d'édition ni de transition ; groupe Agriculteur absent.
+- Autres utilisateurs : tous les champs sont visibles sauf le groupe Agriculteur (contact privé) ; aucun bouton d'édition ni de transition hors droits.
 - Masqué : « Utilisateur masqué » pour l'auteur (`nest_detail.author_hidden`) ; statut, protection, comptages, remarques présents (la protection prime).
 - Visites : ligne par visite avec pictogrammes `egg`×n et `chick`×n (n en chiffres au-delà de 6), note dessous ; suppression par icône 48 px avec confirmation.
 - Historique : feuille listant les événements datés (`nest_detail.history.<i>`), même grammaire de disques.
@@ -998,7 +996,6 @@ Après envoi (`report.done`) : la feuille se transforme en confirmation « Signa
 | Erreur | carte `dangerContainer` : icône, phrase qui dit quoi faire (« Vérifiez la connexion puis réessayez »), bouton « Réessayer ». Jamais de code technique visible. |
 | Hors ligne | puce « Hors ligne » + bandeau calme (§ 3.2) ; contenus en cache avec la date (« Données du … ») ; actions en ligne seulement (corbeille, profil d'autrui) remplacées par un état « Disponible en ligne ». |
 | Envoi en attente | icône `cloud_upload` + libellé « En attente d'envoi » sur la ligne et la fiche ; anneau pointillé sur le marqueur. |
-| Position floutée | maille en pointillés `info`, pastille `blur_cell` « Position floutée (~5 km) », jamais de point, jamais de coordonnées, pas de mini-carte centrée sur le centre de maille. |
 | En cours d'examen | voile 70 % sur le média ou la note + pastille « En cours d'examen » (auteur et admins seulement ; pour les autres l'élément est simplement absent). |
 | Utilisateur masqué | « Utilisateur masqué », italique `inkMuted`, non appuyable ; médias et notes absents ; marqueurs et données de suivi présents. |
 | Compte en attente | coque réduite (§ 3.1), écran d'attente. |
@@ -1040,9 +1037,9 @@ Coût : aucune animation continue ; aucune `BackdropFilter`, aucun flou, aucun s
 
 ### 6.2 Lecteurs d'écran
 
-- `QaId` pose `Semantics(identifier:)` ; le **libellé** accessible est séparé : chaque composant `Sb*` prend un `semanticLabel` explicite (sinon son texte visible). Exemples : tuile « Busard cendré, sélectionné » ; segment « Mâle, sexe, sélectionné » ; puce d'indice « Indice 5, passage de proie, observation sensible » ; marqueur « Busard cendré, observation du 1er juin, position exacte » ; marqueur de nid « Nid protégé, busard cendré » ; maille « 3 éléments, position floutée à environ 5 kilomètres » ; frise (phrase complète § 4.12) ; compteur « Effectif, 3 » avec actions augmenter/diminuer (`onIncrease`/`onDecrease`).
+- `QaId` pose `Semantics(identifier:)` ; le **libellé** accessible est séparé : chaque composant `Sb*` prend un `semanticLabel` explicite (sinon son texte visible). Exemples : tuile « Busard cendré, sélectionné » ; segment « Mâle, sexe, sélectionné » ; puce d'indice « Indice 5, passage de proie, observation sensible » ; marqueur « Busard cendré, observation du 1er juin, position exacte » ; marqueur de nid « Nid protégé, busard cendré »  ; frise (phrase complète § 4.12) ; compteur « Effectif, 3 » avec actions augmenter/diminuer (`onIncrease`/`onDecrease`).
 - Groupes de choix : `Semantics(container: true, label: 'Espèce')` + `inMutuallyExclusiveGroup` pour les segments.
-- Annonces : `SemanticsService.announce` pour « Observation enregistrée », « Observation sensible : position floutée pour les autres », erreurs de validation.
+- Annonces : `SemanticsService.announce` pour « Observation enregistrée », « Observation sensible : traitez la position avec précaution », erreurs de validation.
 - Ordre de lecture de la saisie = ordre visuel ; la barre collante est lue en dernier.
 - Graphes : `Semantics` résumé (« Phénologie : maximum en semaine 24, 13 observations ») et tableau complet dans « Voir les données ».
 
@@ -1073,7 +1070,7 @@ Principe : **toutes les clés existantes sont conservées** (liste de `app/lib/f
 | `deletion.erase_now.dialog.confirm`, `.cancel` | dialogue de confirmation sans clé | boutons « Effacer » et « Annuler » du dialogue ouvert par `deletion.erase_now` | P31.10 |
 | `capture.species`, `capture.sex`, `capture.behaviour`, `capture.tag_status` | champ qui ouvre une feuille | en-tête inerte « Libellé · Valeur » | `chooseOption` n'appuie sur le champ que si l'option n'est pas visible ; `expectTextIn` inchangé |
 | `capture.species.option.macrourus`, `.maillardi` | dans la feuille | derrière « + Pâle, Maillard » (`capture.species.more`) | `chooseOption` : si l'option est absente, appuyer `capture.species.more` |
-| `map.legend.toggle` / `map.legend.panel` | bouton + panneau de liste | bouton « Filtres » + panneau non modal | aucun : la bascule reste au même endroit, le panneau ne bloque pas la carte |
+| `map.legend.toggle` / `map.legend.panel` | bouton + panneau de liste | bouton « Filtres » + feuille glissante non modale | aucun : fermeture par geste, croix, appui sur la carte ou retour ; le panneau ne bloque pas la carte |
 | `map.count` | texte dans la carte de filtres | texte dans la pilule « Filtres » | le motif `Observations : \d{3}` est conservé |
 | `map.popup` / `.open` / `.close` | bulle flottante | carte d'aperçu en bas | texte contient espèce, date, auteur, « Score » |
 | `nests.new` | bouton flottant « + + Nid » | bouton étendu « Nouveau nid » | aucun |
@@ -1110,15 +1107,14 @@ Aucune clé n'est supprimée par ce design (la disparition de `auth.register.ema
 | `SbToast` | message éphémère | simple, avec action | — | 48 |
 | `SbCard`, `SbFactGroup`, `SbFact` | groupes de faits | avec titre, avec action d'en-tête | — | — |
 | `SbListRow` | ligne de liste | réglage (icône, chevron), interrupteur, entité (marqueur, titre, sous-titre, état) | appuyé, désactivé | 56 / 64, 72 (entité) |
-| `SbSpeciesBadge` | marqueur d'espèce rond | 24, 36, 40 ; observation propre, non synchronisée, floutée | — | — |
+| `SbSpeciesBadge` | marqueur d'espèce rond | 24, 36, 40 ; observation propre, non synchronisée | — | — |
 | `SbNestBadge` | marqueur de nid carré | 24, 36 ; final réduit | — | — |
 | `SbClusterBubble` | grappe à anneau | 36, 44, 52 | — | — |
-| `SbBlurCell` | rendu de maille floutée (carte) et pastille | carte, pastille | — | — |
 | `SbLifecycle` | frise du nid | complète (fiche), mini (liste) | étape franchie, courante, à venir, sautée, échec | 72 / 16 |
-| `SbStatusPill` | pastille d'état | précision exacte, floutée, en examen, envoyée, en attente, erreur, niveau de réputation | — | 32 |
+| `SbStatusPill` | pastille d'état | précision exacte, en examen, envoyée, en attente, erreur, niveau de réputation | — | 32 |
 | `SbMediaStrip` | bande de médias de saisie | photo, vidéo, limite, progression | ajout, préparation, erreur | vignettes 80 |
 | `SbMediaHero` | héros média de fiche | photo(s), vidéo, en examen | — | 16:10 |
-| `SbMiniMap` | mini-carte non interactive | position + précision, maille floutée, coordonnées seules (hors ligne) | chargement, indisponible | 96 / 120 |
+| `SbMiniMap` | mini-carte non interactive | position + précision, coordonnées seules (hors ligne) | chargement, indisponible | 96 / 120 |
 | `SbStatTile` | tuile de stat | héros, normale, compacte | chargement, vide | 160 / 112 / 84 |
 | `SbChartCard` | carte de graphe | avec export PNG, avec « Voir les données » | chargement, vide, erreur | — |
 | `SbEmptyState` | état vide | illustration, icône | — | — |
@@ -1138,7 +1134,7 @@ Correspondance avec l'existant :
 | `core/ui/choice_field.dart` `ChoiceField` (feuille de liste) | `SbChoiceTiles`, `SbSegmented`, `SbIndexPicker` (listes ≤ 10) ; `SbPickerField` (listes longues) ; `ChoiceField` retiré après migration |
 | `features/nests/form_widgets.dart` (champs de date, nombres) | `SbPickerField` (date), `SbStepper` (compact), `SbTextField` |
 | `features/capture/widgets.dart` `SyncedTextField` | conservé, rendu par `SbTextField` |
-| `features/map/map_markers.dart` (`observationMarker`, `nestMarker`, `clusterBubble`) | `SbSpeciesBadge`, `SbNestBadge`, `SbClusterBubble`, `SbBlurCell` |
+| `features/map/map_markers.dart` (`observationMarker`, `nestMarker`, `clusterBubble`) | `SbSpeciesBadge`, `SbNestBadge`, `SbClusterBubble` |
 | `features/map/map_filter_strip.dart` + `map_legend.dart` | puces de période + `SbPanel` « Filtres et légende » |
 | `features/map/map_popup.dart` | carte d'aperçu (`SbCard` ancrée) |
 | tableaux clé/valeur des fiches | `SbFactGroup` / `SbFact` |
@@ -1175,11 +1171,11 @@ Fondations que l'app et le site doivent partager, à réconcilier par le lead :
 
 1. **Rôles de couleur** : mêmes noms et mêmes valeurs (§ 2.1, § 2.2) : `background`, `surface`, `surfaceSunken`, `surfaceRaised`, `ink`, `inkMuted`, `line`, `lineStrong`, `primary`, `primaryContainer`, `accent`, `accentContainer`, `danger`, `warning`, `info`, `focus`. Le site expose les mêmes en variables CSS (`--sb-ink`, …) ; son thème sombre actuel (`--accent: #f2b632` comme couleur d'action) devrait passer à `primary #7FD1B3` en sombre pour garder une seule couleur d'action et réserver l'or aux accents. Le mode plein soleil reste propre à l'app (inutile sur bureau), mais le site respecte `prefers-contrast: more` avec les mêmes valeurs.
 2. **Espèces** (§ 2.4) : mêmes couleurs, variantes sombres, abréviations, motifs de graphe et silhouettes ; `web/src/lib/species.ts` et `app/lib/core/ui/tokens.dart` générés depuis un seul fichier source `brand/tokens.json` (proposition : un script de 30 lignes dans `brand/` écrit les deux).
-3. **Statuts de nid** (§ 2.5) : mêmes couleurs, glyphes et libellés ; même grammaire de formes (observation ronde, nid carré, maille floutée en pointillés).
+3. **Statuts de nid** (§ 2.5) : mêmes couleurs, glyphes et libellés ; même grammaire de formes (observation ronde, nid carré).
 4. **Icônes** : Material Symbols Rounded pour le générique, `SbIcons` pour le métier ; le site utilise les mêmes SVG sources de `app/assets/icons-src/` (en `<svg>` inline ou en sprite), pas une autre famille.
 5. **Typographie** : Atkinson Hyperlegible Next et Mono, fichiers locaux, même échelle à 1 px près (le bureau peut descendre le corps à 15 px, jamais sous 13 px).
 6. **Graphes** : séries non-espèces en `primary`, année courante en `accent`, libellés directs, barres horizontales pour les catégories, alternative tabulaire.
-7. **Microcopie** : vouvoiement ; phrases courtes à l'indicatif qui disent quoi faire ; vocabulaire identique (« saisie », « observation », « fiche de nid », « nid supposé », « position floutée (~5 km) », « fiabilité », « recommander », « masquer », « signaler », « corbeille », « mise en retrait » → « en cours d'examen ») ; pas de jargon technique (pas « synchronisation » seul en titre : « envoi » ; pas « token », « 403 ») ; nombres et dates au format français (`2,4 km`, `15/06/2026`, `10:00`).
+7. **Microcopie** : vouvoiement ; phrases courtes à l'indicatif qui disent quoi faire ; vocabulaire identique (« saisie », « observation », « fiche de nid », « nid supposé », « fiabilité », « recommander », « masquer », « signaler », « corbeille », « mise en retrait » → « en cours d'examen ») ; pas de jargon technique (pas « synchronisation » seul en titre : « envoi » ; pas « token », « 403 ») ; nombres et dates au format français (`2,4 km`, `15/06/2026`, `10:00`).
 8. **Motif** : sillons et ligne de vol aux mêmes endroits de sens (accueil, vide, confirmation), jamais dans les tableaux de données ni l'administration.
 
 ---

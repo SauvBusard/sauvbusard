@@ -35,7 +35,7 @@ export const FIELDS: FieldSpec[] = [
   { key: 'sheet_type', label: fieldLabel('sheet_type'), kind: 'select', section: 'location', list: 'sheet_types' },
   { key: 'nest_type', label: fieldLabel('nest_type'), kind: 'select', section: 'location', list: 'nest_types' },
   { key: 'local_code', label: fieldLabel('local_code'), kind: 'text', section: 'location', max: 32, nullable: true },
-  { key: 'commune_insee', label: 'Commune (INSEE)', kind: 'text', section: 'location', max: 5, nullable: true },
+  { key: 'commune_insee', label: 'Commune', kind: 'text', section: 'location', max: 5, nullable: true },
   { key: 'lieu_dit', label: 'Lieu-dit', kind: 'text', section: 'location', max: 128, nullable: true },
   { key: 'lat', label: 'Latitude', kind: 'num', section: 'location' },
   { key: 'lon', label: 'Longitude', kind: 'num', section: 'location' },

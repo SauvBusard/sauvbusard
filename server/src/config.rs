@@ -52,6 +52,12 @@ pub enum PhotoStoreKind {
     S3,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ApnsEnv {
+    Production,
+    Sandbox,
+}
+
 #[derive(Args, Debug, Clone)]
 pub struct Config {
     #[arg(long, env = "BIND_ADDR", default_value = "0.0.0.0:8787")]
@@ -80,9 +86,7 @@ pub struct Config {
     pub snapshot_interval_h: u64,
     #[arg(long, env = "SNAPSHOT_SALT", hide_env_values = true)]
     pub snapshot_salt: Option<String>,
-    #[arg(long, env = "BLUR_GRID_M", default_value_t = 5000)]
-    pub blur_grid_m: u32,
-    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-23")]
+    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-24")]
     pub privacy_policy_version: String,
     #[arg(long, env = "ACCESS_TOKEN_TTL_S", default_value_t = 900)]
     pub access_token_ttl_s: u64,
@@ -144,6 +148,24 @@ pub struct Config {
     pub media_url_ttl_s: u64,
     #[arg(long, env = "LITESTREAM_METRICS_URL")]
     pub litestream_metrics_url: Option<String>,
+    #[arg(long, env = "APNS_KEY_P8", hide_env_values = true)]
+    pub apns_key_p8: Option<String>,
+    #[arg(long, env = "APNS_KEY_ID")]
+    pub apns_key_id: Option<String>,
+    #[arg(long, env = "APNS_TEAM_ID")]
+    pub apns_team_id: Option<String>,
+    #[arg(long, env = "APNS_TOPIC", default_value = "org.sauvbusard.app")]
+    pub apns_topic: String,
+    #[arg(long, env = "APNS_ENV", value_enum, default_value = "production")]
+    pub apns_env: ApnsEnv,
+    #[arg(long, env = "APNS_BASE_URL")]
+    pub apns_base_url: Option<String>,
+    #[arg(long, env = "FCM_SERVICE_ACCOUNT_JSON", hide_env_values = true)]
+    pub fcm_service_account_json: Option<String>,
+    #[arg(long, env = "FCM_BASE_URL")]
+    pub fcm_base_url: Option<String>,
+    #[arg(long, env = "FCM_TOKEN_URL")]
+    pub fcm_token_url: Option<String>,
 }
 
 impl Config {
@@ -160,9 +182,6 @@ impl Config {
             return Err(
                 "PHOTO_STORE=s3 requires S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY".into(),
             );
-        }
-        if self.blur_grid_m == 0 {
-            return Err("BLUR_GRID_M must be positive".into());
         }
         if self.media_upload_ttl_h == 0 || self.media_url_ttl_s == 0 {
             return Err("MEDIA_UPLOAD_TTL_H and MEDIA_URL_TTL_S must be positive".into());

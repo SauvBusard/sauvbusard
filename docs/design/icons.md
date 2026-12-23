@@ -86,7 +86,7 @@ Sources SVG du jeu décrit dans `docs/design/app.md` §2.8 : `app/assets/icons-s
 | `wing_tag` | marque alaire | 24 × 24 |
 | `ring` | bague | 24 × 24 |
 | `melanistic` | individu mélanique | 24 × 24 |
-| `blur_cell` | position floutée à la maille | 24 × 24 |
+| `blur_cell` | ancienne position floutée à la maille (plus utilisée depuis le 2026-12-23, icône conservée) | 24 × 24 |
 | `drone` | repérage par drone | 24 × 24 |
 | `farmer` | agriculteur (tracteur) | 24 × 24 |
 | `stake_fence` | enclos de protection | 24 × 24 |

@@ -20,8 +20,8 @@
   {/snippet}
   <p>
     Projet mené avec LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO). Les bénévoles notent leurs observations, localisent les nids et
-    organisent leur protection avec les agriculteurs avant la moisson ; les coordinateurs suivent leur secteur ; les données floutées restent
-    réservées aux membres inscrits et validés.
+    organisent leur protection avec les agriculteurs avant la moisson ; les coordinateurs suivent leur secteur ; les données restent
+    réservées aux membres vérifiés : chaque compte est validé avec la carte d’adhérent LPO.
   </p>
   <h2>Application mobile</h2>
   <p>

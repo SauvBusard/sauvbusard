@@ -14,6 +14,10 @@ async function settled(page: import('@playwright/test').Page) {
 
 test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ page, mock, step, context }) => {
   let target = ''
+  const missingImages: string[] = []
+  page.on('console', (msg) => {
+    if (msg.text().includes('could not be loaded')) missingImages.push(msg.text())
+  })
   await signIn(page, 'coord_chloe', { next: '/carte' })
 
   await step('P37.01', 'Ouvrir /carte', async () => {
@@ -23,6 +27,11 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await expect(T(page, 'ws.tab.nests')).toBeVisible()
     await expect(T(page, 'ws.count')).toContainText(/\d+ observations\s.\s\d+ nids/)
     await expect(T(page, 'ws.map')).toHaveAttribute('data-feature-count', /^[1-9]\d*$/)
+  })
+
+  await step('P37.15', 'Icônes de la carte fournies avant le rendu', async () => {
+    await settled(page)
+    expect(missingImages).toEqual([])
   })
 
   await step('P37.02', 'Séparateur glissé, URL et rechargement', async () => {
@@ -71,7 +80,7 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await expect(T(page, `grid.row.${target}`)).toHaveAttribute('aria-selected', 'true')
     await expect(T(page, `grid.row.${target}`)).toBeInViewport()
     await expect(T(page, 'panel.nest')).toBeVisible()
-    await expect(T(page, 'panel.precision')).toContainText(/exact/i)
+    await expect(T(page, 'panel.directions')).toBeVisible()
     await expect(T(page, 'panel.farmer_contact')).toBeVisible()
     await expect(page).toHaveURL(/fiche=n%3A/)
   })
@@ -186,6 +195,26 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     expect(isPng(file.path)).toBe(true)
   })
 
+  await step('P37.16', 'Légende : croix, Échap et clic extérieur la ferment', async () => {
+    const toggle = T(page, 'ws.legend.toggle')
+    await toggle.click()
+    await expect(T(page, 'ws.legend')).toBeVisible()
+    const close = (await T(page, 'ws.legend.close').boundingBox())!
+    const content = (await T(page, 'ws.legend').boundingBox())!
+    expect(close.y + close.height).toBeLessThanOrEqual(content.y)
+    await T(page, 'ws.legend.close').click()
+    await expect(T(page, 'ws.legend')).toHaveCount(0)
+    await expect(toggle).toBeFocused()
+    await toggle.click()
+    await expect(T(page, 'ws.legend')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(T(page, 'ws.legend')).toHaveCount(0)
+    await toggle.click()
+    await expect(T(page, 'ws.legend')).toBeVisible()
+    await T(page, 'ws.count').click()
+    await expect(T(page, 'ws.legend')).toHaveCount(0)
+  })
+
   await step('P37.14', 'Paramètres d’URL conservés au rechargement et à la navigation', async () => {
     await page.goto('/carte?esp=pygargus&statut=protected&fond=ortho')
     await expect(T(page, 'filters.chip.species')).toBeVisible()
@@ -208,17 +237,19 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await expect(T(page, 'filters.chip.species')).toHaveCount(0)
   })
 
-  await step('P37.13', 'obs_alice : maille floutée, pas de contact', async () => {
+  await step('P37.13', 'obs_alice : position exacte du nid d’autrui, pas de contact', async () => {
     const aliceCtx = await context.browser()!.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })
     const alice = await aliceCtx.newPage()
     await installMock(alice, { state: mock.state, as: 'alice' })
     await alice.goto(`/carte?fiche=n%3A${ids.nestBruno}&liste=nids`)
     await expect(T(alice, 'panel.nest')).toBeVisible()
-    await expect(T(alice, 'panel.precision')).toContainText(/floutée/)
-    await expect(T(alice, 'panel.precision')).toContainText('5 km')
+    const nestBruno = mock.state.nests.find((n: { id: string }) => n.id === ids.nestBruno)
+    await expect(T(alice, 'panel.nest')).toContainText(nestBruno.lieu_dit)
+    await expect(T(alice, 'panel.nest')).toContainText(nestBruno.local_code)
+    await expect(T(alice, 'panel.directions')).toBeVisible()
     await expect(T(alice, 'panel.farmer_contact')).toHaveCount(0)
     await expect(T(alice, 'panel.edit')).toHaveCount(0)
-    await expect(T(alice, 'ws.map')).toHaveAttribute('data-blurred-count', /^[1-9]\d*$/)
+    await expect(T(alice, 'ws.map')).not.toHaveAttribute('data-blurred-count', /.*/)
     await aliceCtx.close()
   })
 })

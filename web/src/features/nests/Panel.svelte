@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { communeNameOf } from './commune';
   import ExpandIcon from '@lucide/svelte/icons/maximize-2';
   import { sectorName } from '../../lib/table/sectors.svelte';
   import CopyIcon from '@lucide/svelte/icons/copy';
@@ -28,7 +29,6 @@
   import { intentOfKey, settleIntent, type RecordIntent } from '../../lib/ui/intent';
   import { isTypingTarget } from '../../lib/ui/keys';
   import Menu, { type MenuItem } from '../../lib/ui/Menu.svelte';
-  import PrecisionBadge from '../../lib/ui/PrecisionBadge.svelte';
   import QrCode from '../../lib/ui/QrCode.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import SpeciesDot from '../../lib/ui/SpeciesDot.svelte';
@@ -52,6 +52,14 @@
   );
   const nest = $derived(query.data ? nestView(query.data, viewer) : null);
   const can = $derived(nest ? nestPermissions(nest, viewer) : null);
+  let communeName = $state<string | null>(null);
+  $effect(() => {
+    const insee = nest?.commune_insee ?? null;
+    communeName = null;
+    void communeNameOf(insee).then((name) => {
+      if ((nest?.commune_insee ?? null) === insee) communeName = name;
+    });
+  });
   const visits = $derived(nest ? sortedVisits(nest.visits).reverse().slice(0, 3) : []);
 
   let phoneOpen = $state(false);
@@ -84,9 +92,8 @@
     openLightbox(lightbox, index, { origin });
   }
 
-  const geo = $derived(nest && can?.directions ? geoUri({ ...nest, sensitive: true }) : null);
-  const directions = $derived(nest && can?.directions ? directionsUrl({ ...nest, sensitive: true }) : null);
-  const blurKm = $derived(Math.round((fullReference.value?.blur_grid_m ?? 5000) / 1000));
+  const geo = $derived(nest ? geoUri(nest) : null);
+  const directions = $derived(nest ? directionsUrl(nest) : null);
   const fullPath = $derived(`/nids/${id}`);
   const canBlock = $derived(!!nest?.author_id && nest.author_id !== viewer?.id && !nest.author_hidden);
 
@@ -163,33 +170,21 @@
           · modifié le {formatDate(nest.updated_at)}
         </p>
         <div class="badges">
-          {#if can.exact}
-            <span data-testid={TID.panelPrecision}><PrecisionBadge precision="exact" /></span>
-          {:else}
-            <span data-testid={TID.panelPrecision}><Badge tone="warning">Position floutée (~{blurKm} km)</Badge></span>
-          {/if}
           {#if nest.under_review}<Badge tone="warning">En cours d’examen</Badge>{/if}
         </div>
         <p class="action"><span class="muted">Action conseillée</span> {nextAction(nest.status)}</p>
       </section>
 
-      {#if can.exact}
-        <section>
-          <h3>Lieu</h3>
-          <dl>
-            <dt>Lieu-dit</dt><dd>{nest.lieu_dit ?? '–'}</dd>
-            <dt>Commune</dt><dd>{#if nest.commune_insee}<small class="insee muted">INSEE {nest.commune_insee}</small>{:else}–{/if}</dd>
-            <dt>Département</dt><dd>{nest.departement_code ?? '–'}</dd>
-            <dt>Secteur</dt><dd>{sectorName(nest.sector_id)}</dd>
-            {#if nest.local_code}<dt>{fieldLabel('local_code')}</dt><dd>{nest.local_code}</dd>{/if}
-          </dl>
-        </section>
-      {:else}
-        <section>
-          <h3>Lieu</h3>
-          <dl><dt>Département</dt><dd>{nest.departement_code ?? '–'}</dd></dl>
-        </section>
-      {/if}
+      <section>
+        <h3>Lieu</h3>
+        <dl>
+          <dt>Lieu-dit</dt><dd>{nest.lieu_dit ?? '–'}</dd>
+          <dt>Commune</dt><dd>{#if nest.commune_insee}{communeName ?? ''} <small class="insee muted">INSEE {nest.commune_insee}</small>{:else}–{/if}</dd>
+          <dt>Département</dt><dd>{nest.departement_code ?? '–'}</dd>
+          <dt>Secteur</dt><dd>{sectorName(nest.sector_id)}</dd>
+          {#if nest.local_code}<dt>{fieldLabel('local_code')}</dt><dd>{nest.local_code}</dd>{/if}
+        </dl>
+      </section>
 
       {#if can.farmerContact && nest.farmer_contact}
         <section data-testid={TID.panelFarmerContact}>

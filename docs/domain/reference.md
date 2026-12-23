@@ -66,9 +66,9 @@ Tous les champs à liste sont obligatoires et ont une valeur par défaut.
 
 - Type de fiche : `NID` (œufs ou jeunes présents), `CPL` (couple sans œufs ni jeunes).
 - Type de nid : `birth` (Naissance), `host` (Accueil), `care_center` (CDS), `hack` (Taquet), `release_site` (Site de lâcher).
-- Code local : libre, propre au responsable de secteur.
+- Code local : libre, propre au responsable de secteur. À la création, l'app et le site proposent une valeur modifiable si le champ est vide : `<commune courte>-<AA>-<n>` (ex. `Toul-26-3`), commune sans accents ni espaces (`Saint-` abrégé `St-`, 20 caractères au plus), `AA` = saison, `n` = rang du nid parmi ceux de l'auteur dans la saison, incrémenté jusqu'à ne reprendre aucun code local existant de l'auteur. Une valeur saisie ou existante n'est jamais remplacée.
 - Code national : calculé, `AA` + code espèce + INSEE commune + lettre d'ordre dans la commune (`A`, `B`…), ex. `26CP10175A`.
-- Localisation : région, département, commune (INSEE), lieu-dit, lat/lon.
+- Localisation : région, département, commune (INSEE), lieu-dit, lat/lon. La commune (nom, code postal, INSEE), le département, la région et le lieu-dit le plus proche (rayon 1,5 km, distance affichée) sont remplis depuis la position, hors ligne (`docs/geodata.md`) ; les champs restent modifiables et une saisie de l'utilisateur n'est remplacée que par l'action « Remplir depuis la position ». La commune se corrige par son nom ou son code postal (recherche sans accents ni casse dans les communes embarquées, département affiché pour les homonymes) ; le code INSEE est stocké en arrière-plan, affiché en petit, et ne se saisit qu'en dépliant « Saisir un code INSEE » pour une commune absente de la liste. Région et département restent calculés par le serveur depuis lat/lon ; le serveur accepte tout code INSEE bien formé (communes fusionnées, fiches anciennes) et reste seul à attribuer le code national.
 - Dates : couple localisé, nid localisé, première visite, ponte estimée, envol, moisson + précision (`exact`, `before`, `after`).
 - Stade de la nichée à la première visite : texte court (ex. « 2 œufs et 3 jeunes de 10 à 15 j »).
 - Drone : oui/non, nombre de survols.
@@ -205,7 +205,7 @@ Sur l'appareil, une vidéo de galerie de plus de 30 s est raccourcie à une fen�
 
 ### Visibilité des médias
 
-- Photos, vidéos et affiches sont visibles de tout utilisateur connecté dont le compte est **actif** (validé par un administrateur, voir « Comptes »), y compris sur les entités sensibles ; la protection vient de la validation des comptes. Le floutage des positions (architecture.md §5) est inchangé.
+- Photos, vidéos et affiches sont visibles de tout utilisateur connecté dont le compte est **actif** (validé par un administrateur, voir « Comptes »), y compris sur les entités sensibles ; la protection vient de la validation des comptes (carte d'adhérent LPO vérifiée). Les positions sont exactes pour tout compte actif (architecture.md §5, décision du 2026-12-23).
 - Elles ne figurent jamais dans le snapshot ni dans les exports.
 - Un média supprimé passe 90 jours en corbeille (voir « Corbeille ») et n'est visible pendant ce temps que de son auteur et des admins.
 
@@ -291,6 +291,22 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 | `registration_closed` | 503 | inscriptions fermées par configuration |
 | `membership_card_missing` | 409 | validation d'un compte `pending` sans carte d'adhérent acceptable (état `missing` ou `requested`) alors que `REGISTRATION_REQUIRES_MEMBERSHIP_CARD` est actif |
 | `membership_card_not_expected` | 409 | envoi d'une carte par un compte qui n'en attend pas (état `not_required`, compte ni `pending` ni `active`) |
+| `device_limit_reached` | 409 | enregistrement d'un 11e appareil de notification push par un administrateur |
+
+### Notifications push des administrateurs
+
+Décision du propriétaire du 2026-12-23 : chaque nouvelle inscription (compte `pending`) prévient les administrateurs par une notification native sur leur téléphone. Mise en œuvre : `docs/architecture.md` §8.9.
+
+| Règle | Valeur |
+|---|---|
+| Qui | comptes `admin` `active` seulement (403 `forbidden` sinon) ; l'administrateur active les notifications depuis l'app mobile |
+| Plateformes | `apns` (iOS, Apple Push Notification service) ; `fcm` (Android, Firebase Cloud Messaging) ; tous deux appelés directement par le serveur |
+| Jeton | `apns` : 64 à 200 caractères hexadécimaux ; `fcm` : jeton d'enregistrement FCM, 100 à 4096 caractères parmi `A-Z a-z 0-9 _ : -` ; sinon 422 `validation` (champ `token`) |
+| Nombre | 10 appareils par compte au plus (409 `device_limit_reached`) ; un même jeton n'appartient qu'à un compte (le dernier qui l'enregistre) |
+| Contenu | titre « SauvBusard », texte « Nouvelle demande d'inscription : N en attente » (N = comptes en attente), lien `/admin/accounts?status=pending` ; aucune donnée personnelle (ni pseudonyme ni carte) |
+| Fréquence | au plus une notification par appareil et par 60 s ; une rafale d'inscriptions n'en envoie qu'une |
+| Effacement | à la déconnexion (l'app supprime l'appareil), à la perte du rôle admin, à la suspension, au refus, à la demande de suppression, au changement ou à la récupération du mot de passe, quand le service de notification déclare le jeton invalide, et avec le compte |
+| Journal de sécurité | `push_device_registered`, `push_device_removed` (cible `push_device`) |
 
 ### Carte d'adhérent LPO
 
@@ -473,7 +489,7 @@ L'acceptation est versionnée séparément de la politique de confidentialité (
 |---|---|
 | Qui | tout compte actif, envers tout autre compte sauf soi-même ; 500 masquages au plus |
 | Effet, pour celui qui masque seulement | pseudonyme remplacé par « Utilisateur masqué », profil remplacé par un écran « Vous avez masqué cet utilisateur » (avec « Ne plus masquer »), photos, vidéos et notes d'observation de cet utilisateur retirées ; sa recommandation éventuelle de cet utilisateur est retirée |
-| Ce qui reste visible | le marqueur et les données de suivi des observations et des nids (espèce, date, position selon le floutage, statut, protection, comptages, remarques de nid) : un nid ne doit jamais disparaître de la carte d'un bénévole, la protection passe avant |
+| Ce qui reste visible | le marqueur et les données de suivi des observations et des nids (espèce, date, position exacte, statut, protection, comptages, remarques de nid) : un nid ne doit jamais disparaître de la carte d'un bénévole, la protection passe avant |
 | Discrétion | jamais notifié ; l'utilisateur masqué ne voit aucune différence et peut toujours voter |
 | Annulation | Réglages > Utilisateurs masqués > « Ne plus masquer » |
 | Portée | le compte (tous les appareils), appliqué par le serveur et par le cache de l'app |

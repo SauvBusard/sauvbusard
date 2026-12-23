@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from '../../../lib/api';
   import { manager, problemMessage, session } from '../../../lib/session/index.svelte';
+  import AccountHint from '../../../lib/ui/AccountHint.svelte';
   import Button from '../../../lib/ui/Button.svelte';
   import Dialog from '../../../lib/ui/Dialog.svelte';
   import { formatLongDate } from '../../../lib/ui/format';
@@ -60,16 +61,17 @@
 </AuthCard>
 
 <Dialog bind:open={confirming} title="Effacer le compte maintenant" description="Cette action est définitive." busy={busy} width={440}>
-  <div class="form">
+  <form class="form" id="erase-now" onsubmit={(e) => { e.preventDefault(); if (password) void eraseNow(); }}>
     <ErrorLine message={error} />
-    <TextField label="Mot de passe" type="password" bind:value={password} autocomplete="current-password" required />
+    <AccountHint value={session.me?.pseudonym ?? ''} />
+    <TextField label="Mot de passe" type="password" name="password" bind:value={password} autocomplete="current-password" required />
     {#if session.me?.totp_enabled}
       <TextField label="Code 2FA ou code de secours" bind:value={code} autocomplete="one-time-code" mono required />
     {/if}
-  </div>
+  </form>
   {#snippet footer()}
     <Button variant="secondary" disabled={busy} onclick={() => (confirming = false)}>Annuler</Button>
-    <Button variant="danger" loading={busy} disabled={!password} onclick={eraseNow}>Effacer définitivement</Button>
+    <Button type="submit" form="erase-now" variant="danger" loading={busy} disabled={!password}>Effacer définitivement</Button>
   {/snippet}
 </Dialog>
 

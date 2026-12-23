@@ -20,7 +20,7 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
   3. Paramètres en dernier : `<id>` (id d'entité), `<code>` (code de `reference.md`), `<i>` (index à partir de 0), `<key>` (nom de colonne ou de filtre de l'API : `species`, `observed_at`…), `<type>` (`observation`, `nest`, `photo`, `video`, `user`).
   4. Suffixes réservés : `.screen` (page ou écran), `.dialog`, `.row.<id>`, `.cell.<id>.<key>`, `.option.<code>`, `.toggle`, `.export_csv`, `.export_png`, `.error`, `.empty`, `.count`.
   5. Déclaration : constantes dans `web/src/features/<feature>/testids.ts` (ou `web/src/app/testids.ts` pour la coquille). Une clé de ce livre absente de `web/src` est un bug (contrôle `qa/coverage.mjs`).
-- La carte WebGL n'a pas d'éléments DOM par entité : le conteneur `ws.map` (et `analysis.map`, `home.map`) porte `data-feature-count`, `data-selected-ids`, `data-hover-id`, `data-blurred-count`, `data-basemap` ; en build QA, `window.__sbQa.map.project(id)` renvoie les coordonnées écran d'une entité pour que le test clique à la souris au bon endroit.
+- La carte WebGL n'a pas d'éléments DOM par entité : le conteneur `ws.map` (et `analysis.map`, `home.map`) porte `data-feature-count`, `data-selected-ids`, `data-hover-id`, `data-basemap` ; en build QA, `window.__sbQa.map.project(id)` renvoie les coordonnées écran d'une entité pour que le test clique à la souris au bon endroit.
 - Clés transverses du web (coquille, toutes les pages ; tenues hors du §2, dont les clés sont vérifiées dans `app/lib`) : `sidebar`, `sidebar.rail`, `sidebar.toggle`, `sidebar.group.<field|analysis|admin>`, `sidebar.item.<map|observations|nests|media|trash|analysis|phenology|reproduction|effort|compare|tags|quality|sql|data|rules|admin>`, `sidebar.view.<id>`, `sidebar.count.<approvals|reports>`, `sidebar.login`, `sidebar.help`, `topbar.breadcrumbs`, `topbar.tour`, `topbar.search`, `topbar.account`, `topbar.skip_link`, `palette.dialog`, `palette.input`, `palette.item.<i>`, `palette.result.<i>`, `palette.action.<nom>`, `palette.empty`, `shortcuts.dialog`, `toast`, `toast.undo`, `confirm.dialog`, `confirm.ok`, `confirm.cancel`, `conflict.dialog`, `conflict.take_theirs`, `conflict.keep_mine`, `banner.mobile_apps`, `banner.offline`, `account.logout`, `legal.footer.contact`.
 - Clés paramétrées : `<code>` = code de `reference.md` (ex. `capture.species.option.pygargus`), `<id>` = id d'entité, `<i>` = index à partir de 0.
 - Les clés sont déclarées dans `app/lib/features/<feature>/<feature>_keys.dart` (constantes, fonctions pour les clés paramétrées) et `web/src/features/<feature>/testids.ts`. Une clé de ce livre absente du code est un bug. « (absent) » signifie que l'étape vérifie que le widget n'existe pas.
@@ -53,7 +53,7 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 
 Fichiers ajoutés pour le web : `qa/fixtures/serie.tsv` (5 lignes de saisie en série, dont une espèce « BSM » et une heure vide), `qa/fixtures/local.csv` (3 lignes fictives), `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid d'`obs_alice`), `qa/images/blurry.jpg`, `qa/media/harrier.heic`.
 
-Cartes d'adhérent du seed : images fictives générées par `qa/seed/images.mjs` (`membership_card.jpg` et `membership_card_2.jpg`, 1600 × 1000, « Camille Exemple », `EX-0000-0001` et `EX-0000-0002`, aucun logo ni oiseau ni mot « LPO » ; `membership_card_tiny.jpg`, 40 × 30, refusée par le serveur). Les autres comptes du seed restent `not_required`. Le serveur QA garde le défaut `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true`. Le seed enregistre le consentement à la version courante de la politique (`2026-12-23`), sauf `obs_ancien`.
+Cartes d'adhérent du seed : images fictives générées par `qa/seed/images.mjs` (`membership_card.jpg` et `membership_card_2.jpg`, 1600 × 1000, « Camille Exemple », `EX-0000-0001` et `EX-0000-0002`, aucun logo ni oiseau ni mot « LPO » ; `membership_card_tiny.jpg`, 40 × 30, refusée par le serveur). Les autres comptes du seed restent `not_required`. Le serveur QA garde le défaut `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true`. Le seed enregistre le consentement à la version courante de la politique (`2026-12-24`), sauf `obs_ancien`.
 
 Mot de passe commun : `Busard-QA-2026!`. Ids fixes dans `qa/seed/ids.json`. En plus : ~200 observations et ~40 nids sur 2023-2026 dans les départements 54, 55, 88 pour les stats. Les valeurs attendues des stats sont calculées une fois et stockées dans `qa/seed/expected.json`.
 
@@ -99,7 +99,7 @@ Format : n° | action humaine | résultat visible attendu | clé(s). « (test) �
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Mauvais mot de passe | « Pseudonyme ou mot de passe incorrect » | `auth.error` |
-| 2 | Bon mot de passe | Étape réussie | `auth.login.password`, `auth.login.email`, `auth.login.submit`, `shell.nav.map` |
+| 2 | Bon mot de passe | Pseudonyme et mot de passe dans un même groupe d'autoremplissage, indices `username` et `password` ; étape réussie | `auth.login.password`, `auth.login.email`, `auth.login.submit`, `shell.nav.map` |
 | 3 | Se connecter avec un compte à re-consentir | Étape réussie | `consent.screen` |
 | 4 | Accepter la nouvelle politique | `consent.screen` absent | `consent.accept`, `shell.nav.map` |
 
@@ -112,7 +112,7 @@ Connecté `obs_alice`.
 | 1 | Ouvrir « + Observation » | « GPS » ; « 10:00 » | `capture.fab`, `capture.screen`, `capture.location.summary`, `capture.datetime` |
 | 2 | Espèce : Busard cendré | « Busard cendré » | `capture.species`, `capture.species.option.pygargus` |
 | 3 | Sexe : Mâle | « Mâle » | `capture.sex`, `capture.sex.option.male` |
-| 4 | Comportement : la liste groupée montre directement chaque sens (« Passage de proie » avec sa description, « Nid avec poussins »), sans ouvrir l'aide ; choisir « Passage de proie » | « Passage de proie · 5 » en en-tête, jamais le numéro seul ; « Observation sensible : position floutée pour les autres » | `capture.behaviour`, `capture.sensitive_hint`, `capture.behaviour.option.5`, `capture.behaviour.option.8` |
+| 4 | Comportement : la liste groupée montre directement chaque sens (« Passage de proie » avec sa description, « Nid avec poussins »), sans ouvrir l'aide ; choisir « Passage de proie » | « Passage de proie · 5 » en en-tête, jamais le numéro seul ; « Observation sensible : visible des seuls membres vérifiés » | `capture.behaviour`, `capture.sensitive_hint`, `capture.behaviour.option.5`, `capture.behaviour.option.8` |
 | 4b | Aide sur l'indice de comportement | « Passage de proie » | `capture.behaviour.help`, `capture.behaviour.help.option.2`, `capture.behaviour.help.option.5`, `capture.behaviour` |
 | 5 | Marquage : Lu | Étape réussie | `capture.tag_status`, `capture.wing_tag_code`, `capture.ring_number`, `capture.tag_status.option.read` |
 | 6 | Saisir marque r12 et bague FRP-0001 | Étape réussie | `capture.wing_tag_code`, `capture.ring_number` |
@@ -177,17 +177,20 @@ Connecté `obs_alice`.
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Onglet Carte : marqueurs et regroupement | Étape réussie | `shell.nav.map`, `map.view`, `map.count`, `map.cluster` |
-| 2 | Ouvrir la légende | « Secteurs » ; « Mailles floutées » | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.sectors`, `map.layer.blur_cells`, `map.layer.species.pygargus` |
+| 1 | Onglet Carte : marqueurs et regroupement | Logo « LPO Meurthe-et-Moselle, Meuse, Vosges, partenaire » visible sous la barre du haut ; marqueurs et regroupement | `shell.nav.map`, `map.view`, `app.partner_logo`, `map.count`, `map.cluster` |
+| 2 | Ouvrir la légende | Statuts de nid et espèces ; ni « Secteurs » (déplacé dans Calques) ni ligne de mailles floutées | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.species.pygargus` |
 | 3 | Décocher Busard cendré | Étape réussie | `map.layer.species.pygargus` |
 | 4 | Décocher les nids puis cocher Protégé | Étape réussie | `map.layer.nests`, `map.layer.nest_status.protected` |
-| 5 | Activer Secteurs | Étape réussie | `map.layer.sectors`, `map.legend.toggle`, `map.legend.panel` |
+| 5 | Fermer la légende par la croix de son en-tête, « Calques » › « Détails de la carte » : activer Secteurs, « OK » | Légende fermée, bouton « Filtres » revenu ; feuille « Type de carte » ; « Détails de la carte » ; polygone et nom « Secteur Nord (test) » sur la carte | `map.legend.close`, `map.legend.toggle`, `map.layers`, `map.layers.sheet`, `map.layer.sectors`, `map.layers.close` |
 | 6 | Filtres de période | Étape réussie | `map.filter.period.30d`, `map.filter.period.season`, `map.filter.date_from`, `map.filter.date_to` |
-| 7 | Fonds Orthophoto puis Plan | Étape réussie | `map.basemap.ortho`, `map.basemap.plan`, `map.view` |
-| 8 | Appuyer OBS_BRUNO_PUBLIC | « Busard cendré » ; « 01/06/2026 » ; « obs_bruno » ; « Score » | `map.legend.toggle`, `map.layer.species.pygargus`, `map.filter.period.all`, `map.popup` |
+| 7 | Changer de fond en au plus deux appuis : la vignette « Photo » bascule en un appui, puis « Calques » › « Plan » | La vignette annonce « Passer au fond Photo aérienne » puis « … Plan » ; dans la feuille, l'option du fond affiché est sélectionnée (bordure, coche, état annoncé) et l'autre non ; le fond suit chaque choix | `map.layers.quick`, `map.layers`, `map.layers.sheet`, `map.layers.option.ortho`, `map.layers.option.plan`, `map.layers.close`, `map.view` |
+| 8 | Appuyer OBS_BRUNO_PUBLIC | « Busard cendré » ; « 01/06/2026 » ; « obs_bruno » ; « Score » | `map.legend.toggle`, `map.legend.close`, `map.layer.species.pygargus`, `map.filter.period.all`, `map.popup` |
 | 9 | Voir | Étape réussie | `map.popup.open`, `obs_detail.screen`, `map.view` |
 | 10 | Ma position | Étape réussie | `map.my_location` |
 | 11 | API : secteurs refusés sans compte (décision du propriétaire du 2026-12-22 : données réservées aux membres validés) | 401 `unauthorized` | — |
+| 12 | Ouvrir la légende puis la fermer par gestes : glisser la poignée vers le haut (plein écran) puis vers le bas ; rouvrir, toucher la carte au-dessus ; rouvrir, retour Android | Plein écran : la croix reste visible et ne chevauche aucune rangée ; chaque geste ferme la légende et rend le bouton « Filtres » ; le retour ne quitte pas la carte | `map.legend.toggle`, `map.legend.panel`, `map.legend.handle`, `map.legend.close`, `map.count`, `map.view` |
+
+Test widget `map_screen_test.dart` : sur 360 × 640, la vignette bascule le fond en un appui, la feuille « Calques » l'affiche sélectionné (sémantique « sélectionné ») et le choix survit à un redémarrage de l'app ; goldens `map_layers_sheet_*` (clair, sombre, plein soleil, texte 200 %). Test widget `map_legend_test.dart` : la légende est une feuille glissante (moitié, plein écran) ; glisser l'en-tête ou le contenu vers le bas, toucher la carte hors de la feuille, le retour Android, la croix ou l'action « Fermer la légende » de la poignée (lecteur d'écran) la ferment ; glisser vers le haut l'agrandit, un appui sur la poignée la ramène à moitié ; sur 320 × 640 et 360 × 640, texte 100 % et 200 %, clair, sombre, plein soleil, la croix (icône 24 px, cible 48 px, en haut à droite de l'en-tête) ne chevauche aucune rangée de la légende, y compris en plein écran. Test widget `partner_logo_band_test.dart` : sur 320 × 640 et 360 × 640, en texte 100 % et 200 %, le bandeau du logo partenaire (`app.partner_logo`) reste sous la barre du haut, sans chevauchement avec l'aide, l'état de synchronisation et l'avatar. Test widget `map_layout_test.dart` : sur 320 × 640, 360 × 640 et 412 × 892, en texte 100 % et 200 %, la carte « Filtres » reste à au moins 12 px de la colonne de droite (vignette et « Ma position »), sans chevauchement.
 
 Les secteurs, les observations et les nids de la carte sont demandés avec la session ; test widget `stats_members_only_test.dart` : un 403 `account_*` affiche l'explication « Réservé aux membres validés » (`map.members_only`) et vide les caches de la carte et des secteurs.
 
@@ -198,7 +201,7 @@ Les secteurs, les observations et les nids de la carte sont demandés avec la se
 | 1 | Détail OBS_BRUNO_PUBLIC puis Rejoindre | Étape réussie | `obs_detail.join`, `join.screen`, `join.bearing`, `join.distance` |
 | 2 | Rapprocher le GPS de 1 km | Étape réussie | `join.distance` |
 | 3 | Ouvrir dans l'app de navigation | « Navigation externe ouverte » ; « 48.69900 » ; « 5.90500 » | `join.open_external`, `join.external_opened` |
-| 4 | OBS_BRUNO_SENSIBLE : position floutée | « Position floutée (~5 km) » ; `obs_detail.join` absent ; `obs_detail.notes` absent | `map.popup.close`, `obs_detail.precision` |
+| 4 | OBS_BRUNO_SENSIBLE : position exacte, itinéraire et notes visibles | « Position exacte » ; `obs_detail.join` présent ; « secteur sensible » | `map.popup.close`, `obs_detail.precision`, `obs_detail.join`, `obs_detail.notes` |
 
 ### P10 Voter sur une observation — app
 
@@ -226,9 +229,10 @@ Connecté `obs_alice`.
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Onglet Nids puis « + Nid » | « Nid supposé » ; « Busard indéterminé » ; « Nid avec œufs ou poussins » ; « Nid naturel » ; « Aucune protection » ; « En attente » ; « 48.68000, 5.89000 » | `shell.nav.nests`, `nests.new`, `nest_form.screen`, `nest_form.location`, `nest_form.status`, `nest_form.species`, `nest_form.sheet_type`, `nest_form.nest_type`, `nest_form.protection_method`, `nest_form.farmer_agreement` |
-| 1b | Libellés clairs : type de fiche, type de nid, aide « ? » et glossaire | « Couple cantonné (sans œufs ni poussins) » avec le code « CPL » en légende ; types de nid « Centre de soins », « Élevage au taquet », « Nid d'accueil » ; l'aide de « Type de nid » s'ouvre et explique le taquet ; « Voir le glossaire » ouvre le glossaire ; la recherche « taquet » affiche « Élevage au taquet » ; retour à la fiche | `nest_form.sheet_type.option.CPL`, `nest_form.nest_type.option.care_center`, `nest_form.nest_type.option.hack`, `nest_form.nest_type.option.host`, `nest_form.nest_type.help`, `field_help.sheet`, `field_help.glossary`, `glossary.screen`, `glossary.search`, `glossary.entry.<id>` |
-| 1c | Aucun code brut dans la fiche : type de fiche, comptage des œufs | Aucun libellé « OBS », « DED », « NID », « CAG »… ; « Œufs vus et comptés » et « Nombre déduit (ex. d'après les poussins) » proposés directement ; l'aide de chaque champ s'affiche sous le champ | `nest_form.laying_code.option.OBS`, `nest_form.laying_code.option.DED` |
-| 2 | Renseigner la fiche et enregistrer | « Blé (non barbu) » ; « Nid supposé » ; « Passer au drone » ; « 26CP54528A » | `nest_form.species`, `nest_form.commune_insee`, `nest_form.lieu_dit`, `nest_form.local_code`, `nest_form.habitat`, `nest_detail.status`, `nest_detail.next_action`, `nest_detail.national_code`, `nest_form.species.option.pygargus`, `nest_form.habitat.option.BLE` |
+| 1b | Position initiale (48.68, 5.89) ; puis lieu-dit « Mon champ », GPS déplacé à 48.735, 5.82 (« Réessayer le GPS ») ; « Remplir depuis la position » ; GPS ramené à 48.68, 5.89 | Champ « Commune » : « Toul (54200) » ; « Meurthe-et-Moselle · Grand Est · INSEE 54528 » ; « Rempli depuis la position » ; lieu-dit « Place Pont des Cordeliers » ; code local `Toul-AA-n` ; après déplacement « Lagney (54200) » et lieu-dit « Mon champ » gardé ; après l'action lieu-dit « les Plantes » ; retour « Toul (54200) » | `nest_form.commune`, `nest_form.commune.detail`, `nest_form.commune.auto`, `nest_form.lieu_dit`, `nest_form.local_code`, `nest_form.location.gps`, `nest_form.place.fill`, `nest_form.location` |
+| 1c | Libellés clairs : type de fiche, type de nid, aide « ? » et glossaire | « Couple cantonné (sans œufs ni poussins) » avec le code « CPL » en légende ; types de nid « Centre de soins », « Élevage au taquet », « Nid d'accueil » ; l'aide de « Type de nid » s'ouvre et explique le taquet ; « Voir le glossaire » ouvre le glossaire ; la recherche « taquet » affiche « Élevage au taquet » ; retour à la fiche | `nest_form.sheet_type.option.CPL`, `nest_form.nest_type.option.care_center`, `nest_form.nest_type.option.hack`, `nest_form.nest_type.option.host`, `nest_form.nest_type.help`, `field_help.sheet`, `field_help.glossary`, `glossary.screen`, `glossary.search`, `glossary.entry.<id>` |
+| 1d | Aucun code brut dans la fiche : type de fiche, comptage des œufs | Aucun libellé « OBS », « DED », « NID », « CAG »… ; « Œufs vus et comptés » et « Nombre déduit (ex. d'après les poussins) » proposés directement ; l'aide de chaque champ s'affiche sous le champ | `nest_form.laying_code.option.OBS`, `nest_form.laying_code.option.DED` |
+| 2 | Renseigner la fiche ; commune : toucher le champ, taper « epin » puis « 54200 », choisir Toul ; enregistrer | « Épinal (88000) » proposé ; « INSEE 54528 » ; aucun champ de saisie INSEE visible ; « Blé (non barbu) » ; « Nid supposé » ; « Passer au drone » ; « 26CP54528A » | `nest_form.species`, `nest_form.commune`, `nest_form.commune.search`, `nest_form.commune.option.<insee>`, `nest_form.commune.detail`, `nest_form.lieu_dit`, `nest_form.local_code`, `nest_form.habitat`, `nest_detail.status`, `nest_detail.next_action`, `nest_detail.national_code`, `nest_form.species.option.pygargus`, `nest_form.habitat.option.BLE` |
 | 3 | Transitions possibles | Étape réussie | `nest_detail.status`, `nest_detail.transition.<id>` |
 | 4 | Nid localisé | « Nid localisé » ; « Poser un jalon, prévenir l'agriculteur » | `nest_detail.status`, `nest_detail.next_action` |
 | 5 | Drone, accord de l'agriculteur, jalons | « Agriculteur Fictif » | `nest_form.drone_used`, `nest_form.drone_flights`, `nest_form.farmer_agreement`, `nest_form.farmer_contacted_on`, `nest_form.farmer_contact`, `nest_form.stakes`, `nest_detail.farmer_contact`, `nest_form.farmer_agreement.option.yes` |
@@ -344,16 +348,15 @@ Connecté en `obs_alice` (les données sont réservées aux membres validés).
 | 5 | Alice ouvre une ancienne observation de obs_partant | « Utilisateur supprimé » ; `profile.screen` absent | `auth.login.email`, `auth.login.password`, `auth.login.submit`, `shell.nav.map`, `obs_detail.author` |
 | 6 | obs_partant2 : supprimer aussi mes observations | « Compte supprimé » ; « 404 » | `shell.nav.map`, `delete.mode.delete`, `auth.login.screen`, `auth.account_deleted` |
 
-### P20 Rôles et floutage — app
+### P20 Rôles et positions exactes — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Alice : NEST_BRUNO sur la carte | « floutée » | `map.popup` |
-| 2 | Alice : la fiche | « floutée » ; `nest_detail.national_code` absent ; `nest_detail.farmer_contact` absent ; `nest_detail.edit` absent ; `nest_detail.transition.failed` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision` |
+| 1 | Alice : NEST_BRUNO sur la carte | « exacte » | `map.popup` |
+| 2 | Alice : la fiche | « exacte » ; « B-01 · Lieu fictif Bruno » ; « 54395 » ; `nest_detail.farmer_contact` absent ; `nest_detail.edit` absent ; `nest_detail.transition.failed` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision`, `nest_detail.info` |
 | 3 | coord_chloe ouvre NEST_BRUNO | « exacte » ; « Agriculteur Fictif » | `shell.nav.map`, `map.popup.open`, `nest_detail.screen`, `nest_detail.precision`, `nest_detail.farmer_contact`, `nest_detail.transition.failed` |
-| 4 | Chloé ouvre un nid hors secteur | « floutée » | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision` |
-| 5 | admin_dan : journal d'accès | « coord_chloe » | `shell.nav.settings`, `settings.audit`, `audit.item.0` |
-| 6 | Alice : export exact refusé | « 403 » | — |
+| 4 | Chloé ouvre un nid hors secteur | « exacte » ; `nest_detail.farmer_contact` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision` |
+| 5 | Alice : bordereau exact accordé, sans contact agriculteur | HTTP 200 ; « Lieu fictif Bruno » ; « Agriculteur Fictif » absent | — |
 
 ### P21 Erreurs et cas limites — app
 
@@ -367,7 +370,7 @@ Connecté en `obs_alice` (les données sont réservées aux membres validés).
 | 6 | Jeton d'accès expiré : Mes saisies reste affiché | `auth.login.screen` absent | `shell.nav.mine`, `mine.list` |
 | 7 | Refresh révoqué : Session expirée puis reprise de la synchro | Étape réussie | `shell.sync_now`, `auth.login.screen`, `auth.session_expired`, `shell.nav.map` |
 | 8 | Réseau coupé : connexion | « Pas de connexion réseau » | `auth.error`, `shell.nav.map` |
-| 9 | Erreur 500 sur /sync/push | « Synchro impossible, nouvel essai plus tard » | `shell.sync_now`, `sync.status` |
+| 9 | Erreur 500 sur /sync/push (saisie rapide une fois finie la synchro qui suit la connexion) | « Synchro impossible, nouvel essai plus tard » | `shell.sync_now`, `sync.status` |
 
 ### P22 Conflit entre deux appareils — app
 
@@ -418,7 +421,7 @@ Connecté `obs_alice`.
 | 7 | API : fichiers vidéo invalides | Étape réussie | — |
 | 8 | API : limites et erreurs d'envoi | Étape réussie | — |
 | 9 | Nid : deux vidéos au plus | `nest_detail.video.add` absent | `shell.nav.nests`, `nests.new`, `nest_form.screen`, `nest_form.save`, `nest_detail.screen`, `nest_detail.video.source.camera`, `nest_detail.video.<id>`, `nest_detail.video.limit` |
-| 9b | Nid : supprimer une vidéo puis annuler | Étape réussie | `nest_detail.video.1.delete`, `nest_detail.video.confirm`, `nest_detail.video.1`, `nest_detail.undo` |
+| 9b | Nid : une fois les deux vidéos envoyées, supprimer la 2e puis annuler | La vidéo revient et reste après la synchro, même si l'annulation tombe pendant l'envoi de la suppression | `nest_detail.video.1.delete`, `nest_detail.video.confirm`, `nest_detail.video.1`, `nest_detail.undo` |
 | 10 | Quota de vidéos atteint | Étape réussie | — |
 | 11 | L'app affiche le refus de quota | « Vidéo refusée » | `capture.fab`, `capture.screen`, `capture.video.add`, `capture.video.source.camera`, `capture.video.thumb`, `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.item.<id>`, `obs_detail.video.0.sync` |
 
@@ -429,7 +432,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Alice : vidéo de OBS_BRUNO_PUBLIC | Étape réussie | `obs_detail.screen`, `obs_detail.video.0`, `obs_detail.video.0.play` |
-| 2 | Alice : OBS_BRUNO_SENSIBLE floutée, médias visibles | « floutée » | `obs_detail.screen`, `obs_detail.precision`, `obs_detail.photo.0`, `obs_detail.video.0` |
+| 2 | Alice : OBS_BRUNO_SENSIBLE exacte, médias visibles | « exacte » | `obs_detail.screen`, `obs_detail.precision`, `obs_detail.photo.0`, `obs_detail.video.0` |
 | 3 | API : compte en attente refusé partout | Étape réussie | — |
 | 4 | coord_chloe : NEST_BRUNO, photo et vidéo, sans suppression | `nest_detail.video.0.delete` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.photo.0`, `nest_detail.video.0` |
 | 5 | admin_dan supprime la vidéo de OBS_BRUNO_PUBLIC | Étape réussie | `obs_detail.video.0`, `obs_detail.video.0.delete`, `obs_detail.video.0.delete.confirm` |
@@ -457,7 +460,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 4 | Saisir en attendant : badge 1 | Étape réussie | `pending.status`, `pending.capture`, `capture.screen`, `capture.save`, `capture.saved` |
 | 5 | API : compte en attente (`/observations`, `/sync/push`, `/sectors`, `/stats/summary`, `/exports/observations.csv`) | 403 `account_pending` partout | — |
 | 6 | Validation par l'administrateur puis rafraîchissement | Étape réussie | `pending.refresh`, `shell.nav.map` |
-| 7 | Compte refusé | « Compte refusé : Compte de test refusé » | `shell.nav.settings`, `settings.logout`, `account.blocked.screen`, `auth.error`, `account.blocked.logout`, `auth.login.screen` |
+| 7 | Compte refusé | « Compte refusé : Compte de test refusé », un seul message d'erreur (l'écran de connexion qui sort ne le répète pas) | `shell.nav.settings`, `settings.logout`, `account.blocked.screen`, `auth.error`, `account.blocked.logout`, `auth.login.screen` |
 | 8 | Compte suspendu | Étape réussie | `account.blocked.screen` |
 
 
@@ -479,9 +482,9 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Activer : mot de passe puis QR et clé | « Double authentification inactive » | `security.mfa.status`, `security.mfa.enable`, `security.mfa.password`, `security.mfa.password.submit`, `security.mfa.qr`, `security.mfa.secret` |
-| 2 | Premier code : codes de secours, 2FA active | « Double authentification active » | `security.mfa.code`, `security.mfa.confirm`, `auth.recovery_codes.list`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `security.mfa.status` |
-| 3 | Reconnexion avec le code de l'application | Étape réussie | `shell.nav.map` |
+| 1 | Activer : mot de passe puis QR et clé | « Double authentification inactive » ; bouton « Ajouter à mon gestionnaire de mots de passe » (ouvre l'URI `otpauth://`) | `security.mfa.status`, `security.mfa.enable`, `security.mfa.password`, `security.mfa.password.submit`, `security.mfa.qr`, `security.mfa.secret`, `security.mfa.open_app` |
+| 2 | Premier code saisi avec une espace (« 123 456 », comme un collage), sans toucher « Activer » | Champ unique, indice `oneTimeCode`, clavier numérique, dans un groupe d'autoremplissage ; envoi automatique au 6ᵉ chiffre : codes de secours, « Double authentification active » | `security.mfa.code`, `security.mfa.confirm`, `auth.recovery_codes.list`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `security.mfa.status` |
+| 3 | Reconnexion avec le code de l'application, sans toucher « Valider » | Champ du code : indice `oneTimeCode`, clavier numérique ; envoi automatique au 6ᵉ chiffre ; étape réussie | `auth.mfa.screen`, `auth.mfa.code`, `shell.nav.map` |
 | 4 | Code faux | « Code incorrect » | `auth.error` |
 | 5 | Code de secours | Étape réussie | `auth.mfa.use_recovery`, `auth.mfa.code`, `auth.mfa.submit`, `shell.nav.map` |
 | 6 | Hors ligne : relance sans code | `auth.mfa.screen` absent | `shell.nav.map`, `shell.nav.mine` |
@@ -525,6 +528,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 12 | Recharger la page | Toujours connecté | `admin.summary.pending` |
 | 13 | « Se déconnecter » | Page de connexion ; (test) `/auth/refresh` avec l'ancien cookie → 401 ; (test) `/auth/refresh` avec cookie mais sans `X-Requested-With` → refusé | `account.logout`, `auth.login.screen` |
 | 14 | (test) Ouvrir `/admin/approvals` | Redirection vers `/admin/validations` | — |
+| 15 | (test, avant l'étape 13) Fenêtres 1240×455, 1280×600, 1440×900 et 1920×1080, barre latérale dépliée puis repliée ; ouvrir `/carte`, `/observations`, `/corbeille`, `/admin/corbeille`, `/admin/journal` ; tenter de faire défiler la page | La coquille occupe exactement la fenêtre (x = 0, y = 0, largeur et hauteur de la fenêtre), la page ne défile pas (`scrollWidth` × `scrollHeight` = fenêtre, défilement resté à 0), une seule barre latérale et un seul `#contenu`, le contenu commence au bord droit de la barre latérale | `sidebar`, `sidebar.rail`, `topbar.account` |
 
 ### P33 Règles, signalement, masquage — app
 
@@ -614,18 +618,19 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | # | Action | Attendu | testid |
 |---|---|---|---|
 | 1 | `/connexion`, `obs_alice` / `mauvais-mdp-123`, `Entrée` | « Pseudonyme ou mot de passe incorrect » ; focus sur le mot de passe | `auth.login.login`, `auth.login.password`, `auth.error` |
-| 2 | `admin_dan`, bon mot de passe | Étape « Code de l'application d'authentification » ; code faux → « Code incorrect » ; code juste → `/carte`, groupe Administration avec pastilles | `auth.mfa.screen`, `auth.mfa.code`, `auth.mfa.submit`, `auth.error`, `sidebar.group.admin` |
+| 2 | `admin_dan`, bon mot de passe ; code faux saisi ; code juste collé « 123 456 » | Étape « Code de l'application d'authentification » : un seul champ `autocomplete="one-time-code"`, `inputmode="numeric"`, `pattern="[0-9]*"`, `maxlength="6"`, `name="totp"`, champ caché `username` = `admin_dan` ; chaque code part seul au 6ᵉ chiffre ; code faux → « Code incorrect » ; code collé avec l'espace → `/carte`, groupe Administration avec pastilles | `auth.mfa.screen`, `auth.mfa.code`, `auth.mfa.username`, `auth.error`, `sidebar.group.admin` |
 | 3 | (test) Lire cookies et stockage du navigateur | `sb_refresh` `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth` ; aucun jeton dans `localStorage` ni `sessionStorage` ; aucune clé `sb.u.*` contenant une coordonnée | — |
 | 4 | Recharger la page | Toujours connecté, même vue | `topbar.account` |
+| 4b | (test) Pendant qu'un rafraîchissement automatique part, le serveur le traite (jeton tourné) mais la réponse est perdue ; recharger la page tout de suite | Toujours connecté (le rechargement présente l'ancien cookie, accepté pendant la courte tolérance) ; aucun `refresh_reused` dans `server.log` | `topbar.account` |
 | 5 | Ouvrir un second onglet sur `/nids` ; (test) pendant 30 s (`ACCESS_TOKEN_TTL_S=5`) les deux onglets font des requêtes | Les deux restent connectés ; (test) aucun `refresh_reused` dans `server.log`, une seule famille | `ws.table` |
 | 6 | Onglet 1 : menu du compte > « Se déconnecter » | Onglet 2 affiche la connexion en moins de 2 s | `topbar.account`, `account.logout`, `auth.login.screen` |
-| 7 | (test) `/auth/refresh` avec l'ancien cookie ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
+| 7 | (test) `/auth/refresh` avec l'ancien cookie (accepté pendant 10 s après la rotation, puis 401) ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
 | 8 | Se connecter `obs_ancien` | Écran bloquant « Nouvelle politique de confidentialité », aucune navigation ; « J'accepte » → `/carte` | `gate.consent`, `gate.consent.accept`, `ws.map` |
 | 9 | Se connecter `obs_regles` | Écran des nouvelles règles ; « J'accepte » → `/carte` | `gate.terms`, `gate.terms.accept` |
 | 10 | Se connecter `obs_suspendu` (puis `obs_refuse`, étape 10b) | « Compte suspendu » ; pour `obs_refuse` : « Compte refusé : Compte de test refusé » (le seed est généré à la date du jour par `qa/run.sh`, la rétention ne le supprime pas) | `auth.error` |
-| 11 | « Créer un compte » : pseudonyme `qa_web_<run>`, mot de passe `court` puis `Busard-QA-2026!`, note « Bénévole fictif », cocher la politique seulement | « 10 caractères minimum » puis disparu ; bouton désactivé tant que les règles ne sont pas cochées ; (test) `setInputFiles` avec `membership_card.jpg` : aperçu, bouton encore désactivé (règles) | `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.note`, `auth.register.consent`, `auth.register.rules`, `auth.register.submit`, `auth.register.card.input`, `auth.register.card.preview` |
+| 11 | « Créer un compte » : pseudonyme `qa_web_<run>`, mot de passe `court` puis `Busard-QA-2026!`, note « Bénévole fictif », cocher la politique seulement | Pseudonyme `autocomplete="username"`, mot de passe `autocomplete="new-password"` et `passwordrules="minlength: 10; maxlength: 128;"` ; « 10 caractères minimum » puis disparu ; bouton désactivé tant que les règles ne sont pas cochées ; (test) `setInputFiles` avec `membership_card.jpg` : aperçu, bouton encore désactivé (règles) | `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.note`, `auth.register.consent`, `auth.register.rules`, `auth.register.submit`, `auth.register.card.input`, `auth.register.card.preview` |
 | 12 | Cocher les règles, « Créer mon compte » | 10 codes de secours et « Carte d'adhérent envoyée. » ; « Continuer » actif après « J'ai noté mes codes » ; puis écran d'attente : « Carte d'adhérent envoyée le … », pas de groupe Terrain, Compte accessible | `auth.recovery_codes.screen`, `auth.recovery_codes.list`, `auth.recovery_codes.card_status`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `gate.pending`, `gate.pending.card.status`, `sidebar.group.field` (absent) |
-| 13 | Se déconnecter ; « Mot de passe oublié » : `obs_bruno`, un de ses codes de secours, nouveau mot de passe | Connecté, `/carte` | `auth.login.forgot`, `auth.recover.login`, `auth.recover.code`, `auth.recover.new_password`, `auth.recover.submit`, `ws.map` |
+| 13 | Se déconnecter ; « Mot de passe oublié » : `obs_bruno`, un de ses codes de secours, nouveau mot de passe | Pseudonyme `username`, code `autocomplete="off"`, nouveau mot de passe `new-password` avec `passwordrules` ; connecté, `/carte` | `auth.login.forgot`, `auth.recover.login`, `auth.recover.code`, `auth.recover.new_password`, `auth.recover.submit`, `ws.map` |
 | 14 | Se déconnecter ; se connecter `obs_alice` sans cocher « Rester connecté » ; (test) lire le cookie | `sb_refresh` expire dans 24 h ; aucune coupure après 2 h d'inactivité | `auth.login.remember` |
 | 15 | Se déconnecter ; se connecter `obs_alice` en cochant « Rester connecté » ; (test) lire le cookie, puis rafraîchir | `sb_refresh` expire dans 30 jours, repoussé de 30 jours à chaque rafraîchissement | `auth.login.remember` |
 | 16 | `admin_dan` (session 2FA) : palette, « Actualiser les données » ; puis `obs_alice` : palette, taper « actualiser » | Toast « Actualisation des données lancée. » ; pour `obs_alice`, l'action n'existe pas | `palette.action.refresh_snapshot`, `toast` |
@@ -648,8 +653,10 @@ Connectée `coord_chloe` (coordinatrice de `SECTOR_NORD`).
 | 10 | Touche `f` | Carte cadrée sur la sélection (URL `vue=` modifiée) | `ws.map` |
 | 11 | Touches `m`, `t`, `t` | Carte seule, tableau seul, retour à la vue partagée | `ws.split` |
 | 12 | « Exporter PNG » de la carte | PNG non vide | `ws.export_png` |
-| 13 | Se connecter `obs_alice` dans une autre session, ouvrir le panneau de `NEST_BRUNO` | Maille floutée (`data-blurred-count` ≥ 1), badge « Position floutée (~5 km) », pas de contact, ni modifier ni transition | `panel.precision`, `panel.farmer_contact` (absent), `panel.edit` (absent) |
+| 13 | Se connecter `obs_alice` dans une autre session, ouvrir le panneau de `NEST_BRUNO` | Position exacte, lieu-dit et code national visibles, itinéraire proposé, pas de contact agriculteur, ni modifier ni transition ; aucune maille sur la carte | `panel.nest`, `panel.directions`, `panel.farmer_contact` (absent), `panel.edit` (absent) |
 | 14 | `/carte?esp=pygargus&statut=protected&fond=ortho`, recharger ; effacer les filtres ; retour arrière puis avance du navigateur | Puces, compteur et fond conservés au rechargement ; l'URL perd `esp` à l'effacement, le retour arrière rétablit la puce, l'avance la retire | `filters.chip.species`, `filters.chip.status`, `ws.count`, `filters.clear` |
+| 15 | (test) Après l'étape 1, carte stable | Aucun avertissement console « Image … could not be loaded » : icônes de nids et étiquettes fournies avant le rendu des tuiles | `ws.map` |
+| 16 | « Légende » puis la croix de son en-tête ; rouvrir, `Échap` ; rouvrir, clic hors de la légende | La croix est au-dessus du contenu, sans le chevaucher ; chaque action ferme la légende ; la croix rend le focus au bouton « Légende » | `ws.legend.toggle`, `ws.legend`, `ws.legend.close`, `ws.count` |
 
 ### P38 Tableaux denses et vues enregistrées — web
 
@@ -689,7 +696,8 @@ Connectée `obs_alice`. Fichier `qa/fixtures/serie.tsv` (5 lignes fictives, dont
 | 12 | Ne garder que 2 de ses observations ; `Suppr`, confirmer ; puis « Annuler » dans le toast | Lignes retirées puis revenues ; (test) `deleted_at` nul | `ws.actions.trash`, `confirm.ok`, `toast.undo` |
 | 13 | `/observations/serie`, coller le contenu de `serie.tsv` | 5 lignes ; 3 valides, 2 en erreur (« Heure obligatoire », « Espèce « BSM » ») | `series.grid`, `series.row.<i>.status` |
 | 14 | Bouton `series.fix` (une seule action : « BSM → Busard Saint-Martin » pour toutes les lignes) ; saisir l'heure manquante ; « Enregistrer » | Navigation vers `/observations` avec le toast « 5 observations… » ; (test) 5 observations créées avec les bonnes espèces | `series.fix`, `series.cell.<i>.time`, `series.save` |
-| 15 | `/nids/nouveau` : position `48.7, 5.9`, espèce Busard cendré, statut « Nid localisé », « Enregistrer » | Toast « Nid enregistré » ; ouverture de la fiche du nid ; (test) `POST /nests` avec `lat`, `lon`, `season_year` | `entry.nest.screen`, `entry.nest.position`, `entry.nest.species`, `entry.nest.status`, `entry.nest.save` |
+| 15 | `/nids/nouveau` : position `48.7, 5.9`, espèce Busard cendré, statut « Nid localisé », « Enregistrer » | Remplis depuis la position sans réseau : champ « Commune » « Toul (54200) », « Meurthe-et-Moselle · Grand Est · INSEE 54528 », « Rempli depuis la position », aucun champ de saisie INSEE visible, lieu-dit « le Pont de Ferrage », code local `Toul-AA-n` ; toast « Nid enregistré » ; ouverture de la fiche du nid ; (test) `POST /nests` avec `lat`, `lon`, `season_year`, `commune_insee`, `lieu_dit`, `local_code` | `entry.nest.screen`, `entry.nest.position`, `entry.nest.commune`, `entry.nest.commune.detail`, `entry.nest.commune.auto`, `entry.nest.commune_insee`, `entry.nest.lieu_dit`, `entry.nest.local_code`, `entry.nest.species`, `entry.nest.status`, `entry.nest.save` |
+| 15b | `/nids/nouveau` : position `48.7, 5.9`, lieu-dit « Mon champ », commune : taper « epin », choisir « Épinal (88000) » ; position `48.735, 5.82` ; « Remplir depuis la position » ; position `48.8566, 2.3522` ; « Saisir un code INSEE » ; « Annuler » | « Épinal (88000) », « INSEE 88160 », plus de « Rempli depuis la position » ; après déplacement « La position est dans Lagney (54200) », commune et lieu-dit « Mon champ » gardés ; après l'action « Lagney (54200) », lieu-dit « les Plantes » et bouton disparu ; hors zone : message, bouton « Rechercher en ligne », commune vidée ; la saisie INSEE n'apparaît qu'après le dépli ; (test) aucune requête vers `geo.api.gouv.fr` ni `data.geopf.fr/geocodage` | `entry.nest.position`, `entry.nest.lieu_dit`, `entry.nest.commune`, `entry.nest.commune.option.<insee>`, `entry.nest.commune.detail`, `entry.nest.commune.auto`, `entry.nest.commune.manual`, `entry.nest.commune_insee`, `entry.nest.place`, `entry.nest.place.fill`, `entry.nest.place.out_of_area`, `entry.nest.place.online`, `entry.nest.cancel`, `confirm.ok` |
 | 16 | Ouvrir `/observations/<id>/modifier` d'une de ses observations, changer l'effectif, `Ctrl+Entrée` | Retour au panneau ; (test) `PUT /observations/<id>` avec `If-Match` | `entry.obs.count`, `entry.obs.save` |
 | 17 | `/nids/nouveau` : lire tous les libellés et les options de méthode de protection | Aucun libellé ni option réduit à un code (NID, CPL, OBS, DED, CDS, CAG…) ; l'aide en clair est visible sous les champs sans ouvrir le « ? » (type de nid, jalons, drone, date de la moisson) | `entry.nest.screen`, `entry.nest.protection_method`, `entry.nest.protection_method.option.<code>` |
 | 18 | `/observations/nouvelle` | Le comportement est une liste groupée sous « Hors nidification », « Nidification possible », « probable », « certaine » ; chaque choix montre son libellé, sa description d'une ligne et son numéro en petit, sans ouvrir d'aide | `entry.obs.behaviour`, `entry.obs.behaviour.option.<code>` |
@@ -708,7 +716,7 @@ Connectée `coord_chloe`, puis `obs_alice` à l'étape 9, puis de nouveau la coo
 | 6 | Onglet « Fiche complète » : culture « Orge d'hiver », œufs `12` | Enregistré ; avertissement non bloquant « Valeur inhabituelle » | `nest.tab.form`, `nest.form.habitat`, `nest.form.eggs_count`, `nest.form.warning` |
 | 7 | « Bordereau exact (CSV) » | CSV téléchargé ; (test) colonnes exactes de `docs/analytics.md`, aucune colonne agriculteur ; ligne d'audit `export` | `nest.export_exact` |
 | 8 | `/nids`, cocher deux nids protégés du secteur, « Transition » > « Jeunes à l'envol », appliquer | Deux statuts changés ; (test) historique enregistré pour chacun | `ws.actions.transition`, `batch_transition.option.fledged`, `batch_transition.apply` |
-| 9 | `obs_alice` ouvre `/nids/NEST_BRUNO` | Bandeau « Position floutée (~5 km) » ; ni lieu-dit, ni codes, ni contact ; ni modification ni transition | `nest.precision`, `nest.farmer_contact` (absent), `nest.transition` (absent) |
+| 9 | `obs_alice` ouvre `/nids/NEST_BRUNO` | Lieu-dit, code national et position exacte (mini-carte « Position exacte du nid ») visibles ; pas de contact agriculteur ; ni modification ni transition | `nest.screen`, `minimap`, `nest.farmer_contact` (absent), `nest.transition` (absent) |
 | 10 | Coordinatrice : `/nids/nouveau` ; lire « Type de fiche » ; ouvrir les listes « Type de nid », « Méthode de protection » et « Type de culture » | Le choix « Couple cantonné (sans œufs ni poussins) » porte le code « CPL » en petit et aucun choix ne s'appelle « CPL » ; chaque option de ces trois listes a un libellé en clair différent de son code (le code, s'il existe, est un repère en petit à droite : « Élevage au taquet » · Taquet, « Centre de soins » · CDS) ; le champ s'intitule « Type de culture », jamais « Milieu de nidification » | `entry.nest.sheet_type`, `entry.nest.sheet_type.<code>`, `entry.nest.nest_type`, `entry.nest.nest_type.option.<code>`, `entry.nest.protection_method`, `entry.nest.protection_method.option.<code>`, `entry.nest.habitat`, `entry.nest.habitat.option.<code>` |
 | 11 | Au clavier, sur le « ? » à côté de « Type de nid » : `Entrée` ; `Échap` ; clic ; `Échap` | Une bulle explique le type de nid et décrit chaque option, dont « Élevage au taquet » (« Jeunes placés sur une structure d'élevage en plein air… ») avec le lien « Voir le glossaire » ; `Échap` la ferme et rend le focus au « ? » (nom accessible « Aide : Type de nid ») | `glossary.help.<id>`, `glossary.popover`, `glossary.popover.open` |
 | 12 | `/nids/NEST_BRUNO` puis « Fiche complète » | Les libellés disent « Type de culture » (pas « Culture ») ; le code INSEE n'est qu'un repère discret (« INSEE » suivi des 5 chiffres, en petit), jamais « Commune (INSEE) » ; un « ? » explique le type de culture et la méthode de protection (« Cage-traîneau ») | `nest.screen`, `nest.tab.form`, `nest.form.habitat`, `glossary.help.<id>`, `glossary.popover` |
@@ -760,16 +768,17 @@ Connectée `obs_alice` (après P39, qui a mis des éléments en corbeille).
 | # | Action | Attendu | testid |
 |---|---|---|---|
 | 1 | `/compte` : nom affiché « Alice Fictive Test » (le seed porte déjà « Alice Fictive » : le bouton « Enregistrer » reste désactivé sans modification), enregistrer | Nom affiché dans le menu du compte | `account.display_name`, `account.save` |
-| 2 | `/compte/securite` > « Activer la double authentification », mot de passe | QR code (SVG local) et clé | `account.mfa.enable`, `account.mfa.password`, `account.mfa.qr`, `account.mfa.secret` |
-| 3 | Code calculé par le test, valider | 10 codes de secours avec « Copier » et « Télécharger » ; « Double authentification active » | `account.mfa.code`, `account.mfa.confirm`, `auth.recovery_codes.list`, `auth.recovery_codes.download`, `account.mfa.status` |
-| 4 | Se déconnecter, se reconnecter | Étape du code ; code juste → dernière vue | `auth.mfa.code`, `auth.mfa.submit` |
-| 5 | « Régénérer mes codes de secours » (mot de passe et code) ; journal de sécurité | Nouvelle liste ; événements récents en tête | `account.recovery.regenerate`, `account.security_events.row.0` |
+| 2 | `/compte/securite` > « Activer la double authentification », mot de passe ; « Copier la clé » | Champ caché `username` = `obs_alice` (masqué sans `display: none`), mot de passe `current-password` ; QR code (SVG local) ; « Ajouter à mon gestionnaire » pointe sur `otpauth://totp/SauvBusard:obs_alice?secret=<clé>&issuer=SauvBusard&algorithm=SHA1&digits=6&period=30` ; clé affichée par groupes de 4, identique au `secret` du lien ; presse-papiers = clé ; champ du code unique `one-time-code` | `account.mfa.enable`, `account.mfa.username`, `account.mfa.password`, `account.mfa.qr`, `account.mfa.add_to_manager`, `account.mfa.secret`, `account.mfa.copy_secret`, `account.mfa.code` |
+| 3 | Coller le code calculé par le test sous la forme « 123 456 », sans valider | Envoi automatique : 10 codes de secours avec « Copier » et « Télécharger » ; « Double authentification active » | `account.mfa.code`, `auth.recovery_codes.list`, `auth.recovery_codes.download`, `account.mfa.status` |
+| 4 | Se déconnecter, se reconnecter ; basculer sur le code de secours puis revenir ; saisir le code | Connexion : pseudonyme `id="username" name="username" autocomplete="username"`, mot de passe `id="current-password" name="password" autocomplete="current-password"`, bouton `type="submit"` ; étape du code : un seul champ `one-time-code`, champ caché `username` = `obs_alice` ; code de secours `name="recovery" autocomplete="off"` ; code juste envoyé seul → dernière vue | `auth.login.login`, `auth.login.password`, `auth.login.submit`, `auth.mfa.code`, `auth.mfa.username`, `auth.mfa.use_recovery` |
+| 5 | « Régénérer mes codes de secours » (mot de passe puis code, envoi automatique) ; journal de sécurité | Nouvelle liste ; événements récents en tête | `account.recovery.regenerate`, `account.recovery.password`, `account.recovery.code`, `account.security_events.row.0` |
 | 6 | « Désactiver » (mot de passe et code) | « Double authentification inactive » | `account.mfa.disable`, `account.mfa.status` |
 | 7 | `/corbeille` | Éléments supprimés, jours restants ; « Restaurer » une observation → revenue dans `/observations` | `trash.screen`, `trash.row.<id>`, `trash.row.<id>.days_left`, `trash.restore.<id>` |
 | 8 | « Supprimer définitivement » une photo, confirmer ; puis « Vider la corbeille », confirmer | Corbeille vide ; (test) fichiers absents du stockage | `trash.purge.<id>`, `trash.empty`, `confirm.ok`, `trash.empty_state` |
 | 9 | `/compte/donnees` > « Télécharger mes données » | JSON téléchargé ; (test) contient `saved_views` (P38) et rien d'un autre utilisateur | `account.export` |
 | 10 | `/compte/preferences` : thème sombre, densité confortable, raccourcis à une touche désactivés ; taper `g` puis `o` | Thème appliqué ; aucune navigation | `account.prefs.theme.dark`, `account.prefs.density.comfortable`, `account.prefs.shortcuts` |
 | 11 | Compte jetable (créé par le test) : `/compte/donnees` > « Supprimer mon compte », « Conserver mes observations anonymement », mot de passe ; se reconnecter | Écran « Suppression prévue le <date + 28 j> » ; « Annuler la suppression » → retour sur la page demandée | `account.delete`, `account.delete.mode.anonymise`, `account.delete.password`, `account.delete.confirm`, `gate.deletion`, `gate.deletion.cancel` |
+| 12 | `/compte/securite`, section « Mot de passe » | Vrai formulaire ; champ caché `username` = `obs_jetable` ; actuel `current-password` ; nouveau et confirmation `new-password` avec `passwordrules="minlength: 10; maxlength: 128;"` ; bouton `type="submit"` | `account.password.username`, `account.password.current`, `account.password.new`, `account.password.confirm`, `account.password.submit` |
 
 ### P44 Communauté, signalement et masquage au bureau — web
 
@@ -788,9 +797,9 @@ Connectée `obs_alice`.
 | 9 | `/compte/masques` > « Ne plus masquer » | Liste vide ; pseudonyme et médias de retour | `account.blocked.row.<id>`, `account.blocked.row.<id>.unblock`, `account.blocked.empty` |
 | 10 | Son propre profil > `⋯` | Ni « Signaler » ni « Masquer » | `user.more`, `user.report` (absent) |
 | 11 | Panneau de `OBS_BRUNO_PUBLIC` : « Itinéraire » ; « Envoyer au téléphone » | (test) nouvel onglet vers `https://www.openstreetmap.org/directions` avec les coordonnées exactes (intercepté, non chargé) ; QR code d'une URI `geo:` | `panel.directions`, `panel.send_to_phone`, `panel.qr` |
-| 12 | Panneau de `OBS_BRUNO_SENSIBLE` | Badge flouté ; ni « Itinéraire » ni notes | `panel.precision`, `panel.directions` (absent), `panel.notes` (absent) |
+| 12 | Panneau de `OBS_BRUNO_SENSIBLE` d'une autre personne | Position exacte : « Itinéraire », « Copier les coordonnées » (le lien OpenStreetMap contient les coordonnées exactes) et notes visibles | `panel.directions`, `panel.copy_coordinates`, `panel.notes` |
 
-### P45 Rôles, floutage et accès au bureau — web
+### P45 Rôles, accès réservé aux membres vérifiés et accès au bureau — web
 
 Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou ailleurs.
 
@@ -798,12 +807,12 @@ Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou
 |---|---|---|---|
 | 1 | Anonyme : `/analyse`, `/analyse/phenologie`, `/sql`, `/donnees`, `/donnees/dictionnaire`, puis `/nids/NEST_BRUNO` et `/admin` ; puis `/regles`, `/a-propos`, `/confidentialite` | Les données, le nid et l'administration redirigent vers la connexion (`suite=`), aucune requête vers le snapshot ; les trois pages légales s'ouvrent | `analysis.screen` (absent), `data.screen` (absent), `auth.login.screen` |
 | 2 | `obs_alice` : `/admin` | « Accès réservé aux administrateurs » ; (test) aucun morceau JS d'administration téléchargé | `admin.forbidden` |
-| 3 | `obs_alice` : palette, taper le lieu-dit de `NEST_BRUNO` (`qa/seed/dataset.json`) | Aucun résultat de nid | `palette.input`, `palette.empty` |
+| 3 | `obs_alice` : palette, taper le lieu-dit de `NEST_BRUNO` (`qa/seed/dataset.json`) | `NEST_BRUNO` trouvé | `palette.input`, `palette.result.0` |
 | 4 | `coord_chloe` : même recherche | `NEST_BRUNO` trouvé | `palette.result.0` |
-| 5 | `coord_chloe` : un nid hors de son secteur | Flouté, ni contact ni bordereau exact | `nest.precision`, `nest.export_exact` (absent) |
-| 6 | `coord_chloe` : `/nids`, exporter le tableau en CSV | (test) aucune colonne `farmer_contact`, remarques absentes | `grid.export_csv` |
+| 5 | `coord_chloe` : un nid hors de son secteur | Position exacte, code national et lieu-dit visibles, bordereau exact proposé ; ni contact ni modification | `nest.screen`, `minimap`, `nest.export_exact`, `nest.farmer_contact` (absent), `nest.edit` (absent) |
+| 6 | `coord_chloe` : `/nids` puis `/observations`, exporter le tableau en CSV | (test) aucune colonne `farmer_contact`, aucun contact agriculteur dans le fichier | `grid.export_csv` |
 | 7 | `admin_sans2fa` : connexion, `/admin` | Groupe Administration visible ; page « Double authentification requise » avec « Activer maintenant » ; (test) `GET /admin/summary` → 403 `mfa_enrolment_required` | `admin.mfa_required`, `admin.mfa_required.enable` |
-| 8 | `admin_dan` : « Journal » > « Accès exacts » | Lignes `coord_chloe` / `NEST_BRUNO` du jour et `export` (P40 étape 7) | `admin.audit.tab.access`, `admin.audit.row.0` |
+| 8 | `admin_dan` : « Journal » > « Téléchargements » | Uniquement des lignes d'export (fichiers `.csv`), dont celles de `coord_chloe` ; URL `journal=telechargements` | `admin.audit.tab.downloads`, `admin.audit.row.0` |
 
 ### P46 Clavier seul, accessibilité, largeurs, thème — web
 
@@ -835,7 +844,7 @@ Connecté `admin_dan` (session 2FA). Fichier `qa/fixtures/secteur_sud.geojson` (
 | 5 | « Utilisateurs » > fiche `obs_bruno` > rôle « Observateur » | Rôle mis à jour, secteurs vidés | `admin.user.role` |
 | 6 | « Journal » | `sector_created`, `sector_updated`, `sector_deleted`, `role_changed` par `admin_dan` | `admin.audit.row.0` |
 
-### P48 Sessions actives, conflit, corbeille, journal, fiche exacte, quota — web
+### P48 Sessions actives, conflit, corbeille, journal des téléchargements, fiche exacte, quota — web
 
 Doublure d'API (`web-mock`). Connectée `obs_alice` (étapes 1 à 6), puis `admin_dan` (session 2FA, étapes 7 à 11) ; `obs_alice` à l'étape 12.
 
@@ -849,10 +858,10 @@ Doublure d'API (`web-mock`). Connectée `obs_alice` (étapes 1 à 6), puis `admi
 | 6 | Mettre à la corbeille un nid qui a des visites et des poussins ; `/corbeille` de son auteur | Mention « avec N visites et poussins » (« avec 1 visite ou poussin » pour 1), libellé du serveur affiché tel quel | `trash.row.<id>.children` |
 | 7 | `/admin` avec un compte en attente depuis 40 jours, puis 2 jours | « Le plus ancien attend depuis 40 jours », ton d'avertissement (`data-tone="warning"`) à partir de 7 jours ; sinon neutre | `admin.summary.pending.age` |
 | 8 | `/admin/secteurs` | Colonne « Nids de la saison 2026 » égale au nombre de nids du secteur | `admin.sectors.row.<id>.season_count` |
-| 9 | `/admin/journal`, onglet « Accès exacts », filtre « Type de cible » = nid, puis identifiant | Requête avec `entity_type` puis `entity_id` ; URL `journal=acces&cible=nest&cibleid=<id>` | `admin.audit.tab.access`, `admin.audit.filter.target_type`, `admin.audit.filter.target_id` |
-| 10 | Fiche d'un nid puis d'une observation, « Plus d'actions » > « Voir le journal de cet élément » (administrateur) | Journal ouvert sur « Accès exacts », filtre prérempli | `nest.audit_link`, `obs.audit_link` |
-| 11 | Fiche d'un nid, « Plus d'actions » > « Exporter la fiche exacte (CSV) » | La confirmation indique que l'accès est enregistré dans le journal d'audit ; fichier `sauvbusard_fiche-exacte_<code>_<date>.csv` d'une ligne ; requête `exact=true&nest_id=<id>` ; ligne ajoutée au journal | `nest.export_sheet`, `nest.export_sheet.confirm` |
-| 12 | Fiche d'un nid dont `obs_alice` ne voit que la position floutée | Aucune entrée « Exporter la fiche exacte » ni lien du journal | `nest.more` |
+| 9 | `/admin/journal`, onglet « Téléchargements » | Une ligne par export ou téléchargement du snapshot ; aucun filtre de type ni d'identifiant de cible ; requête sans `entity_type` ; URL `journal=telechargements` | `admin.audit.tab.downloads`, `admin.audit.row.<i>` |
+| 10 | Fiche d'un nid puis d'une observation (administrateur), « Plus d'actions » | Aucune entrée « Voir le journal de cet élément » | `nest.more`, `nest.audit_link` (absent), `obs.audit_link` (absent) |
+| 11 | Fiche d'un nid, « Plus d'actions » > « Exporter la fiche exacte (CSV) » | La confirmation indique que le fichier est réservé aux membres vérifiés, sans mention d'audit, de journal ni de votre nom ; fichier `sauvbusard_fiche-exacte_<code>_<date>.csv` d'une ligne ; requête `exact=true&nest_id=<id>` ; seule une ligne `export` est ajoutée au journal ; le message de succès ne parle pas du journal | `nest.export_sheet`, `nest.export_sheet.confirm` |
+| 12 | `obs_alice` ouvre le nid d'une autre personne, « Plus d'actions » > « Exporter la fiche exacte (CSV) » | L'entrée est proposée ; le fichier ne contient aucun contact agriculteur | `nest.more`, `nest.export_sheet` |
 | 13 | `/compte/donnees` | « Espace de stockage » : quota de photos (50 Mio dans la doublure) et photos et vidéo utilisées | `account.storage`, `account.storage.photo_quota`, `account.storage.photo_usage`, `account.storage.video_usage` |
 | 14 | Modifier une observation, déposer une photo alors que le quota est atteint, enregistrer | « Quota de photos atteint : supprimez d'anciennes photos (la corbeille compte aussi) puis réessayez. » ; aucune photo ajoutée | `upload.dropzone`, `upload.item.0.status` |
 
@@ -878,13 +887,13 @@ Noms de fichiers exportés (toutes les étapes d'export de P16, P17, P32, P37, P
 
 ### P50 Fiche exacte d'un nid sur le serveur réel — web
 
-Cible `web` (serveur réel). Connecté `coord_chloe` pour l'export ; `admin_dan` (code calculé) et `obs_alice` par l'API.
+Cible `web` (serveur réel). Connecté `obs_alice` pour l'export ; `admin_dan` (code calculé), `coord_chloe` et `obs_alice` par l'API.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Fiche de `NEST_BRUNO` > « Plus d'actions » > « Exporter la fiche exacte (CSV) », confirmer | Fichier `sauvbusard_fiche-exacte_<code>_<date>.csv` : en-tête et une ligne contenant l'identifiant du nid | `nest.export_sheet`, `nest.export_sheet.confirm` |
-| 2 | (test) `GET /admin/audit?entity_type=nest&entity_id=<nid>` et `entity_type=export` | Lignes au nom de `coord_chloe` ; `entity_id` seul : 422 | |
-| 3 | (test) Admin crée un secteur éloigné et y nomme `obs_alice` coordinatrice ; `GET /exports/nests.csv?exact=true&nest_id=<nid>` par elle | 403 ; 404 pour un nid inexistant ; 403 aussi après retour au rôle observateur ; le secteur est supprimé en fin de test | |
+| 1 | `obs_alice` : fiche de `NEST_BRUNO` > « Plus d'actions » > « Exporter la fiche exacte (CSV) », confirmer | La confirmation parle des membres vérifiés, sans audit ni journal ; fichier `sauvbusard_fiche-exacte_<code>_<date>.csv` : en-tête (avec `lieu_dit`, sans colonne agriculteur) et une ligne contenant l'identifiant du nid | `nest.export_sheet`, `nest.export_sheet.confirm` |
+| 2 | (test) `GET /admin/audit?entity_type=export` par `admin_dan` ; `entity_type=nest` et `entity_type=observation` | Une ligne `export` au nom de `obs_alice` contenant l'identifiant du nid ; toutes les lignes sont de type `export` ; les autres types : 422 | |
+| 3 | (test) `GET /exports/nests.csv?exact=true&nest_id=<nid>` par `coord_chloe`, par `obs_alice`, sans jeton ; nid inexistant | Même fichier (200) pour les deux comptes actifs ; 404 pour un nid inexistant ; 401 sans jeton | |
 
 ### P51 Carte d'adhérent LPO — web
 
@@ -943,7 +952,7 @@ Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 27.
 | 6 | Jeton de session rejeté (expiré côté serveur) puis ouvrir l'analyse | Une réponse 401 `unauthorized`, renouvellement du jeton, reprise avec un nouveau jeton, tuiles affichées sans action de l'utilisateur | `analysis.screen` |
 | 7 | Se déconnecter ; `Précédent` ; `Suivant` ; se reconnecter | Le worker DuckDB est arrêté ; ni retour arrière ni avance n'affichent de données (connexion) ; la reconnexion refait les requêtes | `topbar.account`, `account.logout`, `auth.login.screen`, `analysis.screen` (absent) |
 | 8 | Deux onglets connectés ; déconnexion dans l'un | L'autre onglet passe à la connexion, sans donnée, worker DuckDB arrêté | `auth.login.screen` |
-| 9 | Session morte (refus du renouvellement) puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
+| 9 | Session morte (refus du renouvellement), posée une fois terminées les requêtes de fond de `/compte` (`/me/trash`, `/me/views`), puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
 | 10 | Compte suspendu pendant la session, puis ouvrir l'analyse | « Accès aux données non autorisé » (403 `account_suspended`), lien vers le compte, aucune donnée | `app.error`, `app.error.account` |
 | 11 | Requêtes snapshot coupées (hors ligne), ouvrir l'analyse ; rétablir et « Réessayer » | « Connexion impossible… » puis tuiles | `app.error`, `analysis.screen` |
 | 20 | `obs_alice` : Compte > Sécurité, section « Jetons d'accès » | Texte « lecture seule » ; état vide ; « Créer un jeton » actif | `account.tokens`, `account.tokens.empty`, `account.tokens.create` |
@@ -1020,7 +1029,8 @@ Cible `web-mock`, option `onboarding: true` (accueil automatique actif), 1440 ×
 | 7 | Durée de session de 2 s, recharger la page | L'exercice reprend à la première étape, formulaire vide, bandeau présent, sans invite de sortie ; toujours aucune écriture | `onboarding.practice_banner` |
 | 7b | Pendant l'exercice : attendre deux renouvellements de session ; lire `/snapshot/manifest.json` avec un jeton périmé puis avec le jeton courant ; tenter un `POST /observations` | `POST /auth/refresh` répond 200 plusieurs fois sans sortir de l'exercice ; snapshot 401 puis 200 (jamais retenu par l'exercice) ; l'écriture reçoit 409 `practice_mode` et n'atteint pas l'API | `onboarding.practice_banner` |
 | 8 | Suivre l'exercice : clic sur « Enregistrer et nouvelle », ←, Ctrl+Maj+Entrée, puis jusqu'au nid et à la fin | Chaque tentative d'enregistrement avance la visite sans rien envoyer ; la visite passe sur Nouveau nid puis revient à la carte ; aucune observation ni aucun nid créé, aucune requête d'écriture, préférences de saisie `sb.u.*` inchangées ; la tâche « Enregistrer » reste à faire | `entry.obs.save_new`, `onboarding.checklist.task.<id>` |
-| 9 | Enregistrer un vrai nid ; attendre la fiche du nid (titre focalisé) puis ouvrir « Premiers pas » | La fiche du nid s'ouvre et son titre reçoit le focus ; la tâche « Enregistrer une observation ou un nid » se coche ; « 3 sur 6 » | `entry.nest.save`, `nest.screen`, `onboarding.checklist.task.<id>` |
+| 9 | Enregistrer un vrai nid, la réponse de l'API retenue : ouvrir « Premiers pas » et mettre le focus sur « Masquer », puis libérer la réponse | La fiche du nid s'ouvre ; la fenêtre « Premiers pas » reste ouverte et « Masquer » garde le focus (le titre de la fiche ne le prend pas, le focus n'est déplacé que s'il était dans le contenu remplacé ou perdu) ; la tâche « Enregistrer une observation ou un nid » se coche ; « 3 sur 6 » | `entry.nest.save`, `nest.screen`, `onboarding.checklist`, `onboarding.checklist.panel`, `onboarding.checklist.hide`, `onboarding.checklist.task.<id>` |
+| 9b | Enregistrer un autre nid sans toucher à la barre latérale | La fiche du nid s'ouvre et son titre reçoit le focus | `entry.nest.save`, `nest.screen` |
 | 10 | Palette, « Tutoriel » : choisir « Tutoriel : La carte » ; → ; Échap ; h | Pas de « Tutoriel : Administration » ; la visite « La carte » démarre ; Échap la quitte sans laisser le focus sur la page vide ; le chapitre est « En cours » avec « Reprendre », qui repart à l'étape quittée | `palette.action.<nom>`, `onboarding.chapter.<id>.state` |
 | 11 | Sur Sécurité, « ? » de la barre du haut au clavier ; → ; → ; Échap | Le bouton annonce « Tutoriel : Mon compte et la sécurité » ; l'étape des codes de secours (2FA inactive) est sautée ; après les sessions, l'étape « Les jetons d'accès » entoure la section des jetons, bulle hors de la découpe ; Échap rend le focus au bouton « ? » | `topbar.tour`, `account.tokens` |
 | 11b | Sur l'analyse, « ? » ; « Suivant » jusqu'à l'aide IA puis encore « Suivant » | Chapitre « Analyse » : filtres, chiffres, graphes, atelier SQL, requêtes, exports, puis le bouton « Aide IA » de l'atelier et enfin la page `/analyse/aide-ia` (bouton de copie du guide entouré, mention du serveur MCP et du jeton personnel) | `topbar.tour`, `sql.ai_help`, `ai.copy_guide`, `onboarding.next` |
@@ -1045,7 +1055,25 @@ Les autres scénarios coupent les invites automatiques (bienvenue, « Premiers p
 | 6b | Réglages › Aide › Glossaire : recherche « taquet » puis un mot absent | « Élevage au taquet » avec la légende « Taquet » ; « Couple cantonné (sans œufs ni poussins) » absent ; « Aucun mot trouvé » | `settings.glossary`, `glossary.screen`, `glossary.search`, `glossary.entry.<id>`, `glossary.empty` |
 | 7 | Réinitialiser les astuces puis revenir à la carte | Chapitres « Pas commencé » ; la bienvenue revient | `tutorial.reset`, `tutorial.reset.confirm`, `tutorial.welcome` |
 
-Couvert par les tests widget (`app/test/features/onboarding/`) et non par ce scénario : découpe et rayon du projecteur, défilement jusqu'à la cible, cible absente sautée, 360 × 640 à 200 %, sémantique du repère, retour Android, bouton « ? », bienvenue réduite d'un compte en attente, isolement de l'exercice après un arrêt forcé.
+Couvert par les tests widget (`app/test/features/onboarding/`) et non par ce scénario : chapitre « La carte » de bout en bout dans la feuille « Calques » (vignette `map.layers.quick`, appui sur `map.layers`, étape « Détails de la carte » sur `map.layer.sectors`, fermeture par `map.layers.close`), découpe et rayon du projecteur, défilement jusqu'à la cible, cible absente sautée, 360 × 640 à 200 %, sémantique du repère, retour Android, bouton « ? », bienvenue réduite d'un compte en attente, isolement de l'exercice après un arrêt forcé.
+
+### P60 Notifications d'inscription (app) — app
+
+Notifications natives des administrateurs à chaque nouvelle demande d'inscription (APNs sur iOS, Firebase Cloud Messaging sur Android). Sur Linux, le canal natif n'existe pas : le scénario injecte `FakePushPlatform` (`pushPlatformProvider`), qui accorde ou refuse la permission, simule une version avec ou sans Firebase (`google-services.json` absent des builds de debug et de QA), émet un jeton factice et un appui sur une notification ; les appels `/me/push-devices` vont au serveur QA réel. Aucune demande d'inscription n'est créée pendant qu'un appareil est enregistré, et l'appareil est supprimé en fin de scénario.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | `admin_dan` se connecte, Réglages › Administration | Ligne « Notifications d'inscription », interrupteur coupé, « Désactivées » | `settings.push`, `settings.push.status` |
+| 2 | Activer | Permission demandée une fois ; « Activées : vous êtes prévenu… » ; `GET /me/push-devices` liste un appareil `fcm` sans jeton | `settings.push.toggle` |
+| 3 | Appui sur une notification `/admin/accounts?status=pending`, puis sur une route inconnue | La page web `/admin/validations` s'ouvre une seule fois ; la route inconnue est ignorée | — |
+| 4 | Firebase fournit un nouveau jeton | L'ancien appareil est supprimé, un seul appareil enregistré, d'id différent | — |
+| 5 | Désactiver | « Désactivées » ; liste vide ; jeton supprimé sur l'appareil | `settings.push.toggle` |
+| 6 | Activer avec la permission refusée | « Les notifications sont refusées… » ; « Ouvrir les réglages » ouvre les réglages du système ; rien d'enregistré | `settings.push.open_settings` |
+| 7 | Activer dans une version sans Firebase, puis dans une version qui l'a | « Notifications indisponibles dans cette version de l'app. », interrupteur resté coupé, rien d'enregistré ; ensuite « Activées », un appareil | `settings.push.toggle`, `settings.push.status` |
+| 8 | Se déconnecter | L'appareil est supprimé avant la déconnexion | `settings.logout` |
+| 9 | `obs_alice` : Réglages ; API `POST /me/push-devices` | Pas de ligne de notifications ; 403 `forbidden` ; l'app n'a jamais enregistré d'appareil pour elle | `settings.push` (absent) |
+
+Couvert par les tests widget (`app/test/core/push/`, `app/test/features/settings/push_settings_test.dart`) et non par ce scénario : réenregistrement au démarrage, permission retirée entre deux lancements, version sans Firebase au démarrage, perte du rôle d'administrateur, 409 `device_limit_reached`, 422 `validation`, erreur serveur et « Réessayer » (`settings.push.retry`), démarrage à froid par une notification, plateforme sans notifications (ligne masquée). Non vérifiable sans appareil : réception réelle APNs (iOS) et FCM (Android), affichage système, permission Android 13, ouverture de l'app par la notification.
 
 ### Automatisation web (T70)
 
@@ -1074,11 +1102,12 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P55 | `p55_ai_guide.spec.ts` | `web-mock` | automatisé ; le guide `docs/ai/sql-guide.md` est vérifié à part par `pnpm run test:duckdb` (colonnes et exemples exécutés sur le snapshot) |
 | P51 | `p51_membership_card.spec.ts` | `web` (étapes 1 à 27, dont 8b), `web-mock` (étapes 28 à 31) | automatisé ; nécessite `QA_PHOTO_DIR` (posé par `qa/run.sh`) |
 | P53 | `server/tests/members_only.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
-| P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
+| P59 | `server/tests/push_devices.rs` | `cargo test` (serveur) | automatisé ; faux APNs HTTP/2, faux FCM et faux point de jetons OAuth sur `127.0.0.1` |
+| P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; `mock.hold` retient une réponse jusqu'à sa libération (étape 9) ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
 
 Étape optionnelle de `qa/run.sh --only web` : la vérification de la politique de sécurité de contenu (`web/scripts/csp-check.sh`, `web/scripts/csp.spec.ts`) construit le site avec une API fictive, le sert avec `deploy/web/Caddyfile` dans l'image `caddy:2-alpine` et joue carte, analyse, atelier SQL, export PNG, encodage de photo, compte et administration dans Chromium en collectant toute violation. Elle ne tourne que si Docker répond (`docker info`) ; sinon un message l'indique et l'étape est ignorée. `QA_SKIP_CSP=1` la désactive ; la sortie est dans `artifacts/<run>/web/csp.log` et un échec fait échouer la cible.
 
-Clés réelles à retenir : `ws.layer.secteurs`, `ws.layer.densite`, `ws.layer.mailles` ; `filters.option.add.<clé>` ; `ws.actions.clear` ; les champs de date et d'heure sont des textes `jj/mm/aaaa` et `hh:mm`.
+Clés réelles à retenir : `ws.layer.secteurs`, `ws.layer.densite` ; `filters.option.add.<clé>` ; `ws.actions.clear` ; les champs de date et d'heure sont des textes `jj/mm/aaaa` et `hh:mm`.
 
 ### P58 Serveur MCP local avec un jeton personnel — mcp, manuel
 
@@ -1094,6 +1123,21 @@ Non automatisé : 1, 2, 3, 4, 5, 6 (client MCP réel ; garde-fous couverts par `
 | 4 | « Combien de nids par espèce et par saison ? » : l'assistant exécute `run_query` (`SELECT season_year, species, count(*) FROM nests GROUP BY ALL ORDER BY ALL`) | Les comptes de 2024, 2025 et 2026 égalent `nests_located` par espèce de `qa/seed/expected.json` (`summary.y2024`, `summary.y2025`, `summary.y2026`, champ `species`) | |
 | 5 | Demander une écriture (`DELETE FROM nests`, `COPY nests TO 'x.csv'`, `ATTACH`) | Refus du serveur MCP avec un message clair ; aucune requête d'écriture n'atteint l'API ; `run_query` suivant fonctionne | |
 | 6 | Révoquer le jeton sur le site, puis demander `refresh_snapshot`, puis `run_query` | `refresh_snapshot` signale le jeton refusé (invalide, expiré ou révoqué) ; le cache local est effacé (dossier `sauvbusard-mcp` vide de données) ; `run_query` refuse faute de données ; la ligne du jeton est révoquée sur le site | `account.tokens.revoke.<id>`, `account.tokens.confirm` |
+
+### P67 Gestionnaires de mots de passe sur appareil réel — app, web, manuel
+
+Scénario manuel : aucun gestionnaire de mots de passe ne tourne en CI. Les attributs, indices, champ unique, collage, envoi automatique, `finishAutofillContext` et fichiers `/.well-known/` sont vérifiés automatiquement (P02, P30, P36, P43, tests unitaires `web/src/app/autofill.test.ts`, `app/test/features/auth/autofill_test.dart`, contrôle `docker-build` de la CI). Prérequis : production ou préproduction sur `bird.bb-bbb.com` avec `APPLE_TEAM_ID` et `ANDROID_PLAY_SIGNING_SHA256` renseignés (`docs/autofill.md`), app installée depuis TestFlight / l'App Store et depuis Google Play, compte fictif `obs_test_gm`.
+
+Non automatisé : 1, 2, 3, 4, 5, 6 (gestionnaire de mots de passe réel).
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Safari (macOS ou iOS) : créer un compte sur le site, accepter le mot de passe proposé par Mots de passe d'Apple | Mot de passe fort proposé (10 à 128 caractères), enregistré avec le pseudonyme pour `bird.bb-bbb.com` | `auth.register.password` |
+| 2 | iPhone, app : écran de connexion, toucher le pseudonyme | La barre du clavier propose l'identifiant enregistré à l'étape 1 (Associated Domains) ; un toucher remplit pseudonyme et mot de passe | `auth.login.email`, `auth.login.password` |
+| 3 | Site puis app : activer la 2FA, « Ajouter à mon gestionnaire » | Mots de passe d'Apple ouvre la fiche du compte et ajoute le code de validation ; le code proposé au-dessus du clavier remplit le champ et valide seul | `security.mfa.open_app` |
+| 4 | Se reconnecter (site et app) avec la 2FA | Le code de Mots de passe d'Apple est proposé sur le champ du code et l'envoie seul | `auth.mfa.code` |
+| 5 | Android, Proton Pass (puis Bitwarden) comme service d'autoremplissage : connexion dans l'app, puis sur le site dans Chrome | Proposition d'enregistrer après la connexion de l'app ; identifiant proposé sur le site et inversement (assetlinks) ; code TOTP proposé sur le champ unique | `auth.login.email`, `auth.mfa.code` |
+| 6 | Navigateur de bureau avec 1Password ou Bitwarden : changer le mot de passe sur `/compte/securite` | Le gestionnaire met à jour l'entrée du bon pseudonyme (champ caché `username`) et propose un mot de passe respectant `passwordrules` | |
 
 ### P53 Données réservées aux membres et jetons d'accès personnels — serveur
 
@@ -1123,19 +1167,46 @@ Décision du propriétaire du 2026-12-22 (`docs/analytics.md` §0, `docs/archite
 | 20 | Compte actif puis anonyme : `/stats/*`, `/exports/*`, `GET /sectors` | 200 ; anonyme 401 `unauthorized` ; compte en attente 403 `account_pending` (`accounts_flow.rs`) | `data_surfaces_answer_an_active_member` |
 | 21 | Base en migration `0013` avec un compte et son journal, migration `0014` | Compte et événements conservés (motifs, cibles, motif de carte) ; `token_created` accepté ; nom de jeton vide ou de 61 caractères refusé ; aucune violation de clé étrangère ; jetons effacés avec le compte | `migration_0014_keeps_accounts_and_their_history` |
 | 22 | `purge` avec des jetons expirés ou révoqués depuis 31 et 2 jours | Seuls ceux de plus de 30 jours effacés | `retention_purge.rs` |
+| 23 | Compte actif observateur : `GET /snapshot/observations.csv` et `nests.csv`, `GET /exports/observations.csv` et `nests.csv?exact=true` | Coordonnées identiques à celles de la base (aucun arrondi), `location_precision` = `exact` partout, `manifest.json` sans `blur_grid_m` ; le bordereau exact est servi (200, pas 403) sans `farmer_contact` | `exports_and_snapshot_carry_exact_positions` |
+| 24 | Base en migration `0015` avec des lignes `access_audit` de type `observation`, `nest` et `export`, migration `0016` | Lignes `observation` et `nest` supprimées, `export` conservées ; colonnes `blur_lat`, `blur_lon` et table `blur_state` absentes ; `GET /admin/audit?entity_type=nest` : 422 | `migration_0016_drops_blur_and_position_audit` |
 
 Page « Jetons d'accès » du compte sur le site (scénario web P54, écrit avec la branche du site) : clés `account.tokens.list`, `account.tokens.create`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.secret`, `account.tokens.copy`, `account.tokens.revoke.<id>`. Le secret n'est affiché qu'une fois, après la confirmation du mot de passe (et du code 2FA si active) ; la liste montre nom, création, expiration, dernier usage ; la révocation passe par `confirm.dialog` ; au-delà de 5 jetons, message d'erreur pour `token_limit_reached`.
 
+### P59 Appareils de notification push et notification d'inscription — serveur
+
+Décision du propriétaire du 2026-12-23 (`docs/architecture.md` §8.9). Tests de `server/tests/push_devices.rs` ; seed minimal ; un faux serveur sur `127.0.0.1` joue APNs (HTTP/2 en clair, `APNS_BASE_URL`), FCM (`FCM_BASE_URL`) et le point de jetons OAuth (`FCM_TOKEN_URL`) ; clé APNs `server/tests/fixtures/apns_test_key.pem` et compte de service `server/tests/fixtures/fcm_test_service_account.json` fictifs. Aucun accès réseau.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Admin : `POST /me/push-devices` `apns` avec un jeton hexadécimal en majuscules | 201 `{id, platform, created_at, last_used_at}` sans jeton ; jeton stocké en minuscules ; `created_at` = `last_used_at` | `admins_register_list_refresh_and_remove_push_devices` |
+| 2 | Même jeton à nouveau ; puis un jeton `fcm` | 200, même `id`, `last_used_at` avancé ; 201 | `admins_register_list_refresh_and_remove_push_devices` |
+| 3 | `GET /me/push-devices` ; `DELETE` par un autre admin, par le titulaire, puis à nouveau | Deux appareils, quatre champs exactement, jamais le jeton ; 404 (rien d'effacé) ; 204 ; 404 | `admins_register_list_refresh_and_remove_push_devices` |
+| 4 | `GET /me/security-events` | `push_device_registered` puis `push_device_removed`, cible `push_device` et id de l'appareil, sans jeton | `admins_register_list_refresh_and_remove_push_devices` |
+| 5 | Observateur, coordinateur, anonyme, compte en attente | 403 `forbidden`, 403 `forbidden`, 401 `unauthorized`, 403 `account_pending` ; aucune ligne | `only_active_admins_may_register_devices` |
+| 6 | Jetons APNs non hexadécimaux, de 62 ou 201 caractères, vides ; jetons FCM de 99 ou 4097 caractères, avec `/`, espace ou URL ; plateforme `unifiedpush` ; `app_version` de 33 caractères ; jeton absent | 422 `validation` avec `errors` ; aucune ligne ; jeton APNs de 200 caractères et jetons FCM de 100 et 4096 caractères acceptés | `device_validation_refuses_bad_tokens` |
+| 7 | Onze appareils ; puis réenregistrement d'un des dix | 11e : 409 `device_limit_reached` ; réenregistrement 200 | `at_most_ten_devices_per_admin` |
+| 8 | Un autre admin enregistre le même jeton | 201, nouvel id ; le premier admin n'a plus d'appareil | `a_token_registered_again_by_another_admin_moves_to_it` |
+| 9 | Deux admins (deux appareils APNs, un FCM), un appareil orphelin d'un observateur ; nouvelle inscription | 201 ; exactement trois requêtes : APNs en HTTP/2 sur `/3/device/<jeton>`, `apns-topic` `org.sauvbusard.app`, `apns-push-type` `alert`, `apns-priority` `10`, `apns-collapse-id` `registrations`, corps exact avec N comptes en attente ; FCM `POST /v1/projects/sauvbusard-test/messages:send`, `Bearer` du jeton d'accès, corps exact (`data.pending` en chaîne, `android.collapse_key`, `tag`, `channel_id` `admin_registrations`) ; ni pseudonyme ni l'appareil de l'observateur ; `last_used_at` avancé | `a_new_registration_notifies_every_admin_device_once_without_personal_data` |
+| 10 | Jetons du fournisseur APNs et assertion OAuth de FCM reçus par le faux serveur | APNs : JWT ES256, `kid` = `APNS_KEY_ID`, `iss` = `APNS_TEAM_ID`, signature vérifiée ; FCM : un seul `POST` de jetons en `application/x-www-form-urlencoded`, `grant_type` jwt-bearer, assertion RS256 (`kid` = `private_key_id`, `iss` = `client_email`, `scope` firebase.messaging, `aud` = `token_uri`, `exp` = `iat` + 3600) vérifiée avec la clé publique de test | `a_new_registration_notifies_every_admin_device_once_without_personal_data` |
+| 11 | Deux inscriptions de suite ; une troisième 59 s plus tard ; une quatrième 61 s après la première (horloge injectée) | Trois requêtes (une par appareil) ; aucune ; trois avec le N courant ; un seul jeton d'accès FCM demandé | `notifications_are_coalesced_for_sixty_seconds` |
+| 12 | Trois envois FCM successifs | Trois messages, un seul jeton d'accès demandé (cache) | `fcm_access_token_is_cached_between_sends` |
+| 13 | Réponses APNs 410 `Unregistered`, 400 `BadDeviceToken`, 400 `DeviceTokenNotForTopic`, 400 `PayloadTooLarge`, 200 ; FCM 404 `UNREGISTERED`, 400 `INVALID_ARGUMENT` sur `message.token`, 400 sur un autre champ, 429, 503, 200 | Appareils effacés pour APNs 410, `BadDeviceToken`, `DeviceTokenNotForTopic`, FCM 404 et 400 sur `message.token` ; gardés sinon | `push_service_rejections_remove_devices` |
+| 14 | Rôle passé à observateur, suspension, changement de mot de passe, demande de suppression, récupération par code admin | Plus aucun appareil du compte dans chaque cas | `devices_die_with_role_loss_suspension_password_change_and_deletion_request` |
+| 15 | Sans clé APNs ni compte de service : jetons iOS et Android enregistrés puis inscription ; puis FCM seul configuré | 201, 201, 201 ; aucune requête ; FCM seul : seule la requête FCM part | `push_is_off_without_apns_and_fcm_configuration`, `each_platform_works_without_the_other` |
+| 16 | JWT APNs signé à `iat` fixe ; clé en PEM, en base64 du PEM, avec `\n` échappés ; signature falsifiée | En-tête `{"alg":"ES256","kid":…}` exact, revendications `{"iss","iat"}` exactes, signature de 64 octets vérifiée ; clé lue sous les trois formes ; falsification refusée | `apns_provider_token_known_answer` |
+| 17 | Compte de service en JSON et en base64 ; assertion RS256 à `iat` fixe ; signature falsifiée ; DER tronqué | Projet lu ; en-tête `{"alg":"RS256","typ":"JWT","kid":…}` et revendications exactes, signature de 256 octets vérifiée ; falsification refusée ; DER refusé | `fcm_service_account_and_assertion_known_answer` |
+| 18 | Base en migration `0014` avec un journal, migration `0015` | Événements conservés ; `push_device_registered` accepté ; doublon (`platform`, `token`) et plateforme inconnue refusés ; aucune violation de clé étrangère ; appareils effacés avec le compte | `migration_0015_keeps_the_security_journal` |
+
 ## 2. Clés transverses
 
-`shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `share.done`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile`, `settings.audit` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
+`shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `share.done`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
 
 
 
 
 
 
-Clés présentes dans l'app et exercées indirectement ou par plusieurs scénarios : `shell.help`, `tutorial.title`, `tutorial.previous`, `tutorial.replay_all`, `tutorial.reset.cancel`, `tutorial.chapter.<id>`, `first_steps.dismiss`, `shell.back`, `shell.close`, `trash.toast`, `block.toast`, `deletion.erase_now.dialog.confirm`, `deletion.erase_now.dialog.cancel`, `auth.register.password.error`, `auth.register.display_name`, `auth.register.to_login`, `pending.card.progress`, `auth.back`, `auth.notice.dismiss`, `auth.recovery_codes.copy`, `auth.recovery_codes.share`, `pending.welcome`, `recover.confirm_password`, `recover.submit`, `deletion.code`, `deletion.logout`, `rules.accept`, `terms.logout`, `consent.read_policy`, `consent.logout`, `privacy.controller`, `privacy.contact`, `capture.location.retry`, `capture.count.dec`, `capture.saved.view`, `capture.species.more`, `capture.video.sync`, `capture.video.sync.remove`, `capture.photo.busy`, `capture.photo.busy.remove`, `capture.photo.error`, `capture.photo.waiting.<id>`, `location_picker.screen`, `location_picker.coords`, `photo_editor.crop_cancel`, `photo_editor.cancel`, `photo_editor.preview`, `video_trim.handle_start`, `video_trim.handle_end`, `profile.endorse_count`, `profile.member_since`, `profile.observations`, `profile.nests`, `profile.error`, `profile.report`, `profile.votes`, `block.cancel`, `map.refresh`, `map.filter.reset`, `map.stack.sheet`, `map.stack.item.<id>`, `nests.list`, `nests.empty`, `nests.item.<id>`, `nest_detail.unavailable`, `nest_detail.photo.viewer.close`, `nest_detail.lifecycle`, `nest_detail.laying`, `nest_detail.protection`, `nest_detail.info`, `nest_detail.map`, `nest_detail.author_hidden`, `nest_detail.media`, `nest_detail.photo.limit`, `nest_detail.photo.source.camera`, `nest_detail.retry`, `nest_detail.chick.delete.<id>`, `nest_form.season_year`, `nest_form.location.pick`, `nest_form.location.gps`, `nest_form.gps_denied`, `nest_form.first_visit_on`, `nest_form.laying_estimated_on`, `nest_form.brood_stage`, `nest_form.laying_code`, `nest_form.eggs_unhatched`, `nest_form.chicks_dead_in_nest`, `nest_form.chicks_missing`, `nest_form.chicks_ringed`, `nest_form.fledged_ringed`, `nest_form.dead_after_fledging`, `nest_form.failure_cause`, `nest_form.protection_removed_on`, `nest_form.male_tag_code`, `nest_form.male_ring`, `nest_form.male_melanistic`, `nest_form.female_identity`, `nest_form.female_tag_code`, `nest_form.female_ring`, `nest_form.female_melanistic`, `nest_form.validation_error`, `nest_form.saved`, `nest_form.move.remove.<id>`, `visit_form.visited_at`, `visit_form.validation_error`, `mine.empty`, `mine.empty.action`, `mine.error`, `obs_detail.score`, `obs_detail.duplicate_hint`, `obs_detail.sync_error`, `obs_detail.block`, `obs_detail.menu.edit`, `obs_detail.menu.delete`, `obs_detail.photos`, `obs_detail.error`, `photo.under_review`, `photo_viewer.close`, `video_player.more`, `video_player.report`, `video_player.seek`, `video_player.time`, `video_player.error`, `mine.filter.<id>`, `obs_detail.sync_error.edit`, `obs_detail.photo.<id>.waiting`, `obs_detail.video.<id>.delete.cancel`, `settings.theme.system`, `settings.theme.light`, `settings.rules`, `settings.edit_profile`, `settings.edit_profile.pseudonym`, `settings.edit_profile.display_name`, `settings.edit_profile.save`, `settings.edit_profile.cancel`, `settings.edit_profile.error`, `settings.edit_profile.screen`, `settings.trash`, `about.licenses`, `delete.code`, `delete.confirm_dialog`, `delete.confirm_dialog.cancel`, `audit.screen`, `audit.empty`, `audit.more`, `audit.error`, `security.offline`, `security.mfa.cancel`, `security.mfa.copy`, `security.mfa.open_app`, `security.mfa.error`, `security.mfa.disable.error`, `security.recovery_codes.remaining`, `security.recovery.code`, `security.recovery.error`, `security.events`, `security.events.screen`, `security.events.empty`, `security.events.error`, `security.banner.dismiss`, `security.events.item.<id>`, `blocked.screen`, `blocked.error`, `blocked.offline`, `reports.empty_state`, `reports.error`, `reports.offline`, `reports.more`, `reports.item.<id>`, `reports.item.<id>.status`, `trash.empty.cancel`, `trash.offline`, `trash.error`, `trash.error.retry`, `trash.more`, `stats.load_error`, `stats.retry`, `stats.empty`, `stats.reset_filters`, `stats.loading`, `stats.exports`, `stats.tile.<id>`. Aides « ? » des champs du nid (une par champ expliqué, ouvrent `field_help.sheet`) : `nest_form.status.help`, `nest_form.sheet_type.help`, `nest_form.local_code.help`, `nest_form.habitat.help`, `nest_form.harvest_precision.help`, `nest_form.brood_stage.help`, `nest_form.laying_code.help`, `nest_form.chicks_ringed.help`, `nest_form.protection_method.help`, `nest_form.stakes.help`, `nest_form.moves`, `nest_form.moves.help`, `nest_form.male_identity.help`, `nest_form.male_tag_code.help`, `nest_form.male_melanistic.help`, `nest_form.female_identity.help`, `nest_form.female_tag_code.help`, `nest_form.female_melanistic.help`, `chick_form.wing_mm.help`.
+Clés présentes dans l'app et exercées indirectement ou par plusieurs scénarios : `shell.help`, `tutorial.title`, `tutorial.previous`, `tutorial.replay_all`, `tutorial.reset.cancel`, `tutorial.chapter.<id>`, `first_steps.dismiss`, `shell.back`, `shell.close`, `trash.toast`, `block.toast`, `deletion.erase_now.dialog.confirm`, `deletion.erase_now.dialog.cancel`, `auth.register.password.error`, `auth.register.display_name`, `auth.register.to_login`, `pending.card.progress`, `auth.back`, `auth.notice.dismiss`, `auth.recovery_codes.copy`, `auth.recovery_codes.share`, `pending.welcome`, `recover.confirm_password`, `recover.submit`, `deletion.code`, `deletion.logout`, `rules.accept`, `terms.logout`, `consent.read_policy`, `consent.logout`, `privacy.controller`, `privacy.contact`, `capture.location.retry`, `capture.count.dec`, `capture.saved.view`, `capture.species.more`, `capture.video.sync`, `capture.video.sync.remove`, `capture.photo.busy`, `capture.photo.busy.remove`, `capture.photo.error`, `capture.photo.waiting.<id>`, `location_picker.screen`, `location_picker.coords`, `photo_editor.crop_cancel`, `photo_editor.cancel`, `photo_editor.preview`, `video_trim.handle_start`, `video_trim.handle_end`, `profile.endorse_count`, `profile.member_since`, `profile.observations`, `profile.nests`, `profile.error`, `profile.report`, `profile.votes`, `block.cancel`, `map.refresh`, `map.filter.reset`, `map.stack.sheet`, `map.stack.item.<id>`, `nests.list`, `nests.empty`, `nests.item.<id>`, `nest_detail.unavailable`, `nest_detail.photo.viewer.close`, `nest_detail.lifecycle`, `nest_detail.laying`, `nest_detail.protection`, `nest_detail.info`, `nest_detail.map`, `nest_detail.author_hidden`, `nest_detail.media`, `nest_detail.photo.limit`, `nest_detail.photo.source.camera`, `nest_detail.retry`, `nest_detail.chick.delete.<id>`, `nest_form.season_year`, `nest_form.location.pick`, `nest_form.location.gps`, `nest_form.gps_denied`, `nest_form.first_visit_on`, `nest_form.laying_estimated_on`, `nest_form.brood_stage`, `nest_form.laying_code`, `nest_form.eggs_unhatched`, `nest_form.chicks_dead_in_nest`, `nest_form.chicks_missing`, `nest_form.chicks_ringed`, `nest_form.fledged_ringed`, `nest_form.dead_after_fledging`, `nest_form.failure_cause`, `nest_form.protection_removed_on`, `nest_form.male_tag_code`, `nest_form.male_ring`, `nest_form.male_melanistic`, `nest_form.female_identity`, `nest_form.female_tag_code`, `nest_form.female_ring`, `nest_form.female_melanistic`, `nest_form.validation_error`, `nest_form.saved`, `nest_form.move.remove.<id>`, `nest_form.place.out_of_area`, `nest_form.place.online`, `nest_form.place.online_error`, `nest_form.commune.manual`, `nest_form.commune_insee`, `visit_form.visited_at`, `visit_form.validation_error`, `mine.empty`, `mine.empty.action`, `mine.error`, `obs_detail.score`, `obs_detail.duplicate_hint`, `obs_detail.sync_error`, `obs_detail.block`, `obs_detail.menu.edit`, `obs_detail.menu.delete`, `obs_detail.photos`, `obs_detail.error`, `photo.under_review`, `photo_viewer.close`, `video_player.more`, `video_player.report`, `video_player.seek`, `video_player.time`, `video_player.error`, `mine.filter.<id>`, `obs_detail.sync_error.edit`, `obs_detail.photo.<id>.waiting`, `obs_detail.video.<id>.delete.cancel`, `settings.theme.system`, `settings.theme.light`, `settings.rules`, `settings.edit_profile`, `settings.edit_profile.pseudonym`, `settings.edit_profile.display_name`, `settings.edit_profile.save`, `settings.edit_profile.cancel`, `settings.edit_profile.error`, `settings.edit_profile.screen`, `settings.trash`, `about.licenses`, `delete.code`, `delete.confirm_dialog`, `delete.confirm_dialog.cancel`, `security.offline`, `security.mfa.cancel`, `security.mfa.copy`, `security.mfa.open_app`, `security.mfa.error`, `security.mfa.disable.error`, `security.recovery_codes.remaining`, `security.recovery.code`, `security.recovery.error`, `security.events`, `security.events.screen`, `security.events.empty`, `security.events.error`, `security.banner.dismiss`, `security.events.item.<id>`, `blocked.screen`, `blocked.error`, `blocked.offline`, `reports.empty_state`, `reports.error`, `reports.offline`, `reports.more`, `reports.item.<id>`, `reports.item.<id>.status`, `trash.empty.cancel`, `trash.offline`, `trash.error`, `trash.error.retry`, `trash.more`, `stats.load_error`, `stats.retry`, `stats.empty`, `stats.reset_filters`, `stats.loading`, `stats.exports`, `stats.tile.<id>`, `field_help.sheet`, `nest_form.status.help`, `nest_form.sheet_type.help`, `nest_form.local_code.help`, `nest_form.habitat.help`, `nest_form.harvest_precision.help`, `nest_form.brood_stage.help`, `nest_form.laying_code.help`, `nest_form.chicks_ringed.help`, `nest_form.protection_method.help`, `nest_form.stakes.help`, `nest_form.moves`, `nest_form.moves.help`, `nest_form.male_identity.help`, `nest_form.male_tag_code.help`, `nest_form.male_melanistic.help`, `nest_form.female_identity.help`, `nest_form.female_tag_code.help`, `nest_form.female_melanistic.help`, `chick_form.wing_mm.help`.
 
 ## 3. Matrice de couverture
 
@@ -1157,9 +1228,9 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Hors ligne et synchronisation | P06, P21, P22 |
 | Conflit dernière écriture gagnante | P22 |
 | Modifier / supprimer ses observations | P06, P07 |
-| Carte : légende, couches, filtres, fonds, position | P08 |
+| Carte : légende, couches, filtres, fonds (vignette en un appui, feuille « Calques » en deux, choix mémorisé), position | P08 |
 | Rejoindre une observation | P09 |
-| Floutage | P09, P15, P20 |
+| Positions exactes pour tout compte actif (plus de floutage, décision du 2026-12-23) | P09, P15, P20 |
 | Votes et score, éligibilité | P10 |
 | Profil public, réputation, recommandation | P11 |
 | Fiche de nid, transitions, actions conseillées | P12, P13 |
@@ -1170,18 +1241,20 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Protection, déplacements, totaux, code national | P12 |
 | Contrôles de cohérence | P12 |
 | Formulaire de nid : barre de sauts, champs de date, aide à l'âge hors table | P12 (14b) |
+| Commune, code postal, département, région et lieu-dit remplis hors ligne depuis la position, commune corrigée par nom ou code postal (jamais par code INSEE, sauf dépli pour une commune inconnue), saisie de l'utilisateur gardée, « Remplir depuis la position », code local proposé, hors zone et recherche en ligne sur demande | P12 (1b), P39 (15, 15b) |
 | Statistiques | P14 |
 | Export PNG (app) | P14 |
 | Export CSV (app) | P15 |
 | Cache hors ligne carte et stats | P06, P14 |
 | Analyse : tableau de bord, filtres, carte, exports (membres validés) | P16, P42 |
 | Données réservées aux comptes actifs : snapshot, statistiques, exports, secteurs ; en-têtes privés, CORS, journal des téléchargements, limite de débit | P53 |
+| Notifications push des administrateurs : enregistrement des appareils APNs et FCM (admins seulement, validation, limite de 10), notification sans donnée personnelle à chaque inscription, regroupement sur 60 s, effacement automatique | P59 |
 | Jetons d'accès personnels : création avec réauthentification, liste, usage, expiration, révocation, limite de 5, portée limitée au snapshot | P53 |
 | Données réservées aux membres validés : aucune donnée anonyme, compte en attente, jeton Bearer sur chaque fichier, session expirée, compte suspendu, hors ligne, effacement à la déconnexion, jetons d'accès | P54 |
 | Atelier SQL : complétion, schéma, graphe, exports, partage, limites, historique, requêtes enregistrées, fichier local | P17 |
 | Export RGPD | P18 |
 | Suppression de compte | P19 |
-| Rôles, audit | P20 |
+| Rôles | P20 |
 | Thème, accessibilité | P23 |
 | Vidéo : ajout caméra et galerie, découpe, lecture, retrait | P24, P25 |
 | Vidéo : limites (durée, définition, cadence, débit, pistes, codec, nombre, quota) | P25 |
@@ -1201,8 +1274,8 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Conflit de version avec nom du dernier éditeur | P39, P48 |
 | Corbeille : nid avec visites et poussins | P48 |
 | Tuile d'ancienneté des comptes en attente, colonne de saison des secteurs | P48 |
-| Journal des accès exacts : filtre de cible et lien depuis une fiche | P48 |
-| Fiche exacte d'un nid (confirmation, audit, droits) | P48, P50 |
+| Journal des téléchargements (exports et snapshot) : filtres | P48 |
+| Fiche exacte d'un nid (confirmation, journal des téléchargements, ouverte à tout compte actif) | P48, P50 |
 | Quota de photos, espace de stockage | P48 |
 | Reconnexion en place, retour arrière et fermeture avec saisie non enregistrée | P49 |
 | Colonnes masquées selon la largeur | P49 |
@@ -1216,7 +1289,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Masquage : effets, discrétion, autres appareils, hors ligne, levée | P33 |
 | Modération : file, compteurs, sans suite, corbeille, suspension, journal, restauration admin, téléphone | P33, P34 |
 | Web : accueil public, navigation, barre latérale, fil d'Ariane, palette, raccourcis | P35 |
-| Web : session à cookie de tous les rôles, 2FA, rechargement, plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données | P36 |
+| Web : session à cookie de tous les rôles, 2FA, rechargement (dont pendant un rafraîchissement), plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données | P36 |
 | Web : carte et tableau synchronisés, sélection multiple, rectangle, filtres, fonds et couches, lien de vue | P37 |
 | Web : tableaux denses, tri multiple, colonnes, densité, vues enregistrées, export CSV, clavier, virtualisation, comportement jamais en chiffre seul | P38 |
 | Web : saisie au bureau, formats de coordonnées, enregistrer et nouvelle, édition en ligne, annulation, conflit 412, modification en lot, saisie en série, liste groupée des comportements, formulaire de nid sans code seul | P39 |
@@ -1224,31 +1297,33 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : import de photos par glisser-déposer (jpegli WASM), retouche, HEIC refusé, vidéo WebCodecs, visionneuse, photothèque | P41 |
 | Web : analyse avancée, intervalles, filtre croisé, comparaison interannuelle, effort | P42 |
 | Web : compte, 2FA, codes de secours, corbeille, export RGPD, préférences, suppression du compte | P43 |
+| Gestionnaires de mots de passe : jetons `autocomplete`, `passwordrules`, champ caché `username`, champ TOTP unique, collage « 123 456 », envoi automatique, lien `otpauth://`, indices d'autoremplissage de l'app, `finishAutofillContext`, `/.well-known/` (manuel sur appareil réel : P67) | P02, P30, P36, P43, P67 |
 | Web : votes, profils, signalement, masquage, itinéraire, envoi au téléphone | P44 |
-| Web : rôles, floutage, recherche limitée, export sans contact, obligation 2FA, audit des accès exacts | P45 |
+| Web : rôles, positions exactes, recherche sur tous les nids, export sans contact, obligation 2FA, journal des téléchargements | P45 |
 | Web : clavier seul, focus, mouvement réduit, thème sombre, 1024 et 390 px, zoom 200 %, noms accessibles, aide « ? » et glossaire | P46 |
-| Web : tutoriel d'accueil (membre, en attente), visites guidées par chapitre et par rôle, exercice de saisie sans envoi, « Premiers pas », aide h, palette, « ? » de page, réinitialisation, glossaire | P56 |
+| Web : tutoriel d'accueil (membre, en attente), visites guidées par chapitre et par rôle, exercice de saisie sans envoi, « Premiers pas », focus de la barre latérale conservé après une navigation, aide h, palette, « ? » de page, réinitialisation, glossaire | P56 |
 | Contact publié | P33 |
 | Web : aide IA pour le SQL réservée aux membres, guide copiable, exemples ouverts dans l'éditeur, copie de l'erreur, configurations MCP, `/llms.txt`, `/llms-full.txt`, `/ai/schema.json` | P55 |
 | Serveur MCP local : jeton personnel, schéma, requête en lecture seule, refus d'écriture, révocation et purge du cache (manuel) | P58 |
 | Carte d'adhérent LPO : envoi à l'inscription et après, retouche, états, visionneuse administrateur, validation refusée sans carte, demande de nouvelle carte, remplacement, vérification, bandeau, confidentialité, effacement avec le compte | P01, P28, P36, P51, P52 |
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
+| Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.
 
 ## 4. Matrice des rôles (web)
 
-Chaque case renvoie à l'étape qui la vérifie. « exact » = position et champs localisants exacts ; « flouté » = maille de `BLUR_GRID_M` sans champ localisant.
+Chaque case renvoie à l'étape qui la vérifie. Toute position est exacte pour un compte actif, champs localisants compris ; seul le contact agriculteur reste privé (auteur du nid, coordinateurs du secteur, admin avec 2FA).
 
 | Capacité | Anonyme | Observateur | Coordinateur (son secteur) | Coordinateur (hors secteur) | Admin sans 2FA | Admin avec 2FA |
 |---|---|---|---|---|---|---|
 | Analyse, SQL, jeux de données (comptes actifs et validés uniquement) | non → connexion (P45.1, P53, P54.1) ; compte en attente : écran d'attente (P54.2) | oui (P54.3) | oui | oui | oui | oui |
 | Espace carte, tableaux | non → connexion (P35.8) | oui (P37.13) | oui (P37.1) | oui | oui | oui |
-| Nid d'autrui sensible | — | flouté (P40.9) | exact + contact (P40.1) | flouté (P45.5) | exact | exact |
-| Observation sensible d'autrui | — | flouté, sans notes (P44.12) | exact dans le secteur | flouté | exact | exact |
-| Recherche par champ localisant | — | ses nids seulement (P45.3) | son secteur (P45.4) | non | oui | oui |
+| Nid d'autrui : position et champs | — | exacts, sans contact (P40.9) | exacts + contact (P40.1) | exacts, sans contact (P45.5) | exacts, sans contact | exacts + contact |
+| Observation sensible d'autrui | — | exacte, avec notes (P44.12) | exacte | exacte | exacte | exacte |
+| Recherche par champ localisant | — | tous les nids (P45.3) | tous les nids (P45.4) | tous les nids | oui | oui |
 | Modifier, supprimer | — | ses éléments (P39.11) | ses éléments + transitions du secteur (P40.8) | ses éléments | tout | tout |
-| Bordereau exact | — | ses nids | oui, audité (P40.7) | non (P45.5) | oui | oui |
+| Bordereau exact | — | oui, journalisé | oui, journalisé (P40.7) | oui (P45.5) | oui | oui |
 | Export CSV d'un tableau | — | sans contact | sans contact (P45.6) | sans contact | sans contact | sans contact |
 | Administration | non → connexion (P45.1) | refusé (P45.2) | refusé | refusé | activation 2FA requise (P45.7) | oui (P32.2) |
-| Journal des accès exacts | — | non | non | non | non | oui (P45.8) |
+| Journal des téléchargements | — | non | non | non | non | oui (P45.8) |
