@@ -1,6 +1,6 @@
 import { test, expect } from './support/step'
 import { expectAccountHint, expectOneTimeCodeInput, paste, tid } from './support/web'
-import { apiUrl, dataset } from './support/seed'
+import { apiUrl, dataset, password } from './support/seed'
 import { freshTotp, login, logout, serverLog } from './support/real'
 import { cardFile } from './support/card'
 
@@ -236,5 +236,71 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await tid(page, 'topbar.search').click()
     await tid(page, 'palette.input').fill('actualiser')
     await expect(tid(page, 'palette.action.refresh_snapshot')).toHaveCount(0)
+  })
+
+  const api = `${apiUrl}/api/v1`
+  const memberToken = async (): Promise<string> => (await (await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'obs_extra_1', password }) })).json()).access_token
+  const foreign = crypto.randomUUID()
+  const stamp = new Date(Date.now() - 60_000).toISOString()
+  const created = await fetch(`${api}/observations`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${await memberToken()}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ id: foreign, created_at: stamp, updated_at: stamp, observed_at: stamp, lat: 48.69012, lon: 6.18234, location_source: 'gps', species: 'cyaneus', sex: 'male', breeding_index: 0, tag_status: 'undefined', melanistic: false, count: 1, notes: '' }),
+  })
+  expect(created.status).toBe(201)
+  const memberSees = async () => (await fetch(`${api}/observations/${foreign}`, { headers: { authorization: `Bearer ${await memberToken()}` } })).status
+
+  await step('P36.17', 'Admin sans 2FA : corbeille d’autrui expliquée avant le clic', async () => {
+    await page.keyboard.press('Escape')
+    await expect(tid(page, 'palette.dialog')).toBeHidden()
+    await logout(page)
+    await login(page, 'admin_sans2fa')
+    await expect(tid(page, 'topbar.account')).toBeVisible()
+    await page.goto('/observations')
+    await tid(page, `grid.check.${foreign}`).check()
+    await expect(tid(page, `grid.cell.${foreign}.breeding_index`)).toHaveText('–')
+    await expect(tid(page, 'ws.actions.trash')).toBeDisabled()
+    await tid(page, 'ws.actions.trash').hover({ force: true })
+    await expect(page.getByRole('tooltip').filter({ hasText: 'Double authentification requise' })).toBeVisible()
+    await expect(tid(page, 'ws.actions.enable_mfa')).toHaveAttribute('href', '/compte/securite')
+    await page.goto(`/observations/${foreign}`)
+    await tid(page, 'panel.more').click()
+    await expect(tid(page, 'panel.trash')).toHaveCount(0)
+    await expect(tid(page, 'panel.trash_mfa')).toBeVisible()
+    await page.keyboard.press('Escape')
+    expect(await memberSees()).toBe(200)
+  })
+
+  await step('P36.18', 'Admin avec 2FA : modifie l’observation d’un autre membre', async () => {
+    await logout(page)
+    await login(page, 'admin_dan', { code: await freshTotp() })
+    await expect(tid(page, 'topbar.account')).toBeVisible()
+    await page.goto('/observations')
+    await tid(page, `grid.cell.${foreign}.count`).dblclick()
+    await tid(page, 'grid.editor').fill('5')
+    const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/batch') && (r.request().postData() ?? '').includes(foreign))
+    await tid(page, 'grid.editor').press('Enter')
+    expect((await saved).status()).toBe(200)
+    await expect(tid(page, `grid.cell.${foreign}.count`)).toHaveText('5')
+    await expect(page.getByText('Modification non autorisée.')).toHaveCount(0)
+    const record = await (await fetch(`${api}/observations/${foreign}`, { headers: { authorization: `Bearer ${await memberToken()}` } })).json()
+    expect(record.count).toBe(5)
+    expect(record.author_pseudonym).toBe('obs_extra_1')
+  })
+
+  await step('P36.19', 'Admin avec 2FA : met à la corbeille l’observation d’un autre membre', async () => {
+    await tid(page, `grid.check.${foreign}`).check()
+    await expect(tid(page, 'ws.actions.enable_mfa')).toHaveCount(0)
+    await tid(page, 'ws.actions.trash').click()
+    await tid(page, 'confirm.ok').click()
+    await expect(tid(page, `grid.row.${foreign}`)).toHaveCount(0)
+    await expect(tid(page, 'toast').filter({ hasText: 'mis à la corbeille' })).toBeVisible()
+    await expect(page.getByText('Modification non autorisée.')).toHaveCount(0)
+    expect(await memberSees()).toBe(404)
+    await page.goto('/admin/corbeille')
+    await tid(page, `admin.trash.purge.observation.${foreign}`).click()
+    await tid(page, 'admin.confirm.typed').fill('PURGER')
+    await tid(page, 'admin.confirm').click()
+    await expect(tid(page, `admin.trash.row.observation.${foreign}`)).toHaveCount(0)
   })
 })

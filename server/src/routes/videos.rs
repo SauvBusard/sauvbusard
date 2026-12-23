@@ -213,8 +213,8 @@ pub async fn delete(
         .ok_or_else(ApiError::not_found)?;
     if row.get::<String, _>("status") == "uploading" {
         let author: Option<String> = row.get("author_id");
-        actor.guard_foreign_admin(author.as_deref())?;
-        if !actor.is_author(author.as_deref()) && !actor.is_admin() {
+        actor.guard_any_content(author.as_deref())?;
+        if !actor.is_author(author.as_deref()) && !actor.can_edit_any_content() {
             return Err(ApiError::forbidden("forbidden"));
         }
         erase_upload(&state, &id).await?;

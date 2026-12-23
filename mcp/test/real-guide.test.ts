@@ -63,7 +63,7 @@ describe('real generated documentation (copy of the site build output)', () => {
     const nests = result.data.tables[0];
     expect(nests.description).toBeTruthy();
     const lat = nests.columns.find((c: { name: string }) => c.name === 'lat');
-    expect(lat.description).toContain('0,1 degré');
+    expect(lat.description).not.toContain('0,1 degré');
     expect(nests.columns.find((c: { name: string }) => c.name === 'species').description).toContain('Codes');
   });
 
@@ -75,7 +75,7 @@ describe('real generated documentation (copy of the site build output)', () => {
 
   const NEEDS_FILES = new Set(['E01']);
 
-  it.each(Array.from({ length: 27 }, (_, i) => `E${String(i + 1).padStart(2, '0')}`))('example %s runs through run_query with the coordinate guard on', async (id) => {
+  it.each(Array.from({ length: 27 }, (_, i) => `E${String(i + 1).padStart(2, '0')}`))('example %s runs through run_query', async (id) => {
     const example = examples.find((e) => e.id === id)!;
     const detail = await session.call('get_example', { id });
     expect(detail.isError).toBe(false);
@@ -86,6 +86,6 @@ describe('real generated documentation (copy of the site build output)', () => {
       return;
     }
     expect(result.isError, `${id}: ${result.text}`).toBe(false);
-    expect(result.data.notes.length > 0, id).toBe(id === 'E21');
+    expect(result.data.notes, id).toEqual([]);
   });
 });

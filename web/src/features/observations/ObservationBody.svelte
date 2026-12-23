@@ -20,7 +20,7 @@
   import { invalidate, mutate, useQuery } from '../../lib/data';
   import { lightboxItems, openLightbox } from '../../lib/media';
   import { problemMessage, session } from '../../lib/session/index.svelte';
-  import { viewerOf } from '../../lib/table/access';
+  import { needsAdminMfa, viewerOf } from '../../lib/table/access';
   import { breedingLabel, fullReference, labelOf, loadFullReference, speciesLabel } from '../../lib/table/reference.svelte';
   import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -218,6 +218,8 @@
     if (geo) list.push({ id: 'phone', label: 'Envoyer au téléphone', icon: SmartphoneIcon, testid: TID.sendToPhone, onselect: () => (phoneOpen = true) });
     if (view.canTrash)
       list.push({ id: 'trash', label: 'Mettre à la corbeille', icon: Trash2Icon, danger: true, separatorBefore: true, shortcut: 'Delete', testid: TID.trash, onselect: () => void trash() });
+    else if (needsAdminMfa(viewer, view.own ? 0 : 1))
+      list.push({ id: 'trash-mfa', label: 'Modifier ou mettre à la corbeille : activer la double authentification', icon: Trash2Icon, separatorBefore: true, testid: TID.trashMfa, onselect: () => navigate('/compte/securite') });
     return list;
   });
 

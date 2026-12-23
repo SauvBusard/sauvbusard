@@ -67,15 +67,17 @@ export function tokenRoutes({ p, method, body, state, current, auth, json, probl
   if (p === '/me/tokens' && method === 'GET') {
     if (!auth()) return true;
     const own = (state.tokens ?? []).filter((t) => t.user_id === current.id && !t.revoked);
-    json(200, own.map(({ id, name, created_at, expires_at, last_used_at }) => ({ id, name, created_at, expires_at, last_used_at })).reverse());
+    json(200, own.map(({ id, name, created_at, expires_at, last_used_at, scopes }) => ({ id, name, created_at, expires_at, last_used_at, scopes: scopes ?? ['read'] })).reverse());
     return true;
   }
   if (p === '/me/tokens' && method === 'POST') {
     if (!auth()) return true;
     const name = String(body?.name ?? '').trim();
     const days = body?.expires_in_days ?? 90;
-    if (name.length < 1 || name.length > 60 || !Number.isInteger(days) || days < 1 || days > 365) {
-      problem(422, 'validation', undefined, { errors: [{ field: name.length < 1 || name.length > 60 ? 'name' : 'expires_in_days', message: 'invalid' }] });
+    const scopes = body?.scopes ?? ['read'];
+    const scopesOk = Array.isArray(scopes) && scopes.includes('read') && scopes.every((s) => s === 'read' || s === 'write');
+    if (name.length < 1 || name.length > 60 || !Number.isInteger(days) || days < 1 || days > 365 || !scopesOk) {
+      problem(422, 'validation', undefined, { errors: [{ field: !scopesOk ? 'scopes' : name.length < 1 || name.length > 60 ? 'name' : 'expires_in_days', message: 'invalid' }] });
       return true;
     }
     if (body?.password !== current.password) {
@@ -102,9 +104,10 @@ export function tokenRoutes({ p, method, body, state, current, auth, json, probl
       expires_at: new Date(Date.now() + days * 86400000).toISOString(),
       last_used_at: null,
       revoked: false,
+      scopes: scopes.includes('write') ? ['read', 'write'] : ['read'],
     };
     state.tokens.push(token);
-    json(201, { id: token.id, name: token.name, token: token.token, created_at: token.created_at, expires_at: token.expires_at });
+    json(201, { id: token.id, name: token.name, token: token.token, created_at: token.created_at, expires_at: token.expires_at, scopes: token.scopes });
     return true;
   }
   if ((m = /^\/me\/tokens\/([^/]+)$/.exec(p)) && method === 'DELETE') {

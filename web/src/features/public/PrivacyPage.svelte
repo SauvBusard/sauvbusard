@@ -44,7 +44,11 @@
       Pour vérifier votre adhésion, une photo de votre carte d’adhérent LPO est demandée à l’inscription ; seuls vous et les administrateurs la voient, elle
       est conservée tant que votre compte existe et effacée avec lui.
     </li>
-    <li>Les contacts des agriculteurs ne sont jamais publiés ni exportés depuis les tableaux.</li>
+    <li>
+      Les contacts des agriculteurs ne sont jamais publiés ; ils ne figurent dans le classeur national (Excel) que pour les personnes qui les voient déjà (auteur du nid,
+      coordinateur du secteur, administrateur).
+    </li>
+    <li>Le N° d’intervenant national, facultatif, n’est utilisé que pour remplir le classeur national.</li>
     <li>
       Vous pouvez exporter toutes vos données et supprimer votre compte depuis Compte &gt; Mes données{#if ref?.account_deletion_grace_days}
         (délai d’annulation de {ref.account_deletion_grace_days}&nbsp;jours){/if}.
@@ -56,6 +60,11 @@
     OpenFreeMap et les orthophotos de l’IGN, sans cookie ni transmission de l’adresse de la page. La commune et le lieu-dit d’un nid sont déduits de
     sa position dans votre navigateur, sans rien envoyer ; hors de la zone couverte, le bouton « Rechercher en ligne » envoie, seulement quand vous
     cliquez, la position arrondie à environ 100 m à geo.api.gouv.fr et à l’IGN.
+  </p>
+  <p>
+    Si vous branchez un assistant d’IA (serveur MCP) avec un jeton d’accès personnel, les données que vous consultez avec lui, positions exactes comprises,
+    et celles que vous lui faites écrire partent chez le fournisseur d’IA que vous avez choisi (Anthropic, OpenAI, Mistral…), sous votre responsabilité et avec
+    votre propre compte. Chaque modification faite avec un jeton est inscrite dans votre journal de sécurité.
   </p>
 </LegalLayout>
 

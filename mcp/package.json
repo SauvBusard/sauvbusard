@@ -1,7 +1,7 @@
 {
   "name": "sauvbusard-mcp",
-  "version": "0.1.0",
-  "description": "Serveur MCP local pour écrire et exécuter des requêtes SQL DuckDB sur les données SauvBusard (accès réservé aux membres validés, jeton personnel)",
+  "version": "0.2.0",
+  "description": "Serveur MCP local pour interroger en SQL DuckDB les données SauvBusard et gérer ses observations et ses nids (accès réservé aux membres validés, jeton personnel)",
   "license": "MIT",
   "type": "module",
   "bin": {

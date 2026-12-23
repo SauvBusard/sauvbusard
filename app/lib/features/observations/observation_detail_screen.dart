@@ -17,6 +17,7 @@ import '../glossary/glossary_data.dart';
 import '../community/block_dialog.dart';
 import '../community/moderation.dart';
 import '../community/report_sheet.dart';
+import '../content_rules.dart';
 import '../settings/trash/trash_keys.dart';
 import 'media_sync.dart';
 import 'media_viewer.dart';
@@ -75,7 +76,7 @@ class ObservationDetailScreen extends ConsumerWidget {
                       state: state,
                       own: own,
                       hidden: hidden,
-                      admin: me?.role == 'admin',
+                      admin: canEditAnyContent(me),
                     ),
             ),
           ],
