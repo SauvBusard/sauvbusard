@@ -1368,7 +1368,7 @@ L'app montre l'historique d'une observation ou d'un nid en lecture seule (qui, q
 | 2 | Modifier l'effectif, attendre l'envoi (badge à 0), rouvrir « Historique » | Nouvelle version en tête « Effectif : a → b », « via l'app » | `history.open`, `history.item.<n>` |
 | 3 | Réseau coupé, rouvrir « Historique », puis rétablir et « Réessayer » | « Historique disponible en ligne seulement. » puis la liste | `history.offline`, `history.retry`, `history.screen` |
 
-### P70 Historique, retour arrière et annulation en masse — serveur
+### P71 Historique, retour arrière et annulation en masse — serveur
 
 Tests de `server/tests/history.rs` ; seed minimal.
 
@@ -1501,7 +1501,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
 | Journées de terrain : commune de départ, carte du jour, estimation des km (avec et sans commune), saisie, hors ligne, doublon, covoiturage passager non compté, corbeille, totaux de saison, effort par secteur (coordinateur, admin), statut salarié, export CSV, confidentialité | P68, P69 |
 | Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |
-| Historique des modifications (versions immuables écrites par la base dans la même transaction), comparaison, retour à une version (admin), dernières modifications, annulation en masse des modifications d'un membre, anonymisation à l'effacement du compte | P65, P66, P70 |
+| Historique des modifications (versions immuables écrites par la base dans la même transaction), comparaison, retour à une version (admin), dernières modifications, annulation en masse des modifications d'un membre, anonymisation à l'effacement du compte | P65, P66, P71 |
 | Retours d'utilisation (signaler un problème, donner un avis) : formulaire, capture masquée, journal technique désensibilisé, aperçu du ticket public, file hors ligne de l'app, ticket GitHub public anonymisé, pièces jointes vérifiées par un administrateur avant publication, liste administrateur | P61, P62 |
 | Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, feuilles « km », « Synthèse_action » et « Résumé_mission_rapace » remplies par les journées de terrain), import versionné du modèle par un administrateur, N° d'intervenant national (compte et administration) | P63 |
 | App : export au format national (Excel) réservé aux manageurs de données (Nids › menu, secteur ou tous, saison, partage du fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |
