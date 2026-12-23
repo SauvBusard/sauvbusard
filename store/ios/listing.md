@@ -54,6 +54,7 @@ Données collectées, toutes « liées à l'identité de l'utilisateur », final
 | Autres données | Numéro d'adhérent et nom lisibles sur la carte d'adhérent | Fonctionnalités de l'app |
 | Contenu utilisateur | Autre contenu (observations, nids, notes, votes, recommandations, signalements, utilisateurs masqués) | Fonctionnalités de l'app |
 | Identifiants | ID utilisateur | Fonctionnalités de l'app |
+| Identifiants | ID de l'appareil (jeton APNs des notifications « nouvelle demande d'inscription », comptes administrateurs seulement, jamais utilisé pour le suivi) | Fonctionnalités de l'app |
 
 Non collectés : adresse e-mail, téléphone, contacts, historique de navigation ou de recherche, données d'utilisation, diagnostics, achats, données financières, santé.
 

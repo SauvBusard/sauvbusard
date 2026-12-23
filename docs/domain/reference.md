@@ -291,6 +291,22 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 | `registration_closed` | 503 | inscriptions fermées par configuration |
 | `membership_card_missing` | 409 | validation d'un compte `pending` sans carte d'adhérent acceptable (état `missing` ou `requested`) alors que `REGISTRATION_REQUIRES_MEMBERSHIP_CARD` est actif |
 | `membership_card_not_expected` | 409 | envoi d'une carte par un compte qui n'en attend pas (état `not_required`, compte ni `pending` ni `active`) |
+| `device_limit_reached` | 409 | enregistrement d'un 11e appareil de notification push par un administrateur |
+
+### Notifications push des administrateurs
+
+Décision du propriétaire du 2026-12-23 : chaque nouvelle inscription (compte `pending`) prévient les administrateurs par une notification native sur leur téléphone. Mise en œuvre : `docs/architecture.md` §8.9.
+
+| Règle | Valeur |
+|---|---|
+| Qui | comptes `admin` `active` seulement (403 `forbidden` sinon) ; l'administrateur active les notifications depuis l'app mobile |
+| Plateformes | `apns` (iOS, Apple Push Notification service appelé par le serveur) ; `unifiedpush` (Android, serveur ntfy de l'association `https://push-bird.bb-bbb.com`) |
+| Jeton | `apns` : 64 à 200 caractères hexadécimaux ; `unifiedpush` : adresse `https://` sur une origine de `PUSH_UNIFIEDPUSH_ORIGINS` ; sinon 422 `validation` (champ `token`) |
+| Nombre | 10 appareils par compte au plus (409 `device_limit_reached`) ; un même jeton n'appartient qu'à un compte (le dernier qui l'enregistre) |
+| Contenu | titre « SauvBusard », texte « Nouvelle demande d'inscription : N en attente » (N = comptes en attente), lien `/admin/accounts?status=pending` ; aucune donnée personnelle (ni pseudonyme ni carte) |
+| Fréquence | au plus une notification par appareil et par 60 s ; une rafale d'inscriptions n'en envoie qu'une |
+| Effacement | à la déconnexion (l'app supprime l'appareil), à la perte du rôle admin, à la suspension, au refus, à la demande de suppression, au changement ou à la récupération du mot de passe, quand le service de notification déclare le jeton invalide, et avec le compte |
+| Journal de sécurité | `push_device_registered`, `push_device_removed` (cible `push_device`) |
 
 ### Carte d'adhérent LPO
 

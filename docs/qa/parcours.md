@@ -53,7 +53,7 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 
 Fichiers ajoutés pour le web : `qa/fixtures/serie.tsv` (5 lignes de saisie en série, dont une espèce « BSM » et une heure vide), `qa/fixtures/local.csv` (3 lignes fictives), `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid d'`obs_alice`), `qa/images/blurry.jpg`, `qa/media/harrier.heic`.
 
-Cartes d'adhérent du seed : images fictives générées par `qa/seed/images.mjs` (`membership_card.jpg` et `membership_card_2.jpg`, 1600 × 1000, « Camille Exemple », `EX-0000-0001` et `EX-0000-0002`, aucun logo ni oiseau ni mot « LPO » ; `membership_card_tiny.jpg`, 40 × 30, refusée par le serveur). Les autres comptes du seed restent `not_required`. Le serveur QA garde le défaut `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true`. Le seed enregistre le consentement à la version courante de la politique (`2026-12-23`), sauf `obs_ancien`.
+Cartes d'adhérent du seed : images fictives générées par `qa/seed/images.mjs` (`membership_card.jpg` et `membership_card_2.jpg`, 1600 × 1000, « Camille Exemple », `EX-0000-0001` et `EX-0000-0002`, aucun logo ni oiseau ni mot « LPO » ; `membership_card_tiny.jpg`, 40 × 30, refusée par le serveur). Les autres comptes du seed restent `not_required`. Le serveur QA garde le défaut `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true`. Le seed enregistre le consentement à la version courante de la politique (`2026-12-24`), sauf `obs_ancien`.
 
 Mot de passe commun : `Busard-QA-2026!`. Ids fixes dans `qa/seed/ids.json`. En plus : ~200 observations et ~40 nids sur 2023-2026 dans les départements 54, 55, 88 pour les stats. Les valeurs attendues des stats sont calculées une fois et stockées dans `qa/seed/expected.json`.
 
@@ -1062,6 +1062,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P55 | `p55_ai_guide.spec.ts` | `web-mock` | automatisé ; le guide `docs/ai/sql-guide.md` est vérifié à part par `pnpm run test:duckdb` (colonnes et exemples exécutés sur le snapshot) |
 | P51 | `p51_membership_card.spec.ts` | `web` (étapes 1 à 27, dont 8b), `web-mock` (étapes 28 à 31) | automatisé ; nécessite `QA_PHOTO_DIR` (posé par `qa/run.sh`) |
 | P53 | `server/tests/members_only.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
+| P59 | `server/tests/push_devices.rs` | `cargo test` (serveur) | automatisé ; faux APNs HTTP/2 et faux point UnifiedPush sur `127.0.0.1` |
 | P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
 
 Étape optionnelle de `qa/run.sh --only web` : la vérification de la politique de sécurité de contenu (`web/scripts/csp-check.sh`, `web/scripts/csp.spec.ts`) construit le site avec une API fictive, le sert avec `deploy/web/Caddyfile` dans l'image `caddy:2-alpine` et joue carte, analyse, atelier SQL, export PNG, encodage de photo, compte et administration dans Chromium en collectant toute violation. Elle ne tourne que si Docker répond (`docker info`) ; sinon un message l'indique et l'étape est ignorée. `QA_SKIP_CSP=1` la désactive ; la sortie est dans `artifacts/<run>/web/csp.log` et un échec fait échouer la cible.
@@ -1114,6 +1115,30 @@ Décision du propriétaire du 2026-12-22 (`docs/analytics.md` §0, `docs/archite
 
 Page « Jetons d'accès » du compte sur le site (scénario web P54, écrit avec la branche du site) : clés `account.tokens.list`, `account.tokens.create`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.secret`, `account.tokens.copy`, `account.tokens.revoke.<id>`. Le secret n'est affiché qu'une fois, après la confirmation du mot de passe (et du code 2FA si active) ; la liste montre nom, création, expiration, dernier usage ; la révocation passe par `confirm.dialog` ; au-delà de 5 jetons, message d'erreur pour `token_limit_reached`.
 
+### P59 Appareils de notification push et notification d'inscription — serveur
+
+Décision du propriétaire du 2026-12-23 (`docs/architecture.md` §8.9). Tests de `server/tests/push_devices.rs` ; seed minimal ; un faux APNs (HTTP/2 en clair, `APNS_BASE_URL`) et un faux point UnifiedPush sur `127.0.0.1`, origine admise par `PUSH_UNIFIEDPUSH_ORIGINS` ; clé APNs de test `server/tests/fixtures/apns_test_key.pem` (fictive). Aucun accès réseau.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Admin : `POST /me/push-devices` `apns` avec un jeton hexadécimal en majuscules | 201 `{id, platform, created_at, last_used_at}` sans jeton ; jeton stocké en minuscules ; `created_at` = `last_used_at` | `admins_register_list_refresh_and_remove_push_devices` |
+| 2 | Même jeton à nouveau ; puis une adresse UnifiedPush de l'origine admise | 200, même `id`, `last_used_at` avancé ; 201 | `admins_register_list_refresh_and_remove_push_devices` |
+| 3 | `GET /me/push-devices` ; `DELETE` par un autre admin, par le titulaire, puis à nouveau | Deux appareils, quatre champs exactement, jamais le jeton ni l'adresse ; 404 (rien d'effacé) ; 204 ; 404 | `admins_register_list_refresh_and_remove_push_devices` |
+| 4 | `GET /me/security-events` | `push_device_registered` puis `push_device_removed`, cible `push_device` et id de l'appareil, sans jeton | `admins_register_list_refresh_and_remove_push_devices` |
+| 5 | Observateur, coordinateur, anonyme, compte en attente | 403 `forbidden`, 403 `forbidden`, 401 `unauthorized`, 403 `account_pending` ; aucune ligne | `only_active_admins_may_register_devices` |
+| 6 | Jetons APNs non hexadécimaux, de 62 ou 201 caractères, vides ; adresses en `http://` publique, hors liste, en `https://` sur l'origine `http://` admise, avec identifiants, sur un autre hôte de bouclage, invalides, de plus de 2048 caractères ; plateforme `fcm` ; `app_version` de 33 caractères ; jeton absent | 422 `validation` avec `errors` ; aucune ligne ; jeton de 200 caractères accepté | `device_validation_refuses_bad_tokens_and_foreign_endpoints` |
+| 7 | Configuration par défaut : `http://push-bird.bb-bbb.com/…`, `http://127.0.0.1:9/…`, `https://push-bird.bb-bbb.com/up…` ; liste vide | 422, 422, 201 ; liste vide : 422 | `unifiedpush_needs_https_on_the_configured_origin_by_default`, `unifiedpush_is_off_with_an_empty_allowlist` |
+| 8 | Onze appareils ; puis réenregistrement d'un des dix | 11e : 409 `device_limit_reached` ; réenregistrement 200 | `at_most_ten_devices_per_admin` |
+| 9 | Un autre admin enregistre le même jeton | 201, nouvel id ; le premier admin n'a plus d'appareil | `a_token_registered_again_by_another_admin_moves_to_it` |
+| 10 | Deux admins (deux appareils APNs, un UnifiedPush), un appareil orphelin d'un observateur ; nouvelle inscription | 201 ; exactement trois requêtes : APNs en HTTP/2 sur `/3/device/<jeton>`, `apns-topic` `org.sauvbusard.app`, `apns-push-type` `alert`, `apns-priority` `10`, `apns-collapse-id` `registrations`, corps exact avec N comptes en attente ; UnifiedPush `content-type: application/json`, corps exact sans `aps` ; ni pseudonyme ni l'appareil de l'observateur ; `last_used_at` avancé | `a_new_registration_notifies_every_admin_device_once_without_personal_data` |
+| 11 | Jeton du fournisseur APNs reçu par le faux APNs | JWT ES256, `kid` = `APNS_KEY_ID`, `iss` = `APNS_TEAM_ID`, signature vérifiée avec la clé publique de test | `a_new_registration_notifies_every_admin_device_once_without_personal_data` |
+| 12 | Deux inscriptions de suite ; une troisième 59 s plus tard ; une quatrième 61 s après la première (horloge injectée) | Trois requêtes (une par appareil) ; aucune ; trois avec le N courant | `notifications_are_coalesced_for_sixty_seconds` |
+| 13 | Réponses APNs 410 `Unregistered`, 400 `BadDeviceToken`, 400 `DeviceTokenNotForTopic`, 400 `PayloadTooLarge`, 200 ; UnifiedPush 404, 410, 200 | Appareils effacés pour 410, `BadDeviceToken`, `DeviceTokenNotForTopic`, 404, 410 ; gardés sinon | `push_service_rejections_remove_devices` |
+| 14 | Rôle passé à observateur, suspension, changement de mot de passe, demande de suppression, récupération par code admin | Plus aucun appareil du compte dans chaque cas | `devices_die_with_role_loss_suspension_password_change_and_deletion_request` |
+| 15 | Sans clé APNs : enregistrement d'un jeton iOS puis inscription | 201, 201 ; aucune requête | `push_is_off_without_apns_configuration` |
+| 16 | JWT signé à `iat` fixe ; clé en PEM, en base64 du PEM, avec `\n` échappés ; signature falsifiée | En-tête `{"alg":"ES256","kid":…}` exact, revendications `{"iss","iat"}` exactes, signature de 64 octets vérifiée ; clé lue sous les trois formes ; falsification refusée | `apns_provider_token_known_answer` |
+| 17 | Base en migration `0014` avec un journal, migration `0015` | Événements conservés ; `push_device_registered` accepté ; doublon (`platform`, `token`) et plateforme inconnue refusés ; aucune violation de clé étrangère ; appareils effacés avec le compte | `migration_0015_keeps_the_security_journal` |
+
 ## 2. Clés transverses
 
 `shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `share.done`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile`, `settings.audit` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
@@ -1162,6 +1187,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Cache hors ligne carte et stats | P06, P14 |
 | Analyse : tableau de bord, filtres, carte, exports (membres validés) | P16, P42 |
 | Données réservées aux comptes actifs : snapshot, statistiques, exports, secteurs ; en-têtes privés, CORS, journal des téléchargements, limite de débit | P53 |
+| Notifications push des administrateurs : enregistrement des appareils (admins seulement, validation, liste d'origines UnifiedPush, limite de 10), notification sans donnée personnelle à chaque inscription, regroupement sur 60 s, effacement automatique | P59 |
 | Jetons d'accès personnels : création avec réauthentification, liste, usage, expiration, révocation, limite de 5, portée limitée au snapshot | P53 |
 | Données réservées aux membres validés : aucune donnée anonyme, compte en attente, jeton Bearer sur chaque fichier, session expirée, compte suspendu, hors ligne, effacement à la déconnexion, jetons d'accès | P54 |
 | Atelier SQL : complétion, schéma, graphe, exports, partage, limites, historique, requêtes enregistrées, fichier local | P17 |
