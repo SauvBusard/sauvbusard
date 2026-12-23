@@ -2,7 +2,7 @@ mod common;
 
 use axum::http::{Method, StatusCode, header};
 use common::media::multipart;
-use common::{ADMIN, ALICE, COORD, SECTOR, TestApp, nest, uid};
+use common::{ADMIN, ALICE, BOB, COORD, SECTOR, TestApp, nest, uid};
 use sauvbusard_server::domain::reference;
 use sauvbusard_server::exports::national::fill;
 use sauvbusard_server::exports::national::fixture::{self, LISTS};
@@ -604,6 +604,296 @@ async fn more_than_thirty_nests_give_a_zip_of_continuously_numbered_workbooks() 
     assert_eq!(codes.len(), 34);
 }
 
+#[tokio::test]
+async fn field_days_go_to_the_first_workbook_of_a_zip_only() {
+    let app = with_template().await;
+    for i in 0..31u32 {
+        let (s, v) = app
+            .post(
+                "/nests",
+                ALICE,
+                nest(&uid(8100 + i), "2026-05-02T08:00:00.000Z"),
+            )
+            .await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+    }
+    add_day(
+        &app,
+        ALICE,
+        field_day(90, "2026-06-10", 80, Some(360), "car", Some(SECTOR), ""),
+    )
+    .await;
+    let (s, _, _, b) = export(&app, ADMIN, "?season=2026").await;
+    assert_eq!(s, StatusCode::OK);
+    let mut zip = zip::ZipArchive::new(Cursor::new(b)).expect("zip");
+    let mut read = |name: &str| {
+        let mut f = zip.by_name(name).expect("entry");
+        let mut buf = Vec::new();
+        f.read_to_end(&mut buf).expect("read");
+        Book::open(&buf)
+    };
+    let first = read("nids_2026_1.xlsx");
+    let second = read("nids_2026_2.xlsx");
+    let template = Book::open(&fixture::workbook());
+    assert_eq!(first.value("km", "D18"), num(80.0));
+    for name in EFFORT_SHEETS {
+        assert_eq!(
+            second.xml(name),
+            template.xml(name),
+            "{name} only in the first workbook"
+        );
+    }
+}
+
+fn field_day(
+    n: u32,
+    day: &str,
+    km: i64,
+    minutes: Option<i64>,
+    mode: &str,
+    sector: Option<&str>,
+    notes: &str,
+) -> Value {
+    json!({
+        "id": uid(9500 + n),
+        "created_at": "2026-06-01T10:00:00.000Z",
+        "updated_at": "2026-06-01T10:00:00.000Z",
+        "day": day,
+        "km": km,
+        "duration_min": minutes,
+        "mode": mode,
+        "sector_id": sector,
+        "notes": notes,
+    })
+}
+
+async fn add_day(app: &TestApp, user: &str, body: Value) {
+    let (s, v) = app.post("/field-days", user, body).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+}
+
+const EFFORT_SHEETS: [&str; 3] = ["km", "Synthèse_action", "Résumé_mission_rapace"];
+
+#[tokio::test]
+async fn field_days_fill_the_km_synthesis_and_summary_sheets() {
+    let app = with_template().await;
+    let (s, v) = app.post("/nests", ALICE, full_nest(&uid(7401))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+
+    let (s, _, _, b) = export(&app, ADMIN, "?season=2026").await;
+    assert_eq!(s, StatusCode::OK);
+    let template = Book::open(&fixture::workbook());
+    let book = Book::open(&b);
+    for name in EFFORT_SHEETS {
+        assert_eq!(
+            book.xml(name),
+            template.xml(name),
+            "{name} untouched without field days"
+        );
+    }
+
+    let (s, v) = app
+        .put(
+            &format!("/admin/users/{ADMIN}/staff"),
+            ADMIN,
+            json!({ "staff": true }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    add_day(
+        &app,
+        ALICE,
+        field_day(
+            1,
+            "2026-06-10",
+            80,
+            Some(360),
+            "car",
+            Some(SECTOR),
+            "Prospection fictive nord",
+        ),
+    )
+    .await;
+    add_day(
+        &app,
+        ALICE,
+        field_day(
+            2,
+            "2026-06-11",
+            40,
+            Some(240),
+            "carpool_passenger",
+            Some(SECTOR),
+            "",
+        ),
+    )
+    .await;
+    add_day(
+        &app,
+        BOB,
+        field_day(
+            3,
+            "2026-06-12",
+            15,
+            None,
+            "bike",
+            None,
+            "Note fictive hors secteur",
+        ),
+    )
+    .await;
+    add_day(
+        &app,
+        ADMIN,
+        field_day(4, "2026-05-20", 120, Some(480), "car", None, ""),
+    )
+    .await;
+    add_day(
+        &app,
+        ALICE,
+        field_day(5, "2025-06-10", 99, Some(60), "car", Some(SECTOR), ""),
+    )
+    .await;
+    add_day(
+        &app,
+        ALICE,
+        field_day(6, "2026-06-13", 77, Some(60), "car", Some(SECTOR), ""),
+    )
+    .await;
+    assert_eq!(
+        app.delete(&format!("/field-days/{}", uid(9506)), ALICE)
+            .await,
+        StatusCode::NO_CONTENT
+    );
+
+    let (s, _, _, b) = export(&app, ADMIN, "?season=2026").await;
+    assert_eq!(s, StatusCode::OK);
+    let book = Book::open(&b);
+    let km = "km";
+    for (r, want) in [
+        ("A18", num(46183.0)),
+        ("B18", text("alice_test : Prospection fictive nord")),
+        ("C18", num(6.0)),
+        ("D18", num(80.0)),
+        ("A19", num(46184.0)),
+        (
+            "B19",
+            text("alice_test : Prospection busards (covoiturage, passager)"),
+        ),
+        ("C19", num(4.0)),
+        ("D19", num(0.0)),
+        ("A20", num(46185.0)),
+        ("B20", text("bob_test : Note fictive hors secteur")),
+        ("C20", Cell::Empty),
+        ("D20", num(15.0)),
+        ("A21", text("")),
+        ("B21", Cell::Empty),
+        ("C62", num(10.0)),
+        ("D62", num(95.0)),
+    ] {
+        assert_eq!(book.value(km, r), want, "{km}!{r}");
+    }
+    for r in ["B5", "C62", "D62", "E62"] {
+        assert_eq!(book.formula(km, r), template.formula(km, r), "{km}!{r}");
+        assert!(book.formula(km, r).is_some(), "{km}!{r}");
+    }
+    assert!(
+        book.xml(km).contains("<c r=\"A18\" s=\"1\">"),
+        "date style kept"
+    );
+    assert_eq!(merged_cells(&book.xml(km)), merged_cells(&template.xml(km)));
+
+    let sy = "Synthèse_action";
+    assert_eq!(book.value(sy, "C10"), num(10.0));
+    assert_eq!(book.value(sy, "D10"), num(95.0));
+    for r in ["C4", "C10", "D10", "E10", "E1"] {
+        assert_eq!(book.formula(sy, r), template.formula(sy, r), "{sy}!{r}");
+    }
+
+    let rs = "Résumé_mission_rapace";
+    for (r, want) in [
+        ("M9", num(2.0)),
+        ("M10", num(1.0)),
+        ("M11", num(3.0)),
+        ("R9", num(1.3)),
+        ("R10", num(1.0)),
+        ("R11", num(2.3)),
+        ("R14", num(215.0)),
+    ] {
+        assert_eq!(book.value(rs, r), want, "{rs}!{r}");
+    }
+    for r in ["M11", "R11", "S5"] {
+        assert_eq!(book.formula(rs, r), template.formula(rs, r), "{rs}!{r}");
+    }
+    for name in ["Feuil1", "intervenants", "Commune", "Département", "GEPB"] {
+        assert_eq!(book.xml(name), template.xml(name), "{name} untouched");
+    }
+
+    let (s, _, _, b) = export(
+        &app,
+        COORD,
+        &format!("?season=2026&scope=sector&sector_id={SECTOR}"),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let book = Book::open(&b);
+    assert_eq!(
+        book.value(km, "B18"),
+        text("alice_test : Prospection fictive nord")
+    );
+    assert_eq!(
+        book.value(km, "B20"),
+        Cell::Empty,
+        "days outside the sector are left out"
+    );
+    assert_eq!(book.value(km, "D62"), num(80.0));
+    assert_eq!(book.value(rs, "M10"), num(0.0));
+
+    let (s, _, _, b) = export(&app, COORD, "?season=2026").await;
+    assert_eq!(s, StatusCode::OK);
+    let book = Book::open(&b);
+    assert_eq!(
+        book.value(km, "B20"),
+        text("bob_test : Prospection busards"),
+        "notes of a day the manager cannot see stay out"
+    );
+}
+
+#[tokio::test]
+async fn more_than_44_volunteer_days_are_grouped_by_month_in_the_km_sheet() {
+    let app = with_template().await;
+    let (s, v) = app.post("/nests", ALICE, full_nest(&uid(7402))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    for i in 0..45u32 {
+        let user = if i % 2 == 0 { ALICE } else { BOB };
+        let day = format!("2026-{:02}-{:02}", 5 + i / 28, 1 + i % 28);
+        add_day(
+            &app,
+            user,
+            field_day(10 + i, &day, 10, Some(90), "car", None, ""),
+        )
+        .await;
+    }
+    let (s, _, _, b) = export(&app, ADMIN, "?season=2026").await;
+    assert_eq!(s, StatusCode::OK);
+    let book = Book::open(&b);
+    let km = "km";
+    assert_eq!(book.value(km, "A18"), num(46143.0));
+    assert_eq!(
+        book.value(km, "B18"),
+        text("Prospection busards, mai 2026 : 28 journée(s), 2 bénévole(s)")
+    );
+    assert_eq!(book.value(km, "C18"), num(42.0));
+    assert_eq!(book.value(km, "D18"), num(280.0));
+    assert_eq!(
+        book.value(km, "B19"),
+        text("Prospection busards, juin 2026 : 17 journée(s), 2 bénévole(s)")
+    );
+    assert_eq!(book.value(km, "B20"), Cell::Empty);
+    assert_eq!(book.value(km, "C62"), num(67.5));
+    assert_eq!(book.value(km, "D62"), num(450.0));
+}
+
 #[test]
 fn every_code_has_a_value_listed_in_the_template() {
     let book = Book::open(&fixture::workbook());
@@ -702,11 +992,60 @@ async fn official_template_round_trip() {
         assert_eq!(s, StatusCode::CREATED, "{v}");
     }
     drop(b);
+    add_day(
+        &app,
+        ALICE,
+        field_day(
+            1,
+            "2026-06-10",
+            80,
+            Some(360),
+            "car",
+            Some(SECTOR),
+            "Prospection fictive nord",
+        ),
+    )
+    .await;
+    add_day(
+        &app,
+        BOB,
+        field_day(
+            2,
+            "2026-06-11",
+            40,
+            Some(240),
+            "carpool_passenger",
+            None,
+            "",
+        ),
+    )
+    .await;
     let (s, _, _, b) = export(&app, ADMIN, "?season=2026").await;
     assert_eq!(s, StatusCode::OK);
     std::fs::write(out, &b).expect("write");
     let tpl = Book::open(&bytes);
     let book = Book::open(&b);
+    let patched: Vec<String> = fill::required_sheets()
+        .into_iter()
+        .chain(EFFORT_SHEETS.iter().map(|s| s.to_string()))
+        .collect();
+    for name in tpl.paths.keys().filter(|n| !patched.contains(n)) {
+        assert!(book.xml(name) == tpl.xml(name), "{name} untouched");
+    }
+    assert_eq!(book.value("km", "D18"), num(80.0));
+    assert_eq!(book.value("km", "D62"), num(80.0));
+    assert_eq!(book.value("Synthèse_action", "C10"), num(10.0));
+    assert_eq!(book.value("Résumé_mission_rapace", "M9"), num(2.0));
+    for (sheet, r) in [
+        ("km", "C62"),
+        ("km", "B5"),
+        ("Synthèse_action", "C10"),
+        ("Synthèse_action", "C4"),
+        ("Résumé_mission_rapace", "R11"),
+    ] {
+        assert!(book.formula(sheet, r).is_some(), "{sheet}!{r}");
+        assert_eq!(book.formula(sheet, r), tpl.formula(sheet, r), "{sheet}!{r}");
+    }
     let data = tpl.cells("Données");
     let in_list = |range: &str, v: &str| {
         let (a, z) = range.split_once(':').expect("range");

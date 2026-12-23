@@ -374,6 +374,86 @@ fn recap_sheet(b: &mut Book, sh: usize) {
     }
 }
 
+fn effort_sheets(b: &mut Book) {
+    let km = b.sheet(super::effort::KM_SHEET);
+    b.label(km, "B4", "FICHE ACTION");
+    b.put(
+        km,
+        "B5",
+        V::F("CONCATENATE(\"Année :   \",Données!Q32)".into()),
+        None,
+    );
+    b.label(km, "A11", "Action :    ");
+    b.label(km, "B11", "Busards");
+    b.label(km, "E11", "A1");
+    b.label(km, "A15", "NOM et Prénom du bénévole :");
+    for (c, l) in [
+        ("A17", "Date"),
+        ("B17", "Motif (avec le maximum de précision)"),
+        ("C17", "Temps passé\n(Heures)"),
+        ("D17", "Kilomètres\nparcourus"),
+        ("E17", "Autres frais"),
+    ] {
+        b.label(km, c, l);
+    }
+    for r in 18..=61 {
+        b.put(km, &format!("A{r}"), V::T(String::new()), Some(1));
+    }
+    b.label(km, "B62", "Total :");
+    for c in ["C", "D", "E"] {
+        b.put(
+            km,
+            &format!("{c}62"),
+            V::F(format!("IF(SUM({c}18:{c}61)=0,\"\",SUM({c}18:{c}61))")),
+            None,
+        );
+    }
+    b.sheets[km].merges = vec!["B4:E4", "B5:E5", "B11:C11"];
+
+    let sy = b.sheet(super::effort::SYNTHESIS_SHEET);
+    b.put(sy, "E1", V::F("Données!Q32".into()), None);
+    b.label(sy, "A4", "NOM et Prénom du bénévole :");
+    b.put(
+        sy,
+        "C4",
+        V::F("IFERROR(VLOOKUP(bordereaux_de_nid!I5,intervenants!C2:D2503,2,FALSE),\"\")".into()),
+        None,
+    );
+    for (c, l) in [
+        ("C8", "Temps"),
+        ("D8", "Km"),
+        ("E8", "Frais"),
+        ("A10", "A1"),
+        ("B10", "Busards"),
+    ] {
+        b.label(sy, c, l);
+    }
+    for c in ["C", "D", "E"] {
+        b.put(sy, &format!("{c}10"), V::F(format!("km!{c}62")), None);
+    }
+    b.sheets[sy].merges = vec!["C4:E4"];
+
+    let rs = b.sheet(super::effort::SUMMARY_SHEET);
+    b.label(rs, "B2", "Suivi des Busards ");
+    b.put(rs, "S5", V::F("Données!Q32".into()), None);
+    for (c, l) in [
+        ("J9", "Nombre de bénévoles"),
+        ("O9", "Journées bénévoles "),
+        ("J10", "Nombre de salariés"),
+        ("O10", "Journées salariés "),
+        ("J11", "Total surveillants"),
+        ("O11", "Total journées (j=8h)"),
+        ("L14", "Nombre de km réalisés pour cette action"),
+    ] {
+        b.label(rs, c, l);
+    }
+    b.put(rs, "M11", V::F("M9+M10".into()), None);
+    b.put(rs, "R11", V::F("R9+R10".into()), None);
+    b.sheets[rs].merges = vec![
+        "M9:N9", "M10:N10", "M11:N11", "R9:S9", "R10:S10", "R11:S11", "L14:Q14", "R14:S14",
+    ];
+}
+
 pub fn workbook() -> Vec<u8> {
     let mut b = Book {
         strings: Vec::new(),
@@ -438,6 +518,7 @@ pub fn workbook() -> Vec<u8> {
     let g = b.sheet("GEPB");
     b.label(g, "B1", "Code_nid_local");
     b.put(g, "B2", V::F("bordereaux_de_nid!O5".into()), None);
+    effort_sheets(&mut b);
 
     let mut pkg_parts: Vec<(String, Vec<u8>)> = Vec::new();
     let mut ct = String::from(
