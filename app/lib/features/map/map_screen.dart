@@ -477,7 +477,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       ),
                     ),
                     if (!_legendOpen) ...[
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 12),
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [

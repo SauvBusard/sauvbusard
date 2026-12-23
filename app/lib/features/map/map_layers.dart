@@ -207,7 +207,7 @@ class _LayersSheetBody extends ConsumerWidget {
         SbListRow(
           qaKey: MapKeys.layerSectors,
           title: t.map.legend.sectors,
-          leading: Icon(Icons.crop_square_rounded, color: c.primary),
+          leading: Icon(Icons.pentagon_outlined, color: c.primary),
           switchValue: filters.sectors,
           onSwitch: notifier.setSectors,
         ),

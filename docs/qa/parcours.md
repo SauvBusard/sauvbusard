@@ -189,7 +189,7 @@ Connecté `obs_alice`.
 | 10 | Ma position | Étape réussie | `map.my_location` |
 | 11 | API : secteurs refusés sans compte (décision du propriétaire du 2026-12-22 : données réservées aux membres validés) | 401 `unauthorized` | — |
 
-Test widget `map_screen_test.dart` : sur 360 × 640, la vignette bascule le fond en un appui, la feuille « Calques » l'affiche sélectionné (sémantique « sélectionné ») et le choix survit à un redémarrage de l'app ; goldens `map_layers_sheet_*` (clair, sombre, plein soleil, texte 200 %).
+Test widget `map_screen_test.dart` : sur 360 × 640, la vignette bascule le fond en un appui, la feuille « Calques » l'affiche sélectionné (sémantique « sélectionné ») et le choix survit à un redémarrage de l'app ; goldens `map_layers_sheet_*` (clair, sombre, plein soleil, texte 200 %). Test widget `map_layout_test.dart` : sur 320 × 640, 360 × 640 et 412 × 892, en texte 100 % et 200 %, la carte « Filtres » reste à au moins 12 px de la colonne de droite (vignette et « Ma position »), sans chevauchement.
 
 Les secteurs, les observations et les nids de la carte sont demandés avec la session ; test widget `stats_members_only_test.dart` : un 403 `account_*` affiche l'explication « Réservé aux membres validés » (`map.members_only`) et vide les caches de la carte et des secteurs.
 
