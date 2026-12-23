@@ -121,6 +121,7 @@ async fn cookie_refresh_needs_header_and_allowed_origin() {
             .unwrap()
             .contains("HttpOnly")
     );
+    app.state.clock.advance(Duration::seconds(11));
     let (s, _, v) = refresh(&app, &ok).await;
     assert_eq!(
         (s, v["code"].as_str()),

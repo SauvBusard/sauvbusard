@@ -619,9 +619,10 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | 2 | `admin_dan`, bon mot de passe ; code faux saisi ; code juste collé « 123 456 » | Étape « Code de l'application d'authentification » : un seul champ `autocomplete="one-time-code"`, `inputmode="numeric"`, `pattern="[0-9]*"`, `maxlength="6"`, `name="totp"`, champ caché `username` = `admin_dan` ; chaque code part seul au 6ᵉ chiffre ; code faux → « Code incorrect » ; code collé avec l'espace → `/carte`, groupe Administration avec pastilles | `auth.mfa.screen`, `auth.mfa.code`, `auth.mfa.username`, `auth.error`, `sidebar.group.admin` |
 | 3 | (test) Lire cookies et stockage du navigateur | `sb_refresh` `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth` ; aucun jeton dans `localStorage` ni `sessionStorage` ; aucune clé `sb.u.*` contenant une coordonnée | — |
 | 4 | Recharger la page | Toujours connecté, même vue | `topbar.account` |
+| 4b | (test) Pendant qu'un rafraîchissement automatique part, le serveur le traite (jeton tourné) mais la réponse est perdue ; recharger la page tout de suite | Toujours connecté (le rechargement présente l'ancien cookie, accepté pendant la courte tolérance) ; aucun `refresh_reused` dans `server.log` | `topbar.account` |
 | 5 | Ouvrir un second onglet sur `/nids` ; (test) pendant 30 s (`ACCESS_TOKEN_TTL_S=5`) les deux onglets font des requêtes | Les deux restent connectés ; (test) aucun `refresh_reused` dans `server.log`, une seule famille | `ws.table` |
 | 6 | Onglet 1 : menu du compte > « Se déconnecter » | Onglet 2 affiche la connexion en moins de 2 s | `topbar.account`, `account.logout`, `auth.login.screen` |
-| 7 | (test) `/auth/refresh` avec l'ancien cookie ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
+| 7 | (test) `/auth/refresh` avec l'ancien cookie (accepté pendant 10 s après la rotation, puis 401) ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
 | 8 | Se connecter `obs_ancien` | Écran bloquant « Nouvelle politique de confidentialité », aucune navigation ; « J'accepte » → `/carte` | `gate.consent`, `gate.consent.accept`, `ws.map` |
 | 9 | Se connecter `obs_regles` | Écran des nouvelles règles ; « J'accepte » → `/carte` | `gate.terms`, `gate.terms.accept` |
 | 10 | Se connecter `obs_suspendu` (puis `obs_refuse`, étape 10b) | « Compte suspendu » ; pour `obs_refuse` : « Compte refusé : Compte de test refusé » (le seed est généré à la date du jour par `qa/run.sh`, la rétention ne le supprime pas) | `auth.error` |
@@ -1274,7 +1275,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Masquage : effets, discrétion, autres appareils, hors ligne, levée | P33 |
 | Modération : file, compteurs, sans suite, corbeille, suspension, journal, restauration admin, téléphone | P33, P34 |
 | Web : accueil public, navigation, barre latérale, fil d'Ariane, palette, raccourcis | P35 |
-| Web : session à cookie de tous les rôles, 2FA, rechargement, plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données | P36 |
+| Web : session à cookie de tous les rôles, 2FA, rechargement (dont pendant un rafraîchissement), plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données | P36 |
 | Web : carte et tableau synchronisés, sélection multiple, rectangle, filtres, fonds et couches, lien de vue | P37 |
 | Web : tableaux denses, tri multiple, colonnes, densité, vues enregistrées, export CSV, clavier, virtualisation | P38 |
 | Web : saisie au bureau, formats de coordonnées, enregistrer et nouvelle, édition en ligne, annulation, conflit 412, modification en lot, saisie en série | P39 |

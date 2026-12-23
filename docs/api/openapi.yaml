@@ -202,7 +202,7 @@ paths:
       operationId: refresh
       description: |
         Rotates the refresh token (body) or the `sb_refresh` cookie (web session: empty body, header `X-Requested-With: sauvbusard`, Origin in CORS_ORIGINS).
-        Reusing a revoked token revokes its whole family and returns 401 `refresh_reused`. Expired or unknown token returns 401 `refresh_invalid`.
+        Reusing a revoked token revokes its whole family and returns 401 `refresh_reused`, except within 10 seconds of its rotation while the family still has an active token: a new pair is then issued in the same family (lost response, page reload during a refresh). Expired or unknown token returns 401 `refresh_invalid`.
         Refresh does not ask for 2FA again: an installed app keeps working offline and online for the 30-day sliding life of its family. A `rejected`
         or `suspended` account gets 403 and its families are revoked.
       requestBody:

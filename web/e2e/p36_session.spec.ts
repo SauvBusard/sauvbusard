@@ -49,6 +49,27 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     expect(page.url()).toBe(url)
   })
 
+  await step('P36.04b', 'Rechargement pendant un rafraîchissement : toujours connecté', async () => {
+    const refreshUrl = '**/api/v1/auth/refresh'
+    const held = new Promise<void>((resolve) => {
+      void page.route(refreshUrl, async (route) => {
+        const cookie = await cookies()
+        const rotated = await fetch(`${apiUrl}/api/v1/auth/refresh`, {
+          method: 'POST',
+          headers: { cookie: `sb_refresh=${cookie!.value}`, origin: webOrigin, 'x-requested-with': 'sauvbusard' },
+        })
+        expect(rotated.status).toBe(200)
+        await route.abort('failed')
+        resolve()
+      })
+    })
+    await held
+    await page.unroute(refreshUrl)
+    await page.reload()
+    await expect(tid(page, 'topbar.account')).toBeVisible()
+    expect(serverLog()).not.toContain('refresh_reused')
+  })
+
   await step('P36.05', 'Deux onglets pendant plus de 30 s : aucune réutilisation de jeton', async () => {
     const other = await context.newPage()
     await other.goto('/nids')
@@ -88,8 +109,9 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     expect([400, 401, 403]).toContain(badOrigin.status)
     const ok = await fetch(`${apiUrl}/api/v1/auth/refresh`, { method: 'POST', headers: { ...base.headers, 'x-requested-with': 'sauvbusard' } })
     expect(ok.status).toBe(200)
-    const replay = await fetch(`${apiUrl}/api/v1/auth/refresh`, { method: 'POST', headers: { ...base.headers, 'x-requested-with': 'sauvbusard' } })
-    expect(replay.status).toBe(401)
+    const replayRefresh = () => fetch(`${apiUrl}/api/v1/auth/refresh`, { method: 'POST', headers: { ...base.headers, 'x-requested-with': 'sauvbusard' } })
+    expect((await replayRefresh()).status).toBe(200)
+    await expect.poll(async () => (await replayRefresh()).status, { timeout: 20_000, intervals: [500] }).toBe(401)
     await context.clearCookies()
   })
 
