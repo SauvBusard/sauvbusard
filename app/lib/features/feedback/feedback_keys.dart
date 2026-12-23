@@ -1,0 +1,33 @@
+abstract final class FeedbackKeys {
+  static const entry = 'settings.feedback';
+  static const screen = 'feedback.screen';
+  static const disabled = 'feedback.disabled';
+  static const category = 'feedback.category';
+  static const categoryBug = 'feedback.category.bug';
+  static const categoryIdea = 'feedback.category.idea';
+  static const categoryQuestion = 'feedback.category.question';
+  static const description = 'feedback.description';
+  static const steps = 'feedback.steps';
+  static const screenshot = 'feedback.screenshot';
+  static const screenshotPreview = 'feedback.screenshot.preview';
+  static const screenshotRemove = 'feedback.screenshot.remove';
+  static const addPhoto = 'feedback.add_photo';
+  static const photo = 'feedback.photo';
+  static const photoRemove = 'feedback.photo.remove';
+  static const addVideo = 'feedback.add_video';
+  static const video = 'feedback.video';
+  static const videoRemove = 'feedback.video.remove';
+  static const sourceCamera = 'feedback.source.camera';
+  static const sourceGallery = 'feedback.source.gallery';
+  static const logs = 'feedback.logs';
+  static const preview = 'feedback.preview';
+  static const previewContext = 'feedback.preview.context';
+  static const previewLogs = 'feedback.preview.logs';
+  static const publicNotice = 'feedback.public_notice';
+  static const send = 'feedback.send';
+  static const error = 'feedback.error';
+  static const done = 'feedback.done';
+  static const queued = 'feedback.queued';
+  static const openIssue = 'feedback.open_issue';
+  static const close = 'feedback.close';
+}

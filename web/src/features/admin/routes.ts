@@ -1,6 +1,7 @@
 import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
 import HexagonIcon from '@lucide/svelte/icons/hexagon';
 import HouseIcon from '@lucide/svelte/icons/house';
+import MessageSquareTextIcon from '@lucide/svelte/icons/message-square-text';
 import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
 import ServerIcon from '@lucide/svelte/icons/server';
 import Trash2Icon from '@lucide/svelte/icons/trash-2';
@@ -82,6 +83,15 @@ export const routes: RouteDef[] = [
     access: 'admin',
     narrowOk: false,
     nav: { group: 'admin', icon: Trash2Icon, order: 90, label: 'Corbeille', testid: TID.nav.trash },
+  },
+  {
+    path: '/admin/retours',
+    load: () => import('./FeedbackPage.svelte'),
+    title: 'Retours',
+    crumbs: [{ label: 'Administration', path: '/admin' }, { label: 'Retours' }],
+    access: 'admin',
+    narrowOk: true,
+    nav: { group: 'admin', icon: MessageSquareTextIcon, order: 95, label: 'Retours', testid: TID.nav.feedback },
   },
   {
     path: '/admin/journal',

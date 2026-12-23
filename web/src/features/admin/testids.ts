@@ -9,6 +9,7 @@ export const TID = {
     health: 'admin.nav.health',
     trash: 'admin.nav.trash',
     audit: 'admin.nav.audit',
+    feedback: 'admin.nav.feedback',
   },
   confirm: 'admin.confirm',
   summary: {
@@ -130,6 +131,11 @@ export const TID = {
     quota: 'admin.storage.quota',
     user: (id: string) => `admin.storage.user.${id}`,
     more: 'admin.storage.more',
+  },
+  feedback: {
+    screen: 'admin.feedback.screen',
+    row: (reference: number) => `admin.feedback.row.${reference}`,
+    empty: 'admin.feedback.empty',
   },
   health: {
     screen: 'admin.health.screen',

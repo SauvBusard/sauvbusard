@@ -71,6 +71,8 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `MEDIA_UPLOAD_TTL_H`, `MEDIA_URL_TTL_S` | optionnelles | Délai avant abandon d'un envoi de vidéo en cours (24 h) ; validité des URL signées de lecture (3600 s). |
 | `VIDEO_QUOTA_BYTES_PER_USER`, `PHOTO_QUOTA_BYTES_PER_USER`, `MEDIA_STORAGE_MAX_BYTES` | optionnelles | Quota vidéo par compte (512 Mio), quota photo par compte (2 Gio, 409 `photo_quota_exceeded`) ; plafond du stockage des médias (20 Gio, 0 = sans plafond). |
 | `REGISTRATION_OPEN`, `ACCOUNT_DELETION_GRACE_DAYS` | optionnelles | Inscriptions ouvertes (`true`) ; délai de grâce avant suppression d'un compte (28 jours, 1 à 28). |
+| `FEEDBACK_GITHUB_TOKEN` | optionnelle, **à saisir** pour activer les retours | Jeton GitHub à grain fin du dépôt privé des retours (voir section 4 ter). Vide : « Signaler un problème » est masqué dans l'app et le site. Ne jamais le mettre dans le dépôt ; sauvegarde dans Infisical. |
+| `FEEDBACK_GITHUB_REPO` | optionnelle | Défaut `SauvBusard/retours` (dépôt **privé** : les captures peuvent montrer des nids). |
 | `SUPPORT_CONTACT` | optionnelle | Contact d'assistance et de modération ; vide : reprend `PRIVACY_CONTACT_EMAIL`. Ne jamais le mettre dans le dépôt. |
 | `SOURCE_COMMIT` | fournie par Coolify | Commit déployé, passé en argument de build `SAUVBUSARD_GIT_SHA` du serveur (version affichée par l'administration : `<version>+<commit>`). `unknown` hors Coolify. |
 | `PHOTO_BUCKET`, `BACKUP_LOCAL_BUCKET` | optionnelles | Défauts `sauvbusard-photos`, `sauvbusard-backup`. |
@@ -98,6 +100,24 @@ Générer à la main une valeur équivalente (si on préfère saisir soi-même) 
 openssl rand -hex 32   # JWT, sel, secret RPC, secret S3
 openssl rand -hex 16   # identifiant de clé S3
 ```
+
+### 4 ter. Retours d'utilisation (jeton GitHub)
+
+Les retours de l'app et du site deviennent des tickets du dépôt privé `SauvBusard/retours` (étiquettes `bug`, `retour`, `app`, `site` déjà créées). Seul le serveur détient le jeton.
+
+1. Vérifier que le dépôt `SauvBusard/retours` est **privé** (Settings > General > Danger Zone : « Change repository visibility » doit proposer « Make public ») et qu'il contient au moins un commit (un `README.md` suffit), sinon l'écriture des médias échoue.
+2. Créer le jeton : sur GitHub, avatar > **Settings** > **Developer settings** > **Personal access tokens** > **Fine-grained tokens** > **Generate new token**.
+   - Token name : `sauvbusard-retours` ; Expiration : 366 jours au plus (noter la date de renouvellement) ; description : « Serveur SauvBusard : tickets de retours ».
+   - Resource owner : l'organisation **SauvBusard** (si l'organisation exige une approbation des jetons, un propriétaire l'approuve dans Organization settings > Personal access tokens > Pending requests).
+   - Repository access : **Only select repositories** > `SauvBusard/retours` uniquement.
+   - Permissions > Repository permissions : **Issues : Read and write**, **Contents : Read and write** (Metadata : Read-only s'ajoute seul). Aucune autre permission, aucune permission d'organisation ou de compte.
+   - **Generate token**, copier la valeur `github_pat_…` (affichée une seule fois).
+3. Sauvegarder le jeton dans Infisical (environnement `prod`, dossier `/sauvbusard`, clé `FEEDBACK_GITHUB_TOKEN`) : écrire `FEEDBACK_GITHUB_TOKEN=github_pat_…` dans un fichier temporaire en mode 600, `infisical secrets set --file=<fichier> --path=/sauvbusard --env=prod`, puis effacer le fichier (jamais la valeur en argument de commande).
+4. Dans Coolify, **Environment Variables** : `FEEDBACK_GITHUB_TOKEN` = la valeur (cocher « Is Secret » / ne pas l'afficher dans les journaux de build), laisser `FEEDBACK_GITHUB_REPO` vide (défaut) ; **Redeploy**.
+5. Vérifier : `GET https://api-bird.bb-bbb.com/api/v1/reference` renvoie `"feedback_enabled": true` ; envoyer un retour « Question » depuis le site, vérifier le ticket `[site] Question : …` dans le dépôt privé (auteur `r-…`, pas de pseudonyme), puis le fermer.
+6. Renouvellement : avant l'expiration, régénérer le jeton (**Regenerate token** sur la page du jeton), mettre à jour Infisical puis Coolify et redéployer. Jeton expiré ou révoqué : les retours répondent 503 et l'app les garde dans sa file jusqu'au renouvellement.
+
+Conservation (`docs/privacy.md` §4) : une fois par trimestre, un administrateur supprime les tickets fermés depuis plus de 12 mois (filtre `is:issue is:closed closed:<AAAA-MM-JJ` ; sur chaque ticket, **Delete issue** en bas de la colonne de droite, réservé aux administrateurs du dépôt) et le dossier `media/<aaaa>/<mm>/` correspondant (supprimer les fichiers depuis l'interface ou par un commit). Demande d'effacement d'une personne : retrouver ses tickets dans « Retours » du tableau de bord (avant la suppression du compte) ou par les numéros qu'elle cite, puis les supprimer de la même façon.
 
 ## 5. Déploiement automatique
 

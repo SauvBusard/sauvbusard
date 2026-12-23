@@ -13,6 +13,7 @@ import '../../core/reference/labels.dart';
 import '../../core/ui/share_feedback.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../feedback/feedback_entry.dart';
 import '../onboarding/onboarding_keys.dart';
 import 'membership_card_screen.dart';
 import 'settings_keys.dart';
@@ -166,6 +167,7 @@ class SettingsScreen extends ConsumerWidget {
                 chevron: true,
                 onTap: () => context.push('/settings/tutorial'),
               ),
+              ...feedbackSettingsRow(context, ref),
               SbListRow(
                 qaKey: SettingsKeys.privacyPolicy,
                 leading: const Icon(Icons.privacy_tip_outlined),

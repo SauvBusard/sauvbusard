@@ -243,3 +243,18 @@ export const EVENT_SHORT: Record<string, string> = {
 };
 export const TARGET_LABEL: Record<string, string> = { user: 'Compte', sector: 'Secteur', ...TYPE_LABEL };
 export const ENTITY_LABEL: Record<string, string> = { observation: 'Observation', nest: 'Nid (position exacte)', export: 'Export' };
+
+export interface FeedbackReport {
+  id: string;
+  reference: number;
+  url: string;
+  category: 'bug' | 'idea' | 'question';
+  surface: 'app' | 'site';
+  created_at: string;
+  account: { id: string; pseudonym: string };
+}
+
+export const getFeedback = (signal?: AbortSignal) => api<{ items: FeedbackReport[] }>('/admin/feedback', { signal });
+
+export const FEEDBACK_CATEGORY_LABEL: Record<FeedbackReport['category'], string> = { bug: 'Bug', idea: 'Idée ou amélioration', question: 'Question' };
+export const FEEDBACK_SURFACE_LABEL: Record<FeedbackReport['surface'], string> = { app: 'App', site: 'Site' };

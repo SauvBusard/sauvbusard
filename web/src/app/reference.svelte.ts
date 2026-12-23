@@ -44,6 +44,7 @@ export interface PublicReference {
   account_deletion_grace_days: number | null;
   blur_grid_m: number | null;
   membership_card: MembershipCardPolicy;
+  feedback_enabled: boolean;
 }
 
 export const reference = $state<{ value: PublicReference | null; status: 'idle' | 'loading' | 'ready' | 'error' }>({
@@ -68,6 +69,7 @@ function normalize(raw: Record<string, unknown>): PublicReference | null {
     account_deletion_grace_days: typeof raw.account_deletion_grace_days === 'number' ? raw.account_deletion_grace_days : null,
     blur_grid_m: typeof raw.blur_grid_m === 'number' ? raw.blur_grid_m : null,
     membership_card: normalizeCardPolicy(raw.membership_card),
+    feedback_enabled: raw.feedback_enabled === true,
   };
 }
 

@@ -82,7 +82,7 @@ pub struct Config {
     pub snapshot_salt: Option<String>,
     #[arg(long, env = "BLUR_GRID_M", default_value_t = 5000)]
     pub blur_grid_m: u32,
-    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-23")]
+    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-24")]
     pub privacy_policy_version: String,
     #[arg(long, env = "ACCESS_TOKEN_TTL_S", default_value_t = 900)]
     pub access_token_ttl_s: u64,
@@ -144,6 +144,20 @@ pub struct Config {
     pub media_url_ttl_s: u64,
     #[arg(long, env = "LITESTREAM_METRICS_URL")]
     pub litestream_metrics_url: Option<String>,
+    #[arg(long, env = "FEEDBACK_GITHUB_TOKEN", hide_env_values = true)]
+    pub feedback_github_token: Option<String>,
+    #[arg(
+        long,
+        env = "FEEDBACK_GITHUB_REPO",
+        default_value = "SauvBusard/retours"
+    )]
+    pub feedback_github_repo: String,
+    #[arg(
+        long,
+        env = "FEEDBACK_GITHUB_API",
+        default_value = "https://api.github.com"
+    )]
+    pub feedback_github_api: String,
 }
 
 impl Config {
@@ -198,6 +212,12 @@ impl Config {
             .as_deref()
             .filter(|c| !c.is_empty())
             .unwrap_or(&self.privacy_contact_email)
+    }
+
+    pub fn feedback_enabled(&self) -> bool {
+        self.feedback_github_token
+            .as_deref()
+            .is_some_and(|t| !t.is_empty())
     }
 
     pub fn jwt_secret_bytes(&self) -> &[u8] {

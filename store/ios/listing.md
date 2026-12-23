@@ -54,12 +54,13 @@ Données collectées, toutes « liées à l'identité de l'utilisateur », final
 | Autres données | Numéro d'adhérent et nom lisibles sur la carte d'adhérent | Fonctionnalités de l'app |
 | Contenu utilisateur | Autre contenu (observations, nids, notes, votes, recommandations, signalements, utilisateurs masqués) | Fonctionnalités de l'app |
 | Identifiants | ID utilisateur | Fonctionnalités de l'app |
+| Diagnostics | Autres données de diagnostic (retour « Signaler un problème » : contexte technique et journal désensibilisé, envoyés seulement à la demande de la personne) | Fonctionnalités de l'app |
 
-Non collectés : adresse e-mail, téléphone, contacts, historique de navigation ou de recherche, données d'utilisation, diagnostics, achats, données financières, santé.
+Non collectés : adresse e-mail, téléphone, contacts, historique de navigation ou de recherche, données d'utilisation, données de plantage automatiques, achats, données financières, santé.
 
 Points de vigilance :
 
-- Aucune donnée « Données d'utilisation », « Diagnostics » ni « Achats » n'est collectée.
+- Aucune donnée « Données d'utilisation » ni « Achats » n'est collectée ; « Diagnostics » se limite aux « Autres données de diagnostic » d'un retour envoyé volontairement (politique version `2026-12-24`).
 - Les fournisseurs de tuiles reçoivent l'adresse IP : voir `docs/privacy.md` §6 ; à qualifier par le propriétaire.
 - Localisation : demandée « pendant l'utilisation » uniquement, jamais en arrière-plan.
 

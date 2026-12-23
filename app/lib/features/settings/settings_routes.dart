@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import '../feedback/feedback_screen.dart';
 import '../onboarding/tutorial_screen.dart';
 import 'about_screen.dart';
 import 'audit_screen.dart';
@@ -33,6 +34,7 @@ List<RouteBase> settingsRoutes() => [
   _page('/settings/delete', (_, _) => const DeleteAccountScreen()),
   _page('/settings/audit', (_, _) => const AuditScreen()),
   _page('/settings/tutorial', (_, _) => const TutorialScreen()),
+  _page('/settings/feedback', (_, _) => const FeedbackScreen()),
   _page('/about', (_, _) => const AboutScreen()),
   ...trashRoutes(),
 ];

@@ -22,6 +22,7 @@ const sectorsCacheKey = 'sectors';
     StatsCache,
     ReferenceCache,
     Prefs,
+    FeedbackOutbox,
   ],
   daos: [ObservationsDao, NestsDao, OutboxDao, KvDao],
 )
@@ -29,7 +30,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -38,6 +39,7 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(photosLocal, photosLocal.thumb);
             await m.createTable(videosLocal);
           }
+          if (from < 3) await m.createTable(feedbackOutbox);
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -70,6 +72,7 @@ class AppDatabase extends _$AppDatabase {
         publicObservationsCache,
         publicNestsCache,
         statsCache,
+        feedbackOutbox,
       ]) {
         await delete(table).go();
       }

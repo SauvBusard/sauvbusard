@@ -36,6 +36,7 @@ pub struct Report {
     pub reports: u64,
     pub membership_cards: u64,
     pub orphan_membership_cards: u64,
+    pub feedback_reports: u64,
 }
 
 pub async fn purge(pool: &SqlitePool, photos: &dyn PhotoStore) -> Result<Report, String> {
@@ -195,6 +196,12 @@ pub async fn purge_at(
         .rows_affected();
     report.account_events = sqlx::query("DELETE FROM account_events WHERE at < ?")
         .bind(before(SECURITY_EVENT_DAYS))
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?
+        .rows_affected();
+    report.feedback_reports = sqlx::query("DELETE FROM feedback_reports WHERE created_at < ?")
+        .bind(before(crate::feedback::RETENTION_DAYS))
         .execute(&mut *tx)
         .await
         .map_err(e)?

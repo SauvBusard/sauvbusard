@@ -428,6 +428,80 @@ paths:
         '429': { $ref: '#/components/responses/TooMany' }
         '507': { $ref: '#/components/responses/StorageFull' }
 
+  /feedback:
+    post:
+      tags: [me]
+      operationId: sendFeedback
+      description: |
+        Sends a bug report, an idea or a question from the app or the site (docs/domain/reference.md "Retours d'utilisation"). Bearer of an account
+        `pending` or `active` (403 `account_deletion_pending` during the grace period; anonymous 401). The server creates an issue in the private
+        GitHub repository FEEDBACK_GITHUB_REPO with its own token FEEDBACK_GITHUB_TOKEN; clients never talk to GitHub. Without a token the route answers
+        503 `feedback_unavailable` (and `Reference.feedback_enabled` is false); a GitHub failure also answers 503 `feedback_unavailable`, and clients
+        keep the report queued. Idempotent on the client `id`: the same id from the same account returns 201 with the existing reference and creates
+        nothing. Media: up to 3 JPEG photos and 1 MP4 video, validated and stripped with the rules of POST /photos (role "image", no thumbnail) and
+        PUT /videos/{id}/content (422 with the media codes, 413 `media_too_large`); each file is committed to the repository under
+        `media/<yyyy>/<mm>/<id>/<n>.<ext>` and linked from the issue body. `logs` and every `context` string are desensitised again by the server
+        (same rules as the clients). The issue names the reporter only by an opaque hash; the server records `feedback_reports` (admins only).
+        HTTP body limit 22 MiB (413 `payload_too_large`). 5 reports per account per hour and 20 per 24 h (429 `rate_limited`, `Retry-After`).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [id, surface, category, description, context]
+              properties:
+                id: { type: string, format: uuid, description: 'Client-generated, idempotency key and media folder name' }
+                surface: { type: string, enum: [app, site] }
+                category: { type: string, enum: [bug, idea, question] }
+                description: { type: string, minLength: 1, maxLength: 5000 }
+                steps: { type: string, maxLength: 2000 }
+                context:
+                  type: string
+                  contentMediaType: application/json
+                  description: 'JSON object; only the keys app_version, build, platform, os_version, device_class, screen, locale, theme, sun_mode, network, route are kept (strings, at most 120 characters each)'
+                logs: { type: string, maxLength: 262144, description: 'Desensitised technical log, last 300 lines' }
+                media:
+                  type: array
+                  maxItems: 4
+                  description: 'Repeated part `media`: image/jpeg (at most 3) or video/mp4 (at most 1), any file name (ignored)'
+                  items: { type: string, contentMediaType: application/octet-stream }
+      responses:
+        '201':
+          description: Issue created (or already created for this id)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeedbackCreated' }
+              example: { reference: 42 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/MediaInvalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /admin/feedback:
+    get:
+      tags: [admin]
+      operationId: listFeedback
+      description: |
+        Feedback reports sent through POST /feedback, newest first, at most 500 (admin, 2FA session). Links each GitHub issue to its reporter, which the
+        issue itself never names. Rows go with the account and are purged after 12 months.
+      responses:
+        '200':
+          description: Reports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/FeedbackReport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /me/recovery-codes:
     post:
       tags: [me]
@@ -2589,7 +2663,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Unavailable:
-      description: '`registration_closed` or `unavailable`'
+      description: '`registration_closed`, `unavailable` or `feedback_unavailable`'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2609,7 +2683,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached]
+          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, feedback_unavailable]
         detail: { type: string }
         errors:
           type: array
@@ -3220,6 +3294,18 @@ components:
           type: array
           description: Saved views of the desktop web application
           items: { $ref: '#/components/schemas/SavedView' }
+        feedback_reports:
+          type: array
+          description: Feedback sent through POST /feedback (reference = GitHub issue number of the private repository)
+          items:
+            type: object
+            required: [id, reference, category, surface, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              reference: { type: integer }
+              category: { type: string, enum: [bug, idea, question] }
+              surface: { type: string, enum: [app, site] }
+              created_at: { type: string, format: date-time }
 
     SyncMeta:
       type: object
@@ -4013,6 +4099,28 @@ components:
         nest_visits: { type: integer }
         observations_per_observer_day: { type: [number, 'null'] }
 
+    FeedbackCreated:
+      type: object
+      required: [reference]
+      properties:
+        reference: { type: integer, description: 'GitHub issue number, shown to the user' }
+        url: { type: string, format: uri, description: 'Issue URL, only for admins (the repository is private)' }
+    FeedbackReport:
+      type: object
+      required: [id, reference, url, category, surface, created_at, account]
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: integer }
+        url: { type: string, format: uri }
+        category: { type: string, enum: [bug, idea, question] }
+        surface: { type: string, enum: [app, site] }
+        created_at: { type: string, format: date-time }
+        account:
+          type: object
+          required: [id, pseudonym]
+          properties:
+            id: { type: string, format: uuid }
+            pseudonym: { type: string }
     Reference:
       type: object
       required: [privacy_policy_version, data_controller, privacy_contact_email, blur_grid_m, media_limits, registration_open, membership_card, terms_version, support_contact, moderation_response_hours, report_reasons, trash_days, account_deletion_grace_days, species, sexes, breeding_indices, tag_statuses, nest_statuses, nest_status_transitions, sheet_types, nest_types, habitats, protection_methods, adult_identities, chick_sexes, farmer_agreements, wing_age_table, departements]
@@ -4030,6 +4138,7 @@ components:
         report_reasons: { $ref: '#/components/schemas/CodeLabelList' }
         trash_days: { type: integer, enum: [90] }
         account_deletion_grace_days: { type: integer, description: 'From ACCOUNT_DELETION_GRACE_DAYS (default 28, at most 28)' }
+        feedback_enabled: { type: boolean, description: 'true when FEEDBACK_GITHUB_TOKEN is set: clients show « Signaler un problème ou donner un avis »' }
         species:
           type: array
           items:

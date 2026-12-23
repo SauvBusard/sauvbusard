@@ -58,14 +58,15 @@ Types de données collectées (cocher uniquement ceux-ci ; aucune adresse e-mail
 | Infos personnelles | Autres infos (numéro d'adhérent et nom lisibles sur la carte d'adhérent) | Oui | Non | Oui à l'inscription (même condition) | Gestion du compte |
 | Photos et vidéos | Vidéos (courtes, sans son) | Oui | Non | Non | Fonctionnalités de l'app |
 | Activité dans l'app | Autre contenu généré par les utilisateurs (observations, nids, notes, votes, recommandations, signalements, utilisateurs masqués) | Oui | Non | Non | Fonctionnalités de l'app, sécurité et prévention de la fraude (modération) |
+| Infos et performances de l'app | Autres données de diagnostic (retour « Signaler un problème » : contexte technique et journal désensibilisé, envoyés seulement à la demande de la personne, vus avant l'envoi ; dépôt GitHub privé de l'association, prestataire agissant pour son compte) | Oui | Non | Non | Analyses (correction des défauts) |
 
-Non collectés : adresse e-mail, messages, contacts, historique de navigation, diagnostics, identifiants d'appareil, données financières. Le mot de passe (conservé sous forme d'empreinte), les codes de secours et le secret de double authentification facultative (chiffré) ne sont ni lisibles ni partagés ; ils servent à l'authentification et n'ont pas de type dédié dans le formulaire.
+Non collectés : adresse e-mail, messages, contacts, historique de navigation, journaux de plantage automatiques, identifiants d'appareil, données financières. Le mot de passe (conservé sous forme d'empreinte), les codes de secours et le secret de double authentification facultative (chiffré) ne sont ni lisibles ni partagés ; ils servent à l'authentification et n'ont pas de type dédié dans le formulaire.
 
 Points de vigilance, à trancher par le propriétaire avant de valider :
 
 - Les positions et dates d'observation ne sont plus publiées (décision du propriétaire du 2026-12-22) : elles restent visibles des seuls membres validés de l'association, floutées ou arrondies et pseudonymisées (`observer_pid`) dans le jeu de données d'analyse. Aucun tiers ne les reçoit : « Partagée » reste « Non ».
 - Les fournisseurs de tuiles de carte (OpenFreeMap, IGN Géoplateforme) reçoivent l'adresse IP et la zone affichée. Play distingue les prestataires agissant pour le compte du développeur ; à qualifier avec l'avis du responsable de traitement.
-- Aucun traceur, aucun SDK publicitaire ou de statistiques, aucun rapport de plantage tiers : ne cocher ni « Diagnostics » ni « Identifiants d'appareil ou autres ID ».
+- Aucun traceur, aucun SDK publicitaire ou de statistiques, aucun rapport de plantage tiers ou automatique : cocher seulement « Autres données de diagnostic » (retour volontaire, politique version `2026-12-24`), ni « Journaux de plantage » ni « Identifiants d'appareil ou autres ID ».
 - Les données sont chiffrées en transit ; l'app expose un export complet (JSON), la corbeille de 90 jours et la suppression de compte (délai de grâce de 28 jours ou effacement immédiat).
 
 ## Captures et visuels

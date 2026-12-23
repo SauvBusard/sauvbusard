@@ -416,23 +416,27 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
               : null,
           onChanged: (v) => update(() => draft.seasonYear = int.tryParse(v) ?? 0),
         ),
-        FormText(
-          qaKey: NestsKeys.formLocalCode,
-          label: f.local_code,
-          value: draft.localCode,
-          mono: true,
-          onChanged: (v) => update(() => draft.localCode = v),
+        PrivacyMask(
+          child: FormText(
+            qaKey: NestsKeys.formLocalCode,
+            label: f.local_code,
+            value: draft.localCode,
+            mono: true,
+            onChanged: (v) => update(() => draft.localCode = v),
+          ),
         ),
-        FormText(
-          qaKey: NestsKeys.formCommuneInsee,
-          label: f.commune_insee,
-          value: draft.communeInsee,
-          mono: true,
-          errorText: draft.communeInsee.trim().isNotEmpty &&
-                  !inseePattern.hasMatch(draft.communeInsee.trim().toUpperCase())
-              ? t.nests.validation.commune
-              : null,
-          onChanged: (v) => update(() => draft.communeInsee = v),
+        PrivacyMask(
+          child: FormText(
+            qaKey: NestsKeys.formCommuneInsee,
+            label: f.commune_insee,
+            value: draft.communeInsee,
+            mono: true,
+            errorText: draft.communeInsee.trim().isNotEmpty &&
+                    !inseePattern.hasMatch(draft.communeInsee.trim().toUpperCase())
+                ? t.nests.validation.commune
+                : null,
+            onChanged: (v) => update(() => draft.communeInsee = v),
+          ),
         ),
         FormText(
           qaKey: NestsKeys.formLieuDit,

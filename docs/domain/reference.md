@@ -489,6 +489,90 @@ L'acceptation est versionnée séparément de la politique de confidentialité (
 | Traces | chaque décision écrit un `admin_events` |
 | Contact publié | `SUPPORT_CONTACT` (défaut : `PRIVACY_CONTACT_EMAIL`), affiché dans À propos, sur le site et dans les fiches des stores |
 
+## Retours d'utilisation (signaler un problème, donner un avis)
+
+Tout compte connecté (actif ou en attente de validation, pour pouvoir signaler un problème d'inscription ; jamais un visiteur anonyme ni un compte en délai de suppression) peut envoyer un retour depuis l'app ou le site. Le serveur le transforme en ticket (issue) du dépôt GitHub **privé** de l'association `SauvBusard/retours` : les captures peuvent montrer des positions exactes de nids, rien ne doit devenir public. L'app et le site ne parlent jamais à GitHub : seul le serveur détient le jeton (`FEEDBACK_GITHUB_TOKEN`, architecture.md §8). Sans jeton, la fonction est coupée : `GET /reference` renvoie `feedback_enabled: false`, les clients masquent l'entrée et `POST /feedback` répond 503 `feedback_unavailable`.
+
+| Règle | Valeur |
+|---|---|
+| Catégories (`category`) | `bug` (« Bug »), `idea` (« Idée ou amélioration »), `question` (« Question ») |
+| Origine (`surface`) | `app` ou `site` |
+| Description | obligatoire, 1 à 5 000 caractères après suppression des espaces de début et de fin |
+| Étapes pour reproduire (`steps`) | facultatives, 2 000 caractères au plus |
+| Identifiant (`id`) | UUID produit par le client ; renvoyer le même identifiant (file d'attente hors ligne, réponse perdue) rend le même numéro sans créer de second ticket |
+| Médias | 3 photos JPEG au plus (la capture d'écran en est une) et 1 vidéo MP4 au plus, mêmes règles et plafonds que les médias d'observation (« Médias » : jpegli sur l'appareil, côté long ≤ 2048 px, ≤ 1 536 Kio ; vidéo H.264 ≤ 1080p, 1 à 30 s, ≤ 16 Mio) ; métadonnées retirées par le serveur ; aucun nom de fichier d'origine conservé |
+| Journal technique (`logs`) | facultatif (case « Joindre le journal technique », cochée par défaut), 256 Kio reçus au plus ; désensibilisé par le client puis de nouveau par le serveur (règles ci-dessous) ; 300 dernières lignes, 500 caractères par ligne, 40 000 caractères au plus dans le ticket (fin conservée) |
+| Contexte technique (`context`) | objet JSON, clés retenues seulement : `app_version`, `build`, `platform`, `os_version`, `device_class`, `screen`, `locale`, `theme`, `sun_mode`, `network`, `route` ; chaînes de 120 caractères au plus, désensibilisées comme le journal ; `route` est le modèle de route (`/nests/:id`), jamais une adresse avec des identifiants |
+| Taille de la requête | 22 Mio au plus (413 `payload_too_large`) |
+| Limite | 5 retours par compte et par heure, 20 par 24 h (429 `rate_limited`, en-tête `Retry-After`) |
+| Ticket | titre `[app] Bug : <60 premiers caractères de la description>` (`[site]`, `Idée`, `Question`) ; étiquettes `bug` (catégorie `bug`) ou `retour` (autres), plus `app` ou `site` ; corps en sections « Description », « Étapes pour reproduire » (si fournies), « Contexte technique », « Journal technique » (bloc repliable `<details>`), « Médias » ; auteur désigné par une empreinte opaque `Auteur : r-<12 caractères hexadécimaux>` (HMAC du compte avec la clé dérivée de `ACCOUNT_SECRETS_KEY`), jamais par son pseudonyme |
+| Médias dans le dépôt | chaque fichier est écrit dans le dépôt privé (`media/<aaaa>/<mm>/<id du retour>/<n>.jpg` ou `.mp4`) puis cité dans le corps : images affichées, vidéo en lien |
+| Réponse | 201 `{reference}` (numéro du ticket) ; `url` du ticket en plus pour un administrateur seulement |
+| Après envoi | « Merci ! Retour n° {reference} envoyé. » (sans lien, le dépôt est privé) ; l'admin voit aussi le lien |
+| Hors ligne (app) | le retour et ses médias sont gardés dans la file locale et envoyés aux déclencheurs de synchronisation habituels (retour du réseau, ouverture, bouton) ; « Retour enregistré : il sera envoyé dès le retour du réseau. » |
+| Suivi par l'association | table serveur `feedback_reports` (identifiant, compte, numéro, lien, catégorie, origine, date) visible des seuls administrateurs (« Retours » du tableau de bord) ; effacée avec le compte ; lignes de plus de 12 mois purgées |
+
+### Désensibilisation du journal technique
+
+Appliquée ligne par ligne, dans cet ordre, à l'identique par l'app (`app/lib/features/feedback/sanitize.dart`), le site (`web/src/features/feedback/sanitize.ts`) et le serveur (`server/src/feedback/sanitize.rs`), contrôlée par le jeu partagé `qa/fixtures/feedback/sanitize.json`. Fins de ligne `\r\n` ramenées à `\n` ; seules les 300 dernières lignes sont gardées, chacune tronquée à 500 points de code avant les règles. Le journal ne contient de toute façon jamais de corps de requête ou de réponse : une requête y est notée par sa méthode, son modèle de route, son statut et sa durée.
+
+| # | Motif (expression régulière, `i` = insensible à la casse) | Remplacement |
+|---|---|---|
+| 1 | `\[\s*[\[{"].*\]` | `<json>` |
+| 2 | `\{.*\}` | `<json>` |
+| 3 | `\b(authorization\|proxy-authorization\|cookie\|set-cookie\|x-api-key)\b\s*[:=].*` (i) | `$1: <secret>` |
+| 4 | `\bbearer\s+[A-Za-z0-9._~+/=-]+` (i) | `Bearer <secret>` |
+| 5 | `\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?` | `<secret>` |
+| 6 | `\bsbp_[A-Za-z0-9_-]+` | `<secret>` |
+| 7 | `\b(password\|passwd\|pwd\|token\|access_token\|refresh_token\|secret\|code\|totp\|otp\|recovery_code\|recovery_codes\|reset_code\|api_key\|session\|sid)\b(\s*[:=]\s*)("[^"]*"\|'[^']*'\|[^\s,;&]+)` (i) | `$1$2<secret>` |
+| 8 | `\b(farmer_name\|farmer_phone\|farmer_email\|farmer_contact\|farmer\|agriculteur\|exploitant\|phone\|telephone\|tel\|email\|name\|nom\|prenom\|first_name\|last_name\|display_name\|pseudonym\|pseudo\|address\|adresse\|contact\|commune\|lieu_dit\|lieu-dit\|lieudit\|locality\|place_name)\b(\s*[:=]\s*)("[^"]*"\|'[^']*'\|[^,;&]+)` (i) | `$1$2<redacted>` |
+| 9 | `\b(local_code\|national_code\|code_local\|code_national\|insee\|code_insee)\b(\s*[:=]\s*)("[^"]*"\|'[^']*'\|[^\s,;&]+)` (i) | `$1$2<code>` |
+| 10 | `\b(lat\|lon\|lng\|latitude\|longitude\|x\|y\|easting\|northing)\b(\s*[:=]\s*)-?\d+([.,]\d+)?` (i) | `$1$2<coord>` |
+| 11 | `\bgeo:-?\d\S*` (i) | `geo:<coord>` |
+| 12 | `@-?\d{1,3}\.\d+,-?\d{1,3}\.\d+(,\d+(\.\d+)?z)?` | `@<coord>` |
+| 13 | `/\d{1,2}/-?\d{1,3}\.\d+/-?\d{1,3}\.\d+` | `/<coord>` |
+| 14 | `([A-Za-z0-9/._~%-])#\S+` | `$1#<fragment>` |
+| 15 | `([A-Za-z0-9/._~%-])\?\S+` | `$1?<query>` |
+| 16 | `(/home/\|/Users/\|[A-Za-z]:\\Users\\)[^/\\\s]+` | `$1<user>` |
+| 17 | `[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}` | `<email>` |
+| 18 | `\b[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\b` | `<id>` |
+| 19 | `\b[0-9A-Fa-f]{16,}\b` | `<id>` |
+| 20 | `\b\d{2}[A-Z]{2,3}(\d{5}\|2[AB]\d{3})[A-Z]{1,2}\b` | `<code>` |
+| 21 | `(\+33\s?\|\b0)[1-9]([\s.-]?\d{2}){4}\b` | `<phone>` |
+| 22 | `\+\d{1,3}([\s.-]?\d){7,14}\b` | `<phone>` |
+| 23 | `\b\d{1,3}(\.\d{1,3}){3}\b` | `<ip>` |
+| 24 | `\b([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b` | `<ip>` |
+| 25 | `\b([0-9A-Fa-f]{1,4}:)+:([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4})*)?` | `<ip>` |
+| 26 | `\d{1,3}\s*°\s*\d{1,2}\s*['′’]\s*(\d{1,2}([.,]\d+)?\s*("\|″\|”\|''))?\s*[NSEOW]?` | `<coord>` |
+| 27 | `-?\d{1,3}([.,]\d+)?\s*°\s*[NSEOW]?` | `<coord>` |
+| 28 | `-?\b\d{1,3}[.,]\d{2,}\s*[,; /]\s*-?\d{1,3}[.,]\d{2,}\b` | `<coord>` |
+| 29 | `\b\d{6,7}([.,]\d+)?\s*[,; /]\s*\d{6,7}([.,]\d+)?\b` | `<coord>` |
+| 30 | `-?\b\d{1,3}[.,]\d{4,}\b` | `<coord>` |
+| 31 | `\b(\d{5}\|2[AB]\d{3})\b` | `<code>` |
+| 32 | `([A-Za-z_-]/)\d+\b` | `$1<id>` |
+| 33 | `\b[A-Za-z0-9]{32,}\b` | `<secret>` |
+| 34 | `@[A-Za-z][A-Za-z0-9_.-]+` | `@<pseudo>` |
+| 35 | pour chaque nom connu de 3 caractères ou plus (le plus long d'abord) : `(^\|[^\p{L}\p{N}_])<nom échappé>([^\p{L}\p{N}_]\|$)` (i, Unicode), appliqué deux fois | `$1<pseudo>$2` |
+
+`\b` est la limite de mot ASCII (`[A-Za-z0-9_]`) et `\d` un chiffre ASCII dans les trois langages ; `.` ne traverse pas une fin de ligne. Noms connus : le pseudonyme de l'auteur côté client ; côté serveur, tous les pseudonymes des comptes. Le ticket étant **public**, la description, les étapes et le titre passent par les mêmes règles en mode « texte » (ni coupe à 300 lignes ni troncature à 500 points de code) ; le serveur fait foi. Avant l'envoi, la personne voit le journal et le contexte exacts qui partiront (aperçu dépliable) et peut décocher « Joindre le journal technique » ou retirer la capture.
+
+### Textes des clients (app et site)
+
+| Élément | Texte |
+|---|---|
+| Entrée | « Signaler un problème ou donner un avis » (app : Réglages › Aide, et menu de l'accueil ; site : Aide et tutoriels, palette de commandes) |
+| Titre du formulaire | « Signaler un problème ou donner un avis » |
+| Catégorie | « Bug », « Idée ou amélioration », « Question » |
+| Champs | « Que se passe-t-il ? » (description), « Étapes pour reproduire (facultatif) » |
+| Capture | « Joindre une capture de l'écran » ; avertissement « La capture peut montrer des positions de nids : elle reste dans le dépôt privé de l'association. » ; « Retirer la capture » |
+| Médias | « Ajouter une photo », « Ajouter une vidéo » (3 photos et 1 vidéo au plus) |
+| Journal | case « Joindre le journal technique » ; « Voir ce qui sera envoyé » (contexte et journal désensibilisés) |
+| Bouton | « Envoyer » |
+| Confirmation | « Merci ! Retour n° {reference} envoyé. » ; admin : lien « Ouvrir le ticket » |
+| Hors ligne | « Retour enregistré : il sera envoyé dès le retour du réseau. » |
+| Fonction coupée | « L'envoi de retours n'est pas activé sur ce serveur. » |
+| Limite | « Trop de retours envoyés : réessayez plus tard. » |
+
 ## Synthèse annuelle par zone (bilan « Mission rapaces »)
 
 Par espèce (BC, BSM, BDR) : couples observés, nids localisés ou suivis, nids avec intervention, nids en échec, nids avec succès, jeunes à l'envol, dont jeunes à l'envol grâce à la protection. Effort : nombre de bénévoles et de salariés, journées, kilomètres.

@@ -38,6 +38,7 @@ import 'p31_trash_test.dart' as s_p31_trash;
 import 'p33_rules_reports_test.dart' as s_p33_rules_reports;
 import 'p52_membership_card_test.dart' as s_p52_membership_card;
 import 'p57_onboarding_test.dart' as s_p57_onboarding;
+import 'p61_feedback_test.dart' as s_p61_feedback;
 
 final _scenarios = <String, void Function()>{
   'p00_smoke': s_p00_smoke.main,
@@ -74,6 +75,7 @@ final _scenarios = <String, void Function()>{
   'p33_rules_reports': s_p33_rules_reports.main,
   'p52_membership_card': s_p52_membership_card.main,
   'p57_onboarding': s_p57_onboarding.main,
+  'p61_feedback': s_p61_feedback.main,
 };
 
 void main() {

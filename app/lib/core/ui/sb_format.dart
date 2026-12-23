@@ -1,3 +1,5 @@
+import 'privacy_capture.dart';
+
 abstract final class SbFormat {
   static const nbsp = '\u00A0';
   static const _months = [
@@ -84,7 +86,7 @@ abstract final class SbFormat {
   static String coordinate(double value, {int digits = 5}) => decimal(value, digits: digits);
 
   static String coordinates(double lat, double lng) =>
-      '${coordinate(lat)} \u00B7 ${coordinate(lng)}';
+      PrivacyCapture.text('${coordinate(lat)} \u00B7 ${coordinate(lng)}');
 
   static String bearing(double degrees) {
     final d = ((degrees % 360) + 360) % 360;

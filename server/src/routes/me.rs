@@ -382,6 +382,21 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
             .iter()
             .map(crate::routes::views::view_json)
             .collect();
+    let feedback: Vec<Value> = sqlx::query(
+        "SELECT id, issue_number, category, surface, created_at FROM feedback_reports WHERE account_id = ? ORDER BY created_at",
+    )
+    .bind(&actor.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .iter()
+    .map(|r| json!({
+        "id": r.get::<String, _>("id"),
+        "reference": r.get::<i64, _>("issue_number"),
+        "category": r.get::<String, _>("category"),
+        "surface": r.get::<String, _>("surface"),
+        "created_at": r.get::<String, _>("created_at"),
+    }))
+    .collect();
     let user = me_json(
         &mut conn,
         &actor.id,
@@ -405,6 +420,7 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
         "terms_acceptances": terms,
         "reports": reports,
         "blocks": blocks,
+        "feedback_reports": feedback,
         "saved_views": views,
         "observations": obs,
         "nests": nest_list,
