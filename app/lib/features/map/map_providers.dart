@@ -13,6 +13,7 @@ import '../../core/ui/map_tiles.dart' show Basemap;
 import 'map_models.dart';
 
 const _pageSize = 500;
+const prefMapBasemap = 'map_basemap';
 const _maxPages = 40;
 
 Map<String, dynamic> _asMap(dynamic data) {
@@ -21,8 +22,21 @@ Map<String, dynamic> _asMap(dynamic data) {
 }
 
 class MapFiltersNotifier extends Notifier<MapFilters> {
+  bool _basemapChosen = false;
+
   @override
-  MapFilters build() => const MapFilters();
+  MapFilters build() {
+    _basemapChosen = false;
+    Future<void>.microtask(_loadBasemap);
+    return const MapFilters();
+  }
+
+  Future<void> _loadBasemap() async {
+    final saved = await ref.read(kvDaoProvider).pref(prefMapBasemap);
+    final basemap = Basemap.values.where((b) => b.name == saved).firstOrNull;
+    if (basemap == null || _basemapChosen || !ref.mounted) return;
+    state = state.copyWith(basemap: basemap);
+  }
 
   void toggleSpecies(String code) {
     final hidden = {...state.hiddenSpecies};
@@ -57,9 +71,17 @@ class MapFiltersNotifier extends Notifier<MapFilters> {
     state = state.copyWith(period: MapPeriod.range, to: date);
   }
 
-  void setBasemap(Basemap value) => state = state.copyWith(basemap: value);
+  void setBasemap(Basemap value) {
+    _basemapChosen = true;
+    state = state.copyWith(basemap: value);
+    unawaited(ref.read(kvDaoProvider).setPref(prefMapBasemap, value.name));
+  }
 
-  void reset() => state = MapFilters(basemap: state.basemap);
+  void reset() => state = MapFilters(
+    basemap: state.basemap,
+    sectors: state.sectors,
+    blurCells: state.blurCells,
+  );
 }
 
 final mapFiltersProvider = NotifierProvider<MapFiltersNotifier, MapFilters>(

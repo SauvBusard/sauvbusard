@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:sauvbusard/core/ui/map_tiles.dart' show Basemap;
+import 'package:sauvbusard/core/ui/ui.dart' show SbPressable;
 
 import 'support/harness.dart';
 import 'support/qa_step.dart';
@@ -26,6 +29,13 @@ Future<({int observations, int nests})> countsAfter(
     }
   }
 }
+
+SbPressable _pressable(WidgetTester tester, String key) =>
+    tester.widget<SbPressable>(find.descendant(of: byQa(key), matching: find.byType(SbPressable)).first);
+
+String semanticsLabelOf(WidgetTester tester, String key) => _pressable(tester, key).semanticLabel ?? '';
+
+bool isSelectedQa(WidgetTester tester, String key) => _pressable(tester, key).selected ?? false;
 
 void main() {
   initBinding();
@@ -59,8 +69,8 @@ void main() {
       for (final status in ['suspected', 'located', 'marked', 'protected', 'fledged', 'fledged_cleared', 'failed_protected', 'failed']) {
         await revealQa(tester, 'map.layer.nest_status.$status');
       }
-      await expectTextIn(tester, 'map.layer.sectors', contains('Secteurs'));
       await expectTextIn(tester, 'map.layer.blur_cells', contains('Mailles floutées'));
+      expect(byQa('map.layer.sectors'), findsNothing);
       for (final status in ['Nid supposé', 'Nid localisé', 'Protégé', 'Nid en échec']) {
         expect(find.descendant(of: byQa('map.legend.panel'), matching: find.textContaining(status)), findsWidgets, reason: status);
       }
@@ -88,11 +98,16 @@ void main() {
       await countsAfter(tester, (c) => c.nests == protectedNests);
     });
 
-    await qaStep(tester, 'P08.05', 'Activer Secteurs', () async {
-      await tapQa(tester, 'map.layer.sectors');
-      await tester.pump(const Duration(milliseconds: 500));
+    await qaStep(tester, 'P08.05', 'Calques : activer Secteurs', () async {
       await tapQa(tester, 'map.legend.toggle');
       await waitGone(tester, byQa('map.legend.panel'));
+      await tapQa(tester, 'map.layers');
+      await waitFor(tester, byQa('map.layers.sheet'));
+      await expectTextIn(tester, 'map.layers.sheet', contains('Détails de la carte'));
+      await tapQa(tester, 'map.layer.sectors');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tapQa(tester, 'map.layers.close');
+      await waitGone(tester, byQa('map.layers.sheet'));
       await zoomMap(tester, -1);
       expect(find.text('Secteur Nord (test)'), findsWidgets);
     });
@@ -110,11 +125,20 @@ void main() {
       await countsAfter(tester, (c) => c != previous);
     });
 
-    await qaStep(tester, 'P08.07', 'Fonds Orthophoto puis Plan', () async {
-      await tapQa(tester, 'map.basemap.ortho');
-      await tester.pump(const Duration(milliseconds: 500));
-      await tapQa(tester, 'map.basemap.plan');
-      await tester.pump(const Duration(milliseconds: 500));
+    await qaStep(tester, 'P08.07', 'Fond Photo en un appui, Plan en deux depuis Calques', () async {
+      expect(semanticsLabelOf(tester, 'map.layers.quick'), contains('Photo aérienne'));
+      await tapQa(tester, 'map.layers.quick');
+      await waitFor(tester, find.byKey(const ValueKey(Basemap.ortho)));
+      expect(semanticsLabelOf(tester, 'map.layers.quick'), contains('Plan'));
+      await tapQa(tester, 'map.layers');
+      await waitFor(tester, byQa('map.layers.sheet'));
+      expect(isSelectedQa(tester, 'map.layers.option.ortho'), isTrue);
+      expect(isSelectedQa(tester, 'map.layers.option.plan'), isFalse);
+      await tapQa(tester, 'map.layers.option.plan');
+      await waitFor(tester, find.byKey(const ValueKey(Basemap.plan)));
+      expect(isSelectedQa(tester, 'map.layers.option.plan'), isTrue);
+      await tapQa(tester, 'map.layers.close');
+      await waitGone(tester, byQa('map.layers.sheet'));
       await waitFor(tester, byQa('map.view'));
     });
 
