@@ -16,7 +16,9 @@ pub async fn audit(
     entity_type: &str,
     entity_id: &str,
 ) -> Result<(), sqlx::Error> {
-    let now = time::now();
+    let at = chrono::Utc::now();
+    let now = time::fmt(at);
+    let day = time::paris_date(at).to_string();
     sqlx::query(
         "INSERT OR IGNORE INTO access_audit (actor_id, actor_pseudonym, entity_type, entity_id, day, first_at) VALUES (?, ?, ?, ?, ?, ?)",
     )
@@ -24,7 +26,7 @@ pub async fn audit(
     .bind(&viewer.pseudonym)
     .bind(entity_type)
     .bind(entity_id)
-    .bind(&now[..10])
+    .bind(&day)
     .bind(&now)
     .execute(conn)
     .await?;

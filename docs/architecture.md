@@ -34,7 +34,7 @@ Go compile plus vite à froid et sa courbe d'apprentissage est plus douce. Rust 
 ## 3. Identifiants, temps, conventions
 
 - Tous les identifiants d'entités synchronisées sont des UUIDv7 générés par le client (texte, minuscules). Le serveur en génère pour ce qu'il crée lui-même (événements de statut, utilisateurs).
-- Horodatages : RFC 3339 avec décalage dans l'API (`2026-05-14T09:32:00+02:00`), stockés en UTC texte `YYYY-MM-DDTHH:MM:SS.sssZ`. Dates sans heure : `YYYY-MM-DD`.
+- Horodatages : RFC 3339 avec décalage dans l'API (`2026-05-14T09:32:00+02:00`), stockés en UTC texte `YYYY-MM-DDTHH:MM:SS.sssZ`. Dates sans heure : `YYYY-MM-DD`. Une date seule dans un filtre (du / au, année, journal, statistiques, « depuis le ») désigne le jour entier à l'heure de Paris, été comme hiver (`time::bound`, `time::paris_sql` en SQL) ; un horodatage complet est pris tel quel.
 - Coordonnées WGS 84, arrondies à 5 décimales par le serveur.
 - JSON en snake_case. Champs inconnus ignorés par le serveur et par le client (compatibilité ascendante).
 - `breeding_index` : entier `0..9`, `0` encode le code `none` de la référence (hors reproduction). Choix pour permettre des comparaisons numériques (`>= 3`).

@@ -449,7 +449,7 @@ async fn nests_xlsx(
     let season = match int(&p, "season")? {
         Some(y) if (1990..=2100).contains(&y) => y,
         Some(_) => return Err(ApiError::invalid("season", "must be between 1990 and 2100")),
-        None => time::now()[..4].parse().unwrap_or(2026),
+        None => chrono::Datelike::year(&time::paris_date(chrono::Utc::now())).into(),
     };
     let scope = p.get("scope").map(String::as_str).unwrap_or("all");
     let sector_id = match scope {

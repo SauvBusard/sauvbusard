@@ -41,6 +41,7 @@
     normalizedRecord,
     orderedErrors,
     saveLast,
+    todayLocal,
     toInput,
     validate,
     type Errors,
@@ -352,7 +353,7 @@
             <Button size="sm" icon={ClipboardPasteIcon} onclick={pastePosition}>Coller</Button>
           </div>
           <div class="two">
-            <DateField label="Date" bind:value={draft.date} required error={errors.date} testid={TID.obs.date} max={new Date().toISOString().slice(0, 10)} />
+            <DateField label="Date" bind:value={draft.date} required error={errors.date} testid={TID.obs.date} max={todayLocal()} />
             <TimeField label="Heure" bind:value={draft.time} required error={errors.time} testid={TID.obs.time} />
           </div>
           <Combobox label="Espèce" bind:value={draft.species} options={speciesOptions} required error={errors.species} testid={TID.obs.species} help="Tapez les premières lettres, puis Entrée." />
