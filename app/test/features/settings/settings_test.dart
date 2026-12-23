@@ -64,12 +64,13 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('Moi shows the role for administrators without an administration group', (tester) async {
+  testWidgets('Moi shows the role for administrators and no access journal entry', (tester) async {
     await tallScreen(tester);
     final app = appFor(session: const SessionSignedIn(adminUser));
     await app.open(tester, '/settings');
     expect(find.text('Administrateur'), findsOneWidget);
-    expect(find.text('ADMINISTRATION'), findsNothing);
+    expect(qa('settings.audit'), findsNothing);
+    expect(find.text("Journal d'accès"), findsNothing);
     await disposeApp(tester);
   });
 

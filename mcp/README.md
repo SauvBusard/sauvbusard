@@ -44,7 +44,7 @@ Ressources : `sauvbusard://guide`, `sauvbusard://schema`. Prompt : `ecrire_reque
 ## Garde-fous
 
 - Lecture seule garantie par le moteur : base en mémoire, `enable_external_access=false`, `lock_configuration=true`, pas d'extension. Une instruction à la fois, de type SELECT, WITH, DESCRIBE, SUMMARIZE, SHOW ou EXPLAIN. Écriture, `COPY`, `ATTACH`, `INSTALL`, `SET`, lecture de fichier ou d'URL sont refusés. Chaque requête s'exécute dans une transaction annulée ensuite.
-- Coordonnées : les colonnes `lat` et `lon` de `nests` et `observations` sont arrondies à 0,1 degré (environ 10 km) dès le chargement ; les valeurs précises n'existent pas dans le moteur. `--allow-coordinates` expose les valeurs telles que publiées dans le snapshot (positions exactes des nids : elles partent vers le fournisseur d'IA de votre assistant, à n'activer que si c'est acceptable). Par défaut le serveur n'envoie donc jamais de position exacte à un fournisseur d'IA tiers.
+- Coordonnées : les colonnes `lat` et `lon` de `nests` et `observations` sont arrondies à 0,1 degré (environ 10 km) dès le chargement ; les valeurs précises n'existent pas dans le moteur. `--allow-coordinates` expose les valeurs telles que publiées dans le snapshot (positions exactes).
 - Les descriptions des outils et les instructions du serveur rappellent à l'assistant de ne pas localiser de nid, ne pas ré-identifier de personne et ne pas republier les données.
 
 ## Cache
