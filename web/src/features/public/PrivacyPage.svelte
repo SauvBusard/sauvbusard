@@ -55,6 +55,11 @@
     L’application est servie par un serveur de l’association. Les seuls services tiers contactés par votre navigateur sont les tuiles de carte
     OpenFreeMap et les orthophotos de l’IGN, sans cookie ni transmission de l’adresse de la page.
   </p>
+  <p>
+    Si vous branchez un assistant d’IA (serveur MCP) avec un jeton d’accès personnel, les données que vous consultez avec lui, positions exactes comprises,
+    et celles que vous lui faites écrire partent chez le fournisseur d’IA que vous avez choisi (Anthropic, OpenAI, Mistral…), sous votre responsabilité et avec
+    votre propre compte. Chaque modification faite avec un jeton est inscrite dans votre journal de sécurité.
+  </p>
 </LegalLayout>
 
 <style>

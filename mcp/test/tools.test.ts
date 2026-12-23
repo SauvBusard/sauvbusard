@@ -33,11 +33,11 @@ describe('protocol surface', () => {
   it('lists the tools with annotations, titles and schemas', async () => {
     const { client } = await start();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(['explain_query', 'get_example', 'get_guide', 'get_schema', 'list_examples', 'purge_cache', 'refresh_snapshot', 'run_query', 'snapshot_info']);
+    expect(tools.map((t) => t.name).sort()).toEqual(['add_chick', 'add_nest_visit', 'create_nest', 'create_observation', 'explain_query', 'find_nests', 'get_example', 'get_guide', 'get_nest', 'get_observation', 'get_schema', 'list_examples', 'list_my_observations', 'purge_cache', 'refresh_snapshot', 'restore_nest', 'restore_observation', 'run_query', 'snapshot_info', 'trash_nest', 'trash_observation', 'update_chick', 'update_nest', 'update_nest_visit', 'update_observation']);
     for (const tool of tools) {
       expect(tool.title, tool.name).toBeTruthy();
       expect(tool.description!.length, tool.name).toBeGreaterThan(40);
-      expect(tool.annotations?.destructiveHint === true, tool.name).toBe(tool.name === 'purge_cache');
+      expect(tool.annotations?.destructiveHint === true, tool.name).toBe(['purge_cache', 'trash_observation', 'trash_nest'].includes(tool.name));
     }
     const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
     expect(byName.run_query!.annotations?.readOnlyHint).toBe(true);
@@ -78,7 +78,7 @@ describe('get_schema', () => {
     expect(tables.observations.columns[0]).toMatchObject({ name: 'obs_id', type: 'VARCHAR' });
     expect(tables.observations.columns.find((c: any) => c.name === 'observed_on').type).toBe('DATE');
     expect(tables.observations.columns.find((c: any) => c.name === 'lat')).toMatchObject({ type: 'DOUBLE' });
-    expect(tables.observations.columns.find((c: any) => c.name === 'lat').description).toContain('0,1 degré');
+    expect(tables.observations.columns.find((c: any) => c.name === 'lat').description ?? '').not.toContain('0,1 degré');
     expect(result.text).toContain('observations (203 lignes)');
   });
 
