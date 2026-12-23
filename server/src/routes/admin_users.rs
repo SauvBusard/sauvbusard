@@ -23,7 +23,7 @@ pub const USER_SELECT: &str = "SELECT u.id, u.pseudonym, u.display_name, u.role,
     u.totp_enabled_at IS NOT NULL AS totp_enabled,
     u.membership_card_state, u.membership_card_submitted_at, u.membership_card_resubmit_reason,
     u.membership_card_requested_at, u.membership_card_verified_at,
-    u.membership_card_key IS NOT NULL AS card_file_stored,
+    u.membership_card_key IS NOT NULL AS card_file_stored, u.national_volunteer_id,
     (SELECT v.pseudonym FROM users v WHERE v.id = u.membership_card_verified_by) AS verified_by_pseudonym,
     (SELECT COUNT(*) FROM observations o WHERE o.author_id = u.id AND o.deleted_at IS NULL) AS observation_count,
     (SELECT COUNT(*) FROM nests n WHERE n.author_id = u.id AND n.deleted_at IS NULL) AS nest_count,
@@ -86,6 +86,7 @@ async fn user_json(
         "coordinator_sector_ids": sectors,
         "deletion_due_at": r.get::<Option<String>, _>("deletion_due_at"),
         "membership_card": super::membership_card::admin_card_json(r),
+        "national_volunteer_id": r.get::<Option<String>, _>("national_volunteer_id"),
     }))
 }
 

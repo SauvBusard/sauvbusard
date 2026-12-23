@@ -1508,6 +1508,75 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /admin/users/{id}/national-volunteer-id:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [admin]
+      operationId: adminSetNationalVolunteerId
+      description: |
+        Sets or clears (null) the account's national volunteer number (« N° d'intervenant national », reference.md "Export au format national").
+        Admin with a 2FA session. Not an admin event (profile field the holder can also change through PATCH /me).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [national_volunteer_id]
+              properties:
+                national_volunteer_id: { $ref: '#/components/schemas/NationalVolunteerId' }
+      responses:
+        '200':
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /admin/national-template:
+    get:
+      tags: [admin]
+      operationId: adminListNationalTemplates
+      description: Current national workbook template and every uploaded version, newest first. Admin with a 2FA session.
+      responses:
+        '200':
+          description: Templates
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminNationalTemplates' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [admin]
+      operationId: adminUploadNationalTemplate
+      description: |
+        Uploads a new version of the official national census workbook (.xlsx, « Modèle Excel national »), which becomes the current template.
+        Admin with a 2FA session. HTTP body limit 20 MiB (413 `payload_too_large`). The file must be an Office Open XML workbook containing the sheets
+        `Données`, `bordereaux_de_nid`, `Commune`, `Département` and `fiche_nid_N1` to `fiche_nid_N30`; otherwise 422 `national_template_invalid`
+        (`detail` names the missing sheets). Stored as is in the private media storage (counted in MEDIA_STORAGE_MAX_BYTES, 507 `storage_full`),
+        never served to non-admins; its people lists are never read, logged or returned. Earlier versions are kept; each version records its uploader and date (`uploaded_by_pseudonym`).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet }
+      responses:
+        '201':
+          description: Stored, now current
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NationalTemplate' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '507': { $ref: '#/components/responses/StorageFull' }
+
   /admin/storage:
     get:
       tags: [admin]
@@ -2393,6 +2462,63 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /exports/national-template:
+    get:
+      tags: [exports]
+      operationId: getNationalTemplate
+      description: Metadata of the current national workbook template (same access as GET /exports/nests.xlsx, 403 `national_export_forbidden` otherwise), so clients can explain why the national export is unavailable. 404 `national_template_missing` when none was uploaded.
+      responses:
+        '200':
+          description: Current template
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NationalTemplate' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /exports/nests.xlsx:
+    get:
+      tags: [exports]
+      operationId: exportNestsXlsx
+      description: |
+        Nest sheets of one season in the national census workbook (reference.md "Export au format national"), filled into a copy of the current template
+        uploaded by an admin: formulas, styles, merged cells, data validations and every untouched sheet are kept byte for byte; Excel recalculates on open.
+        Data managers and above only (policy `can_export_national_xlsx`: coordinator, or admin with a 2FA session; the coordinator role becomes
+        « manageur de données » with the user grades): 403 `national_export_forbidden` for any other account, 403 `mfa_enrolment_required` for an admin
+        without a 2FA session. Exact positions for every caller. Farmer contact only on the nests whose `farmer_contact` the caller may see (author, coordinator
+        of the nest's sector, admin with a 2FA session); empty cells otherwise. Nests in the trash are excluded. Order: sector name, then `created_at`.
+        Up to 30 nests: one workbook `nids_<season>.xlsx`. More: a ZIP `nids_<season>.zip` of workbooks `nids_<season>_<n>.xlsx` of 30 nests each,
+        numbered continuously (N° 1 to 30, 31 to 60…). Audited as entity_type `export`, entity_id `exports/nests.xlsx?<query>`.
+        409 `national_template_missing` without a template; 404 `national_export_empty` when no nest matches; 404 `not_found` for an unknown `sector_id`.
+      parameters:
+        - name: season
+          in: query
+          description: 'Season year; default: current year'
+          schema: { type: integer, minimum: 1990, maximum: 2100 }
+        - name: scope
+          in: query
+          description: '`sector`: nests of `sector_id` (required, 422 `validation` otherwise); `all`: every nest'
+          schema: { type: string, enum: [sector, all], default: all }
+        - $ref: '#/components/parameters/SectorId'
+      responses:
+        '200':
+          description: Workbook, or ZIP of workbooks above 30 nests
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="nids_<season>.xlsx"` or `attachment; filename="nids_<season>.zip"`'
+              schema: { type: string }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet }
+            application/zip:
+              schema: { type: string, contentMediaType: application/zip }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
   /admin/snapshot/refresh:
     post:
       tags: [admin]
@@ -2647,7 +2773,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Uniqueness (`pseudonym_taken`), last-write-wins (`stale`, with `server_record`), membership card (`membership_card_missing`, `membership_card_not_expected`), limits (`token_limit_reached`, `device_limit_reached`)
+      description: Uniqueness (`pseudonym_taken`), last-write-wins (`stale`, with `server_record`), membership card (`membership_card_missing`, `membership_card_not_expected`), limits (`token_limit_reached`, `device_limit_reached`), national workbook (`national_template_missing`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2713,7 +2839,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, device_limit_reached]
+          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, device_limit_reached, national_template_missing, national_template_invalid, national_export_empty, national_export_forbidden]
         detail: { type: string }
         errors:
           type: array
@@ -2945,7 +3071,7 @@ components:
         next_cursor: { type: [string, 'null'] }
     AdminUser:
       type: object
-      required: [id, pseudonym, display_name, role, status, status_reason, registration_note, created_at, status_changed_at, last_seen_at, last_sync_at, observation_count, nest_count, media_bytes, totp_enabled, coordinator_sector_ids, deletion_due_at, membership_card]
+      required: [id, pseudonym, display_name, role, status, status_reason, registration_note, created_at, status_changed_at, last_seen_at, last_sync_at, observation_count, nest_count, media_bytes, totp_enabled, coordinator_sector_ids, deletion_due_at, membership_card, national_volunteer_id]
       properties:
         id: { type: string, format: uuid }
         pseudonym: { type: string }
@@ -2967,6 +3093,38 @@ components:
           items: { type: string, format: uuid }
         deletion_due_at: { type: [string, 'null'], format: date-time }
         membership_card: { $ref: '#/components/schemas/AdminMembershipCard' }
+        national_volunteer_id: { $ref: '#/components/schemas/NationalVolunteerId' }
+    NationalVolunteerId:
+      type: [string, 'null']
+      pattern: '^[0-9]{1,10}$'
+      description: 'National volunteer number of the census (« N° d''intervenant national »), digits only; null when unknown (exported as 0, « INCONNU »)'
+    NationalTemplate:
+      type: object
+      required: [id, version, filename, bytes, template_year, uploaded_at]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, minimum: 1, description: 'Upload number, 1 for the first template' }
+        filename: { type: string, description: 'Name of the uploaded file' }
+        bytes: { type: integer }
+        template_year: { type: [integer, 'null'], description: 'Year read from `Données!Q32` at upload, null when not a number' }
+        uploaded_at: { type: string, format: date-time }
+    AdminNationalTemplates:
+      type: object
+      required: [current, versions]
+      properties:
+        current:
+          oneOf:
+            - $ref: '#/components/schemas/NationalTemplate'
+            - type: 'null'
+        versions:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/NationalTemplate'
+              - type: object
+                required: [uploaded_by_pseudonym]
+                properties:
+                  uploaded_by_pseudonym: { type: [string, 'null'] }
     AdminUserPage:
       type: object
       required: [items, next_cursor]
@@ -3294,7 +3452,7 @@ components:
 
     Me:
       type: object
-      required: [id, pseudonym, display_name, role, status, status_reason, locale, created_at, coordinator_sector_ids, accepted_privacy_policy_version, consent_required, totp_enabled, mfa_session, recovery_codes_remaining, deletion_due_at, pending_approvals, open_reports, accepted_terms_version, terms_required, membership_card]
+      required: [id, pseudonym, display_name, role, status, status_reason, locale, created_at, coordinator_sector_ids, accepted_privacy_policy_version, consent_required, totp_enabled, mfa_session, recovery_codes_remaining, deletion_due_at, pending_approvals, open_reports, accepted_terms_version, terms_required, membership_card, national_volunteer_id]
       properties:
         id: { type: string, format: uuid }
         pseudonym: { type: string }
@@ -3309,6 +3467,7 @@ components:
         accepted_terms_version: { type: [string, 'null'] }
         terms_required: { type: boolean, description: 'True when the current community rules are not accepted; the app blocks until POST /me/terms' }
         membership_card: { $ref: '#/components/schemas/MembershipCard' }
+        national_volunteer_id: { $ref: '#/components/schemas/NationalVolunteerId' }
         display_name: { type: [string, 'null'] }
         role: { $ref: '#/components/schemas/Role' }
         locale: { type: string, enum: [fr, en] }
@@ -3326,6 +3485,7 @@ components:
         pseudonym: { type: string, minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9_.-]+$' }
         display_name: { type: [string, 'null'], maxLength: 64 }
         locale: { type: string, enum: [fr, en] }
+        national_volunteer_id: { $ref: '#/components/schemas/NationalVolunteerId' }
     PasswordChange:
       type: object
       required: [current_password, new_password]

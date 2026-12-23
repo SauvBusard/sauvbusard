@@ -19,6 +19,7 @@
   import type { Basemap, MapLayerId, MapView as View } from '../../lib/map/types';
   import { viewerOf } from '../../lib/table/access';
   import ActionBar from '../../lib/table/ActionBar.svelte';
+  import NationalExport from '../../lib/export/NationalExport.svelte';
   import FilterBar from '../../lib/table/FilterBar.svelte';
   import type { BulkRow } from '../../lib/table/bulk';
   import { exportFileName } from '../../lib/export/filename';
@@ -400,6 +401,7 @@
     {/if}
     {#if selection.ids.length > 50}<span class="hint">Sélection trop longue pour l’adresse : elle n’est pas partagée.</span>{/if}
     <span class="grow"></span>
+    {#if mode === 'nests'}<NationalExport />{/if}
     <div class="mode" role="group" aria-label="Disposition" data-testid={TID.splitMode}>
       <IconButton icon={MapIcon} label="Carte seule" shortcut="m" size="sm" pressed={split.mode === 'map'} onclick={() => setSplit({ mode: 'map' }, 'push')} testid={TID.splitModeOption('map')} />
       <IconButton icon={vertical ? RowsIcon : ColumnsIcon} label="Carte et tableau" size="sm" pressed={split.mode === 'both'} onclick={() => setSplit({ mode: 'both', ratio: split.ratio }, 'push')} testid={TID.splitModeOption('both')} />

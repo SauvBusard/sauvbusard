@@ -2,6 +2,7 @@ export const TID = {
   screen: 'account.screen',
   nav: (key: string) => `account.nav.${key}`,
   displayName: 'account.display_name',
+  volunteerId: 'account.national_volunteer_id',
   pseudonym: 'account.pseudonym',
   save: 'account.save',
   profileLink: 'account.profile_link',
