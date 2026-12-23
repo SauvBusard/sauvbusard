@@ -96,15 +96,15 @@ pub async fn register(
                 errors.push(FieldError::new("token", "64 to 200 hexadecimal characters"));
             }
         }
-        "unifiedpush" => {
-            if !state.push.endpoint_allowed(&token) {
+        "fcm" => {
+            if !push::valid_fcm_token(&token) {
                 errors.push(FieldError::new(
                     "token",
-                    "https endpoint on an allowed UnifiedPush server",
+                    "100 to 4096 characters among letters, digits, _ : -",
                 ));
             }
         }
-        _ => errors.push(FieldError::new("platform", "apns or unifiedpush")),
+        _ => errors.push(FieldError::new("platform", "apns or fcm")),
     }
     let app_version = req
         .app_version

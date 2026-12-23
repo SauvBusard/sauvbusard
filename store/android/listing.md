@@ -57,7 +57,7 @@ Types de données collectées (cocher uniquement ceux-ci ; aucune adresse e-mail
 | Photos et vidéos | Photos (carte d'adhérent LPO jointe à l'inscription, conservée tant que le compte existe, visible de la personne et des administrateurs seulement) | Oui | Non | Oui à l'inscription quand le serveur l'exige (`REGISTRATION_REQUIRES_MEMBERSHIP_CARD`, actif par défaut) | Gestion du compte |
 | Infos personnelles | Autres infos (numéro d'adhérent et nom lisibles sur la carte d'adhérent) | Oui | Non | Oui à l'inscription (même condition) | Gestion du compte |
 | Photos et vidéos | Vidéos (courtes, sans son) | Oui | Non | Non | Fonctionnalités de l'app |
-| Identifiants d'appareil ou autres ID | Identifiants d'appareil ou autres ID (adresse UnifiedPush des notifications « nouvelle demande d'inscription », comptes administrateurs seulement, envoyée au serveur ntfy de l'association, jamais utilisée pour le suivi) | Oui | Non | Non (administrateurs qui activent les notifications) | Fonctionnalités de l'app |
+| Identifiants d'appareil ou autres ID | Identifiants d'appareil ou autres ID (jeton Firebase Cloud Messaging des notifications « nouvelle demande d'inscription », comptes administrateurs seulement, acheminé par Google en sous-traitant, jamais utilisé pour le suivi) | Oui | Non | Non (administrateurs qui activent les notifications) | Fonctionnalités de l'app |
 | Activité dans l'app | Autre contenu généré par les utilisateurs (observations, nids, notes, votes, recommandations, signalements, utilisateurs masqués) | Oui | Non | Non | Fonctionnalités de l'app, sécurité et prévention de la fraude (modération) |
 
 Non collectés : adresse e-mail, messages, contacts, historique de navigation, diagnostics, données financières. Le mot de passe (conservé sous forme d'empreinte), les codes de secours et le secret de double authentification facultative (chiffré) ne sont ni lisibles ni partagés ; ils servent à l'authentification et n'ont pas de type dédié dans le formulaire.
@@ -66,7 +66,7 @@ Points de vigilance, à trancher par le propriétaire avant de valider :
 
 - Les positions et dates d'observation ne sont plus publiées (décision du propriétaire du 2026-12-22) : elles restent visibles des seuls membres validés de l'association, floutées ou arrondies et pseudonymisées (`observer_pid`) dans le jeu de données d'analyse. Aucun tiers ne les reçoit : « Partagée » reste « Non ».
 - Les fournisseurs de tuiles de carte (OpenFreeMap, IGN Géoplateforme) reçoivent l'adresse IP et la zone affichée. Play distingue les prestataires agissant pour le compte du développeur ; à qualifier avec l'avis du responsable de traitement.
-- Aucun traceur, aucun SDK publicitaire ou de statistiques, aucun rapport de plantage tiers : ne pas cocher « Diagnostics ». « Identifiants d'appareil ou autres ID » ne couvre que l'adresse de notification des administrateurs (UnifiedPush, serveur de l'association, aucun SDK Google) : « Partagée » reste « Non ».
+- Aucun traceur, aucun SDK publicitaire ou de statistiques, aucun rapport de plantage tiers : ne pas cocher « Diagnostics ». « Identifiants d'appareil ou autres ID » ne couvre que le jeton de notification des administrateurs (Firebase Cloud Messaging seul, sans Analytics ni Crashlytics) : Google agit en prestataire pour le compte du développeur, « Partagée » reste « Non ».
 - Les données sont chiffrées en transit ; l'app expose un export complet (JSON), la corbeille de 90 jours et la suppression de compte (délai de grâce de 28 jours ou effacement immédiat).
 
 ## Captures et visuels

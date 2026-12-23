@@ -18,6 +18,9 @@ use std::sync::{Arc, Mutex};
 const KEY_P8: &str = include_str!("fixtures/apns_test_key.pem");
 const PUBLIC_KEY: &str =
     "BAEPQdVGs7klyXje8XDqY1NIC1kuVNY2GO9/l9fHYLpZa04yw3+SXnT+LmAUbMemdMAkbJY4ni8zi7XLYsNYndw=";
+const FCM_ACCOUNT: &str = include_str!("fixtures/fcm_test_service_account.json");
+const FCM_PUBLIC_KEY: &str = include_str!("fixtures/fcm_test_public_key.b64");
+const FCM_SEND_PATH: &str = "/v1/projects/sauvbusard-test/messages:send";
 const KEY_ID: &str = "KEYID12345";
 const TEAM_ID: &str = "TEAM123456";
 
@@ -26,17 +29,30 @@ struct Hit {
     version: Version,
     path: String,
     headers: HashMap<String, String>,
+    raw: String,
     body: Value,
 }
 
 #[derive(Clone, Default)]
 struct Fake {
     hits: Arc<Mutex<Vec<Hit>>>,
+    token_hits: Arc<Mutex<Vec<Hit>>>,
 }
 
 impl Fake {
     fn take(&self) -> Vec<Hit> {
         std::mem::take(&mut *self.hits.lock().unwrap())
+    }
+
+    fn take_token_requests(&self) -> Vec<Hit> {
+        std::mem::take(&mut *self.token_hits.lock().unwrap())
+    }
+}
+
+fn pending_of(hit: &Hit) -> i64 {
+    match hit.body.get("message") {
+        Some(m) => m["data"]["pending"].as_str().unwrap().parse().unwrap(),
+        None => hit.body["pending"].as_i64().unwrap(),
     }
 }
 
@@ -50,11 +66,17 @@ async fn fake_handler(State(fake): State<Fake>, req: Request) -> Response {
         .collect();
     let bytes: Bytes = req.into_body().collect().await.unwrap().to_bytes();
     let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-    fake.hits.lock().unwrap().push(Hit {
+    let log = if path == "/token" {
+        &fake.token_hits
+    } else {
+        &fake.hits
+    };
+    log.lock().unwrap().push(Hit {
         version,
         path: path.clone(),
         headers,
-        body,
+        raw: String::from_utf8_lossy(&bytes).to_string(),
+        body: body.clone(),
     });
     let device = path.strip_prefix("/3/device/").unwrap_or("");
     let reason = |code: u16, reason: &str| {
@@ -72,12 +94,54 @@ async fn fake_handler(State(fake): State<Fake>, req: Request) -> Response {
         reason(400, "DeviceTokenNotForTopic")
     } else if device.starts_with("fee1") {
         reason(400, "PayloadTooLarge")
-    } else if path == "/up/gone404" {
-        Code::NOT_FOUND.into_response()
-    } else if path == "/up/gone410" {
-        Code::GONE.into_response()
+    } else if path == "/token" {
+        axum::Json(
+            json!({"access_token": "ya29.test-access", "expires_in": 3599, "token_type": "Bearer"}),
+        )
+        .into_response()
+    } else if path == FCM_SEND_PATH {
+        fcm_reply(body["message"]["token"].as_str().unwrap_or(""))
     } else {
         Code::OK.into_response()
+    }
+}
+
+fn fcm_reply(token: &str) -> Response {
+    let error = |code: u16, status: &str, details: Value| {
+        (
+            Code::from_u16(code).unwrap(),
+            axum::Json(json!({"error": {"code": code, "status": status, "message": "fake", "details": details}})),
+        )
+            .into_response()
+    };
+    if token.starts_with("gone404") {
+        error(
+            404,
+            "NOT_FOUND",
+            json!([{"@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", "errorCode": "UNREGISTERED"}]),
+        )
+    } else if token.starts_with("badtok") {
+        error(
+            400,
+            "INVALID_ARGUMENT",
+            json!([{"@type": "type.googleapis.com/google.rpc.BadRequest", "fieldViolations": [{"field": "message.token", "description": "Invalid registration token"}]}]),
+        )
+    } else if token.starts_with("badpay") {
+        error(
+            400,
+            "INVALID_ARGUMENT",
+            json!([{"@type": "type.googleapis.com/google.rpc.BadRequest", "fieldViolations": [{"field": "message.android.ttl"}]}]),
+        )
+    } else if token.starts_with("quota") {
+        error(
+            429,
+            "RESOURCE_EXHAUSTED",
+            json!([{"errorCode": "QUOTA_EXCEEDED"}]),
+        )
+    } else if token.starts_with("boom") {
+        error(503, "UNAVAILABLE", json!([]))
+    } else {
+        axum::Json(json!({"name": "projects/sauvbusard-test/messages/1"})).into_response()
     }
 }
 
@@ -93,11 +157,17 @@ async fn fake_server() -> (Fake, String) {
 }
 
 async fn push_app(apns: bool) -> (TestApp, Fake, String) {
+    push_app_with(apns, apns).await
+}
+
+async fn push_app_with(apns: bool, fcm: bool) -> (TestApp, Fake, String) {
     let (fake, base) = fake_server().await;
     let key = format!("--apns-key-p8={KEY_P8}");
     let base_arg = format!("--apns-base-url={base}");
-    let origins = format!("--push-unifiedpush-origins={base}");
-    let mut args = vec![base_arg.as_str(), origins.as_str()];
+    let fcm_account = format!("--fcm-service-account-json={FCM_ACCOUNT}");
+    let fcm_base = format!("--fcm-base-url={base}");
+    let fcm_token_url = format!("--fcm-token-url={base}/token");
+    let mut args = vec![base_arg.as_str(), fcm_base.as_str(), fcm_token_url.as_str()];
     if apns {
         args.extend([
             key.as_str(),
@@ -107,9 +177,16 @@ async fn push_app(apns: bool) -> (TestApp, Fake, String) {
             TEAM_ID,
         ]);
     }
+    if fcm {
+        args.push(fcm_account.as_str());
+    }
     let app = TestApp::with_args(&args).await;
     app.seed().await;
     (app, fake, base)
+}
+
+fn fcm_token(prefix: &str, n: u32) -> String {
+    format!("{prefix}:{n:0>8}_{}", "A".repeat(140))
 }
 
 fn apns_token(prefix: &str, n: u32) -> String {
@@ -157,7 +234,7 @@ async fn quiet(app: &TestApp, fake: &Fake) {
 
 #[tokio::test]
 async fn admins_register_list_refresh_and_remove_push_devices() {
-    let (app, fake, base) = push_app(true).await;
+    let (app, fake, _) = push_app(true).await;
     let admin = app.token(ADMIN);
     let (other, other_session) = second_admin(&app, "admin_bis").await;
     quiet(&app, &fake).await;
@@ -181,8 +258,7 @@ async fn admins_register_list_refresh_and_remove_push_devices() {
     assert_eq!(again["created_at"], first["created_at"]);
     assert!(again["last_used_at"].as_str() > first["last_used_at"].as_str());
 
-    let endpoint = format!("{base}/up/abc?up=1");
-    let (s, up) = add_device(&app, &admin, "unifiedpush", &endpoint).await;
+    let (s, up) = add_device(&app, &admin, "fcm", &fcm_token("abcfcm", 1)).await;
     assert_eq!(s, StatusCode::CREATED, "{up}");
 
     let (s, list) = app.get("/me/push-devices", ADMIN).await;
@@ -195,6 +271,7 @@ async fn admins_register_list_refresh_and_remove_push_devices() {
         assert_eq!(keys, ["created_at", "id", "last_used_at", "platform"]);
     }
     assert!(!list.iter().any(|d| d.to_string().contains("abc")));
+    assert!(list.iter().any(|d| d["platform"] == "fcm"));
 
     let up_id = up["id"].as_str().unwrap();
     let (s, _, _) = app
@@ -294,23 +371,20 @@ async fn only_active_admins_may_register_devices() {
 }
 
 #[tokio::test]
-async fn device_validation_refuses_bad_tokens_and_foreign_endpoints() {
-    let (app, _fake, base) = push_app(true).await;
+async fn device_validation_refuses_bad_tokens() {
+    let (app, _fake, _) = push_app(true).await;
     let admin = app.token(ADMIN);
-    let port = base.rsplit(':').next().unwrap().to_string();
     let cases = [
         json!({"platform": "apns", "token": "zz".repeat(32)}),
         json!({"platform": "apns", "token": "ab".repeat(31)}),
         json!({"platform": "apns", "token": "a".repeat(201)}),
         json!({"platform": "apns", "token": ""}),
-        json!({"platform": "unifiedpush", "token": "http://push-bird.bb-bbb.com/upabc"}),
-        json!({"platform": "unifiedpush", "token": "https://evil.example.test/upabc"}),
-        json!({"platform": "unifiedpush", "token": format!("https://127.0.0.1:{port}/upabc")}),
-        json!({"platform": "unifiedpush", "token": format!("http://user:pw@127.0.0.1:{port}/upabc")}),
-        json!({"platform": "unifiedpush", "token": format!("http://127.0.0.2:{port}/upabc")}),
-        json!({"platform": "unifiedpush", "token": "not a url"}),
-        json!({"platform": "unifiedpush", "token": format!("{base}/{}", "u".repeat(2100))}),
-        json!({"platform": "fcm", "token": apns_token("a", 1)}),
+        json!({"platform": "fcm", "token": "a".repeat(99)}),
+        json!({"platform": "fcm", "token": "a".repeat(4097)}),
+        json!({"platform": "fcm", "token": format!("{}/x", "a".repeat(120))}),
+        json!({"platform": "fcm", "token": format!("{} x", "a".repeat(120))}),
+        json!({"platform": "fcm", "token": format!("https://evil.example.test/{}", "a".repeat(100))}),
+        json!({"platform": "unifiedpush", "token": format!("https://push.example.test/up{}", "a".repeat(100))}),
         json!({"platform": "apns", "token": apns_token("a", 1), "app_version": "x".repeat(33)}),
         json!({"platform": "apns"}),
     ];
@@ -328,30 +402,10 @@ async fn device_validation_refuses_bad_tokens_and_foreign_endpoints() {
     assert_eq!(app.count("SELECT COUNT(*) FROM push_devices").await, 0);
     let (s, v) = add_device(&app, &admin, "apns", &"F".repeat(200)).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
-}
-
-#[tokio::test]
-async fn unifiedpush_needs_https_on_the_configured_origin_by_default() {
-    let app = TestApp::seeded().await;
-    let admin = app.token(ADMIN);
-    let (s, v) = add_device(
-        &app,
-        &admin,
-        "unifiedpush",
-        "http://push-bird.bb-bbb.com/upabc",
-    )
-    .await;
-    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
-    let (s, v) = add_device(&app, &admin, "unifiedpush", "http://127.0.0.1:9/upabc").await;
-    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
-    let (s, v) = add_device(
-        &app,
-        &admin,
-        "unifiedpush",
-        "https://push-bird.bb-bbb.com/upAbC09_-",
-    )
-    .await;
-    assert_eq!(s, StatusCode::CREATED, "{v}");
+    for token in ["a".repeat(100), format!("{}:-_", "Z9".repeat(2046))] {
+        let (s, v) = add_device(&app, &admin, "fcm", &token).await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+    }
 }
 
 #[tokio::test]
@@ -386,15 +440,16 @@ async fn a_token_registered_again_by_another_admin_moves_to_it() {
     assert_eq!(devices_of(&app, &other).await, 1);
 }
 
-async fn setup_two_admins(app: &TestApp, base: &str, fake: &Fake) -> Vec<String> {
+async fn setup_two_admins(app: &TestApp, fake: &Fake) -> Vec<String> {
     let (_, other_session) = second_admin(app, "admin_quatre").await;
     let (observer, _) = app.active_user("observateur_push").await;
+    app.state.push.flush().await;
     let admin = app.token(ADMIN);
     let a1 = apns_token("a1", 1);
     let a2 = apns_token("a2", 2);
-    let up = format!("{base}/up/admin1");
+    let android = fcm_token("admin1", 1);
     add_device(app, &admin, "apns", &a1).await;
-    add_device(app, &admin, "unifiedpush", &up).await;
+    add_device(app, &admin, "fcm", &android).await;
     add_device(app, &other_session, "apns", &a2).await;
     sqlx::query("INSERT INTO push_devices (id, account_id, platform, token, created_at, last_used_at) VALUES ('stray', ?, 'apns', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')")
         .bind(&observer)
@@ -403,13 +458,13 @@ async fn setup_two_admins(app: &TestApp, base: &str, fake: &Fake) -> Vec<String>
         .await
         .unwrap();
     quiet(app, fake).await;
-    vec![a1, a2]
+    vec![a1, a2, android]
 }
 
 #[tokio::test]
 async fn a_new_registration_notifies_every_admin_device_once_without_personal_data() {
-    let (app, fake, base) = push_app(true).await;
-    let apns_tokens = setup_two_admins(&app, &base, &fake).await;
+    let (app, fake, _) = push_app(true).await;
+    let tokens = setup_two_admins(&app, &fake).await;
 
     let (s, v) = app.register("candidate_secrete").await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
@@ -425,9 +480,9 @@ async fn a_new_registration_notifies_every_admin_device_once_without_personal_da
     assert_eq!(
         paths,
         vec![
-            format!("/3/device/{}", apns_tokens[0]),
-            format!("/3/device/{}", apns_tokens[1]),
-            "/up/admin1".to_string(),
+            format!("/3/device/{}", tokens[0]),
+            format!("/3/device/{}", tokens[1]),
+            FCM_SEND_PATH.to_string(),
         ]
     );
     let body = format!("Nouvelle demande d'inscription : {pending} en attente");
@@ -459,17 +514,53 @@ async fn a_new_registration_notifies_every_admin_device_once_without_personal_da
         let claims = verify_jwt(jwt);
         assert_eq!(claims["iss"], TEAM_ID);
     }
-    let up = &hits[2];
-    assert_eq!(up.headers["content-type"], "application/json");
+    let fcm = &hits[2];
+    assert_eq!(fcm.headers["content-type"], "application/json");
+    assert_eq!(fcm.headers["authorization"], "Bearer ya29.test-access");
     assert_eq!(
-        up.body,
+        fcm.body,
         json!({
-            "title": "SauvBusard",
-            "body": body,
-            "route": "/admin/accounts?status=pending",
-            "type": "registration_pending",
-            "pending": pending,
+            "message": {
+                "token": tokens[2],
+                "notification": {"title": "SauvBusard", "body": body},
+                "data": {
+                    "route": "/admin/accounts?status=pending",
+                    "type": "registration_pending",
+                    "pending": pending.to_string(),
+                },
+                "android": {
+                    "priority": "high",
+                    "collapse_key": "registrations",
+                    "notification": {"tag": "registrations", "channel_id": "admin_registrations"},
+                },
+            }
         })
+    );
+    let token_requests = fake.take_token_requests();
+    assert_eq!(token_requests.len(), 1);
+    let form = &token_requests[0];
+    assert_eq!(
+        form.headers["content-type"],
+        "application/x-www-form-urlencoded"
+    );
+    let assertion = form
+        .raw
+        .strip_prefix("grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=")
+        .expect("jwt bearer grant");
+    let (header, claims) = verify_assertion(assertion);
+    assert_eq!(
+        header.kid.as_deref(),
+        Some("0123456789abcdef0123456789abcdef01234567")
+    );
+    assert_eq!(claims["iss"], "push-test@sauvbusard-test.iam.example.test");
+    assert_eq!(
+        claims["scope"],
+        "https://www.googleapis.com/auth/firebase.messaging"
+    );
+    assert_eq!(claims["aud"], "https://oauth2.googleapis.com/token");
+    assert_eq!(
+        claims["exp"].as_u64().unwrap() - claims["iat"].as_u64().unwrap(),
+        3600
     );
     for hit in &hits {
         let all = format!("{:?}{}", hit.headers, hit.body);
@@ -480,6 +571,20 @@ async fn a_new_registration_notifies_every_admin_device_once_without_personal_da
         .count("SELECT COUNT(*) FROM push_devices WHERE last_used_at > '2026-01-01T00:00:00.000Z' AND id != 'stray'")
         .await;
     assert_eq!(delivered, 3);
+}
+
+fn verify_assertion(jwt: &str) -> (jsonwebtoken::Header, Value) {
+    use base64::Engine;
+    let der = base64::engine::general_purpose::STANDARD
+        .decode(FCM_PUBLIC_KEY.trim())
+        .unwrap();
+    let mut validation = Validation::new(Algorithm::RS256);
+    validation.validate_exp = false;
+    validation.validate_aud = false;
+    validation.required_spec_claims.clear();
+    let data = jsonwebtoken::decode::<Value>(jwt, &DecodingKey::from_rsa_der(&der), &validation)
+        .expect("RS256 signature verifies with the public key");
+    (data.header, data.claims)
 }
 
 fn verify_jwt(jwt: &str) -> Value {
@@ -497,8 +602,8 @@ fn verify_jwt(jwt: &str) -> Value {
 
 #[tokio::test]
 async fn notifications_are_coalesced_for_sixty_seconds() {
-    let (app, fake, base) = push_app(true).await;
-    setup_two_admins(&app, &base, &fake).await;
+    let (app, fake, _) = push_app(true).await;
+    setup_two_admins(&app, &fake).await;
     app.register("rafale_un").await;
     app.register("rafale_deux").await;
     app.state.push.flush().await;
@@ -515,25 +620,36 @@ async fn notifications_are_coalesced_for_sixty_seconds() {
         .await;
     let hits = fake.take();
     assert_eq!(hits.len(), 3);
-    assert!(hits.iter().all(|h| h.body["pending"] == pending));
+    assert!(hits.iter().all(|h| pending_of(h) == pending));
+    assert_eq!(fake.take_token_requests().len(), 1);
 }
 
 #[tokio::test]
 async fn push_service_rejections_remove_devices() {
-    let (app, fake, base) = push_app(true).await;
+    let (app, fake, _) = push_app(true).await;
     let admin = app.token(ADMIN);
+    let (_, android_admin) = second_admin(&app, "admin_android").await;
+    app.state.push.flush().await;
     let tokens = [
         ("apns", apns_token("dead", 1), false),
         ("apns", apns_token("bad0", 2), false),
         ("apns", apns_token("deaf", 3), false),
         ("apns", apns_token("fee1", 4), true),
         ("apns", apns_token("0", 5), true),
-        ("unifiedpush", format!("{base}/up/gone404"), false),
-        ("unifiedpush", format!("{base}/up/gone410"), false),
-        ("unifiedpush", format!("{base}/up/alive"), true),
+        ("fcm", fcm_token("gone404", 6), false),
+        ("fcm", fcm_token("badtok", 7), false),
+        ("fcm", fcm_token("badpay", 8), true),
+        ("fcm", fcm_token("quota", 9), true),
+        ("fcm", fcm_token("boom", 10), true),
+        ("fcm", fcm_token("alive", 11), true),
     ];
     for (platform, token, _) in &tokens {
-        let (s, v) = add_device(&app, &admin, platform, token).await;
+        let owner = if *platform == "fcm" {
+            &android_admin
+        } else {
+            &admin
+        };
+        let (s, v) = add_device(&app, owner, platform, token).await;
         assert_eq!(s, StatusCode::CREATED, "{v}");
     }
     quiet(&app, &fake).await;
@@ -635,28 +751,104 @@ async fn devices_die_with_role_loss_suspension_password_change_and_deletion_requ
 }
 
 #[tokio::test]
-async fn push_is_off_without_apns_configuration() {
-    let (app, fake, _) = push_app(false).await;
-    let (s, v) = add_device(&app, &app.token(ADMIN), "apns", &apns_token("f", 1)).await;
+async fn push_is_off_without_apns_and_fcm_configuration() {
+    let (app, fake, _) = push_app_with(false, false).await;
+    let admin = app.token(ADMIN);
+    let (s, v) = add_device(&app, &admin, "apns", &apns_token("f", 1)).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = add_device(&app, &admin, "fcm", &fcm_token("f", 1)).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     let (s, v) = app.register("sans_push").await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     app.state.push.flush().await;
     assert!(fake.take().is_empty());
+    assert!(fake.take_token_requests().is_empty());
 }
 
 #[tokio::test]
-async fn unifiedpush_is_off_with_an_empty_allowlist() {
-    let app = TestApp::with_args(&["--push-unifiedpush-origins="]).await;
-    app.seed().await;
-    let (s, v) = add_device(
-        &app,
-        &app.token(ADMIN),
-        "unifiedpush",
-        "https://push-bird.bb-bbb.com/upabc",
+async fn each_platform_works_without_the_other() {
+    let (app, fake, _) = push_app_with(false, true).await;
+    let admin = app.token(ADMIN);
+    add_device(&app, &admin, "apns", &apns_token("f", 2)).await;
+    add_device(&app, &admin, "fcm", &fcm_token("solo", 2)).await;
+    quiet(&app, &fake).await;
+    app.register("seul_android").await;
+    app.state.push.flush().await;
+    let paths: Vec<_> = fake.take().into_iter().map(|h| h.path).collect();
+    assert_eq!(paths, vec![FCM_SEND_PATH.to_string()]);
+}
+
+#[tokio::test]
+async fn fcm_access_token_is_cached_between_sends() {
+    let (app, fake, _) = push_app_with(false, true).await;
+    let admin = app.token(ADMIN);
+    add_device(&app, &admin, "fcm", &fcm_token("cache", 1)).await;
+    quiet(&app, &fake).await;
+    for n in 0..3 {
+        app.register(&format!("cache_{n}")).await;
+        app.state.push.flush().await;
+        app.state.clock.advance(Duration::seconds(61));
+    }
+    assert_eq!(fake.take().len(), 3);
+    assert_eq!(fake.take_token_requests().len(), 1);
+}
+
+#[test]
+fn fcm_service_account_and_assertion_known_answer() {
+    use base64::Engine;
+    use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+    use sauvbusard_server::push::apns::pem_der;
+    use sauvbusard_server::push::fcm::{parse_service_account, pkcs8_to_pkcs1, sign_assertion};
+    let account = parse_service_account(FCM_ACCOUNT).expect("json");
+    assert_eq!(account.project_id, "sauvbusard-test");
+    let b64 = parse_service_account(&STANDARD.encode(FCM_ACCOUNT)).expect("base64 json");
+    assert_eq!(b64.client_email, account.client_email);
+    assert!(parse_service_account("not json").is_none());
+    let der = pkcs8_to_pkcs1(&pem_der(&account.private_key).unwrap()).expect("pkcs8");
+    let key = jsonwebtoken::EncodingKey::from_rsa_der(&der);
+    let jwt = sign_assertion(
+        &key,
+        Some("kid-1"),
+        "push-test@sauvbusard-test.iam.example.test",
+        "https://oauth2.googleapis.com/token",
+        1_767_225_600,
     )
-    .await;
-    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    .unwrap();
+    let parts: Vec<&str> = jwt.split('.').collect();
+    let header: Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[0]).unwrap()).unwrap();
+    assert_eq!(
+        header,
+        json!({"alg": "RS256", "typ": "JWT", "kid": "kid-1"})
+    );
+    let claims: Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
+    assert_eq!(
+        claims,
+        json!({
+            "iss": "push-test@sauvbusard-test.iam.example.test",
+            "scope": "https://www.googleapis.com/auth/firebase.messaging",
+            "aud": "https://oauth2.googleapis.com/token",
+            "iat": 1_767_225_600,
+            "exp": 1_767_229_200,
+        })
+    );
+    assert_eq!(URL_SAFE_NO_PAD.decode(parts[2]).unwrap().len(), 256);
+    assert_eq!(verify_assertion(&jwt).1, claims);
+    let tampered = format!(
+        "{}.{}.{}",
+        parts[0],
+        URL_SAFE_NO_PAD.encode(br#"{"iss":"x"}"#),
+        parts[2]
+    );
+    let mut validation = Validation::new(Algorithm::RS256);
+    validation.validate_exp = false;
+    validation.validate_aud = false;
+    validation.required_spec_claims.clear();
+    let pubkey = STANDARD.decode(FCM_PUBLIC_KEY.trim()).unwrap();
+    assert!(
+        jsonwebtoken::decode::<Value>(&tampered, &DecodingKey::from_rsa_der(&pubkey), &validation)
+            .is_err()
+    );
+    assert!(pkcs8_to_pkcs1(b"\x30\x03\x02\x01").is_none());
 }
 
 #[test]
@@ -736,7 +928,7 @@ async fn migration_0015_keeps_the_security_journal() {
         .execute(&pool)
         .await;
     assert!(duplicate.is_err());
-    let bad_platform = sqlx::query("INSERT INTO push_devices (id, account_id, platform, token, created_at, last_used_at) VALUES ('d3', 'u-old', 'fcm', 'cd', '2026-03-02T00:00:00.000Z', '2026-03-02T00:00:00.000Z')")
+    let bad_platform = sqlx::query("INSERT INTO push_devices (id, account_id, platform, token, created_at, last_used_at) VALUES ('d3', 'u-old', 'unifiedpush', 'cd', '2026-03-02T00:00:00.000Z', '2026-03-02T00:00:00.000Z')")
         .execute(&pool)
         .await;
     assert!(bad_platform.is_err());

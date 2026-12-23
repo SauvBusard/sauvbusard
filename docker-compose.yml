@@ -104,7 +104,7 @@ services:
       APNS_TEAM_ID: ${APNS_TEAM_ID:-}
       APNS_TOPIC: ${APNS_TOPIC:-org.sauvbusard.app}
       APNS_ENV: ${APNS_ENV:-production}
-      PUSH_UNIFIEDPUSH_ORIGINS: ${PUSH_UNIFIEDPUSH_ORIGINS:-https://push-bird.bb-bbb.com}
+      FCM_SERVICE_ACCOUNT_JSON: ${FCM_SERVICE_ACCOUNT_JSON:-}
       RUST_LOG: ${RUST_LOG:-info}
     volumes:
       - data:/data
@@ -146,23 +146,6 @@ services:
       PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}
       PUBLIC_SNAPSHOT_URL: ${PUBLIC_SNAPSHOT_URL:-${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}}
 
-  ntfy:
-    build:
-      context: ./deploy/ntfy
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "sh", "-c", "wget -qO- http://127.0.0.1:8080/v1/health | grep -q '\"healthy\":true'"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    environment:
-      SERVICE_FQDN_NTFY_8080: /
-      NTFY_BASE_URL: ${PUSH_PUBLIC_URL:-https://push-bird.bb-bbb.com}
-    volumes:
-      - ntfy-data:/var/lib/ntfy
-
 volumes:
   s3-data:
   data:
-  ntfy-data:

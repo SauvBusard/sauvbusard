@@ -1,10 +1,11 @@
 pub mod apns;
+pub mod fcm;
 
 use crate::config::Config;
 use crate::domain::time;
 use apns::{Apns, ApnsOutcome};
 use chrono::{DateTime, Duration, Utc};
-use reqwest::Url;
+use fcm::{Fcm, FcmOutcome};
 use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection, SqlitePool};
 use std::collections::HashMap;
@@ -13,31 +14,15 @@ use tokio::task::JoinHandle;
 
 pub const MAX_DEVICES: i64 = 10;
 pub const COALESCE: Duration = Duration::seconds(60);
-const MAX_ENDPOINT: usize = 2048;
-const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+pub const TITLE: &str = "SauvBusard";
 pub const ROUTE: &str = "/admin/accounts?status=pending";
 
 pub struct Push {
     apns: Option<Apns>,
-    origins: Vec<String>,
-    http: reqwest::Client,
+    fcm: Option<Fcm>,
     last_sent: Mutex<HashMap<String, DateTime<Utc>>>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
-    disabled_reason: Option<String>,
-}
-
-pub fn origin_of(raw: &str) -> Option<Url> {
-    let url = Url::parse(raw.trim()).ok()?;
-    let host = url
-        .host_str()?
-        .trim_start_matches('[')
-        .trim_end_matches(']');
-    let loopback = host == "localhost"
-        || host
-            .parse::<std::net::IpAddr>()
-            .is_ok_and(|ip| ip.is_loopback());
-    let secure = url.scheme() == "https" || (url.scheme() == "http" && loopback);
-    (secure && url.username().is_empty() && url.password().is_none()).then_some(url)
+    disabled: Vec<(&'static str, String)>,
 }
 
 pub fn alert_body(pending: i64) -> String {
@@ -47,7 +32,7 @@ pub fn alert_body(pending: i64) -> String {
 pub fn apns_payload(pending: i64) -> Value {
     json!({
         "aps": {
-            "alert": { "title": "SauvBusard", "body": alert_body(pending) },
+            "alert": { "title": TITLE, "body": alert_body(pending) },
             "sound": "default",
             "thread-id": "registrations",
         },
@@ -57,18 +42,15 @@ pub fn apns_payload(pending: i64) -> Value {
     })
 }
 
-pub fn unifiedpush_payload(pending: i64) -> Value {
-    json!({
-        "title": "SauvBusard",
-        "body": alert_body(pending),
-        "route": ROUTE,
-        "type": "registration_pending",
-        "pending": pending,
-    })
-}
-
 pub fn valid_apns_token(token: &str) -> bool {
     (64..=200).contains(&token.len()) && token.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+pub fn valid_fcm_token(token: &str) -> bool {
+    (100..=4096).contains(&token.len())
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b':' | b'-'))
 }
 
 pub async fn remove_all(conn: &mut SqliteConnection, account_id: &str) -> Result<u64, sqlx::Error> {
@@ -83,56 +65,33 @@ enum Outcome {
     Delivered,
     Gone,
     Failed,
-    Skipped,
 }
 
 impl Push {
     pub fn from_config(config: &Config) -> Push {
-        let origins = config
-            .push_unifiedpush_origins
-            .iter()
-            .filter(|o| !o.trim().is_empty())
-            .filter_map(|o| match origin_of(o) {
-                Some(u) => Some(u.origin().ascii_serialization()),
-                None => {
-                    tracing::error!(origin = %o, "PUSH_UNIFIEDPUSH_ORIGINS entry ignored: https origin expected");
-                    None
-                }
-            })
-            .collect();
-        let (apns, disabled_reason) = match Apns::from_config(config) {
-            Ok(a) => (Some(a), None),
-            Err(reason) => (None, Some(reason)),
-        };
-        let http = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(TIMEOUT)
-            .build()
-            .expect("http client");
+        let mut disabled = Vec::new();
+        let apns = Apns::from_config(config)
+            .map_err(|reason| disabled.push(("APNs", reason)))
+            .ok();
+        let fcm = Fcm::from_config(config)
+            .map_err(|reason| disabled.push(("FCM", reason)))
+            .ok();
         Push {
             apns,
-            origins,
-            http,
+            fcm,
             last_sent: Mutex::new(HashMap::new()),
             tasks: Mutex::new(Vec::new()),
-            disabled_reason,
+            disabled,
         }
     }
 
     pub fn log_status(&self) {
-        match &self.disabled_reason {
-            Some(reason) => tracing::info!(reason = %reason, "APNs push disabled"),
-            None => tracing::info!("APNs push enabled"),
+        for (service, reason) in &self.disabled {
+            tracing::info!(service, reason = %reason, "push disabled");
         }
-        if self.origins.is_empty() {
-            tracing::info!("UnifiedPush disabled: PUSH_UNIFIEDPUSH_ORIGINS is empty");
+        if self.disabled.is_empty() {
+            tracing::info!("push enabled for APNs and FCM");
         }
-    }
-
-    pub fn endpoint_allowed(&self, endpoint: &str) -> bool {
-        endpoint.len() <= MAX_ENDPOINT
-            && origin_of(endpoint)
-                .is_some_and(|u| self.origins.contains(&u.origin().ascii_serialization()))
     }
 
     pub fn spawn_registration_pending(
@@ -189,16 +148,29 @@ impl Push {
             let id: String = row.get("id");
             let platform: String = row.get("platform");
             let token: String = row.get("token");
-            let deliverable = match platform.as_str() {
-                "apns" => self.apns.is_some(),
-                _ => self.endpoint_allowed(&token),
-            };
-            if !deliverable || !self.claim(&id, now) {
-                continue;
-            }
             let outcome = match platform.as_str() {
-                "apns" => self.send_apns(&token, pending).await,
-                _ => self.send_unifiedpush(&token, pending).await,
+                "apns" => match &self.apns {
+                    Some(apns) if self.claim(&id, now) => {
+                        match apns.send(&token, &apns_payload(pending)).await {
+                            ApnsOutcome::Delivered => Outcome::Delivered,
+                            ApnsOutcome::Gone => Outcome::Gone,
+                            ApnsOutcome::Failed => Outcome::Failed,
+                        }
+                    }
+                    _ => continue,
+                },
+                "fcm" => match &self.fcm {
+                    Some(fcm) if self.claim(&id, now) => {
+                        let msg = fcm::message(&token, TITLE, &alert_body(pending), ROUTE, pending);
+                        match fcm.send(&msg).await {
+                            FcmOutcome::Delivered => Outcome::Delivered,
+                            FcmOutcome::Gone => Outcome::Gone,
+                            FcmOutcome::Failed => Outcome::Failed,
+                        }
+                    }
+                    _ => continue,
+                },
+                _ => continue,
             };
             match outcome {
                 Outcome::Delivered => {
@@ -218,42 +190,8 @@ impl Push {
                 Outcome::Failed => {
                     tracing::warn!(device = %id, platform = %platform, "push delivery failed");
                 }
-                Outcome::Skipped => {}
             }
         }
         Ok(())
-    }
-
-    async fn send_apns(&self, token: &str, pending: i64) -> Outcome {
-        let Some(apns) = &self.apns else {
-            return Outcome::Skipped;
-        };
-        match apns.send(token, &apns_payload(pending)).await {
-            ApnsOutcome::Delivered => Outcome::Delivered,
-            ApnsOutcome::Gone => Outcome::Gone,
-            ApnsOutcome::Failed => Outcome::Failed,
-        }
-    }
-
-    async fn send_unifiedpush(&self, endpoint: &str, pending: i64) -> Outcome {
-        let res = self
-            .http
-            .post(endpoint)
-            .header(reqwest::header::CONTENT_TYPE, "application/json")
-            .body(unifiedpush_payload(pending).to_string())
-            .send()
-            .await;
-        match res {
-            Ok(r) if r.status().is_success() => Outcome::Delivered,
-            Ok(r) if matches!(r.status().as_u16(), 404 | 410) => Outcome::Gone,
-            Ok(r) => {
-                tracing::warn!(status = r.status().as_u16(), "UnifiedPush endpoint refused");
-                Outcome::Failed
-            }
-            Err(e) => {
-                tracing::warn!(error = %e.without_url(), "UnifiedPush endpoint unreachable");
-                Outcome::Failed
-            }
-        }
     }
 }

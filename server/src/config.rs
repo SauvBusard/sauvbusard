@@ -162,13 +162,12 @@ pub struct Config {
     pub apns_env: ApnsEnv,
     #[arg(long, env = "APNS_BASE_URL")]
     pub apns_base_url: Option<String>,
-    #[arg(
-        long,
-        env = "PUSH_UNIFIEDPUSH_ORIGINS",
-        value_delimiter = ',',
-        default_value = "https://push-bird.bb-bbb.com"
-    )]
-    pub push_unifiedpush_origins: Vec<String>,
+    #[arg(long, env = "FCM_SERVICE_ACCOUNT_JSON", hide_env_values = true)]
+    pub fcm_service_account_json: Option<String>,
+    #[arg(long, env = "FCM_BASE_URL")]
+    pub fcm_base_url: Option<String>,
+    #[arg(long, env = "FCM_TOKEN_URL")]
+    pub fcm_token_url: Option<String>,
 }
 
 impl Config {

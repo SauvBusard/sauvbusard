@@ -43,7 +43,12 @@ pub fn parse_p8(raw: &str) -> Option<Vec<u8>> {
             .ok()?;
         String::from_utf8(decoded).ok()?
     };
+    pem_der(&pem)
+}
+
+pub fn pem_der(pem: &str) -> Option<Vec<u8>> {
     let body: String = pem
+        .replace("\\n", "\n")
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with("-----"))

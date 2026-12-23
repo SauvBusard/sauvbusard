@@ -300,8 +300,8 @@ Décision du propriétaire du 2026-12-23 : chaque nouvelle inscription (compte `
 | Règle | Valeur |
 |---|---|
 | Qui | comptes `admin` `active` seulement (403 `forbidden` sinon) ; l'administrateur active les notifications depuis l'app mobile |
-| Plateformes | `apns` (iOS, Apple Push Notification service appelé par le serveur) ; `unifiedpush` (Android, serveur ntfy de l'association `https://push-bird.bb-bbb.com`) |
-| Jeton | `apns` : 64 à 200 caractères hexadécimaux ; `unifiedpush` : adresse `https://` sur une origine de `PUSH_UNIFIEDPUSH_ORIGINS` ; sinon 422 `validation` (champ `token`) |
+| Plateformes | `apns` (iOS, Apple Push Notification service) ; `fcm` (Android, Firebase Cloud Messaging) ; tous deux appelés directement par le serveur |
+| Jeton | `apns` : 64 à 200 caractères hexadécimaux ; `fcm` : jeton d'enregistrement FCM, 100 à 4096 caractères parmi `A-Z a-z 0-9 _ : -` ; sinon 422 `validation` (champ `token`) |
 | Nombre | 10 appareils par compte au plus (409 `device_limit_reached`) ; un même jeton n'appartient qu'à un compte (le dernier qui l'enregistre) |
 | Contenu | titre « SauvBusard », texte « Nouvelle demande d'inscription : N en attente » (N = comptes en attente), lien `/admin/accounts?status=pending` ; aucune donnée personnelle (ni pseudonyme ni carte) |
 | Fréquence | au plus une notification par appareil et par 60 s ; une rafale d'inscriptions n'en envoie qu'une |

@@ -1,7 +1,7 @@
 CREATE TABLE push_devices (
     id TEXT PRIMARY KEY,
     account_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    platform TEXT NOT NULL CHECK (platform IN ('apns', 'unifiedpush')),
+    platform TEXT NOT NULL CHECK (platform IN ('apns', 'fcm')),
     token TEXT NOT NULL,
     app_version TEXT,
     created_at TEXT NOT NULL,

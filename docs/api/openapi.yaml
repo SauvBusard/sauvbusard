@@ -627,18 +627,17 @@ paths:
       description: |
         Registers the device of an admin for the native notification "new registration awaiting validation" (owner decision 2026-12-23,
         docs/architecture.md §8.9). Admin accounts only (active, approved; no 2FA session required): 403 `forbidden` for any other role.
-        `apns`: the APNs device token, 64 to 200 hexadecimal characters (stored lowercase). `unifiedpush`: the UnifiedPush endpoint URL,
-        `https://` only, whose origin is in the server allowlist `PUSH_UNIFIEDPUSH_ORIGINS` (default `https://push-bird.bb-bbb.com`, the association's ntfy);
-        any other URL is refused (422 `validation`, field `token`), so the server never posts to an arbitrary address.
+        `apns`: the APNs device token, 64 to 200 hexadecimal characters (stored lowercase). `fcm`: the Firebase Cloud Messaging registration token,
+        100 to 4096 characters among `A-Z a-z 0-9 _ : -`. Anything else: 422 `validation`, field `token`.
         Upsert on (`platform`, `token`): the caller's own token again returns 200 with the same device, `app_version` and `last_used_at` refreshed;
         a token held by another account is moved to the caller as a new device (201, new id; security event `push_device_removed` on the former holder).
         At most 10 devices per account: 409 `device_limit_reached`. Security event `push_device_registered` (target `push_device`).
         Devices are deleted with every session (password change or recovery, admin 2FA reset, suspension, rejection, deletion request),
         when the role stops being admin, when the account is erased, and when the push service answers that the token is gone
-        (APNs 410 or 400 `BadDeviceToken` / `DeviceTokenNotForTopic`, UnifiedPush 404 or 410).
+        (APNs 410 or 400 `BadDeviceToken` / `DeviceTokenNotForTopic`; FCM 404 `UNREGISTERED` or 400 `INVALID_ARGUMENT` on `message.token`).
         Event: each registration (POST /auth/register, which always creates a `pending` account) sends asynchronously, after the response, one
         notification to every device of every active admin, at most one per device per 60 seconds (see webhooks `registrationPendingApns` and
-        `registrationPendingUnifiedPush`). The content carries no personal data, only the number of pending accounts.
+        `registrationPendingFcm`). The content carries no personal data, only the number of pending accounts.
       requestBody:
         required: true
         content:
@@ -2514,20 +2513,26 @@ webhooks:
         '200': { description: Accepted by APNs }
         '400': { description: '`BadDeviceToken` or `DeviceTokenNotForTopic`: the device is deleted' }
         '410': { description: '`Unregistered`: the device is deleted' }
-  registrationPendingUnifiedPush:
+  registrationPendingFcm:
     post:
-      operationId: registrationPendingUnifiedPush
-      description: 'Sent by the server to the registered UnifiedPush endpoint (an allowlisted origin only) with `content-type: application/json`; no redirect is followed.'
+      operationId: registrationPendingFcm
+      description: |
+        Sent by the server to Firebase Cloud Messaging HTTP v1 (`POST https://fcm.googleapis.com/v1/projects/{project_id}/messages:send`,
+        `project_id` from `FCM_SERVICE_ACCOUNT_JSON`) with `authorization: Bearer <OAuth 2.0 access token>`. The access token comes from the
+        service account: JWT bearer grant (RS256, `kid` = `private_key_id`; claims `iss` = `client_email`, `scope`
+        `https://www.googleapis.com/auth/firebase.messaging`, `aud` = `token_uri`, `iat`, `exp` = `iat` + 3600) posted to
+        `https://oauth2.googleapis.com/token`, cached until 5 minutes before it expires, dropped on 401. No redirect is followed.
       security: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RegistrationPendingUnifiedPush' }
+            schema: { $ref: '#/components/schemas/RegistrationPendingFcm' }
       responses:
-        '200': { description: Accepted }
-        '404': { description: 'Endpoint gone: the device is deleted' }
-        '410': { description: 'Endpoint gone: the device is deleted' }
+        '200': { description: Accepted by FCM }
+        '400': { description: '`INVALID_ARGUMENT` with a field violation on `message.token`: the device is deleted; other 400 keep it' }
+        '404': { description: '`UNREGISTERED`: the device is deleted' }
+        '429': { description: 'Quota exceeded: the device is kept' }
 
 components:
   securitySchemes:
@@ -2834,15 +2839,15 @@ components:
       required: [id, platform, created_at, last_used_at]
       properties:
         id: { type: string, format: uuid }
-        platform: { type: string, enum: [apns, unifiedpush] }
+        platform: { type: string, enum: [apns, fcm] }
         created_at: { type: string, format: date-time }
         last_used_at: { type: string, format: date-time, description: 'Last registration by the app or last notification accepted by the push service' }
     PushDeviceInput:
       type: object
       required: [platform, token]
       properties:
-        platform: { type: string, enum: [apns, unifiedpush] }
-        token: { type: string, maxLength: 2048, description: 'apns: 64 to 200 hexadecimal characters; unifiedpush: https endpoint URL on an allowlisted origin' }
+        platform: { type: string, enum: [apns, fcm] }
+        token: { type: string, maxLength: 4096, description: 'apns: 64 to 200 hexadecimal characters; fcm: FCM registration token, 100 to 4096 characters among A-Z a-z 0-9 _ : -' }
         app_version: { type: string, maxLength: 32 }
     RegistrationPendingApns:
       type: object
@@ -2863,15 +2868,41 @@ components:
         route: { type: string, const: '/admin/accounts?status=pending' }
         type: { type: string, const: registration_pending }
         pending: { type: integer, minimum: 0, description: Number of accounts with status pending }
-    RegistrationPendingUnifiedPush:
+    RegistrationPendingFcm:
       type: object
-      required: [title, body, route, type, pending]
+      required: [message]
       properties:
-        title: { type: string, const: SauvBusard }
-        body: { type: string, description: "`Nouvelle demande d'inscription : N en attente`" }
-        route: { type: string, const: '/admin/accounts?status=pending' }
-        type: { type: string, const: registration_pending }
-        pending: { type: integer, minimum: 0 }
+        message:
+          type: object
+          required: [token, notification, data, android]
+          properties:
+            token: { type: string, description: The device FCM registration token }
+            notification:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string, const: SauvBusard }
+                body: { type: string, description: "`Nouvelle demande d'inscription : N en attente`" }
+            data:
+              type: object
+              description: FCM data values are strings
+              required: [route, type, pending]
+              properties:
+                route: { type: string, const: '/admin/accounts?status=pending' }
+                type: { type: string, const: registration_pending }
+                pending: { type: string, pattern: '^[0-9]+$', description: Number of pending accounts as a decimal string }
+            android:
+              type: object
+              required: [priority, collapse_key, notification]
+              properties:
+                priority: { type: string, const: high }
+                collapse_key: { type: string, const: registrations }
+                notification:
+                  type: object
+                  required: [tag, channel_id]
+                  properties:
+                    tag: { type: string, const: registrations }
+                    channel_id: { type: string, const: admin_registrations }
     SecurityEvent:
       type: object
       required: [kind, at, by_admin]
