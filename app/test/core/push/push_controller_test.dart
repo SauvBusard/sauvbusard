@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sauvbusard/app/router.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/db/db_provider.dart';
-import 'package:sauvbusard/core/device/external_navigator.dart';
 import 'package:sauvbusard/core/device/providers.dart';
+import 'package:sauvbusard/core/device/external_navigator.dart';
 import 'package:sauvbusard/core/push/push_controller.dart';
 import 'package:sauvbusard/core/push/push_platform.dart';
 
@@ -206,30 +207,39 @@ void main() {
     });
   }
 
-  appTest('a tapped notification opens the pending accounts page', (tester) async {
+  String location(WidgetTester tester, FeatureApp app) =>
+      app.container(tester).read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+
+  appTest('a tapped notification opens the validations screen in the app', (tester) async {
     final app = await boot(tester);
-    push.emit(const PushTapped(_pending));
     push.emit(const PushTapped('/admin/unknown'));
     await settle(tester);
+    expect(location(tester, app), '/settings');
+    push.emit(const PushTapped(_pending));
+    await settle(tester);
 
+    expect(location(tester, app), '/admin/validations');
     final navigator = app.container(tester).read(externalNavigatorProvider) as RecordingExternalNavigator;
-    final origin = app.container(tester).read(appConfigProvider).origin;
-    expect(navigator.opened, [Uri.parse('$origin/admin/validations')]);
+    expect(navigator.opened, isEmpty);
   });
 
-  appTest('a cold start from a notification opens the page once signed in', (tester) async {
-    final app = await boot(tester, platform: FakePushPlatform(launchRoute: _pending));
-    final navigator = app.container(tester).read(externalNavigatorProvider) as RecordingExternalNavigator;
-    final origin = app.container(tester).read(appConfigProvider).origin;
-    expect(navigator.opened, [Uri.parse('$origin/admin/validations')]);
+  appTest('a cold start from a notification opens the validations once signed in', (tester) async {
+    final app = FeatureApp(
+      db,
+      server.handle,
+      session: const SessionSignedIn(adminUser),
+      extra: [pushPlatformProvider.overrideWithValue(FakePushPlatform(launchRoute: _pending))],
+    );
+    await tester.pumpWidget(app.build());
+    await settle(tester);
+    expect(location(tester, app), '/admin/validations');
   });
 
   appTest('a tap is ignored for a non-admin', (tester) async {
     final app = await boot(tester, session: const SessionSignedIn(testUser));
     push.emit(const PushTapped(_pending));
     await settle(tester);
-    final navigator = app.container(tester).read(externalNavigatorProvider) as RecordingExternalNavigator;
-    expect(navigator.opened, isEmpty);
+    expect(location(tester, app), '/settings');
   });
 
   test('only the pending accounts route is mapped', () {

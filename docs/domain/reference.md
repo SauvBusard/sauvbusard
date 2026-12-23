@@ -304,6 +304,7 @@ Décision du propriétaire du 2026-12-23 : chaque nouvelle inscription (compte `
 | Jeton | `apns` : 64 à 200 caractères hexadécimaux ; `fcm` : jeton d'enregistrement FCM, 100 à 4096 caractères parmi `A-Z a-z 0-9 _ : -` ; sinon 422 `validation` (champ `token`) |
 | Nombre | 10 appareils par compte au plus (409 `device_limit_reached`) ; un même jeton n'appartient qu'à un compte (le dernier qui l'enregistre) |
 | Contenu | titre « SauvBusard », texte « Nouvelle demande d'inscription : N en attente » (N = comptes en attente), lien `/admin/accounts?status=pending` ; aucune donnée personnelle (ni pseudonyme ni carte) |
+| Toucher la notification | l'app s'ouvre sur l'écran « Validations » (administration de l'app, voir « Administration dans l'app ») ; toute autre route est ignorée |
 | Fréquence | au plus une notification par appareil et par 60 s ; une rafale d'inscriptions n'en envoie qu'une |
 | Effacement | à la déconnexion (l'app supprime l'appareil), à la perte du rôle admin, à la suspension, au refus, à la demande de suppression, au changement ou à la récupération du mot de passe, quand le service de notification déclare le jeton invalide, et avec le compte |
 | Journal de sécurité | `push_device_registered`, `push_device_removed` (cible `push_device`) |
@@ -423,7 +424,21 @@ Compte actif :
 | Rubrique du compte (app : Réglages > Carte d'adhérent ; site : Compte > Profil) | titre « Carte d'adhérent LPO » ; état `submitted` « Envoyée le {date}, en attente de vérification » ; `verified` « Vérifiée le {date} » ; `requested` « Nouvelle carte demandée : {motif} » ; `missing` « Aucune carte envoyée » ; `not_required` « Aucune carte requise pour votre compte » ; boutons « Voir ma carte » (si un fichier existe), « Remplacer la carte » (« Envoyer une carte » sans fichier ; absent pour `not_required`) |
 | Remplacement par un compte actif | confirmation : « Votre nouvelle carte sera vérifiée par un administrateur. L'ancienne sera effacée. Votre compte reste actif. » · « Envoyer » |
 
-Administration (site seulement ; l'app n'a pas d'écran d'administration) :
+Administration dans l'app (décision du propriétaire du 2026-12-23 : validations et gestion des utilisateurs sont aussi disponibles dans l'app, en plus du site ; les autres fonctions d'administration restent sur le site) :
+
+| Règle | Valeur |
+|---|---|
+| Accès | Réglages › Administration, réservé aux comptes `admin` ; un autre rôle n'a pas l'entrée et toute route `/admin` de l'app le renvoie à la carte |
+| Session 2FA | mêmes règles que le site : sans session 2FA (`Me.mfa_session` faux, ou 403 `mfa_enrolment_required`), les écrans affichent « Double authentification requise » avec « Se reconnecter avec la 2FA » (2FA déjà activée : déconnexion puis écran de connexion avec le code) ou « Activer maintenant » (ouvre Réglages › Sécurité) ; l'app n'envoie aucune requête d'administration tant que la session n'est pas 2FA et ne contourne jamais la règle du serveur |
+| Écrans | « Validations » (comptes `pending`, compteur, état de la carte), « Utilisateurs » (recherche par pseudonyme ou nom affiché, filtre d'état), fiche utilisateur, visionneuse de la carte |
+| Fiche utilisateur | état et motif, note de présentation (tant que le compte est en attente), état de la carte d'adhérent (mêmes libellés que le site), activité, rôle |
+| Décisions | `pending` : « Approuver » (désactivé avec « Impossible de valider : la carte d'adhérent n'a pas été envoyée. » quand la carte est `missing` ou `requested` et exigée) et « Refuser… » (motif facultatif de 280 caractères) ; `rejected` : « Approuver » ; `active` : « Suspendre… » (motif facultatif) ; `suspended` : « Réactiver » ; compte `active` avec carte `submitted` : « Marquer comme vérifiée » ; aucune action sur son propre compte |
+| Rôle | sélection du rôle (et des secteurs pour un coordinateur) comme sur le site, `PUT /admin/users/{id}/role` ; le contrôle est isolé dans `role_control.dart` |
+| Carte d'adhérent | image visible des seuls administrateurs en session 2FA, lue sans cache disque, chaque consultation journalisée (`membership_card_viewed`) |
+| Connexion | en ligne seulement : aucune file hors ligne, message « Réseau indisponible » et « Réessayer » ; les listes se rechargent à l'ouverture et au retour d'une fiche, jamais par interrogation périodique ; pas de mise à jour optimiste |
+| Hors de l'app | demande d'une nouvelle carte, code de réinitialisation, réinitialisation de la 2FA, effacement d'un compte, décisions en lot, signalements, secteurs, journal : site seulement |
+
+Administration (site) :
 
 | Élément | Texte |
 |---|---|

@@ -349,14 +349,18 @@ class ApiClient {
         (d) => MembershipCard.fromJson(d as Map<String, dynamic>),
       );
 
-  Future<Uint8List> getMyMembershipCard({
+  Future<Uint8List> getMyMembershipCard({CancelToken? cancelToken}) =>
+      getMembershipCardBytes('/me/membership-card', cancelToken: cancelToken);
+
+  Future<Uint8List> getMembershipCardBytes(
+    String path, {
     CancelToken? cancelToken,
     bool retried = false,
   }) async {
     final Response<dynamic> response;
     try {
       response = await dio.get<dynamic>(
-        '/me/membership-card',
+        path,
         options: Options(
           responseType: ResponseType.bytes,
           headers: {'Accept': 'image/jpeg, application/problem+json'},
@@ -372,7 +376,7 @@ class ApiClient {
     }
     final status = response.statusCode ?? 0;
     if (status == 401 && !retried && await tokens.refresh() != null) {
-      return getMyMembershipCard(cancelToken: cancelToken, retried: true);
+      return getMembershipCardBytes(path, cancelToken: cancelToken, retried: true);
     }
     final data = response.data;
     final bytes = data is Uint8List
