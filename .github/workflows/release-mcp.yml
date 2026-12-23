@@ -32,12 +32,12 @@ jobs:
       run:
         working-directory: mcp
     steps:
-      - name: Validate version
-        run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be X.Y.Z"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Validate version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be X.Y.Z"; exit 1; }
       - name: Check package version
         run: |
           [ "$(node -p "require('./package.json').version")" = "$VERSION" ] || { echo "mcp/package.json version differs from $VERSION"; exit 1; }
