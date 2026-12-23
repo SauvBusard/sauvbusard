@@ -3,6 +3,7 @@ paths-ignore:
   - server/tests
   - web/e2e
   - qa
+  - mcp/test
   - app/test
   - app/integration_test
   - app/packages/*/test
