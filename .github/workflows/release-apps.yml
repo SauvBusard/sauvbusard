@@ -429,4 +429,5 @@ jobs:
           git add store/sidestore/apps.json
           git commit -m "chore(store): SideStore source for $VERSION"
           git push origin "$branch"
-          gh pr create --base main --head "$branch" --title "chore(store): SideStore source for $VERSION" --body "Updates store/sidestore/apps.json for release v$VERSION."
+          gh pr create --base main --head "$branch" --title "chore(store): SideStore source for $VERSION" --body "Updates store/sidestore/apps.json for release v$VERSION." \
+            || echo "::warning::Pull request not created (GitHub Actions may not create pull requests in this repository): open it from branch $branch"
