@@ -44,6 +44,12 @@ final _states = [
     scales: const [1.0, 2.0],
   ),
   _State(
+    'layers_sheet',
+    const MapScenario(),
+    prepare: (t) => _tap(t, MapKeys.layers),
+    scales: const [1.0, 2.0],
+  ),
+  _State(
     'popup_observation',
     const MapScenario(),
     prepare: (t) => _tap(t, MapKeys.marker('OWN')),

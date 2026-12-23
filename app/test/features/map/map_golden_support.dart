@@ -208,13 +208,14 @@ Widget mapApp(
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: themeFor(mode),
-        home: MediaQuery(
+        builder: (context, child) => MediaQuery(
           data: MediaQueryData(
             size: const Size(412, 892),
             textScaler: TextScaler.linear(scale),
           ),
-          child: const AppShell(location: '/map', child: MapScreen()),
+          child: child!,
         ),
+        home: const AppShell(location: '/map', child: MapScreen()),
       ),
     ),
   );

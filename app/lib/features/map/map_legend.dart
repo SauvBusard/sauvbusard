@@ -16,7 +16,6 @@ class MapLegendPanel extends ConsumerWidget {
     final filters = ref.watch(mapFiltersProvider);
     final notifier = ref.read(mapFiltersProvider.notifier);
     final sb = context.sb;
-    final c = sb.colors;
     final noNests = filters.nestStatuses.isEmpty;
     final large = MediaQuery.textScalerOf(context).scale(16) > 22;
     final reset = SbButton(
@@ -74,15 +73,6 @@ class MapLegendPanel extends ConsumerWidget {
                   onTap: () => notifier.toggleNestStatus(status),
                 ),
             ]),
-            const SizedBox(height: 8),
-            _SectionTitle(t.map.legend.layers),
-            SbListRow(
-              qaKey: MapKeys.layerSectors,
-              title: t.map.legend.sectors,
-              leading: Icon(Icons.crop_square_rounded, color: c.primary),
-              switchValue: filters.sectors,
-              onSwitch: notifier.setSectors,
-            ),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,

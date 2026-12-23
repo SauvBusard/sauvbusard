@@ -108,13 +108,25 @@
         "title": "La période",
         "body": "Tout, 30 derniers jours ou saison en cours : la carte suit votre choix."
       },
-      "basemap": {
-        "title": "Le fond de carte",
-        "body": "Plan pour se repérer, Photo pour voir les cultures."
+      "layers_quick": {
+        "title": "Plan ou photo",
+        "body": "Touchez la vignette pour passer du plan à la photo aérienne, et inversement : plan pour se repérer, photo pour voir les cultures."
+      },
+      "layers_open": {
+        "title": "Calques",
+        "body": "Touchez Calques pour choisir le type de carte et les détails affichés."
       },
       "legend_open": {
         "title": "Filtres et légende",
         "body": "Le compteur indique ce qui est affiché. Touchez pour ouvrir la légende."
+      },
+      "details": {
+        "title": "Détails de la carte",
+        "body": "Affichez ici les secteurs de suivi par-dessus le fond choisi."
+      },
+      "layers_close": {
+        "title": "Revenir à la carte",
+        "body": "Touchez OK : vos choix restent appliqués et l'appareil s'en souvient."
       },
       "legend_close": {
         "title": "Revenir à la carte",

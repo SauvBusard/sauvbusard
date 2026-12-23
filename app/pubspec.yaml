@@ -108,6 +108,7 @@ flutter:
     - assets/brand/
     - assets/fonts/OFL-AtkinsonHyperlegibleNext.txt
     - assets/fonts/OFL-AtkinsonHyperlegibleMono.txt
+    - assets/map/
     - assets/partners/
     - assets/qa/
 

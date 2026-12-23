@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -8,6 +10,7 @@ import 'package:sauvbusard/core/device/connectivity_service.dart';
 import 'package:sauvbusard/core/device/external_navigator.dart';
 import 'package:sauvbusard/core/device/location_service.dart';
 import 'package:sauvbusard/core/device/providers.dart';
+import 'package:sauvbusard/core/ui/map_tiles.dart' show Basemap;
 import 'package:sauvbusard/features/map/map_keys.dart';
 
 import 'map_test_support.dart';
@@ -116,9 +119,12 @@ void main() {
     await tapKey(tester, MapKeys.layerNestStatus('protected'));
     expect(_countText(tester), 'Observations : 2 · Nids : 1');
 
-    expect(find.text('SECTOR_NORD'), findsNothing);
-    await tapKey(tester, MapKeys.layerSectors);
     await tapKey(tester, MapKeys.legendToggle);
+    expect(find.text('SECTOR_NORD'), findsNothing);
+    await tapKey(tester, MapKeys.layers);
+    await tapKey(tester, MapKeys.layerSectors);
+    await tapKey(tester, MapKeys.layersClose);
+    expect(qa(MapKeys.layersSheet), findsNothing);
     expect(find.text('SECTOR_NORD'), findsOneWidget);
 
     await tapKey(tester, MapKeys.period30d);
@@ -127,8 +133,8 @@ void main() {
     expect(_countText(tester), 'Observations : 2 · Nids : 1');
     await tapKey(tester, MapKeys.periodAll);
 
-    await tapKey(tester, MapKeys.basemapOrtho);
-    await tapKey(tester, MapKeys.basemapPlan);
+    await tapKey(tester, MapKeys.layersQuick);
+    await tapKey(tester, MapKeys.layersQuick);
 
     await tapKey(tester, MapKeys.marker('OBS_A'));
     expect(qa(MapKeys.popup), findsOneWidget);
@@ -252,6 +258,50 @@ void main() {
     expect(qa(MapKeys.stackSheet), findsNothing);
     expect(qa(MapKeys.popup), findsOneWidget);
     expect(find.text('Busard Saint-Martin'), findsWidgets);
+    await disposeApp(tester);
+  });
+
+  testWidgets('base layer switches in one or two taps and is remembered', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final semantics = tester.ensureSemantics();
+    Basemap shown() => tester.widget<TileLayer>(find.byType(TileLayer).first).key == const ValueKey(Basemap.ortho)
+        ? Basemap.ortho
+        : Basemap.plan;
+    bool selectedOption(String id) =>
+        tester.getSemantics(find.bySemanticsLabel(id == 'plan' ? 'Plan' : 'Photo aérienne')).flagsCollection.isSelected ==
+        Tristate.isTrue;
+
+    await tester.pumpWidget(appWith(db, _online));
+    await settle(tester);
+    expect(shown(), Basemap.plan);
+    expect(tester.getSemantics(qa(MapKeys.layersQuick)).label, contains('Photo aérienne'));
+
+    await tapKey(tester, MapKeys.layersQuick);
+    expect(shown(), Basemap.ortho);
+    expect(tester.getSemantics(qa(MapKeys.layersQuick)).label, contains('Plan'));
+
+    await tapKey(tester, MapKeys.layers);
+    expect(qa(MapKeys.layersSheet), findsOneWidget);
+    expect(find.text('Type de carte'), findsOneWidget);
+    expect(find.text('Détails de la carte'), findsOneWidget);
+    expect(selectedOption('ortho'), isTrue);
+    expect(selectedOption('plan'), isFalse);
+    await tapKey(tester, MapKeys.layersOption('plan'));
+    expect(shown(), Basemap.plan);
+    expect(selectedOption('plan'), isTrue);
+    expect(selectedOption('ortho'), isFalse);
+    await tapKey(tester, MapKeys.layersOption('ortho'));
+    await tapKey(tester, MapKeys.layersClose);
+    expect(tester.takeException(), isNull);
+    await disposeApp(tester);
+
+    await tester.pumpWidget(appWith(db, _online));
+    await settle(tester);
+    expect(shown(), Basemap.ortho);
+    semantics.dispose();
     await disposeApp(tester);
   });
 

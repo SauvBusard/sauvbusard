@@ -15,8 +15,10 @@ abstract final class MapKeys {
   static const periodSeason = 'map.filter.period.season';
   static const dateFrom = 'map.filter.date_from';
   static const dateTo = 'map.filter.date_to';
-  static const basemapPlan = 'map.basemap.plan';
-  static const basemapOrtho = 'map.basemap.ortho';
+  static const layers = 'map.layers';
+  static const layersSheet = 'map.layers.sheet';
+  static const layersQuick = 'map.layers.quick';
+  static const layersClose = 'map.layers.close';
   static const popup = 'map.popup';
   static const popupOpen = 'map.popup.open';
   static const popupClose = 'map.popup.close';
@@ -30,6 +32,7 @@ abstract final class MapKeys {
   static const joinExternalOpened = 'join.external_opened';
 
   static String marker(String id) => 'map.marker.$id';
+  static String layersOption(String id) => 'map.layers.option.$id';
   static String stackItem(String id) => 'map.stack.item.$id';
   static String layerSpecies(String code) => 'map.layer.species.$code';
   static String layerNestStatus(String status) =>

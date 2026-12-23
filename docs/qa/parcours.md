@@ -178,16 +178,18 @@ Connecté `obs_alice`.
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Onglet Carte : marqueurs et regroupement | Étape réussie | `shell.nav.map`, `map.view`, `map.count`, `map.cluster` |
-| 2 | Ouvrir la légende | « Secteurs » | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.sectors`, `map.layer.species.pygargus` |
+| 2 | Ouvrir la légende | Statuts de nid et espèces ; ni « Secteurs » (déplacé dans Calques) ni ligne de mailles floutées | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.species.pygargus` |
 | 3 | Décocher Busard cendré | Étape réussie | `map.layer.species.pygargus` |
 | 4 | Décocher les nids puis cocher Protégé | Étape réussie | `map.layer.nests`, `map.layer.nest_status.protected` |
-| 5 | Activer Secteurs | Étape réussie | `map.layer.sectors`, `map.legend.toggle`, `map.legend.panel` |
+| 5 | Fermer la légende, « Calques » › « Détails de la carte » : activer Secteurs, « OK » | Feuille « Type de carte » ; « Détails de la carte » ; polygone et nom « Secteur Nord (test) » sur la carte | `map.legend.toggle`, `map.layers`, `map.layers.sheet`, `map.layer.sectors`, `map.layers.close` |
 | 6 | Filtres de période | Étape réussie | `map.filter.period.30d`, `map.filter.period.season`, `map.filter.date_from`, `map.filter.date_to` |
-| 7 | Fonds Orthophoto puis Plan | Étape réussie | `map.basemap.ortho`, `map.basemap.plan`, `map.view` |
+| 7 | Changer de fond en au plus deux appuis : la vignette « Photo » bascule en un appui, puis « Calques » › « Plan » | La vignette annonce « Passer au fond Photo aérienne » puis « … Plan » ; dans la feuille, l'option du fond affiché est sélectionnée (bordure, coche, état annoncé) et l'autre non ; le fond suit chaque choix | `map.layers.quick`, `map.layers`, `map.layers.sheet`, `map.layers.option.ortho`, `map.layers.option.plan`, `map.layers.close`, `map.view` |
 | 8 | Appuyer OBS_BRUNO_PUBLIC | « Busard cendré » ; « 01/06/2026 » ; « obs_bruno » ; « Score » | `map.legend.toggle`, `map.layer.species.pygargus`, `map.filter.period.all`, `map.popup` |
 | 9 | Voir | Étape réussie | `map.popup.open`, `obs_detail.screen`, `map.view` |
 | 10 | Ma position | Étape réussie | `map.my_location` |
 | 11 | API : secteurs refusés sans compte (décision du propriétaire du 2026-12-22 : données réservées aux membres validés) | 401 `unauthorized` | — |
+
+Test widget `map_screen_test.dart` : sur 360 × 640, la vignette bascule le fond en un appui, la feuille « Calques » l'affiche sélectionné (sémantique « sélectionné ») et le choix survit à un redémarrage de l'app ; goldens `map_layers_sheet_*` (clair, sombre, plein soleil, texte 200 %). Test widget `map_layout_test.dart` : sur 320 × 640, 360 × 640 et 412 × 892, en texte 100 % et 200 %, la carte « Filtres » reste à au moins 12 px de la colonne de droite (vignette et « Ma position »), sans chevauchement.
 
 Les secteurs, les observations et les nids de la carte sont demandés avec la session ; test widget `stats_members_only_test.dart` : un 403 `account_*` affiche l'explication « Réservé aux membres validés » (`map.members_only`) et vide les caches de la carte et des secteurs.
 
@@ -1009,7 +1011,8 @@ Cible `web-mock`, option `onboarding: true` (accueil automatique actif), 1440 ×
 | 7 | Durée de session de 2 s, recharger la page | L'exercice reprend à la première étape, formulaire vide, bandeau présent, sans invite de sortie ; toujours aucune écriture | `onboarding.practice_banner` |
 | 7b | Pendant l'exercice : attendre deux renouvellements de session ; lire `/snapshot/manifest.json` avec un jeton périmé puis avec le jeton courant ; tenter un `POST /observations` | `POST /auth/refresh` répond 200 plusieurs fois sans sortir de l'exercice ; snapshot 401 puis 200 (jamais retenu par l'exercice) ; l'écriture reçoit 409 `practice_mode` et n'atteint pas l'API | `onboarding.practice_banner` |
 | 8 | Suivre l'exercice : clic sur « Enregistrer et nouvelle », ←, Ctrl+Maj+Entrée, puis jusqu'au nid et à la fin | Chaque tentative d'enregistrement avance la visite sans rien envoyer ; la visite passe sur Nouveau nid puis revient à la carte ; aucune observation ni aucun nid créé, aucune requête d'écriture, préférences de saisie `sb.u.*` inchangées ; la tâche « Enregistrer » reste à faire | `entry.obs.save_new`, `onboarding.checklist.task.<id>` |
-| 9 | Enregistrer un vrai nid ; attendre la fiche du nid (titre focalisé) puis ouvrir « Premiers pas » | La fiche du nid s'ouvre et son titre reçoit le focus ; la tâche « Enregistrer une observation ou un nid » se coche ; « 3 sur 6 » | `entry.nest.save`, `nest.screen`, `onboarding.checklist.task.<id>` |
+| 9 | Enregistrer un vrai nid, la réponse de l'API retenue : ouvrir « Premiers pas » et mettre le focus sur « Masquer », puis libérer la réponse | La fiche du nid s'ouvre ; la fenêtre « Premiers pas » reste ouverte et « Masquer » garde le focus (le titre de la fiche ne le prend pas, le focus n'est déplacé que s'il était dans le contenu remplacé ou perdu) ; la tâche « Enregistrer une observation ou un nid » se coche ; « 3 sur 6 » | `entry.nest.save`, `nest.screen`, `onboarding.checklist`, `onboarding.checklist.panel`, `onboarding.checklist.hide`, `onboarding.checklist.task.<id>` |
+| 9b | Enregistrer un autre nid sans toucher à la barre latérale | La fiche du nid s'ouvre et son titre reçoit le focus | `entry.nest.save`, `nest.screen` |
 | 10 | Palette, « Tutoriel » : choisir « Tutoriel : La carte » ; → ; Échap ; h | Pas de « Tutoriel : Administration » ; la visite « La carte » démarre ; Échap la quitte sans laisser le focus sur la page vide ; le chapitre est « En cours » avec « Reprendre », qui repart à l'étape quittée | `palette.action.<nom>`, `onboarding.chapter.<id>.state` |
 | 11 | Sur Sécurité, « ? » de la barre du haut au clavier ; → ; → ; Échap | Le bouton annonce « Tutoriel : Mon compte et la sécurité » ; l'étape des codes de secours (2FA inactive) est sautée ; après les sessions, l'étape « Les jetons d'accès » entoure la section des jetons, bulle hors de la découpe ; Échap rend le focus au bouton « ? » | `topbar.tour`, `account.tokens` |
 | 11b | Sur l'analyse, « ? » ; « Suivant » jusqu'à l'aide IA puis encore « Suivant » | Chapitre « Analyse » : filtres, chiffres, graphes, atelier SQL, requêtes, exports, puis le bouton « Aide IA » de l'atelier et enfin la page `/analyse/aide-ia` (bouton de copie du guide entouré, mention du serveur MCP et du jeton personnel) | `topbar.tour`, `sql.ai_help`, `ai.copy_guide`, `onboarding.next` |
@@ -1032,7 +1035,7 @@ Les autres scénarios coupent les invites automatiques (bienvenue, « Premiers p
 | 6 | Réglages › Tutoriel : états des chapitres, rejouer « La carte », passer | « Terminé », « Pas commencé » ; la visite s'ouvre sur la carte puis se ferme | `shell.nav.settings`, `settings.tutorial`, `tutorial.screen`, `tutorial.chapter.<id>.state`, `tutorial.chapter.<id>.play`, `tutorial.skip` |
 | 7 | Réinitialiser les astuces puis revenir à la carte | Chapitres « Pas commencé » ; la bienvenue revient | `tutorial.reset`, `tutorial.reset.confirm`, `tutorial.welcome` |
 
-Couvert par les tests widget (`app/test/features/onboarding/`) et non par ce scénario : découpe et rayon du projecteur, défilement jusqu'à la cible, cible absente sautée, 360 × 640 à 200 %, sémantique du repère, retour Android, bouton « ? », bienvenue réduite d'un compte en attente, isolement de l'exercice après un arrêt forcé.
+Couvert par les tests widget (`app/test/features/onboarding/`) et non par ce scénario : chapitre « La carte » de bout en bout dans la feuille « Calques » (vignette `map.layers.quick`, appui sur `map.layers`, étape « Détails de la carte » sur `map.layer.sectors`, fermeture par `map.layers.close`), découpe et rayon du projecteur, défilement jusqu'à la cible, cible absente sautée, 360 × 640 à 200 %, sémantique du repère, retour Android, bouton « ? », bienvenue réduite d'un compte en attente, isolement de l'exercice après un arrêt forcé.
 
 ### Automatisation web (T70)
 
@@ -1061,7 +1064,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P55 | `p55_ai_guide.spec.ts` | `web-mock` | automatisé ; le guide `docs/ai/sql-guide.md` est vérifié à part par `pnpm run test:duckdb` (colonnes et exemples exécutés sur le snapshot) |
 | P51 | `p51_membership_card.spec.ts` | `web` (étapes 1 à 27, dont 8b), `web-mock` (étapes 28 à 31) | automatisé ; nécessite `QA_PHOTO_DIR` (posé par `qa/run.sh`) |
 | P53 | `server/tests/members_only.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
-| P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
+| P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; `mock.hold` retient une réponse jusqu'à sa libération (étape 9) ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
 
 Étape optionnelle de `qa/run.sh --only web` : la vérification de la politique de sécurité de contenu (`web/scripts/csp-check.sh`, `web/scripts/csp.spec.ts`) construit le site avec une API fictive, le sert avec `deploy/web/Caddyfile` dans l'image `caddy:2-alpine` et joue carte, analyse, atelier SQL, export PNG, encodage de photo, compte et administration dans Chromium en collectant toute violation. Elle ne tourne que si Docker répond (`docker info`) ; sinon un message l'indique et l'étape est ignorée. `QA_SKIP_CSP=1` la désactive ; la sortie est dans `artifacts/<run>/web/csp.log` et un échec fait échouer la cible.
 
@@ -1146,7 +1149,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Hors ligne et synchronisation | P06, P21, P22 |
 | Conflit dernière écriture gagnante | P22 |
 | Modifier / supprimer ses observations | P06, P07 |
-| Carte : légende, couches, filtres, fonds, position | P08 |
+| Carte : légende, couches, filtres, fonds (vignette en un appui, feuille « Calques » en deux, choix mémorisé), position | P08 |
 | Rejoindre une observation | P09 |
 | Positions exactes pour tout compte actif (plus de floutage, décision du 2026-12-23) | P09, P15, P20 |
 | Votes et score, éligibilité | P10 |
@@ -1214,7 +1217,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : votes, profils, signalement, masquage, itinéraire, envoi au téléphone | P44 |
 | Web : rôles, positions exactes, recherche sur tous les nids, export sans contact, obligation 2FA, journal des téléchargements | P45 |
 | Web : clavier seul, focus, mouvement réduit, thème sombre, 1024 et 390 px, zoom 200 %, noms accessibles | P46 |
-| Web : tutoriel d'accueil (membre, en attente), visites guidées par chapitre et par rôle, exercice de saisie sans envoi, « Premiers pas », aide h, palette, « ? » de page, réinitialisation | P56 |
+| Web : tutoriel d'accueil (membre, en attente), visites guidées par chapitre et par rôle, exercice de saisie sans envoi, « Premiers pas », focus de la barre latérale conservé après une navigation, aide h, palette, « ? » de page, réinitialisation | P56 |
 | Contact publié | P33 |
 | Web : aide IA pour le SQL réservée aux membres, guide copiable, exemples ouverts dans l'éditeur, copie de l'erreur, configurations MCP, `/llms.txt`, `/llms-full.txt`, `/ai/schema.json` | P55 |
 | Serveur MCP local : jeton personnel, schéma, requête en lecture seule, refus d'écriture, révocation et purge du cache (manuel) | P58 |

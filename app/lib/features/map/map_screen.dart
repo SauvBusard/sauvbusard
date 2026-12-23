@@ -20,6 +20,7 @@ import '../onboarding/onboarding_controller.dart';
 import '../onboarding/tutorial_model.dart';
 import 'map_controls.dart';
 import 'map_keys.dart';
+import 'map_layers.dart';
 import 'map_legend.dart';
 import 'map_markers.dart';
 import 'map_models.dart';
@@ -393,7 +394,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const MapBasemapControl(),
+                    MapLayersButton(onTap: () => showMapLayersSheet(context)),
                   ],
                 ),
               ),
@@ -446,8 +447,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       ),
                     ),
                     if (!_legendOpen) ...[
-                      const SizedBox(width: 8),
-                      MapPositionButton(mode: _mode, onTap: _onPosition),
+                      const SizedBox(width: 12),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const MapQuickBasemap(),
+                          const SizedBox(height: 8),
+                          MapPositionButton(mode: _mode, onTap: _onPosition),
+                        ],
+                      ),
                     ],
                   ],
                 ),
