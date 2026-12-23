@@ -1,0 +1,343 @@
+{
+  "description": "Jeu partagé de désensibilisation (serveur Rust, app Dart, site TS). Chaque implémentation doit produire exactement `expected` à partir de `input` avec la liste `names`. `mode` absent ou `logs` : journal (300 dernières lignes, 500 points de code par ligne) ; `text` : description et étapes (ni troncature ni coupe). Règles : docs/domain/reference.md, section « Retours d'utilisation ».",
+  "names": [
+    "Busard_Lorrain",
+    "Zoé Exemple",
+    "ab",
+    "camille_qa"
+  ],
+  "cases": [
+    {
+      "name": "ligne neutre conservée",
+      "input": "12:04:05.120 I sync terminée en 230 ms",
+      "expected": "12:04:05.120 I sync terminée en 230 ms"
+    },
+    {
+      "name": "corps JSON supprimé",
+      "input": "12:04:05.120 I POST /api/v1/nests 201 {\"id\":\"x\",\"farmer_name\":\"Jean\"}",
+      "expected": "12:04:05.120 I POST /api/v1/nests 201 <json>"
+    },
+    {
+      "name": "tableau JSON supprimé",
+      "input": "12:04:05.120 D réponse [{\"lat\":48.69}]",
+      "expected": "12:04:05.120 D réponse <json>"
+    },
+    {
+      "name": "en-tête Authorization",
+      "input": "12:04:05.120 D Authorization: Bearer abc.def.ghi",
+      "expected": "12:04:05.120 D Authorization: <secret>"
+    },
+    {
+      "name": "cookie",
+      "input": "12:04:05.120 D cookie=sb_session=abcdef; theme=dark",
+      "expected": "12:04:05.120 D cookie: <secret>"
+    },
+    {
+      "name": "jeton bearer isolé",
+      "input": "12:04:05.120 W retry with bearer Zm9vYmFy.c2VjcmV0",
+      "expected": "12:04:05.120 W retry with Bearer <secret>"
+    },
+    {
+      "name": "JWT nu",
+      "input": "token refresh failed eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl",
+      "expected": "token refresh failed <secret>"
+    },
+    {
+      "name": "jeton personnel sbp_",
+      "input": "PAT sbp_AbCdEf0123456789_xyz utilisé",
+      "expected": "PAT <secret> utilisé"
+    },
+    {
+      "name": "mot de passe et code TOTP",
+      "input": "login password=hunter2 totp: 123456 recovery_code='ab12-cd34'",
+      "expected": "login password=<secret> totp: <secret> recovery_code=<secret>"
+    },
+    {
+      "name": "refresh_token clé-valeur",
+      "input": "refresh_token=Zx9_abc&keep=1",
+      "expected": "refresh_token=<secret>&keep=1"
+    },
+    {
+      "name": "contact agriculteur",
+      "input": "farmer_phone: 06 12 34 56 78, farmer_name=Jean Dupont; ok",
+      "expected": "farmer_phone: <redacted>, farmer_name=<redacted>; ok"
+    },
+    {
+      "name": "lat/lon clé-valeur",
+      "input": "position lat=48.69214 lon: 6.18432",
+      "expected": "position lat=<coord> lon: <coord>"
+    },
+    {
+      "name": "paire de coordonnées",
+      "input": "tap at 48.692140, 6.184320 zoom 14",
+      "expected": "tap at <coord> zoom 14"
+    },
+    {
+      "name": "coordonnée isolée négative",
+      "input": "centre -1.553621 hors zone",
+      "expected": "centre <coord> hors zone"
+    },
+    {
+      "name": "paire Lambert 93",
+      "input": "L93 933456.2 6845123.9",
+      "expected": "L93 <coord>"
+    },
+    {
+      "name": "chaîne de requête d'URL",
+      "input": "GET https://api.example.test/api/v1/search?q=Jean&bbox=6.1,48.6 200 120 ms",
+      "expected": "GET https://api.example.test/api/v1/search?<query> 200 120 ms"
+    },
+    {
+      "name": "chaîne de requête relative",
+      "input": "GET /api/v1/nests?updated_since=2026-12-01 200",
+      "expected": "GET /api/v1/nests?<query> 200"
+    },
+    {
+      "name": "chemin avec nom d'utilisateur",
+      "input": "open /home/camille/Documents/x.jpg and C:\\Users\\Camille\\a.png",
+      "expected": "open /home/<user>/Documents/x.jpg and C:\\Users\\<user>\\a.png"
+    },
+    {
+      "name": "chemin macOS",
+      "input": "cache /Users/jdupont/Library/Caches",
+      "expected": "cache /Users/<user>/Library/Caches"
+    },
+    {
+      "name": "email",
+      "input": "envoi à camille.exemple+lpo@example.test refusé",
+      "expected": "envoi à <email> refusé"
+    },
+    {
+      "name": "UUID dans une route",
+      "input": "PUT /api/v1/nests/0190f2a4-1b2c-7d3e-8f40-123456789abc/status 409",
+      "expected": "PUT /api/v1/nests/<id>/status 409"
+    },
+    {
+      "name": "identifiant hexadécimal long",
+      "input": "etag 9f86d081884c7d659a2feaa0c55ad015",
+      "expected": "etag <id>"
+    },
+    {
+      "name": "adresse IPv4",
+      "input": "connexion 192.168.1.20:8787 refusée",
+      "expected": "connexion <ip>:8787 refusée"
+    },
+    {
+      "name": "adresse IPv6 complète",
+      "input": "peer 2001:0db8:85a3:0000:0000:8a2e:0370:7334 ok",
+      "expected": "peer <ip> ok"
+    },
+    {
+      "name": "adresse IPv6 compressée",
+      "input": "peer fe80::1ff:fe23:4567:890a ok",
+      "expected": "peer <ip> ok"
+    },
+    {
+      "name": "horodatage conservé",
+      "input": "10:20:30 heure locale 23:59:59",
+      "expected": "10:20:30 heure locale 23:59:59"
+    },
+    {
+      "name": "téléphone français",
+      "input": "rappeler le 06.12.34.56.78 ou +33 6 12 34 56 78",
+      "expected": "rappeler le <phone> ou <phone>"
+    },
+    {
+      "name": "téléphone international",
+      "input": "tel +4915123456789 fin",
+      "expected": "tel <phone> fin"
+    },
+    {
+      "name": "identifiant numérique de route",
+      "input": "GET /api/v1/users/42/endorsement 404",
+      "expected": "GET /api/v1/users/<id>/endorsement 404"
+    },
+    {
+      "name": "fraction conservée",
+      "input": "étape 1/2 terminée",
+      "expected": "étape 1/2 terminée"
+    },
+    {
+      "name": "jeton alphanumérique long",
+      "input": "device key AbCdEfGhIjKlMnOpQrStUvWxYz0123456789 ok",
+      "expected": "device key <secret> ok"
+    },
+    {
+      "name": "mention @pseudo",
+      "input": "signalé par @Busard_Lorrain et @zoe.ex",
+      "expected": "signalé par @<pseudo> et @<pseudo>"
+    },
+    {
+      "name": "pseudonyme connu",
+      "input": "Busard_lorrain a ouvert la fiche ; zoé exemple aussi",
+      "expected": "<pseudo> a ouvert la fiche ; <pseudo> aussi"
+    },
+    {
+      "name": "pseudonyme répété",
+      "input": "Busard_Lorrain Busard_Lorrain",
+      "expected": "<pseudo> <pseudo>"
+    },
+    {
+      "name": "pseudonyme dans un mot",
+      "input": "Busard_Lorrains reste",
+      "expected": "Busard_Lorrains reste"
+    },
+    {
+      "name": "version d'app conservée",
+      "input": "SauvBusard 1.4.2+57 Android 14",
+      "expected": "SauvBusard 1.4.2+57 Android 14"
+    },
+    {
+      "name": "ligne combinée",
+      "input": "12:00:01.000 E POST /api/v1/observations?draft=1 500 812 ms Authorization: Bearer x",
+      "expected": "12:00:01.000 E POST /api/v1/observations?<query> 500 812 ms Authorization: <secret>"
+    },
+    {
+      "name": "plusieurs lignes",
+      "input": "12:00:00.000 I démarrage\r\n12:00:01.000 W lat=48.1 lon=6.2\n12:00:02.000 I fin",
+      "expected": "12:00:00.000 I démarrage\n12:00:01.000 W lat=<coord> lon=<coord>\n12:00:02.000 I fin"
+    },
+    {
+      "name": "densité d'écran conservée",
+      "input": "écran 412x915@2.6 thème sombre",
+      "expected": "écran 412x915@2.6 thème sombre"
+    },
+    {
+      "name": "tableau de nombres conservé",
+      "input": "zoom [12, 14] niveau",
+      "expected": "zoom [12, 14] niveau"
+    },
+    {
+      "name": "DMS avec secondes",
+      "input": "nid vu à 48°41'31.7\"N 6°11'03\"E hier",
+      "expected": "nid vu à <coord> <coord> hier"
+    },
+    {
+      "name": "DMS typographique",
+      "input": "48° 41′ 31″ N, 6° 11′ E",
+      "expected": "<coord>, <coord>"
+    },
+    {
+      "name": "degrés décimaux",
+      "input": "position 48.6921° N 6.1843° E",
+      "expected": "position <coord> <coord>"
+    },
+    {
+      "name": "virgule décimale française",
+      "input": "au point 48,69214 6,18432 près du bois",
+      "expected": "au point <coord> près du bois"
+    },
+    {
+      "name": "paire courte",
+      "input": "vers 48.69, 6.18 environ",
+      "expected": "vers <coord> environ"
+    },
+    {
+      "name": "coordonnée isolée à virgule",
+      "input": "lat approx 48,6921",
+      "expected": "lat approx <coord>"
+    },
+    {
+      "name": "URI geo",
+      "input": "ouvrir geo:48.6921,6.1843?z=15 dans l'app",
+      "expected": "ouvrir geo:<coord> dans l'app"
+    },
+    {
+      "name": "URL de carte avec @",
+      "input": "https://www.google.com/maps/@48.6921,6.1843,15z",
+      "expected": "https://www.google.com/maps/@<coord>"
+    },
+    {
+      "name": "URL de carte avec fragment",
+      "input": "https://www.openstreetmap.org/#map=15/48.6921/6.1843",
+      "expected": "https://www.openstreetmap.org/#<fragment>"
+    },
+    {
+      "name": "chemin de tuile",
+      "input": "GET /tiles/14/48.69/6.18.png 200",
+      "expected": "GET /tiles/<coord>.png 200"
+    },
+    {
+      "name": "x/y Lambert clé-valeur",
+      "input": "x=933456 y: 6845123",
+      "expected": "x=<coord> y: <coord>"
+    },
+    {
+      "name": "paire UTM",
+      "input": "UTM 31U 712345 5412345",
+      "expected": "UTM 31U <coord>"
+    },
+    {
+      "name": "code national de nid",
+      "input": "nid 26CP10175A et 54BSM2A004B suivis",
+      "expected": "nid <code> et <code> suivis"
+    },
+    {
+      "name": "code INSEE",
+      "input": "commune INSEE 54395 et 2B033",
+      "expected": "commune INSEE <code> et <code>"
+    },
+    {
+      "name": "code local clé-valeur",
+      "input": "local_code: NID-SUD-7, national_code=26CP10175A",
+      "expected": "local_code: <code>, national_code=<code>"
+    },
+    {
+      "name": "commune clé-valeur",
+      "input": "commune=Saint-Nicolas-de-Port; ok",
+      "expected": "commune=<redacted>; ok"
+    },
+    {
+      "name": "durée en millisecondes à 5 chiffres",
+      "input": "sync 12345 ms",
+      "expected": "sync <code> ms"
+    },
+    {
+      "name": "pseudonyme de la liste",
+      "input": "camille_qa a signalé un souci",
+      "expected": "<pseudo> a signalé un souci"
+    },
+    {
+      "name": "texte long non tronqué en mode text",
+      "input": "mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot",
+      "expected": "mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot",
+      "mode": "text"
+    },
+    {
+      "name": "description avec position et pseudo",
+      "input": "Le nid de Zoé Exemple à 48.69214, 6.18432 n'apparaît plus\nÉtape 2 : ouvrir 26CP10175A",
+      "expected": "Le nid de <pseudo> à <coord> n'apparaît plus\nÉtape 2 : ouvrir <code>",
+      "mode": "text"
+    },
+    {
+      "name": "lignes répétées regroupées (nombres et couleurs ignorés)",
+      "input": "12:00:01.000 W console Style property fill-color #ff0000 unsupported\n12:00:02.500 W console Style property fill-color #00ff00 unsupported\n12:00:03.000 W console Style property fill-color rgb(1, 2, 3) unsupported\n12:00:04.000 I GET /api/v1/nests 200 12 ms\n12:00:05.000 E GET /api/v1/nests 503 15 ms",
+      "expected": "12:00:01.000 W console Style property fill-color #ff0000 unsupported (×3)\n12:00:04.000 I GET /api/v1/nests 200 12 ms\n12:00:05.000 E GET /api/v1/nests 503 15 ms"
+    },
+    {
+      "name": "compteur déjà présent additionné",
+      "input": "12:00:01.000 W console tuile manquante 14/8/5 (×4)\n12:00:09.000 W console tuile manquante 14/8/6",
+      "expected": "12:00:01.000 W console tuile manquante 14/8/5 (×5)"
+    },
+    {
+      "name": "répétitions non consécutives conservées",
+      "input": "12:00:01.000 W console avertissement 1\n12:00:02.000 I démarrage\n12:00:03.000 W console avertissement 2",
+      "expected": "12:00:01.000 W console avertissement 1\n12:00:02.000 I démarrage\n12:00:03.000 W console avertissement 2"
+    },
+    {
+      "name": "statut HTTP différent jamais regroupé",
+      "input": "12:00:01.000 I GET /api/v1/nests 200 31 ms\n12:00:02.000 I GET /api/v1/nests 500 12 ms\n12:00:03.000 W GET /api/v1/nests 404 9 ms\n12:00:04.000 W GET /api/v1/nests 403 9 ms",
+      "expected": "12:00:01.000 I GET /api/v1/nests 200 31 ms\n12:00:02.000 I GET /api/v1/nests 500 12 ms\n12:00:03.000 W GET /api/v1/nests 404 9 ms\n12:00:04.000 W GET /api/v1/nests 403 9 ms"
+    },
+    {
+      "name": "même requête, durées différentes regroupées",
+      "input": "12:00:01.000 I GET /api/v1/nests 200 31 ms\n12:00:02.000 I GET /api/v1/nests 200 45 ms\n12:00:03.000 I POST /api/v1/nests 200 45 ms",
+      "expected": "12:00:01.000 I GET /api/v1/nests 200 31 ms (×2)\n12:00:03.000 I POST /api/v1/nests 200 45 ms"
+    },
+    {
+      "name": "niveau différent jamais regroupé",
+      "input": "12:00:01.000 W console tuile absente\n12:00:02.000 E console tuile absente",
+      "expected": "12:00:01.000 W console tuile absente\n12:00:02.000 E console tuile absente"
+    }
+  ]
+}

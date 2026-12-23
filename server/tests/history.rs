@@ -835,21 +835,21 @@ async fn every_versioned_table_snapshots_all_its_columns() {
         keys.sort();
         assert_eq!(
             keys, columns,
-            "{table}: add the new column to the triggers of migration 0021 (or a later one)"
+            "{table}: add the new column to the triggers of migration 0022 (or a later one)"
         );
     }
 }
 
 #[tokio::test]
-async fn migration_0021_starts_every_item_with_an_initial_version() {
+async fn migration_0022_starts_every_item_with_an_initial_version() {
     let dir = tempfile::tempdir().expect("tempdir");
     let pool = sauvbusard_server::db::connect(&format!("sqlite://{}/old.db", dir.path().display()))
         .await
         .expect("db");
     sqlx::migrate!("./migrations")
-        .run_to(20, &pool)
+        .run_to(21, &pool)
         .await
-        .expect("migrate to 0020");
+        .expect("migrate to 0021");
     for sql in [
         "INSERT INTO users (id, pseudonym, password_hash, role, status, created_at, updated_at, last_seen_at) VALUES ('u1', 'ancien', 'x', 'observer', 'active', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
         "INSERT INTO observations (id, author_id, seq, observed_at, lat, lon, created_at, updated_at, updated_by) VALUES ('o1', 'u1', 1, '2026-05-01T08:00:00.000Z', 48.7, 6.2, '2026-05-01T08:00:00.000Z', '2026-05-02T08:00:00.000Z', 'u1')",

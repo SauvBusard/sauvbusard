@@ -5,6 +5,7 @@ pub mod admin_users;
 pub mod batch;
 pub mod community;
 pub mod drain;
+pub mod feedback;
 pub mod field_days;
 pub mod history;
 pub mod me;
@@ -257,6 +258,22 @@ pub fn api(state: &AppState) -> Router<AppState> {
         )
         .route("/admin/users/{id}/role", put(admin::set_role))
         .route("/admin/audit", get(admin::list_audit))
+        .route(
+            "/feedback",
+            post(feedback::create).layer(DefaultBodyLimit::max(crate::feedback::BODY_LIMIT_BYTES)),
+        )
+        .route("/feedback/preview", post(feedback::preview))
+        .route("/admin/feedback", get(feedback::admin_list))
+        .route("/admin/feedback/media", get(feedback::admin_media))
+        .route("/admin/feedback/media/{id}", get(feedback::admin_media_get))
+        .route(
+            "/admin/feedback/media/{id}/approve",
+            post(feedback::admin_media_approve),
+        )
+        .route(
+            "/admin/feedback/media/{id}/reject",
+            post(feedback::admin_media_reject),
+        )
         .merge(crate::stats::router())
         .merge(crate::exports::router())
         .merge(history::routes())

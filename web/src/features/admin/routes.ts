@@ -3,6 +3,7 @@ import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
 import HexagonIcon from '@lucide/svelte/icons/hexagon';
 import HouseIcon from '@lucide/svelte/icons/house';
 import HistoryIcon from '@lucide/svelte/icons/history';
+import MessageSquareTextIcon from '@lucide/svelte/icons/message-square-text';
 import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
 import ServerIcon from '@lucide/svelte/icons/server';
 import Trash2Icon from '@lucide/svelte/icons/trash-2';
@@ -95,6 +96,15 @@ export const routes: RouteDef[] = [
     nav: { group: 'admin', icon: Trash2Icon, order: 90, label: 'Corbeille', testid: TID.nav.trash },
   },
   {
+    path: '/admin/retours',
+    load: () => import('./FeedbackPage.svelte'),
+    title: 'Retours',
+    crumbs: [{ label: 'Administration', path: '/admin' }, { label: 'Retours' }],
+    access: 'admin',
+    narrowOk: true,
+    nav: { group: 'admin', icon: MessageSquareTextIcon, order: 95, label: 'Retours', testid: TID.nav.feedback, count: 'feedback' },
+  },
+  {
     path: '/admin/journal',
     load: () => import('./AuditPage.svelte'),
     title: 'Journal',
@@ -110,7 +120,7 @@ export const routes: RouteDef[] = [
     crumbs: [{ label: 'Administration', path: '/admin' }, { label: 'Dernières modifications' }],
     access: 'admin',
     narrowOk: false,
-    nav: { group: 'admin', icon: HistoryIcon, order: 95, label: 'Dernières modifications', testid: TID.nav.versions },
+    nav: { group: 'admin', icon: HistoryIcon, order: 96, label: 'Dernières modifications', testid: TID.nav.versions },
   },
   {
     path: '/admin/utilisateurs/:id',
