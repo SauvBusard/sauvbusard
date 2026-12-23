@@ -1,6 +1,7 @@
 mod common;
 
 use axum::http::{Method, StatusCode, header};
+use chrono::Duration;
 use common::*;
 use serde_json::json;
 
@@ -190,6 +191,7 @@ async fn refresh_rotates_and_detects_reuse() {
     let second_token = second["refresh_token"].as_str().unwrap().to_string();
     assert_ne!(first, second_token);
 
+    app.state.clock.advance(Duration::seconds(11));
     let (s, _, v) = app
         .anon(
             Method::POST,
@@ -445,4 +447,55 @@ async fn reference_and_health_are_public() {
     );
     assert_eq!(r["species"][0]["taxref_cd_nom"], 2887);
     assert_eq!(r["departements"].as_array().unwrap().len(), 96);
+}
+
+#[tokio::test]
+async fn refresh_replay_within_grace_keeps_family_and_later_replay_revokes() {
+    let app = TestApp::seeded().await;
+    let (_, _, login) = app
+        .anon(
+            Method::POST,
+            "/auth/login",
+            Some(json!({"login": "alice_test", "password": PASSWORD})),
+        )
+        .await;
+    let first = login["refresh_token"].as_str().unwrap().to_string();
+    let refresh = |t: String| {
+        let app = &app;
+        async move {
+            app.anon(
+                Method::POST,
+                "/auth/refresh",
+                Some(json!({"refresh_token": t})),
+            )
+            .await
+        }
+    };
+
+    let (s, _, second) = refresh(first.clone()).await;
+    assert_eq!(s, StatusCode::OK);
+    let second_token = second["refresh_token"].as_str().unwrap().to_string();
+
+    app.state.clock.advance(Duration::seconds(2));
+    let (s, _, replay) = refresh(first.clone()).await;
+    assert_eq!(s, StatusCode::OK);
+    let replay_token = replay["refresh_token"].as_str().unwrap().to_string();
+    assert_ne!(replay_token, first);
+    assert_ne!(replay_token, second_token);
+    assert!(replay["access_token"].as_str().is_some());
+
+    let (s, _, _) = refresh(replay_token.clone()).await;
+    assert_eq!(s, StatusCode::OK);
+
+    app.state.clock.advance(Duration::seconds(30));
+    let (s, _, v) = refresh(first).await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::UNAUTHORIZED, Some("refresh_reused"))
+    );
+    let (s, _, v) = refresh(second_token).await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::UNAUTHORIZED, Some("refresh_reused"))
+    );
 }

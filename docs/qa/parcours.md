@@ -368,7 +368,7 @@ Connecté en `obs_alice` (les données sont réservées aux membres validés).
 | 6 | Jeton d'accès expiré : Mes saisies reste affiché | `auth.login.screen` absent | `shell.nav.mine`, `mine.list` |
 | 7 | Refresh révoqué : Session expirée puis reprise de la synchro | Étape réussie | `shell.sync_now`, `auth.login.screen`, `auth.session_expired`, `shell.nav.map` |
 | 8 | Réseau coupé : connexion | « Pas de connexion réseau » | `auth.error`, `shell.nav.map` |
-| 9 | Erreur 500 sur /sync/push | « Synchro impossible, nouvel essai plus tard » | `shell.sync_now`, `sync.status` |
+| 9 | Erreur 500 sur /sync/push (saisie rapide une fois finie la synchro qui suit la connexion) | « Synchro impossible, nouvel essai plus tard » | `shell.sync_now`, `sync.status` |
 
 ### P22 Conflit entre deux appareils — app
 
@@ -419,7 +419,7 @@ Connecté `obs_alice`.
 | 7 | API : fichiers vidéo invalides | Étape réussie | — |
 | 8 | API : limites et erreurs d'envoi | Étape réussie | — |
 | 9 | Nid : deux vidéos au plus | `nest_detail.video.add` absent | `shell.nav.nests`, `nests.new`, `nest_form.screen`, `nest_form.save`, `nest_detail.screen`, `nest_detail.video.source.camera`, `nest_detail.video.<id>`, `nest_detail.video.limit` |
-| 9b | Nid : supprimer une vidéo puis annuler | Étape réussie | `nest_detail.video.1.delete`, `nest_detail.video.confirm`, `nest_detail.video.1`, `nest_detail.undo` |
+| 9b | Nid : une fois les deux vidéos envoyées, supprimer la 2e puis annuler | La vidéo revient et reste après la synchro, même si l'annulation tombe pendant l'envoi de la suppression | `nest_detail.video.1.delete`, `nest_detail.video.confirm`, `nest_detail.video.1`, `nest_detail.undo` |
 | 10 | Quota de vidéos atteint | Étape réussie | — |
 | 11 | L'app affiche le refus de quota | « Vidéo refusée » | `capture.fab`, `capture.screen`, `capture.video.add`, `capture.video.source.camera`, `capture.video.thumb`, `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.item.<id>`, `obs_detail.video.0.sync` |
 
@@ -458,7 +458,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 4 | Saisir en attendant : badge 1 | Étape réussie | `pending.status`, `pending.capture`, `capture.screen`, `capture.save`, `capture.saved` |
 | 5 | API : compte en attente (`/observations`, `/sync/push`, `/sectors`, `/stats/summary`, `/exports/observations.csv`) | 403 `account_pending` partout | — |
 | 6 | Validation par l'administrateur puis rafraîchissement | Étape réussie | `pending.refresh`, `shell.nav.map` |
-| 7 | Compte refusé | « Compte refusé : Compte de test refusé » | `shell.nav.settings`, `settings.logout`, `account.blocked.screen`, `auth.error`, `account.blocked.logout`, `auth.login.screen` |
+| 7 | Compte refusé | « Compte refusé : Compte de test refusé », un seul message d'erreur (l'écran de connexion qui sort ne le répète pas) | `shell.nav.settings`, `settings.logout`, `account.blocked.screen`, `auth.error`, `account.blocked.logout`, `auth.login.screen` |
 | 8 | Compte suspendu | Étape réussie | `account.blocked.screen` |
 
 
@@ -619,9 +619,10 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | 2 | `admin_dan`, bon mot de passe ; code faux saisi ; code juste collé « 123 456 » | Étape « Code de l'application d'authentification » : un seul champ `autocomplete="one-time-code"`, `inputmode="numeric"`, `pattern="[0-9]*"`, `maxlength="6"`, `name="totp"`, champ caché `username` = `admin_dan` ; chaque code part seul au 6ᵉ chiffre ; code faux → « Code incorrect » ; code collé avec l'espace → `/carte`, groupe Administration avec pastilles | `auth.mfa.screen`, `auth.mfa.code`, `auth.mfa.username`, `auth.error`, `sidebar.group.admin` |
 | 3 | (test) Lire cookies et stockage du navigateur | `sb_refresh` `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth` ; aucun jeton dans `localStorage` ni `sessionStorage` ; aucune clé `sb.u.*` contenant une coordonnée | — |
 | 4 | Recharger la page | Toujours connecté, même vue | `topbar.account` |
+| 4b | (test) Pendant qu'un rafraîchissement automatique part, le serveur le traite (jeton tourné) mais la réponse est perdue ; recharger la page tout de suite | Toujours connecté (le rechargement présente l'ancien cookie, accepté pendant la courte tolérance) ; aucun `refresh_reused` dans `server.log` | `topbar.account` |
 | 5 | Ouvrir un second onglet sur `/nids` ; (test) pendant 30 s (`ACCESS_TOKEN_TTL_S=5`) les deux onglets font des requêtes | Les deux restent connectés ; (test) aucun `refresh_reused` dans `server.log`, une seule famille | `ws.table` |
 | 6 | Onglet 1 : menu du compte > « Se déconnecter » | Onglet 2 affiche la connexion en moins de 2 s | `topbar.account`, `account.logout`, `auth.login.screen` |
-| 7 | (test) `/auth/refresh` avec l'ancien cookie ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
+| 7 | (test) `/auth/refresh` avec l'ancien cookie (accepté pendant 10 s après la rotation, puis 401) ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
 | 8 | Se connecter `obs_ancien` | Écran bloquant « Nouvelle politique de confidentialité », aucune navigation ; « J'accepte » → `/carte` | `gate.consent`, `gate.consent.accept`, `ws.map` |
 | 9 | Se connecter `obs_regles` | Écran des nouvelles règles ; « J'accepte » → `/carte` | `gate.terms`, `gate.terms.accept` |
 | 10 | Se connecter `obs_suspendu` (puis `obs_refuse`, étape 10b) | « Compte suspendu » ; pour `obs_refuse` : « Compte refusé : Compte de test refusé » (le seed est généré à la date du jour par `qa/run.sh`, la rétention ne le supprime pas) | `auth.error` |
@@ -944,7 +945,7 @@ Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 27.
 | 6 | Jeton de session rejeté (expiré côté serveur) puis ouvrir l'analyse | Une réponse 401 `unauthorized`, renouvellement du jeton, reprise avec un nouveau jeton, tuiles affichées sans action de l'utilisateur | `analysis.screen` |
 | 7 | Se déconnecter ; `Précédent` ; `Suivant` ; se reconnecter | Le worker DuckDB est arrêté ; ni retour arrière ni avance n'affichent de données (connexion) ; la reconnexion refait les requêtes | `topbar.account`, `account.logout`, `auth.login.screen`, `analysis.screen` (absent) |
 | 8 | Deux onglets connectés ; déconnexion dans l'un | L'autre onglet passe à la connexion, sans donnée, worker DuckDB arrêté | `auth.login.screen` |
-| 9 | Session morte (refus du renouvellement) puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
+| 9 | Session morte (refus du renouvellement), posée une fois terminées les requêtes de fond de `/compte` (`/me/trash`, `/me/views`), puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
 | 10 | Compte suspendu pendant la session, puis ouvrir l'analyse | « Accès aux données non autorisé » (403 `account_suspended`), lien vers le compte, aucune donnée | `app.error`, `app.error.account` |
 | 11 | Requêtes snapshot coupées (hors ligne), ouvrir l'analyse ; rétablir et « Réessayer » | « Connexion impossible… » puis tuiles | `app.error`, `analysis.screen` |
 | 20 | `obs_alice` : Compte > Sécurité, section « Jetons d'accès » | Texte « lecture seule » ; état vide ; « Créer un jeton » actif | `account.tokens`, `account.tokens.empty`, `account.tokens.create` |
@@ -1277,7 +1278,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Masquage : effets, discrétion, autres appareils, hors ligne, levée | P33 |
 | Modération : file, compteurs, sans suite, corbeille, suspension, journal, restauration admin, téléphone | P33, P34 |
 | Web : accueil public, navigation, barre latérale, fil d'Ariane, palette, raccourcis | P35 |
-| Web : session à cookie de tous les rôles, 2FA, rechargement, plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données, modification et corbeille du contenu d'autrui par un admin (2FA exigée) | P36 |
+| Web : session à cookie de tous les rôles, 2FA, rechargement (dont pendant un rafraîchissement), plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données, modification et corbeille du contenu d'autrui par un admin (2FA exigée) | P36 |
 | Web : carte et tableau synchronisés, sélection multiple, rectangle, filtres, fonds et couches, lien de vue | P37 |
 | Web : tableaux denses, tri multiple, colonnes, densité, vues enregistrées, export CSV, clavier, virtualisation | P38 |
 | Web : saisie au bureau, formats de coordonnées, enregistrer et nouvelle, édition en ligne, annulation, conflit 412, modification en lot, saisie en série | P39 |
