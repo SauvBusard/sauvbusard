@@ -9,12 +9,14 @@ import '../../core/api/models.dart';
 import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/db/app_prefs.dart';
+import '../../core/push/push_controller.dart';
 import '../../core/reference/labels.dart';
 import '../../core/ui/share_feedback.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../onboarding/onboarding_keys.dart';
 import 'membership_card_screen.dart';
+import 'push_settings_row.dart';
 import 'settings_keys.dart';
 import 'settings_page.dart';
 
@@ -145,6 +147,7 @@ class SettingsScreen extends ConsumerWidget {
             SettingsGroup(
               title: s.section_admin,
               children: [
+                if (ref.watch(pushControllerProvider.select((p) => p.available))) const PushSettingsRow(),
                 SbListRow(
                   qaKey: SettingsKeys.audit,
                   leading: const Icon(Icons.fact_check_outlined),

@@ -1036,6 +1036,24 @@ Les autres scénarios coupent les invites automatiques (bienvenue, « Premiers p
 
 Couvert par les tests widget (`app/test/features/onboarding/`) et non par ce scénario : découpe et rayon du projecteur, défilement jusqu'à la cible, cible absente sautée, 360 × 640 à 200 %, sémantique du repère, retour Android, bouton « ? », bienvenue réduite d'un compte en attente, isolement de l'exercice après un arrêt forcé.
 
+### P60 Notifications d'inscription (app) — app
+
+Notifications natives des administrateurs à chaque nouvelle demande d'inscription (APNs sur iOS, Firebase Cloud Messaging sur Android). Sur Linux, le canal natif n'existe pas : le scénario injecte `FakePushPlatform` (`pushPlatformProvider`), qui accorde ou refuse la permission, simule une version avec ou sans Firebase (`google-services.json` absent des builds de debug et de QA), émet un jeton factice et un appui sur une notification ; les appels `/me/push-devices` vont au serveur QA réel. Aucune demande d'inscription n'est créée pendant qu'un appareil est enregistré, et l'appareil est supprimé en fin de scénario.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | `admin_dan` se connecte, Réglages › Administration | Ligne « Notifications d'inscription », interrupteur coupé, « Désactivées » | `settings.push`, `settings.push.status` |
+| 2 | Activer | Permission demandée une fois ; « Activées : vous êtes prévenu… » ; `GET /me/push-devices` liste un appareil `fcm` sans jeton | `settings.push.toggle` |
+| 3 | Appui sur une notification `/admin/accounts?status=pending`, puis sur une route inconnue | La page web `/admin/validations` s'ouvre une seule fois ; la route inconnue est ignorée | — |
+| 4 | Firebase fournit un nouveau jeton | L'ancien appareil est supprimé, un seul appareil enregistré, d'id différent | — |
+| 5 | Désactiver | « Désactivées » ; liste vide ; jeton supprimé sur l'appareil | `settings.push.toggle` |
+| 6 | Activer avec la permission refusée | « Les notifications sont refusées… » ; « Ouvrir les réglages » ouvre les réglages du système ; rien d'enregistré | `settings.push.open_settings` |
+| 7 | Activer dans une version sans Firebase, puis dans une version qui l'a | « Notifications indisponibles dans cette version de l'app. », interrupteur resté coupé, rien d'enregistré ; ensuite « Activées », un appareil | `settings.push.toggle`, `settings.push.status` |
+| 8 | Se déconnecter | L'appareil est supprimé avant la déconnexion | `settings.logout` |
+| 9 | `obs_alice` : Réglages ; API `POST /me/push-devices` | Pas de ligne de notifications ; 403 `forbidden` ; l'app n'a jamais enregistré d'appareil pour elle | `settings.push` (absent) |
+
+Couvert par les tests widget (`app/test/core/push/`, `app/test/features/settings/push_settings_test.dart`) et non par ce scénario : réenregistrement au démarrage, permission retirée entre deux lancements, version sans Firebase au démarrage, perte du rôle d'administrateur, 409 `device_limit_reached`, 422 `validation`, erreur serveur et « Réessayer » (`settings.push.retry`), démarrage à froid par une notification, plateforme sans notifications (ligne masquée). Non vérifiable sans appareil : réception réelle APNs (iOS) et FCM (Android), affichage système, permission Android 13, ouverture de l'app par la notification.
+
 ### Automatisation web (T70)
 
 Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`), `web-mock` (site statique et API simulée par `web/e2e/support/mock/`, étiquette `@web-mock`), `web-chrome` (Google Chrome, étiquette `@web-chrome`). `qa/run.sh --only web` lance les trois (Chrome ignoré s'il est absent) ; `qa/run.sh --only web-mock` ne demande ni serveur ni seed.
@@ -1247,6 +1265,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Serveur MCP local : jeton personnel, schéma, requête en lecture seule, refus d'écriture, révocation et purge du cache (manuel) | P58 |
 | Carte d'adhérent LPO : envoi à l'inscription et après, retouche, états, visionneuse administrateur, validation refusée sans carte, demande de nouvelle carte, remplacement, vérification, bandeau, confidentialité, effacement avec le compte | P01, P28, P36, P51, P52 |
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
+| Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.
 

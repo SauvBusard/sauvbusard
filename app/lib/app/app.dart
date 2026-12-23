@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/db/app_prefs.dart';
+import '../core/push/push_controller.dart';
 import '../core/ui/font_licenses.dart';
 import '../features/onboarding/onboarding_host.dart';
 import '../i18n/strings.g.dart';
@@ -16,6 +17,7 @@ class BusardApp extends ConsumerWidget {
     registerFontLicenses();
     final prefs = ref.watch(appPrefsProvider);
     final router = ref.watch(routerProvider);
+    ref.listen(pushControllerProvider, (_, _) {});
     final themeMode = switch (prefs.themeMode) {
       'light' => ThemeMode.light,
       'dark' => ThemeMode.dark,
