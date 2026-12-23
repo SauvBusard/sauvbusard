@@ -74,6 +74,7 @@
     counts: {
       approvals: session.me?.pending_approvals ?? null,
       reports: session.me?.open_reports ?? null,
+      feedback: session.me?.pending_feedback_media ?? null,
       trash: trash.data ? trash.data.items.length : null,
     },
     views: pinnedViews().map((v) => ({ id: v.id, label: v.name, target: viewHref(v), icon: BookmarkIcon })),

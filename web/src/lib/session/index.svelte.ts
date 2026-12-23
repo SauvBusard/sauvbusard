@@ -1,4 +1,5 @@
 import { config } from '../../app/config';
+import { loggedFetch } from '../../features/feedback/logbuffer';
 import { hasUnsavedWork } from './unsaved';
 import { SessionManager, gateFor, type SessionSnapshot } from './manager';
 import type { Gate, Me } from './types';
@@ -20,7 +21,7 @@ function channel(): BroadcastChannel | null {
 }
 
 export const manager = new SessionManager({
-  transport: { apiUrl: config.apiUrl, fetch: (input, init) => fetch(input, init) },
+  transport: { apiUrl: config.apiUrl, fetch: loggedFetch((input, init) => fetch(input, init)) },
   locks: typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : null,
   channel: channel(),
   hasUnsavedWork,

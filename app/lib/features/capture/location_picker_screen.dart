@@ -105,9 +105,10 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
   Widget build(BuildContext context) {
     final sb = context.sb;
     final c = sb.colors;
-    final coords =
-        '${_center.latitude.toStringAsFixed(5)}, '
-        '${_center.longitude.toStringAsFixed(5)}';
+    final coords = PrivacyCapture.text(
+      '${_center.latitude.toStringAsFixed(5)}, '
+      '${_center.longitude.toStringAsFixed(5)}',
+    );
     return Scaffold(
       backgroundColor: c.background,
       appBar: SbAppBar.preferred(
@@ -125,7 +126,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: QaId(
+              child: PrivacyMask(map: true, child: QaId(
                 CaptureKeys.pickerMap,
                 child: FlutterMap(
                   mapController: _controller,
@@ -140,7 +141,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                   ),
                   children: const [BusardTileLayer()],
                 ),
-              ),
+              )),
             ),
             IgnorePointer(
               child: Center(

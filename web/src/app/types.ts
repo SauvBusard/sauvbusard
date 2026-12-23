@@ -5,7 +5,7 @@ export type Access = 'public' | 'user' | 'admin';
 
 export type NavGroup = 'field' | 'analysis' | 'admin' | 'footer' | 'public';
 
-export type NavCount = 'approvals' | 'reports' | 'trash';
+export type NavCount = 'approvals' | 'reports' | 'feedback' | 'trash';
 
 export type RouteParams = Record<string, string>;
 
