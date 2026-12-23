@@ -9,7 +9,8 @@ enum OutboxEntity {
   nest('nest'),
   observation('observation'),
   nestVisit('nest_visit'),
-  nestChick('nest_chick');
+  nestChick('nest_chick'),
+  fieldDay('field_day');
 
   const OutboxEntity(this.wire);
   final String wire;
@@ -31,9 +32,9 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   }
 
   Future<void> remove(OutboxEntity entity, String id) {
-    return (delete(outbox)
-          ..where((o) => o.entity.equals(entity.wire) & o.entityId.equals(id)))
-        .go();
+    return (delete(
+      outbox,
+    )..where((o) => o.entity.equals(entity.wire) & o.entityId.equals(id))).go();
   }
 
   Future<List<OutboxData>> pending() {
@@ -42,9 +43,9 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
 
   Stream<int> watchCount() {
     final count = outbox.seq.count();
-    return (selectOnly(outbox)..addColumns([count]))
-        .map((row) => row.read(count) ?? 0)
-        .watchSingle();
+    return (selectOnly(
+      outbox,
+    )..addColumns([count])).map((row) => row.read(count) ?? 0).watchSingle();
   }
 
   Stream<Set<String>> watchPendingIds(OutboxEntity entity) {
@@ -83,27 +84,29 @@ class ObservationsDao extends DatabaseAccessor<AppDatabase>
         await into(videosLocal).insertOnConflictUpdate(video);
       }
       for (final videoId in removedVideoIds) {
-        final existing = await (select(videosLocal)
-              ..where((v) => v.id.equals(videoId)))
-            .getSingleOrNull();
+        final existing = await (select(
+          videosLocal,
+        )..where((v) => v.id.equals(videoId))).getSingleOrNull();
         if (existing == null) continue;
         if (existing.readyAt == null) {
           await (delete(videosLocal)..where((v) => v.id.equals(videoId))).go();
         } else {
-          await (update(videosLocal)..where((v) => v.id.equals(videoId)))
-              .write(VideosLocalCompanion(deletedAt: Value(now.toUtc())));
+          await (update(videosLocal)..where((v) => v.id.equals(videoId))).write(
+            VideosLocalCompanion(deletedAt: Value(now.toUtc())),
+          );
         }
       }
       for (final photoId in removedPhotoIds) {
-        final existing = await (select(photosLocal)
-              ..where((p) => p.id.equals(photoId)))
-            .getSingleOrNull();
+        final existing = await (select(
+          photosLocal,
+        )..where((p) => p.id.equals(photoId))).getSingleOrNull();
         if (existing == null) continue;
         if (existing.uploadedAt == null) {
           await (delete(photosLocal)..where((p) => p.id.equals(photoId))).go();
         } else {
-          await (update(photosLocal)..where((p) => p.id.equals(photoId)))
-              .write(PhotosLocalCompanion(deletedAt: Value(now.toUtc())));
+          await (update(photosLocal)..where((p) => p.id.equals(photoId))).write(
+            PhotosLocalCompanion(deletedAt: Value(now.toUtc())),
+          );
         }
       }
       await db.outboxDao.enqueue(OutboxEntity.observation, id, now);
@@ -139,13 +142,15 @@ class ObservationsDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<Observation?> byId(String id) {
-    return (select(observations)..where((o) => o.id.equals(id)))
-        .getSingleOrNull();
+    return (select(
+      observations,
+    )..where((o) => o.id.equals(id))).getSingleOrNull();
   }
 
   Stream<Observation?> watchById(String id) {
-    return (select(observations)..where((o) => o.id.equals(id)))
-        .watchSingleOrNull();
+    return (select(
+      observations,
+    )..where((o) => o.id.equals(id))).watchSingleOrNull();
   }
 
   Stream<List<Observation>> watchLive() {
@@ -323,13 +328,87 @@ class NestsDao extends DatabaseAccessor<AppDatabase> with _$NestsDaoMixin {
   }
 }
 
+@DriftAccessor(tables: [FieldDays, Outbox])
+class FieldDaysDao extends DatabaseAccessor<AppDatabase>
+    with _$FieldDaysDaoMixin {
+  FieldDaysDao(super.db);
+
+  Future<DateTime> _nextStamp(String id, DateTime now) async {
+    final stored = (await byId(id))?.updatedAt.toUtc();
+    final utc = now.toUtc();
+    if (stored == null || utc.isAfter(stored)) return utc;
+    return stored.add(const Duration(milliseconds: 1));
+  }
+
+  Future<void> saveLocal(FieldDaysCompanion row, {required DateTime now}) {
+    return transaction(() async {
+      final stamp = await _nextStamp(row.id.value, now);
+      await into(fieldDays)
+          .insertOnConflictUpdate(row.copyWith(updatedAt: Value(stamp)));
+      await db.outboxDao.enqueue(OutboxEntity.fieldDay, row.id.value, now);
+    });
+  }
+
+  Future<void> softDelete(String id, DateTime now) {
+    return transaction(() async {
+      final stamp = await _nextStamp(id, now);
+      await (update(fieldDays)..where((d) => d.id.equals(id))).write(
+        FieldDaysCompanion(
+          deletedAt: Value(now.toUtc()),
+          updatedAt: Value(stamp),
+        ),
+      );
+      await db.outboxDao.enqueue(OutboxEntity.fieldDay, id, now);
+    });
+  }
+
+  Future<void> upsertFromServer(FieldDaysCompanion row) {
+    return into(fieldDays).insertOnConflictUpdate(row);
+  }
+
+  Future<FieldDay?> byId(String id) {
+    return (select(fieldDays)..where((d) => d.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<FieldDay?> liveOnDay(String day, {String? exceptId}) {
+    return (select(fieldDays)
+          ..where(
+            (d) =>
+                d.day.equals(day) &
+                d.deletedAt.isNull() &
+                (exceptId == null
+                    ? const Constant(true)
+                    : d.id.equals(exceptId).not()),
+          )
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Stream<List<FieldDay>> watchLive() {
+    return (select(fieldDays)
+          ..where((d) => d.deletedAt.isNull())
+          ..orderBy([
+            (d) => OrderingTerm.desc(d.day),
+            (d) => OrderingTerm.desc(d.id),
+          ]))
+        .watch();
+  }
+
+  Stream<FieldDay?> watchById(String id) {
+    return (select(
+      fieldDays,
+    )..where((d) => d.id.equals(id))).watchSingleOrNull();
+  }
+}
+
 @DriftAccessor(tables: [Prefs, SyncState, ReferenceCache, StatsCache])
 class KvDao extends DatabaseAccessor<AppDatabase> with _$KvDaoMixin {
   KvDao(super.db);
 
   Future<String?> pref(String key) async {
-    final row = await (select(prefs)..where((p) => p.key.equals(key)))
-        .getSingleOrNull();
+    final row = await (select(
+      prefs,
+    )..where((p) => p.key.equals(key))).getSingleOrNull();
     return row?.value;
   }
 
@@ -340,9 +419,8 @@ class KvDao extends DatabaseAccessor<AppDatabase> with _$KvDaoMixin {
   }
 
   Future<void> setPref(String key, String value) {
-    return into(prefs).insertOnConflictUpdate(
-      PrefsCompanion.insert(key: key, value: value),
-    );
+    return into(prefs)
+        .insertOnConflictUpdate(PrefsCompanion.insert(key: key, value: value));
   }
 
   Future<void> removePref(String key) {
@@ -352,15 +430,16 @@ class KvDao extends DatabaseAccessor<AppDatabase> with _$KvDaoMixin {
   Future<void> clearPrefs() => delete(prefs).go();
 
   Future<String?> syncValue(String key) async {
-    final row = await (select(syncState)..where((s) => s.key.equals(key)))
-        .getSingleOrNull();
+    final row = await (select(
+      syncState,
+    )..where((s) => s.key.equals(key))).getSingleOrNull();
     return row?.value;
   }
 
   Future<void> setSyncValue(String key, String value) {
-    return into(syncState).insertOnConflictUpdate(
-      SyncStateCompanion.insert(key: key, value: value),
-    );
+    return into(
+      syncState,
+    ).insertOnConflictUpdate(SyncStateCompanion.insert(key: key, value: value));
   }
 
   Future<void> removeSyncValue(String key) {
@@ -368,8 +447,9 @@ class KvDao extends DatabaseAccessor<AppDatabase> with _$KvDaoMixin {
   }
 
   Future<ReferenceCacheData?> referenceCacheEntry(String key) {
-    return (select(referenceCache)..where((r) => r.key.equals(key)))
-        .getSingleOrNull();
+    return (select(
+      referenceCache,
+    )..where((r) => r.key.equals(key))).getSingleOrNull();
   }
 
   Future<void> putReferenceCache(String key, String json, DateTime now) {
@@ -383,8 +463,9 @@ class KvDao extends DatabaseAccessor<AppDatabase> with _$KvDaoMixin {
   }
 
   Future<StatsCacheData?> statsCacheEntry(String key) {
-    return (select(statsCache)..where((r) => r.key.equals(key)))
-        .getSingleOrNull();
+    return (select(
+      statsCache,
+    )..where((r) => r.key.equals(key))).getSingleOrNull();
   }
 
   Future<void> putStatsCache(String key, String json, DateTime now) {

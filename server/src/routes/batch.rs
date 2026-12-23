@@ -1,6 +1,7 @@
 use crate::app::AppState;
 use crate::auth::extract::{ApiJson, AuthUser};
 use crate::domain::actor::Actor;
+use crate::domain::field_days;
 use crate::domain::nests::{self, Child};
 use crate::domain::observations::{self as obs, Outcome, Precondition};
 use crate::domain::reference::NEST_STATUSES;
@@ -39,6 +40,11 @@ async fn record_of(
         Kind::Nest => nests::load_any(state, actor, id).await,
         Kind::Visit => nests::load_child(state, Child::Visit, id, true).await,
         Kind::Chick => nests::load_child(state, Child::Chick, id, true).await,
+        Kind::FieldDay => match field_days::view_for(state, actor, id, true).await {
+            Ok(v) => Ok(Some(v)),
+            Err(e) if e.status.is_server_error() => Err(e),
+            Err(_) => Ok(None),
+        },
         Kind::Photo | Kind::Video => {
             let row = sqlx::query(sqlx::AssertSqlSafe(format!(
                 "SELECT * FROM {} WHERE id = ?",
@@ -72,6 +78,7 @@ fn spec_of(kind: Kind) -> Option<&'static Spec> {
         Kind::Nest => Some(spec::nest()),
         Kind::Visit => Some(spec::visit()),
         Kind::Chick => Some(spec::chick()),
+        Kind::FieldDay => Some(spec::field_day()),
         _ => None,
     }
 }
@@ -102,6 +109,7 @@ async fn write(
         Kind::Nest => nests::write_with(state, actor, &body, None, pre).await?,
         Kind::Visit => nests::write_child_with(state, actor, Child::Visit, &body, pre).await?,
         Kind::Chick => nests::write_child_with(state, actor, Child::Chick, &body, pre).await?,
+        Kind::FieldDay => field_days::write_with(state, actor, &body, pre).await?,
         Kind::Photo | Kind::Video => return Err(media_only()),
     };
     Ok(outcome)
@@ -218,6 +226,7 @@ async fn apply(
                     let child = child_of(kind).expect("child kind");
                     nests::soft_delete_child(state, actor, child, id).await?
                 }
+                Kind::FieldDay => field_days::soft_delete(state, actor, id).await?,
                 Kind::Photo | Kind::Video => {
                     trash::soft_delete_media(state, actor, kind, id).await?
                 }

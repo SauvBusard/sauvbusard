@@ -94,3 +94,22 @@ describe('commune search', () => {
     expect(hits.slice(firstMargin).every((c) => !c.core)).toBe(true);
   });
 });
+
+describe('commune centroid', () => {
+  it.each([
+    ['54528', 'Toul', 48.687, 5.895],
+    ['54395', 'Nancy', 48.69, 6.175],
+  ])('computes the centroid of %s (%s)', (insee, _name, lat, lon) => {
+    expect(g.centroidOf(insee)).toEqual({ lat, lon });
+  });
+
+  it('has a centroid inside the bounding area for every core commune', () => {
+    for (const c of g.communes.filter((x) => x.core)) {
+      const p = g.centroidOf(c.insee)!;
+      expect(p.lat).toBeGreaterThan(47.5);
+      expect(p.lat).toBeLessThan(50);
+      expect(p.lon).toBeGreaterThan(4.5);
+      expect(p.lon).toBeLessThan(7.5);
+    }
+  });
+});

@@ -39,6 +39,10 @@ Future<void> forgetTrashedItem(AppDatabase db, TrashItem item) async {
       await (db.delete(db.photosLocal)..where((p) => p.id.equals(id))).go();
     case TrashType.video:
       await _dropVideos(db, (v) => v.id.equals(id));
+    case TrashType.fieldDay:
+      await (db.delete(
+        db.fieldDays,
+      )..where((d) => d.id.equals(id) & d.deletedAt.isNotNull())).go();
   }
 }
 
@@ -56,6 +60,9 @@ Future<void> forgetAllTrashed(AppDatabase db) async {
   await (db.delete(
     db.nests,
   )..where((n) => n.deletedAt.isNotNull() & n.id.isNotIn(pending))).go();
+  await (db.delete(
+    db.fieldDays,
+  )..where((d) => d.deletedAt.isNotNull() & d.id.isNotIn(pending))).go();
   await (db.delete(db.photosLocal)..where((p) => p.deletedAt.isNotNull())).go();
   await _dropVideos(db, (v) => v.deletedAt.isNotNull());
 }

@@ -5,8 +5,9 @@ use crate::auth::accounts::{
 use crate::auth::extract::{ApiJson, GraceUser, MeUser};
 use crate::auth::session::{FamilySpec, family_flags};
 use crate::auth::{issue_pair, me_json, password, record_consent, valid_password, valid_pseudonym};
+use crate::domain::reference::round3;
 use crate::domain::time;
-use crate::domain::{nests, observations};
+use crate::domain::{field_days, nests, observations, spec};
 use crate::error::{ApiError, ApiResult, FieldError};
 use axum::Json;
 use axum::extract::State;
@@ -39,6 +40,49 @@ pub async fn get(
         )
         .await?,
     ))
+}
+
+type Commune = (String, String, f64, f64);
+
+fn home_commune(v: &Value) -> Result<Commune, Vec<FieldError>> {
+    let mut errors = Vec::new();
+    let insee = match v.get("insee").and_then(Value::as_str) {
+        Some(s) if spec::valid_insee(s) => s.to_string(),
+        _ => {
+            errors.push(FieldError::new(
+                "home_commune.insee",
+                "must be a 5-character INSEE commune code",
+            ));
+            String::new()
+        }
+    };
+    let name = match v.get("name").and_then(Value::as_str).map(str::trim) {
+        Some(s) if (1..=80).contains(&s.chars().count()) => s.to_string(),
+        _ => {
+            errors.push(FieldError::new(
+                "home_commune.name",
+                "between 1 and 80 characters",
+            ));
+            String::new()
+        }
+    };
+    let mut coord = |key: &str, min: f64, max: f64| match v.get(key).and_then(Value::as_f64) {
+        Some(n) if n.is_finite() && (min..=max).contains(&n) => round3(n),
+        _ => {
+            errors.push(FieldError::new(
+                format!("home_commune.{key}"),
+                format!("must be between {min} and {max}"),
+            ));
+            0.0
+        }
+    };
+    let lat = coord("lat", 41.0, 52.0);
+    let lon = coord("lon", -6.0, 10.0);
+    if errors.is_empty() {
+        Ok((insee, name, lat, lon))
+    } else {
+        Err(errors)
+    }
 }
 
 pub async fn patch(
@@ -77,6 +121,17 @@ pub async fn patch(
             None
         }
     };
+    let commune = match body.get("home_commune") {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(v) => match home_commune(v) {
+            Ok(c) => Some(Some(c)),
+            Err(mut e) => {
+                errors.append(&mut e);
+                None
+            }
+        },
+    };
     let volunteer = match body.get("national_volunteer_id") {
         None => None,
         Some(v) => match crate::exports::national::volunteer_id(v) {
@@ -91,6 +146,22 @@ pub async fn patch(
         return Err(ApiError::validation(errors));
     }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    if let Some(c) = &commune {
+        let (insee, name, lat, lon) = match c {
+            Some((i, n, la, lo)) => (Some(i), Some(n), Some(*la), Some(*lo)),
+            None => (None, None, None, None),
+        };
+        sqlx::query(
+            "UPDATE users SET home_commune_insee = ?, home_commune_name = ?, home_commune_lat = ?, home_commune_lon = ? WHERE id = ?",
+        )
+        .bind(insee)
+        .bind(name)
+        .bind(lat)
+        .bind(lon)
+        .bind(&actor.id)
+        .execute(&mut *tx)
+        .await?;
+    }
     if let Some(v) = &volunteer {
         sqlx::query("UPDATE users SET national_volunteer_id = ? WHERE id = ?")
             .bind(v)
@@ -339,6 +410,14 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
             .iter()
             .map(nests::chick_json)
             .collect();
+    let day_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "{} WHERE f.author_id = ? ORDER BY f.created_at, f.id",
+        field_days::SELECT
+    )))
+    .bind(&actor.id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let field_day_list: Vec<Value> = day_rows.iter().map(field_days::view_json).collect();
     let votes: Vec<Value> = sqlx::query("SELECT observation_id, value, updated_at FROM votes WHERE voter_id = ? ORDER BY created_at")
         .bind(&actor.id)
         .fetch_all(&mut *conn)
@@ -426,6 +505,7 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
         "nests": nest_list,
         "nest_visits": visits,
         "nest_chicks": chicks,
+        "field_days": field_day_list,
         "votes": votes,
         "endorsements_given": given,
         "endorsements_received_count": received,

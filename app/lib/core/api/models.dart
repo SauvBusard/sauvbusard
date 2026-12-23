@@ -32,6 +32,8 @@ class Me {
     this.acceptedTermsVersion,
     this.termsRequired = false,
     this.membershipCard = const MembershipCard.notRequired(),
+    this.staff = false,
+    this.homeCommune,
     this.nationalVolunteerId,
   });
 
@@ -63,6 +65,8 @@ class Me {
         membershipCard: MembershipCard.fromJson(
           json['membership_card'] as Map<String, dynamic>?,
         ),
+        staff: json['staff'] as bool? ?? false,
+        homeCommune: HomeCommune.tryParse(json['home_commune']),
         nationalVolunteerId: json['national_volunteer_id'] as String?,
       );
 
@@ -86,6 +90,8 @@ class Me {
   final String? acceptedTermsVersion;
   final bool termsRequired;
   final MembershipCard membershipCard;
+  final bool staff;
+  final HomeCommune? homeCommune;
   final String? nationalVolunteerId;
 
   bool get isCoordinator => role == 'coordinator' || role == 'admin';
@@ -103,6 +109,8 @@ class Me {
     DateTime? deletionDueAt,
     bool clearDeletion = false,
     MembershipCard? membershipCard,
+    HomeCommune? homeCommune,
+    bool clearHomeCommune = false,
   }) =>
       Me(
         id: id,
@@ -127,6 +135,8 @@ class Me {
         acceptedTermsVersion: acceptedTermsVersion ?? this.acceptedTermsVersion,
         termsRequired: termsRequired ?? this.termsRequired,
         membershipCard: membershipCard ?? this.membershipCard,
+        staff: staff,
+        homeCommune: clearHomeCommune ? null : (homeCommune ?? this.homeCommune),
         nationalVolunteerId: nationalVolunteerId,
       );
 
@@ -151,7 +161,40 @@ class Me {
         'accepted_terms_version': acceptedTermsVersion,
         'terms_required': termsRequired,
         'membership_card': membershipCard.toJson(),
+        'staff': staff,
+        'home_commune': homeCommune?.toJson(),
         'national_volunteer_id': nationalVolunteerId,
+      };
+}
+
+class HomeCommune {
+  const HomeCommune({
+    required this.insee,
+    required this.name,
+    required this.lat,
+    required this.lon,
+  });
+
+  static HomeCommune? tryParse(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final insee = json['insee'] as String?;
+    final name = json['name'] as String?;
+    final lat = (json['lat'] as num?)?.toDouble();
+    final lon = (json['lon'] as num?)?.toDouble();
+    if (insee == null || name == null || lat == null || lon == null) return null;
+    return HomeCommune(insee: insee, name: name, lat: lat, lon: lon);
+  }
+
+  final String insee;
+  final String name;
+  final double lat;
+  final double lon;
+
+  Map<String, dynamic> toJson() => {
+        'insee': insee,
+        'name': name,
+        'lat': lat,
+        'lon': lon,
       };
 }
 
@@ -538,7 +581,8 @@ enum TrashType {
   nestVisit('nest_visit'),
   nestChick('nest_chick'),
   photo('photo'),
-  video('video');
+  video('video'),
+  fieldDay('field_day');
 
   const TrashType(this.wire);
 

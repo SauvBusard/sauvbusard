@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import '../field_days/field_days_routes.dart';
 import '../onboarding/tutorial_screen.dart';
 import 'about_screen.dart';
 import 'blocked_screen.dart';
@@ -33,4 +34,5 @@ List<RouteBase> settingsRoutes() => [
   _page('/settings/tutorial', (_, _) => const TutorialScreen()),
   _page('/about', (_, _) => const AboutScreen()),
   ...trashRoutes(),
+  ...fieldDaysRoutes(),
 ];

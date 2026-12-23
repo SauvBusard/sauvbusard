@@ -1,5 +1,6 @@
 <script lang="ts">
   import BirdIcon from '@lucide/svelte/icons/bird';
+  import CalendarCheckIcon from '@lucide/svelte/icons/calendar-check';
   import EggIcon from '@lucide/svelte/icons/egg';
   import ImageIcon from '@lucide/svelte/icons/image';
   import VideoIcon from '@lucide/svelte/icons/video';
@@ -15,6 +16,7 @@
     nest_chick: EggIcon,
     photo: ImageIcon,
     video: VideoIcon,
+    field_day: CalendarCheckIcon,
   };
 
   const Icon = $derived(ICONS[type]);

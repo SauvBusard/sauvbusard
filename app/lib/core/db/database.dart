@@ -15,6 +15,7 @@ const sectorsCacheKey = 'sectors';
     Nests,
     NestVisits,
     NestChicks,
+    FieldDays,
     Outbox,
     SyncState,
     PublicObservationsCache,
@@ -23,13 +24,13 @@ const sectorsCacheKey = 'sectors';
     ReferenceCache,
     Prefs,
   ],
-  daos: [ObservationsDao, NestsDao, OutboxDao, KvDao],
+  daos: [ObservationsDao, NestsDao, FieldDaysDao, OutboxDao, KvDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -37,6 +38,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 2) {
             await m.addColumn(photosLocal, photosLocal.thumb);
             await m.createTable(videosLocal);
+          }
+          if (from < 3) {
+            await m.createTable(fieldDays);
           }
         },
         beforeOpen: (details) async {
@@ -65,6 +69,7 @@ class AppDatabase extends _$AppDatabase {
         nests,
         nestVisits,
         nestChicks,
+        fieldDays,
         outbox,
         syncState,
         publicObservationsCache,

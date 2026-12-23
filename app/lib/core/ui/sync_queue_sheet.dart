@@ -78,6 +78,7 @@ class _Row extends StatelessWidget {
     PendingKind.nest => t.sync.queue.kind.nest,
     PendingKind.visit => t.sync.queue.kind.visit,
     PendingKind.chick => t.sync.queue.kind.chick,
+    PendingKind.fieldDay => t.sync.queue.kind.field_day,
     PendingKind.photo => t.sync.queue.kind.photo,
     PendingKind.video => t.sync.queue.kind.video,
   };

@@ -16,6 +16,7 @@ export interface Gazetteer {
   edition: string;
   communes: Commune[];
   byInsee(insee: string): Commune | undefined;
+  centroidOf(insee: string): { lat: number; lon: number } | null;
   search(query: string, limit?: number): Commune[];
   lookup(lat: number, lon: number): Place | null;
 }
@@ -58,6 +59,41 @@ function inside(shape: Shape, x: number, y: number): boolean {
     }
   }
   return hit;
+}
+
+function signedArea(r: Int32Array): number {
+  let sum = 0;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) sum += (r[j]! - r[0]!) * (r[i + 1]! - r[1]!) - (r[i]! - r[0]!) * (r[j + 1]! - r[1]!);
+  return sum / 2;
+}
+
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
+
+export function ringsCentroid(rings: Int32Array[]): { lat: number; lon: number } | null {
+  let ring: Int32Array | null = null;
+  let best = 0;
+  for (const r of rings) {
+    const a = Math.abs(signedArea(r));
+    if (a > best) [best, ring] = [a, r];
+  }
+  if (!ring) return null;
+  const x0 = ring[0]!;
+  const y0 = ring[1]!;
+  let area = 0;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    const xj = ring[j]! - x0;
+    const yj = ring[j + 1]! - y0;
+    const xi = ring[i]! - x0;
+    const yi = ring[i + 1]! - y0;
+    const cross = xj * yi - xi * yj;
+    area += cross;
+    cx += (xj + xi) * cross;
+    cy += (yj + yi) * cross;
+  }
+  if (area === 0) return null;
+  return { lat: round3((y0 + cy / (3 * area)) / COMMUNE_Q), lon: round3((x0 + cx / (3 * area)) / COMMUNE_Q) };
 }
 
 function edgeDistance(shape: Shape, x: number, y: number, s: { x: number; y: number }): number {
@@ -155,6 +191,8 @@ export function decodeGazetteer(buffer: ArrayBuffer | Uint8Array): Gazetteer {
   }
   const index = new Map(shapes.map((s) => [s.commune.insee, s.commune]));
   const folded = shapes.map((s) => foldText(s.commune.name));
+  const rings = new Map(shapes.map((s) => [s.commune.insee, s.rings]));
+  const all = shapes.map((s) => s.commune);
 
   function communeAt(lat: number, lon: number): Commune | null {
     const x = Math.round(lon * COMMUNE_Q);
@@ -197,8 +235,12 @@ export function decodeGazetteer(buffer: ArrayBuffer | Uint8Array): Gazetteer {
 
   return {
     edition,
-    communes: shapes.map((s) => s.commune),
+    communes: all,
     byInsee: (insee) => index.get(insee.trim().toUpperCase()),
+    centroidOf: (insee) => {
+      const r = rings.get(insee.trim().toUpperCase());
+      return r ? ringsCentroid(r) : null;
+    },
     search(query, limit = 20) {
       const q = foldText(query);
       if (!q) return [];

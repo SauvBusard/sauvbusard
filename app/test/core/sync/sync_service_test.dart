@@ -169,7 +169,10 @@ void main() {
     final h = _Harness((h, options) async {
       if (options.uri.path.endsWith('/sync/push')) {
         final body = options.data as Map<String, dynamic>;
-        expect(body.keys.toList(), ['nests', 'observations', 'nest_visits', 'nest_chicks']);
+        expect(
+          body.keys.toList(),
+          ['nests', 'observations', 'nest_visits', 'nest_chicks', 'field_days'],
+        );
         expect((body['nests'] as List).length, 1);
         expect((body['observations'] as List).length, 1);
         return (
@@ -644,6 +647,108 @@ void main() {
     expect(history, contains('"l2"'));
     expect(history, isNot(contains('"s1"')));
   });
+  test('field days created offline are pushed, then replaced by the server record', () async {
+    Map<String, dynamic>? pushed;
+    final h = _Harness((h, options) async {
+      if (options.uri.path.endsWith('/sync/push')) {
+        final body = options.data as Map<String, dynamic>;
+        pushed = (body['field_days'] as List).single as Map<String, dynamic>;
+        return (
+          status: 200,
+          body: {
+            'results': [
+              {
+                'entity': 'field_day',
+                'id': _dayId,
+                'status': 'applied',
+                'server_record': _fieldDayRecord(staff: true, sectorId: _sectorId),
+              },
+            ],
+          },
+        );
+      }
+      return _emptyPull();
+    });
+    addTearDown(h.dispose);
+    final now = DateTime.utc(2026, 6, 15, 9);
+    await h.db.fieldDaysDao.saveLocal(_fieldDay(), now: now);
+    expect(await h.db.outboxDao.count(), 1);
+
+    await h.service.syncNow();
+
+    expect(pushed!['day'], '2026-06-14');
+    expect(pushed!['km'], 52);
+    expect(pushed!['duration_min'], 270);
+    expect(pushed!['mode'], 'car');
+    expect(pushed!['sector_id'], isNull);
+    expect(pushed!['notes'], 'Prospection');
+    expect(await h.db.outboxDao.count(), 0);
+    final row = (await h.db.fieldDaysDao.byId(_dayId))!;
+    expect(row.staff, isTrue);
+    expect(row.sectorId, _sectorId);
+    expect(row.syncError, isNull);
+  });
+
+  test('a field_day_exists refusal keeps the local row with its error', () async {
+    final h = _Harness((h, options) async {
+      if (options.uri.path.endsWith('/sync/push')) {
+        return (
+          status: 200,
+          body: {
+            'results': [
+              {
+                'entity': 'field_day',
+                'id': _dayId,
+                'status': 'invalid',
+                'error': _problem(409, 'field_day_exists'),
+              },
+            ],
+          },
+        );
+      }
+      return _emptyPull();
+    });
+    addTearDown(h.dispose);
+    await h.db.fieldDaysDao.saveLocal(_fieldDay(), now: DateTime.utc(2026, 6, 15, 9));
+
+    await h.service.syncNow();
+
+    expect(await h.db.outboxDao.count(), 0);
+    final row = (await h.db.fieldDaysDao.byId(_dayId))!;
+    expect(row.syncError, fieldDayExistsCode);
+    expect(row.km, 52);
+    expect(row.deletedAt, isNull);
+  });
+
+  test('pull applies field days and keeps pending local edits', () async {
+    final h = _Harness((h, options) async {
+      return (
+        status: 200,
+        body: {
+          'observations': <Object?>[],
+          'nests': <Object?>[],
+          'nest_visits': <Object?>[],
+          'nest_chicks': <Object?>[],
+          'field_days': [
+            _fieldDayRecord(km: 40),
+            _fieldDayRecord(id: _otherDayId, day: '2026-06-10', km: 30, mode: 'carpool_passenger'),
+          ],
+          'next_cursor': 'c2',
+          'has_more': false,
+        },
+      );
+    });
+    addTearDown(h.dispose);
+
+    await h.service.syncNow();
+
+    final rows = await h.db.fieldDaysDao.watchLive().first;
+    expect(rows.map((r) => r.day), ['2026-06-14', '2026-06-10']);
+    expect(rows.first.km, 40);
+    expect(rows.last.countedKm, 0);
+    expect(await h.db.kvDao.syncValue(pullCursorKey), 'c2');
+  });
+
 }
 
 Map<String, Object?> _nestJson() => {
@@ -663,3 +768,49 @@ Map<String, Object?> _nestJson() => {
       'protection_method': 'NON',
       'location_precision': 'exact',
     };
+
+const _dayId = '018f1111-0000-7000-8000-000000000010';
+const _otherDayId = '018f1111-0000-7000-8000-000000000011';
+const _sectorId = '018f1111-0000-7000-8000-000000000012';
+
+FieldDaysCompanion _fieldDay() {
+  return FieldDaysCompanion(
+    id: const Value(_dayId),
+    authorId: const Value('user-1'),
+    day: const Value('2026-06-14'),
+    km: const Value(52),
+    durationMin: const Value(270),
+    mode: const Value('car'),
+    notes: const Value('Prospection'),
+    countedKm: const Value(52),
+    createdAt: Value(_t0),
+    updatedAt: Value(_t0),
+  );
+}
+
+Map<String, Object?> _fieldDayRecord({
+  String id = _dayId,
+  String day = '2026-06-14',
+  int km = 52,
+  String mode = 'car',
+  bool staff = false,
+  String? sectorId,
+}) {
+  return {
+    'id': id,
+    'author_id': 'user-1',
+    'author_pseudonym': 'obs_alice',
+    'created_at': _t0.toIso8601String(),
+    'updated_at': _t0.toIso8601String(),
+    'deleted_at': null,
+    'day': day,
+    'km': km,
+    'duration_min': 270,
+    'mode': mode,
+    'sector_id': sectorId,
+    'notes': 'Prospection',
+    'staff': staff,
+    'counted_km': mode == 'carpool_passenger' ? 0 : km,
+    'updated_by': 'user-1',
+  };
+}

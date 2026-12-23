@@ -2,8 +2,9 @@ mod queries;
 
 use crate::app::AppState;
 use crate::auth::extract::AuthUser;
+use crate::domain::actor::Role;
 use crate::error::{ApiError, ApiResult};
-use crate::routes::util::{Params, int, species};
+use crate::routes::util::{Params, int, species, uuid_param};
 use axum::Json;
 use axum::Router;
 use axum::extract::{Query, State};
@@ -169,6 +170,30 @@ async fn effort(
     cached(&s, "effort", &p, || queries::effort(&s.pool, f)).await
 }
 
+async fn field_days(
+    State(s): State<AppState>,
+    AuthUser(actor): AuthUser,
+    Query(p): Query<Params>,
+) -> ApiResult<Json<Value>> {
+    let own_sectors = match actor.role {
+        Role::Observer => return Err(ApiError::forbidden("forbidden")),
+        Role::Coordinator => Some(actor.sectors.clone()),
+        Role::Admin => {
+            actor.require_admin_session()?;
+            None
+        }
+    };
+    Ok(Json(
+        queries::field_days(
+            &s.pool,
+            int(&p, "year")?,
+            uuid_param(&p, "sector_id")?,
+            own_sectors.as_deref(),
+        )
+        .await?,
+    ))
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/stats/summary", get(summary))
@@ -178,4 +203,5 @@ pub fn router() -> Router<AppState> {
         .route("/stats/habitats", get(habitats))
         .route("/stats/protections", get(protections))
         .route("/stats/effort", get(effort))
+        .route("/stats/field-days", get(field_days))
 }

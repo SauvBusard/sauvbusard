@@ -69,6 +69,45 @@ class _Shape {
     return hit;
   }
 
+  ({double lat, double lon})? centroid() {
+    Int32List? ring;
+    var best = 0.0;
+    for (final r in rings) {
+      final a = _signedArea(r).abs();
+      if (a > best) {
+        best = a;
+        ring = r;
+      }
+    }
+    if (ring == null) return null;
+    final x0 = ring[0], y0 = ring[1];
+    var area = 0.0, cx = 0.0, cy = 0.0;
+    for (var i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+      final xj = (ring[j] - x0).toDouble(), yj = (ring[j + 1] - y0).toDouble();
+      final xi = (ring[i] - x0).toDouble(), yi = (ring[i + 1] - y0).toDouble();
+      final cross = xj * yi - xi * yj;
+      area += cross;
+      cx += (xj + xi) * cross;
+      cy += (yj + yi) * cross;
+    }
+    if (area == 0) return null;
+    final x = x0 + cx / (3 * area);
+    final y = y0 + cy / (3 * area);
+    return (
+      lat: _round3(y / _communeQ),
+      lon: _round3(x / _communeQ),
+    );
+  }
+
+  static double _signedArea(Int32List r) {
+    var sum = 0.0;
+    for (var i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+      sum += (r[j] - r[0]).toDouble() * (r[i + 1] - r[1]) -
+          (r[i] - r[0]).toDouble() * (r[j + 1] - r[1]);
+    }
+    return sum / 2;
+  }
+
   double edgeDistance(int x, int y, double kx, double ky) {
     var best = double.infinity;
     for (final r in rings) {
@@ -85,6 +124,8 @@ class _Shape {
     return best;
   }
 }
+
+double _round3(double v) => (v * 1000).round() / 1000;
 
 const _plain = {
   'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ç': 'c', 'è': 'e', 'é': 'e',
@@ -213,6 +254,14 @@ class Gazetteer {
   Iterable<Commune> get communes => _shapes.map((s) => s.commune);
 
   Commune? byInsee(String insee) => _index[insee.trim().toUpperCase()];
+
+  ({double lat, double lon})? centroidOf(String insee) {
+    final key = insee.trim().toUpperCase();
+    for (final s in _shapes) {
+      if (s.commune.insee == key) return s.centroid();
+    }
+    return null;
+  }
 
   List<Commune> search(String query, {int limit = 20}) {
     final q = foldText(query);
