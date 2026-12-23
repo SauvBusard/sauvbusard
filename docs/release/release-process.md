@@ -2,21 +2,21 @@
 
 Le workflow de release « Release — apps » se lance à la main depuis l'onglet Actions de `https://github.com/SauvBusard/sauvbusard/actions` (épinglé en haut de la colonne de gauche, voir `github.md` §8). Une vraie publication ne s'exécute que sur `main` et attend l'approbation de l'environnement `release`.
 
-Il a une case `dry_run`, cochée par défaut : elle construit et signe comme une release, dépose les fichiers en artefacts de l'exécution, et ne crée ni release, ni tag, ni envoi vers Google Play ou TestFlight. Décocher `dry_run` est le seul geste qui publie.
+Un seul clic publie partout : sans rien changer aux champs, l'exécution prend le dernier tag `vX.Y.Z`, incrémente le correctif, calcule le numéro de build, passe la QA complète, puis crée le tag et la GitHub Release, envoie sur TestFlight et sur Google Play (tests internes). La case `dry_run` (décochée par défaut) construit et signe sans rien publier.
 
 Le serveur et le site sont déployés par Coolify à chaque push sur `main` (`docs/deploy/coolify.md`), qui construit les images depuis `docker-compose.yml` : il n'y a pas de workflow de release pour eux, et aucune image n'est publiée dans un registre.
 
 ## Procédure d'une vraie release des applications
 
-1. Contrôles préalables (section en bas) ; choisir `version` (X.Y.Z, nouvelle) et `build_number` (strictement supérieur au dernier, voir `git tag -l` et la Console Play).
+1. Contrôles préalables (section en bas). La version est calculée depuis le dernier tag `vX.Y.Z` (`bump` : `patch` par défaut, `minor` ou `major`), ou forcée par `version`. Le numéro de build vaut `X*10000 + Y*100 + Z` (0.1.1 → 101) : il croît avec la version, identique pour Android et iOS ; Y et Z restent sous 100. Une version dont le tag existe déjà est refusée.
 2. Répétition conseillée juste avant : voir « Répétition ». Elle doit être verte sur le même commit de `main`.
-3. Lancer, en une commande (ou Actions > « Release — apps » > « Run workflow » > Branch `main`, décocher `dry_run`) :
+3. Lancer (ou Actions > « Release — apps » > « Run workflow » > Branch `main` > « Run workflow ») :
 
 ```bash
-gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main \
-  -f version=X.Y.Z -f build_number=N -f dry_run=false \
-  -f play_track=internal -f upload_testflight=true -f github_release=true -f prerelease=false
+gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main
 ```
+
+Variante : `-f bump=minor`, ou `-f version=X.Y.Z`.
 
 4. L'exécution commence par la QA complète (`qa.yml`, niveau `full`) : tout échec bloque les builds. Puis Android (Linux) et iOS (macOS) attendent l'approbation `release` : « Review deployments » > cocher `release` > « Approve and deploy ».
 5. Surveiller : `gh run watch -R SauvBusard/sauvbusard`. Les résumés des travaux « Android » et « iOS » listent version, tailles, SHA-256, signataire, permissions, profil iOS et son expiration. Un échec de vérification (permission inattendue, signature de debug, URL de l'API absente, profil expiré) arrête la release avant tout envoi.
@@ -25,10 +25,10 @@ gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main \
 ## Répétition (dry run)
 
 ```bash
-gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main -f version=0.0.1 -f build_number=1 -f dry_run=true
+gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main -f dry_run=true
 ```
 
-- `platforms=android` ne lance que le travail Linux ; `platforms=ios` que le travail macOS (les exécuteurs macOS sont rares : un seul à la fois, seulement si `app/ios/**` ou les plugins natifs ont changé, ou avant une release).
+- `platforms=android` ne lance que le travail Linux ; `platforms=ios` que le travail macOS (les exécuteurs macOS sont en pénurie et réservés au build de release : un seul à la fois, seulement si `app/ios/**` ou les plugins natifs ont changé, ou avant une release).
 - `run_qa=true` ajoute la QA complète (toujours exécutée pour une vraie release).
 - Depuis une autre branche que `main`, seul le travail Android fonctionne, signé par une clé jetable (indiquée dans le résumé) : l'environnement `release` et ses secrets ne sont accessibles qu'à `main`. Le travail iOS exige `main`.
 - Résultat : artefacts `android-dist`, `ios-dist`, `release-assets` (avec `SHA256SUMS.txt` et le `apps.json` SideStore qui serait publié) et résumé de l'exécution. Rien d'externe n'est modifié.
@@ -53,12 +53,12 @@ Le workflow « Pages » publie `site/` (accueil, politique de confidentialité, 
 
 | Champ | Valeur |
 |---|---|
-| `version` | `X.Y.Z` (nouvelle à chaque release) |
-| `build_number` | entier strictement supérieur à celui de la release précédente (identique pour Android et iOS) |
-| `dry_run` | `false` pour publier ; coché par défaut (répétition) |
+| `version` | vide (défaut) : dernier tag `vX.Y.Z` incrémenté selon `bump` ; sinon `X.Y.Z` imposé, sans tag existant |
+| `bump` | `patch` (défaut), `minor` ou `major` |
+| `dry_run` | décoché par défaut (publication) ; coché : répétition sans rien publier |
 | `platforms` | `all` (obligatoire pour publier), `android` ou `ios` |
 | `run_qa` | réservé à la répétition ; la QA complète est toujours exécutée quand `dry_run=false` |
-| `play_track` | `internal` (envoi sur Google Play, tests internes) ou `none` |
+| `play_track` | `internal` (envoi sur Google Play, tests internes ; ignoré avec un avertissement tant que le secret `PLAY_SERVICE_ACCOUNT_JSON` manque) ou `none` |
 | `upload_testflight` | coché : envoi du build signé à TestFlight |
 | `github_release` | coché : création de la GitHub Release `vX.Y.Z` et de la PR de la source SideStore |
 | `prerelease` | coché : release marquée « pre-release » (ignorée par Obtainium par défaut) |
@@ -80,8 +80,8 @@ Résultat : artefacts `android-dist` et `ios-dist` sur la page de l'exécution ;
 2. Télécharger `SHA256SUMS.txt` et un APK ; sur ordinateur : `sha256sum -c SHA256SUMS.txt --ignore-missing`.
 3. Résumé du travail « Android » : relever « signer certificate SHA-256 ». À la première release, la reporter dans `docs/install/obtainium.md` (champ `<EMPREINTE_SHA256_DU_CERTIFICAT_DENVOI>`) par une pull request et créer la variable de dépôt `ANDROID_CERT_SHA256` (`gh variable set ANDROID_CERT_SHA256 -R SauvBusard/sauvbusard --body <hex>`) : les exécutions suivantes échouent si le certificat change. Les permissions attendues sont : `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `WAKE_LOCK` (lecteur vidéo) ; toute autre fait échouer la vérification.
 4. Pull request `chore(store): SideStore source for X.Y.Z` : si le réglage du dépôt interdit à GitHub Actions de créer des pull requests, le job laisse un avertissement et la branche `chore/sidestore-X.Y.Z` ; ouvrir la PR depuis cette branche. Puis fermer et rouvrir pour déclencher la CI, attendre `ci-ok`, « Squash and merge ». Ouvrir ensuite `https://raw.githubusercontent.com/SauvBusard/sauvbusard/main/store/sidestore/apps.json` : la version `X.Y.Z` est en premier.
-5. Google Play : Console > Tests internes : la release est présente avec le code de version `build_number`.
-6. TestFlight : le build `build_number` passe à « Prêt à tester ».
+5. Google Play : Console > Tests internes : la release est présente avec le code de version égal au numéro de build (résumé du travail « Version »).
+6. TestFlight : le build de ce numéro passe à « Prêt à tester ».
 
 ## Promouvoir
 
@@ -91,9 +91,9 @@ Résultat : artefacts `android-dist` et `ios-dist` sur la page de l'exécution ;
 
 ## Retour arrière
 
-- Application Android (Google Play) : un code de version publié ne peut pas être réutilisé ni remplacé par un plus ancien. Console > « Tests internes » (ou Production) > « Gérer la release » > arrêter le déploiement ou « Mettre en pause » ; corriger puis publier une version avec un `build_number` supérieur. Pour revenir à un binaire antérieur, republier son contenu sous un nouveau `version`/`build_number`.
-- Application iOS : TestFlight > build > « Faire expirer le build » ; App Store : retirer la version de la vente (« Supprimer de la vente ») ou publier un correctif avec un `build_number` supérieur.
-- Release interrompue après un envoi partiel : un code de version Play ou un build TestFlight déjà envoyé ne se réutilise pas, relancer avec un `build_number` supérieur ; si la GitHub Release a été créée à moitié : `gh release delete vX.Y.Z --cleanup-tag -R SauvBusard/sauvbusard` puis relancer.
+- Application Android (Google Play) : un code de version publié ne peut pas être réutilisé ni remplacé par un plus ancien. Console > « Tests internes » (ou Production) > « Gérer la release » > arrêter le déploiement ou « Mettre en pause » ; corriger puis publier une version supérieure (son numéro de build l'est aussi). Pour revenir à un binaire antérieur, republier son contenu sous une nouvelle version.
+- Application iOS : TestFlight > build > « Faire expirer le build » ; App Store : retirer la version de la vente (« Supprimer de la vente ») ou publier un correctif (version et numéro de build supérieurs).
+- Release interrompue après un envoi partiel : un code de version Play ou un build TestFlight déjà envoyé ne se réutilise pas, relancer avec la version suivante (`-f version=X.Y.Z+1`) ; si la GitHub Release a été créée à moitié : `gh release delete vX.Y.Z --cleanup-tag -R SauvBusard/sauvbusard` puis relancer.
 - GitHub Release : ouvrir la release > « Edit » > cocher « Set as a pre-release » (Obtainium l'ignore alors et reste sur la version précédente) ou « Delete » ; rétablir la source SideStore en annulant la PR de mise à jour (`git revert` du commit de squash par pull request).
 - Serveur en production (Coolify) : `git revert` du commit fautif par pull request (Coolify redéploie au merge), ou Coolify > ressource > Deployments > redéployer le déploiement précédent. Image GHCR (seulement si « Release — server » est encore utilisé) : redéployer l'image précédente (`ghcr.io/sauvbusard/sauvbusard-server:<version précédente>`), puis ramener `latest` : `docker buildx imagetools create -t ghcr.io/sauvbusard/sauvbusard-server:latest ghcr.io/sauvbusard/sauvbusard-server:<version précédente>` (connexion GHCR requise). Les migrations de base doivent rester rétrocompatibles : ne jamais supprimer ou renommer une colonne dans la même version que le code qui cesse de l'utiliser.
 - Application de bureau et site public : revenir au commit précédent par une pull request de `git revert` ; Coolify et « Pages » republient au merge.
@@ -102,7 +102,7 @@ Résultat : artefacts `android-dist` et `ios-dist` sur la page de l'exécution ;
 
 - La CI `ci-ok` est verte sur `main`.
 - Les secrets et variables de `github.md` §7 sont présents.
-- `build_number` supérieur au précédent ; `version` inexistante côté tags (`git tag -l`).
+- Le travail « Version » refuse une version dont le tag existe ; le numéro de build suit la version.
 - `store/` à jour (textes, captures de `store/screenshots/`).
 
 ## Preuves de répétition
@@ -125,4 +125,4 @@ Défauts trouvés et corrigés par la répétition : le build échouait (AGP ref
 
 Serveur (`dry_run=true`, sans envoi) : `https://github.com/SauvBusard/sauvbusard/actions/runs/51151229538`, vert (`linux/amd64` et `linux/arm64`).
 
-iOS : pas encore exécutée. Elle exige `main` (secrets de l'environnement `release`), un seul exécuteur macOS, et l'approbation `release` : `gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main -f version=0.0.1 -f build_number=1 -f dry_run=true -f platforms=ios`.
+iOS : pas encore exécutée. Elle exige `main` (secrets de l'environnement `release`), un seul exécuteur macOS, et l'approbation `release` : `gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main -f dry_run=true -f platforms=ios`.

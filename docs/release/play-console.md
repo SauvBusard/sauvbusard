@@ -51,7 +51,7 @@ L'API ne peut agir qu'après qu'un premier AAB a été envoyé manuellement.
 5. « Suivant », corriger les avertissements éventuels, « Enregistrer » puis « Lancer le déploiement en tests internes » (ou « Enregistrer en brouillon » si la console l'impose tant que la fiche n'est pas complète).
 6. Onglet « Testeurs » : créer une liste d'adresses des testeurs internes (fournies par le propriétaire), l'activer, copier le lien d'inscription pour le propriétaire.
 
-Vérifier : la release « Tests internes » est affichée avec le code de version égal à `build_number`.
+Vérifier : la release « Tests internes » est affichée avec le code de version égal au numéro de build de l'exécution.
 
 ## 5. Compte de service pour fastlane
 
@@ -71,7 +71,7 @@ Vérifier : la release « Tests internes » est affichée avec le code de versio
 
 Secret : le propriétaire lance `gh secret set PLAY_SERVICE_ACCOUNT_JSON --env release -R SauvBusard/sauvbusard < play-service-account.json` (voir `github.md` §7).
 
-Vérifier : lancer « Release — apps » avec `play_track=internal` ; l'étape « Upload to Google Play » doit se terminer sans erreur et la release apparaît en tests internes. Erreurs fréquentes : `Only releases with status draft may be created on draft app` (app jamais publiée : créer la variable `PLAY_RELEASE_STATUS=draft`) ; `The caller does not have permission` (autorisations du compte de service, ou délai de propagation) ; `Version code N has already been used` (augmenter `build_number`).
+Vérifier : lancer « Release — apps » avec `play_track=internal` ; l'étape « Upload to Google Play » doit se terminer sans erreur et la release apparaît en tests internes. Erreurs fréquentes : `Only releases with status draft may be created on draft app` (app jamais publiée : créer la variable `PLAY_RELEASE_STATUS=draft`) ; `The caller does not have permission` (autorisations du compte de service, ou délai de propagation) ; `Version code N has already been used` (relancer avec la version suivante).
 
 ## 6. Promotion
 

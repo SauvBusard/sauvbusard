@@ -1,23 +1,29 @@
 name: Release — apps
 
-run-name: ${{ inputs.dry_run && 'DRY RUN' || 'RELEASE' }} apps ${{ inputs.version }} (build ${{ inputs.build_number }})
+run-name: ${{ inputs.dry_run && 'DRY RUN' || 'RELEASE' }} apps ${{ inputs.version || format('(next {0})', inputs.bump) }}
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version semver X.Y.Z
-        required: true
+        description: Version X.Y.Z (empty = last vX.Y.Z tag bumped as below)
+        required: false
         type: string
-      build_number:
-        description: Build number (integer, strictly increasing)
+        default: ""
+      bump:
+        description: Part bumped when version is empty
         required: true
-        type: string
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
       dry_run:
         description: Dry run, build and sign but publish nothing (no release, no tag, no store upload)
         required: true
         type: boolean
-        default: true
+        default: false
       platforms:
         description: Platforms to build (a real release needs all)
         required: true
@@ -64,6 +70,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - id: v
+        env:
+          WANTED: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          last="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)"
+          last="${last#v}"
+          if [ -n "$WANTED" ]; then
+            version="$WANTED"
+          else
+            IFS=. read -r major minor patch <<< "${last:-0.0.0}"
+            case "$BUMP" in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              *) version="$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+          [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "version must be X.Y.Z"; exit 1; }
+          (( BASH_REMATCH[2] < 100 && BASH_REMATCH[3] < 100 )) || { echo "minor and patch must stay below 100"; exit 1; }
+          build=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+          if [ "$DRY_RUN" != "true" ] && git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "tag v$version already exists"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "### Version $version (build $build), previous tag ${last:-none}" >> "$GITHUB_STEP_SUMMARY"
+
   qa:
     name: QA full
     if: ${{ !inputs.dry_run || inputs.run_qa }}
@@ -76,16 +125,16 @@ jobs:
 
   android:
     name: Android
-    needs: qa
-    if: ${{ !cancelled() && (needs.qa.result == 'success' || (needs.qa.result == 'skipped' && inputs.dry_run)) && inputs.platforms != 'ios' && (github.ref == 'refs/heads/main' || inputs.dry_run) }}
+    needs: [version, qa]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.qa.result == 'success' || (needs.qa.result == 'skipped' && inputs.dry_run)) && inputs.platforms != 'ios' && (github.ref == 'refs/heads/main' || inputs.dry_run) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: ${{ github.ref == 'refs/heads/main' && 'release' || '' }}
     permissions:
       contents: read
     env:
-      VERSION: ${{ inputs.version }}
-      BUILD_NUMBER: ${{ inputs.build_number }}
+      VERSION: ${{ needs.version.outputs.version }}
+      BUILD_NUMBER: ${{ needs.version.outputs.build }}
       API_BASE_URL: ${{ vars.API_BASE_URL || 'https://api-bird.bb-bbb.com' }}
       BUNDLE_GEMFILE: ${{ github.workspace }}/app/android/fastlane/Gemfile
     steps:
@@ -193,23 +242,27 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           PLAY_TRACK: ${{ inputs.play_track }}
           PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS }}
-          AAB_PATH: ${{ github.workspace }}/dist/SauvBusard-${{ inputs.version }}.aab
+          AAB_PATH: ${{ github.workspace }}/dist/SauvBusard-${{ needs.version.outputs.version }}.aab
         run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::warning::PLAY_SERVICE_ACCOUNT_JSON is not set: Google Play upload skipped (docs/release/play-console.md §5)"
+            exit 0
+          fi
           [ -n "$PLAY_RELEASE_STATUS" ] || unset PLAY_RELEASE_STATUS
           bundle exec fastlane deploy
 
   ios:
     name: iOS
-    needs: qa
-    if: ${{ !cancelled() && (needs.qa.result == 'success' || (needs.qa.result == 'skipped' && inputs.dry_run)) && inputs.platforms != 'android' && github.ref == 'refs/heads/main' }}
+    needs: [version, qa]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.qa.result == 'success' || (needs.qa.result == 'skipped' && inputs.dry_run)) && inputs.platforms != 'android' && github.ref == 'refs/heads/main' }}
     runs-on: xcode-27
     timeout-minutes: 90
     environment: ${{ github.ref == 'refs/heads/main' && 'release' || '' }}
     permissions:
       contents: read
     env:
-      VERSION: ${{ inputs.version }}
-      BUILD_NUMBER: ${{ inputs.build_number }}
+      VERSION: ${{ needs.version.outputs.version }}
+      BUILD_NUMBER: ${{ needs.version.outputs.build }}
       API_BASE_URL: ${{ vars.API_BASE_URL || 'https://api-bird.bb-bbb.com' }}
       BUNDLE_GEMFILE: ${{ github.workspace }}/app/ios/fastlane/Gemfile
       IOS_DIR: ${{ github.workspace }}/app/ios
@@ -305,7 +358,7 @@ jobs:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_P8_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
-          IPA_PATH: ${{ github.workspace }}/dist/SauvBusard-${{ inputs.version }}.ipa
+          IPA_PATH: ${{ github.workspace }}/dist/SauvBusard-${{ needs.version.outputs.version }}.ipa
         run: bundle exec fastlane beta
 
       - name: Remove temporary keychain and profile
@@ -316,15 +369,15 @@ jobs:
 
   package:
     name: Checksums and SideStore source
-    needs: [android, ios]
+    needs: [version, android, ios]
     if: ${{ !cancelled() && (needs.android.result == 'success' || needs.ios.result == 'success') && needs.android.result != 'failure' && needs.ios.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
     env:
-      VERSION: ${{ inputs.version }}
-      BUILD_NUMBER: ${{ inputs.build_number }}
+      VERSION: ${{ needs.version.outputs.version }}
+      BUILD_NUMBER: ${{ needs.version.outputs.build }}
       REPOSITORY: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -385,7 +438,7 @@ jobs:
 
   release:
     name: GitHub Release
-    needs: package
+    needs: [version, package]
     if: ${{ !inputs.dry_run && inputs.github_release && inputs.platforms == 'all' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -396,7 +449,7 @@ jobs:
       id-token: write
       attestations: write
     env:
-      VERSION: ${{ inputs.version }}
+      VERSION: ${{ needs.version.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
