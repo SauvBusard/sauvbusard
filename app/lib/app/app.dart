@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/db/app_prefs.dart';
 import '../core/ui/font_licenses.dart';
+import '../features/onboarding/onboarding_host.dart';
 import '../i18n/strings.g.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -24,6 +25,7 @@ class BusardApp extends ConsumerWidget {
       title: t.shell.app_name,
       debugShowCheckedModeBanner: false,
       routerConfig: router,
+      builder: (context, child) => OnboardingHost(child: child!),
       themeMode: prefs.sunMode ? ThemeMode.light : themeMode,
       theme: buildTheme(brightness: Brightness.light, sunMode: prefs.sunMode),
       darkTheme: buildTheme(brightness: Brightness.dark, sunMode: prefs.sunMode),

@@ -3,6 +3,9 @@
 !brand/partners
 !deploy/web/Caddyfile
 !docs/api/openapi.yaml
+!docs/ai/sql-guide.md
+!mcp/clients.json
+!mcp/package.json
 **/node_modules
 web/dist
 web/public/legal.json

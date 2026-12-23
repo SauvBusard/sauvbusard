@@ -19,6 +19,9 @@
 
 	@hashed path /assets/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@ai path /llms.txt /llms-full.txt /ai/schema.json
+	header @ai Access-Control-Allow-Origin "*"
+	header @ai Cache-Control "public, max-age=3600"
 	header ?Cache-Control "no-cache"
 
 	handle /healthz {

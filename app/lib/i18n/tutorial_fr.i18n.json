@@ -1,0 +1,291 @@
+{
+  "title": "Tutoriel",
+  "intro": "Des visites courtes, sur les vrais écrans. Rejouez-les quand vous voulez, rien n'est envoyé pendant l'exercice.",
+  "help": "Aide : visite guidée de cet écran",
+  "entry_hint": "Visites guidées et premiers pas",
+  "status": {
+    "not_started": "Pas commencé",
+    "in_progress": "En cours · étape $step sur $total",
+    "done": "Terminé",
+    "new": "Nouveau"
+  },
+  "steps_count": "$count étapes",
+  "start": "Commencer",
+  "resume": "Reprendre",
+  "replay": "Rejouer",
+  "replay_all": "Tout rejouer",
+  "reset": "Réinitialiser les astuces",
+  "reset_title": "Réinitialiser les astuces ?",
+  "reset_message": "L'accueil, la liste « Premiers pas » et les chapitres repartent de zéro. Vos saisies ne sont pas touchées.",
+  "reset_confirm": "Réinitialiser",
+  "reset_done": "Astuces réinitialisées",
+  "new_chapter": "Nouveau dans le tutoriel : « $title »",
+  "new_chapter_open": "Voir",
+  "overlay": {
+    "label": "Visite guidée « $chapter », étape $step sur $total",
+    "counter": "$step / $total",
+    "next": "Suivant",
+    "previous": "Précédent",
+    "skip": "Passer",
+    "finish": "Terminer",
+    "tap_hint": "Touchez l'élément entouré, ou le bouton Suivant.",
+    "tap_optional_hint": "Essayez directement sur l'écran, ou passez à la suite.",
+    "target": "Élément en surbrillance : $label",
+    "done": "Chapitre « $chapter » terminé",
+    "stopped": "Visite interrompue : reprenez-la depuis Réglages, Tutoriel."
+  },
+  "chapters": {
+    "capture": {
+      "title": "Saisir une observation",
+      "summary": "Exercice guidé : rien n'est enregistré ni envoyé."
+    },
+    "map": {
+      "title": "La carte",
+      "summary": "Filtres, fonds, légende et positions floutées."
+    },
+    "nest": {
+      "title": "Suivre un nid",
+      "summary": "Statuts, prochaine action, visites et poussins."
+    },
+    "sync": {
+      "title": "Synchronisation et hors-ligne",
+      "summary": "États d'envoi, travail sans réseau, conflits."
+    },
+    "account": {
+      "title": "Mon compte et la sécurité",
+      "summary": "Double authentification, codes de secours, carte, corbeille."
+    },
+    "report": {
+      "title": "Signaler et masquer",
+      "summary": "Règles, signalements et utilisateurs masqués."
+    },
+    "admin": {
+      "title": "Administration",
+      "summary": "Journal d'accès et validations des comptes."
+    }
+  },
+  "steps": {
+    "capture": {
+      "fab": {
+        "title": "Le bouton Observer",
+        "body": "Il est toujours là, au centre. Touchez-le pour une saisie d'exercice."
+      },
+      "practice": {
+        "title": "Mode entraînement",
+        "body": "Cette saisie est un exercice. Elle ne sera ni enregistrée ni envoyée."
+      },
+      "position": {
+        "title": "La position",
+        "body": "Le GPS la remplit tout seul. Corrigez-la sur la carte si besoin."
+      },
+      "species": {
+        "title": "L'espèce",
+        "body": "Touchez l'espèce vue. En cas de doute, « Indéterminé » est une bonne réponse."
+      },
+      "sex": {
+        "title": "Le sexe",
+        "body": "Mâle, femelle ou type femelle : notez ce que vous avez vraiment vu."
+      },
+      "behaviour": {
+        "title": "L'indice de nidification",
+        "body": "Plus il est haut, plus un nid est probable. Dès 3, la position est floutée pour les autres : un nid repéré peut être détruit."
+      },
+      "media": {
+        "title": "Photo ou vidéo",
+        "body": "Ajoutez-en une si l'oiseau le permet, sans le déranger. Ni visage ni plaque."
+      },
+      "save": {
+        "title": "Enregistrer",
+        "body": "Sans réseau, la saisie attend sur le téléphone et part toute seule au retour du réseau."
+      },
+      "after": {
+        "title": "Et ensuite ?",
+        "body": "Une vraie saisie s'afficherait ici « À envoyer » jusqu'à son envoi. Votre exercice, lui, est déjà effacé."
+      }
+    },
+    "map": {
+      "period": {
+        "title": "La période",
+        "body": "Tout, 30 derniers jours ou saison en cours : la carte suit votre choix."
+      },
+      "basemap": {
+        "title": "Le fond de carte",
+        "body": "Plan pour se repérer, Photo pour voir les cultures."
+      },
+      "legend_open": {
+        "title": "Filtres et légende",
+        "body": "Le compteur indique ce qui est affiché. Touchez pour ouvrir la légende."
+      },
+      "blur": {
+        "title": "Positions floutées",
+        "body": "Une maille en pointillés, c'est une position connue à quelques kilomètres près. Elle protège les nids : seuls les comptes habilités voient le point exact."
+      },
+      "legend_close": {
+        "title": "Revenir à la carte",
+        "body": "Touchez à nouveau pour fermer la légende. Vos filtres restent actifs."
+      },
+      "position": {
+        "title": "Ma position",
+        "body": "Un appui centre la carte sur vous, un second suit vos déplacements."
+      }
+    },
+    "nest": {
+      "create": {
+        "title": "Nouvelle fiche de nid",
+        "body": "Créez-la dès qu'un couple cantonné ou un nid est repéré."
+      },
+      "filters": {
+        "title": "Filtrer par statut",
+        "body": "Retrouvez vite les nids à protéger ou à revoir."
+      },
+      "open": {
+        "title": "Ouvrir une fiche",
+        "body": "Touchez un nid pour voir son suivi."
+      },
+      "lifecycle": {
+        "title": "Le cycle du nid",
+        "body": "De suspecté à envolé : la frise montre l'étape atteinte et la suivante."
+      },
+      "next_action": {
+        "title": "La prochaine action",
+        "body": "L'app propose la suite logique, par exemple protéger avant la moisson."
+      },
+      "visits": {
+        "title": "Les visites",
+        "body": "Notez chaque passage : œufs ou poussins vus, remarques."
+      },
+      "chicks": {
+        "title": "Les poussins",
+        "body": "Bague, poids, aile : l'âge est estimé pour vous."
+      }
+    },
+    "sync": {
+      "chip": {
+        "title": "L'état d'envoi",
+        "body": "« À jour » : tout est parti. « À envoyer » : des saisies attendent le réseau."
+      },
+      "offline": {
+        "title": "Sans réseau",
+        "body": "Continuez à saisir : tout reste sur le téléphone. L'envoi repart seul au retour du réseau."
+      },
+      "list": {
+        "title": "Vos saisies",
+        "body": "Chaque saisie montre si elle est envoyée. Touchez la puce d'état pour forcer l'envoi."
+      },
+      "conflicts": {
+        "title": "Deux appareils ?",
+        "body": "Si une saisie est modifiée ailleurs, la version la plus récente est gardée et un message vous prévient."
+      }
+    },
+    "account": {
+      "card": {
+        "title": "Carte d'adhérent",
+        "body": "Elle prouve votre adhésion. Un administrateur peut en demander une nouvelle."
+      },
+      "trash": {
+        "title": "La corbeille",
+        "body": "Ce que vous supprimez y reste 90 jours, puis disparaît pour de bon."
+      },
+      "export": {
+        "title": "Vos données",
+        "body": "Téléchargez à tout moment tout ce qui vous concerne."
+      },
+      "security": {
+        "title": "Sécurité du compte",
+        "body": "Votre compte voit des positions sensibles : protégez-le. Touchez pour ouvrir."
+      },
+      "mfa": {
+        "title": "Double authentification",
+        "body": "Un code à 6 chiffres en plus du mot de passe. Recommandé pour tous."
+      },
+      "codes": {
+        "title": "Codes de secours",
+        "body": "Gardez-les hors du téléphone : ils remplacent le mot de passe oublié, sans e-mail."
+      }
+    },
+    "report": {
+      "rules": {
+        "title": "Les règles",
+        "body": "Elles protègent les oiseaux et les personnes : aucun dérangement, aucune donnée personnelle."
+      },
+      "how": {
+        "title": "Signaler un contenu",
+        "body": "Sur une fiche, touchez « Plus d'actions » puis « Signaler ». L'équipe regarde sous 24 h."
+      },
+      "reports": {
+        "title": "Mes signalements",
+        "body": "Suivez ici l'examen de chacun de vos signalements."
+      },
+      "blocked": {
+        "title": "Utilisateurs masqués",
+        "body": "Vous ne voyez plus leurs contenus. Réaffichez-les ici quand vous voulez."
+      }
+    },
+    "admin": {
+      "audit": {
+        "title": "Journal d'accès",
+        "body": "Chaque consultation d'une position exacte y est tracée."
+      },
+      "web": {
+        "title": "Validations et signalements",
+        "body": "Ils se traitent sur le site. Un bandeau sur la carte vous prévient quand il y en a."
+      }
+    }
+  },
+  "welcome": {
+    "eyebrow": "Bienvenue",
+    "title": "Bonjour $name, prêt pour le terrain ?",
+    "lead": "SauvBusard vous aide à repérer et protéger les nids de busards, même sans réseau.",
+    "capture_title": "Saisir en quelques gestes",
+    "capture": "Espèce, comportement, position : la saisie part dès que le réseau revient.",
+    "protect_title": "Protéger avant tout",
+    "protect": "Les positions sensibles sont floutées pour les autres : un nid repéré peut être détruit.",
+    "trust_title": "Un réseau de confiance",
+    "trust": "Chaque compte est validé par l'association, pour que les nids restent entre de bonnes mains.",
+    "start": "Faire la visite (2 min)",
+    "later": "Plus tard",
+    "later_hint": "Le tutoriel reste dans Réglages, rubrique Aide.",
+    "pending_title": "Bienvenue $name !",
+    "pending_lead": "Votre compte attend sa validation : l'association vérifie chaque inscription, car un nid repéré par la mauvaise personne peut être détruit.",
+    "pending_capture_title": "Vous pouvez déjà saisir",
+    "pending_capture": "Vos observations restent sur le téléphone et partiront après la validation.",
+    "pending_codes_title": "Gardez vos codes de secours",
+    "pending_codes": "Ils vous permettront de récupérer votre compte sans e-mail.",
+    "pending_data_title": "Carte, statistiques et exports après validation",
+    "pending_data": "Ils s'ouvrent dès la validation de votre compte : ces données sont réservées aux membres validés, pour que les nids ne puissent pas être retrouvés par n'importe qui.",
+    "pending_start": "Essayer une saisie d'exercice"
+  },
+  "practice": {
+    "banner": "Exercice : cette saisie ne sera ni enregistrée ni envoyée.",
+    "title": "Saisie d'exercice",
+    "done": "Exercice réussi : rien n'a été enregistré ni envoyé.",
+    "no_video": "Pas de vidéo pendant l'exercice : essayez une photo."
+  },
+  "first_steps": {
+    "title": "Premiers pas",
+    "progress": "$done sur $total",
+    "next": "Prochaine étape : $task",
+    "open": "Voir les premiers pas",
+    "dismiss": "Masquer les premiers pas",
+    "sheet_hint": "Chaque étape se coche toute seule quand vous la faites pour de vrai.",
+    "go": "Y aller",
+    "done_label": "fait",
+    "todo_label": "à faire",
+    "task": {
+      "practice": "Faire la saisie d'exercice",
+      "observation": "Enregistrer une vraie observation",
+      "sync": "Envoyer une saisie au serveur",
+      "legend": "Ouvrir la légende de la carte",
+      "rules": "Lire les règles de la communauté",
+      "two_factor": "Activer la double authentification"
+    },
+    "hint": {
+      "practice": "Deux minutes, sans rien envoyer.",
+      "observation": "Elle part dès que le réseau le permet.",
+      "sync": "Automatique dès que le réseau revient.",
+      "legend": "Pour comprendre les mailles floutées.",
+      "rules": "Ce qui protège les oiseaux et les personnes.",
+      "two_factor": "Votre compte voit des positions sensibles."
+    }
+  }
+}

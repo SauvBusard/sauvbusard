@@ -60,7 +60,7 @@ Le projet est mené avec **LPO Meurthe-et-Moselle, Meuse, Vosges** (association 
 
 - **Statistiques dans l'app** : tuiles et graphiques par année, zone et espèce, exportables en PNG et CSV.
 - **Application de bureau** : espace de travail (carte et tableaux synchronisés, saisie, médias), analyse des données réservée aux membres validés (tableau de bord, phénologie, succès des nids, marques alaires), administration et modération.
-- **Vos propres requêtes** : un éditeur SQL interroge les données publiques directement dans le navigateur, sans serveur.
+- **Vos propres requêtes** : un éditeur SQL interroge le jeu de données réservé aux membres directement dans le navigateur, et une aide IA guide l'écriture des requêtes.
 
 <p align="center">
   <img src="docs/assets/web-dashboard.png" alt="Tableau de bord du site d'analyse : tuiles de synthèse et carte des observations et des nids du Grand Est" width="860">
@@ -91,6 +91,13 @@ Même entre membres, ce jeu de données ne désigne jamais un nid :
 - ramène la position des nids et des indices de reproduction probables à une maille d'environ 5 km ;
 - arrondit les autres positions à environ 1 km et retire l'heure ;
 - ne contient ni adresse e-mail, ni pseudonyme, ni coordonnées d'agriculteur.
+
+## Pour les assistants IA
+
+Deux aides, pour les membres validés qui écrivent leurs requêtes avec un assistant IA :
+
+- **Le guide SQL** ([`docs/ai/sql-guide.md`](docs/ai/sql-guide.md)) décrit les sept tables, les codes, les règles métier, les pièges et vingt-sept requêtes DuckDB vérifiées à chaque modification. Il ne contient aucune donnée : le site le publie en `/llms.txt`, `/llms-full.txt` et `/ai/schema.json`, et sa page « Aide IA » (`/analyse/aide-ia`, réservée aux membres) le copie avec votre question.
+- **Le serveur MCP local** ([`mcp/`](mcp/), `sauvbusard-mcp`) branche Claude Code, Claude Desktop, OpenAI Codex CLI ou Mistral Vibe sur le snapshot : DuckDB en lecture seule sur votre machine, avec un jeton d'accès personnel (Compte > Sécurité > Jetons d'accès, révocable). Installation et configuration : [`docs/mcp.md`](docs/mcp.md) ; disponible à la première release `mcp-v*`, depuis un clone d'ici là.
 
 ## Vie privée
 
@@ -160,6 +167,7 @@ Vérifier avant de proposer un changement :
 cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check
 cd app && ./tool/gen.sh && flutter analyze && flutter test
 cd web && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build
+cd mcp && pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build
 qa/run.sh --only app|web
 ```
 
@@ -179,6 +187,7 @@ qa/run.sh --only app|web
 | Référence métier | [`docs/domain/reference.md`](docs/domain/reference.md) |
 | API | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) |
 | Données d'analyse et indicateurs | [`docs/analytics.md`](docs/analytics.md) |
+| Guide SQL pour assistants IA | [`docs/ai/sql-guide.md`](docs/ai/sql-guide.md) |
 | Confidentialité | [`docs/privacy.md`](docs/privacy.md) |
 | Parcours QA | [`docs/qa/parcours.md`](docs/qa/parcours.md), [runbook](docs/qa/agent-runbook.md) |
 | Publication | [`docs/release/`](docs/release/) |

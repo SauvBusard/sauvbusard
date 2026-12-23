@@ -27,7 +27,7 @@ test('P32 Administration @web-mock', async ({ page, mock, step }) => {
     await logout(page)
     await signIn(page, 'admin_dan', { code: TOTP })
     await page.goto('/admin')
-    await expect(T(page, 'admin.summary.pending')).toBeVisible()
+    await expect(T(page, 'admin.summary.pending')).toContainText(/\d+/)
     const pending = (await T(page, 'admin.summary.pending').innerText()).match(/\d+/)![0]
     expect(Number(pending)).toBeGreaterThanOrEqual(3)
     await expect(T(page, 'admin.summary.storage')).toBeVisible()

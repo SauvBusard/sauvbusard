@@ -1,0 +1,30 @@
+[
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "format": "shell",
+    "path": "~/.claude.json (portée locale ou user) ou .mcp.json (portée project)",
+    "snippet": "claude mcp add --env SAUVBUSARD_TOKEN=sbp_COLLEZ_ICI_VOTRE_JETON --transport stdio sauvbusard -- npx -y https://github.com/SauvBusard/sauvbusard/releases/download/mcp-v0.1.0/sauvbusard-mcp-0.1.0.tgz"
+  },
+  {
+    "id": "claude-desktop",
+    "name": "Claude Desktop",
+    "format": "json",
+    "path": "~/Library/Application Support/Claude/claude_desktop_config.json (macOS), %APPDATA%\\Claude\\claude_desktop_config.json (Windows), ~/.config/Claude/claude_desktop_config.json (Linux)",
+    "snippet": "{\n  \"mcpServers\": {\n    \"sauvbusard\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"https://github.com/SauvBusard/sauvbusard/releases/download/mcp-v0.1.0/sauvbusard-mcp-0.1.0.tgz\"\n      ],\n      \"env\": {\n        \"SAUVBUSARD_TOKEN\": \"sbp_COLLEZ_ICI_VOTRE_JETON\"\n      }\n    }\n  }\n}"
+  },
+  {
+    "id": "codex",
+    "name": "OpenAI Codex CLI",
+    "format": "toml",
+    "path": "~/.codex/config.toml",
+    "snippet": "[mcp_servers.sauvbusard]\ncommand = \"npx\"\nargs = [\"-y\", \"https://github.com/SauvBusard/sauvbusard/releases/download/mcp-v0.1.0/sauvbusard-mcp-0.1.0.tgz\"]\nenv_vars = [\"SAUVBUSARD_TOKEN\"]\nstartup_timeout_sec = 60"
+  },
+  {
+    "id": "mistral-vibe",
+    "name": "Mistral Vibe",
+    "format": "toml",
+    "path": "~/.vibe/config.toml",
+    "snippet": "[[mcp_servers]]\nname = \"sauvbusard\"\ntransport = \"stdio\"\ncommand = \"npx\"\nargs = [\"-y\", \"https://github.com/SauvBusard/sauvbusard/releases/download/mcp-v0.1.0/sauvbusard-mcp-0.1.0.tgz\"]\nstartup_timeout_sec = 60\n\n[mcp_servers.env]\nSAUVBUSARD_TOKEN = \"sbp_COLLEZ_ICI_VOTRE_JETON\""
+  }
+]

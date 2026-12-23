@@ -36,6 +36,8 @@ on:
       - 'web/**'
       - 'qa/**'
       - 'docs/api/openapi.yaml'
+      - 'docs/ai/**'
+      - 'mcp/clients.json'
       - '.github/actions/**'
       - '.github/workflows/qa.yml'
   push:
@@ -46,6 +48,8 @@ on:
       - 'web/**'
       - 'qa/**'
       - 'docs/api/openapi.yaml'
+      - 'docs/ai/**'
+      - 'mcp/clients.json'
       - '.github/actions/**'
       - '.github/workflows/qa.yml'
 
@@ -106,6 +110,8 @@ jobs:
               - 'server/**'
               - 'qa/**'
               - 'docs/api/openapi.yaml'
+              - 'docs/ai/**'
+              - 'mcp/clients.json'
               - '.github/actions/**'
               - '.github/workflows/qa.yml'
       - uses: ./.github/actions/qa-node

@@ -13,6 +13,10 @@
   import SunMoonIcon from '@lucide/svelte/icons/sun-moon';
   import UserIcon from '@lucide/svelte/icons/user';
   import HistoryIcon from '@lucide/svelte/icons/clock';
+  import CircleQuestionMarkIcon from '@lucide/svelte/icons/circle-question-mark';
+  import GraduationCapIcon from '@lucide/svelte/icons/graduation-cap';
+  import { openTutorial, startTutorial } from '../features/onboarding/bus.svelte';
+  import { chaptersFor, viewerOf } from '../features/onboarding/catalog';
   import { api, search, type SearchHit } from '../lib/api';
   import { isAdmin, problemMessage, session } from '../lib/session/index.svelte';
   import CommandPalette, { type PaletteGroup, type PaletteItem } from '../lib/ui/CommandPalette.svelte';
@@ -126,6 +130,8 @@
       { id: 'copy_link', label: 'Copier le lien de la vue', icon: CopyIcon, run: copyLink },
       { id: 'toggle_theme', label: 'Basculer le thème', icon: SunMoonIcon, run: toggleTheme },
       { id: 'shortcuts', label: 'Afficher les raccourcis', icon: KeyboardIcon, shortcut: '?', run: onshortcuts },
+      session.me && { id: 'help', label: 'Aide et tutoriels', icon: CircleQuestionMarkIcon, shortcut: 'h', run: openTutorial },
+      ...chaptersFor(viewerOf(session.me, !!session.gate)).map((c) => ({ id: `tour_${c.id}`, label: `Tutoriel : ${c.title}`, icon: GraduationCapIcon, run: () => startTutorial(c.id) })),
     ].filter(Boolean) as { id: string; label: string; icon: Component; shortcut?: string; run: () => void }[],
   );
 

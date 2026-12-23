@@ -3,19 +3,21 @@ import { test as base, expect } from './step'
 import { installMock as rawInstallMock, fixtures, PASSWORD, TOTP } from './mock/mock.js'
 
 export type Mock = Awaited<ReturnType<typeof rawInstallMock>>
-export type MockOptions = { as?: string; loggedIn?: boolean; mfa?: boolean; empty?: boolean; state?: unknown; role?: string; quiet?: boolean }
+export type MockOptions = { as?: string; loggedIn?: boolean; mfa?: boolean; empty?: boolean; state?: unknown; role?: string; quiet?: boolean; onboarding?: boolean }
 
 export const installMock = (page: Page, options: MockOptions = {}): Promise<Mock> => rawInstallMock(page, options as Record<string, never>)
 
 export const test = base.extend<{ mockOptions: MockOptions; mock: Mock }>({
   mockOptions: [{ loggedIn: false }, { option: true }],
   mock: async ({ page, mockOptions }, use) => {
-    await page.addInitScript(() => {
+    const { onboarding, ...options } = mockOptions
+    await page.addInitScript((auto) => {
       try {
         if (!localStorage.getItem('sb.theme')) localStorage.setItem('sb.theme', 'light')
+        if (auto && !localStorage.getItem('sb.tour.auto')) localStorage.setItem('sb.tour.auto', 'on')
       } catch {}
-    })
-    await use(await installMock(page, { quiet: true, ...mockOptions }))
+    }, onboarding === true)
+    await use(await installMock(page, { quiet: true, ...options }))
   }
 })
 

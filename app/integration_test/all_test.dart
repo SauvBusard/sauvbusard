@@ -37,6 +37,7 @@ import 'p30_two_factor_test.dart' as s_p30_two_factor;
 import 'p31_trash_test.dart' as s_p31_trash;
 import 'p33_rules_reports_test.dart' as s_p33_rules_reports;
 import 'p52_membership_card_test.dart' as s_p52_membership_card;
+import 'p57_onboarding_test.dart' as s_p57_onboarding;
 
 final _scenarios = <String, void Function()>{
   'p00_smoke': s_p00_smoke.main,
@@ -72,6 +73,7 @@ final _scenarios = <String, void Function()>{
   'p31_trash': s_p31_trash.main,
   'p33_rules_reports': s_p33_rules_reports.main,
   'p52_membership_card': s_p52_membership_card.main,
+  'p57_onboarding': s_p57_onboarding.main,
 };
 
 void main() {

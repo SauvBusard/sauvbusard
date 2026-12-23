@@ -60,6 +60,7 @@ Widget appWith(
   AppDatabase db,
   FakeHandler handler, {
   SessionState? session,
+  bool onboardingPrompts = false,
   List<Override> extra = const [],
 }) {
   LocaleSettings.setLocale(AppLocale.fr);
@@ -71,6 +72,7 @@ Widget appWith(
         ...testOverrides(
           db,
           session: session ?? const SessionSignedIn(testUser),
+          onboardingPrompts: onboardingPrompts,
         ),
         dioProvider.overrideWithValue(dio),
         ...extra,

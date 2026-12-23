@@ -11,6 +11,9 @@
   import SunIcon from '@lucide/svelte/icons/sun';
   import UserIcon from '@lucide/svelte/icons/user';
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
+  import CircleQuestionMarkIcon from '@lucide/svelte/icons/circle-question-mark';
+  import { openTutorial, startTutorial, tutorial } from '../features/onboarding/bus.svelte';
+  import { chapterForPath, viewerOf } from '../features/onboarding/catalog';
   import { manager, session } from '../lib/session/index.svelte';
   import AppShell from '../lib/ui/AppShell.svelte';
   import Banner from '../lib/ui/Banner.svelte';
@@ -49,6 +52,7 @@
   const showSidebar = $derived(!layout.phone || overlayOpen);
   const me = $derived(session.me);
   const dark = $derived(prefs.theme && prefs.systemDark !== undefined && resolvedTheme() === 'dark');
+  const pageChapter = $derived(chapterForPath(ctx.path, viewerOf(me, ctx.blocked)));
 
   $effect(() => {
     void ctx.path;
@@ -66,6 +70,7 @@
     { id: 'security', label: 'Sécurité', icon: ShieldCheckIcon, onselect: () => navigate('/compte/securite') },
     { id: 'prefs', label: 'Préférences', icon: SettingsIcon, onselect: () => navigate('/compte/preferences') },
     { id: 'shortcuts', label: 'Raccourcis clavier', icon: KeyboardIcon, shortcut: '?', onselect: onshortcuts },
+    { id: 'help', label: 'Aide et tutoriels', icon: CircleQuestionMarkIcon, shortcut: 'h', onselect: openTutorial },
     {
       id: 'logout',
       label: 'Se déconnecter',
@@ -95,8 +100,10 @@
       ontoggle={toggleSidebar}
     >
       {#snippet footer({ collapsed: rail })}
+        {#if me && tutorial.dock}<tutorial.dock {rail} />{/if}
         <div class={['tools', { rail }]}>
           <IconButton icon={KeyboardIcon} label="Raccourcis clavier" shortcut="?" size="sm" onclick={onshortcuts} testid={SHELL.sidebarShortcuts} tooltip={rail ? 'right' : 'top'} />
+          {#if me}<IconButton icon={CircleQuestionMarkIcon} label="Aide et tutoriels" shortcut="h" size="sm" onclick={openTutorial} testid={SHELL.sidebarHelp} tooltip={rail ? 'right' : 'top'} />{/if}
           <IconButton
             icon={dark ? SunIcon : MoonIcon}
             label={dark ? 'Thème clair' : 'Thème sombre'}
@@ -126,6 +133,9 @@
       {#if layout.phone}<IconButton icon={MenuIcon} label="Menu" onclick={toggleSidebar} />{/if}
     {/snippet}
     {#snippet trailing()}
+      {#if pageChapter}
+        <IconButton icon={CircleQuestionMarkIcon} label="Tutoriel : {pageChapter.title}" onclick={() => startTutorial(pageChapter.id)} testid={SHELL.pageTour} tooltip="bottom" />
+      {/if}
       {#if me}
         <Menu items={accountItems} label="Menu du compte" align="end">
           {#snippet header()}

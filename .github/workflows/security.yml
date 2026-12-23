@@ -8,6 +8,7 @@ on:
       - 'docker-compose.yml'
       - 'web/**'
       - 'qa/**'
+      - 'mcp/**'
       - 'brand/**'
       - 'app/**/pubspec.lock'
       - '.github/workflows/**'
@@ -20,6 +21,7 @@ on:
       - 'docker-compose.yml'
       - 'web/**'
       - 'qa/**'
+      - 'mcp/**'
       - 'brand/**'
       - 'app/**/pubspec.lock'
       - '.github/workflows/**'
@@ -63,6 +65,8 @@ jobs:
               - 'docker-compose.yml'
               - 'web/**'
               - 'docs/api/openapi.yaml'
+              - 'docs/ai/**'
+              - 'mcp/clients.json'
               - 'brand/partners/**'
             lockfiles:
               - '**/Cargo.lock'
@@ -71,6 +75,7 @@ jobs:
             js:
               - 'web/**'
               - 'qa/**'
+              - 'mcp/**'
             actions:
               - '.github/**'
       - id: languages

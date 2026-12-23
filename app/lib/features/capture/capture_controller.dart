@@ -14,6 +14,7 @@ import '../../core/db/database.dart';
 import '../../core/db/db_provider.dart';
 import '../../core/device/location_service.dart';
 import '../../core/device/providers.dart';
+import '../onboarding/onboarding_controller.dart';
 import 'capture_validation.dart';
 import 'media/capture_media.dart';
 
@@ -587,7 +588,8 @@ class CaptureFormController extends Notifier<CaptureFormState> {
 
   Future<String?> save() async {
     final s = state;
-    if (s.saving ||
+    if (ref.read(practiceCaptureProvider) ||
+        s.saving ||
         s.preparingVideo ||
         !s.hasLocation ||
         errors.isNotEmpty) {

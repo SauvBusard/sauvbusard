@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, type Component } from 'svelte';
   import { whenHeading } from './app/focus';
   import { documentTitle, safeNext } from './app/match';
   import { layout } from './app/layout.svelte';
@@ -31,6 +31,7 @@
   import { useQuery } from './lib/data';
   import { loadViews, pinnedViews, viewHref } from './lib/table/views.svelte';
   import { crumbFor } from './app/pagemeta.svelte';
+  import { openTutorial } from './features/onboarding/bus.svelte';
 
   applyPrefs();
 
@@ -40,6 +41,11 @@
   let shell = $state<ReturnType<typeof Shell>>();
   let announce = $state('');
   let firstRender = true;
+  let Onboarding = $state<Component | null>(null);
+
+  $effect(() => {
+    if (session.status === 'authenticated' && !Onboarding) void import('./features/onboarding/Host.svelte').then((m) => (Onboarding = m.default));
+  });
 
   const match = $derived(router.match);
   const def = $derived<RouteDef | null>(match?.def ?? null);
@@ -208,6 +214,9 @@
     } else if (e.key === '?') {
       e.preventDefault();
       shortcutsOpen = true;
+    } else if (e.key === 'h' && session.me && view.kind === 'shell') {
+      e.preventDefault();
+      openTutorial();
     } else if (e.key === '[' && view.kind === 'shell') {
       e.preventDefault();
       shell?.toggleSidebar();
@@ -260,4 +269,5 @@
 <Palette bind:open={paletteOpen} {ctx} onshortcuts={() => (shortcutsOpen = true)} />
 <ShortcutsDialog bind:open={shortcutsOpen} />
 <Toaster />
+{#if Onboarding && session.status === 'authenticated'}<Onboarding />{/if}
 <div class="sr-only" role="status" aria-live="polite">{announce}</div>

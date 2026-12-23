@@ -89,6 +89,8 @@ Tables créées par `web/` au chargement : `observations`, `nests`, `nest_visits
 
 Pour le développement et les tests, `web/public/sample-snapshot/` contient un snapshot factice au même format, produit par `sauvbusard-server snapshot` sur `qa/seed/dataset.json` ; il ne doit pas être servi en production.
 
+Guide pour assistants IA : `docs/ai/sql-guide.md` est la source unique (schéma, règles métier, exemples SQL) publiée par le site en `/llms.txt`, `/llms-full.txt` et `/ai/schema.json` (script `web/scripts/gen-ai.mjs`, fichiers générés non commités). `pnpm run test:duckdb` exécute chaque requête du guide et compare ses tables, colonnes et types au snapshot : toute modification du schéma ci-dessus doit mettre le guide à jour. Ces fichiers ne contiennent que de la documentation, jamais de ligne de données.
+
 ## 3. Idées d'analyses (tableaux de bord du site)
 
 1. **Bilan annuel par zone** (région, département, secteur) : synthèse « Mission rapaces » de `reference.md` — couples, nids localisés, avec intervention, échecs, succès, jeunes à l'envol, dont grâce à la protection.
