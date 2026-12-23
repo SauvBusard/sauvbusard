@@ -1,0 +1,133 @@
+{
+  "title": "Administration",
+  "entry_hint": "Valider les inscriptions et gérer les comptes",
+  "validations": "Validations",
+  "validations_hint": "Inscriptions en attente de décision",
+  "users": "Utilisateurs",
+  "users_hint": "Comptes, états et rôles",
+  "online_only": "L'administration fonctionne uniquement en ligne.",
+  "gate": {
+    "title": "Double authentification requise",
+    "enabled_body": "L'administration exige une session ouverte avec votre code d'authentification. Reconnectez-vous en saisissant ce code.",
+    "enabled_action": "Se reconnecter avec la 2FA",
+    "off_body": "L'administration exige la double authentification. Activez-la dans votre compte : la session en cours sera alors reconnue comme sûre.",
+    "off_action": "Activer maintenant"
+  },
+  "offline": {
+    "title": "Connexion requise",
+    "message": "Réseau indisponible : l'administration n'est pas disponible hors ligne. Réessayez une fois connecté."
+  },
+  "error": {
+    "load": "Impossible de charger ces données.",
+    "network": "Connexion impossible au serveur.",
+    "mfa": "La double authentification est requise pour les actions d'administration.",
+    "self": "Action refusée : vous ne pouvez pas agir sur votre propre compte.",
+    "card_missing": "Impossible de valider : la carte d'adhérent n'a pas été envoyée.",
+    "invalid": "Cette action n'est pas possible dans l'état actuel.",
+    "not_found": "Élément introuvable : il a peut-être déjà été traité.",
+    "generic": "Une erreur est survenue. Réessayez."
+  },
+  "validations_screen": {
+    "title": "Comptes à valider",
+    "count_zero": "Aucun compte en attente",
+    "count_one": "1 compte en attente",
+    "count_many": "$count comptes en attente",
+    "intro": "Vérifiez la note de présentation et la carte d'adhérent avant de valider.",
+    "empty": "Aucun compte en attente",
+    "empty_hint": "Les nouvelles inscriptions apparaîtront ici dès qu'elles seront envoyées.",
+    "waiting": "Attente : $days j",
+    "more": "Afficher la suite"
+  },
+  "users_screen": {
+    "title": "Utilisateurs",
+    "search": "Rechercher",
+    "search_hint": "Pseudonyme ou nom affiché",
+    "filter": "État",
+    "empty": "Aucun utilisateur",
+    "empty_filtered": "Aucun utilisateur ne correspond",
+    "empty_filtered_hint": "Modifiez la recherche ou le filtre.",
+    "more": "Afficher la suite"
+  },
+  "filter": {
+    "all": "Tous",
+    "pending": "En attente",
+    "active": "Actifs",
+    "rejected": "Refusés",
+    "suspended": "Suspendus"
+  },
+  "card_pill": {
+    "submitted": "Carte à vérifier",
+    "verified": "Carte vérifiée",
+    "missing": "Carte manquante",
+    "requested": "Nouvelle carte demandée",
+    "not_required": "Non requise"
+  },
+  "status": {
+    "pending": "En attente",
+    "active": "Actif",
+    "rejected": "Refusé",
+    "suspended": "Suspendu"
+  },
+  "user": {
+    "title": "Fiche utilisateur",
+    "state": "État",
+    "reason": "Motif : $reason",
+    "note": "Note de présentation",
+    "card": "Carte d'adhérent LPO",
+    "card_view": "Voir la carte",
+    "card_verify": "Marquer comme vérifiée",
+    "card_verified_toast": "Carte marquée comme vérifiée.",
+    "card_unknown_admin": "un administrateur supprimé",
+    "card_verified": "Carte vérifiée le $date par $admin",
+    "card_submitted": "Carte reçue le $date, à vérifier",
+    "card_submitted_previous": "Carte reçue le $date, à vérifier (précédente carte vérifiée le $previous par $admin)",
+    "card_requested": "Nouvelle carte demandée le $date : $reason",
+    "card_missing": "Carte d'adhérent manquante",
+    "card_not_required": "Carte d'adhérent non requise (compte antérieur ou créé par un administrateur)",
+    "activity": "Activité",
+    "registered": "Inscrit le $date",
+    "last_seen": "Dernière activité le $date",
+    "observations": "Observations : $count",
+    "nests": "Nids : $count",
+    "mfa_on": "Double authentification activée",
+    "mfa_off": "Double authentification non activée",
+    "actions": "Décision",
+    "approve": "Approuver",
+    "approve_blocked": "Impossible de valider : la carte d'adhérent n'a pas été envoyée.",
+    "reject": "Refuser…",
+    "suspend": "Suspendre…",
+    "reactivate": "Réactiver",
+    "approved_toast": "Compte actif.",
+    "rejected_toast": "Compte refusé.",
+    "suspended_toast": "Compte suspendu.",
+    "reactivated_toast": "Compte réactivé.",
+    "self": "C'est votre compte : vous ne pouvez pas agir dessus."
+  },
+  "reason": {
+    "reject_title": "Refuser $pseudonym",
+    "reject_body": "$pseudonym ne pourra pas se connecter et verra le motif indiqué.",
+    "reject_confirm": "Refuser",
+    "suspend_title": "Suspendre $pseudonym",
+    "suspend_body": "Toutes les sessions de $pseudonym seront fermées et la connexion refusée jusqu'à la réactivation. Ses contenus restent en place.",
+    "suspend_confirm": "Suspendre",
+    "field": "Motif (facultatif)",
+    "help": "Affiché à la personne lors de sa tentative de connexion.",
+    "cancel": "Annuler"
+  },
+  "role": {
+    "title": "Rôle",
+    "sectors": "Secteurs coordonnés",
+    "no_sectors": "Aucun secteur défini.",
+    "save": "Enregistrer le rôle",
+    "saved": "Rôle mis à jour.",
+    "removed_sectors": "Les secteurs seront retirés à l'enregistrement."
+  },
+  "card_screen": {
+    "title": "Carte d'adhérent",
+    "label": "Image de la carte d'adhérent",
+    "hint": "Visible des seuls administrateurs ; chaque consultation est journalisée.",
+    "loading": "Chargement de la carte…",
+    "not_found": "Aucune carte n'est stockée pour ce compte.",
+    "failed": "Impossible d'afficher la carte."
+  }
+}

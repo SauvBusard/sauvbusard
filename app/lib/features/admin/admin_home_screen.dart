@@ -1,0 +1,79 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/qa/qa_id.dart';
+import '../../core/ui/ui.dart';
+import '../../i18n/strings.g.dart';
+import '../settings/settings_page.dart';
+import 'admin_common.dart';
+import 'admin_keys.dart';
+import 'admin_repository.dart';
+
+class AdminHomeScreen extends ConsumerStatefulWidget {
+  const AdminHomeScreen({super.key});
+
+  @override
+  ConsumerState<AdminHomeScreen> createState() => _AdminHomeScreenState();
+}
+
+class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
+  int? _pending;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final count = await ref.read(adminRepositoryProvider).pendingCount();
+      if (mounted) setState(() => _pending = count);
+    } on Object {
+      if (mounted) setState(() => _pending = null);
+    }
+  }
+
+  Future<void> _open(String path) async {
+    await context.push(path);
+    if (mounted) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = t.admin;
+    final pending = _pending;
+    return AdminPage(
+      title: a.title,
+      qaKey: AdminKeys.homeScreen,
+      parent: '/settings',
+      child: SettingsGroup(
+        children: [
+          SbListRow(
+            qaKey: AdminKeys.homeValidations,
+            leading: const Icon(Icons.how_to_reg_outlined),
+            title: a.validations,
+            subtitle: a.validations_hint,
+            trailing: pending == null || pending == 0
+                ? null
+                : QaId(
+                    AdminKeys.homeValidationsCount,
+                    child: SbStatusPill(label: '$pending', tone: SbTone.warning),
+                  ),
+            chevron: true,
+            onTap: () => _open('/admin/validations'),
+          ),
+          SbListRow(
+            qaKey: AdminKeys.homeUsers,
+            leading: const Icon(Icons.groups_outlined),
+            title: a.users,
+            subtitle: a.users_hint,
+            chevron: true,
+            onTap: () => _open('/admin/users'),
+          ),
+        ],
+      ),
+    );
+  }
+}

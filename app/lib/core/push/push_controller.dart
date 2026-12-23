@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/router.dart';
 import '../api/models.dart';
 import '../api/problem.dart';
 import '../auth/session.dart';
@@ -259,8 +260,7 @@ class PushController extends Notifier<PushState> {
     if (!pushEligible(user)) return;
     final path = adminPathForPushRoute(route);
     if (path == null) return;
-    final origin = ref.read(appConfigProvider).origin;
-    unawaited(ref.read(externalNavigatorProvider).open(Uri.parse('$origin$path')));
+    ref.read(routerProvider).go(path);
   }
 }
 
