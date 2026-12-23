@@ -128,6 +128,32 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('rejected account: the login screen leaving shows no second error', (tester) async {
+    await bigSurface(tester);
+    final a = FeatureApp(
+      db,
+      routes({
+        'POST /auth/login': (_) =>
+            problem(403, 'account_rejected', detail: 'Compte de test refusé'),
+      }),
+      session: const SessionSignedOut(),
+    );
+    await a.open(tester, '/login');
+    await type(tester, AuthKeys.loginEmail, 'obs_refuse');
+    await type(tester, AuthKeys.loginPassword, 'Busard-QA-2026!');
+    await tester.ensureVisible(qa(AuthKeys.loginSubmit));
+    await tester.pump();
+    await tester.tap(qa(AuthKeys.loginSubmit));
+    for (var i = 0; i < 40; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await tester.pump(const Duration(milliseconds: 25));
+      expect(qa(AuthKeys.error).evaluate().length, lessThanOrEqualTo(1), reason: 'image $i');
+    }
+    expect(qa(AuthKeys.blockedScreen), findsOneWidget);
+    expect(qa(AuthKeys.error), findsOneWidget);
+    await disposeApp(tester);
+  });
+
   testWidgets('suspended account has its own wording', (tester) async {
     await bigSurface(tester);
     final a = FeatureApp(

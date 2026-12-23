@@ -529,9 +529,12 @@ class SyncService implements SyncEngine {
       } on ApiException catch (e) {
         if (isTransientMediaError(e)) rethrow;
       }
-      await (db.delete(
+      final removed = await (db.delete(
         db.photosLocal,
-      )..where((p) => p.id.equals(photo.id))).go();
+      )..where((p) => p.id.equals(photo.id) & p.deletedAt.isNotNull())).go();
+      if (removed == 0) {
+        await restoreUndoneRemoval(api, TrashType.photo, photo.id);
+      }
     }
   }
 

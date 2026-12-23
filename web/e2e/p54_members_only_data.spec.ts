@@ -140,8 +140,11 @@ test('P54 Données réservées aux membres validés @web-mock', async ({ page, c
 
   await step('P54.09', 'Session morte : reconnexion puis retour sur l’analyse', async () => {
     await signIn(page, 'obs_alice')
+    const background = ['/me/trash', '/me/views'].map((path) => page.waitForResponse((r) => new URL(r.url()).pathname.endsWith(`/api/v1${path}`)))
     await page.goto('/compte')
     await expect(T(page, 'topbar.account')).toBeVisible()
+    await Promise.all(background)
+    await expect.poll(() => mock.calls.filter((c: { status: number }) => c.status === 0).map((c: { path: string }) => c.path)).toEqual([])
     mock.expireAccess()
     mock.setUser(null)
     await T(page, 'sidebar.item.analysis').click()

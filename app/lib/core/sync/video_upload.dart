@@ -79,9 +79,12 @@ class VideoUploader {
       } on ApiException catch (e) {
         if (isTransientMediaError(e)) rethrow;
       }
-      await (db.delete(
+      final removed = await (db.delete(
         db.videosLocal,
-      )..where((v) => v.id.equals(video.id))).go();
+      )..where((v) => v.id.equals(video.id) & v.deletedAt.isNotNull())).go();
+      if (removed == 0) {
+        await restoreUndoneRemoval(api, TrashType.video, video.id);
+      }
     }
   }
 
@@ -102,6 +105,10 @@ class VideoUploader {
       var resyncs = 0;
       var restarted = false;
       while (!server.isReady) {
+        if (!await _stillWanted(video.id)) {
+          await _abandon(video.id);
+          return;
+        }
         if (offset >= video.bytes) {
           if (++resyncs > _maxResyncs) throw const ApiException.unexpected();
           server = await _create(video);
@@ -109,7 +116,14 @@ class VideoUploader {
           continue;
         }
         final length = math.min(chunkBytes, video.bytes - offset);
-        final chunk = await _read(file, offset, length);
+        final Uint8List chunk;
+        try {
+          chunk = await _read(file, offset, length);
+        } on FileSystemException {
+          if (await _stillWanted(video.id)) rethrow;
+          await _abandon(video.id);
+          return;
+        }
         if (chunk.length != length) {
           await _refuse(video, 'upload_checksum_mismatch');
           return;
@@ -141,10 +155,30 @@ class VideoUploader {
           VideoUploadProgress(sent: offset, total: video.bytes),
         );
       }
+      if (!await _stillWanted(video.id)) {
+        await _abandon(video.id);
+        return;
+      }
       await _finish(video, server, file);
     } on ApiException catch (e) {
       if (isTransientMediaError(e, storageFullIsFinal: true)) rethrow;
       await _refuse(video, e.code ?? 'validation');
+    }
+  }
+
+  Future<bool> _stillWanted(String id) async {
+    final row = await (db.select(
+      db.videosLocal,
+    )..where((v) => v.id.equals(id))).getSingleOrNull();
+    return row != null && row.deletedAt == null;
+  }
+
+  Future<void> _abandon(String id) async {
+    onProgress(id, null);
+    try {
+      await api.deleteVideo(id);
+    } on ApiException catch (e) {
+      if (isTransientMediaError(e)) rethrow;
     }
   }
 
