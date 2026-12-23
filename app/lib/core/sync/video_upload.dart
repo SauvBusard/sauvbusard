@@ -79,9 +79,12 @@ class VideoUploader {
       } on ApiException catch (e) {
         if (isTransientMediaError(e)) rethrow;
       }
-      await (db.delete(
+      final removed = await (db.delete(
         db.videosLocal,
-      )..where((v) => v.id.equals(video.id))).go();
+      )..where((v) => v.id.equals(video.id) & v.deletedAt.isNotNull())).go();
+      if (removed == 0) {
+        await restoreUndoneRemoval(api, TrashType.video, video.id);
+      }
     }
   }
 

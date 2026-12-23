@@ -417,7 +417,7 @@ Connecté `obs_alice`.
 | 7 | API : fichiers vidéo invalides | Étape réussie | — |
 | 8 | API : limites et erreurs d'envoi | Étape réussie | — |
 | 9 | Nid : deux vidéos au plus | `nest_detail.video.add` absent | `shell.nav.nests`, `nests.new`, `nest_form.screen`, `nest_form.save`, `nest_detail.screen`, `nest_detail.video.source.camera`, `nest_detail.video.<id>`, `nest_detail.video.limit` |
-| 9b | Nid : supprimer une vidéo puis annuler | Étape réussie | `nest_detail.video.1.delete`, `nest_detail.video.confirm`, `nest_detail.video.1`, `nest_detail.undo` |
+| 9b | Nid : supprimer une vidéo puis annuler | La vidéo revient et reste après la synchro, même si l'annulation tombe pendant l'envoi de la suppression | `nest_detail.video.1.delete`, `nest_detail.video.confirm`, `nest_detail.video.1`, `nest_detail.undo` |
 | 10 | Quota de vidéos atteint | Étape réussie | — |
 | 11 | L'app affiche le refus de quota | « Vidéo refusée » | `capture.fab`, `capture.screen`, `capture.video.add`, `capture.video.source.camera`, `capture.video.thumb`, `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.item.<id>`, `obs_detail.video.0.sync` |
 

@@ -188,6 +188,8 @@ void main() {
       tick(tester);
       await tapQa(tester, 'nest_detail.undo');
       await revealQa(tester, 'nest_detail.video.1');
+      await expectPending(tester, 0, timeout: const Duration(seconds: 40));
+      await revealQa(tester, 'nest_detail.video.1');
     });
     qaFinish();
   });
