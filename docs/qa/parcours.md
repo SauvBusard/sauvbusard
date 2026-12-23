@@ -99,7 +99,7 @@ Format : n° | action humaine | résultat visible attendu | clé(s). « (test) �
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Mauvais mot de passe | « Pseudonyme ou mot de passe incorrect » | `auth.error` |
-| 2 | Bon mot de passe | Étape réussie | `auth.login.password`, `auth.login.email`, `auth.login.submit`, `shell.nav.map` |
+| 2 | Bon mot de passe | Pseudonyme et mot de passe dans un même groupe d'autoremplissage, indices `username` et `password` ; étape réussie | `auth.login.password`, `auth.login.email`, `auth.login.submit`, `shell.nav.map` |
 | 3 | Se connecter avec un compte à re-consentir | Étape réussie | `consent.screen` |
 | 4 | Accepter la nouvelle politique | `consent.screen` absent | `consent.accept`, `shell.nav.map` |
 
@@ -478,9 +478,9 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Activer : mot de passe puis QR et clé | « Double authentification inactive » | `security.mfa.status`, `security.mfa.enable`, `security.mfa.password`, `security.mfa.password.submit`, `security.mfa.qr`, `security.mfa.secret` |
-| 2 | Premier code : codes de secours, 2FA active | « Double authentification active » | `security.mfa.code`, `security.mfa.confirm`, `auth.recovery_codes.list`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `security.mfa.status` |
-| 3 | Reconnexion avec le code de l'application | Étape réussie | `shell.nav.map` |
+| 1 | Activer : mot de passe puis QR et clé | « Double authentification inactive » ; bouton « Ajouter à mon gestionnaire de mots de passe » (ouvre l'URI `otpauth://`) | `security.mfa.status`, `security.mfa.enable`, `security.mfa.password`, `security.mfa.password.submit`, `security.mfa.qr`, `security.mfa.secret`, `security.mfa.open_app` |
+| 2 | Premier code saisi avec une espace (« 123 456 », comme un collage), sans toucher « Activer » | Champ unique, indice `oneTimeCode`, clavier numérique, dans un groupe d'autoremplissage ; envoi automatique au 6ᵉ chiffre : codes de secours, « Double authentification active » | `security.mfa.code`, `security.mfa.confirm`, `auth.recovery_codes.list`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `security.mfa.status` |
+| 3 | Reconnexion avec le code de l'application, sans toucher « Valider » | Champ du code : indice `oneTimeCode`, clavier numérique ; envoi automatique au 6ᵉ chiffre ; étape réussie | `auth.mfa.screen`, `auth.mfa.code`, `shell.nav.map` |
 | 4 | Code faux | « Code incorrect » | `auth.error` |
 | 5 | Code de secours | Étape réussie | `auth.mfa.use_recovery`, `auth.mfa.code`, `auth.mfa.submit`, `shell.nav.map` |
 | 6 | Hors ligne : relance sans code | `auth.mfa.screen` absent | `shell.nav.map`, `shell.nav.mine` |
@@ -613,7 +613,7 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | # | Action | Attendu | testid |
 |---|---|---|---|
 | 1 | `/connexion`, `obs_alice` / `mauvais-mdp-123`, `Entrée` | « Pseudonyme ou mot de passe incorrect » ; focus sur le mot de passe | `auth.login.login`, `auth.login.password`, `auth.error` |
-| 2 | `admin_dan`, bon mot de passe | Étape « Code de l'application d'authentification » ; code faux → « Code incorrect » ; code juste → `/carte`, groupe Administration avec pastilles | `auth.mfa.screen`, `auth.mfa.code`, `auth.mfa.submit`, `auth.error`, `sidebar.group.admin` |
+| 2 | `admin_dan`, bon mot de passe ; code faux saisi ; code juste collé « 123 456 » | Étape « Code de l'application d'authentification » : un seul champ `autocomplete="one-time-code"`, `inputmode="numeric"`, `pattern="[0-9]*"`, `maxlength="6"`, `name="totp"`, champ caché `username` = `admin_dan` ; chaque code part seul au 6ᵉ chiffre ; code faux → « Code incorrect » ; code collé avec l'espace → `/carte`, groupe Administration avec pastilles | `auth.mfa.screen`, `auth.mfa.code`, `auth.mfa.username`, `auth.error`, `sidebar.group.admin` |
 | 3 | (test) Lire cookies et stockage du navigateur | `sb_refresh` `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth` ; aucun jeton dans `localStorage` ni `sessionStorage` ; aucune clé `sb.u.*` contenant une coordonnée | — |
 | 4 | Recharger la page | Toujours connecté, même vue | `topbar.account` |
 | 5 | Ouvrir un second onglet sur `/nids` ; (test) pendant 30 s (`ACCESS_TOKEN_TTL_S=5`) les deux onglets font des requêtes | Les deux restent connectés ; (test) aucun `refresh_reused` dans `server.log`, une seule famille | `ws.table` |
@@ -622,9 +622,9 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | 8 | Se connecter `obs_ancien` | Écran bloquant « Nouvelle politique de confidentialité », aucune navigation ; « J'accepte » → `/carte` | `gate.consent`, `gate.consent.accept`, `ws.map` |
 | 9 | Se connecter `obs_regles` | Écran des nouvelles règles ; « J'accepte » → `/carte` | `gate.terms`, `gate.terms.accept` |
 | 10 | Se connecter `obs_suspendu` (puis `obs_refuse`, étape 10b) | « Compte suspendu » ; pour `obs_refuse` : « Compte refusé : Compte de test refusé » (le seed est généré à la date du jour par `qa/run.sh`, la rétention ne le supprime pas) | `auth.error` |
-| 11 | « Créer un compte » : pseudonyme `qa_web_<run>`, mot de passe `court` puis `Busard-QA-2026!`, note « Bénévole fictif », cocher la politique seulement | « 10 caractères minimum » puis disparu ; bouton désactivé tant que les règles ne sont pas cochées ; (test) `setInputFiles` avec `membership_card.jpg` : aperçu, bouton encore désactivé (règles) | `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.note`, `auth.register.consent`, `auth.register.rules`, `auth.register.submit`, `auth.register.card.input`, `auth.register.card.preview` |
+| 11 | « Créer un compte » : pseudonyme `qa_web_<run>`, mot de passe `court` puis `Busard-QA-2026!`, note « Bénévole fictif », cocher la politique seulement | Pseudonyme `autocomplete="username"`, mot de passe `autocomplete="new-password"` et `passwordrules="minlength: 10; maxlength: 128;"` ; « 10 caractères minimum » puis disparu ; bouton désactivé tant que les règles ne sont pas cochées ; (test) `setInputFiles` avec `membership_card.jpg` : aperçu, bouton encore désactivé (règles) | `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.note`, `auth.register.consent`, `auth.register.rules`, `auth.register.submit`, `auth.register.card.input`, `auth.register.card.preview` |
 | 12 | Cocher les règles, « Créer mon compte » | 10 codes de secours et « Carte d'adhérent envoyée. » ; « Continuer » actif après « J'ai noté mes codes » ; puis écran d'attente : « Carte d'adhérent envoyée le … », pas de groupe Terrain, Compte accessible | `auth.recovery_codes.screen`, `auth.recovery_codes.list`, `auth.recovery_codes.card_status`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `gate.pending`, `gate.pending.card.status`, `sidebar.group.field` (absent) |
-| 13 | Se déconnecter ; « Mot de passe oublié » : `obs_bruno`, un de ses codes de secours, nouveau mot de passe | Connecté, `/carte` | `auth.login.forgot`, `auth.recover.login`, `auth.recover.code`, `auth.recover.new_password`, `auth.recover.submit`, `ws.map` |
+| 13 | Se déconnecter ; « Mot de passe oublié » : `obs_bruno`, un de ses codes de secours, nouveau mot de passe | Pseudonyme `username`, code `autocomplete="off"`, nouveau mot de passe `new-password` avec `passwordrules` ; connecté, `/carte` | `auth.login.forgot`, `auth.recover.login`, `auth.recover.code`, `auth.recover.new_password`, `auth.recover.submit`, `ws.map` |
 | 14 | Se déconnecter ; se connecter `obs_alice` sans cocher « Rester connecté » ; (test) lire le cookie | `sb_refresh` expire dans 24 h ; aucune coupure après 2 h d'inactivité | `auth.login.remember` |
 | 15 | Se déconnecter ; se connecter `obs_alice` en cochant « Rester connecté » ; (test) lire le cookie, puis rafraîchir | `sb_refresh` expire dans 30 jours, repoussé de 30 jours à chaque rafraîchissement | `auth.login.remember` |
 | 16 | `admin_dan` (session 2FA) : palette, « Actualiser les données » ; puis `obs_alice` : palette, taper « actualiser » | Toast « Actualisation des données lancée. » ; pour `obs_alice`, l'action n'existe pas | `palette.action.refresh_snapshot`, `toast` |
@@ -752,16 +752,17 @@ Connectée `obs_alice` (après P39, qui a mis des éléments en corbeille).
 | # | Action | Attendu | testid |
 |---|---|---|---|
 | 1 | `/compte` : nom affiché « Alice Fictive Test » (le seed porte déjà « Alice Fictive » : le bouton « Enregistrer » reste désactivé sans modification), enregistrer | Nom affiché dans le menu du compte | `account.display_name`, `account.save` |
-| 2 | `/compte/securite` > « Activer la double authentification », mot de passe | QR code (SVG local) et clé | `account.mfa.enable`, `account.mfa.password`, `account.mfa.qr`, `account.mfa.secret` |
-| 3 | Code calculé par le test, valider | 10 codes de secours avec « Copier » et « Télécharger » ; « Double authentification active » | `account.mfa.code`, `account.mfa.confirm`, `auth.recovery_codes.list`, `auth.recovery_codes.download`, `account.mfa.status` |
-| 4 | Se déconnecter, se reconnecter | Étape du code ; code juste → dernière vue | `auth.mfa.code`, `auth.mfa.submit` |
-| 5 | « Régénérer mes codes de secours » (mot de passe et code) ; journal de sécurité | Nouvelle liste ; événements récents en tête | `account.recovery.regenerate`, `account.security_events.row.0` |
+| 2 | `/compte/securite` > « Activer la double authentification », mot de passe ; « Copier la clé » | Champ caché `username` = `obs_alice` (masqué sans `display: none`), mot de passe `current-password` ; QR code (SVG local) ; « Ajouter à mon gestionnaire » pointe sur `otpauth://totp/SauvBusard:obs_alice?secret=<clé>&issuer=SauvBusard&algorithm=SHA1&digits=6&period=30` ; clé affichée par groupes de 4, identique au `secret` du lien ; presse-papiers = clé ; champ du code unique `one-time-code` | `account.mfa.enable`, `account.mfa.username`, `account.mfa.password`, `account.mfa.qr`, `account.mfa.add_to_manager`, `account.mfa.secret`, `account.mfa.copy_secret`, `account.mfa.code` |
+| 3 | Coller le code calculé par le test sous la forme « 123 456 », sans valider | Envoi automatique : 10 codes de secours avec « Copier » et « Télécharger » ; « Double authentification active » | `account.mfa.code`, `auth.recovery_codes.list`, `auth.recovery_codes.download`, `account.mfa.status` |
+| 4 | Se déconnecter, se reconnecter ; basculer sur le code de secours puis revenir ; saisir le code | Connexion : pseudonyme `id="username" name="username" autocomplete="username"`, mot de passe `id="current-password" name="password" autocomplete="current-password"`, bouton `type="submit"` ; étape du code : un seul champ `one-time-code`, champ caché `username` = `obs_alice` ; code de secours `name="recovery" autocomplete="off"` ; code juste envoyé seul → dernière vue | `auth.login.login`, `auth.login.password`, `auth.login.submit`, `auth.mfa.code`, `auth.mfa.username`, `auth.mfa.use_recovery` |
+| 5 | « Régénérer mes codes de secours » (mot de passe puis code, envoi automatique) ; journal de sécurité | Nouvelle liste ; événements récents en tête | `account.recovery.regenerate`, `account.recovery.password`, `account.recovery.code`, `account.security_events.row.0` |
 | 6 | « Désactiver » (mot de passe et code) | « Double authentification inactive » | `account.mfa.disable`, `account.mfa.status` |
 | 7 | `/corbeille` | Éléments supprimés, jours restants ; « Restaurer » une observation → revenue dans `/observations` | `trash.screen`, `trash.row.<id>`, `trash.row.<id>.days_left`, `trash.restore.<id>` |
 | 8 | « Supprimer définitivement » une photo, confirmer ; puis « Vider la corbeille », confirmer | Corbeille vide ; (test) fichiers absents du stockage | `trash.purge.<id>`, `trash.empty`, `confirm.ok`, `trash.empty_state` |
 | 9 | `/compte/donnees` > « Télécharger mes données » | JSON téléchargé ; (test) contient `saved_views` (P38) et rien d'un autre utilisateur | `account.export` |
 | 10 | `/compte/preferences` : thème sombre, densité confortable, raccourcis à une touche désactivés ; taper `g` puis `o` | Thème appliqué ; aucune navigation | `account.prefs.theme.dark`, `account.prefs.density.comfortable`, `account.prefs.shortcuts` |
 | 11 | Compte jetable (créé par le test) : `/compte/donnees` > « Supprimer mon compte », « Conserver mes observations anonymement », mot de passe ; se reconnecter | Écran « Suppression prévue le <date + 28 j> » ; « Annuler la suppression » → retour sur la page demandée | `account.delete`, `account.delete.mode.anonymise`, `account.delete.password`, `account.delete.confirm`, `gate.deletion`, `gate.deletion.cancel` |
+| 12 | `/compte/securite`, section « Mot de passe » | Vrai formulaire ; champ caché `username` = `obs_jetable` ; actuel `current-password` ; nouveau et confirmation `new-password` avec `passwordrules="minlength: 10; maxlength: 128;"` ; bouton `type="submit"` | `account.password.username`, `account.password.current`, `account.password.new`, `account.password.confirm`, `account.password.submit` |
 
 ### P44 Communauté, signalement et masquage au bureau — web
 
@@ -1104,6 +1105,21 @@ Non automatisé : 1, 2, 3, 4, 5, 6 (client MCP réel ; garde-fous couverts par `
 | 5 | Demander une écriture (`DELETE FROM nests`, `COPY nests TO 'x.csv'`, `ATTACH`) | Refus du serveur MCP avec un message clair ; aucune requête d'écriture n'atteint l'API ; `run_query` suivant fonctionne | |
 | 6 | Révoquer le jeton sur le site, puis demander `refresh_snapshot`, puis `run_query` | `refresh_snapshot` signale le jeton refusé (invalide, expiré ou révoqué) ; le cache local est effacé (dossier `sauvbusard-mcp` vide de données) ; `run_query` refuse faute de données ; la ligne du jeton est révoquée sur le site | `account.tokens.revoke.<id>`, `account.tokens.confirm` |
 
+### P67 Gestionnaires de mots de passe sur appareil réel — app, web, manuel
+
+Scénario manuel : aucun gestionnaire de mots de passe ne tourne en CI. Les attributs, indices, champ unique, collage, envoi automatique, `finishAutofillContext` et fichiers `/.well-known/` sont vérifiés automatiquement (P02, P30, P36, P43, tests unitaires `web/src/app/autofill.test.ts`, `app/test/features/auth/autofill_test.dart`, contrôle `docker-build` de la CI). Prérequis : production ou préproduction sur `bird.bb-bbb.com` avec `APPLE_TEAM_ID` et `ANDROID_PLAY_SIGNING_SHA256` renseignés (`docs/autofill.md`), app installée depuis TestFlight / l'App Store et depuis Google Play, compte fictif `obs_test_gm`.
+
+Non automatisé : 1, 2, 3, 4, 5, 6 (gestionnaire de mots de passe réel).
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Safari (macOS ou iOS) : créer un compte sur le site, accepter le mot de passe proposé par Mots de passe d'Apple | Mot de passe fort proposé (10 à 128 caractères), enregistré avec le pseudonyme pour `bird.bb-bbb.com` | `auth.register.password` |
+| 2 | iPhone, app : écran de connexion, toucher le pseudonyme | La barre du clavier propose l'identifiant enregistré à l'étape 1 (Associated Domains) ; un toucher remplit pseudonyme et mot de passe | `auth.login.email`, `auth.login.password` |
+| 3 | Site puis app : activer la 2FA, « Ajouter à mon gestionnaire » | Mots de passe d'Apple ouvre la fiche du compte et ajoute le code de validation ; le code proposé au-dessus du clavier remplit le champ et valide seul | `security.mfa.open_app` |
+| 4 | Se reconnecter (site et app) avec la 2FA | Le code de Mots de passe d'Apple est proposé sur le champ du code et l'envoie seul | `auth.mfa.code` |
+| 5 | Android, Proton Pass (puis Bitwarden) comme service d'autoremplissage : connexion dans l'app, puis sur le site dans Chrome | Proposition d'enregistrer après la connexion de l'app ; identifiant proposé sur le site et inversement (assetlinks) ; code TOTP proposé sur le champ unique | `auth.login.email`, `auth.mfa.code` |
+| 6 | Navigateur de bureau avec 1Password ou Bitwarden : changer le mot de passe sur `/compte/securite` | Le gestionnaire met à jour l'entrée du bon pseudonyme (champ caché `username`) et propose un mot de passe respectant `passwordrules` | |
+
 ### P53 Données réservées aux membres et jetons d'accès personnels — serveur
 
 Décision du propriétaire du 2026-12-22 (`docs/analytics.md` §0, `docs/architecture.md` §8.8 et §10). Tests de `server/tests/members_only.rs` sauf mention ; seed minimal, snapshot généré, `CORS_ORIGINS` = une origine de site fictive.
@@ -1259,6 +1275,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : import de photos par glisser-déposer (jpegli WASM), retouche, HEIC refusé, vidéo WebCodecs, visionneuse, photothèque | P41 |
 | Web : analyse avancée, intervalles, filtre croisé, comparaison interannuelle, effort | P42 |
 | Web : compte, 2FA, codes de secours, corbeille, export RGPD, préférences, suppression du compte | P43 |
+| Gestionnaires de mots de passe : jetons `autocomplete`, `passwordrules`, champ caché `username`, champ TOTP unique, collage « 123 456 », envoi automatique, lien `otpauth://`, indices d'autoremplissage de l'app, `finishAutofillContext`, `/.well-known/` (manuel sur appareil réel : P67) | P02, P30, P36, P43, P67 |
 | Web : votes, profils, signalement, masquage, itinéraire, envoi au téléphone | P44 |
 | Web : rôles, positions exactes, recherche sur tous les nids, export sans contact, obligation 2FA, journal des téléchargements | P45 |
 | Web : clavier seul, focus, mouvement réduit, thème sombre, 1024 et 390 px, zoom 200 %, noms accessibles | P46 |

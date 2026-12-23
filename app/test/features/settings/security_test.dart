@@ -85,12 +85,12 @@ void main() {
     expect(qa(SettingsKeys.mfaCode), findsOneWidget);
 
     await type(tester, SettingsKeys.mfaCode, '000000');
-    await tapQa(tester, SettingsKeys.mfaConfirm);
+    await settle(tester);
     expect(find.text('Code incorrect'), findsOneWidget);
     expect(qa('auth.recovery_codes.screen'), findsNothing);
 
     await type(tester, SettingsKeys.mfaCode, server.goodCode);
-    await tapQa(tester, SettingsKeys.mfaConfirm);
+    await settle(tester);
     expect(qa('auth.recovery_codes.screen'), findsOneWidget);
     expect(find.textContaining(recoveryCodes.first), findsWidgets);
     expect(app.container(tester).read(currentUserProvider)!.totpEnabled, isTrue);
@@ -142,6 +142,26 @@ void main() {
     final navigator = app.container(tester).read(externalNavigatorProvider) as RecordingExternalNavigator;
     await tapQa(tester, SettingsKeys.mfaOpenApp);
     expect(navigator.last.toString(), otpauthUri);
+    await disposeApp(tester);
+  });
+
+  testWidgets('the setup code takes a pasted spaced code, submits itself and lives in an autofill group', (tester) async {
+    await tallScreen(tester, height: 2400);
+    final app = appFor();
+    await app.open(tester, '/settings/security');
+    await tapQa(tester, SettingsKeys.mfaEnable);
+    final password = tester.widget<EditableText>(find.descendant(of: qa(SettingsKeys.mfaPassword), matching: find.byType(EditableText)));
+    expect(password.autofillHints, [AutofillHints.password]);
+    await type(tester, SettingsKeys.mfaPassword, server.password);
+    await tapQa(tester, SettingsKeys.mfaPasswordSubmit);
+    expect(find.text('Ajouter à mon gestionnaire de mots de passe'), findsOneWidget);
+    final code = find.descendant(of: qa(SettingsKeys.mfaCode), matching: find.byType(EditableText));
+    expect(tester.widget<EditableText>(code).autofillHints, [AutofillHints.oneTimeCode]);
+    expect(tester.widget<EditableText>(code).keyboardType, TextInputType.number);
+    expect(find.ancestor(of: qa(SettingsKeys.mfaCode), matching: find.byType(AutofillGroup)), findsOneWidget);
+    await type(tester, SettingsKeys.mfaCode, '${server.goodCode.substring(0, 3)} ${server.goodCode.substring(3)}');
+    await settle(tester);
+    expect(qa('auth.recovery_codes.screen'), findsOneWidget);
     await disposeApp(tester);
   });
 

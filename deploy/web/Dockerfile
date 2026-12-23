@@ -33,10 +33,13 @@ RUN apk upgrade --no-cache
 COPY --from=caddy /caddy /usr/bin/caddy
 RUN adduser -D -u 10001 www && chown -R www /srv
 COPY deploy/web/Caddyfile /etc/caddy/Caddyfile
+COPY deploy/web/well-known.sh /usr/local/bin/well-known
 COPY --from=site /w/web/dist/ /srv/
+RUN install -d -o www /srv/.well-known
 USER www
 ENV XDG_DATA_HOME=/tmp/caddy-data \
     XDG_CONFIG_HOME=/tmp/caddy-config
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s CMD ["wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+ENTRYPOINT ["well-known"]
 CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

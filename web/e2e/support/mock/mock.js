@@ -597,7 +597,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (target.current) current = null;
       return noContent();
     }
-    if (p === '/me/2fa/setup' && method === 'POST') return auth() ? json(200, { secret: 'JBSWY3DPEHPK3PXP', otpauth_uri: `otpauth://totp/SauvBusard:${current.pseudonym}?secret=JBSWY3DPEHPK3PXP&issuer=SauvBusard` }) : undefined;
+    if (p === '/me/2fa/setup' && method === 'POST') return auth() ? json(200, { secret: 'JBSWY3DPEHPK3PXP', otpauth_uri: `otpauth://totp/SauvBusard:${current.pseudonym}?secret=JBSWY3DPEHPK3PXP&issuer=SauvBusard&algorithm=SHA1&digits=6&period=30` }) : undefined;
     if (p === '/me/2fa/enable' && method === 'POST') {
       if (!auth()) return;
       if (String(body?.code) !== TOTP) return problem(401, 'mfa_invalid');
