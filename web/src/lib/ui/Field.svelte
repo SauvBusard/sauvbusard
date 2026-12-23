@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { helpTipComponent } from '../glossary/tipContext';
   import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
-  import HelpTip from '../glossary/LazyHelpTip.svelte';
 
   let {
     id,
@@ -27,6 +27,8 @@
     children: Snippet<[{ describedby: string | undefined; invalid: boolean }]>;
   } = $props();
 
+  const Tip = helpTipComponent();
+
   const describedby = $derived([help ? `${id}-help` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined);
 </script>
 
@@ -36,7 +38,7 @@
       <label for={id}>
         {label}{#if required}<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (obligatoire)</span>{/if}
       </label>
-      {#if tip}<HelpTip field={tip} />{/if}
+      {#if tip && Tip}<Tip field={tip} />{/if}
     </span>
     {#if counter}<span class="counter tnum" aria-live="polite">{counter}</span>{/if}
   </div>

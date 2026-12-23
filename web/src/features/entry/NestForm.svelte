@@ -1,4 +1,6 @@
 <script lang="ts">
+  import HelpTip from '../../lib/glossary/HelpTip.svelte';
+  import { provideHelpTip } from '../../lib/glossary/tipContext';
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { codeHint, fieldHelp, fieldLabel, glossaryOptions, type ListId } from '../../lib/glossary';
   import { fieldMessage, problemMessage } from '../../lib/session/problem';
@@ -36,6 +38,8 @@
   import { distanceLabel, loadGazetteer, type Gazetteer } from './places';
   import { loadFullReference, toOptions, type FullReference } from './refdata';
   import { TID } from './testids';
+
+  provideHelpTip(HelpTip);
 
   let ref = $state<FullReference | null>(null);
   let loadError = $state<Error | null>(null);

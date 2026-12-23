@@ -1,7 +1,6 @@
 <script lang="ts">
   import { formatDate } from '../lib/ui/format';
   import type { Component } from 'svelte';
-  import BookOpenIcon from '@lucide/svelte/icons/book-open';
   import CircleDotIcon from '@lucide/svelte/icons/circle-dot';
   import CopyIcon from '@lucide/svelte/icons/copy';
   import DiamondIcon from '@lucide/svelte/icons/diamond';
@@ -134,7 +133,7 @@
       { id: 'toggle_theme', label: 'Basculer le thème', icon: SunMoonIcon, run: toggleTheme },
       { id: 'shortcuts', label: 'Afficher les raccourcis', icon: KeyboardIcon, shortcut: '?', run: onshortcuts },
       session.me && { id: 'help', label: 'Aide et tutoriels', icon: CircleQuestionMarkIcon, shortcut: 'h', run: openTutorial },
-      session.me && { id: 'glossary', label: 'Glossaire', icon: BookOpenIcon, run: () => navigate('/glossaire') },
+      session.me && { id: 'glossary', label: 'Glossaire', icon: CircleQuestionMarkIcon, run: () => navigate('/glossaire') },
       session.me && feedbackEnabled() && { id: 'feedback', label: 'Signaler un problème ou donner un avis', icon: MessageSquareWarningIcon, run: openFeedback },
       ...chaptersFor(viewerOf(session.me, !!session.gate)).map((c) => ({ id: `tour_${c.id}`, label: `Tutoriel : ${c.title}`, icon: GraduationCapIcon, run: () => startTutorial(c.id) })),
     ].filter(Boolean) as { id: string; label: string; icon: Component; shortcut?: string; run: () => void }[],

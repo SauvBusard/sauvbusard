@@ -1,4 +1,6 @@
 <script lang="ts">
+  import HelpTip from '../../lib/glossary/HelpTip.svelte';
+  import { provideHelpTip } from '../../lib/glossary/tipContext';
   import { fieldLabel } from '../../lib/glossary';
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { problemMessage } from '../../lib/session/problem';
@@ -53,6 +55,8 @@
   import PointMap from './PointMap.svelte';
   import { loadFullReference, toOptions, type FullReference } from './refdata';
   import { TID } from './testids';
+
+  provideHelpTip(HelpTip);
 
   let { record = null, returnTo = '/observations' }: { record?: ObservationRecord | null; returnTo?: string } = $props();
 

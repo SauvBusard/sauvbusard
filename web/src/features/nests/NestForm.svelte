@@ -1,4 +1,6 @@
 <script lang="ts">
+  import HelpTip from '../../lib/glossary/HelpTip.svelte';
+  import { provideHelpTip } from '../../lib/glossary/tipContext';
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { onMount, untrack } from 'svelte';
   import { applyPlace, emptyAutoState, isAuto, markEdited, observePlace, onlinePlace, placeDiffers, type AutoState } from '../entry/autofill';
@@ -21,6 +23,8 @@
   import { nestWarnings } from './lifecycle';
   import { TID } from './testids';
   import type { NestDetailRecord } from './types';
+
+  provideHelpTip(HelpTip);
 
   let { nest, canContact, onchanged }: { nest: NestDetailRecord; canContact: boolean; onchanged: () => Promise<void> | void } = $props();
 
