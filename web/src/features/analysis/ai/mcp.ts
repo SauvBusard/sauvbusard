@@ -2,7 +2,7 @@ import { MCP_CLIENTS, MCP_VERSION } from './mcp.gen';
 
 export const MCP_RELEASE = `mcp-v${MCP_VERSION}`;
 
-export const MCP_RELEASED = false;
+export const MCP_RELEASED = true;
 
 export interface McpSetup {
   id: string;
