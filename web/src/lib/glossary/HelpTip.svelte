@@ -6,7 +6,10 @@
 
   const glossaryHref = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/glossaire`;
 
-  let { field }: { field: string } = $props();
+  let { field: source }: { field: string } = $props();
+
+  const field = $derived(source.split('#')[0]!);
+  const scope = $derived(source.split('#')[1]);
 
   let open = $state(false);
   const id = $derived(fieldId(field));
@@ -20,7 +23,7 @@
 {#if id && entry}
   <Popover bind:open fixed label={`Aide : ${entry.label}`} testid={TID.popover}>
     {#snippet trigger({ toggle, expanded, controls })}
-      <button type="button" class="tip" aria-label={`Aide : ${entry.label}`} aria-haspopup="dialog" aria-expanded={expanded} aria-controls={controls} data-testid={TID.help(id)} onclick={toggle}>
+      <button type="button" class="tip" aria-label={`Aide : ${entry.label}`} aria-haspopup="dialog" aria-expanded={expanded} aria-controls={controls} data-testid={scope ? `${TID.help(id)}.${scope}` : TID.help(id)} onclick={toggle}>
         <CircleQuestionMarkIcon size={14} strokeWidth={2} aria-hidden="true" />
       </button>
     {/snippet}

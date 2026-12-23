@@ -311,8 +311,8 @@
         <section aria-labelledby="s-brood">
           <h2 id="s-brood">Ponte et jeunes</h2>
           <div class="three">
-            <NumberField label="Œufs" bind:value={draft.eggsCount} min={0} step={1} error={errors.eggsCount} />
-            <NumberField label="Poussins (max)" bind:value={draft.chicksMax} min={0} step={1} error={errors.chicksMax} />
+            <NumberField label="Nombre d’œufs" bind:value={draft.eggsCount} min={0} step={1} error={errors.eggsCount} />
+            <NumberField label="Poussins (maximum)" bind:value={draft.chicksMax} min={0} step={1} error={errors.chicksMax} />
             <div class="drone">
               <Switch label={fieldLabel('drone_used')} tip="drone_used" help={fieldHelp('drone_used')} bind:checked={draft.droneUsed} />
               {#if draft.droneUsed}<NumberField label={fieldLabel('drone_flights')} tip="drone_flights" help={fieldHelp('drone_flights')} bind:value={draft.droneFlights} min={0} step={1} error={errors.droneFlights} />{/if}
@@ -338,17 +338,17 @@
           <div class="adults">
             <fieldset>
               <legend>Mâle</legend>
-              <Select label={fieldLabel('adult_identity')} tip="adult_identity" help={fieldHelp('adult_identity')} bind:value={draft.maleIdentity} options={toOptions(ref.adult_identities)} />
-              <TextField label={fieldLabel('tag_code')} tip="tag_code" help={fieldHelp('tag_code')} bind:value={draft.maleTag} error={errors.maleTag} />
+              <Select label={fieldLabel('adult_identity')} tip="adult_identity#male" help={fieldHelp('adult_identity')} bind:value={draft.maleIdentity} options={toOptions(ref.adult_identities)} />
+              <TextField label={fieldLabel('tag_code')} tip="tag_code#male" help={fieldHelp('tag_code')} bind:value={draft.maleTag} error={errors.maleTag} />
               <TextField label="Bague" bind:value={draft.maleRing} error={errors.maleRing} />
-              <Checkbox bind:checked={draft.maleMelanistic} label={fieldLabel('melanistic')} tip="melanistic" help={fieldHelp('melanistic')} />
+              <Checkbox bind:checked={draft.maleMelanistic} label={fieldLabel('melanistic')} tip="melanistic#male" help={fieldHelp('melanistic')} />
             </fieldset>
             <fieldset>
               <legend>Femelle</legend>
-              <Select label={fieldLabel('adult_identity')} tip="adult_identity" help={fieldHelp('adult_identity')} bind:value={draft.femaleIdentity} options={toOptions(ref.adult_identities)} />
-              <TextField label={fieldLabel('tag_code')} tip="tag_code" help={fieldHelp('tag_code')} bind:value={draft.femaleTag} error={errors.femaleTag} />
+              <Select label={fieldLabel('adult_identity')} tip="adult_identity#female" help={fieldHelp('adult_identity')} bind:value={draft.femaleIdentity} options={toOptions(ref.adult_identities)} />
+              <TextField label={fieldLabel('tag_code')} tip="tag_code#female" help={fieldHelp('tag_code')} bind:value={draft.femaleTag} error={errors.femaleTag} />
               <TextField label="Bague" bind:value={draft.femaleRing} error={errors.femaleRing} />
-              <Checkbox bind:checked={draft.femaleMelanistic} label={fieldLabel('melanistic')} tip="melanistic" help={fieldHelp('melanistic')} />
+              <Checkbox bind:checked={draft.femaleMelanistic} label={fieldLabel('melanistic')} tip="melanistic#female" help={fieldHelp('melanistic')} />
             </fieldset>
           </div>
         </section>
@@ -370,7 +370,7 @@
       </div>
       <aside class="mapcol" aria-label="Carte de pointage">
         <PointMap value={draft.position} onpick={(p: Coordinates) => (draft.position = p)} testid={TID.nest.map} label="Carte : cliquez pour placer le nid" />
-        <p class="legend">Un clic place le point, le marqueur se déplace. Un nid est toujours une donnée sensible : sa position exacte est réservée aux membres vérifiés.</p>
+        <p class="legend">Un clic place le point, le marqueur se déplace. Position exacte, visible seulement des membres validés.</p>
       </aside>
     </div>
 

@@ -72,7 +72,7 @@ void main() {
       await tapQa(tester, 'capture.fab');
       await waitFor(tester, byQa('capture.screen'));
       await chooseOption(tester, 'capture.sex', 'female');
-      await chooseOption(tester, 'capture.behaviour', '3');
+      await chooseOption(tester, 'capture.behaviour', '3', viaSheet: true);
       await tapQa(tester, 'capture.save');
       await waitFor(tester, byQa('capture.saved'));
       await waitToastGone(tester);

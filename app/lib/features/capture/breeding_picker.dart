@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
+import '../../i18n/strings.g.dart';
 import '../glossary/glossary_data.dart';
-import 'behaviour_help_sheet.dart';
+import 'capture_keys.dart';
 
 class BreedingPicker extends StatelessWidget {
   const BreedingPicker({
@@ -18,39 +19,104 @@ class BreedingPicker extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final String qaKey;
 
+  Future<void> _open(BuildContext context) async {
+    final picked = await showBreedingSheet(
+      context,
+      selected: value,
+      qaKey: qaKey,
+    );
+    if (picked != null) onChanged(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final sb = context.sb;
-    return Semantics(
-      container: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final group in breedingGroupIds) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 4),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  breedingGroupLabel(group),
-                  style: sb.text.label.copyWith(color: sb.colors.inkMuted),
-                ),
+    final c = sb.colors;
+    final help = breedingHelp(value);
+    final field = SbPressable(
+      onTap: () => _open(context),
+      haptic: true,
+      radius: SbRadius.m,
+      semanticLabel: '${t.capture.behaviour} : ${behaviourSemantic(value)}',
+      excludeChildSemantics: true,
+      child: Container(
+        constraints: BoxConstraints(minHeight: sb.isSun ? 72 : 64),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(SbRadius.m),
+          border: Border.all(color: c.lineStrong, width: sb.borderWidth),
+        ),
+        child: Row(
+          children: [
+            SbIcon(sbBreedingIcon(value) ?? SbIcons.speciesUnknown, size: 28, color: c.ink),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(breedingLine(value), style: sb.text.label.copyWith(color: c.ink)),
+                  if (help.isNotEmpty)
+                    Text(help, style: sb.text.bodySmall.copyWith(color: c.inkMuted)),
+                ],
               ),
             ),
-            for (final index in codes.breedingIndices)
-              if (breedingGroupOf(index) == group)
-                _Row(
-                  index: index,
-                  selected: index == value,
-                  qaKey: qaKey,
-                  onTap: () => onChanged(index),
-                ),
+            const SizedBox(width: 8),
+            Icon(Icons.expand_more_rounded, size: 24, color: c.inkMuted),
           ],
-        ],
+        ),
       ),
     );
+    return sbQa(qaKey, field);
   }
 }
+
+Future<int?> showBreedingSheet(
+  BuildContext context, {
+  required int selected,
+  required String qaKey,
+}) {
+  return showSbSheet<int>(
+    context: context,
+    title: t.capture.behaviour_sheet_title,
+    builder: (sheet) {
+      final sb = sheet.sb;
+      return sbQa(
+        CaptureKeys.behaviourSheet,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final group in breedingGroupIds) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    breedingGroupLabel(group),
+                    style: sb.text.label.copyWith(color: sb.colors.inkMuted),
+                  ),
+                ),
+              ),
+              for (final index in codes.breedingIndices)
+                if (breedingGroupOf(index) == group)
+                  _Row(
+                    index: index,
+                    selected: index == selected,
+                    qaKey: qaKey,
+                    onTap: () => Navigator.of(sheet).pop(index),
+                  ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}
+
+String behaviourSemantic(int index) => index >= codes.sensitiveBreedingIndex
+    ? t.capture.behaviour_semantic_sensitive(index: index, label: breedingLabel(index))
+    : t.capture.behaviour_semantic(index: index, label: breedingLabel(index));
 
 class _Row extends StatelessWidget {
   const _Row({
@@ -81,9 +147,9 @@ class _Row extends StatelessWidget {
       semanticLabel: behaviourSemantic(index),
       excludeChildSemantics: true,
       child: Container(
-        constraints: BoxConstraints(minHeight: sb.isSun ? 72 : 64),
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        constraints: BoxConstraints(minHeight: sb.isSun ? 64 : 56),
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: selected ? c.selected : c.surface,
           borderRadius: BorderRadius.circular(SbRadius.m),

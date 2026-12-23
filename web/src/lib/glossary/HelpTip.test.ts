@@ -16,6 +16,11 @@ describe('HelpTip', () => {
     expect(render(HelpTip, { props: { field: 'male_melanistic' } }).body).toContain('data-testid="glossary.help.melanistic"');
   });
 
+  it('suffixes the test id with the scope to keep repeated tips unique', () => {
+    expect(render(HelpTip, { props: { field: 'adult_identity#male' } }).body).toContain('data-testid="glossary.help.adult_identity.male"');
+    expect(render(HelpTip, { props: { field: 'adult_identity#female' } }).body).toContain('data-testid="glossary.help.adult_identity.female"');
+  });
+
   it('renders nothing for a field without glossary entry', () => {
     expect(render(HelpTip, { props: { field: 'species' } }).body).not.toContain('button');
   });

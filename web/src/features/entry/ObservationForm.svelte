@@ -129,7 +129,7 @@
 
   function focusField(field: Field) {
     const host = document.querySelector<HTMLElement>(`[data-testid="${IDS[field]}"]`);
-    const target = host?.matches('input, textarea, select') ? host : host?.querySelector<HTMLElement>('input:checked, input, textarea');
+    const target = host?.matches('input, textarea, select, button') ? host : host?.querySelector<HTMLElement>('input:checked, input, textarea');
     target?.focus();
   }
 

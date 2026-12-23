@@ -38,9 +38,7 @@
     "unknown": "Indét."
   },
   "behaviour": "Comportement",
-  "behaviour_help": "Aide sur l'indice de comportement",
-  "behaviour_help_title": "Indices de comportement",
-  "behaviour_help_hint": "Touchez une ligne pour choisir ce comportement.",
+  "behaviour_sheet_title": "Comportement observé",
   "behaviour_semantic": "$label, indice $index",
   "behaviour_semantic_sensitive": "$label, indice $index, observation sensible",
   "details": "Détails",

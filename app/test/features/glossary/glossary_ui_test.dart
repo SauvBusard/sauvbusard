@@ -211,9 +211,13 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('the behaviour list shows each meaning, grouped, without the help', (tester) async {
+  testWidgets('the behaviour sheet shows each meaning, grouped, without the help', (tester) async {
     await open(tester, '/capture');
-    await _reveal(tester, '${CaptureKeys.behaviour}.option.7');
+    await _reveal(tester, CaptureKeys.behaviour);
+    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Vu en période de nidification · 1');
+    await tester.tap(qa(CaptureKeys.behaviour));
+    await settle(tester);
+    await tester.ensureVisible(qa('${CaptureKeys.behaviour}.option.7'));
     for (final group in ['Hors nidification', 'Nidification possible', 'Nidification probable', 'Nidification certaine']) {
       expect(find.textContaining(group, skipOffstage: false), findsWidgets, reason: group);
     }
@@ -224,7 +228,8 @@ void main() {
     expect(_texts(tester, qa('${CaptureKeys.behaviour}.option.none')).first, 'Hors période de nidification');
     await tester.tap(qa('${CaptureKeys.behaviour}.option.7'));
     await settle(tester);
-    expect(find.textContaining('Nid avec œufs · 7', findRichText: true), findsWidgets);
+    expect(qa(CaptureKeys.behaviourSheet), findsNothing);
+    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Nid avec œufs · 7');
     await disposeApp(tester);
   });
 

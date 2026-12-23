@@ -76,6 +76,8 @@ void main() {
     });
 
     await qaStep(tester, 'P03.04', 'Comportement : 5 – Passage de proie', () async {
+      await tapQa(tester, 'capture.behaviour');
+      await waitFor(tester, byQa('capture.behaviour.sheet'));
       await revealQa(tester, 'capture.behaviour.option.5');
       await expectTextIn(
         tester,
@@ -83,7 +85,8 @@ void main() {
         allOf(contains('Passage de proie'), contains('Le mâle apporte une proie')),
       );
       await expectTextIn(tester, 'capture.behaviour.option.8', contains('Nid avec poussins'));
-      await chooseOption(tester, 'capture.behaviour', '5');
+      await tapQa(tester, 'capture.behaviour.option.5');
+      await waitGone(tester, byQa('capture.behaviour.sheet'));
       await expectTextIn(tester, 'capture.behaviour', contains('Passage de proie · 5'));
       await waitFor(tester, byQa('capture.sensitive_hint'));
       await expectTextIn(
@@ -91,14 +94,6 @@ void main() {
         'capture.sensitive_hint',
         contains('Observation sensible : visible des seuls membres vérifiés'),
       );
-    });
-
-    await qaStep(tester, 'P03.04b', 'Aide sur l\'indice de comportement', () async {
-      await tapQa(tester, 'capture.behaviour.help');
-      await waitFor(tester, byQa('capture.behaviour.help.option.2'));
-      await tapQa(tester, 'capture.behaviour.help.option.5');
-      await waitGone(tester, byQa('capture.behaviour.help.option.2'));
-      await expectTextIn(tester, 'capture.behaviour', contains('Passage de proie'));
     });
 
     await qaStep(tester, 'P03.05', 'Marquage : Lu', () async {
