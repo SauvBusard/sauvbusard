@@ -354,7 +354,10 @@ async fn admin_token_cannot_use_two_factor_rights() {
         None,
     )
     .await;
-    assert_eq!((r.status, code(&r)), (StatusCode::FORBIDDEN, "forbidden"));
+    assert_eq!(
+        (r.status, code(&r)),
+        (StatusCode::FORBIDDEN, "mfa_enrolment_required")
+    );
     let got = call(
         &app,
         Method::GET,
@@ -375,9 +378,9 @@ async fn admin_token_cannot_use_two_factor_rights() {
         Some(body),
     )
     .await;
-    assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.body);
-    assert!(
-        ["forbidden", "mfa_enrolment_required"].contains(&code(&r)),
+    assert_eq!(
+        (r.status, code(&r)),
+        (StatusCode::FORBIDDEN, "mfa_enrolment_required"),
         "{}",
         r.body
     );
