@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, type Component } from 'svelte';
-  import { whenHeading } from './app/focus';
+  import { focusLostWithPage, whenHeading } from './app/focus';
   import { documentTitle, safeNext } from './app/match';
   import { layout } from './app/layout.svelte';
   import type { NavContext } from './app/nav';
@@ -167,8 +167,8 @@
     cancelHeading = wait.cancel;
     const h1 = await wait.promise;
     if (!h1 || path !== router.path) return;
-    const now = document.activeElement;
-    if (now && now !== before && now !== document.body && !h1.contains(now)) return;
+    const region = h1.closest('main, #contenu');
+    if (!focusLostWithPage(document.activeElement, document.body, (node) => node === before && !!region?.contains(node))) return;
     if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1');
     h1.focus({ preventScroll: true });
   }
