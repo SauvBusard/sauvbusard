@@ -2,7 +2,7 @@
   import { registerParam } from '../../lib/url/core';
 
   registerParam('membre', { kind: 'id' });
-  registerParam('objet', { kind: 'enum', values: ['observation', 'nest', 'nest_visit', 'nest_chick', 'photo', 'video'] });
+  registerParam('objet', { kind: 'enum', values: ['observation', 'nest', 'nest_visit', 'nest_chick', 'field_day', 'photo', 'video'] });
 </script>
 
 <script lang="ts">

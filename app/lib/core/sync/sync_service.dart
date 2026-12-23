@@ -16,6 +16,7 @@ import 'status_history.dart';
 import 'sync_engine.dart';
 import 'video_upload.dart';
 
+const fieldDayExistsCode = 'field_day_exists';
 const pullCursorKey = 'pull_cursor';
 const syncBatchSize = 200;
 const syncRetryBase = Duration(seconds: 5);
@@ -41,6 +42,7 @@ const _entityOrder = [
   OutboxEntity.observation,
   OutboxEntity.nestVisit,
   OutboxEntity.nestChick,
+  OutboxEntity.fieldDay,
 ];
 
 class _PushItem {
@@ -202,6 +204,11 @@ class SyncService implements SyncEngine {
         return row == null
             ? null
             : _PushItem(entity, id, row.updatedAt, nestChickToPushJson(row));
+      case OutboxEntity.fieldDay:
+        final row = await db.fieldDaysDao.byId(id);
+        return row == null
+            ? null
+            : _PushItem(entity, id, row.updatedAt, fieldDayToPushJson(row));
     }
   }
 
@@ -258,6 +265,7 @@ class SyncService implements SyncEngine {
 
   String _errorText(Object? error) {
     if (error is Map<String, dynamic>) {
+      if (error['code'] == fieldDayExistsCode) return fieldDayExistsCode;
       final errors = error['errors'];
       if (errors is List && errors.isNotEmpty) {
         return errors
@@ -284,6 +292,8 @@ class SyncService implements SyncEngine {
         return (await (db.select(
           db.nestChicks,
         )..where((c) => c.id.equals(id))).getSingleOrNull())?.updatedAt;
+      case OutboxEntity.fieldDay:
+        return (await db.fieldDaysDao.byId(id))?.updatedAt;
     }
   }
 
@@ -308,6 +318,10 @@ class SyncService implements SyncEngine {
       case OutboxEntity.nestChick:
         await (db.update(db.nestChicks)..where((r) => r.id.equals(id))).write(
           NestChicksCompanion(syncError: Value(message)),
+        );
+      case OutboxEntity.fieldDay:
+        await (db.update(db.fieldDays)..where((r) => r.id.equals(id))).write(
+          FieldDaysCompanion(syncError: Value(message)),
         );
     }
   }
@@ -343,6 +357,10 @@ class SyncService implements SyncEngine {
         await db
             .into(db.nestChicks)
             .insertOnConflictUpdate(nestChickFromServer(record));
+      case OutboxEntity.fieldDay:
+        await db
+            .into(db.fieldDays)
+            .insertOnConflictUpdate(fieldDayFromServer(record));
     }
   }
 
@@ -529,9 +547,12 @@ class SyncService implements SyncEngine {
       } on ApiException catch (e) {
         if (isTransientMediaError(e)) rethrow;
       }
-      await (db.delete(
+      final removed = await (db.delete(
         db.photosLocal,
-      )..where((p) => p.id.equals(photo.id))).go();
+      )..where((p) => p.id.equals(photo.id) & p.deletedAt.isNotNull())).go();
+      if (removed == 0) {
+        await restoreUndoneRemoval(api, TrashType.photo, photo.id);
+      }
     }
   }
 

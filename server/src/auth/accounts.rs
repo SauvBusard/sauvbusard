@@ -547,7 +547,13 @@ pub async fn trash_content(
     user_id: &str,
     at: &str,
 ) -> Result<(), sqlx::Error> {
-    for table in ["nests", "observations", "nest_visits", "nest_chicks"] {
+    for table in [
+        "nests",
+        "observations",
+        "nest_visits",
+        "nest_chicks",
+        "field_days",
+    ] {
         let ids: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT id FROM {table} WHERE author_id = ? AND deleted_at IS NULL"
         )))
@@ -576,7 +582,13 @@ pub async fn restore_content(
     trashed_at: &str,
     at: &str,
 ) -> Result<(), sqlx::Error> {
-    for table in ["nests", "observations", "nest_visits", "nest_chicks"] {
+    for table in [
+        "nests",
+        "observations",
+        "nest_visits",
+        "nest_chicks",
+        "field_days",
+    ] {
         let ids: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT id FROM {table} WHERE author_id = ? AND deleted_at = ?"
         )))
@@ -631,6 +643,7 @@ pub async fn erase_user(
             "nest_chicks",
             "observations",
             "nests",
+            "field_days",
         ] {
             sqlx::query(sqlx::AssertSqlSafe(format!(
                 "DELETE FROM {table} WHERE author_id = ?"
@@ -640,6 +653,14 @@ pub async fn erase_user(
             .await?;
         }
     }
+    sqlx::query("UPDATE field_days SET notes = '', updated_by = NULL WHERE author_id = ?")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE field_days SET updated_by = NULL WHERE updated_by = ?")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query(
         "DELETE FROM nest_farmer_contacts WHERE nest_id IN (SELECT id FROM nests WHERE author_id = ?)",
     )

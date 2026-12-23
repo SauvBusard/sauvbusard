@@ -6,6 +6,7 @@ import {
   collectionsOf,
   conflictRows,
   describeFailure,
+  MFA_REQUIRED,
   inverseOf,
   type BatchOperation,
   type BatchResult,
@@ -103,6 +104,15 @@ describe('optimistic updates', () => {
     await p;
     expect(rollback).toHaveBeenCalledTimes(1);
     expect(calls.failures).toEqual(['Modification non autorisée.']);
+  });
+
+  it('tells an admin without a 2FA session why trashing someone else is refused', async () => {
+    const { m, calls } = rig(async (ops) => ops.map((o, index) => ({ index, id: o.id, status: 'forbidden', error: { code: index === 0 ? 'mfa_enrolment_required' : 'forbidden' } }) as BatchResult));
+    const p = m.mutate([op('a', { op: 'delete', changes: undefined, if_match: undefined }), op('b', { op: 'delete', changes: undefined, if_match: undefined })]);
+    await settle();
+    await p;
+    expect(calls.failures).toEqual([MFA_REQUIRED, 'Modification non autorisée.']);
+    expect(MFA_REQUIRED).toContain('Double authentification requise');
   });
 
   it('refuses to write while offline without touching the interface', async () => {

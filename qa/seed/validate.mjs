@@ -34,18 +34,28 @@ check('NestInput', dataset.nests, 'nests')
 check('NestVisitInput', dataset.nest_visits, 'nest_visits')
 check('NestChickInput', dataset.nest_chicks, 'nest_chicks')
 check('SectorInput', dataset.sectors, 'sectors')
+check('FieldDayInput', dataset.field_days, 'field_days')
 
 const userIds = new Set(dataset.users.map((u) => u.id))
 const nestIds = new Set(dataset.nests.map((n) => n.id))
 const obsIds = new Set(dataset.observations.map((o) => o.id))
-const all = [...dataset.users, ...dataset.sectors, ...dataset.observations, ...dataset.nests, ...dataset.nest_visits, ...dataset.nest_chicks, ...dataset.photos, ...dataset.reports]
+const all = [...dataset.users, ...dataset.sectors, ...dataset.observations, ...dataset.nests, ...dataset.nest_visits, ...dataset.nest_chicks, ...dataset.photos, ...dataset.reports, ...dataset.field_days]
 if (new Set(all.map((r) => r.id)).size !== all.length) fail('duplicate ids')
 for (const r of all) if (!/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(r.id)) fail(`not a UUIDv7: ${r.id}`)
-for (const r of [...dataset.observations, ...dataset.nests, ...dataset.nest_visits, ...dataset.nest_chicks]) if (!userIds.has(r.author_id)) fail(`unknown author ${r.author_id}`)
+for (const r of [...dataset.observations, ...dataset.nests, ...dataset.nest_visits, ...dataset.nest_chicks, ...dataset.field_days]) if (!userIds.has(r.author_id)) fail(`unknown author ${r.author_id}`)
 for (const r of [...dataset.nest_visits, ...dataset.nest_chicks]) if (!nestIds.has(r.nest_id)) fail(`unknown nest ${r.nest_id}`)
 for (const v of dataset.votes) if (!obsIds.has(v.observation_id) || !userIds.has(v.voter_id)) fail('dangling vote')
 for (const e of dataset.endorsements) if (!userIds.has(e.user_id) || !userIds.has(e.endorser_id)) fail('dangling endorsement')
 for (const s of dataset.sectors) for (const c of s.coordinator_ids) if (!userIds.has(c)) fail(`unknown coordinator ${c}`)
+const sectorIds = new Set(dataset.sectors.map((s) => s.id))
+const seenDays = new Set()
+for (const f of dataset.field_days) {
+  if (f.sector_id && !sectorIds.has(f.sector_id)) fail(`field day ${f.id}: unknown sector`)
+  if (f.day > '2026-06-15') fail(`field day ${f.id} after the fake clock`)
+  const key = `${f.author_id}|${f.day}`
+  if (seenDays.has(key)) fail(`field day ${f.id}: duplicate day for the author`)
+  seenDays.add(key)
+}
 const STATUSES = ['pending', 'active', 'rejected', 'suspended']
 const REASONS = ['inappropriate', 'harassment', 'personal_data', 'false_data', 'spam', 'other']
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
@@ -54,6 +64,7 @@ for (const u of dataset.users) {
   if (u.password !== 'Busard-QA-2026!') fail(`unexpected password for ${u.pseudonym}`)
   if (!STATUSES.includes(u.status)) fail(`invalid status for ${u.pseudonym}`)
   if (!/^[A-Za-z0-9_]{3,32}$/.test(u.pseudonym)) fail(`invalid pseudonym ${u.pseudonym}`)
+  if ('staff' in u && typeof u.staff !== 'boolean') fail(`staff must be a boolean for ${u.pseudonym}`)
   if (u.created_at && !ISO.test(u.created_at)) fail(`invalid created_at for ${u.pseudonym}`)
   if ((u.status === 'rejected' || u.status === 'suspended') && !u.status_reason) fail(`status_reason missing for ${u.pseudonym}`)
   if (u.status === 'rejected' && !u.status_changed_at) fail(`status_changed_at missing for ${u.pseudonym}`)

@@ -1,8 +1,10 @@
+pub mod national;
 pub mod public;
 
 use crate::app::AppState;
 use crate::auth::extract::AuthUser;
 use crate::domain::actor::Actor;
+use crate::domain::field_days;
 use crate::domain::store;
 use crate::error::{ApiError, ApiResult};
 use crate::routes::util::{Params, flag, int, species};
@@ -12,6 +14,7 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use public::{NestFilter, ObsFilter};
+use sqlx::Row;
 
 pub fn salt(state: &AppState) -> ApiResult<&str> {
     state
@@ -134,9 +137,86 @@ async fn nests_csv(
     ))
 }
 
+const FIELD_DAY_COLUMNS: [&str; 9] = [
+    "day",
+    "pseudonym",
+    "status",
+    "sector",
+    "mode",
+    "km",
+    "counted_km",
+    "hours",
+    "notes",
+];
+
+fn decimal_hours(minutes: i64) -> String {
+    let text = format!("{:.2}", minutes as f64 / 60.0);
+    text.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+fn safe_cell(text: String) -> String {
+    if text.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{text}")
+    } else {
+        text
+    }
+}
+
+async fn field_days_csv(
+    State(state): State<AppState>,
+    AuthUser(actor): AuthUser,
+    RawQuery(raw): RawQuery,
+    Query(p): Query<Params>,
+) -> ApiResult<Response> {
+    let query = crate::routes::field_days::query_of(&p)?;
+    let mut conn = state.pool.acquire().await?;
+    let found = field_days::fetch(&mut conn, &actor, &query, true).await?;
+    let rows: Vec<Vec<serde_json::Value>> = found
+        .iter()
+        .map(|r| {
+            let km: i64 = r.get("km");
+            let mode: String = r.get("mode");
+            let minutes: Option<i64> = r.get("duration_min");
+            vec![
+                r.get::<String, _>("day").into(),
+                safe_cell(
+                    r.get::<Option<String>, _>("author_pseudonym")
+                        .unwrap_or_default(),
+                )
+                .into(),
+                if r.get::<i64, _>("staff") != 0 {
+                    "salarie"
+                } else {
+                    "benevole"
+                }
+                .into(),
+                safe_cell(
+                    r.get::<Option<String>, _>("sector_name")
+                        .unwrap_or_default(),
+                )
+                .into(),
+                mode.clone().into(),
+                km.into(),
+                field_days::counted_km(&mode, km).into(),
+                minutes.map(decimal_hours).unwrap_or_default().into(),
+                safe_cell(r.get::<String, _>("notes")).into(),
+            ]
+        })
+        .collect();
+    drop(conn);
+    record(&state, &actor, "field-days.csv", raw).await?;
+    Ok(attachment(
+        "text/csv; charset=utf-8",
+        "field-days.csv",
+        public::csv_bytes(&FIELD_DAY_COLUMNS, &rows),
+    ))
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/exports/observations.csv", get(observations_csv))
         .route("/exports/observations.geojson", get(observations_geojson))
         .route("/exports/nests.csv", get(nests_csv))
+        .route("/exports/field-days.csv", get(field_days_csv))
+        .merge(national::router())
 }

@@ -40,6 +40,8 @@ import 'p52_membership_card_test.dart' as s_p52_membership_card;
 import 'p57_onboarding_test.dart' as s_p57_onboarding;
 import 'p60_push_test.dart' as s_p60_push;
 import 'p66_history_test.dart' as s_p66_history;
+import 'p68_field_days_test.dart' as s_p68_field_days;
+import 'p64_national_export_test.dart' as s_p64_national_export;
 
 final _scenarios = <String, void Function()>{
   'p00_smoke': s_p00_smoke.main,
@@ -78,6 +80,8 @@ final _scenarios = <String, void Function()>{
   'p57_onboarding': s_p57_onboarding.main,
   'p60_push': s_p60_push.main,
   'p66_history': s_p66_history.main,
+  'p68_field_days': s_p68_field_days.main,
+  'p64_national_export': s_p64_national_export.main,
 };
 
 void main() {

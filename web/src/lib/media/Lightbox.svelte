@@ -14,7 +14,8 @@
   import ZoomOutIcon from '@lucide/svelte/icons/zoom-out';
   import { openReportDialog, toggleBlock } from '../../features/moderation';
   import { downloadBlob } from '../export/download';
-  import { isAdmin } from '../session/index.svelte';
+  import { session } from '../session/index.svelte';
+  import { canEditAnyContent, viewerOf } from '../table/access';
   import IconButton from '../ui/IconButton.svelte';
   import Menu, { type MenuItem } from '../ui/Menu.svelte';
   import { toast } from '../ui/toasts.svelte';
@@ -58,7 +59,7 @@
   let announce = $state('');
 
   const item = $derived(items[index]);
-  const admin = $derived(isAdmin());
+  const admin = $derived(canEditAnyContent(viewerOf(session.me)));
   const canManage = $derived(!!item && (item.mine || admin));
   const canModerate = $derived(!!item && !item.mine);
   const duration = $derived(item?.kind === 'video' ? formatDuration(item.video?.duration_ms) : null);

@@ -1,4 +1,4 @@
-export type TrashType = 'observation' | 'nest' | 'nest_visit' | 'nest_chick' | 'photo' | 'video';
+export type TrashType = 'observation' | 'nest' | 'nest_visit' | 'nest_chick' | 'photo' | 'video' | 'field_day';
 
 export interface TrashItem {
   type: TrashType;
@@ -22,6 +22,7 @@ export const TYPE_LABELS: Record<TrashType, string> = {
   nest_chick: 'Poussin',
   photo: 'Photo',
   video: 'Vidéo',
+  field_day: 'Journée de terrain',
 };
 
 const DAY = 86_400_000;

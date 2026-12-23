@@ -19,7 +19,8 @@ export type SecurityEventKind =
   | 'token_created'
   | 'token_revoked'
   | 'push_device_registered'
-  | 'push_device_removed';
+  | 'push_device_removed'
+  | 'token_write';
 
 export type ReportReason = 'inappropriate' | 'harassment' | 'personal_data' | 'false_data' | 'spam' | 'other';
 
@@ -30,6 +31,8 @@ export interface SecurityEvent {
   reason?: ReportReason | null;
   target_type?: string | null;
   target_id?: string | null;
+  token_name?: string | null;
+  token_action?: 'create' | 'update' | 'trash' | 'restore' | 'status' | null;
 }
 
 export const EVENT_LABELS: Record<SecurityEventKind, string> = {
@@ -54,6 +57,15 @@ export const EVENT_LABELS: Record<SecurityEventKind, string> = {
   token_revoked: 'Jeton d’accès révoqué',
   push_device_registered: 'Appareil de notification ajouté',
   push_device_removed: 'Appareil de notification retiré',
+  token_write: 'Modification via jeton personnel',
+};
+
+const TOKEN_ACTIONS: Record<string, string> = {
+  create: 'création',
+  update: 'modification',
+  trash: 'mise à la corbeille',
+  restore: 'restauration',
+  status: 'changement de statut',
 };
 
 export const REASON_LABELS: Record<ReportReason, string> = {
@@ -68,6 +80,8 @@ export const REASON_LABELS: Record<ReportReason, string> = {
 export const TARGET_LABELS: Record<string, string> = {
   observation: 'Observation',
   nest: 'Nid',
+  nest_visit: 'Visite de nid',
+  nest_chick: 'Poussin',
   photo: 'Photo',
   video: 'Vidéo',
   user: 'Utilisateur',
@@ -81,6 +95,10 @@ export const REPORT_STATUS_LABELS: Record<string, { label: string; tone: 'neutra
 
 export function eventLabel(event: SecurityEvent): string {
   const base = EVENT_LABELS[event.kind] ?? event.kind;
+  if (event.kind === 'token_write') {
+    const what = [event.token_action ? TOKEN_ACTIONS[event.token_action] ?? event.token_action : null, event.target_type ? (TARGET_LABELS[event.target_type] ?? event.target_type).toLowerCase() : null].filter(Boolean).join(' : ');
+    return `${base} « ${event.token_name ?? '?'} »${what ? ` (${what})` : ''}`;
+  }
   if (event.reason) return `${base} (${REASON_LABELS[event.reason] ?? event.reason})`;
   return base;
 }

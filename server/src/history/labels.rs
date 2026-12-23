@@ -139,12 +139,23 @@ const CHICK: &[FieldLabel] = &[
     ("ringed_on", "Bagué le", Fmt::Date),
 ];
 
+const FIELD_DAY: &[FieldLabel] = &[
+    ("day", "Jour", Fmt::Date),
+    ("km", "Kilomètres", Fmt::Num),
+    ("duration_min", "Durée (min)", Fmt::Num),
+    ("mode", "Déplacement", Fmt::Code(r::FIELD_DAY_MODES)),
+    ("sector_id", "Secteur", Fmt::Text),
+    ("notes", "Motif", Fmt::Text),
+    ("staff", "Salarié", Fmt::Bool),
+];
+
 pub fn fields(kind: Kind) -> &'static [FieldLabel] {
     match kind {
         Kind::Observation => OBSERVATION,
         Kind::Nest => NEST,
         Kind::Visit => VISIT,
         Kind::Chick => CHICK,
+        Kind::FieldDay => FIELD_DAY,
         Kind::Photo | Kind::Video => &[],
     }
 }

@@ -45,6 +45,7 @@ fn title(code: &str) -> &'static str {
         "self_endorsement" => "Cannot endorse yourself",
         "not_found" => "Not found",
         "pseudonym_taken" => "Pseudonym already taken",
+        "field_day_exists" => "A field day already exists on this date",
         "stale" => "A newer version exists on the server",
         "cursor_expired" => "Cursor expired",
         "payload_too_large" => "Payload too large",
@@ -123,6 +124,12 @@ impl ApiError {
 
     pub fn stale(record: Value) -> Self {
         let mut e = Self::new(StatusCode::CONFLICT, "stale");
+        e.server_record = Some(Box::new(record));
+        e
+    }
+
+    pub fn conflict_with(code: &'static str, record: Value) -> Self {
+        let mut e = Self::new(StatusCode::CONFLICT, code);
         e.server_record = Some(Box::new(record));
         e
     }

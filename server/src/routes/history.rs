@@ -71,6 +71,12 @@ pub fn routes() -> Router<AppState> {
         .route("/nest-chicks/{id}/versions", list_of(Chick))
         .route("/nest-chicks/{id}/versions/{n}", version_of(Chick))
         .route("/nest-chicks/{id}/versions/{n}/restore", restore_of(Chick))
+        .route("/field-days/{id}/versions", list_of(FieldDay))
+        .route("/field-days/{id}/versions/{n}", version_of(FieldDay))
+        .route(
+            "/field-days/{id}/versions/{n}/restore",
+            restore_of(FieldDay),
+        )
         .route("/photos/{id}/versions", list_of(Photo))
         .route("/photos/{id}/versions/{n}", version_of(Photo))
         .route("/photos/{id}/versions/{n}/restore", restore_of(Photo))

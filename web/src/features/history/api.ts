@@ -15,6 +15,7 @@ export const COLLECTION_PATH: Record<VersionedType, string> = {
   nest: 'nests',
   nest_visit: 'nest-visits',
   nest_chick: 'nest-chicks',
+  field_day: 'field-days',
   photo: 'photos',
   video: 'videos',
 };
@@ -24,6 +25,7 @@ export const ENTITY_TYPE_LABEL: Record<VersionedType, string> = {
   nest: 'Nid',
   nest_visit: 'Visite de nid',
   nest_chick: 'Poussin',
+  field_day: 'Journée de terrain',
   photo: 'Photo',
   video: 'Vidéo',
 };

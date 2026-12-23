@@ -34,8 +34,18 @@ export interface Me {
   accepted_terms_version: string | null;
   terms_required: boolean;
   membership_card: MembershipCard;
+  national_volunteer_id?: string | null;
   video_bytes_used?: number;
   photo_bytes_used?: number;
+  staff?: boolean;
+  home_commune?: HomeCommune | null;
+}
+
+export interface HomeCommune {
+  insee: string;
+  name: string;
+  lat: number;
+  lon: number;
 }
 
 export interface TokenPair {

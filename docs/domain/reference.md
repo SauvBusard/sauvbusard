@@ -78,7 +78,7 @@ Tous les champs à liste sont obligatoires et ont une valeur par défaut.
 - Protection : méthode (ci-dessous), jalons oui/non, dates de pose et de dépose, déplacements (jusqu'à 6, distance en mètres, total calculé).
 - Adultes (mâle, femelle) : identité (`ringed`, `not_ringed`, `tagged_read`, `tagged_unread`, `not_tagged`, `unknown`), code de marque (aile gauche d'abord), n° de bague, mélanique.
 - Suivi des jeunes (au baguage) : n° de bague, poids (g), sexe (`?`, `female`, `female_probable`, `male`, `male_probable`), aile pliée (mm), date de baguage, âge et date de naissance calculés.
-- Accord agriculteur : oui/non/en attente, date de contact. Les coordonnées de l'agriculteur sont des données personnelles : visibles uniquement par le responsable du nid et les coordinateurs, jamais exportées.
+- Accord agriculteur : oui/non/en attente, date de contact. Les coordonnées de l'agriculteur sont des données personnelles : visibles uniquement par le responsable du nid, le coordinateur de son secteur et les admins en session 2FA ; jamais dans le CSV ni le snapshot ; dans l'export au format national (Excel) seulement pour ces mêmes personnes (décision du 2026-12-23, ci-dessous).
 - Remarques : texte libre.
 - Médias : photos 0..12, vidéos 0..2 (règles : « Médias »).
 
@@ -446,9 +446,10 @@ Administration (site seulement ; l'app n'a pas d'écran d'administration) :
 
 | Règle | Valeur |
 |---|---|
-| Contenu concerné | observations, nids, visites, poussins, photos, vidéos supprimés par un utilisateur, un coordinateur ou un admin |
+| Contenu concerné | observations, nids, visites, poussins, photos, vidéos, journées de terrain supprimés par un utilisateur, un coordinateur ou un admin |
 | Durée | 90 jours, puis effacement définitif (purge quotidienne) |
-| Restauration | par qui pouvait supprimer (auteur ; coordinateur pour les nids, visites et poussins de son secteur ; admin) |
+| Restauration | par qui pouvait supprimer (auteur ; coordinateur pour les nids, visites, poussins et journées de terrain de son secteur ; admin) |
+| Admin et contenu d'autrui | décision du propriétaire du 2026-12-23 : un admin modifie, met à la corbeille et restaure tout contenu de tout membre (observations, nids, visites, poussins, photos, vidéos, journées de terrain), en session 2FA comme toute fonction d'administration (403 `mfa_enrolment_required` sinon ; le site l'explique avant le clic avec un lien vers l'activation) ; l'auteur reste inchangé, la fiche garde l'admin comme dernier modificateur, chaque action écrit un `admin_events` (`content_updated`, `content_deleted`, `content_restored`) |
 | Pendant ces 90 jours | invisible de tous les autres utilisateurs, des exports, du snapshot et des statistiques ; visible dans la corbeille de son auteur et dans celle des admins |
 | Enfants | supprimer une observation ou un nid masque ses médias, visites et poussins ; restaurer le parent les rend visibles |
 | Effacement immédiat | « Supprimer définitivement » ou « Vider la corbeille » par l'auteur, ou par un admin (demande d'effacement) |
@@ -461,11 +462,11 @@ Exigence du propriétaire du 2026-12-23 : « la donnée doit toujours être safe
 
 | Règle | Valeur |
 |---|---|
-| Contenu concerné | observations, nids, visites, poussins, photos, vidéos prêtes (métadonnées ; le fichier d'un média n'est jamais remplacé) ; le contact agriculteur n'est jamais historisé (donnée d'un tiers, table à part) |
-| Ce qui fait une version | création, modification d'un champ saisi, mise en corbeille, restauration, retour arrière ; une écriture qui ne change aucun champ saisi (renvoi identique par la synchro, recalcul de secteur, de maille floutée ou de département) n'en fait pas |
+| Contenu concerné | observations, nids, visites, poussins, journées de terrain, photos, vidéos prêtes (métadonnées ; le fichier d'un média n'est jamais remplacé) ; le contact agriculteur n'est jamais historisé (donnée d'un tiers, table à part) |
+| Ce qui fait une version | création, modification d'un champ saisi, mise en corbeille, restauration, retour arrière ; une écriture qui ne change aucun champ saisi (renvoi identique par la synchro, recalcul de secteur ou de département) n'en fait pas |
 | Contenu d'une version | numéro (1, 2, 3… par élément), nature (`initial` état trouvé au démarrage de l'historique, `create`, `update`, `trash`, `restore`, `revert`), ligne complète après le changement, compte, rôle et canal de l'auteur du changement (`app`, `web`, `token`, `admin`, `system`), date, motif facultatif (500 caractères) |
-| Immuabilité | une version n'est jamais modifiée ni effacée, sauf l'anonymisation à l'effacement d'un compte et l'effacement définitif de l'élément (fin de corbeille, « Supprimer définitivement », effacement d'un compte avec ses observations), qui efface ses versions avec lui |
-| Lire l'historique | qui peut modifier l'élément : auteur, coordinateur du secteur (nids, visites, poussins, observations de son secteur), admin en session 2FA ; une lecture par un autre que l'auteur d'un élément sensible est inscrite au journal des accès exacts |
+| Immuabilité | une version n'est jamais modifiée ni effacée, sauf l'anonymisation à l'effacement d'un compte (et, pour les journées de terrain, l'effacement du motif dans toutes les versions quand il est retiré de la journée : effacement du compte ou compte inactif) et l'effacement définitif de l'élément (fin de corbeille, « Supprimer définitivement », effacement d'un compte avec ses observations), qui efface ses versions avec lui |
+| Lire l'historique | qui peut modifier l'élément : auteur, coordinateur du secteur (nids, visites, poussins, observations, journées de terrain de son secteur), admin en session 2FA ; les lectures ne sont pas journalisées, comme les autres consultations de positions |
 | Auteur affiché | pseudonyme, ou « un membre » si le compte est effacé, en délai de suppression ou masqué par le lecteur |
 | Revenir à une version | admin en session 2FA (règle unique `can_revert`, à étendre aux futurs grades) ; écrit une nouvelle version égale à la version choisie, les versions suivantes restent ; champs saisis et état de corbeille de la version choisie ; champs calculés recalculés ; auteur et code national conservés ; un nid remis en corbeille emporte ses visites et poussins, un nid restauré les ramène ; concurrence optimiste (`If-Match` = numéro de version courant) ; journal d'administration `content_reverted` |
 | Annuler les modifications d'un membre | admin en session 2FA : chaque élément changé par le membre sur la période (via l'app, le site ou un jeton ; les écritures automatiques `system` ne comptent pas) revient à la version d'avant son premier changement ; un élément qu'il a créé part en corbeille ; aperçu (nombre et liste, changements des autres faits après lui signalés) puis confirmation avec le nombre prévisualisé ; une seule transaction, chaque élément reçoit une version `revert` du même lot ; 5000 éléments au plus ; journal d'administration `content_bulk_reverted` |
@@ -539,8 +540,172 @@ L'acceptation est versionnée séparément de la politique de confidentialité (
 
 Par espèce (BC, BSM, BDR) : couples observés, nids localisés ou suivis, nids avec intervention, nids en échec, nids avec succès, jeunes à l'envol, dont jeunes à l'envol grâce à la protection. Effort : nombre de bénévoles et de salariés, journées, kilomètres.
 
-Ces indicateurs sont la base des tableaux de bord régionaux.
+Ces indicateurs sont la base des tableaux de bord régionaux. L'effort vient des « Journées de terrain » ci-dessous.
+
+## Journées de terrain (effort et kilomètres)
+
+Demande du propriétaire du 2026-12-23 : chaque membre peut dire combien de kilomètres il a faits dans une journée de prospection. Saisie manuelle, avec une estimation proposée ; **aucun suivi GPS**, aucune position enregistrée en arrière-plan, aucune trace. Sert au bilan « Mission rapaces » (bénévoles, salariés, journées, kilomètres) et aux feuilles « km » (FICHE ACTION : date, motif, temps passé en heures, kilomètres parcourus) et « Synthèse_action » (bénévolat valorisé) du classeur national.
+
+### Journée (`field_day`)
+
+Une journée par membre et par date (unicité sur l'auteur et la date, parmi les journées hors corbeille).
+
+| Champ | Valeurs | Défaut |
+|---|---|---|
+| Date (`day`) | date locale `AAAA-MM-JJ`, au plus le lendemain de la date du serveur | aujourd'hui |
+| Kilomètres (`km`) | entier de 0 à 2000, lu au compteur par le membre | 0 |
+| Temps passé (`duration_min`) | entier de 0 à 1440 minutes, facultatif ; affiché et exporté en heures (feuille « km ») ; une journée du bilan vaut 8 h | vide |
+| Moyen (`mode`) | `car` (voiture), `bike` (vélo), `foot` (à pied), `carpool_passenger` (covoiturage, passager) | `car` |
+| Secteur (`sector_id`) | secteur existant, facultatif ; vide : le serveur prend le secteur de la première saisie de l'auteur ce jour-là (observation, ou nid de la visite), en heure de Paris | vide |
+| Motif (`notes`) | texte libre, 500 caractères au plus (colonne « Motif » de la feuille « km ») | vide |
+| Statut (`staff`) | calculé par le serveur : statut salarié ou bénévole du compte (`users.staff`) au moment de la création ; jamais modifié ensuite | — |
+
+Les kilomètres d'un passager de covoiturage ne comptent pas dans les totaux (le conducteur les déclare) : `counted_km = 0` si `mode = carpool_passenger`, sinon `counted_km = km`.
+
+### Statut salarié ou bénévole et commune de départ (profil)
+
+- `Me.staff` : vrai pour un salarié de l'association, faux (défaut) pour un bénévole. Fixé par un administrateur (`PUT /admin/users/{id}/staff`), affiché au membre sans pouvoir le changer.
+- `Me.home_commune` : commune de départ facultative choisie par le membre dans la liste des communes embarquées (`docs/geodata.md`), **au niveau de la commune seulement, jamais une adresse** : code INSEE, nom, centroïde (lat/lon à 3 décimales). Sert uniquement à l'estimation ; modifiable et effaçable par le membre (`PATCH /me`).
+
+### Estimation (suggestion, jamais enregistrée)
+
+Calculée sur l'appareil (app) ou dans le navigateur (site) quand le membre ouvre ou crée une journée, jamais stockée :
+
+1. Points du jour : observations du membre (`observed_at`) et visites de nid du membre (`visited_at`, position du nid), hors corbeille, dont la date locale est celle de la journée, triés par heure.
+2. Distance = somme des distances orthodromiques entre points successifs ; avec une commune de départ : plus la distance du centroïde au premier point et du dernier point au centroïde.
+3. Estimation = distance × 1,3 (facteur routier), arrondie au kilomètre.
+4. Sans point : pas d'estimation. Sans commune de départ : « estimation partielle (sans trajet aller-retour) ».
+
+Texte : « Estimation : 47 km — Corrigez avec votre compteur » ; bouton « Utiliser l'estimation ». Le site obtient les points du jour par `GET /field-days/points?day=` (positions exactes de ses propres saisies).
+
+### Droits
+
+| Rôle | Voir | Créer | Modifier, mettre en corbeille, restaurer |
+|---|---|---|---|
+| Membre | ses journées | les siennes | les siennes |
+| Coordinateur | ses journées et celles de ses secteurs | les siennes | les siennes et celles de ses secteurs (règle des nids) |
+| Admin (session 2FA pour les journées d'autrui) | toutes | les siennes | toutes |
+
+Une modification par un autre que l'auteur garde l'auteur et enregistre le dernier éditeur (`updated_by`). Synchro hors ligne comme les observations (outbox, dernière écriture gagnante, `If-Match` sur le site), corbeille de 90 jours (type `field_day`). Jamais dans le snapshot ni l'export public ; présentes dans l'export RGPD du membre (`field_days`, avec `staff` et `home_commune`). À la suppression du compte : effacées avec le choix `delete` ; avec `anonymise` (et à la purge d'un compte inactif), conservées avec `author_id`, `updated_by` à null et `notes` vide, pour les totaux des saisons passées.
+
+### Totaux (`GET /stats/field-days`)
+
+Par saison (année de `day`) et secteur : journées, kilomètres comptés, heures, bénévoles et salariés distincts, journées de bénévoles et de salariés, journées de 8 h (`hours / 8`). Réservés aux coordinateurs (leurs secteurs) et aux admins ; le membre voit ses propres totaux par saison dans « Mes journées ». Export CSV `GET /exports/field-days.csv` (journées visibles de l'appelant).
+
+### Textes des clients (app et site)
+
+| Élément | Texte |
+|---|---|
+| Rubrique | Mes journées de terrain |
+| Carte d'accueil (app, après la première saisie du jour, sans journée ce jour-là, masquable jusqu'au lendemain, jamais de notification) | Journée de terrain du {jj/mm} : {n} saisie(s) · estimation {km} km · « Renseigner » |
+| Totaux de saison | {saison} : {n} journée(s) · {km} km · {heures} h |
+| Champs | Date · Kilomètres parcourus · Temps passé (heures) · Moyen de déplacement · Secteur · Motif |
+| Moyens | Voiture · Vélo · À pied · Covoiturage (passager) |
+| Aide du passager | Les kilomètres d'un passager ne comptent pas dans les totaux : le conducteur les déclare. |
+| Estimation | Estimation : {km} km — Corrigez avec votre compteur · « Utiliser l'estimation » ; sans commune de départ : « estimation partielle (sans trajet aller-retour) » |
+| Commune de départ | Commune de départ (facultative) · aide « Seule la commune est enregistrée, jamais votre adresse. Elle sert à estimer vos kilomètres. » · « Effacer » |
+| Doublon | Vous avez déjà une journée le {date}. |
+| Vide | Aucune journée de terrain. |
+
+### Codes d'erreur
+
+| Code | HTTP | Cas |
+|---|---|---|
+| `field_day_exists` | 409 | une autre journée hors corbeille du même auteur existe déjà à cette date (`Problem.server_record` = cette journée) |
 
 ## Export national
 
 L'export CSV « bordereau de nids » reprend les colonnes du bordereau national (une ligne par fiche) pour rester compatible avec la centralisation existante, sans les colonnes agriculteur.
+
+## Export au format national (Excel)
+
+Demande du propriétaire du 2026-12-23 : exporter les fiches de nid dans le classeur national officiel, déjà rempli, depuis le site et l'app.
+
+### Modèle
+
+| Règle | Valeur |
+|---|---|
+| Source | classeur national officiel (`.xlsx`, version 2026_V0 à ce jour), **jamais dans le dépôt** : il contient la liste nationale des intervenants (données personnelles) |
+| Import | un administrateur en session 2FA, page « Modèle Excel national » du tableau de bord, une fois par saison ; 20 Mio au plus ; chaque import est une nouvelle version (les précédentes sont gardées), la dernière sert aux exports |
+| Contrôle | archive Office Open XML contenant les feuilles `Données`, `bordereaux_de_nid`, `Commune`, `Département`, `fiche_nid_N1` à `fiche_nid_N30` ; sinon 422 `national_template_invalid` (feuilles manquantes nommées) |
+| Stockage | stockage privé des médias, servi à personne ; les feuilles `Feuil1` et `intervenants` ne sont ni lues, ni journalisées, ni modifiées |
+| Sans modèle | 409 `national_template_missing` ; clients : « Aucun modèle national importé : demandez à un administrateur. » |
+
+### Remplissage
+
+Le serveur copie le modèle et n'écrit que des valeurs dans les cellules de saisie : formules, styles, cellules fusionnées, validations (listes déroulantes) et toutes les autres feuilles restent identiques octet pour octet. Le classeur est marqué « recalcul complet à l'ouverture » : `bordereaux_de_nid`, `GEPB`, `Couples-nids`, `bordereau_Baguage`, `Bordereau_baguage_poussins` se remplissent par leurs formules à partir des fiches. Les valeurs en cache des cellules de `bordereaux_de_nid` qui recopient une cellule de fiche sont aussi écrites, pour les visionneuses qui ne recalculent pas.
+
+| Règle | Valeur |
+|---|---|
+| Qui | « manageur de données » et au-dessus (règle du propriétaire du 2026-12-23) : aujourd'hui coordinateur ou admin en session 2FA (`can_export_national_xlsx`), le rôle coordinateur devenant « manageur de données » avec les grades ; sinon 403 `national_export_forbidden` (admin sans 2FA : 403 `mfa_enrolment_required`) ; site et app masquent l'action aux autres comptes et l'expliquent ; périmètre `sector` (un secteur) ou `all` ; une saison (défaut : l'année en cours) |
+| Positions | exactes pour tous |
+| Agriculteur | coordonnées remplies seulement pour les nids dont l'appelant voit `farmer_contact` (auteur, coordinateur du secteur, admin en session 2FA), sinon cellules vides |
+| Ordre | nom du secteur (sans secteur en dernier), puis date de création |
+| Plus de 30 nids | ZIP `nids_<saison>.zip` de classeurs `nids_<saison>_<n>.xlsx` de 30 nids ; numérotation continue : les libellés « N°: 31 »… remplacent « N°: 1 »… dans `bordereaux_de_nid!A5:A34` et `fiche_nid_N<k>!C2` ; les noms des feuilles (`fiche_nid_N1` à `N30`) ne changent pas, car les formules des autres feuilles les citent |
+| Année | `Données!Q32` = saison |
+| Journal | `access_audit`, entity_type `export`, entity_id `exports/nests.xlsx?<requête>` |
+| N° d'intervenant | champ facultatif du compte « N° d'intervenant national » (chiffres), modifiable par la personne (Compte) et par un admin (fiche utilisateur) ; absent : `0`, que le modèle affiche « INCONNU » |
+
+### Cellules d'une fiche (`fiche_nid_N<k>`)
+
+| Cellule | Libellé du modèle | Donnée SauvBusard |
+|---|---|---|
+| `C2` | N° | « N°: {rang} » |
+| `I2` | Année | saison, seulement si la cellule n'a pas de formule (`fiche_nid_N2` du modèle 2026_V0 n'en a pas, ce qui retirait l'année du code national calculé) |
+| `F2` | Espèce (liste `especes`) | espèce, table ci-dessous |
+| `K2` | Région (liste de la feuille `Département`) | région du département, lue dans la feuille `Département` du modèle |
+| `C4` | Département | nom du département, lu dans l'en-tête de la feuille `Commune` du modèle (colonne dont les codes INSEE commencent par le code du département) |
+| `L4` | N° resp_loc | N° d'intervenant national de l'auteur du nid |
+| `J4` | Code local du nid | `local_code` |
+| `C5` | Commune | nom de la commune lu dans la feuille `Commune` du modèle pour `commune_insee` (majuscules sans accents) ; vide si le code est absent de la liste |
+| `C6` | Lieu dit | `lieu_dit` |
+| `J6`, `J7` | Latitude, longitude | `lat`, `lon` (nombres, 5 décimales) |
+| `E9` | Indice de reproduction (libellé) | plus haut indice des observations liées au nid, au moins 8 si des poussins ou des jeunes à l'envol sont comptés, au moins 7 si des œufs sont comptés ; vide sinon |
+| `D11`, `D12`, `D13` | Couple localisé, nid localisé, première visite | `pair_found_on`, `nest_found_on`, `first_visit_on` (dates Excel) |
+| `G11` | Milieu de nidification (libellé) | `habitat`, table ci-dessous |
+| `J13` | Stade de la nichée à la 1re visite | `brood_stage_first_visit` |
+| `L11`, `L12` | Drone, nombre de survols | `drone_used` (`OUI`/`NON`), `drone_flights` |
+| `A16`, `B16` | Type de fiche, type de nid | `sheet_type` (`NID`/`CPL`), `nest_type` (table) |
+| `D16` | Protection méthode (libellé) | `protection_method` (table) |
+| `H16`, `J16`, `K16` | Jalons, posée le, déposée le | `stakes` (`OUI`/`NON`), `protection_installed_on`, `protection_removed_on` |
+| `D19:I19` | Distances des déplacements (m) | `protection_moves` |
+| `D21`, `E21`, `I21` | Nombre d'œufs, code ponte, cause d'échec | `eggs_count`, `laying_code` (`OBS`/`DED`), `failure_cause` |
+| `D22`, `I22` | Œufs non éclos, jeunes bagués | `eggs_unhatched`, `chicks_ringed` |
+| `D23` | Nombre maxi de poussins | `chicks_max` |
+| `D24`, `I24` | Jeunes morts au nid, bagués à l'envol | `chicks_dead_in_nest`, `fledged_ringed` |
+| `D25`, `I25` | Jeunes disparus, morts après envol | `chicks_missing`, `dead_after_fledging` |
+| `D27`, `D29` | Envol avant, après moisson | `fledged_before_harvest`, `fledged_after_harvest` |
+| `D28`, `E28` | Date de moisson, précision | `harvest_on`, `harvest_precision` (`Exacte`, `Avant`, `Apres`) |
+| `H28`, `J28`, `K28`, `L28` | Femelle : identité, marques, bague, mélanique | `female_identity` (table), `female_tag_code`, `female_ring`, `female_melanistic` (`OUI`/`NON`) |
+| `H29`, `J29`, `K29`, `L29` | Mâle : idem | champs `male_*` |
+| `E31` | Bagueur code N° | N° d'intervenant de l'auteur du premier poussin bagué, sinon `0` |
+| `J31` | Coordonnateur id | N° d'intervenant du premier coordinateur du secteur (ordre du pseudonyme) qui en a un, sinon `0` |
+| `A34:F40` | Suivi des jeunes (7 lignes) | poussins par date de baguage puis création : `ring_number`, `weight_g`, `sex` (table), `wing_mm`, —, `ringed_on` ; au-delà de 7, non exportés |
+| `A42` | Remarques | `remarks` |
+| `C75` | Exploitant | `farmer_contact` (texte libre, seulement si autorisé, voir plus haut) |
+| `C78` | Contacté le | `farmer_contacted_on` |
+
+Dans `bordereaux_de_nid`, ligne 4 + rang : `D` et `E` (référence et nom du secteur) = nom du secteur ; `AG` (date de ponte) = `laying_estimated_on`. Les autres colonnes sont des formules qui recopient la fiche.
+
+### Correspondance des codes
+
+Le test serveur échoue si un code SauvBusard n'a pas de valeur, ou si la valeur n'est pas dans la liste du modèle.
+
+| Champ | Code SauvBusard → valeur du modèle |
+|---|---|
+| Espèce (`Données!Q37:Q41`) | `pygargus` → Busard Cendré ; `cyaneus` → Busard Saint Martin ; `aeruginosus` → Busard des Roseaux ; `macrourus` → Busard Pâle ; `maillardi` → Busard de Maillard ; `unknown` → vide |
+| Type de nid (`Données!F34:F38`) | `birth` → Naissance ; `host` → Accueil ; `care_center` → CDS ; `hack` → Taquet ; `release_site` → Site de lâcher |
+| Indice (`Données!V5:V13`) | 1 à 9 → libellé du modèle (« Observations pendant la période de reproduction dans un milieu favorable »… « Juvénile volant pour nid non visité ») |
+| Milieu (`Données!D45:D70`) | `AVO` Avoine ; `BAB` Bande-abri ; `BLE` Blé non barbu ; `BLB` Blé barbu ; `CIV` CIVE ; `COL` Colza ; `CF` Coupe forestière ; `DAC` Dactyle ; `FET` Fétuque ; `FRI` Friche ; `PRA` Graminées diverses (prairie) ; `JAC` Jachère (suivie d'une espace insécable, comme dans le modèle) ; `LAH` Lande humide (bruyères, molinie,bourdaine) ; `LAS` Lande sèche (genêts et ajoncs, bruyère) ; `LUZ` Luzerne ; `MAR` Marais ; `ORP` Orge de printemps ; `ORH` Orge d'hiver ; `PIN` Pinède âge indeterminé ; `POI` Pois ; `RAY` Ray-grass ; `FEU` Régénération feuillus ; `RON` Roncier, soude, clématite (buisson) ; `ROS` Roselière ; `AUT` Autre culture (préciser dans les remarques) |
+| Protection (`Données!H45:H59`) | `NON` Pas d'intervention ; `CGT` Cage-traîneau ; `CAG` Cage sans fond ; `SA` Système anti-verse ; `DEG` Déplacement+grillage ; `DEP` Déplacement ; `JAL` Jalons ; `BOT` Bottes de paille ; `CEL` Clôture électrique ; `INJ` Injection autre nid ; `NTM` Nid trouvé à la moisson ; `CDS` Centre de soins ; `CANM` Carré non moissonné ; `AUT` Autre |
+| Identité d'un adulte (`Données!Q21:Q26`) | `ringed` bagué ; `not_ringed` non_bagué ; `tagged_read` marqué lu ; `tagged_unread` marqué_non_lu ; `not_tagged` non_marqué ; `unknown` inconnu |
+| Sexe d'un poussin (`Données!I64:I68`) | `?` ? ; `female` Femelle ; `female_probable` Femelle? ; `male` Mâle ; `male_probable` Mâle? |
+| Précision de moisson (`Données!H34:H36`) | `exact` Exacte ; `before` Avant ; `after` Apres |
+| Oui/non (`Données!I34:I35`, `M45:M46`) | `true` OUI ; `false` NON |
+
+Le modèle a deux libellés pour `BLE` (« Blé », « Blé non barbu ») et pour `CAG` (« Cage sans fond », « Carré grillagé avant moisson ») : l'export écrit le premier cité ci-dessus.
+
+### Écarts
+
+- Colonnes du modèle sans donnée SauvBusard (laissées vides) : culture du nid d'accueil (`G12`), référence nationale du secteur ou du carré (remplacée par le nom du secteur), remarques par poussin (`I34:I40`), âge et naissance des poussins (formules du modèle), nom, prénom, adresse, code postal, commune, téléphones et courriel de l'agriculteur en champs séparés (SauvBusard n'a qu'un texte libre, écrit dans `C75`), autres observateurs (`A80:L83`), mesure de l'aile pliée « plus grand poussin » (formule du modèle).
+- Données SauvBusard absentes du modèle : statut du nid, date d'envol (`fledging_on`), accord de l'agriculteur, visites, photos et vidéos, code national calculé par SauvBusard (le modèle recalcule le sien), au-delà de 7 poussins.

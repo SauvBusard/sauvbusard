@@ -6,7 +6,6 @@ use crate::db;
 use crate::domain::actor::Actor;
 use crate::domain::observations::next_version;
 use crate::domain::spec::{self, Spec, Ty, bind_json};
-use crate::domain::store;
 use crate::error::{ApiError, ApiResult};
 use crate::trash::{self, Kind};
 use axum::http::StatusCode;
@@ -108,6 +107,7 @@ pub fn spec_of(kind: Kind) -> Option<&'static Spec> {
         Kind::Nest => Some(spec::nest()),
         Kind::Visit => Some(spec::visit()),
         Kind::Chick => Some(spec::chick()),
+        Kind::FieldDay => Some(spec::field_day()),
         Kind::Photo | Kind::Video => None,
     }
 }
@@ -157,6 +157,22 @@ pub fn changes(kind: Kind, before: &Value, after: &Value) -> Vec<Value> {
         .collect()
 }
 
+async fn name_sectors(conn: &mut SqliteConnection, list: &mut [Value]) -> Result<(), sqlx::Error> {
+    for c in list.iter_mut().filter(|c| c["field"] == "sector_id") {
+        for (raw, text) in [("before", "before_text"), ("after", "after_text")] {
+            if let Some(id) = c[raw].as_str() {
+                let name: Option<String> =
+                    sqlx::query_scalar("SELECT name FROM sectors WHERE id = ?")
+                        .bind(id)
+                        .fetch_optional(&mut *conn)
+                        .await?;
+                c[text] = Value::from(name.unwrap_or_else(|| "secteur supprimé".into()));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn summary(kind: &str, reverted_to: Option<i64>, changes: &[Value]) -> String {
     let parts: Vec<String> = changes
         .iter()
@@ -180,7 +196,6 @@ struct Located {
     author_id: Option<String>,
     sector_id: Option<String>,
     deleted: bool,
-    audit: Option<(&'static str, String)>,
 }
 
 async fn locate(
@@ -189,14 +204,19 @@ async fn locate(
     id: &str,
 ) -> Result<Option<Located>, sqlx::Error> {
     let sql = match kind {
-        Kind::Observation => "SELECT author_id, sector_id, deleted_at, CASE WHEN breeding_index >= 3 THEN id END AS audit_id FROM observations WHERE id = ?".to_string(),
-        Kind::Nest => "SELECT author_id, sector_id, deleted_at, id AS audit_id FROM nests WHERE id = ?".to_string(),
+        Kind::Observation => {
+            "SELECT author_id, sector_id, deleted_at FROM observations WHERE id = ?".to_string()
+        }
+        Kind::Nest => "SELECT author_id, sector_id, deleted_at FROM nests WHERE id = ?".to_string(),
         Kind::Visit | Kind::Chick => format!(
-            "SELECT c.author_id, n.sector_id, c.deleted_at, n.id AS audit_id FROM {} c JOIN nests n ON n.id = c.nest_id WHERE c.id = ?",
+            "SELECT c.author_id, n.sector_id, c.deleted_at FROM {} c JOIN nests n ON n.id = c.nest_id WHERE c.id = ?",
             kind.table()
         ),
+        Kind::FieldDay => {
+            "SELECT author_id, sector_id, deleted_at FROM field_days WHERE id = ?".to_string()
+        }
         Kind::Photo | Kind::Video => format!(
-            "SELECT author_id, NULL AS sector_id, deleted_at, NULL AS audit_id FROM {} WHERE id = ?",
+            "SELECT author_id, NULL AS sector_id, deleted_at FROM {} WHERE id = ?",
             kind.table()
         ),
     };
@@ -204,17 +224,10 @@ async fn locate(
         .bind(id)
         .fetch_optional(conn)
         .await?;
-    Ok(row.map(|r| {
-        let entity = match kind {
-            Kind::Observation => "observation",
-            _ => "nest",
-        };
-        Located {
-            author_id: r.get("author_id"),
-            sector_id: r.get("sector_id"),
-            deleted: r.get::<Option<String>, _>("deleted_at").is_some(),
-            audit: r.get::<Option<String>, _>("audit_id").map(|a| (entity, a)),
-        }
+    Ok(row.map(|r| Located {
+        author_id: r.get("author_id"),
+        sector_id: r.get("sector_id"),
+        deleted: r.get::<Option<String>, _>("deleted_at").is_some(),
     }))
 }
 
@@ -234,9 +247,6 @@ async fn authorize_read(
         } else {
             ApiError::forbidden("forbidden")
         });
-    }
-    if !author && let Some((entity, audit_id)) = &loc.audit {
-        store::audit(conn, viewer, entity, audit_id).await?;
     }
     Ok(())
 }
@@ -290,7 +300,8 @@ async fn item(
     let snapshot = api_snapshot(kind, &parse(row.get("snapshot")));
     let change_kind: String = row.get("kind");
     let reverted_to: Option<i64> = row.get("reverted_to");
-    let list = previous.map_or_else(Vec::new, |p| changes(kind, p, &snapshot));
+    let mut list = previous.map_or_else(Vec::new, |p| changes(kind, p, &snapshot));
+    name_sectors(conn, &mut list).await?;
     let actor_id: Option<String> = row.get("actor_id");
     Ok(json!({
         "entity_type": kind.as_str(),
@@ -485,6 +496,23 @@ async fn apply(
         }
     }
     vals.insert("deleted_at".into(), deleted_at.clone());
+    if kind == Kind::FieldDay && !want_deleted {
+        let day = vals
+            .get("day")
+            .cloned()
+            .unwrap_or_else(|| current["day"].clone());
+        let taken: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM field_days WHERE author_id = (SELECT author_id FROM field_days WHERE id = ?1) AND day = ?2 AND deleted_at IS NULL AND id <> ?1)",
+        )
+        .bind(id)
+        .bind(day.as_str())
+        .fetch_one(&mut *conn)
+        .await?;
+        if taken {
+            return Err(ApiError::code(StatusCode::CONFLICT, "field_day_exists")
+                .detail("another field day of this member already covers that date"));
+        }
+    }
     if kind == Kind::Observation
         && let Some(nest) = vals.get("nest_id").and_then(Value::as_str)
     {
@@ -669,6 +697,7 @@ fn entity_label(kind: Kind, snapshot: &Value) -> String {
         Kind::Observation => "observed_at",
         Kind::Nest => "season_year",
         Kind::Visit => "visited_at",
+        Kind::FieldDay => "day",
         _ => "created_at",
     };
     let date = match &snapshot[date_key] {
@@ -679,11 +708,12 @@ fn entity_label(kind: Kind, snapshot: &Value) -> String {
     trash::label(kind.as_str(), snapshot["species"].as_str(), &date)
 }
 
-const ORDER: [Kind; 6] = [
+const ORDER: [Kind; 7] = [
     Kind::Nest,
     Kind::Observation,
     Kind::Visit,
     Kind::Chick,
+    Kind::FieldDay,
     Kind::Photo,
     Kind::Video,
 ];
@@ -736,11 +766,12 @@ async fn plan(conn: &mut SqliteConnection, req: &BulkRequest) -> ApiResult<Vec<P
             (t, d)
         };
         let cur_api = api_snapshot(kind, &current);
-        let list = if to == 0 {
+        let mut list = if to == 0 {
             Vec::new()
         } else {
             changes(kind, &cur_api, &api_snapshot(kind, &target))
         };
+        name_sectors(conn, &mut list).await?;
         let action = match (cur_deleted, target_deleted) {
             (false, true) => "trash",
             (true, false) => "restore",
@@ -902,6 +933,12 @@ pub async fn feed(state: &AppState, viewer: &Actor, f: FeedFilter) -> ApiResult<
 }
 
 pub async fn anonymise(conn: &mut SqliteConnection, user_id: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE content_versions SET snapshot = json_set(snapshot, '$.notes', '') WHERE entity_type = 'field_day' AND json_extract(snapshot, '$.author_id') = ?",
+    )
+    .bind(user_id)
+    .execute(&mut *conn)
+    .await?;
     sqlx::query("UPDATE content_versions SET actor_id = NULL WHERE actor_id = ?")
         .bind(user_id)
         .execute(&mut *conn)
@@ -910,6 +947,21 @@ pub async fn anonymise(conn: &mut SqliteConnection, user_id: &str) -> Result<(),
         "UPDATE content_versions SET snapshot = json_set(snapshot, '$.author_id', NULL) WHERE json_extract(snapshot, '$.author_id') = ?",
     )
     .bind(user_id)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+pub async fn forget_field_day_notes(
+    conn: &mut SqliteConnection,
+    inactive_before: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE content_versions SET snapshot = json_set(snapshot, '$.notes', '')
+         WHERE entity_type = 'field_day' AND entity_id IN
+         (SELECT d.id FROM field_days d JOIN users u ON u.id = d.author_id WHERE u.last_seen_at < ?)",
+    )
+    .bind(inactive_before)
     .execute(conn)
     .await?;
     Ok(())

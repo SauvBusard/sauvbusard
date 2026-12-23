@@ -21,16 +21,18 @@ pub enum Kind {
     Chick,
     Photo,
     Video,
+    FieldDay,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 6] = [
+    pub const ALL: [Kind; 7] = [
         Kind::Observation,
         Kind::Nest,
         Kind::Visit,
         Kind::Chick,
         Kind::Photo,
         Kind::Video,
+        Kind::FieldDay,
     ];
 
     pub fn parse(s: &str) -> Option<Kind> {
@@ -45,6 +47,7 @@ impl Kind {
             Kind::Chick => "nest_chick",
             Kind::Photo => "photo",
             Kind::Video => "video",
+            Kind::FieldDay => "field_day",
         }
     }
 
@@ -56,11 +59,15 @@ impl Kind {
             Kind::Chick => "nest_chicks",
             Kind::Photo => "photos",
             Kind::Video => "videos",
+            Kind::FieldDay => "field_days",
         }
     }
 
     fn follows_nest_sector(self) -> bool {
-        matches!(self, Kind::Nest | Kind::Visit | Kind::Chick)
+        matches!(
+            self,
+            Kind::Nest | Kind::Visit | Kind::Chick | Kind::FieldDay
+        )
     }
 }
 
@@ -108,6 +115,7 @@ pub async fn locate(
     let sql = match kind {
         Kind::Observation => "SELECT author_id, NULL AS sector_id, deleted_at, NULL AS parent_deleted_at FROM observations WHERE id = ?".to_string(),
         Kind::Nest => "SELECT author_id, sector_id, deleted_at, NULL AS parent_deleted_at FROM nests WHERE id = ?".to_string(),
+        Kind::FieldDay => "SELECT author_id, sector_id, deleted_at, NULL AS parent_deleted_at FROM field_days WHERE id = ?".to_string(),
         Kind::Visit | Kind::Chick => format!(
             "SELECT c.author_id, n.sector_id, c.deleted_at, n.deleted_at AS parent_deleted_at FROM {} c JOIN nests n ON n.id = c.nest_id WHERE c.id = ?",
             kind.table()
@@ -143,12 +151,8 @@ fn authorize(actor: &Actor, kind: Kind, loc: &Located, restore: bool) -> ApiResu
     if actor.is_author(loc.author_id.as_deref()) {
         return Ok(false);
     }
-    if actor.is_admin() {
-        return if actor.mfa {
-            Ok(true)
-        } else {
-            Err(ApiError::forbidden("mfa_enrolment_required"))
-        };
+    if actor.guard_any_content(loc.author_id.as_deref())? {
+        return Ok(true);
     }
     if restore && kind.follows_nest_sector() && actor.coordinates(loc.sector_id.as_deref()) {
         return Ok(true);
@@ -201,7 +205,7 @@ pub async fn trash_row(
         return Ok(false);
     }
     match kind {
-        Kind::Observation | Kind::Nest | Kind::Visit | Kind::Chick => {
+        Kind::Observation | Kind::Nest | Kind::Visit | Kind::Chick | Kind::FieldDay => {
             let seq = db::next_seq(&mut *conn).await?;
             sqlx::query(sqlx::AssertSqlSafe(format!(
                 "UPDATE {} SET deleted_at = ?1, updated_at = ?1, seq = ?2 WHERE id = ?3",
@@ -315,13 +319,16 @@ pub async fn restore(state: &AppState, actor: &Actor, kind: Kind, id: &str) -> A
             bump_parent(&mut tx, kind, id).await?;
         }
         _ => {
+            if kind == Kind::FieldDay {
+                field_day_clash(&mut tx, actor, id).await?;
+            }
             restore_row(&mut tx, kind.table(), id, &at).await?;
             if kind == Kind::Nest {
                 restore_children(&mut tx, id, &stamp, &at).await?;
             }
         }
     }
-    if foreign && actor.is_admin() {
+    if foreign && actor.edits_any_content() {
         admin_event(
             &mut tx,
             (&actor.id, &actor.pseudonym),
@@ -335,6 +342,28 @@ pub async fn restore(state: &AppState, actor: &Actor, kind: Kind, id: &str) -> A
     crate::history::commit(tx).await?;
     crate::stats::clear_cache();
     Ok(())
+}
+
+async fn field_day_clash(conn: &mut SqliteConnection, actor: &Actor, id: &str) -> ApiResult<()> {
+    let clash = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "{} WHERE f.deleted_at IS NULL AND f.id != ?1 AND f.author_id IS NOT NULL
+         AND f.author_id = (SELECT author_id FROM field_days WHERE id = ?1)
+         AND f.day = (SELECT day FROM field_days WHERE id = ?1)",
+        crate::domain::field_days::SELECT
+    )))
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some(row) = clash else { return Ok(()) };
+    let mut e = ApiError::conflict("field_day_exists");
+    if crate::domain::field_days::visible_to(
+        actor,
+        row.get::<Option<String>, _>("author_id").as_deref(),
+        row.get::<Option<String>, _>("sector_id").as_deref(),
+    ) {
+        e.server_record = Some(Box::new(crate::domain::field_days::view_json(&row)));
+    }
+    Err(e)
 }
 
 async fn restore_row(
@@ -457,7 +486,7 @@ pub async fn erase_item(
                 *seq = (*seq).max(max_seq(conn, table, column, id).await?);
             }
         }
-        Kind::Visit | Kind::Chick => {
+        Kind::Visit | Kind::Chick | Kind::FieldDay => {
             *seq = (*seq).max(max_seq(conn, kind.table(), "id", id).await?);
         }
     }
@@ -562,6 +591,8 @@ UNION ALL
 SELECT 'photo', p.id, p.author_id, p.deleted_at, CASE WHEN p.observation_id IS NOT NULL THEN 'observation' ELSE 'nest' END, COALESCE(p.observation_id, p.nest_id), p.bytes, NULL, p.created_at, 0 FROM photos p WHERE p.deleted_at IS NOT NULL
 UNION ALL
 SELECT 'video', v.id, v.author_id, v.deleted_at, CASE WHEN v.observation_id IS NOT NULL THEN 'observation' ELSE 'nest' END, COALESCE(v.observation_id, v.nest_id), v.bytes + v.poster_bytes, NULL, v.created_at, 0 FROM videos v WHERE v.deleted_at IS NOT NULL AND v.status = 'ready'
+UNION ALL
+SELECT 'field_day', d.id, d.author_id, d.deleted_at, NULL, NULL, NULL, NULL, d.day, 0 FROM field_days d WHERE d.deleted_at IS NOT NULL
 ";
 
 pub struct ListFilter {
@@ -591,6 +622,7 @@ pub fn label(kind: &str, species: Option<&str>, date: &str) -> String {
         "nest_visit" => format!("Visite de nid, {}", french_date(date)),
         "nest_chick" => format!("Poussin, {}", french_date(date)),
         "photo" => format!("Photo, {}", french_date(date)),
+        "field_day" => format!("Journée de terrain du {}", french_date(date)),
         _ => format!("Vidéo, {}", french_date(date)),
     }
 }

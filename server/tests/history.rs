@@ -71,6 +71,19 @@ async fn revert(
     (s, v)
 }
 
+fn field_day(n: u32, date: &str, km: i64) -> Value {
+    json!({
+        "id": uid(n),
+        "created_at": "2026-06-01T08:00:00Z",
+        "updated_at": "2026-06-01T08:00:00Z",
+        "day": date,
+        "km": km,
+        "duration_min": 240,
+        "mode": "car",
+        "notes": "Motif fictif",
+    })
+}
+
 async fn open_contexts(app: &TestApp) -> i64 {
     app.count("SELECT COUNT(*) FROM change_context").await
 }
@@ -220,7 +233,7 @@ async fn every_mutation_path_writes_a_version_with_its_actor_and_channel() {
 }
 
 #[tokio::test]
-async fn history_is_readable_by_those_who_may_edit_and_audited_for_others() {
+async fn history_is_readable_by_those_who_may_edit_and_reads_are_not_logged() {
     let app = TestApp::seeded().await;
     let path = format!("/observations/{OBS_PLAIN}");
     let (s, v) = app.get(&format!("{path}/versions"), BOB).await;
@@ -250,7 +263,7 @@ async fn history_is_readable_by_those_who_may_edit_and_audited_for_others() {
             "SELECT COUNT(*) FROM access_audit WHERE actor_id = '{COORD}' AND entity_type = 'nest' AND entity_id = '{NEST}'"
         ))
         .await;
-    assert_eq!(audited, 1);
+    assert_eq!(audited, 0);
     assert_eq!(app.delete(&path, ALICE).await, StatusCode::NO_CONTENT);
     let (s, _) = app.get(&format!("{path}/versions"), BOB).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
@@ -789,6 +802,10 @@ async fn every_versioned_table_snapshots_all_its_columns() {
     app.insert_photo(&uid(9401), Some(OBS_PLAIN), None, ALICE)
         .await;
     app.insert_video(&uid(9402), OBS_BOB, BOB, 1000, 100).await;
+    let (s, v) = app
+        .post("/field-days", ALICE, field_day(9403, "2026-06-03", 12))
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
     let not_snapshotted = ["seq", "updated_by", "received_bytes"];
     for (kind, table) in [
         ("observation", "observations"),
@@ -797,6 +814,7 @@ async fn every_versioned_table_snapshots_all_its_columns() {
         ("nest_chick", "nest_chicks"),
         ("photo", "photos"),
         ("video", "videos"),
+        ("field_day", "field_days"),
     ] {
         let mut columns: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT name FROM pragma_table_info('{table}')"
@@ -840,6 +858,9 @@ async fn migration_0021_starts_every_item_with_an_initial_version() {
         "INSERT INTO photos (id, observation_id, author_id, width, height, bytes, created_at) VALUES ('p1', 'o1', 'u1', 10, 10, 100, '2026-05-01T08:00:00.000Z')",
         "INSERT INTO videos (id, observation_id, author_id, status, bytes, received_bytes, sha256, poster_width, poster_height, poster_bytes, created_at, updated_at) VALUES ('vid1', 'o1', 'u1', 'uploading', 10, 0, '0000000000000000000000000000000000000000000000000000000000000000', 1, 1, 1, '2026-05-01T08:00:00.000Z', '2026-05-01T08:00:00.000Z')",
         "INSERT INTO admin_events (id, actor_id, actor_pseudonym, action, target_type, target_id, at) VALUES ('e1', 'u1', 'ancien', 'content_deleted', 'observation', 'o1', '2026-05-04T08:00:00.000Z')",
+        "INSERT INTO field_days (id, author_id, seq, day, km, notes, created_at, updated_at) VALUES ('f1', 'u1', 4, '2026-05-05', 42, 'Motif fictif', '2026-05-05T08:00:00.000Z', '2026-05-06T08:00:00.000Z')",
+        "INSERT INTO admin_events (id, actor_id, actor_pseudonym, action, target_type, target_id, at) VALUES ('e2', 'u1', 'ancien', 'user_staff_changed', 'user', 'u1', '2026-05-04T08:00:00.000Z')",
+        "INSERT INTO admin_events (id, actor_id, actor_pseudonym, action, target_type, target_id, at) VALUES ('e3', 'u1', 'ancien', 'content_updated', 'field_day', 'f1', '2026-05-06T08:00:00.000Z')",
     ] {
         sqlx::query(sqlx::AssertSqlSafe(sql))
             .execute(&pool)
@@ -869,6 +890,7 @@ async fn migration_0021_starts_every_item_with_an_initial_version() {
     assert_eq!(
         rows,
         vec![
+            initial("field_day", "f1", "2026-05-06T08:00:00.000Z"),
             initial("nest", "n1", "2026-05-01T08:00:00.000Z"),
             initial("nest_visit", "v1", "2026-05-03T08:00:00.000Z"),
             initial("observation", "o1", "2026-05-02T08:00:00.000Z"),
@@ -881,12 +903,27 @@ async fn migration_0021_starts_every_item_with_an_initial_version() {
         .expect("moves");
     assert_eq!(moves, "[10]");
     assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM admin_events WHERE id = 'e1'")
-            .fetch_one(&pool)
-            .await
-            .unwrap(),
-        1
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM admin_events WHERE id IN ('e1', 'e2', 'e3')"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        3
     );
+    for action in [
+        "content_reverted",
+        "content_bulk_reverted",
+        "user_staff_changed",
+        "content_updated",
+    ] {
+        sqlx::query("INSERT INTO admin_events (id, actor_id, actor_pseudonym, action, target_type, target_id, at) VALUES (?, 'u1', 'ancien', ?, 'field_day', 'f1', '2026-05-07T08:00:00.000Z')")
+            .bind(format!("x-{action}"))
+            .bind(action)
+            .execute(&pool)
+            .await
+            .expect(action);
+    }
     sqlx::query("UPDATE observations SET count = 2 WHERE id = 'o1'")
         .execute(&pool)
         .await
@@ -925,4 +962,114 @@ async fn migration_0021_starts_every_item_with_an_initial_version() {
             .await
             .expect("fk check");
     assert!(violations.is_empty());
+}
+
+#[tokio::test]
+async fn field_days_are_versioned_revertable_and_forget_their_notes() {
+    let app = TestApp::seeded().await;
+    let path = format!("/field-days/{}", uid(9501));
+    let (s, v) = app
+        .post("/field-days", ALICE, field_day(9501, "2026-06-10", 30))
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let mut edited = field_day(9501, "2026-06-10", 55);
+    edited["updated_at"] = json!("2026-06-02T08:00:00Z");
+    let (s, v) = app.put(&path, ALICE, edited).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let list = versions(&app, &path, ALICE).await;
+    assert_eq!(kinds(&list), ["create", "update"]);
+    assert_eq!(list["items"][0]["summary"], "Kilomètres : 30 → 55");
+    assert_eq!(list["items"][0]["via"], "app");
+    assert_eq!(app.get(&path, BOB).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        app.get(&format!("{path}/versions"), BOB).await.0,
+        StatusCode::FORBIDDEN
+    );
+
+    assert_eq!(app.delete(&path, ALICE).await, StatusCode::NO_CONTENT);
+    let (s, v) = app
+        .post("/field-days", ALICE, field_day(9502, "2026-06-10", 8))
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = revert(&app, &path, 1, Some(3), ADMIN, None).await;
+    assert_eq!(
+        (s, v["code"].clone()),
+        (StatusCode::CONFLICT, json!("field_day_exists")),
+        "{v}"
+    );
+    assert_eq!(
+        app.delete(&format!("/field-days/{}", uid(9502)), ALICE)
+            .await,
+        StatusCode::NO_CONTENT
+    );
+    let (s, v) = revert(&app, &path, 1, Some(3), ADMIN, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, day) = app.get(&path, ALICE).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(day["km"], 30);
+    let list = versions(&app, &path, ALICE).await;
+    assert_eq!(kinds(&list), ["create", "update", "trash", "revert"]);
+    assert_eq!(list["items"][0]["actor_id"], ADMIN);
+
+    sauvbusard_server::auth::accounts::erase_user(
+        &app.state.pool,
+        app.state.photos.as_ref(),
+        ALICE,
+        "anonymise",
+    )
+    .await
+    .expect("erase");
+    assert_eq!(
+        app.count(&format!(
+            "SELECT COUNT(*) FROM content_versions WHERE entity_type = 'field_day' AND (snapshot LIKE '%Motif fictif%' OR snapshot LIKE '%{ALICE}%')"
+        ))
+        .await,
+        0
+    );
+    assert!(
+        app.count(&format!(
+            "SELECT COUNT(*) FROM content_versions WHERE entity_id = '{}'",
+            uid(9501)
+        ))
+        .await
+            >= 4
+    );
+}
+
+#[tokio::test]
+async fn token_writes_and_admin_edits_are_attributed_to_their_author() {
+    let app = TestApp::seeded().await;
+    let (s, v) = app
+        .post(
+            "/me/tokens",
+            ALICE,
+            json!({"name": "assistant MCP", "password": PASSWORD, "scopes": ["read", "write"]}),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let token = v["token"].as_str().expect("token").to_string();
+    let id = uid(9601);
+    let (s, _, v) = app
+        .bearer(
+            Method::POST,
+            "/observations",
+            &token,
+            Some(obs(&id, "2026-06-01T08:00:00Z")),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let top = &versions(&app, &format!("/observations/{id}"), ALICE).await["items"][0];
+    assert_eq!(
+        (top["actor_id"].clone(), top["via"].clone()),
+        (json!(ALICE), json!("token"))
+    );
+
+    edit(&app, OBS_BOB, ADMIN, |r| r["count"] = json!(9)).await;
+    let top = &versions(&app, &format!("/observations/{OBS_BOB}"), BOB).await["items"][0];
+    assert_eq!(
+        (top["actor_id"].clone(), top["actor_role"].clone()),
+        (json!(ADMIN), json!("admin"))
+    );
+    assert_ne!(top["via"], "system");
+    assert_eq!(open_contexts(&app).await, 0);
 }

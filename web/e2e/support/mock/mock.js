@@ -26,6 +26,9 @@ export function buildState(opts = {}) {
     views: opts.empty ? [] : buildViews(users),
     events: opts.empty ? [] : buildEvents(users, data),
     audit: opts.empty ? [] : buildAudit(users, data),
+    nationalTemplates: opts.empty
+      ? []
+      : [{ id: uid(10, 1), version: 1, filename: 'modele_national_2026.xlsx', bytes: 2_048_000, template_year: 2026, uploaded_at: new Date(BASE_NOW - 5 * 86400000).toISOString(), uploaded_by: users.find((u) => u.role === 'admin')?.id ?? null }],
     votes: {},
     uploads: {},
     videos: [],
@@ -62,7 +65,7 @@ export const fixtures = {
 };
 
 const problemTitle = {
-  unauthorized: 'Authentification requise', forbidden: 'Accès refusé', not_found: 'Introuvable', stale: 'Version périmée', validation: 'Données invalides',
+  unauthorized: 'Authentification requise', field_day_exists: 'Journée déjà saisie', forbidden: 'Accès refusé', not_found: 'Introuvable', stale: 'Version périmée', validation: 'Données invalides',
   invalid_credentials: 'Identifiants invalides', refresh_invalid: 'Session expirée', mfa_invalid: 'Code invalide', internal: 'Erreur interne',
   account_suspended: 'Compte suspendu', account_rejected: 'Compte refusé', account_pending: 'Compte en attente', account_suspended: 'Compte suspendu', token_limit_reached: 'Limite de jetons atteinte', pseudonym_taken: 'Pseudonyme déjà pris', invalid_transition: 'Transition interdite',
   media_limit_reached: 'Nombre maximal de médias atteint', photo_quota_exceeded: 'Quota de photos atteint', recovery_invalid: 'Code de récupération invalide',
@@ -242,7 +245,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       totp_enabled: u.totp_enabled, mfa_session: u.totp_enabled && u.mfaSession !== false, recovery_codes_remaining: u.recovery_codes_remaining, deletion_due_at: u.deletion_due_at,
       pending_approvals: admin ? state.users.filter((x) => x.status === 'pending').length : null,
       open_reports: admin ? openReportGroups().length : null,
-      accepted_terms_version: u.accepted_terms_version, terms_required: u.accepted_terms_version !== '2026-12-21', membership_card: meCard(u), video_bytes_used: u.video_bytes_used ?? 0, photo_bytes_used: u.photo_bytes_used ?? 0,
+      accepted_terms_version: u.accepted_terms_version, terms_required: u.accepted_terms_version !== '2026-12-21', membership_card: meCard(u), national_volunteer_id: u.national_volunteer_id ?? null, video_bytes_used: u.video_bytes_used ?? 0, photo_bytes_used: u.photo_bytes_used ?? 0,
+      staff: u.staff === true, home_commune: u.home_commune ?? null,
     };
   };
 
@@ -310,6 +314,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     observation_count: state.observations.filter((o) => o.author_id === u.id && !o.deleted_at).length, nest_count: state.nests.filter((n) => n.author_id === u.id && !n.deleted_at).length,
     media_bytes: state.photos.filter((p) => p.author_id === u.id && !p.deleted_at).reduce((s, p) => s + p.bytes, 0), totp_enabled: u.totp_enabled,
     coordinator_sector_ids: u.coordinator_sector_ids, deletion_due_at: u.deletion_due_at, membership_card: adminCard(state, u),
+    national_volunteer_id: u.national_volunteer_id ?? null, staff: u.staff === true,
   });
   const publicUser = (u) => {
     const obsN = state.observations.filter((o) => o.author_id === u.id && !o.deleted_at);
@@ -365,6 +370,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     };
   };
 
+  const fieldDays = () => (state.fieldDays ??= []);
   const trashItems = () => {
     const out = [];
     const add = (type, rec, label, extra = {}) => {
@@ -378,11 +384,12 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     for (const n of state.nests) add('nest', n, `Nid ${n.national_code ?? n.id.slice(0, 8)}`, { children_count: state.visits.filter((v) => v.nest_id === n.id).length + state.chicks.filter((c) => c.nest_id === n.id).length });
     for (const v of state.visits) add('nest_visit', v, `Visite du ${v.visited_at.slice(0, 10)}`, { parent_type: 'nest', parent_id: v.nest_id });
     for (const c of state.chicks) add('nest_chick', c, `Poussin ${c.ring_number ?? ''}`, { parent_type: 'nest', parent_id: c.nest_id });
+    for (const d of fieldDays()) add('field_day', d, `Journée de terrain du ${d.day.slice(8)}/${d.day.slice(5, 7)}/${d.day.slice(0, 4)}`);
     for (const p of state.photos) add('photo', p, 'Photo', { bytes: p.bytes, url_thumb: `/api/v1/photos/${p.id}?size=thumb`, parent_type: p.observation_id ? 'observation' : 'nest', parent_id: p.observation_id ?? p.nest_id });
     return out.sort((a, b) => (a.deleted_at < b.deleted_at ? 1 : -1));
   };
   const trashRecord = (type, id) => {
-    const list = { observation: state.observations, nest: state.nests, nest_visit: state.visits, nest_chick: state.chicks, photo: state.photos }[type];
+    const list = { observation: state.observations, nest: state.nests, nest_visit: state.visits, nest_chick: state.chicks, photo: state.photos, field_day: fieldDays() }[type];
     return list?.find((x) => x.id === id) ?? null;
   };
 
@@ -535,7 +542,10 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     if (p === '/me' && method === 'PATCH') {
       if (!auth()) return;
       if (body?.pseudonym && body.pseudonym !== current.pseudonym && state.users.some((x) => x.pseudonym === body.pseudonym)) return problem(409, 'pseudonym_taken');
-      for (const k of ['pseudonym', 'display_name', 'locale']) if (body && k in body) current[k] = body[k];
+      if (body && 'national_volunteer_id' in body && body.national_volunteer_id !== null && !/^[0-9]{1,10}$/.test(String(body.national_volunteer_id))) {
+        return problem(422, 'validation', undefined, { errors: [{ field: 'national_volunteer_id', message: 'must be 1 to 10 digits' }] });
+      }
+      for (const k of ['pseudonym', 'display_name', 'locale', 'home_commune', 'national_volunteer_id']) if (body && k in body) current[k] = body[k];
       return json(200, meOf(current));
     }
     if (p === '/me' && method === 'DELETE') {
@@ -1068,6 +1078,35 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       event('role_changed', 'user', u.id, { role: body.role, sector_ids: u.coordinator_sector_ids, pseudonym: u.pseudonym });
       return json(200, publicUser(u));
     }
+    if ((m = /^\/admin\/users\/([^/]+)\/national-volunteer-id$/.exec(p)) && method === 'PUT') {
+      if (!admin()) return;
+      const u = byId(m[1]);
+      if (!u) return problem(404, 'not_found');
+      const v = body?.national_volunteer_id ?? null;
+      if (v !== null && !/^[0-9]{1,10}$/.test(String(v))) return problem(422, 'validation', undefined, { errors: [{ field: 'national_volunteer_id', message: 'must be 1 to 10 digits' }] });
+      u.national_volunteer_id = v;
+      return json(200, adminUser(u));
+    }
+    if (p === '/admin/national-template') {
+      if (!admin()) return;
+      const templateJson = (t) => ({ id: t.id, version: t.version, filename: t.filename, bytes: t.bytes, template_year: t.template_year, uploaded_at: t.uploaded_at });
+      if (method === 'GET') {
+        const versions = [...state.nationalTemplates].sort((a, b) => b.version - a.version);
+        return json(200, { current: versions[0] ? templateJson(versions[0]) : null, versions: versions.map((t) => ({ ...templateJson(t), uploaded_by_pseudonym: byId(t.uploaded_by)?.pseudonym ?? null })) });
+      }
+      if (method === 'PUT') {
+        const { files } = parseMultipart(req.postDataBuffer(), ct);
+        const file = files.file;
+        if (!file) return problem(422, 'validation', undefined, { errors: [{ field: 'file', message: 'required' }] });
+        if (file.length > 20 * 1024 * 1024) return problem(413, 'payload_too_large');
+        if (file[0] !== 0x50 || file[1] !== 0x4b) return problem(422, 'national_template_invalid', 'Feuilles manquantes : Données, bordereaux_de_nid, Commune, Département, fiche_nid_N1 à fiche_nid_N30');
+        const head = req.postDataBuffer().toString('latin1');
+        const filename = /filename="([^"]+)"/.exec(head)?.[1] ?? 'modele.xlsx';
+        const t = { id: newId(10), version: state.nationalTemplates.length + 1, filename, bytes: file.length, template_year: 2026, uploaded_at: now(), uploaded_by: current.id };
+        state.nationalTemplates.push(t);
+        return json(201, templateJson(t));
+      }
+    }
     if ((m = /^\/admin\/users\/([^/]+)\/reset-code$/.exec(p)) && method === 'POST') {
       if (!admin()) return;
       const u = byId(m[1]);
@@ -1142,6 +1181,81 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       }
     }
 
+    const fieldDayJson = (d) => ({ ...d, author_pseudonym: byId(d.author_id)?.pseudonym ?? null, counted_km: d.mode === 'carpool_passenger' ? 0 : d.km });
+    const fieldDaySeen = (d) => !d.deleted_at && (isAdmin(current) || d.author_id === current.id || (current.role === 'coordinator' && current.coordinator_sector_ids.includes(d.sector_id)));
+    const fieldDayEditable = (d) => isAdmin(current) || d.author_id === current.id || (current.role === 'coordinator' && current.coordinator_sector_ids.includes(d.sector_id));
+    const totalsOf = (list) => ({ days: list.length, km: list.reduce((s, d) => s + (d.mode === 'carpool_passenger' ? 0 : d.km), 0), minutes: list.reduce((s, d) => s + (d.duration_min ?? 0), 0) });
+    const fieldDayList = () => {
+      let list = fieldDays().filter(fieldDaySeen);
+      if (q.get('mine') === 'true') list = list.filter((d) => d.author_id === current.id);
+      if (q.get('year')) list = list.filter((d) => d.day.startsWith(q.get('year')));
+      if (q.get('sector_id')) list = list.filter((d) => d.sector_id === q.get('sector_id'));
+      if (q.get('author_id')) list = list.filter((d) => d.author_id === q.get('author_id'));
+      return list.sort((a, b) => (a.day < b.day ? 1 : -1));
+    };
+    if (p === '/field-days/points' && method === 'GET') {
+      if (!auth()) return;
+      const pts = state.observations.filter((o) => o.author_id === current.id && !o.deleted_at && o.observed_at.slice(0, 10) === q.get('day')).map((o) => ({ kind: 'observation', id: o.id, at: o.observed_at, lat: o.lat, lon: o.lon }));
+      return json(200, pts.sort((a, b) => (a.at < b.at ? -1 : 1)));
+    }
+    if (p === '/field-days' && method === 'GET') {
+      if (!auth()) return;
+      const list = fieldDayList();
+      const years = [...new Set(list.map((d) => Number(d.day.slice(0, 4))))].sort((a, b) => b - a);
+      return json(200, { items: list.map(fieldDayJson), totals: totalsOf(list), seasons: years.map((year) => ({ year, ...totalsOf(list.filter((d) => d.day.startsWith(String(year)))) })) });
+    }
+    if (p === '/field-days' && method === 'POST') {
+      if (!auth()) return;
+      if (fieldDays().some((d) => d.author_id === current.id && d.day === body.day && !d.deleted_at)) return problem(409, 'field_day_exists');
+      const t = now();
+      const d = { id: body.id, day: body.day, km: body.km, duration_min: body.duration_min ?? null, mode: body.mode, sector_id: body.sector_id ?? null, notes: body.notes ?? '', author_id: current.id, staff: current.staff === true, updated_by: current.id, created_at: t, updated_at: t, deleted_at: null };
+      fieldDays().push(d);
+      return json(201, fieldDayJson(d), { ETag: `"${d.updated_at}"` });
+    }
+    if ((m = /^\/field-days\/([^/]+)$/.exec(p))) {
+      if (!auth()) return;
+      const d = fieldDays().find((x) => x.id === m[1] && !x.deleted_at);
+      if (!d || !fieldDaySeen(d)) return problem(404, 'not_found');
+      if (method === 'GET') return json(200, fieldDayJson(d), { ETag: `"${d.updated_at}"` });
+      if (!fieldDayEditable(d)) return problem(403, 'forbidden');
+      if (method === 'DELETE') {
+        d.deleted_at = now();
+        return noContent();
+      }
+      if (method === 'PUT') {
+        const inm = unquote(headers['if-match']);
+        if (inm && inm !== d.updated_at) return problem(412, 'stale', undefined, { server_record: fieldDayJson(d), updated_at: d.updated_at, updated_by_pseudonym: byId(d.updated_by)?.pseudonym ?? null });
+        if (fieldDays().some((x) => x !== d && x.author_id === d.author_id && x.day === body.day && !x.deleted_at)) return problem(409, 'field_day_exists');
+        Object.assign(d, { day: body.day, km: body.km, duration_min: body.duration_min ?? null, mode: body.mode, sector_id: body.sector_id ?? null, notes: body.notes ?? '', updated_by: current.id, updated_at: now() });
+        return json(200, fieldDayJson(d), { ETag: `"${d.updated_at}"` });
+      }
+    }
+    if (p === '/stats/field-days' && method === 'GET') {
+      if (!auth()) return;
+      if (!isAdmin(current) && current.role !== 'coordinator') return problem(403, 'forbidden');
+      const list = fieldDayList();
+      const row = (year, sectorId, rows) => {
+        const hours = Math.round((rows.reduce((s, d) => s + (d.duration_min ?? 0), 0) / 60) * 10) / 10;
+        const authors = (staff) => new Set(rows.filter((d) => d.staff === staff).map((d) => d.author_id)).size;
+        return { year, sector_id: sectorId, sector_name: sectorId ? (state.sectors.find((s) => s.id === sectorId)?.name ?? null) : null, days: rows.length, km: totalsOf(rows).km, hours, volunteers: authors(false), employees: authors(true), volunteer_days: rows.filter((d) => !d.staff).length, employee_days: rows.filter((d) => d.staff).length, days_8h: Math.round((hours / 8) * 10) / 10 };
+      };
+      const keys = [...new Set(list.map((d) => `${d.day.slice(0, 4)}|${d.sector_id ?? ''}`))].sort().reverse();
+      return json(200, { rows: keys.map((k) => { const [y, sid] = k.split('|'); return row(Number(y), sid || null, list.filter((d) => d.day.startsWith(y) && (d.sector_id ?? '') === sid)); }), totals: row(null, null, list) });
+    }
+    if (p === '/exports/field-days.csv' && method === 'GET') {
+      if (!auth()) return;
+      const list = fieldDayList().reverse();
+      return csv('journees-terrain.csv', ['day', 'pseudonym', 'status', 'sector', 'mode', 'km', 'counted_km', 'hours', 'notes'], list.map((d) => [d.day, byId(d.author_id)?.pseudonym ?? '', d.staff ? 'salarie' : 'benevole', d.sector_id ?? '', d.mode, d.km, fieldDayJson(d).counted_km, ((d.duration_min ?? 0) / 60).toFixed(2), d.notes]));
+    }
+    if ((m = /^\/admin\/users\/([^/]+)\/staff$/.exec(p)) && method === 'PUT') {
+      if (!admin()) return;
+      const u = byId(m[1]);
+      if (!u) return problem(404, 'not_found');
+      u.staff = body.staff === true;
+      event('user_staff_changed', 'user', u.id, { staff: u.staff });
+      return json(200, adminUser(u));
+    }
+
     if (p === '/sectors' && method === 'POST') {
       if (!admin()) return;
       const s = { id: newId(9), name: body.name, geometry: body.geometry, box: bboxOf(body.geometry) };
@@ -1178,6 +1292,28 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (q.get('year')) items = items.filter((n) => n.season_year === Number(q.get('year')));
       if (q.get('sector_id')) items = items.filter((n) => n.sector_id === q.get('sector_id'));
       return csv('nids.csv', ['id', 'code_national', 'espece', 'annee', 'statut', 'lat', 'lon', 'commune_insee', 'lieu_dit', 'oeufs', 'poussins_max', 'envolés'], items.map((n) => [n.id, n.national_code, n.species, n.season_year, n.status, n.lat, n.lon, n.commune_insee, n.lieu_dit, n.eggs_count, n.chicks_max, n.fledged_total]));
+    }
+    if (p === '/exports/national-template' || p === '/exports/nests.xlsx') {
+      if (!auth()) return;
+      if (!(current.role === 'coordinator' || (isAdmin(current) && current.totp_enabled && current.mfaSession !== false))) return problem(403, isAdmin(current) ? 'mfa_enrolment_required' : 'national_export_forbidden');
+      const latest = [...state.nationalTemplates].sort((a, b) => b.version - a.version)[0];
+      if (p === '/exports/national-template') {
+        if (!latest) return problem(404, 'national_template_missing');
+        return json(200, { id: latest.id, version: latest.version, filename: latest.filename, bytes: latest.bytes, template_year: latest.template_year, uploaded_at: latest.uploaded_at });
+      }
+      if (!latest) return problem(409, 'national_template_missing');
+      const season = Number(q.get('season') ?? new Date(BASE_NOW).getUTCFullYear());
+      const scope = q.get('scope') ?? 'all';
+      if (!['sector', 'all'].includes(scope) || (scope === 'sector' && !q.get('sector_id'))) return problem(422, 'validation', undefined, { errors: [{ field: 'sector_id', message: 'required' }] });
+      let items = state.nests.filter((n) => !n.deleted_at && n.season_year === season);
+      if (scope === 'sector') items = items.filter((n) => n.sector_id === q.get('sector_id'));
+      if (!items.length) return problem(404, 'national_export_empty');
+      const at = now();
+      state.audit.push({ actor_id: current.id, actor_pseudonym: current.pseudonym, entity_type: 'export', entity_id: `exports/nests.xlsx?${q.toString()}`, day: at.slice(0, 10), first_at: at, last_at: at, count: 1 });
+      const zip = Buffer.concat([Buffer.from([0x50, 0x4b, 0x05, 0x06]), Buffer.alloc(18)]);
+      const many = items.length > 30;
+      const filename = `nids_${season}.${many ? 'zip' : 'xlsx'}`;
+      return send(200, zip, { 'content-disposition': `attachment; filename="${filename}"` }, many ? 'application/zip' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     }
     if (p === '/exports/observations.csv') {
       let items = state.observations.filter((o) => !o.deleted_at);
@@ -1309,7 +1445,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     event('user_deleted', 'user', u.id, { mode, pseudonym: u.pseudonym });
   }
   function removeRecord(type, id) {
-    const list = { observation: state.observations, nest: state.nests, nest_visit: state.visits, nest_chick: state.chicks, photo: state.photos }[type];
+    const list = { observation: state.observations, nest: state.nests, nest_visit: state.visits, nest_chick: state.chicks, photo: state.photos, field_day: fieldDays() }[type];
     const i = list?.findIndex((x) => x.id === id) ?? -1;
     if (i >= 0) list.splice(i, 1);
   }

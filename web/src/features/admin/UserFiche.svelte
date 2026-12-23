@@ -13,6 +13,9 @@
   import { formatBytes, formatDateTime, formatInt, formatRelative } from '../../lib/ui/format';
   import RadioGroup from '../../lib/ui/RadioGroup.svelte';
   import Select from '../../lib/ui/Select.svelte';
+  import Switch from '../../lib/ui/Switch.svelte';
+  import TextField from '../../lib/ui/TextField.svelte';
+  import { VOLUNTEER_ID_HELP, VOLUNTEER_ID_LABEL, volunteerIdError } from '../account/volunteer';
   import SidePanel from '../../lib/ui/SidePanel.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
@@ -29,12 +32,14 @@
     issueResetCode,
     resetTotp,
     setRole,
+    setNationalVolunteerId,
     setStatus,
     verifyMembershipCard,
     type AdminUser,
     type ResetCode,
     type SectorFeature,
   } from './api';
+  import { setUserStaff } from '../fielddays/api';
   import CardRequestDialog from './CardRequestDialog.svelte';
   import CardViewer from './CardViewer.svelte';
   import { adminCardLine, APPROVE_BLOCKED, approvalBlocked, cardActions } from './cards';
@@ -68,6 +73,7 @@
   let user = $state<AdminUser | null>(null);
   let role = $state<string>('observer');
   let sectorIds = $state<string[]>([]);
+  let volunteerId = $state('');
   let width = $state(480);
   let busy = $state(false);
   let error = $state<string | null>(null);
@@ -102,6 +108,7 @@
     user = next;
     role = next.role as string;
     sectorIds = [...next.coordinator_sector_ids];
+    volunteerId = next.national_volunteer_id ?? '';
   }
 
   onMount(() => void loadReference());
@@ -199,8 +206,34 @@
     toast('Rôle mis à jour.', { tone: 'success' });
   }
 
+  const volunteerError = $derived(volunteerIdError(volunteerId));
+  const volunteerDirty = $derived(!!user && volunteerId.trim() !== (user.national_volunteer_id ?? ''));
+
+  async function saveVolunteerId() {
+    if (!user || volunteerError || !volunteerDirty) return;
+    const next = await run(() => setNationalVolunteerId(id, volunteerId.trim() || null));
+    if (!next) return;
+    adopt(next);
+    onchange(next);
+    if (self) void manager.reloadMe();
+    toast('N° d’intervenant national enregistré.', { tone: 'success' });
+  }
+
   function toggleSector(sid: string) {
     sectorIds = sectorIds.includes(sid) ? sectorIds.filter((s) => s !== sid) : [...sectorIds, sid];
+  }
+
+  async function toggleStaff(next: boolean) {
+    if (!user || busy) return;
+    const done = await run(() => setUserStaff(id, next));
+    const fresh = done === undefined && error ? null : await getUser(id).catch(() => null);
+    if (fresh) {
+      adopt(fresh);
+      onchange(fresh);
+      toast(next ? 'Compte marqué salarié(e).' : 'Compte marqué bénévole.', { tone: 'success' });
+    } else if (user) {
+      user = { ...user };
+    }
   }
 
   async function issueCode() {
@@ -308,6 +341,26 @@
           </div>
         {/if}
         {#if self && user.coordinator_sector_ids.length}<p class="muted">{user.coordinator_sector_ids.map(sectorName).join(', ')}</p>{/if}
+      </section>
+
+      <section>
+        <h3>Statut pour le bilan de terrain</h3>
+        <Switch
+          checked={user.staff ?? false}
+          label="Salarié(e) de l’association"
+          help="Compte les journées de terrain créées ensuite comme journées de salariés ; les journées déjà saisies gardent leur statut."
+          disabled={busy}
+          onclick={() => void toggleStaff(!(user?.staff ?? false))}
+          testid={TID.user.staffToggle}
+        />
+      </section>
+
+      <section>
+        <h3>Suivi national</h3>
+        <TextField label={VOLUNTEER_ID_LABEL} bind:value={volunteerId} inputmode="numeric" maxlength={10} error={volunteerError} help={VOLUNTEER_ID_HELP} disabled={busy} testid={TID.user.volunteerId} />
+        <div class="row">
+          <Button size="sm" variant="primary" disabled={!volunteerDirty || !!volunteerError || busy} onclick={saveVolunteerId} testid={TID.user.volunteerIdSave}>Enregistrer le numéro</Button>
+        </div>
       </section>
 
       <section>

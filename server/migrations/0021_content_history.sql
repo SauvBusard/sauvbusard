@@ -1,6 +1,6 @@
 CREATE TABLE content_versions (
     id INTEGER PRIMARY KEY,
-    entity_type TEXT NOT NULL CHECK (entity_type IN ('observation', 'nest', 'nest_visit', 'nest_chick', 'photo', 'video')),
+    entity_type TEXT NOT NULL CHECK (entity_type IN ('observation', 'nest', 'nest_visit', 'nest_chick', 'photo', 'video', 'field_day')),
     entity_id TEXT NOT NULL,
     version INTEGER NOT NULL CHECK (version >= 1),
     kind TEXT NOT NULL CHECK (kind IN ('initial', 'create', 'update', 'trash', 'restore', 'revert')),
@@ -46,6 +46,9 @@ SELECT 'nest_chick', id, 1, 'initial', json_object('id', nest_chicks.id, 'nest_i
 
 INSERT INTO content_versions (entity_type, entity_id, version, kind, snapshot, actor_id, actor_role, via, created_at)
 SELECT 'photo', id, 1, 'initial', json_object('id', photos.id, 'observation_id', photos.observation_id, 'nest_id', photos.nest_id, 'author_id', photos.author_id, 'width', photos.width, 'height', photos.height, 'bytes', photos.bytes, 'created_at', photos.created_at, 'deleted_at', photos.deleted_at), NULL, NULL, 'system', COALESCE(created_at, created_at) FROM photos;
+
+INSERT INTO content_versions (entity_type, entity_id, version, kind, snapshot, actor_id, actor_role, via, created_at)
+SELECT 'field_day', id, 1, 'initial', json_object('id', field_days.id, 'author_id', field_days.author_id, 'day', field_days.day, 'km', field_days.km, 'duration_min', field_days.duration_min, 'mode', field_days.mode, 'sector_id', field_days.sector_id, 'notes', field_days.notes, 'staff', field_days.staff, 'created_at', field_days.created_at, 'updated_at', field_days.updated_at, 'deleted_at', field_days.deleted_at), NULL, NULL, 'system', COALESCE(updated_at, created_at) FROM field_days;
 
 INSERT INTO content_versions (entity_type, entity_id, version, kind, snapshot, actor_id, actor_role, via, created_at)
 SELECT 'video', id, 1, 'initial', json_object('id', videos.id, 'observation_id', videos.observation_id, 'nest_id', videos.nest_id, 'author_id', videos.author_id, 'status', videos.status, 'bytes', videos.bytes, 'sha256', videos.sha256, 'width', videos.width, 'height', videos.height, 'rotation', videos.rotation, 'duration_ms', videos.duration_ms, 'frame_rate', videos.frame_rate, 'codec', videos.codec, 'poster_width', videos.poster_width, 'poster_height', videos.poster_height, 'poster_bytes', videos.poster_bytes, 'created_at', videos.created_at, 'updated_at', videos.updated_at, 'ready_at', videos.ready_at, 'deleted_at', videos.deleted_at), NULL, NULL, 'system', COALESCE(updated_at, created_at) FROM videos WHERE status = 'ready';
@@ -245,6 +248,45 @@ BEGIN
     DELETE FROM content_versions WHERE entity_type = 'photo' AND entity_id = OLD.id;
 END;
 
+CREATE TRIGGER field_days_version_insert AFTER INSERT ON field_days
+BEGIN
+    INSERT INTO content_versions (entity_type, entity_id, version, kind, snapshot, actor_id, actor_role, via, reason, reverted_to, batch_id, created_at)
+    SELECT 'field_day', NEW.id, COALESCE((SELECT MAX(version) FROM content_versions WHERE entity_type = 'field_day' AND entity_id = NEW.id), 0) + 1,
+        CASE WHEN c.entity_type = 'field_day' AND c.entity_id = NEW.id AND c.kind IS NOT NULL THEN c.kind ELSE 'create' END,
+        json_object('id', NEW.id, 'author_id', NEW.author_id, 'day', NEW.day, 'km', NEW.km, 'duration_min', NEW.duration_min, 'mode', NEW.mode, 'sector_id', NEW.sector_id, 'notes', NEW.notes, 'staff', NEW.staff, 'created_at', NEW.created_at, 'updated_at', NEW.updated_at, 'deleted_at', NEW.deleted_at),
+        COALESCE(c.actor_id, NEW.updated_by, NEW.author_id),
+        COALESCE(c.actor_role, (SELECT role FROM users WHERE id = COALESCE(c.actor_id, NEW.updated_by, NEW.author_id))),
+        COALESCE(c.via, 'system'),
+        c.reason,
+        CASE WHEN c.entity_type = 'field_day' AND c.entity_id = NEW.id THEN c.reverted_to END,
+        c.batch_id,
+        COALESCE(c.at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    FROM (SELECT 1) LEFT JOIN change_context c ON c.id = 1;
+END;
+
+CREATE TRIGGER field_days_version_update AFTER UPDATE ON field_days
+WHEN OLD.day IS NOT NEW.day OR OLD.km IS NOT NEW.km OR OLD.duration_min IS NOT NEW.duration_min OR OLD.mode IS NOT NEW.mode OR OLD.sector_id IS NOT NEW.sector_id OR OLD.notes IS NOT NEW.notes OR OLD.staff IS NOT NEW.staff OR OLD.deleted_at IS NOT NEW.deleted_at
+BEGIN
+
+    INSERT INTO content_versions (entity_type, entity_id, version, kind, snapshot, actor_id, actor_role, via, reason, reverted_to, batch_id, created_at)
+    SELECT 'field_day', NEW.id, COALESCE((SELECT MAX(version) FROM content_versions WHERE entity_type = 'field_day' AND entity_id = NEW.id), 0) + 1,
+        CASE WHEN c.entity_type = 'field_day' AND c.entity_id = NEW.id AND c.kind IS NOT NULL THEN c.kind WHEN OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL THEN 'trash' WHEN OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS NULL THEN 'restore' ELSE 'update' END,
+        json_object('id', NEW.id, 'author_id', NEW.author_id, 'day', NEW.day, 'km', NEW.km, 'duration_min', NEW.duration_min, 'mode', NEW.mode, 'sector_id', NEW.sector_id, 'notes', NEW.notes, 'staff', NEW.staff, 'created_at', NEW.created_at, 'updated_at', NEW.updated_at, 'deleted_at', NEW.deleted_at),
+        COALESCE(c.actor_id, NEW.updated_by),
+        COALESCE(c.actor_role, (SELECT role FROM users WHERE id = COALESCE(c.actor_id, NEW.updated_by))),
+        COALESCE(c.via, 'system'),
+        c.reason,
+        CASE WHEN c.entity_type = 'field_day' AND c.entity_id = NEW.id THEN c.reverted_to END,
+        c.batch_id,
+        COALESCE(c.at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    FROM (SELECT 1) LEFT JOIN change_context c ON c.id = 1;
+END;
+
+CREATE TRIGGER field_days_version_purge AFTER DELETE ON field_days
+BEGIN
+    DELETE FROM content_versions WHERE entity_type = 'field_day' AND entity_id = OLD.id;
+END;
+
 CREATE TRIGGER videos_version_insert AFTER INSERT ON videos
 WHEN NEW.status = 'ready'
 BEGIN
@@ -309,7 +351,7 @@ BEGIN
 END;
 
 CREATE TRIGGER content_versions_keep_live BEFORE DELETE ON content_versions
-WHEN (OLD.entity_type = 'observation' AND EXISTS (SELECT 1 FROM observations WHERE id = OLD.entity_id)) OR (OLD.entity_type = 'nest' AND EXISTS (SELECT 1 FROM nests WHERE id = OLD.entity_id)) OR (OLD.entity_type = 'nest_visit' AND EXISTS (SELECT 1 FROM nest_visits WHERE id = OLD.entity_id)) OR (OLD.entity_type = 'nest_chick' AND EXISTS (SELECT 1 FROM nest_chicks WHERE id = OLD.entity_id)) OR (OLD.entity_type = 'photo' AND EXISTS (SELECT 1 FROM photos WHERE id = OLD.entity_id)) OR (OLD.entity_type = 'video' AND EXISTS (SELECT 1 FROM videos WHERE id = OLD.entity_id))
+WHEN (OLD.entity_type = 'observation' AND EXISTS (SELECT 1 FROM observations WHERE id = OLD.entity_id)) OR (OLD.entity_type = 'nest' AND EXISTS (SELECT 1 FROM nests WHERE id = OLD.entity_id)) OR (OLD.entity_type = 'nest_visit' AND EXISTS (SELECT 1 FROM nest_visits WHERE id = OLD.entity_id)) OR (OLD.entity_type = 'nest_chick' AND EXISTS (SELECT 1 FROM nest_chicks WHERE id = OLD.entity_id)) OR (OLD.entity_type = 'photo' AND EXISTS (SELECT 1 FROM photos WHERE id = OLD.entity_id)) OR (OLD.entity_type = 'field_day' AND EXISTS (SELECT 1 FROM field_days WHERE id = OLD.entity_id)) OR (OLD.entity_type = 'video' AND EXISTS (SELECT 1 FROM videos WHERE id = OLD.entity_id))
 BEGIN
     SELECT RAISE(ABORT, 'versions of live content cannot be deleted');
 END;
@@ -319,8 +361,8 @@ CREATE TABLE admin_events_new (
     id TEXT PRIMARY KEY,
     actor_id TEXT NOT NULL,
     actor_pseudonym TEXT NOT NULL,
-    action TEXT NOT NULL CHECK (action IN ('user_approved', 'user_rejected', 'user_suspended', 'user_reactivated', 'user_deleted', 'role_changed', 'reset_code_issued', 'mfa_reset', 'content_deleted', 'content_restored', 'content_purged', 'sector_created', 'sector_updated', 'sector_deleted', 'report_dismissed', 'report_actioned', 'snapshot_refreshed', 'membership_card_viewed', 'membership_card_verified', 'membership_card_requested', 'content_reverted', 'content_bulk_reverted')),
-    target_type TEXT NOT NULL CHECK (target_type IN ('user', 'observation', 'nest', 'nest_visit', 'nest_chick', 'photo', 'video', 'sector', 'snapshot')),
+    action TEXT NOT NULL CHECK (action IN ('user_approved', 'user_rejected', 'user_suspended', 'user_reactivated', 'user_deleted', 'role_changed', 'user_staff_changed', 'reset_code_issued', 'mfa_reset', 'content_deleted', 'content_restored', 'content_purged', 'content_updated', 'sector_created', 'sector_updated', 'sector_deleted', 'report_dismissed', 'report_actioned', 'snapshot_refreshed', 'membership_card_viewed', 'membership_card_verified', 'membership_card_requested', 'content_reverted', 'content_bulk_reverted')),
+    target_type TEXT NOT NULL CHECK (target_type IN ('user', 'observation', 'nest', 'nest_visit', 'nest_chick', 'photo', 'video', 'field_day', 'sector', 'snapshot')),
     target_id TEXT NOT NULL,
     detail TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(detail)),
     at TEXT NOT NULL

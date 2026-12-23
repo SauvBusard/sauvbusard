@@ -1,6 +1,7 @@
 use crate::app::AppState;
 use crate::auth::{accounts, crypto, password, valid_password, valid_pseudonym};
 use crate::domain::actor::load_actor;
+use crate::domain::field_days;
 use crate::domain::nests::{self, Child};
 use crate::domain::observations::{self, Outcome};
 use crate::domain::time;
@@ -116,7 +117,7 @@ fn stamp(v: &Value, key: &str) -> Option<String> {
 
 pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String, String> {
     let e = |ctx: &str, err: String| format!("{ctx}: {err}");
-    let mut counts = [0usize; 10];
+    let mut counts = [0usize; 11];
     for u in items(doc, "users") {
         let id = str_of(u, "id")?;
         let pseudonym = str_of(u, "pseudonym")?;
@@ -180,6 +181,23 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
         if let Some(reason) = u.get("status_reason").and_then(Value::as_str) {
             sqlx::query("UPDATE users SET status_reason = ? WHERE id = ?")
                 .bind(reason)
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|x| e(id, x.to_string()))?;
+        }
+        if u.get("staff").and_then(Value::as_bool) == Some(true) {
+            sqlx::query("UPDATE users SET staff = 1 WHERE id = ?")
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|x| e(id, x.to_string()))?;
+        }
+        if let Some(v) = u.get("national_volunteer_id") {
+            let v = crate::exports::national::volunteer_id(v)
+                .map_err(|_| format!("invalid national_volunteer_id for {id}"))?;
+            sqlx::query("UPDATE users SET national_volunteer_id = ? WHERE id = ?")
+                .bind(v)
                 .bind(id)
                 .execute(&mut *tx)
                 .await
@@ -279,6 +297,7 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
         ("observations", 3),
         ("nest_visits", 4),
         ("nest_chicks", 5),
+        ("field_days", 10),
     ] {
         for item in items(doc, key) {
             let (author, body) = entity_body(item)?;
@@ -292,6 +311,7 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
                 "nests" => nests::write(state, &actor, &body, None).await,
                 "observations" => observations::write(state, &actor, &body).await,
                 "nest_visits" => nests::write_child(state, &actor, Child::Visit, &body).await,
+                "field_days" => field_days::write(state, &actor, &body).await,
                 _ => nests::write_child(state, &actor, Child::Chick, &body).await,
             };
             match res {
@@ -401,8 +421,25 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
             .map_err(|x| e("endorsement", x.to_string()))?;
         counts[7] += 1;
     }
+    if doc.get("national_template").and_then(Value::as_str) == Some("fixture") {
+        let present: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM national_templates")
+            .fetch_one(&state.pool)
+            .await
+            .map_err(|x| x.to_string())?;
+        if present == 0 {
+            crate::exports::national::store_template(
+                &state.pool,
+                state.photos.as_ref(),
+                crate::exports::national::fixture::workbook(),
+                "modele_national_fictif.xlsx",
+                None,
+            )
+            .await
+            .map_err(|x| e("national_template", x.problem().to_string()))?;
+        }
+    }
     Ok(format!(
-        "seeded users={} sectors={} nests={} observations={} nest_visits={} nest_chicks={} votes={} endorsements={} photos={} reports={}",
+        "seeded users={} sectors={} nests={} observations={} nest_visits={} nest_chicks={} votes={} endorsements={} photos={} reports={} field_days={}",
         counts[0],
         counts[1],
         counts[2],
@@ -412,6 +449,7 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
         counts[6],
         counts[7],
         counts[8],
-        counts[9]
+        counts[9],
+        counts[10]
     ))
 }

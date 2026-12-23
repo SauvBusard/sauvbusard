@@ -4,7 +4,7 @@ import type { MembershipCard, MembershipCardReason, MembershipCardState, Role } 
 export type AccountStatus = 'pending' | 'active' | 'rejected' | 'suspended';
 export type DeadKind = 'inactive' | 'pending_stale' | 'never_synced';
 export type UserSort = 'created_at' | 'last_seen_at' | 'media_bytes' | 'pseudonym';
-export type TrashType = 'observation' | 'nest' | 'nest_visit' | 'nest_chick' | 'photo' | 'video';
+export type TrashType = 'observation' | 'nest' | 'nest_visit' | 'nest_chick' | 'photo' | 'video' | 'field_day';
 export type BulkAction = 'approve' | 'reject' | 'suspend' | 'reactivate' | 'delete_anonymise' | 'delete';
 
 export interface AdminMembershipCard extends MembershipCard {
@@ -50,6 +50,8 @@ export interface AdminUser {
   coordinator_sector_ids: string[];
   deletion_due_at: string | null;
   membership_card: AdminMembershipCard;
+  staff?: boolean;
+  national_volunteer_id?: string | null;
 }
 
 export interface BulkResponse {
@@ -159,6 +161,8 @@ export const bulkUsers = (action: BulkAction, userIds: string[], reason?: string
 export const verifyMembershipCard = (id: string) => api<AdminUser>(`/admin/users/${id}/membership-card/verify`, { method: 'POST' });
 export const requestMembershipCard = (id: string, reason: MembershipCardReason) =>
   api<AdminUser>(`/admin/users/${id}/membership-card/request`, { method: 'POST', body: { reason } });
+export const setNationalVolunteerId = (id: string, value: string | null) =>
+  api<AdminUser>(`/admin/users/${id}/national-volunteer-id`, { method: 'PUT', body: { national_volunteer_id: value } });
 export type { MembershipCardReason, MembershipCardState };
 export const getSectors = (signal?: AbortSignal) => api<SectorCollection>('/sectors', { signal });
 export const createSector = (name: string, geometry: SectorFeature['geometry']) => api<SectorFeature>('/sectors', { method: 'POST', body: { name, geometry } });
@@ -196,6 +200,7 @@ export const TYPE_LABEL: Record<TrashType, string> = {
   nest_chick: 'Poussin',
   photo: 'Photo',
   video: 'Vidéo',
+  field_day: 'Journée de terrain',
 };
 
 export function ageDays(iso: string, now: number = Date.now()): number {
@@ -214,6 +219,7 @@ export const EVENT_LABEL: Record<string, string> = {
   content_deleted: 'a mis en corbeille',
   content_restored: 'a restauré',
   content_purged: 'a supprimé définitivement',
+  content_updated: 'a modifié le contenu d’un autre membre :',
   sector_created: 'a créé le secteur',
   sector_updated: 'a modifié le secteur',
   sector_deleted: 'a supprimé le secteur',
@@ -235,6 +241,7 @@ export const EVENT_SHORT: Record<string, string> = {
   content_deleted: 'Mis en corbeille',
   content_restored: 'Restauré',
   content_purged: 'Supprimé définitivement',
+  content_updated: 'Modifié par un administrateur',
   sector_created: 'Secteur créé',
   sector_updated: 'Secteur modifié',
   sector_deleted: 'Secteur supprimé',
