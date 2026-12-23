@@ -13,6 +13,7 @@
   import { EXPORT_NOTICE } from '../../lib/opendata/notice';
   import { downloadBlob } from '../../lib/export/download';
   import Banner from '../../lib/ui/Banner.svelte';
+  import NationalExport from '../../lib/export/NationalExport.svelte';
   import { TID } from './testids';
 
   const manifest = $derived(snapshot.manifest);
@@ -83,6 +84,11 @@
     </section>
 
     <aside class="side">
+      <section class="card" data-testid={TID.data.national}>
+        <h2>Format national (Excel)</h2>
+        <p>Les fiches de nid d’une saison remplies dans le classeur national officiel du suivi des busards, positions exactes comprises.</p>
+        <NationalExport size="md" variant="secondary" explain />
+      </section>
       <section class="card">
         <h2>Usage</h2>
         <p>Ces données sont réservées aux membres inscrits et validés, pour le travail de conservation. Ne les republiez pas et ne diffusez pas les localisations de nids.</p>

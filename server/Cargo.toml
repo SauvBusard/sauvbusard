@@ -43,6 +43,7 @@ tower-http = { version = "0.7", features = ["cors", "trace", "limit", "compressi
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v7"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 axum = { version = "0.8", features = ["http2"] }

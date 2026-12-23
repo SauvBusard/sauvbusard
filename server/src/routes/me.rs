@@ -77,10 +77,27 @@ pub async fn patch(
             None
         }
     };
+    let volunteer = match body.get("national_volunteer_id") {
+        None => None,
+        Some(v) => match crate::exports::national::volunteer_id(v) {
+            Ok(id) => Some(id),
+            Err(e) => {
+                errors.push(e);
+                None
+            }
+        },
+    };
     if !errors.is_empty() {
         return Err(ApiError::validation(errors));
     }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    if let Some(v) = &volunteer {
+        sqlx::query("UPDATE users SET national_volunteer_id = ? WHERE id = ?")
+            .bind(v)
+            .bind(&actor.id)
+            .execute(&mut *tx)
+            .await?;
+    }
     if let Some(p) = &pseudonym {
         if crate::auth::accounts::pseudonym_taken(&mut tx, p, &actor.id).await? {
             return Err(ApiError::conflict("pseudonym_taken"));

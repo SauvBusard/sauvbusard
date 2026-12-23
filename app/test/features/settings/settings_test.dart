@@ -148,10 +148,27 @@ void main() {
     await type(tester, SettingsKeys.editProfileDisplayName, 'Alice F.');
     await tapQa(tester, SettingsKeys.editProfileSave);
     final patch = app.requestsTo('/me', method: 'PATCH').single.data as Map;
-    expect(patch, {'pseudonym': 'alice_2', 'display_name': 'Alice F.'});
+    expect(patch, {'pseudonym': 'alice_2', 'display_name': 'Alice F.', 'national_volunteer_id': null});
     final user = app.container(tester).read(currentUserProvider)!;
     expect(user.pseudonym, 'alice_2');
     expect(find.text('Profil mis à jour'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('edit profile saves the national volunteer number, digits only', (tester) async {
+    await tallScreen(tester);
+    final app = appFor();
+    await app.open(tester, '/settings/profile');
+
+    await type(tester, SettingsKeys.editProfileNationalVolunteerId, 'A12-34');
+    final field = tester.widget<EditableText>(
+      find.descendant(of: qa(SettingsKeys.editProfileNationalVolunteerId), matching: find.byType(EditableText)),
+    );
+    expect(field.controller.text, '1234');
+    await tapQa(tester, SettingsKeys.editProfileSave);
+    final patch = app.requestsTo('/me', method: 'PATCH').single.data as Map;
+    expect(patch['national_volunteer_id'], '1234');
+    expect(app.container(tester).read(currentUserProvider)!.nationalVolunteerId, '1234');
     await disposeApp(tester);
   });
 

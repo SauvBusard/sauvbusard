@@ -44,7 +44,11 @@
       Pour vérifier votre adhésion, une photo de votre carte d’adhérent LPO est demandée à l’inscription ; seuls vous et les administrateurs la voient, elle
       est conservée tant que votre compte existe et effacée avec lui.
     </li>
-    <li>Les contacts des agriculteurs ne sont jamais publiés ni exportés depuis les tableaux.</li>
+    <li>
+      Les contacts des agriculteurs ne sont jamais publiés ; ils ne figurent dans le classeur national (Excel) que pour les personnes qui les voient déjà (auteur du nid,
+      coordinateur du secteur, administrateur).
+    </li>
+    <li>Le N° d’intervenant national, facultatif, n’est utilisé que pour remplir le classeur national.</li>
     <li>
       Vous pouvez exporter toutes vos données et supprimer votre compte depuis Compte &gt; Mes données{#if ref?.account_deletion_grace_days}
         (délai d’annulation de {ref.account_deletion_grace_days}&nbsp;jours){/if}.

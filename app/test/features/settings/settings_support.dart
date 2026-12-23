@@ -88,6 +88,7 @@ class FakeServer {
           ...user.toJson(),
           'pseudonym': patch['pseudonym'],
           'display_name': patch['display_name'],
+          'national_volunteer_id': patch['national_volunteer_id'],
         });
         return (status: 200, body: meJson());
       case ('POST', '/me/2fa/setup'):

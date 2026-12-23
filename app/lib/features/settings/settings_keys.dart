@@ -14,6 +14,7 @@ abstract final class SettingsKeys {
   static const editProfile = 'settings.edit_profile';
   static const editProfilePseudonym = 'settings.edit_profile.pseudonym';
   static const editProfileDisplayName = 'settings.edit_profile.display_name';
+  static const editProfileNationalVolunteerId = 'settings.edit_profile.national_volunteer_id';
   static const editProfileSave = 'settings.edit_profile.save';
   static const editProfileCancel = 'settings.edit_profile.cancel';
   static const editProfileError = 'settings.edit_profile.error';

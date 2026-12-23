@@ -1,3 +1,4 @@
+pub mod national;
 pub mod public;
 
 use crate::app::AppState;
@@ -139,4 +140,5 @@ pub fn router() -> Router<AppState> {
         .route("/exports/observations.csv", get(observations_csv))
         .route("/exports/observations.geojson", get(observations_geojson))
         .route("/exports/nests.csv", get(nests_csv))
+        .merge(national::router())
 }

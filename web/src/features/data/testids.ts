@@ -4,5 +4,6 @@ export const TID = {
     screen: 'data.screen',
     download: (file: string) => `data.download.${file}`,
     dictionary: 'data.dictionary',
+    national: 'data.national',
   },
 } as const;

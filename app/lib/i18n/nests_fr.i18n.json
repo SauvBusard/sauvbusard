@@ -13,6 +13,26 @@
     "message": "Créez une fiche dès qu'un nid est supposé : la frise vous guidera jusqu'à l'envol."
   },
   "pending_sync": "En attente d'envoi",
+  "menu": "Plus d'actions sur les nids",
+  "national_export": {
+    "menu": "Exporter au format national (Excel)",
+    "title": "Export au format national (Excel)",
+    "hint": "Fiches de nid de la saison dans le classeur national officiel, déjà rempli. Au-delà de 30 nids, un ZIP de plusieurs classeurs.",
+    "season": "Saison",
+    "scope": "Nids exportés",
+    "scope_sector": "Un secteur",
+    "scope_all": "Tous",
+    "sector": "Secteur",
+    "no_sectors": "Aucun secteur défini.",
+    "submit": "Exporter",
+    "season_invalid": "Saisissez une année entre 1990 et 2100",
+    "sector_required": "Choisissez un secteur",
+    "offline": "Export disponible en ligne seulement.",
+    "template_missing": "Aucun modèle national importé : demandez à un administrateur.",
+    "empty": "Aucun nid pour ces critères.",
+    "forbidden": "Réservé aux manageurs de données et aux administrateurs.",
+    "error": "Export impossible pour le moment"
+  },
   "list": {
     "subtitle": "$status · $year",
     "unnamed": "Nid sans localité",

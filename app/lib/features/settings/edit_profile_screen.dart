@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import 'settings_keys.dart';
 import 'settings_page.dart';
 
 final _pseudonymPattern = RegExp(r'^[A-Za-z0-9_.-]{3,32}$');
+final _volunteerPattern = RegExp(r'^[0-9]{1,10}$');
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -22,6 +24,7 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late final TextEditingController _pseudonym;
   late final TextEditingController _displayName;
+  late final TextEditingController _volunteer;
   bool _busy = false;
   String? _error;
 
@@ -31,12 +34,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final user = ref.read(currentUserProvider);
     _pseudonym = TextEditingController(text: user?.pseudonym ?? '');
     _displayName = TextEditingController(text: user?.displayName ?? '');
+    _volunteer = TextEditingController(text: user?.nationalVolunteerId ?? '');
   }
 
   @override
   void dispose() {
     _pseudonym.dispose();
     _displayName.dispose();
+    _volunteer.dispose();
     super.dispose();
   }
 
@@ -45,6 +50,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final pseudonym = _pseudonym.text.trim();
     if (!_pseudonymPattern.hasMatch(pseudonym)) {
       setState(() => _error = t.settings.profile.pseudonym_invalid);
+      return;
+    }
+    final volunteer = _volunteer.text.trim();
+    if (volunteer.isNotEmpty && !_volunteerPattern.hasMatch(volunteer)) {
+      setState(() => _error = t.settings.profile.national_volunteer_id_invalid);
       return;
     }
     setState(() {
@@ -56,6 +66,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       final me = await ref.read(apiClientProvider).updateMe({
         'pseudonym': pseudonym,
         'display_name': display.isEmpty ? null : display,
+        'national_volunteer_id': volunteer.isEmpty ? null : volunteer,
       });
       ref.read(sessionProvider.notifier).updateUser(me);
       if (!mounted) return;
@@ -69,6 +80,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ? t.common.error_network
             : e.code == 'pseudonym_taken'
             ? t.settings.profile.pseudonym_taken
+            : e.code == 'validation' &&
+                  (e.problem?.errors.any((f) => f.field == 'national_volunteer_id') ?? false)
+            ? t.settings.profile.national_volunteer_id_invalid
             : e.code == 'validation'
             ? t.settings.profile.pseudonym_invalid
             : t.common.error_generic;
@@ -101,6 +115,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               controller: _displayName,
               label: p.display_name,
               maxLength: 64,
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 12),
+            SbTextField(
+              qaKey: SettingsKeys.editProfileNationalVolunteerId,
+              controller: _volunteer,
+              label: p.national_volunteer_id,
+              helper: p.national_volunteer_id_hint,
+              maxLength: 10,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _save(),
             ),

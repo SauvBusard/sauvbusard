@@ -13,6 +13,8 @@
   import { formatBytes, formatDateTime, formatInt, formatRelative } from '../../lib/ui/format';
   import RadioGroup from '../../lib/ui/RadioGroup.svelte';
   import Select from '../../lib/ui/Select.svelte';
+  import TextField from '../../lib/ui/TextField.svelte';
+  import { VOLUNTEER_ID_HELP, VOLUNTEER_ID_LABEL, volunteerIdError } from '../account/volunteer';
   import SidePanel from '../../lib/ui/SidePanel.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
@@ -29,6 +31,7 @@
     issueResetCode,
     resetTotp,
     setRole,
+    setNationalVolunteerId,
     setStatus,
     verifyMembershipCard,
     type AdminUser,
@@ -68,6 +71,7 @@
   let user = $state<AdminUser | null>(null);
   let role = $state<string>('observer');
   let sectorIds = $state<string[]>([]);
+  let volunteerId = $state('');
   let width = $state(480);
   let busy = $state(false);
   let error = $state<string | null>(null);
@@ -102,6 +106,7 @@
     user = next;
     role = next.role as string;
     sectorIds = [...next.coordinator_sector_ids];
+    volunteerId = next.national_volunteer_id ?? '';
   }
 
   onMount(() => void loadReference());
@@ -197,6 +202,19 @@
       onchange(fresh);
     }
     toast('Rôle mis à jour.', { tone: 'success' });
+  }
+
+  const volunteerError = $derived(volunteerIdError(volunteerId));
+  const volunteerDirty = $derived(!!user && volunteerId.trim() !== (user.national_volunteer_id ?? ''));
+
+  async function saveVolunteerId() {
+    if (!user || volunteerError || !volunteerDirty) return;
+    const next = await run(() => setNationalVolunteerId(id, volunteerId.trim() || null));
+    if (!next) return;
+    adopt(next);
+    onchange(next);
+    if (self) void manager.reloadMe();
+    toast('N° d’intervenant national enregistré.', { tone: 'success' });
   }
 
   function toggleSector(sid: string) {
@@ -308,6 +326,14 @@
           </div>
         {/if}
         {#if self && user.coordinator_sector_ids.length}<p class="muted">{user.coordinator_sector_ids.map(sectorName).join(', ')}</p>{/if}
+      </section>
+
+      <section>
+        <h3>Suivi national</h3>
+        <TextField label={VOLUNTEER_ID_LABEL} bind:value={volunteerId} inputmode="numeric" maxlength={10} error={volunteerError} help={VOLUNTEER_ID_HELP} disabled={busy} testid={TID.user.volunteerId} />
+        <div class="row">
+          <Button size="sm" variant="primary" disabled={!volunteerDirty || !!volunteerError || busy} onclick={saveVolunteerId} testid={TID.user.volunteerIdSave}>Enregistrer le numéro</Button>
+        </div>
       </section>
 
       <section>
