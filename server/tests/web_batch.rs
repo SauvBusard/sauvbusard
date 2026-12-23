@@ -445,3 +445,87 @@ async fn a_stale_result_names_the_last_editor_unless_the_caller_blocked_them() {
         Value::Null
     );
 }
+
+#[tokio::test]
+async fn an_admin_edits_any_members_content_with_a_two_factor_session_and_it_is_audited() {
+    let app = TestApp::seeded().await;
+    let visit_id = "01900000-0000-7000-8000-000000000401";
+    let chick_id = "01900000-0000-7000-8000-000000000501";
+    let obs_v = version(&app, &format!("/observations/{OBS_PLAIN}"), ALICE).await;
+    let nest_v = version(&app, &format!("/nests/{NEST}"), ALICE).await;
+    let (_, detail) = app.get(&format!("/nests/{NEST}"), ALICE).await;
+    let visit = detail["visits"][0]["updated_at"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let chick = detail["chicks"][0]["updated_at"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let ops = vec![
+        json!({"op": "update", "type": "observation", "id": OBS_PLAIN, "if_match": obs_v, "changes": {"count": 4}}),
+        json!({"op": "update", "type": "nest", "id": NEST, "if_match": nest_v, "changes": {"eggs_count": 6}}),
+        json!({"op": "update", "type": "nest_visit", "id": visit_id, "if_match": visit, "changes": {"eggs_seen": 3}}),
+        json!({"op": "update", "type": "nest_chick", "id": chick_id, "if_match": chick, "changes": {"weight_g": 150}}),
+    ];
+    let events = || app.count("SELECT COUNT(*) FROM admin_events WHERE action = 'content_updated'");
+
+    let (s, _, v) = app
+        .bearer(
+            Method::POST,
+            "/batch",
+            &app.token_without_mfa(ADMIN),
+            Some(json!({ "operations": ops })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    for r in v["results"].as_array().unwrap() {
+        assert_eq!(r["status"], "forbidden", "{v}");
+        assert_eq!(r["error"]["code"], "mfa_enrolment_required", "{v}");
+    }
+    let (_, v) = batch(&app, BOB, ops.clone()).await;
+    assert_eq!(statuses(&v), ["forbidden"; 4]);
+    assert_eq!(events().await, 0);
+
+    let (_, v) = batch(&app, ADMIN, ops).await;
+    assert_eq!(statuses(&v), ["applied"; 4], "{v}");
+    let r = &v["results"];
+    assert_eq!(r[0]["record"]["count"], 4);
+    assert_eq!(r[0]["record"]["author_id"], ALICE);
+    assert_eq!(r[1]["record"]["eggs_count"], 6);
+    assert_eq!(r[2]["record"]["eggs_seen"], 3);
+    assert_eq!(r[3]["record"]["weight_g"], 150);
+    assert_eq!(events().await, 4);
+    for table in ["observations", "nests", "nest_visits", "nest_chicks"] {
+        assert_eq!(
+            app.count(&format!(
+                "SELECT COUNT(*) FROM {table} WHERE author_id = '{ALICE}' AND updated_by = '{ADMIN}'"
+            ))
+            .await,
+            1,
+            "{table}"
+        );
+    }
+
+    let obs_v = version(&app, &format!("/observations/{OBS_PLAIN}"), ALICE).await;
+    let (_, observation) = app.get(&format!("/observations/{OBS_PLAIN}"), ALICE).await;
+    let mut body = observation.clone();
+    body["notes"] = json!("corrigé par un administrateur");
+    let bearer = format!("Bearer {}", app.token(ADMIN));
+    let tag = format!("\"{obs_v}\"");
+    let (s, _, v) = app
+        .send_h(
+            Method::PUT,
+            &format!("/api/v1/observations/{OBS_PLAIN}"),
+            &[
+                ("authorization", bearer.as_str()),
+                ("if-match", tag.as_str()),
+            ],
+            Some(body),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["notes"], "corrigé par un administrateur");
+    assert_eq!(v["author_id"], ALICE);
+    assert_eq!(events().await, 5);
+}

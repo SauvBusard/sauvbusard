@@ -8,7 +8,8 @@
   import ConfirmDialog from '../ui/ConfirmDialog.svelte';
   import Tooltip from '../ui/Tooltip.svelte';
   import { formatInt } from '../ui/format';
-  import { canEditNest, canEditObservation, canTrashNest, canTrashObservation, foreignReason, allowedTransitions, viewerOf } from './access';
+  import { ADMIN_MFA_REASON, canEditNest, canEditObservation, canTrashNest, canTrashObservation, foreignReason, allowedTransitions, needsAdminMfa, viewerOf } from './access';
+  import { href } from '../../app/router.svelte';
   import BatchEditDialog from './BatchEditDialog.svelte';
   import BatchTransitionDialog from './BatchTransitionDialog.svelte';
   import { commonTransitions, nounOf, restoreOps, trashOps, typeOf, type BulkKind, type BulkRow } from './bulk';
@@ -39,6 +40,8 @@
   const count = $derived(rows.length);
   const editForeign = $derived(rows.filter((r) => !(kind === 'observations' ? canEditObservation(viewer, r) : canEditNest(viewer, r))).length);
   const trashForeign = $derived(rows.filter((r) => !(kind === 'observations' ? canTrashObservation(viewer, r) : canTrashNest(viewer, r))).length);
+  const editNeedsMfa = $derived(needsAdminMfa(viewer, editForeign));
+  const trashNeedsMfa = $derived(needsAdminMfa(viewer, trashForeign));
   const transitions = $derived.by(() => {
     const ref = fullReference.value;
     if (kind !== 'nests' || !ref) return [];
@@ -86,7 +89,7 @@
   <div class="actions">
     <Button size="sm" variant="secondary" icon={DownloadIcon} onclick={onexport} testid={ACTIONS.exportCsv}>Exporter CSV</Button>
     {#if editForeign}
-      <Tooltip text={foreignReason(editForeign)} placement="bottom">
+      <Tooltip text={editNeedsMfa ? ADMIN_MFA_REASON : foreignReason(editForeign)} placement="bottom">
         <Button size="sm" variant="secondary" icon={PencilIcon} disabled testid={ACTIONS.editField}>Modifier un champ</Button>
       </Tooltip>
     {:else}
@@ -102,11 +105,14 @@
       {/if}
     {/if}
     {#if trashForeign}
-      <Tooltip text={foreignReason(trashForeign)} placement="bottom">
+      <Tooltip text={trashNeedsMfa ? ADMIN_MFA_REASON : foreignReason(trashForeign)} placement="bottom">
         <Button size="sm" variant="secondary" icon={Trash2Icon} disabled testid={ACTIONS.trash}>Mettre à la corbeille</Button>
       </Tooltip>
     {:else}
       <Button size="sm" variant="secondary" icon={Trash2Icon} onclick={() => (trashOpen = true)} testid={ACTIONS.trash}>Mettre à la corbeille</Button>
+    {/if}
+    {#if trashNeedsMfa || editNeedsMfa}
+      <a class="mfa" href={href('/compte/securite')} data-testid={ACTIONS.enableMfa}>Activer la double authentification</a>
     {/if}
   </div>
   <Button size="sm" variant="quiet" onclick={onclear} testid={ACTIONS.clear}>Effacer la sélection</Button>
@@ -140,6 +146,9 @@
   .count {
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .mfa {
     white-space: nowrap;
   }
   .actions {

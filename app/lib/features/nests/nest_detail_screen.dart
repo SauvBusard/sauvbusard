@@ -15,6 +15,7 @@ import '../capture/media/capture_media.dart';
 import '../capture/media/video_error_text.dart';
 import '../capture/video_trim_screen.dart';
 import '../community/moderation.dart';
+import '../content_rules.dart';
 import '../community/report_sheet.dart';
 import 'nest_detail_sections.dart';
 import 'nest_lifecycle.dart';
@@ -361,7 +362,7 @@ class NestBody extends ConsumerWidget {
         media: media,
         editable: editable,
         canDelete: (author) =>
-            author == null || author == me?.id || (me?.isAdmin ?? false),
+            author == null || author == me?.id || canEditAnyContent(me),
         onAddPhoto: () => _addPhoto(context, ref),
         preparingVideo: ref.watch(
           nestVideoPreparingProvider.select((m) => m[nest.id]),

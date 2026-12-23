@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/api/models.dart';
+import 'package:sauvbusard/features/content_rules.dart';
 import 'package:sauvbusard/features/nests/nest_draft.dart';
 import 'package:sauvbusard/features/nests/nest_record.dart';
 import 'package:sauvbusard/features/nests/nest_rules.dart';
 import 'package:sauvbusard/i18n/strings.g.dart';
 
-Me _me(String id, {String role = 'observer', List<String> sectors = const []}) => Me(
+Me _me(String id, {String role = 'observer', List<String> sectors = const [], bool mfa = false}) => Me(
       id: id,
       pseudonym: id,
       displayName: null,
@@ -15,6 +16,7 @@ Me _me(String id, {String role = 'observer', List<String> sectors = const []}) =
       coordinatorSectorIds: sectors,
       acceptedPrivacyPolicyVersion: '2026-12-01',
       consentRequired: false,
+      mfaSession: mfa,
     );
 
 NestRecord _nest({
@@ -64,9 +66,18 @@ void main() {
         isNot(contains('protected')),
       );
       expect(
-        allowedTransitions(_me('dan', role: 'admin'), _nest(author: 'bruno')),
+        allowedTransitions(_me('dan', role: 'admin', mfa: true), _nest(author: 'bruno')),
         hasLength(7),
       );
+    });
+
+    test('an admin edits anyone\'s nest only with a 2FA session', () {
+      expect(canEditNest(_me('dan', role: 'admin', mfa: true), _nest(author: 'bruno')), isTrue);
+      expect(canEditNest(_me('dan', role: 'admin'), _nest(author: 'bruno')), isFalse);
+      expect(canEditAnyContent(_me('dan', role: 'admin', mfa: true)), isTrue);
+      expect(canEditAnyContent(_me('dan', role: 'admin')), isFalse);
+      expect(canEditAnyContent(_me('chloe', role: 'coordinator', sectors: ['north'], mfa: true)), isFalse);
+      expect(canEditAnyContent(null), isFalse);
     });
 
     test('other users have no transition nor edit, the author has', () {

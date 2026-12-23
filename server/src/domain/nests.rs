@@ -286,11 +286,14 @@ pub async fn write_with(
     let mut national_code: Option<String> = None;
     let mut old_status: Option<String> = None;
     let mut old_deleted: Option<String> = None;
+    let mut foreign_admin = None;
     if let Some(row) = &existing {
         old_deleted = row.get("deleted_at");
         let author: Option<String> = row.get("author_id");
         let sector: Option<String> = row.get("sector_id");
-        actor.guard_foreign_admin(author.as_deref())?;
+        if actor.guard_any_content(author.as_deref())? {
+            foreign_admin = Some(author.clone());
+        }
         if !actor.can_edit(author.as_deref(), sector.as_deref()) {
             return Err(ApiError::forbidden("forbidden"));
         }
@@ -308,7 +311,7 @@ pub async fn write_with(
             None => {}
         }
         let from: String = row.get("status");
-        if !actor.privileged_on(sector.as_deref()) && !transition_allowed(&from, &new_status) {
+        if !actor.can_edit_in(sector.as_deref()) && !transition_allowed(&from, &new_status) {
             return Err(
                 ApiError::code(StatusCode::UNPROCESSABLE_ENTITY, "invalid_transition")
                     .detail(format!("{from} -> {new_status}")),
@@ -326,8 +329,7 @@ pub async fn write_with(
     .await?;
     if let Some(row) = &existing {
         let author: Option<String> = row.get("author_id");
-        if !actor.is_author(author.as_deref())
-            && !actor.privileged_on(placement.sector_id.as_deref())
+        if !actor.is_author(author.as_deref()) && !actor.can_edit_in(placement.sector_id.as_deref())
         {
             return Err(ApiError::forbidden("forbidden"));
         }
@@ -364,6 +366,17 @@ pub async fn write_with(
         national_code.map_or(Value::Null, Value::from),
     );
     upsert(&mut tx, "nests", &vals, &["id", "created_at", "author_id"]).await?;
+    if let Some(author) = &foreign_admin {
+        content_event(
+            &mut tx,
+            actor,
+            "content_updated",
+            ("nest", &id),
+            author.as_deref(),
+            &state.clock.stamp(),
+        )
+        .await?;
+    }
     let updated_at = vals["updated_at"].as_str().unwrap_or_default().to_string();
     match contact {
         Contact::Keep => {}
@@ -443,11 +456,30 @@ pub async fn content_deleted(
     author_id: Option<&str>,
     at: &str,
 ) -> Result<(), sqlx::Error> {
+    content_event(
+        conn,
+        actor,
+        "content_deleted",
+        (target_type, id),
+        author_id,
+        at,
+    )
+    .await
+}
+
+pub async fn content_event(
+    conn: &mut SqliteConnection,
+    actor: &Actor,
+    action: &str,
+    target: (&str, &str),
+    author_id: Option<&str>,
+    at: &str,
+) -> Result<(), sqlx::Error> {
     crate::auth::accounts::admin_event(
         conn,
         (&actor.id, &actor.pseudonym),
-        "content_deleted",
-        (target_type, id),
+        action,
+        target,
         &json!({ "author_id": author_id }),
         at,
     )
@@ -464,7 +496,7 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
         return Err(ApiError::not_found());
     };
     let author = row.get::<Option<String>, _>("author_id");
-    let foreign_admin = actor.guard_foreign_admin(author.as_deref())?;
+    let foreign_admin = actor.guard_any_content(author.as_deref())?;
     if !actor.can_edit(
         author.as_deref(),
         row.get::<Option<String>, _>("sector_id").as_deref(),
@@ -606,12 +638,16 @@ pub async fn write_child_with(
     .bind(&id)
     .fetch_optional(&mut *tx)
     .await?;
+    let mut foreign_admin = None;
     if let Some(row) = &existing {
         if row.get::<String, _>("nest_id") != nest_id {
             return Err(ApiError::invalid("nest_id", "cannot be changed"));
         }
         let author: Option<String> = row.get("author_id");
-        if !actor.is_author(author.as_deref()) && !actor.privileged_on(p_sector.as_deref()) {
+        if actor.guard_any_content(author.as_deref())? {
+            foreign_admin = Some(author.clone());
+        }
+        if !actor.is_author(author.as_deref()) && !actor.can_edit_in(p_sector.as_deref()) {
             return Err(ApiError::forbidden("forbidden"));
         }
         let stored: String = row.get("updated_at");
@@ -661,6 +697,23 @@ pub async fn write_child_with(
     vals.insert("updated_by".into(), Value::from(actor.id.clone()));
     vals.insert("seq".into(), Value::from(seq));
     upsert(&mut tx, sp.table, &vals, &["id", "created_at", "author_id"]).await?;
+    if let Some(author) = &foreign_admin {
+        let target = if kind == Child::Visit {
+            "nest_visit"
+        } else {
+            "nest_chick"
+        };
+        let at = state.clock.stamp();
+        content_event(
+            &mut tx,
+            actor,
+            "content_updated",
+            (target, &id),
+            author.as_deref(),
+            &at,
+        )
+        .await?;
+    }
     tx.commit().await?;
     Ok((id, Outcome::Applied))
 }
@@ -709,9 +762,9 @@ pub async fn soft_delete_child(
         return Err(ApiError::not_found());
     };
     let author = row.get::<Option<String>, _>("author_id");
-    let foreign_admin = actor.guard_foreign_admin(author.as_deref())?;
+    let foreign_admin = actor.guard_any_content(author.as_deref())?;
     if !actor.is_author(author.as_deref())
-        && !actor.privileged_on(row.get::<Option<String>, _>("sector_id").as_deref())
+        && !actor.can_edit_in(row.get::<Option<String>, _>("sector_id").as_deref())
     {
         return Err(ApiError::forbidden("forbidden"));
     }

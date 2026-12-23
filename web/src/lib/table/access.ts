@@ -4,11 +4,12 @@ export interface Viewer {
   id: string;
   role: Role;
   sectorIds: string[];
+  mfa?: boolean;
 }
 
 export function viewerOf(me: Me | null | undefined): Viewer | null {
   if (!me || me.status !== 'active') return null;
-  return { id: me.id, role: me.role, sectorIds: me.coordinator_sector_ids ?? [] };
+  return { id: me.id, role: me.role, sectorIds: me.coordinator_sector_ids ?? [], mfa: me.mfa_session };
 }
 
 export interface Owned {
@@ -31,16 +32,30 @@ export function isAdminViewer(v: Viewer | null): boolean {
   return v?.role === 'admin';
 }
 
+export function editsAnyContent(v: Viewer | null): boolean {
+  return isAdminViewer(v);
+}
+
+export function canEditAnyContent(v: Viewer | null): boolean {
+  return editsAnyContent(v) && v?.mfa === true;
+}
+
 export function canEditObservation(v: Viewer | null, r: Pick<Owned, 'author_id'>): boolean {
-  return isAuthor(v, r);
+  return isAuthor(v, r) || canEditAnyContent(v);
 }
 
 export function canTrashObservation(v: Viewer | null, r: Pick<Owned, 'author_id'>): boolean {
-  return isAuthor(v, r) || isAdminViewer(v);
+  return canEditObservation(v, r);
 }
 
+export function needsAdminMfa(v: Viewer | null, foreign: number): boolean {
+  return foreign > 0 && editsAnyContent(v) && v?.mfa !== true;
+}
+
+export const ADMIN_MFA_REASON = 'Double authentification requise pour modifier ou mettre à la corbeille le contenu des autres membres';
+
 export function canEditNest(v: Viewer | null, r: Owned): boolean {
-  return isAuthor(v, r) || isAdminViewer(v) || coordinatesSector(v, r);
+  return isAuthor(v, r) || canEditAnyContent(v) || coordinatesSector(v, r);
 }
 
 export function canTrashNest(v: Viewer | null, r: Owned): boolean {
@@ -62,7 +77,7 @@ export function allowedTransitions(
   all: string[],
 ): string[] {
   if (!canEditNest(v, nest)) return [];
-  if (isAdminViewer(v) || coordinatesSector(v, nest)) return all.filter((s) => s !== nest.status);
+  if (canEditAnyContent(v) || coordinatesSector(v, nest)) return all.filter((s) => s !== nest.status);
   return (graph[nest.status] ?? []).filter((s) => s !== nest.status);
 }
 

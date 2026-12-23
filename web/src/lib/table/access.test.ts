@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import type { Me } from '../session/types';
 import {
   allowedTransitions,
   authorLabel,
   canEditNest,
   canExportExactSheet,
   canSeeFarmerContact,
+  canEditObservation,
   canTrashNest,
   canTrashObservation,
+  needsAdminMfa,
+  viewerOf,
   selectionVerdict,
   stripSensitiveNest,
   stripSensitiveObservation,
@@ -16,7 +20,7 @@ import {
 
 const alice: Viewer = { id: 'a', role: 'observer', sectorIds: [] };
 const chloe: Viewer = { id: 'c', role: 'coordinator', sectorIds: ['nord'] };
-const dan: Viewer = { id: 'd', role: 'admin', sectorIds: [] };
+const dan: Viewer = { id: 'd', role: 'admin', sectorIds: [], mfa: true };
 const nest = (over: Partial<Owned> = {}): Owned => ({ author_id: 'b', sector_id: 'nord', ...over });
 
 describe('farmer contact', () => {
@@ -70,6 +74,21 @@ describe('permissions', () => {
     expect(canTrashObservation(alice, { author_id: 'b' })).toBe(false);
     expect(canTrashObservation(dan, { author_id: 'b' })).toBe(true);
     expect(canTrashObservation(chloe, { author_id: 'b' })).toBe(false);
+    expect(canTrashObservation({ ...dan, mfa: false }, { author_id: 'b' })).toBe(false);
+    expect(canTrashObservation({ ...dan, mfa: false }, { author_id: 'd' })).toBe(true);
+  });
+
+  it('asks an admin without a 2FA session to enable it before trashing others', () => {
+    expect(needsAdminMfa({ ...dan, mfa: false }, 1)).toBe(true);
+    expect(needsAdminMfa({ ...dan, mfa: false }, 0)).toBe(false);
+    expect(needsAdminMfa(dan, 1)).toBe(false);
+    expect(needsAdminMfa(alice, 1)).toBe(false);
+    expect(canEditObservation(dan, { author_id: 'b' })).toBe(true);
+    expect(canEditObservation({ ...dan, mfa: false }, { author_id: 'b' })).toBe(false);
+    expect(canEditObservation(chloe, { author_id: 'b' })).toBe(false);
+    expect(canEditNest({ ...dan, mfa: false }, nest({ author_id: 'b' }))).toBe(false);
+    expect(canEditNest(dan, nest({ author_id: 'b' }))).toBe(true);
+    expect(viewerOf({ id: 'd', role: 'admin', status: 'active', mfa_session: true } as Me)?.mfa).toBe(true);
   });
   it('counts foreign items of a selection', () => {
     const rows = [nest({ author_id: 'a' }), nest({ author_id: 'b' })];

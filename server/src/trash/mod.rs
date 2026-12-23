@@ -143,12 +143,8 @@ fn authorize(actor: &Actor, kind: Kind, loc: &Located, restore: bool) -> ApiResu
     if actor.is_author(loc.author_id.as_deref()) {
         return Ok(false);
     }
-    if actor.is_admin() {
-        return if actor.mfa {
-            Ok(true)
-        } else {
-            Err(ApiError::forbidden("mfa_enrolment_required"))
-        };
+    if actor.guard_any_content(loc.author_id.as_deref())? {
+        return Ok(true);
     }
     if restore && kind.follows_nest_sector() && actor.coordinates(loc.sector_id.as_deref()) {
         return Ok(true);
@@ -319,7 +315,7 @@ pub async fn restore(state: &AppState, actor: &Actor, kind: Kind, id: &str) -> A
             }
         }
     }
-    if foreign && actor.is_admin() {
+    if foreign && actor.edits_any_content() {
         admin_event(
             &mut tx,
             (&actor.id, &actor.pseudonym),

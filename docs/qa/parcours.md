@@ -632,6 +632,9 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | 14 | Se déconnecter ; se connecter `obs_alice` sans cocher « Rester connecté » ; (test) lire le cookie | `sb_refresh` expire dans 24 h ; aucune coupure après 2 h d'inactivité | `auth.login.remember` |
 | 15 | Se déconnecter ; se connecter `obs_alice` en cochant « Rester connecté » ; (test) lire le cookie, puis rafraîchir | `sb_refresh` expire dans 30 jours, repoussé de 30 jours à chaque rafraîchissement | `auth.login.remember` |
 | 16 | `admin_dan` (session 2FA) : palette, « Actualiser les données » ; puis `obs_alice` : palette, taper « actualiser » | Toast « Actualisation des données lancée. » ; pour `obs_alice`, l'action n'existe pas | `palette.action.refresh_snapshot`, `toast` |
+| 17 | (test) `obs_extra_1` crée par l'API une observation hors reproduction (indice 0) ; `admin_sans2fa` : `/observations`, cocher cette ligne, survoler « Mettre à la corbeille » | Indice affiché « – » (hors reproduction) ; bouton désactivé, infobulle « Double authentification requise pour modifier ou mettre à la corbeille le contenu des autres membres » ; lien « Activer la double authentification » vers `/compte/securite` ; fiche de l'observation, « Plus d'actions » : « Modifier ou mettre à la corbeille : activer la double authentification » à la place de « Mettre à la corbeille » ; (test) l'observation reste visible de son auteur | `grid.check.<id>`, `grid.cell.<id>.breeding_index`, `ws.actions.trash`, `ws.actions.enable_mfa`, `panel.more`, `panel.trash` (absent), `panel.trash_mfa` |
+| 18 | `admin_dan` (session 2FA) : double-clic sur l'effectif de cette observation de `obs_extra_1`, taper `5`, `Entrée` | Cellule à 5, aucun « Modification non autorisée. » ; (test) l'auteur lit `count = 5`, auteur toujours `obs_extra_1` ; (test serveur) `updated_by` = l'admin et un `admin_events` `content_updated` | `grid.cell.<id>.count`, `grid.editor` |
+| 19 | `admin_dan` : cocher la même ligne, « Mettre à la corbeille », confirmer ; puis « Corbeille » : « Supprimer définitivement » | Ligne retirée, toast « … mis à la corbeille », aucun « Modification non autorisée. » ; (test) `GET /observations/<id>` par l'auteur → 404 ; ligne retirée de la corbeille | `ws.actions.trash`, `confirm.ok`, `toast`, `admin.trash.purge.<type>.<id>`, `admin.confirm.typed`, `admin.confirm` |
 
 ### P37 Espace carte : carte et tableau synchronisés — web
 
@@ -1275,7 +1278,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Masquage : effets, discrétion, autres appareils, hors ligne, levée | P33 |
 | Modération : file, compteurs, sans suite, corbeille, suspension, journal, restauration admin, téléphone | P33, P34 |
 | Web : accueil public, navigation, barre latérale, fil d'Ariane, palette, raccourcis | P35 |
-| Web : session à cookie de tous les rôles, 2FA, rechargement (dont pendant un rafraîchissement), plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données | P36 |
+| Web : session à cookie de tous les rôles, 2FA, rechargement (dont pendant un rafraîchissement), plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données, modification et corbeille du contenu d'autrui par un admin (2FA exigée) | P36 |
 | Web : carte et tableau synchronisés, sélection multiple, rectangle, filtres, fonds et couches, lien de vue | P37 |
 | Web : tableaux denses, tri multiple, colonnes, densité, vues enregistrées, export CSV, clavier, virtualisation | P38 |
 | Web : saisie au bureau, formats de coordonnées, enregistrer et nouvelle, édition en ligne, annulation, conflit 412, modification en lot, saisie en série | P39 |
@@ -1308,7 +1311,7 @@ Chaque case renvoie à l'étape qui la vérifie. Toute position est exacte pour 
 | Nid d'autrui : position et champs | — | exacts, sans contact (P40.9) | exacts + contact (P40.1) | exacts, sans contact (P45.5) | exacts, sans contact | exacts + contact |
 | Observation sensible d'autrui | — | exacte, avec notes (P44.12) | exacte | exacte | exacte | exacte |
 | Recherche par champ localisant | — | tous les nids (P45.3) | tous les nids (P45.4) | tous les nids | oui | oui |
-| Modifier, supprimer | — | ses éléments (P39.11) | ses éléments + transitions du secteur (P40.8) | ses éléments | tout | tout |
+| Modifier, supprimer | — | ses éléments (P39.11) | ses éléments + transitions du secteur (P40.8) | ses éléments | ses éléments ; contenu d'autrui : activation 2FA demandée (P36.17) | tout, observations d'autrui comprises : modifier (P36.18), corbeille (P36.19) |
 | Bordereau exact | — | oui, journalisé | oui, journalisé (P40.7) | oui (P45.5) | oui | oui |
 | Export CSV d'un tableau | — | sans contact | sans contact (P45.6) | sans contact | sans contact | sans contact |
 | Administration | non → connexion (P45.1) | refusé (P45.2) | refusé | refusé | activation 2FA requise (P45.7) | oui (P32.2) |

@@ -251,9 +251,12 @@ pub async fn write_with(
     .bind(&id)
     .fetch_optional(&mut *tx)
     .await?;
+    let mut foreign_admin = None;
     if let Some(row) = &existing {
         let author: Option<String> = row.get("author_id");
-        if !actor.is_author(author.as_deref()) {
+        if actor.guard_any_content(author.as_deref())? {
+            foreign_admin = Some(author.clone());
+        } else if !actor.is_author(author.as_deref()) {
             return Err(ApiError::forbidden("forbidden"));
         }
         keep_moderated_trash(&mut tx, actor, "observation", &id, row, &mut vals).await?;
@@ -310,6 +313,17 @@ pub async fn write_with(
         &["id", "created_at", "author_id"],
     )
     .await?;
+    if let Some(author) = &foreign_admin {
+        crate::domain::nests::content_event(
+            &mut tx,
+            actor,
+            "content_updated",
+            ("observation", &id),
+            author.as_deref(),
+            &state.clock.stamp(),
+        )
+        .await?;
+    }
     tx.commit().await?;
     Ok((id, Outcome::Applied))
 }
@@ -350,13 +364,26 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
     let Some(row) = row else {
         return Err(ApiError::not_found());
     };
-    if !actor.is_author(row.get::<Option<String>, _>("author_id").as_deref()) {
+    let author = row.get::<Option<String>, _>("author_id");
+    let foreign_admin = actor.guard_any_content(author.as_deref())?;
+    if !foreign_admin && !actor.is_author(author.as_deref()) {
         return Err(ApiError::forbidden("forbidden"));
     }
     if row.get::<Option<String>, _>("deleted_at").is_some() {
         return Ok(());
     }
     let now = state.clock.stamp();
+    if foreign_admin {
+        crate::domain::nests::content_deleted(
+            &mut tx,
+            actor,
+            "observation",
+            id,
+            author.as_deref(),
+            &now,
+        )
+        .await?;
+    }
     let seq = db::next_seq(&mut tx).await?;
     sqlx::query(
         "UPDATE observations SET deleted_at = ?1, updated_at = ?1, seq = ?2, updated_by = ?4 WHERE id = ?3",

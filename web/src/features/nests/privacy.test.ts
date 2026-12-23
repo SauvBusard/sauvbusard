@@ -7,7 +7,7 @@ const alice: Viewer = { id: 'a', role: 'observer', sectorIds: [] };
 const bruno: Viewer = { id: 'b', role: 'observer', sectorIds: [] };
 const chloe: Viewer = { id: 'c', role: 'coordinator', sectorIds: ['nord'] };
 const other: Viewer = { id: 'o', role: 'coordinator', sectorIds: ['sud'] };
-const dan: Viewer = { id: 'd', role: 'admin', sectorIds: [] };
+const dan: Viewer = { id: 'd', role: 'admin', sectorIds: [], mfa: true };
 
 const nest = (over: Record<string, unknown> = {}) =>
   ({

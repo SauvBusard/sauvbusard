@@ -25,6 +25,8 @@ describe('observation columns', () => {
     expect(col('media').text(row)).toBe('▦ 2 ▶ 1');
     expect(mediaText(obsRow({ photo_count: 0, video_count: 0 }))).toBe('–');
     expect(col('wing_tag_code').csv!(obsRow({ wing_tag_code: null }))).toBe('');
+    expect(col('breeding_index').text(obsRow({ breeding_index: 0 }))).toBe('–');
+    expect(col('breeding_index').text(obsRow({ breeding_index: 4 }))).toBe('4');
   });
 
   it('offers server sort keys from the contract only', () => {

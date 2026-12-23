@@ -62,15 +62,23 @@ impl Actor {
         }
     }
 
-    pub fn guard_foreign_admin(
+    pub fn edits_any_content(&self) -> bool {
+        self.is_admin()
+    }
+
+    pub fn can_edit_any_content(&self) -> bool {
+        self.edits_any_content() && self.mfa
+    }
+
+    pub fn guard_any_content(
         &self,
         author_id: Option<&str>,
     ) -> Result<bool, crate::error::ApiError> {
-        let foreign_admin = self.is_admin() && !self.is_author(author_id);
-        if foreign_admin && !self.mfa {
+        let foreign = self.edits_any_content() && !self.is_author(author_id);
+        if foreign && !self.mfa {
             return Err(crate::error::ApiError::forbidden("mfa_enrolment_required"));
         }
-        Ok(foreign_admin)
+        Ok(foreign)
     }
 
     pub fn is_author(&self, author_id: Option<&str>) -> bool {
@@ -90,8 +98,12 @@ impl Actor {
         self.admin_session() || self.coordinates(sector_id)
     }
 
+    pub fn can_edit_in(&self, sector_id: Option<&str>) -> bool {
+        self.can_edit_any_content() || self.coordinates(sector_id)
+    }
+
     pub fn can_edit(&self, author_id: Option<&str>, sector_id: Option<&str>) -> bool {
-        self.is_author(author_id) || self.privileged_on(sector_id)
+        self.is_author(author_id) || self.can_edit_in(sector_id)
     }
 }
 

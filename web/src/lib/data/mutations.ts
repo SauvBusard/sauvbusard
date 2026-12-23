@@ -101,8 +101,12 @@ const FAILURE: Record<Exclude<BatchStatus, 'applied' | 'stale'>, string> = {
   not_found: 'Élément introuvable : il a peut-être été supprimé.',
 };
 
+export const MFA_REQUIRED =
+  'Double authentification requise : activez-la dans Compte > Sécurité (ou reconnectez-vous avec votre code) pour agir sur le contenu des autres membres.';
+
 export function describeFailure(result: BatchResult): string {
   if (result.status === 'applied' || result.status === 'stale') return '';
+  if (result.error?.code === 'mfa_enrolment_required') return MFA_REQUIRED;
   return result.error?.detail ? fieldMessage(result.error.detail) : FAILURE[result.status];
 }
 

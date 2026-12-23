@@ -948,3 +948,88 @@ async fn a_child_pushed_deleted_under_a_trashed_nest_with_the_nest_stamp_stays_i
             .contains(&CHICK.to_string())
     );
 }
+
+#[tokio::test]
+async fn an_admin_trashes_and_restores_any_members_content_with_a_two_factor_session() {
+    let app = app().await;
+    let photo = uid(8009);
+    app.insert_photo(&photo, Some(OBS_PLAIN), None, ALICE).await;
+    let path = format!("/observations/{OBS_PLAIN}");
+    let (s, _, v) = app
+        .bearer(Method::DELETE, &path, &app.token_without_mfa(ADMIN), None)
+        .await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::FORBIDDEN, Some("mfa_enrolment_required"))
+    );
+    let (s, _, v) = app
+        .bearer(
+            Method::POST,
+            "/batch",
+            &app.token_without_mfa(ADMIN),
+            Some(json!({"operations": [{"op": "delete", "type": "observation", "id": OBS_PLAIN}]})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["results"][0]["status"], "forbidden");
+    assert_eq!(v["results"][0]["error"]["code"], "mfa_enrolment_required");
+    assert_eq!(app.delete(&path, BOB).await, StatusCode::FORBIDDEN);
+    assert_eq!(app.delete(&path, COORD).await, StatusCode::FORBIDDEN);
+    assert_eq!(events(&app, "content_deleted").await, 0);
+
+    assert_eq!(app.delete(&path, ADMIN).await, StatusCode::NO_CONTENT);
+    assert_eq!(events(&app, "content_deleted").await, 1);
+    assert_eq!(app.get(&path, BOB).await.0, StatusCode::NOT_FOUND);
+    assert!(
+        trash_ids(&app, "/admin/trash", ADMIN)
+            .await
+            .contains(&OBS_PLAIN.to_string())
+    );
+    assert_eq!(
+        restore(&app, "observation", OBS_PLAIN, ADMIN).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(app.get(&path, BOB).await.0, StatusCode::OK);
+
+    let (s, v) = app
+        .post(
+            "/batch",
+            ADMIN,
+            json!({"operations": [
+                {"op": "delete", "type": "observation", "id": OBS_PLAIN},
+                {"op": "delete", "type": "photo", "id": photo},
+                {"op": "delete", "type": "nest_visit", "id": VISIT},
+                {"op": "delete", "type": "nest", "id": NEST},
+            ]}),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let applied = |v: &Value| {
+        v["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["status"] == "applied")
+    };
+    assert!(applied(&v), "{v}");
+    assert_eq!(events(&app, "content_deleted").await, 5);
+    let (s, v) = app
+        .post(
+            "/batch",
+            ADMIN,
+            json!({"operations": [
+                {"op": "restore", "type": "nest", "id": NEST},
+                {"op": "restore", "type": "nest_visit", "id": VISIT},
+                {"op": "restore", "type": "observation", "id": OBS_PLAIN},
+                {"op": "restore", "type": "photo", "id": photo},
+            ]}),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(applied(&v), "{v}");
+    assert_eq!(app.get(&path, BOB).await.0, StatusCode::OK);
+    assert_eq!(
+        app.get(&format!("/nests/{NEST}"), BOB).await.0,
+        StatusCode::OK
+    );
+}
