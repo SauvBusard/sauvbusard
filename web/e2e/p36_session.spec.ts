@@ -229,6 +229,8 @@ test('P36 Session web, double authentification, états du compte @web', async ({
   const memberSees = async () => (await fetch(`${api}/observations/${foreign}`, { headers: { authorization: `Bearer ${member.access_token}` } })).status
 
   await step('P36.17', 'Admin sans 2FA : corbeille d’autrui expliquée avant le clic', async () => {
+    await page.keyboard.press('Escape')
+    await expect(tid(page, 'palette.dialog')).toBeHidden()
     await logout(page)
     await login(page, 'admin_sans2fa')
     await expect(tid(page, 'topbar.account')).toBeVisible()
