@@ -106,6 +106,7 @@ flutter:
 
   assets:
     - assets/brand/
+    - assets/geodata/
     - assets/fonts/OFL-AtkinsonHyperlegibleNext.txt
     - assets/fonts/OFL-AtkinsonHyperlegibleMono.txt
     - assets/map/
