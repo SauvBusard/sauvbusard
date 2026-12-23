@@ -101,7 +101,7 @@ jobs:
         env:
           REPO: ${{ github.repository }}
         run: |
-          gh release create "mcp-v$VERSION" --repo "$REPO" --target "$GITHUB_SHA" --title "SauvBusard MCP $VERSION" --generate-notes "dist/sauvbusard-mcp-$VERSION.tgz"
+          gh release create "mcp-v$VERSION" --repo "$REPO" --target "$GITHUB_SHA" --title "SauvBusard MCP $VERSION" --latest=false --generate-notes "dist/sauvbusard-mcp-$VERSION.tgz"
 
   npm:
     needs: build
