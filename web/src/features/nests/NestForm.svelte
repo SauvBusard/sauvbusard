@@ -1,6 +1,9 @@
 <script lang="ts">
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
+  import { applyPlace, emptyAutoState, isAuto, observePlace, onlinePlace, placeDiffers, type AutoState } from '../entry/autofill';
+  import PlaceSummary from '../entry/PlaceSummary.svelte';
+  import { loadGazetteer, type Gazetteer, type Place } from '../entry/places';
   import { fullReference } from '../../lib/table/reference.svelte';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -10,7 +13,7 @@
   import Select from '../../lib/ui/Select.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
-    import { createInlineEditor } from './inline.svelte';
+  import { createInlineEditor } from './inline.svelte';
   import { FIELDS, HARVEST_PRECISIONS, LAYING_CODES, SECTIONS, changesFrom, fromDraft, toDraft, validate, type FieldSpec, type Raw } from './formspec';
   import { nestWarnings } from './lifecycle';
   import { TID } from './testids';
@@ -28,6 +31,18 @@
   let busy = $state(false);
   let error = $state<string | null>(null);
   let version = '';
+  let gazetteer = $state<Gazetteer | null>(null);
+  let auto = $state<AutoState>(emptyAutoState());
+  let filledAt = $state('');
+  let searching = $state(false);
+  let onlineError = $state<string | null>(null);
+
+  onMount(() => {
+    loadGazetteer().then(
+      (g) => (gazetteer = g),
+      () => {},
+    );
+  });
 
   function load() {
     const t: Record<string, string> = {};
@@ -43,7 +58,51 @@
     num = n;
     flag = f;
     version = nest.updated_at;
+    filledAt = '';
+    auto = emptyAutoState();
   }
+
+  function applyFound(found: Place | null, force: boolean) {
+    const next = applyPlace({ commune: text.commune_insee ?? '', lieuDit: text.lieu_dit ?? '', localCode: text.local_code ?? '' }, auto, found, { force });
+    text.commune_insee = next.values.commune;
+    text.lieu_dit = next.values.lieuDit;
+    auto = next.state;
+    onlineError = null;
+  }
+
+  $effect(() => {
+    const lat = num.lat;
+    const lon = num.lon;
+    if (!gazetteer || lat == null || lon == null) return;
+    const key = `${lat},${lon}`;
+    const before = untrack(() => filledAt);
+    if (key === before) return;
+    filledAt = key;
+    const found = gazetteer.lookup(lat, lon);
+    untrack(() => (before ? applyFound(found, false) : (auto = observePlace(auto, found))));
+  });
+
+  async function searchOnline() {
+    const lat = num.lat;
+    const lon = num.lon;
+    if (lat == null || lon == null || searching) return;
+    searching = true;
+    onlineError = null;
+    try {
+      const found = await onlinePlace(lat, lon);
+      if (found) applyFound(found, true);
+      else onlineError = 'Aucune commune trouvée pour cette position.';
+    } catch {
+      onlineError = 'Recherche impossible : vérifiez la connexion puis réessayez.';
+    } finally {
+      searching = false;
+    }
+  }
+
+  const placeCommune = $derived.by(() => {
+    const insee = (text.commune_insee ?? '').trim().toUpperCase();
+    return gazetteer?.byInsee(insee) ?? (auto.place?.commune.insee === insee ? auto.place.commune : null);
+  });
 
   load();
 
@@ -147,6 +206,11 @@
             <Select label={spec.label} bind:value={text[spec.key]} options={options(spec)} placeholder={spec.nullable ? '–' : undefined} testid={TID.formField(spec.key)} />
           {/if}
         {/each}
+        {#if section.key === 'location' && gazetteer && num.lat != null && num.lon != null}
+          <div class="wide">
+            <PlaceSummary insee={text.commune_insee ?? ''} commune={placeCommune} auto={isAuto(auto, 'commune', text.commune_insee ?? '')} differs={placeDiffers(auto, { commune: text.commune_insee ?? '', lieuDit: text.lieu_dit ?? '' }) ? auto.place : null} outOfArea={auto.outOfArea} {searching} error={onlineError} onfill={() => applyFound(auto.place, true)} ononline={searchOnline} testid={TID.formPlace} />
+          </div>
+        {/if}
       </div>
     </details>
   {/each}

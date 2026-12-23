@@ -1,10 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/core/device/location_service.dart';
+import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/nests/nest_jump_bar.dart';
 import 'package:sauvbusard/features/nests/nests_keys.dart';
+import 'package:sauvbusard/features/nests/place_autofill.dart';
 import 'package:sauvbusard/i18n/strings.g.dart';
+
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:sauvbusard/features/nests/nest_draft.dart';
 
 import '../../support/feature_app.dart';
 import '../../support/test_app.dart';
@@ -45,11 +51,140 @@ void main() {
   setUp(() => db = memoryDatabase());
   tearDown(() => db.close());
 
-  Future<void> open(WidgetTester tester, String location) async {
+  Future<FeatureApp> open(
+    WidgetTester tester,
+    String location, {
+    List<Override> extra = const [],
+  }) async {
     await tester.binding.setSurfaceSize(const Size(412, 892));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await FeatureApp(db, _offline).open(tester, location);
+    final app = FeatureApp(db, _offline, extra: extra);
+    await app.open(tester, location);
+    return app;
   }
+
+  String textOf(WidgetTester tester, String key) => tester
+      .widget<EditableText>(
+        find.descendant(of: qa(key), matching: find.byType(EditableText)),
+      )
+      .controller
+      .text;
+
+  Future<void> moveGps(WidgetTester tester, FeatureApp app, double lat, double lon) async {
+    (app.container(tester).read(locationServiceProvider) as FakeLocationService)
+        .setPosition(GeoFix(lat: lat, lon: lon, accuracyM: 5));
+    await _reveal(tester, NestsKeys.formLocationGps);
+    await tester.tap(qa(NestsKeys.formLocationGps));
+    await settle(tester);
+  }
+
+  testWidgets('the position fills commune, lieu-dit and a local code', (tester) async {
+    await open(tester, '/nests/new');
+    await _reveal(tester, NestsKeys.formPlace);
+    final place = find.descendant(of: qa(NestsKeys.formPlace), matching: find.byType(Text));
+    expect(find.descendant(of: qa(NestsKeys.formPlace), matching: find.text('Toul (54200)')), findsOneWidget);
+    expect(place.evaluate().map((e) => (e.widget as Text).data), contains('Meurthe-et-Moselle · Grand Est'));
+    expect(qa(NestsKeys.formPlaceAuto), findsOneWidget);
+    expect(qa(NestsKeys.formPlaceOutOfArea), findsNothing);
+    final lieuDit = testGazetteer.lookup(48.68, 5.89)!.lieuDit!;
+    expect(textOf(tester, NestsKeys.formCommuneInsee), '54528');
+    expect(textOf(tester, NestsKeys.formLieuDit), lieuDit.name);
+    expect(textOf(tester, NestsKeys.formLocalCode), matches(RegExp(r'^Toul-\d\d-1$')));
+    expect(find.textContaining('Lieu-dit le plus proche, à'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('a user edit survives a new position until the explicit fill', (tester) async {
+    final app = await open(tester, '/nests/new');
+    await _enter(tester, NestsKeys.formLieuDit, 'Mon champ');
+    await _enter(tester, NestsKeys.formLocalCode, 'A-01');
+    await moveGps(tester, app, 48.735, 5.82);
+    expect(textOf(tester, NestsKeys.formCommuneInsee), '54288');
+    expect(textOf(tester, NestsKeys.formLieuDit), 'Mon champ');
+    expect(textOf(tester, NestsKeys.formLocalCode), 'A-01');
+    await _reveal(tester, NestsKeys.formPlaceFill);
+    await tester.tap(qa(NestsKeys.formPlaceFill));
+    await settle(tester);
+    expect(textOf(tester, NestsKeys.formLieuDit), 'les Plantes');
+    expect(textOf(tester, NestsKeys.formLocalCode), 'A-01');
+    expect(qa(NestsKeys.formPlaceFill), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('outside the area fields stay manual and the online search runs only on tap', (tester) async {
+    final calls = <Uri>[];
+    final app = await open(
+      tester,
+      '/nests/new',
+      extra: [
+        onlinePlaceLookupProvider.overrideWithValue(
+          OnlinePlaceLookup((uri) async {
+            calls.add(uri);
+            if (uri.host == 'geo.api.gouv.fr') {
+              return [
+                {'nom': 'Commune fictive', 'code': '75056', 'codesPostaux': ['75001'], 'departement': {'code': '75', 'nom': 'Paris'}, 'region': {'code': '11', 'nom': 'Île-de-France'}},
+              ];
+            }
+            return {'features': <Object?>[]};
+          }),
+        ),
+      ],
+    );
+    await moveGps(tester, app, 48.85661, 2.35222);
+    await _reveal(tester, NestsKeys.formPlaceOutOfArea);
+    expect(textOf(tester, NestsKeys.formCommuneInsee), isEmpty);
+    expect(textOf(tester, NestsKeys.formLocalCode), isEmpty);
+    expect(calls, isEmpty);
+    await _reveal(tester, NestsKeys.formPlaceOnline);
+    await tester.tap(qa(NestsKeys.formPlaceOnline));
+    await settle(tester);
+    expect(calls.map((u) => '${u.queryParameters['lat']},${u.queryParameters['lon']}').toSet(), {'48.857,2.352'});
+    expect(textOf(tester, NestsKeys.formCommuneInsee), '75056');
+    expect(find.descendant(of: qa(NestsKeys.formPlace), matching: find.text('Commune fictive (75001)')), findsOneWidget);
+    expect(qa(NestsKeys.formPlaceOutOfArea), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('a failed online search says so', (tester) async {
+    final app = await open(
+      tester,
+      '/nests/new',
+      extra: [
+        onlinePlaceLookupProvider.overrideWithValue(
+          OnlinePlaceLookup((uri) => throw StateError('network: $uri')),
+        ),
+      ],
+    );
+    await moveGps(tester, app, 48.85661, 2.35222);
+    await _reveal(tester, NestsKeys.formPlaceOnline);
+    await tester.tap(qa(NestsKeys.formPlaceOnline));
+    await settle(tester);
+    await _reveal(tester, NestsKeys.formPlaceOnlineError);
+    expect(find.text(t.places.online_error), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('editing an existing nest keeps its values when it opens', (tester) async {
+    final draft = NestDraft.blank('n1', 2026)
+      ..lat = 48.68
+      ..lon = 5.89
+      ..communeInsee = '54395'
+      ..lieuDit = 'Lieu fictif';
+    final now = DateTime.utc(2026, 6, 15);
+    await db.nestsDao.saveNest(draft.toCompanion(now: now, createdAt: now), now: now);
+    final app = await open(tester, '/nests/n1/edit');
+    expect(textOf(tester, NestsKeys.formCommuneInsee), '54395');
+    expect(textOf(tester, NestsKeys.formLieuDit), 'Lieu fictif');
+    expect(textOf(tester, NestsKeys.formLocalCode), isEmpty);
+    await _reveal(tester, NestsKeys.formPlace);
+    expect(find.descendant(of: qa(NestsKeys.formPlace), matching: find.text('Nancy (54000)')), findsOneWidget);
+    expect(qa(NestsKeys.formPlaceAuto), findsNothing);
+    expect(qa(NestsKeys.formPlaceFill), findsOneWidget);
+    await moveGps(tester, app, 48.735, 5.82);
+    expect(textOf(tester, NestsKeys.formCommuneInsee), '54395');
+    expect(textOf(tester, NestsKeys.formLocalCode), isEmpty);
+    await disposeApp(tester);
+  });
 
   testWidgets('jump chips exist for every section and scroll to it', (tester) async {
     await open(tester, '/nests/new');

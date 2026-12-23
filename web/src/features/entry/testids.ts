@@ -37,6 +37,7 @@ export const TID = {
     localCode: 'entry.nest.local_code',
     commune: 'entry.nest.commune_insee',
     lieuDit: 'entry.nest.lieu_dit',
+    place: 'entry.nest.place',
     habitat: 'entry.nest.habitat',
     protection: 'entry.nest.protection_method',
     farmerAgreement: 'entry.nest.farmer_agreement',

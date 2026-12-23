@@ -78,6 +78,12 @@ abstract final class NestsKeys {
   static const formLocationPick = 'nest_form.location.pick';
   static const formLocationGps = 'nest_form.location.gps';
   static const formGpsDenied = 'nest_form.gps_denied';
+  static const formPlace = 'nest_form.place';
+  static const formPlaceAuto = 'nest_form.place.auto';
+  static const formPlaceFill = 'nest_form.place.fill';
+  static const formPlaceOutOfArea = 'nest_form.place.out_of_area';
+  static const formPlaceOnline = 'nest_form.place.online';
+  static const formPlaceOnlineError = 'nest_form.place.online_error';
   static const formPairFoundOn = 'nest_form.pair_found_on';
   static const formNestFoundOn = 'nest_form.nest_found_on';
   static const formFirstVisitOn = 'nest_form.first_visit_on';
