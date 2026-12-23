@@ -14,6 +14,7 @@
   "error_network": "Pas de connexion réseau",
   "share_done": "Fichier partagé : $name",
   "partner_logo_label": "Logo de LPO Meurthe-et-Moselle, Meuse, Vosges",
+  "partner_logo_header_label": "LPO Meurthe-et-Moselle, Meuse, Vosges, partenaire",
   "remove": "Retirer",
   "edit": "Modifier"
 }

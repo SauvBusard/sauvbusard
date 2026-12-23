@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/api/models.dart';
 import '../core/auth/session.dart';
+import '../core/brand/partner_logo.dart';
 import '../core/device/providers.dart';
 import '../core/sync/sync_engine.dart';
 import '../core/ui/offline_strip.dart';
@@ -230,6 +231,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     ),
                   ],
                 ),
+                const PartnerLogo(height: 30, band: true),
                 SbNoticeStack(
                   notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _adminNotice(user)],
                 ),
