@@ -7,6 +7,8 @@ describe('labels du compte', () => {
   it('ajoute le motif d’une modération', () => {
     expect(eventLabel(event({ kind: 'content_moderated', reason: 'spam' }))).toBe('Contenu modéré (Indésirable)');
     expect(eventLabel(event({}))).toBe('Double authentification activée');
+    expect(eventLabel(event({ kind: 'token_write', token_name: 'assistant MCP', token_action: 'update', target_type: 'observation', target_id: 'x' }))).toBe('Modification via jeton personnel « assistant MCP » (modification : observation)');
+    expect(eventLabel(event({ kind: 'token_write', token_name: 'assistant MCP', token_action: 'create', target_type: 'nest_visit' }))).toBe('Modification via jeton personnel « assistant MCP » (création : visite de nid)');
   });
 
   it('compte les événements postérieurs à la dernière lecture', () => {

@@ -62,7 +62,9 @@ Future<List<PendingItem>> loadPendingItems(AppDatabase db) async {
     db.videosLocal,
   )..where((v) => v.readyAt.isNull() & v.deletedAt.isNull())).get();
   for (final v in videos) {
-    items.add(PendingItem(kind: PendingKind.video, id: v.id, error: v.syncError));
+    items.add(
+      PendingItem(kind: PendingKind.video, id: v.id, error: v.syncError),
+    );
   }
   return items;
 }

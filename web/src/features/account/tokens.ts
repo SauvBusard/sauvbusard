@@ -2,12 +2,15 @@ import { ApiError, type ApiInit } from '../../lib/api';
 import { problemMessage } from '../../lib/session/problem';
 import type { Confirmation } from './security';
 
+export type TokenScope = 'read' | 'write';
+
 export interface AccessToken {
   id: string;
   name: string;
   created_at: string;
   expires_at: string;
   last_used_at: string | null;
+  scopes?: TokenScope[];
 }
 
 export interface CreatedToken extends Omit<AccessToken, 'last_used_at'> {
@@ -27,13 +30,17 @@ export const EXPIRY_CHOICES = [
 export function tokensApi(call: Call) {
   return {
     list: (signal?: AbortSignal) => call<AccessToken[]>('/me/tokens', { signal }),
-    create: (name: string, days: number, c: Confirmation) =>
+    create: (name: string, days: number, c: Confirmation, write = false) =>
       call<CreatedToken>('/me/tokens', {
         method: 'POST',
-        body: { name: name.trim(), expires_in_days: days, password: c.password, ...(c.code ? { code: c.code.replace(/\s+/g, '') } : {}) },
+        body: { name: name.trim(), expires_in_days: days, scopes: write ? ['read', 'write'] : ['read'], password: c.password, ...(c.code ? { code: c.code.replace(/\s+/g, '') } : {}) },
       }),
     revoke: (id: string) => call<void>(`/me/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   };
+}
+
+export function canWrite(token: Pick<AccessToken, 'scopes'>): boolean {
+  return token.scopes?.includes('write') ?? false;
 }
 
 export function isActive(token: AccessToken, now = Date.now()): boolean {

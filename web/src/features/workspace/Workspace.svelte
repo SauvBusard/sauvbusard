@@ -9,6 +9,7 @@
   import ColumnsIcon from '@lucide/svelte/icons/columns-2';
   import RowsIcon from '@lucide/svelte/icons/rows-2';
   import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
+  import XIcon from '@lucide/svelte/icons/x';
   import { onMount, tick, untrack } from 'svelte';
   import { openPanel, panel } from '../../app/panel';
   import { layout } from '../../app/layout.svelte';
@@ -477,7 +478,11 @@
                 {#snippet trigger({ toggle, expanded, controls })}
                   <Button size="sm" icon={ScrollTextIcon} onclick={toggle} aria-expanded={expanded} aria-controls={controls} testid={TID.legendToggle}>Légende</Button>
                 {/snippet}
-                {#snippet children()}
+                {#snippet children({ close })}
+                  <div class="legend-head">
+                    <h2>Légende</h2>
+                    <IconButton icon={XIcon} label="Fermer la légende" size="sm" tooltip={false} onclick={close} testid={TID.legendClose} />
+                  </div>
                   <MapLegend {layers} testid={TID.legend} />
                 {/snippet}
               </Popover>
@@ -656,5 +661,19 @@
   }
   .tools :global(.btn.secondary) {
     box-shadow: var(--shadow-1);
+  }
+  .legend-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 0 0 0 var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .legend-head h2 {
+    margin: 0;
+    font: var(--text-sm);
+    font-weight: 600;
+    color: var(--text);
   }
 </style>

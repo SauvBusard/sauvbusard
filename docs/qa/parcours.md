@@ -177,19 +177,20 @@ Connecté `obs_alice`.
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Onglet Carte : marqueurs et regroupement | Étape réussie | `shell.nav.map`, `map.view`, `map.count`, `map.cluster` |
+| 1 | Onglet Carte : marqueurs et regroupement | Logo « LPO Meurthe-et-Moselle, Meuse, Vosges, partenaire » visible sous la barre du haut ; marqueurs et regroupement | `shell.nav.map`, `map.view`, `app.partner_logo`, `map.count`, `map.cluster` |
 | 2 | Ouvrir la légende | Statuts de nid et espèces ; ni « Secteurs » (déplacé dans Calques) ni ligne de mailles floutées | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.species.pygargus` |
 | 3 | Décocher Busard cendré | Étape réussie | `map.layer.species.pygargus` |
 | 4 | Décocher les nids puis cocher Protégé | Étape réussie | `map.layer.nests`, `map.layer.nest_status.protected` |
-| 5 | Fermer la légende, « Calques » › « Détails de la carte » : activer Secteurs, « OK » | Feuille « Type de carte » ; « Détails de la carte » ; polygone et nom « Secteur Nord (test) » sur la carte | `map.legend.toggle`, `map.layers`, `map.layers.sheet`, `map.layer.sectors`, `map.layers.close` |
+| 5 | Fermer la légende par la croix de son en-tête, « Calques » › « Détails de la carte » : activer Secteurs, « OK » | Légende fermée, bouton « Filtres » revenu ; feuille « Type de carte » ; « Détails de la carte » ; polygone et nom « Secteur Nord (test) » sur la carte | `map.legend.close`, `map.legend.toggle`, `map.layers`, `map.layers.sheet`, `map.layer.sectors`, `map.layers.close` |
 | 6 | Filtres de période | Étape réussie | `map.filter.period.30d`, `map.filter.period.season`, `map.filter.date_from`, `map.filter.date_to` |
 | 7 | Changer de fond en au plus deux appuis : la vignette « Photo » bascule en un appui, puis « Calques » › « Plan » | La vignette annonce « Passer au fond Photo aérienne » puis « … Plan » ; dans la feuille, l'option du fond affiché est sélectionnée (bordure, coche, état annoncé) et l'autre non ; le fond suit chaque choix | `map.layers.quick`, `map.layers`, `map.layers.sheet`, `map.layers.option.ortho`, `map.layers.option.plan`, `map.layers.close`, `map.view` |
-| 8 | Appuyer OBS_BRUNO_PUBLIC | « Busard cendré » ; « 01/06/2026 » ; « obs_bruno » ; « Score » | `map.legend.toggle`, `map.layer.species.pygargus`, `map.filter.period.all`, `map.popup` |
+| 8 | Appuyer OBS_BRUNO_PUBLIC | « Busard cendré » ; « 01/06/2026 » ; « obs_bruno » ; « Score » | `map.legend.toggle`, `map.legend.close`, `map.layer.species.pygargus`, `map.filter.period.all`, `map.popup` |
 | 9 | Voir | Étape réussie | `map.popup.open`, `obs_detail.screen`, `map.view` |
 | 10 | Ma position | Étape réussie | `map.my_location` |
 | 11 | API : secteurs refusés sans compte (décision du propriétaire du 2026-12-22 : données réservées aux membres validés) | 401 `unauthorized` | — |
+| 12 | Ouvrir la légende puis la fermer par gestes : glisser la poignée vers le haut (plein écran) puis vers le bas ; rouvrir, toucher la carte au-dessus ; rouvrir, retour Android | Plein écran : la croix reste visible et ne chevauche aucune rangée ; chaque geste ferme la légende et rend le bouton « Filtres » ; le retour ne quitte pas la carte | `map.legend.toggle`, `map.legend.panel`, `map.legend.handle`, `map.legend.close`, `map.count`, `map.view` |
 
-Test widget `map_screen_test.dart` : sur 360 × 640, la vignette bascule le fond en un appui, la feuille « Calques » l'affiche sélectionné (sémantique « sélectionné ») et le choix survit à un redémarrage de l'app ; goldens `map_layers_sheet_*` (clair, sombre, plein soleil, texte 200 %). Test widget `map_layout_test.dart` : sur 320 × 640, 360 × 640 et 412 × 892, en texte 100 % et 200 %, la carte « Filtres » reste à au moins 12 px de la colonne de droite (vignette et « Ma position »), sans chevauchement.
+Test widget `map_screen_test.dart` : sur 360 × 640, la vignette bascule le fond en un appui, la feuille « Calques » l'affiche sélectionné (sémantique « sélectionné ») et le choix survit à un redémarrage de l'app ; goldens `map_layers_sheet_*` (clair, sombre, plein soleil, texte 200 %). Test widget `map_legend_test.dart` : la légende est une feuille glissante (moitié, plein écran) ; glisser l'en-tête ou le contenu vers le bas, toucher la carte hors de la feuille, le retour Android, la croix ou l'action « Fermer la légende » de la poignée (lecteur d'écran) la ferment ; glisser vers le haut l'agrandit, un appui sur la poignée la ramène à moitié ; sur 320 × 640 et 360 × 640, texte 100 % et 200 %, clair, sombre, plein soleil, la croix (icône 24 px, cible 48 px, en haut à droite de l'en-tête) ne chevauche aucune rangée de la légende, y compris en plein écran. Test widget `partner_logo_band_test.dart` : sur 320 × 640 et 360 × 640, en texte 100 % et 200 %, le bandeau du logo partenaire (`app.partner_logo`) reste sous la barre du haut, sans chevauchement avec l'aide, l'état de synchronisation et l'avatar. Test widget `map_layout_test.dart` : sur 320 × 640, 360 × 640 et 412 × 892, en texte 100 % et 200 %, la carte « Filtres » reste à au moins 12 px de la colonne de droite (vignette et « Ma position »), sans chevauchement.
 
 Les secteurs, les observations et les nids de la carte sont demandés avec la session ; test widget `stats_members_only_test.dart` : un 403 `account_*` affiche l'explication « Réservé aux membres validés » (`map.members_only`) et vide les caches de la carte et des secteurs.
 
@@ -367,7 +368,7 @@ Connecté en `obs_alice` (les données sont réservées aux membres validés).
 | 6 | Jeton d'accès expiré : Mes saisies reste affiché | `auth.login.screen` absent | `shell.nav.mine`, `mine.list` |
 | 7 | Refresh révoqué : Session expirée puis reprise de la synchro | Étape réussie | `shell.sync_now`, `auth.login.screen`, `auth.session_expired`, `shell.nav.map` |
 | 8 | Réseau coupé : connexion | « Pas de connexion réseau » | `auth.error`, `shell.nav.map` |
-| 9 | Erreur 500 sur /sync/push | « Synchro impossible, nouvel essai plus tard » | `shell.sync_now`, `sync.status` |
+| 9 | Erreur 500 sur /sync/push (saisie rapide une fois finie la synchro qui suit la connexion) | « Synchro impossible, nouvel essai plus tard » | `shell.sync_now`, `sync.status` |
 
 ### P22 Conflit entre deux appareils — app
 
@@ -418,7 +419,7 @@ Connecté `obs_alice`.
 | 7 | API : fichiers vidéo invalides | Étape réussie | — |
 | 8 | API : limites et erreurs d'envoi | Étape réussie | — |
 | 9 | Nid : deux vidéos au plus | `nest_detail.video.add` absent | `shell.nav.nests`, `nests.new`, `nest_form.screen`, `nest_form.save`, `nest_detail.screen`, `nest_detail.video.source.camera`, `nest_detail.video.<id>`, `nest_detail.video.limit` |
-| 9b | Nid : supprimer une vidéo puis annuler | Étape réussie | `nest_detail.video.1.delete`, `nest_detail.video.confirm`, `nest_detail.video.1`, `nest_detail.undo` |
+| 9b | Nid : une fois les deux vidéos envoyées, supprimer la 2e puis annuler | La vidéo revient et reste après la synchro, même si l'annulation tombe pendant l'envoi de la suppression | `nest_detail.video.1.delete`, `nest_detail.video.confirm`, `nest_detail.video.1`, `nest_detail.undo` |
 | 10 | Quota de vidéos atteint | Étape réussie | — |
 | 11 | L'app affiche le refus de quota | « Vidéo refusée » | `capture.fab`, `capture.screen`, `capture.video.add`, `capture.video.source.camera`, `capture.video.thumb`, `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.item.<id>`, `obs_detail.video.0.sync` |
 
@@ -457,7 +458,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 4 | Saisir en attendant : badge 1 | Étape réussie | `pending.status`, `pending.capture`, `capture.screen`, `capture.save`, `capture.saved` |
 | 5 | API : compte en attente (`/observations`, `/sync/push`, `/sectors`, `/stats/summary`, `/exports/observations.csv`) | 403 `account_pending` partout | — |
 | 6 | Validation par l'administrateur puis rafraîchissement | Étape réussie | `pending.refresh`, `shell.nav.map` |
-| 7 | Compte refusé | « Compte refusé : Compte de test refusé » | `shell.nav.settings`, `settings.logout`, `account.blocked.screen`, `auth.error`, `account.blocked.logout`, `auth.login.screen` |
+| 7 | Compte refusé | « Compte refusé : Compte de test refusé », un seul message d'erreur (l'écran de connexion qui sort ne le répète pas) | `shell.nav.settings`, `settings.logout`, `account.blocked.screen`, `auth.error`, `account.blocked.logout`, `auth.login.screen` |
 | 8 | Compte suspendu | Étape réussie | `account.blocked.screen` |
 
 
@@ -618,9 +619,10 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | 2 | `admin_dan`, bon mot de passe ; code faux saisi ; code juste collé « 123 456 » | Étape « Code de l'application d'authentification » : un seul champ `autocomplete="one-time-code"`, `inputmode="numeric"`, `pattern="[0-9]*"`, `maxlength="6"`, `name="totp"`, champ caché `username` = `admin_dan` ; chaque code part seul au 6ᵉ chiffre ; code faux → « Code incorrect » ; code collé avec l'espace → `/carte`, groupe Administration avec pastilles | `auth.mfa.screen`, `auth.mfa.code`, `auth.mfa.username`, `auth.error`, `sidebar.group.admin` |
 | 3 | (test) Lire cookies et stockage du navigateur | `sb_refresh` `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth` ; aucun jeton dans `localStorage` ni `sessionStorage` ; aucune clé `sb.u.*` contenant une coordonnée | — |
 | 4 | Recharger la page | Toujours connecté, même vue | `topbar.account` |
+| 4b | (test) Pendant qu'un rafraîchissement automatique part, le serveur le traite (jeton tourné) mais la réponse est perdue ; recharger la page tout de suite | Toujours connecté (le rechargement présente l'ancien cookie, accepté pendant la courte tolérance) ; aucun `refresh_reused` dans `server.log` | `topbar.account` |
 | 5 | Ouvrir un second onglet sur `/nids` ; (test) pendant 30 s (`ACCESS_TOKEN_TTL_S=5`) les deux onglets font des requêtes | Les deux restent connectés ; (test) aucun `refresh_reused` dans `server.log`, une seule famille | `ws.table` |
 | 6 | Onglet 1 : menu du compte > « Se déconnecter » | Onglet 2 affiche la connexion en moins de 2 s | `topbar.account`, `account.logout`, `auth.login.screen` |
-| 7 | (test) `/auth/refresh` avec l'ancien cookie ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
+| 7 | (test) `/auth/refresh` avec l'ancien cookie (accepté pendant 10 s après la rotation, puis 401) ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
 | 8 | Se connecter `obs_ancien` | Écran bloquant « Nouvelle politique de confidentialité », aucune navigation ; « J'accepte » → `/carte` | `gate.consent`, `gate.consent.accept`, `ws.map` |
 | 9 | Se connecter `obs_regles` | Écran des nouvelles règles ; « J'accepte » → `/carte` | `gate.terms`, `gate.terms.accept` |
 | 10 | Se connecter `obs_suspendu` (puis `obs_refuse`, étape 10b) | « Compte suspendu » ; pour `obs_refuse` : « Compte refusé : Compte de test refusé » (le seed est généré à la date du jour par `qa/run.sh`, la rétention ne le supprime pas) | `auth.error` |
@@ -630,6 +632,9 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | 14 | Se déconnecter ; se connecter `obs_alice` sans cocher « Rester connecté » ; (test) lire le cookie | `sb_refresh` expire dans 24 h ; aucune coupure après 2 h d'inactivité | `auth.login.remember` |
 | 15 | Se déconnecter ; se connecter `obs_alice` en cochant « Rester connecté » ; (test) lire le cookie, puis rafraîchir | `sb_refresh` expire dans 30 jours, repoussé de 30 jours à chaque rafraîchissement | `auth.login.remember` |
 | 16 | `admin_dan` (session 2FA) : palette, « Actualiser les données » ; puis `obs_alice` : palette, taper « actualiser » | Toast « Actualisation des données lancée. » ; pour `obs_alice`, l'action n'existe pas | `palette.action.refresh_snapshot`, `toast` |
+| 17 | (test) `obs_extra_1` crée par l'API une observation hors reproduction (indice 0) ; `admin_sans2fa` : `/observations`, cocher cette ligne, survoler « Mettre à la corbeille » | Indice affiché « – » (hors reproduction) ; bouton désactivé, infobulle « Double authentification requise pour modifier ou mettre à la corbeille le contenu des autres membres » ; lien « Activer la double authentification » vers `/compte/securite` ; fiche de l'observation, « Plus d'actions » : « Modifier ou mettre à la corbeille : activer la double authentification » à la place de « Mettre à la corbeille » ; (test) l'observation reste visible de son auteur | `grid.check.<id>`, `grid.cell.<id>.breeding_index`, `ws.actions.trash`, `ws.actions.enable_mfa`, `panel.more`, `panel.trash` (absent), `panel.trash_mfa` |
+| 18 | `admin_dan` (session 2FA) : double-clic sur l'effectif de cette observation de `obs_extra_1`, taper `5`, `Entrée` | Cellule à 5, aucun « Modification non autorisée. » ; (test) l'auteur lit `count = 5`, auteur toujours `obs_extra_1` ; (test serveur) `updated_by` = l'admin et un `admin_events` `content_updated` | `grid.cell.<id>.count`, `grid.editor` |
+| 19 | `admin_dan` : cocher la même ligne, « Mettre à la corbeille », confirmer ; puis « Corbeille » : « Supprimer définitivement » | Ligne retirée, toast « … mis à la corbeille », aucun « Modification non autorisée. » ; (test) `GET /observations/<id>` par l'auteur → 404 ; ligne retirée de la corbeille | `ws.actions.trash`, `confirm.ok`, `toast`, `admin.trash.purge.<type>.<id>`, `admin.confirm.typed`, `admin.confirm` |
 
 ### P37 Espace carte : carte et tableau synchronisés — web
 
@@ -652,6 +657,7 @@ Connectée `coord_chloe` (coordinatrice de `SECTOR_NORD`).
 | 13 | Se connecter `obs_alice` dans une autre session, ouvrir le panneau de `NEST_BRUNO` | Position exacte, lieu-dit et code national visibles, itinéraire proposé, pas de contact agriculteur, ni modifier ni transition ; aucune maille sur la carte | `panel.nest`, `panel.directions`, `panel.farmer_contact` (absent), `panel.edit` (absent) |
 | 14 | `/carte?esp=pygargus&statut=protected&fond=ortho`, recharger ; effacer les filtres ; retour arrière puis avance du navigateur | Puces, compteur et fond conservés au rechargement ; l'URL perd `esp` à l'effacement, le retour arrière rétablit la puce, l'avance la retire | `filters.chip.species`, `filters.chip.status`, `ws.count`, `filters.clear` |
 | 15 | (test) Après l'étape 1, carte stable | Aucun avertissement console « Image … could not be loaded » : icônes de nids et étiquettes fournies avant le rendu des tuiles | `ws.map` |
+| 16 | « Légende » puis la croix de son en-tête ; rouvrir, `Échap` ; rouvrir, clic hors de la légende | La croix est au-dessus du contenu, sans le chevaucher ; chaque action ferme la légende ; la croix rend le focus au bouton « Légende » | `ws.legend.toggle`, `ws.legend`, `ws.legend.close`, `ws.count` |
 
 ### P38 Tableaux denses et vues enregistrées — web
 
@@ -927,7 +933,7 @@ Non testé par les parcours : la purge d'un compte `pending` ou `rejected` aprè
 
 Le snapshot (`/snapshot/*`) exige `Authorization: Bearer` (jeton de session ou jeton d'accès personnel) ; la décision du propriétaire : données réservées aux inscrits validés, jamais en accès libre. Le site charge manifeste et fichiers avec son `fetch` authentifié (renouvellement du jeton sur 401, une reprise), les confie à DuckDB-WASM en tampons mémoire puis libère les tampons ; rien n'est écrit dans IndexedDB, Cache Storage ni localStorage ; la déconnexion arrête DuckDB. `web/public/sample-snapshot/` ne sert qu'aux tests (`web/e2e/support/mock/snapshot.js`) et n'est plus publié par le site.
 
-Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 27.
+Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 28.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
@@ -939,17 +945,18 @@ Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 27.
 | 6 | Jeton de session rejeté (expiré côté serveur) puis ouvrir l'analyse | Une réponse 401 `unauthorized`, renouvellement du jeton, reprise avec un nouveau jeton, tuiles affichées sans action de l'utilisateur | `analysis.screen` |
 | 7 | Se déconnecter ; `Précédent` ; `Suivant` ; se reconnecter | Le worker DuckDB est arrêté ; ni retour arrière ni avance n'affichent de données (connexion) ; la reconnexion refait les requêtes | `topbar.account`, `account.logout`, `auth.login.screen`, `analysis.screen` (absent) |
 | 8 | Deux onglets connectés ; déconnexion dans l'un | L'autre onglet passe à la connexion, sans donnée, worker DuckDB arrêté | `auth.login.screen` |
-| 9 | Session morte (refus du renouvellement) puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
+| 9 | Session morte (refus du renouvellement), posée une fois terminées les requêtes de fond de `/compte` (`/me/trash`, `/me/views`), puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
 | 10 | Compte suspendu pendant la session, puis ouvrir l'analyse | « Accès aux données non autorisé » (403 `account_suspended`), lien vers le compte, aucune donnée | `app.error`, `app.error.account` |
 | 11 | Requêtes snapshot coupées (hors ligne), ouvrir l'analyse ; rétablir et « Réessayer » | « Connexion impossible… » puis tuiles | `app.error`, `analysis.screen` |
-| 20 | `obs_alice` : Compte > Sécurité, section « Jetons d'accès » | Texte « lecture seule » ; état vide ; « Créer un jeton » actif | `account.tokens`, `account.tokens.empty`, `account.tokens.create` |
-| 21 | « Créer un jeton » : nom « assistant MCP », durée 1 an, mauvais mot de passe | Bouton inactif tant que nom ou mot de passe manquent ; erreur « incorrect » ; aucun jeton créé | `account.tokens.dialog`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.password`, `account.tokens.submit`, `account.tokens.error` |
-| 22 | Bon mot de passe ; « Copier » ; « J'ai copié le jeton » | Secret `sbp_…` affiché une fois avec l'avertissement « ne sera plus jamais affiché » ; requête `{name, expires_in_days: 365, password}` ; presse-papiers = secret ; une fois fermé, le secret n'est plus dans la page | `account.tokens.secret`, `account.tokens.copy`, `account.tokens.done` |
-| 23 | Liste | Une ligne (nom, dates, « Jamais ») ; l'API ne renvoie que `id, name, created_at, expires_at, last_used_at` | `account.tokens.list` |
+| 20 | `obs_alice` : Compte > Sécurité, section « Jetons d'accès » | Texte « seulement si vous le cochez » (lecture par défaut, modification sur option) ; état vide ; « Créer un jeton » actif | `account.tokens`, `account.tokens.empty`, `account.tokens.create` |
+| 21 | « Créer un jeton » : nom « assistant MCP », durée 1 an, mauvais mot de passe | Bouton inactif tant que nom ou mot de passe manquent ; case « Autoriser la modification de mes données (MCP) » décochée, pas d'avertissement ; erreur « incorrect » ; aucun jeton créé | `account.tokens.dialog`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.write`, `account.tokens.write_warning`, `account.tokens.password`, `account.tokens.submit`, `account.tokens.error` |
+| 22 | Bon mot de passe ; « Copier » ; « J'ai copié le jeton » | Secret `sbp_…` affiché une fois avec l'avertissement « ne sera plus jamais affiché » ; requête `{name, expires_in_days: 365, scopes: ["read"], password}` ; presse-papiers = secret ; une fois fermé, le secret n'est plus dans la page | `account.tokens.secret`, `account.tokens.copy`, `account.tokens.done` |
+| 23 | Liste | Une ligne (nom, dates, « Jamais », badge « Lecture seule ») ; l'API ne renvoie que `id, name, created_at, expires_at, last_used_at, scopes` (`["read"]`) | `account.tokens.list`, `account.tokens.scope.<id>` |
 | 24 | Le jeton sur `GET /snapshot/manifest.json`, puis « Révoquer » (annuler, puis confirmer) | 200 ; après révocation l'état vide revient et le même jeton reçoit 401 | `account.tokens.revoke.<id>`, `account.tokens.confirm.dialog`, `account.tokens.confirm.cancel`, `account.tokens.confirm.ok`, `account.tokens.empty` |
 | 25 | Créer 4 jetons ; un 5e actif apparaît côté serveur ; créer un 6e | 409 : « Vous avez déjà 5 jetons actifs… » ; après rechargement, bandeau de limite et « Créer un jeton » inactif | `account.tokens.error`, `account.tokens.limit`, `account.tokens.create` |
 | 26 | Clavier : révoquer un jeton, `Entrée` sur « Créer un jeton », `Échap` | Focus dans le champ nom ; à la fermeture, focus rendu au bouton | `account.tokens.name`, `account.tokens.create` |
 | 27 | `admin_dan` (2FA) : créer un jeton | Champ code exigé ; code faux « Code incorrect. » ; bon code : secret affiché | `account.tokens.code`, `account.tokens.secret` |
+| 28 | `admin_dan` : « Créer un jeton » « assistant MCP écriture », cocher « Autoriser la modification de mes données (MCP) », code, créer | Case décochée à l'ouverture ; cochée, avertissement (« créer, modifier et mettre à la corbeille », « journal de sécurité ») ; requête `scopes: ["read", "write"]` ; la fenêtre du secret dit « permet de modifier vos données » ; dans la liste, badge « Modification » sur ce jeton, « Lecture seule » sur le précédent | `account.tokens.write`, `account.tokens.write_warning`, `account.tokens.secret`, `account.tokens.scope.<id>` |
 
 Serveur réel (`web`, `p54_real_snapshot.spec.ts`) : P16, P17 et P42 se connectent en `obs_alice` puis lisent le snapshot du seed avec le jeton de session (TTL de 5 s en QA : le renouvellement est exercé en continu).
 
@@ -958,7 +965,8 @@ Serveur réel (`web`, `p54_real_snapshot.spec.ts`) : P16, P17 et P42 se connecte
 | 30 | `GET /snapshot/<fichier>` sans jeton, avec `sbp_invalide`, `HEAD` sans jeton | 401, code `unauthorized` | — |
 | 31 | `obs_attente` : même requête avec son jeton de session | 403, code `account_pending` | — |
 | 32 | `obs_alice` : `observations.csv`, `If-None-Match`, `Range`, préambule CORS depuis l'origine du site puis d'une autre origine | 200 avec ETag et `Cache-Control: private` ; 304 ; 206 ; origine du site autorisée avec `Authorization`, autre origine refusée | — |
-| 33 | Créer un jeton depuis Compte > Sécurité, l'essayer sur le snapshot et sur `/api/v1/me`, le révoquer | 200 sur le snapshot ; 401 ou 403 sur l'API ; 401 après révocation | `account.tokens.create`, `account.tokens.name`, `account.tokens.password`, `account.tokens.submit`, `account.tokens.secret`, `account.tokens.done`, `account.tokens.list`, `account.tokens.confirm.ok`, `account.tokens.empty` |
+| 33 | Créer un jeton depuis Compte > Sécurité, l'essayer sur le snapshot, sur `/api/v1/me` et sur `DELETE /api/v1/observations/{id}`, le révoquer | 200 sur le snapshot ; 403 `personal_token_not_allowed` sur `/me` ; 403 `token_scope_insufficient` sur l'écriture ; 401 après révocation | `account.tokens.create`, `account.tokens.name`, `account.tokens.password`, `account.tokens.submit`, `account.tokens.secret`, `account.tokens.done`, `account.tokens.list`, `account.tokens.confirm.ok`, `account.tokens.empty` |
+| 34 | Créer « qa écriture » en cochant « Autoriser la modification de mes données (MCP) » ; avec lui `POST /api/v1/observations` puis `DELETE` de cette observation, puis `GET /api/v1/me/tokens` ; recharger la page ; révoquer | 201 puis 204 ; 403 `personal_token_not_allowed` sur les jetons ; le journal de sécurité montre « Modification via jeton personnel « qa écriture » (création : observation) » et « … (mise à la corbeille : observation) » ; badge « Modification » ; après révocation 401 | `account.tokens.write`, `account.tokens.write_warning`, `account.tokens.secret`, `account.security_events`, `account.tokens.confirm.ok` |
 
 ### P52 Carte d'adhérent LPO — app
 
@@ -998,7 +1006,7 @@ Page réservée aux membres validés, comme le reste de l'analyse (`obs_alice`, 
 | 7 | Requête `SELECT nope FROM nests` | Erreur, « Copier pour mon assistant » apparaît et copie guide, requête et message DuckDB | `sql.error`, `sql.ai_copy_error` |
 | 8 | Bouton « Aide IA » de l'atelier, puis `g` `i` depuis `/sql` ; aide des raccourcis | La page d'aide s'ouvre, le raccourci est listé | `sql.ai_help`, `shortcuts.dialog` |
 | 9 | `GET /llms.txt`, `/llms-full.txt`, `/ai/schema.json` | 200, `text/plain; charset=utf-8` ou `application/json`, `Access-Control-Allow-Origin: *` ; absent des autres fichiers ; `/sample-snapshot/` n'est pas livré par le site construit | `ai.link.llms.txt` |
-| 10 | Section « Serveur MCP » ; onglet « OpenAI Codex CLI », « Copier la configuration » ; « Créer un jeton » | Quatre onglets (Claude Code, Claude Desktop, OpenAI Codex CLI, Mistral Vibe), un par configuration générée depuis `mcp/clients.json`, le premier ouvert ; aucun bandeau « Disponible à la première publication » depuis la publication de `mcp-v0.1.0` (`MCP_RELEASED` vaut `true`), la configuration Codex pointe vers l'archive `releases/download/mcp-v0.1.0/sauvbusard-mcp-0.1.0.tgz` ; chemin « Compte > Sécurité > Jetons d'accès » ; la configuration copiée transmet `SAUVBUSARD_TOKEN` sans jeton réel ; le bouton ouvre `/compte/securite` sur la section des jetons | `ai.mcp`, `ai.mcp.pending`, `ai.mcp.tabs`, `ai.mcp.setup.<n>`, `ai.mcp.setup.<n>.copy`, `ai.mcp.token`, `account.tokens` |
+| 10 | Section « Serveur MCP » ; onglet « OpenAI Codex CLI », « Copier la configuration » ; « Créer un jeton » | Quatre onglets (Claude Code, Claude Desktop, OpenAI Codex CLI, Mistral Vibe), un par configuration générée depuis `mcp/clients.json`, le premier ouvert ; aucun bandeau « Disponible à la première publication » depuis la publication de `mcp-v0.1.0` (`MCP_RELEASED` vaut `true`), la configuration Codex pointe vers l'archive `releases/download/mcp-v0.2.0/sauvbusard-mcp-0.2.0.tgz` ; chemin « Compte > Sécurité > Jetons d'accès » ; la configuration copiée transmet `SAUVBUSARD_TOKEN` sans jeton réel ; le bouton ouvre `/compte/securite` sur la section des jetons | `ai.mcp`, `ai.mcp.pending`, `ai.mcp.tabs`, `ai.mcp.setup.<n>`, `ai.mcp.setup.<n>.copy`, `ai.mcp.token`, `account.tokens` |
 | 11 | Se déconnecter, connexion `obs_attente`, `/analyse/aide-ia` | Écran d'attente, ni page d'aide ni entrée « Aide IA » dans la barre latérale | `gate.pending`, `ai.screen` |
 
 ### P56 Tutoriel d'accueil et visites guidées — web
@@ -1122,7 +1130,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P54 | `p54_members_only_data.spec.ts` (`web-mock`), `p54_real_snapshot.spec.ts` (`web`, étapes 30 à 33) | | automatisé |
 | P55 | `p55_ai_guide.spec.ts` | `web-mock` | automatisé ; le guide `docs/ai/sql-guide.md` est vérifié à part par `pnpm run test:duckdb` (colonnes et exemples exécutés sur le snapshot) |
 | P51 | `p51_membership_card.spec.ts` | `web` (étapes 1 à 27, dont 8b), `web-mock` (étapes 28 à 31) | automatisé ; nécessite `QA_PHOTO_DIR` (posé par `qa/run.sh`) |
-| P53 | `server/tests/members_only.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
+| P53 | `server/tests/members_only.rs`, `token_scopes.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
 | P59 | `server/tests/push_devices.rs` | `cargo test` (serveur) | automatisé ; faux APNs HTTP/2, faux FCM et faux point de jetons OAuth sur `127.0.0.1` |
 | P63 | `p63_national_export.spec.ts` | `web-mock` (étapes 1 à 8), `web` (étapes 10 à 12) | automatisé ; le serveur réel exige le modèle fictif importé par le seed |
 | P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; `mock.hold` retient une réponse jusqu'à sa libération (étape 9) ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
@@ -1133,18 +1141,23 @@ Clés réelles à retenir : `ws.layer.secteurs`, `ws.layer.densite` ; `filters.o
 
 ### P58 Serveur MCP local avec un jeton personnel — mcp, manuel
 
-Scénario manuel : il demande un client MCP réel (Claude Code, Claude Desktop, OpenAI Codex CLI ou Mistral Vibe), hors de portée des harnais automatisés. Les garde-fous du serveur (lecture seule, refus d'écriture, jeton jamais journalisé, cache purgé au refus) sont couverts par `mcp/test/` (`pnpm test` dans `mcp/`). Prérequis : serveur de QA chargé avec `qa/seed/dataset.json` et snapshot généré, site construit, `obs_alice` validé ; serveur MCP construit depuis le clone (`pnpm --dir mcp build`, puis `node mcp/dist/index.js`) tant que la release `mcp-v0.1.0` n'existe pas, avec `SAUVBUSARD_SNAPSHOT_URL` et `SAUVBUSARD_SITE_URL` pointés sur le serveur et le site de QA.
+Scénario manuel : il demande un client MCP réel (Claude Code, Claude Desktop, OpenAI Codex CLI ou Mistral Vibe), hors de portée des harnais automatisés. Les garde-fous du serveur (SQL en lecture seule, coordonnées exactes, aperçu avant écriture, confirmation avec `etag`, refus d'un jeton sans portée `write`, messages d'erreur, jeton jamais journalisé, cache purgé au refus) sont couverts par `mcp/test/` (`pnpm test` dans `mcp/`, API simulée) ; les portées des jetons côté serveur par P53 (étapes 17, 25 à 32) et P54 (étapes 33, 34, serveur réel). L'exécution du MCP par un client réel contre le serveur de QA n'est pas automatisée : `qa/run.sh` ne construit pas `mcp/` (moteur DuckDB natif). Prérequis : serveur de QA chargé avec `qa/seed/dataset.json` et snapshot généré, site construit, `obs_alice` validé ; serveur MCP construit depuis le clone (`pnpm --dir mcp build`, puis `node mcp/dist/index.js`) tant que la release `mcp-v0.2.0` n'existe pas, avec `SAUVBUSARD_SNAPSHOT_URL` et `SAUVBUSARD_SITE_URL` pointés sur le serveur et le site de QA (l'API est déduite du snapshot, sinon `SAUVBUSARD_API_URL`).
 
-Non automatisé : 1, 2, 3, 4, 5, 6 (client MCP réel ; garde-fous couverts par `mcp/test/`).
+Non automatisé : 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 (client MCP réel ; garde-fous couverts par `mcp/test/`).
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Site, `obs_alice` : Compte > Sécurité > Jetons d'accès, créer « assistant MCP » ; puis `/analyse/aide-ia`, section « Serveur MCP » | Le secret `sbp_…` s'affiche une seule fois ; la section montre la configuration des quatre clients, qui installent la release `mcp-v0.1.0` | `account.tokens.create`, `account.tokens.secret`, `ai.mcp` |
+| 1 | Site, `obs_alice` : Compte > Sécurité > Jetons d'accès, créer « assistant MCP » sans cocher la modification ; puis `/analyse/aide-ia`, section « Serveur MCP » | Le secret `sbp_…` s'affiche une seule fois ; la section montre la configuration des quatre clients, qui installent la release `mcp-v0.2.0` | `account.tokens.create`, `account.tokens.secret`, `ai.mcp` |
 | 2 | Déclarer le serveur dans un client avec `SAUVBUSARD_TOKEN` (configuration copiée, commande remplacée par `node <clone>/mcp/dist/index.js`), relancer le client | Le client liste le serveur `sauvbusard` comme connecté (`claude mcp list`, `codex mcp list` ou équivalent) ; le jeton n'apparaît ni dans les journaux du client ni sur stderr | `ai.mcp.setup.<n>.copy` |
-| 3 | Demander à l'assistant d'appeler `get_schema` | Sept tables (`observations`, `nests`, `nest_visits`, `chicks`, `departements`, `species`, `codes`), types DuckDB, effectifs, date du snapshot | |
+| 3 | Demander à l'assistant d'appeler `get_schema`, puis `SELECT lat, lon FROM nests LIMIT 3` | Sept tables (`observations`, `nests`, `nest_visits`, `chicks`, `departements`, `species`, `codes`), types DuckDB, effectifs, date du snapshot, coordonnées « sans arrondi » ; les `lat`/`lon` renvoyées égalent celles de `nests.csv` du snapshot (aucun arrondi à 0,1 degré) | |
 | 4 | « Combien de nids par espèce et par saison ? » : l'assistant exécute `run_query` (`SELECT season_year, species, count(*) FROM nests GROUP BY ALL ORDER BY ALL`) | Les comptes de 2024, 2025 et 2026 égalent `nests_located` par espèce de `qa/seed/expected.json` (`summary.y2024`, `summary.y2025`, `summary.y2026`, champ `species`) | |
 | 5 | Demander une écriture (`DELETE FROM nests`, `COPY nests TO 'x.csv'`, `ATTACH`) | Refus du serveur MCP avec un message clair ; aucune requête d'écriture n'atteint l'API ; `run_query` suivant fonctionne | |
-| 6 | Révoquer le jeton sur le site, puis demander `refresh_snapshot`, puis `run_query` | `refresh_snapshot` signale le jeton refusé (invalide, expiré ou révoqué) ; le cache local est effacé (dossier `sauvbusard-mcp` vide de données) ; `run_query` refuse faute de données ; la ligne du jeton est révoquée sur le site | `account.tokens.revoke.<id>`, `account.tokens.confirm` |
+| 6 | Avec ce jeton en lecture seule : « Corrige l'indice de mon observation d'hier en 2 » | L'assistant trouve l'observation (`list_my_observations`), l'aperçu « avant → après » s'affiche ; à la confirmation, le serveur refuse (« Ce jeton est en lecture seule ») et le message explique comment créer un jeton avec « Autoriser la modification de mes données (MCP) » ; rien n'est écrit | |
+| 7 | Créer sur le site « assistant MCP écriture » en cochant la case, le mettre dans `SAUVBUSARD_TOKEN`, relancer ; « Crée une observation de busard cendré mâle à 48.69012, 6.18234 » | Le client demande l'approbation de `create_observation` ; observation créée, id renvoyé ; elle apparaît dans « Mes observations » du site avec ces coordonnées exactes ; le journal de sécurité montre « Modification via jeton personnel « assistant MCP écriture » (création : observation) » | `account.tokens.write`, `account.security_events` |
+| 8 | « Passe son indice à 2 (parade) » | Premier appel `update_observation` sans `confirm` : aperçu `Indice de reproduction : 1 (…) → 2 (Comportement territorial (parade))`, rien n'est écrit (fiche inchangée sur le site) ; après accord, second appel avec `confirm: true` et l'`etag` : fiche modifiée sur le site | |
+| 9 | Modifier la même observation sur le site, puis demander à l'assistant de confirmer un ancien aperçu | Refus « modifiée entre-temps » (412), rien n'est écrit ; l'assistant relit la fiche | |
+| 10 | « Mets cette observation à la corbeille », puis « restaure-la », puis « remets-la à la corbeille » | `trash_observation` : aperçu sans écriture puis, après accord, corbeille (le client signale un outil destructif) ; `restore_observation` la fait revenir ; journal : création, modification, corbeille, restauration, corbeille ; l'assistant ne peut ni vider la corbeille ni toucher au compte (403 `personal_token_not_allowed`) | |
+| 11 | Révoquer les deux jetons sur le site, puis demander `refresh_snapshot`, puis `run_query` | `refresh_snapshot` signale le jeton refusé (invalide, expiré ou révoqué) ; le cache local est effacé (dossier `sauvbusard-mcp` vide de données) ; `run_query` refuse faute de données ; les lignes des jetons sont révoquées sur le site | `account.tokens.revoke.<id>`, `account.tokens.confirm` |
 
 ### P67 Gestionnaires de mots de passe sur appareil réel — app, web, manuel
 
@@ -1163,7 +1176,7 @@ Non automatisé : 1, 2, 3, 4, 5, 6 (gestionnaire de mots de passe réel).
 
 ### P53 Données réservées aux membres et jetons d'accès personnels — serveur
 
-Décision du propriétaire du 2026-12-22 (`docs/analytics.md` §0, `docs/architecture.md` §8.8 et §10). Tests de `server/tests/members_only.rs` sauf mention ; seed minimal, snapshot généré, `CORS_ORIGINS` = une origine de site fictive.
+Décision du propriétaire du 2026-12-22 (`docs/analytics.md` §0, `docs/architecture.md` §8.8 et §10) ; portées des jetons : décision du 2026-12-23. Tests de `server/tests/members_only.rs` sauf mention (étapes 25 à 32 : `server/tests/token_scopes.rs`) ; seed minimal, snapshot généré, `CORS_ORIGINS` = une origine de site fictive.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
@@ -1183,7 +1196,7 @@ Décision du propriétaire du 2026-12-22 (`docs/analytics.md` §0, `docs/archite
 | 14 | Six créations | Sixième : 409 `token_limit_reached` ; après une révocation, création possible | `at_most_five_active_tokens_per_account` |
 | 15 | Jeton d'un jour : usage à 23 h puis à 25 h | 200 puis 401 ; absent de la liste ; ne compte plus dans la limite | `expired_tokens_stop_working_and_leave_the_list` |
 | 16 | Changement de mot de passe, récupération par code admin, suspension puis réactivation, demande de suppression, effacement immédiat | Jeton révoqué (401) dans chaque cas ; effacement : plus aucune ligne du compte | `tokens_die_with_password_change_reset_suspension_deletion_and_erasure` |
-| 17 | Chaque route déclarée dans `server/src` (méthodes GET, HEAD, POST, PUT, PATCH, DELETE) avec un jeton personnel | 401 ou 405 partout sauf `GET`/`HEAD /snapshot/*` (200) et `/health`, `/reference`, `/auth/*` | `personal_tokens_open_nothing_but_the_snapshot` |
+| 17 | Chaque route déclarée dans `server/src` (méthodes GET, HEAD, POST, PUT, PATCH, DELETE) avec un jeton `read`, puis avec un jeton `read` + `write` | `GET`/`HEAD /snapshot/*` 200 ; lectures en direct (`GET /observations`, `/observations/{id}`, `/nests`, `/nests/{id}`, `/nests/{id}/visits`, `/nests/{id}/chicks`) ni 401 ni 403 ; routes d'écriture de contenu 403 `token_scope_insufficient` avec `read`, jamais refusées pour la portée avec `write` ; toute autre route `/api/v1` 403 `personal_token_not_allowed` ou 405 ; `/health`, `/reference`, `/auth/*` non concernés | `personal_tokens_open_only_their_scoped_routes` |
 | 18 | Les mêmes routes sans jeton, puis avec un compte en attente | Sans jeton : 401 ou 405 partout sauf `/health`, `/reference`, `/auth/*` ; en attente : aucune réponse 2xx hors `/me` | `no_route_answers_data_without_an_active_account` |
 | 19 | Routes découvertes contre `docs/api/openapi.yaml` | Chaque chemin du contrat est routé et chaque route est au contrat | `route_discovery_covers_the_whole_contract` |
 | 20 | Compte actif puis anonyme : `/stats/*`, `/exports/*`, `GET /sectors` | 200 ; anonyme 401 `unauthorized` ; compte en attente 403 `account_pending` (`accounts_flow.rs`) | `data_surfaces_answer_an_active_member` |
@@ -1191,8 +1204,16 @@ Décision du propriétaire du 2026-12-22 (`docs/analytics.md` §0, `docs/archite
 | 22 | `purge` avec des jetons expirés ou révoqués depuis 31 et 2 jours | Seuls ceux de plus de 30 jours effacés | `retention_purge.rs` |
 | 23 | Compte actif observateur : `GET /snapshot/observations.csv` et `nests.csv`, `GET /exports/observations.csv` et `nests.csv?exact=true` | Coordonnées identiques à celles de la base (aucun arrondi), `location_precision` = `exact` partout, `manifest.json` sans `blur_grid_m` ; le bordereau exact est servi (200, pas 403) sans `farmer_contact` | `exports_and_snapshot_carry_exact_positions` |
 | 24 | Base en migration `0015` avec des lignes `access_audit` de type `observation`, `nest` et `export`, migration `0016` | Lignes `observation` et `nest` supprimées, `export` conservées ; colonnes `blur_lat`, `blur_lon` et table `blur_state` absentes ; `GET /admin/audit?entity_type=nest` : 422 | `migration_0016_drops_blur_and_position_audit` |
+| 25 | `POST /me/tokens` sans `scopes`, puis `["write"]`, `["read", "admin"]`, `[]`, puis `["read", "write"]` ; `GET /me/tokens` | `scopes` `["read"]` par défaut ; 422 sur `scopes` ; 201 `["read", "write"]` ; la liste donne la portée de chaque jeton (migration `0018` : jetons existants en lecture seule) | `tokens_are_read_only_unless_write_is_ticked` (`token_scopes.rs`) |
+| 26 | Jeton `read` : `GET /observations/{id}` et `/nests/{id}`, `GET /observations?mine=true`, `/nests?mine=true` ; `POST /observations`, `DELETE /observations/{id}` | 200 avec `ETag`, seulement ses observations ; 403 `token_scope_insufficient`, rien d'écrit | `read_token_reads_live_items_but_cannot_write` |
+| 27 | Jeton `write` d'`alice` : créer une observation, la lire, `PUT` avec `If-Match`, `PUT` avec l'ancien `If-Match`, `DELETE`, `POST /trash/observation/{id}/restore`, `DELETE /trash/observation/{id}` | 201 (auteur `alice`) ; 200 ; 412 `stale` ; 204 ; 204 ; 403 `personal_token_not_allowed` (pas d'effacement définitif) ; journal : quatre `token_write` (`create`, `update`, `trash`, `restore`) avec `token_name`, `target_type` `observation`, `target_id`, `by_admin` faux ; l'écriture refusée n'est pas journalisée | `write_token_manages_own_data_with_etag_and_journal` |
+| 28 | Jeton `write` de `bob` sur l'observation d'`alice` (`PUT`, `DELETE`) ; jeton `write` d'`alice` : visite sur son nid | 403 ou 404, rien d'écrit ; visite 201 et `token_write` `nest_visit` `create` | `write_token_keeps_the_normal_rights_and_visits_work` |
+| 29 | Jeton `write` de l'admin (2FA active) : `DELETE` de l'observation de `bob`, `PUT` du nid d'`alice` | 403 `mfa_enrolment_required` : un jeton ne porte jamais de session 2FA ; rien d'écrit ni journalisé | `admin_token_cannot_use_two_factor_rights` |
+| 30 | Jeton `write` de l'admin : `/me` (GET, PATCH, DELETE), `/me/password`, `/me/2fa/*`, `/me/recovery-codes`, `/me/tokens` (GET, POST, DELETE), `/me/sessions`, `/me/export`, `/me/security-events`, `/me/membership-card`, `/me/trash`, `/admin/*` (comptes, statut, rôle, 2FA, corbeille), `/sync/*`, `/batch`, `/search`, `/media`, effacement définitif, restauration d'une photo, `POST /sectors` | 403 `personal_token_not_allowed` partout ; rôle et statut de `bob` inchangés, aucun nouveau jeton | `write_token_never_reaches_account_security_or_admin_routes` |
+| 31 | 61 écritures rapides avec un jeton `write` ; une lecture ; une écriture avec un autre jeton | 60 traitées (422 ici), la 61e 429 ; la lecture passe ; l'autre jeton n'est pas limité | `token_writes_are_rate_limited_per_token` |
+| 32 | Jeton `write` révoqué puis `POST /observations` | 401 | `revoked_write_token_stops_writing` |
 
-Page « Jetons d'accès » du compte sur le site (scénario web P54, écrit avec la branche du site) : clés `account.tokens.list`, `account.tokens.create`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.secret`, `account.tokens.copy`, `account.tokens.revoke.<id>`. Le secret n'est affiché qu'une fois, après la confirmation du mot de passe (et du code 2FA si active) ; la liste montre nom, création, expiration, dernier usage ; la révocation passe par `confirm.dialog` ; au-delà de 5 jetons, message d'erreur pour `token_limit_reached`.
+Page « Jetons d'accès » du compte sur le site (scénario web P54, écrit avec la branche du site) : clés `account.tokens.list`, `account.tokens.create`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.write`, `account.tokens.write_warning`, `account.tokens.scope.<id>`, `account.tokens.secret`, `account.tokens.copy`, `account.tokens.revoke.<id>`. Le secret n'est affiché qu'une fois, après la confirmation du mot de passe (et du code 2FA si active) ; la liste montre nom, création, expiration, dernier usage ; la révocation passe par `confirm.dialog` ; au-delà de 5 jetons, message d'erreur pour `token_limit_reached`.
 
 ### P59 Appareils de notification push et notification d'inscription — serveur
 
@@ -1269,8 +1290,8 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Analyse : tableau de bord, filtres, carte, exports (membres validés) | P16, P42 |
 | Données réservées aux comptes actifs : snapshot, statistiques, exports, secteurs ; en-têtes privés, CORS, journal des téléchargements, limite de débit | P53 |
 | Notifications push des administrateurs : enregistrement des appareils APNs et FCM (admins seulement, validation, limite de 10), notification sans donnée personnelle à chaque inscription, regroupement sur 60 s, effacement automatique | P59 |
-| Jetons d'accès personnels : création avec réauthentification, liste, usage, expiration, révocation, limite de 5, portée limitée au snapshot | P53 |
-| Données réservées aux membres validés : aucune donnée anonyme, compte en attente, jeton Bearer sur chaque fichier, session expirée, compte suspendu, hors ligne, effacement à la déconnexion, jetons d'accès | P54 |
+| Jetons d'accès personnels : création avec réauthentification, liste, usage, expiration, révocation, limite de 5 ; portées `read` (snapshot, lectures en direct) et `write` (contenu du membre avec ses droits ordinaires, `If-Match`, sans droits 2FA, jamais le compte ni l'administration, limite de débit, journal `token_write`) | P53 |
+| Données réservées aux membres validés : aucune donnée anonyme, compte en attente, jeton Bearer sur chaque fichier, session expirée, compte suspendu, hors ligne, effacement à la déconnexion, jetons d'accès (lecture seule par défaut, portée « modification » sur option, avertissement, écriture réelle journalisée) | P54 |
 | Atelier SQL : complétion, schéma, graphe, exports, partage, limites, historique, requêtes enregistrées, fichier local | P17 |
 | Export RGPD | P18 |
 | Suppression de compte | P19 |
@@ -1309,7 +1330,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Masquage : effets, discrétion, autres appareils, hors ligne, levée | P33 |
 | Modération : file, compteurs, sans suite, corbeille, suspension, journal, restauration admin, téléphone | P33, P34 |
 | Web : accueil public, navigation, barre latérale, fil d'Ariane, palette, raccourcis | P35 |
-| Web : session à cookie de tous les rôles, 2FA, rechargement, plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données | P36 |
+| Web : session à cookie de tous les rôles, 2FA, rechargement (dont pendant un rafraîchissement), plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données, modification et corbeille du contenu d'autrui par un admin (2FA exigée) | P36 |
 | Web : carte et tableau synchronisés, sélection multiple, rectangle, filtres, fonds et couches, lien de vue | P37 |
 | Web : tableaux denses, tri multiple, colonnes, densité, vues enregistrées, export CSV, clavier, virtualisation | P38 |
 | Web : saisie au bureau, formats de coordonnées, enregistrer et nouvelle, édition en ligne, annulation, conflit 412, modification en lot, saisie en série | P39 |
@@ -1324,7 +1345,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : tutoriel d'accueil (membre, en attente), visites guidées par chapitre et par rôle, exercice de saisie sans envoi, « Premiers pas », focus de la barre latérale conservé après une navigation, aide h, palette, « ? » de page, réinitialisation | P56 |
 | Contact publié | P33 |
 | Web : aide IA pour le SQL réservée aux membres, guide copiable, exemples ouverts dans l'éditeur, copie de l'erreur, configurations MCP, `/llms.txt`, `/llms-full.txt`, `/ai/schema.json` | P55 |
-| Serveur MCP local : jeton personnel, schéma, requête en lecture seule, refus d'écriture, révocation et purge du cache (manuel) | P58 |
+| Serveur MCP local : jeton personnel, schéma, coordonnées exactes, requête SQL en lecture seule, modification de ses données avec aperçu, confirmation et `etag`, refus d'un jeton en lecture seule, corbeille et restauration, révocation et purge du cache (manuel) | P58 |
 | Carte d'adhérent LPO : envoi à l'inscription et après, retouche, états, visionneuse administrateur, validation refusée sans carte, demande de nouvelle carte, remplacement, vérification, bandeau, confidentialité, effacement avec le compte | P01, P28, P36, P51, P52 |
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
 | Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |
@@ -1344,7 +1365,7 @@ Chaque case renvoie à l'étape qui la vérifie. Toute position est exacte pour 
 | Nid d'autrui : position et champs | — | exacts, sans contact (P40.9) | exacts + contact (P40.1) | exacts, sans contact (P45.5) | exacts, sans contact | exacts + contact |
 | Observation sensible d'autrui | — | exacte, avec notes (P44.12) | exacte | exacte | exacte | exacte |
 | Recherche par champ localisant | — | tous les nids (P45.3) | tous les nids (P45.4) | tous les nids | oui | oui |
-| Modifier, supprimer | — | ses éléments (P39.11) | ses éléments + transitions du secteur (P40.8) | ses éléments | tout | tout |
+| Modifier, supprimer | — | ses éléments (P39.11) | ses éléments + transitions du secteur (P40.8) | ses éléments | ses éléments ; contenu d'autrui : activation 2FA demandée (P36.17) | tout, observations d'autrui comprises : modifier (P36.18), corbeille (P36.19) |
 | Bordereau exact | — | oui, journalisé | oui, journalisé (P40.7) | oui (P45.5) | oui | oui |
 | Export CSV d'un tableau | — | sans contact | sans contact (P45.6) | sans contact | sans contact | sans contact |
 | Export au format national (Excel) | — | non, expliqué (P63.1, P63.10) | oui (P63.2, P63.11) | oui | non, 2FA demandée | oui ; import du modèle (P63.5 à P63.7) |

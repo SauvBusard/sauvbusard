@@ -449,6 +449,7 @@ Administration (site seulement ; l'app n'a pas d'écran d'administration) :
 | Contenu concerné | observations, nids, visites, poussins, photos, vidéos supprimés par un utilisateur, un coordinateur ou un admin |
 | Durée | 90 jours, puis effacement définitif (purge quotidienne) |
 | Restauration | par qui pouvait supprimer (auteur ; coordinateur pour les nids, visites et poussins de son secteur ; admin) |
+| Admin et contenu d'autrui | décision du propriétaire du 2026-12-23 : un admin modifie, met à la corbeille et restaure tout contenu de tout membre (observations, nids, visites, poussins, photos, vidéos), en session 2FA comme toute fonction d'administration (403 `mfa_enrolment_required` sinon ; le site l'explique avant le clic avec un lien vers l'activation) ; l'auteur reste inchangé, la fiche garde l'admin comme dernier modificateur, chaque action écrit un `admin_events` (`content_updated`, `content_deleted`, `content_restored`) |
 | Pendant ces 90 jours | invisible de tous les autres utilisateurs, des exports, du snapshot et des statistiques ; visible dans la corbeille de son auteur et dans celle des admins |
 | Enfants | supprimer une observation ou un nid masque ses médias, visites et poussins ; restaurer le parent les rend visibles |
 | Effacement immédiat | « Supprimer définitivement » ou « Vider la corbeille » par l'auteur, ou par un admin (demande d'effacement) |
