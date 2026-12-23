@@ -14,6 +14,10 @@ async function settled(page: import('@playwright/test').Page) {
 
 test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ page, mock, step, context }) => {
   let target = ''
+  const missingImages: string[] = []
+  page.on('console', (msg) => {
+    if (msg.text().includes('could not be loaded')) missingImages.push(msg.text())
+  })
   await signIn(page, 'coord_chloe', { next: '/carte' })
 
   await step('P37.01', 'Ouvrir /carte', async () => {
@@ -23,6 +27,11 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await expect(T(page, 'ws.tab.nests')).toBeVisible()
     await expect(T(page, 'ws.count')).toContainText(/\d+ observations\s.\s\d+ nids/)
     await expect(T(page, 'ws.map')).toHaveAttribute('data-feature-count', /^[1-9]\d*$/)
+  })
+
+  await step('P37.15', 'Icônes de la carte fournies avant le rendu', async () => {
+    await settled(page)
+    expect(missingImages).toEqual([])
   })
 
   await step('P37.02', 'Séparateur glissé, URL et rechargement', async () => {

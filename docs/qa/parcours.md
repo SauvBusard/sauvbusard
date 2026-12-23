@@ -524,6 +524,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 12 | Recharger la page | Toujours connecté | `admin.summary.pending` |
 | 13 | « Se déconnecter » | Page de connexion ; (test) `/auth/refresh` avec l'ancien cookie → 401 ; (test) `/auth/refresh` avec cookie mais sans `X-Requested-With` → refusé | `account.logout`, `auth.login.screen` |
 | 14 | (test) Ouvrir `/admin/approvals` | Redirection vers `/admin/validations` | — |
+| 15 | (test, avant l'étape 13) Fenêtres 1240×455, 1280×600, 1440×900 et 1920×1080, barre latérale dépliée puis repliée ; ouvrir `/carte`, `/observations`, `/corbeille`, `/admin/corbeille`, `/admin/journal` ; tenter de faire défiler la page | La coquille occupe exactement la fenêtre (x = 0, y = 0, largeur et hauteur de la fenêtre), la page ne défile pas (`scrollWidth` × `scrollHeight` = fenêtre, défilement resté à 0), une seule barre latérale et un seul `#contenu`, le contenu commence au bord droit de la barre latérale | `sidebar`, `sidebar.rail`, `topbar.account` |
 
 ### P33 Règles, signalement, masquage — app
 
@@ -649,6 +650,7 @@ Connectée `coord_chloe` (coordinatrice de `SECTOR_NORD`).
 | 12 | « Exporter PNG » de la carte | PNG non vide | `ws.export_png` |
 | 13 | Se connecter `obs_alice` dans une autre session, ouvrir le panneau de `NEST_BRUNO` | Position exacte, lieu-dit et code national visibles, itinéraire proposé, pas de contact agriculteur, ni modifier ni transition ; aucune maille sur la carte | `panel.nest`, `panel.directions`, `panel.farmer_contact` (absent), `panel.edit` (absent) |
 | 14 | `/carte?esp=pygargus&statut=protected&fond=ortho`, recharger ; effacer les filtres ; retour arrière puis avance du navigateur | Puces, compteur et fond conservés au rechargement ; l'URL perd `esp` à l'effacement, le retour arrière rétablit la puce, l'avance la retire | `filters.chip.species`, `filters.chip.status`, `ws.count`, `filters.clear` |
+| 15 | (test) Après l'étape 1, carte stable | Aucun avertissement console « Image … could not be loaded » : icônes de nids et étiquettes fournies avant le rendu des tuiles | `ws.map` |
 
 ### P38 Tableaux denses et vues enregistrées — web
 
