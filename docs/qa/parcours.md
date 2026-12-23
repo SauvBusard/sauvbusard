@@ -1105,7 +1105,7 @@ Notifications natives des administrateurs à chaque nouvelle demande d'inscripti
 |---|---|---|---|
 | 1 | `admin_dan` se connecte, Réglages › Administration | Ligne « Notifications d'inscription », interrupteur coupé, « Désactivées » | `settings.push`, `settings.push.status` |
 | 2 | Activer | Permission demandée une fois ; « Activées : vous êtes prévenu… » ; `GET /me/push-devices` liste un appareil `fcm` sans jeton | `settings.push.toggle` |
-| 3 | Appui sur une notification `/admin/accounts?status=pending`, puis sur une route inconnue | La page web `/admin/validations` s'ouvre une seule fois ; la route inconnue est ignorée | — |
+| 3 | Appui sur une notification `/inconnu`, puis sur `/admin/accounts?status=pending` | La route inconnue est ignorée ; l'écran « Validations » de l'app s'ouvre (aucune page web ouverte) ; retour, retour : Réglages | `admin.validations.screen`, `admin.validations.total` |
 | 4 | Firebase fournit un nouveau jeton | L'ancien appareil est supprimé, un seul appareil enregistré, d'id différent | — |
 | 5 | Désactiver | « Désactivées » ; liste vide ; jeton supprimé sur l'appareil | `settings.push.toggle` |
 | 6 | Activer avec la permission refusée | « Les notifications sont refusées… » ; « Ouvrir les réglages » ouvre les réglages du système ; rien d'enregistré | `settings.push.open_settings` |
@@ -1189,6 +1189,28 @@ Seed : journées fictives d'`obs_bruno` (`FIELD_DAY_BRUNO_1` le 2026-06-10, voit
 | 22 | (`web-mock`) `admin_dan` : ligne sans secteur, bascule du statut | 1 salarié ; bascule enregistrée | `fieldday.effort.row.<year>.none`, `admin.user.staff.toggle` |
 
 Autres clés du site : `fieldday.commune.section`, `fieldday.commune.staff`, `fieldday.list.error`, `fieldday.effort.empty`, `fieldday.effort.error`, `fieldday.form.sector`, `fieldday.form.passenger_help`. Serveur (`server/tests/field_days.rs`) : création, unicité par date (POST, PUT, push), droits membre, coordinateur dans et hors secteur, admin avec et sans 2FA, auteur gardé et dernier éditeur, totaux sans les km des passagers, ETag et 412, synchro, corbeille, points du jour, commune de départ, statut salarié, suppression du compte.
+### P70 Administration dans l'app — app
+
+Validation des inscriptions et gestion des utilisateurs depuis Réglages › Administration (décision du propriétaire du 2026-12-23). Le scénario crée ses propres comptes par l'API : `qa_val_ok_<run>` et `qa_val_no_<run>` (carte envoyée), `qa_val_nc_<run>` (inscrit sans carte), et ne modifie aucun compte du seed. Il tourne contre le serveur QA réel ; `admin_dan` se connecte avec son code TOTP, `admin_sans2fa` sans.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | (test) Créer les trois comptes en attente | Cartes `submitted`, `submitted`, `missing` | — |
+| 2 | `admin_sans2fa` : Réglages › Administration | Écran « Double authentification requise », bouton « Activer maintenant », aucune entrée « Validations » ni liste ; retour et déconnexion | `settings.admin`, `admin.gate`, `admin.gate.action`, `admin.validations` (absent) |
+| 3 | `obs_alice` : Réglages | Pas d'entrée Administration | `settings.admin` (absent) |
+| 4 | `admin_dan` : Réglages › Administration | Accueil avec le compteur des validations | `admin.screen`, `admin.validations.count` |
+| 5 | Validations | « N comptes en attente » ; une ligne par compte créé, avec l'état de sa carte | `admin.validations.screen`, `admin.validations.total`, `admin.validations.row.<id>` |
+| 6 | Compte sans carte | « Carte d'adhérent manquante », « Approuver » désactivé avec « Impossible de valider : la carte d'adhérent n'a pas été envoyée. », pas de bouton « Voir la carte » ; reste `pending` côté serveur | `admin.user.screen`, `admin.user.card`, `admin.user.approve`, `admin.user.approve.blocked`, `admin.user.card.view` (absent) |
+| 7 | Compte avec carte : état « En attente », « Carte reçue le … », « Voir la carte » | L'image de la carte s'affiche (chaque lecture est journalisée par le serveur) ; retour à la fiche | `admin.user.status`, `admin.user.card.view`, `admin.card.image` |
+| 8 | « Approuver » | « Actif » ; serveur : `active`, carte `verified` ; retour : la ligne a disparu de la file ; le compte accède à l'API | `admin.user.approve`, `admin.user.status` |
+| 9 | Autre compte : « Refuser… », motif « Carte illisible », confirmer | « Refusé » ; serveur : `rejected` avec le motif ; la ligne a disparu | `admin.user.reject`, `admin.reason.field`, `admin.reason.confirm` |
+| 10 | Utilisateurs : rechercher le pseudonyme ; fiche ; « Suspendre… » avec motif ; « Réactiver » | La recherche écarte les autres comptes ; « Suspendu » puis « Actif », confirmés par le serveur | `admin.users`, `admin.users.screen`, `admin.users.search`, `admin.users.row.<id>`, `admin.user.suspend`, `admin.user.reactivate` |
+| 11 | Rôle « Coordinateur », un secteur, « Enregistrer le rôle » | Serveur : rôle `coordinator` et ce secteur | `admin.role.option.coordinator`, `admin.role.sector.<id>`, `admin.role.save` |
+| 12 | Rôle « Observateur », enregistrer | Serveur : rôle `observer` | `admin.role.option.observer`, `admin.user.toast` |
+| 13 | Hors ligne : Validations | « Connexion requise » et message hors ligne ; réseau rétabli puis « Réessayer » : la liste revient | `admin.offline`, `admin.error.retry`, `admin.validations.total` |
+| 14 | Sa propre fiche | Ni « Suspendre » ni « Enregistrer le rôle » | `admin.user.suspend` (absent), `admin.role.save` (absent) |
+
+Couvert par les tests widget (`app/test/features/admin/`) et non par ce scénario : 403 `mfa_enrolment_required` renvoyé par le serveur malgré une session jugée 2FA, refus 409 `membership_card_missing`, annulation de la feuille de motif, « Marquer comme vérifiée » d'un compte actif à carte remplacée, état vide, route `/admin` renvoyée à la carte pour un non-admin, rendu clair, sombre et plein soleil à 320 px et texte à 200 % (goldens) ; clés vérifiées par ces tests : `admin.error`, `admin.validations.empty`, `admin.validations.more`, `admin.users.filter`, `admin.users.empty`, `admin.users.more`, `admin.user.note`, `admin.user.error`, `admin.reason.cancel`, `admin.role`, `admin.role.error`, `admin.card.screen`, `admin.card.error`. Non repris dans l'app : demande d'une nouvelle carte, code de réinitialisation, réinitialisation de la 2FA, effacement, décisions en lot, signalements, secteurs, journal (site, P32 et P51). Le toucher de la notification est vérifié par P60.3.
 
 ### Automatisation web (T70)
 
@@ -1443,6 +1465,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Retours d'utilisation (signaler un problème, donner un avis) : formulaire, capture masquée, journal technique désensibilisé, aperçu du ticket public, file hors ligne de l'app, ticket GitHub public anonymisé, pièces jointes vérifiées par un administrateur avant publication, liste administrateur | P61, P62 |
 | Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, sans modèle, aucun nid), import versionné du modèle par un administrateur, N° d'intervenant national (compte et administration) | P63 |
 | App : export au format national (Excel) réservé aux manageurs de données (Nids › menu, secteur ou tous, saison, partage du fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |
+| Administration dans l'app : entrée réservée aux administrateurs, explication sans session 2FA, validations (compteur, carte, approbation, refus avec motif, validation bloquée sans carte), utilisateurs (recherche, suspension, réactivation, rôle et secteurs), hors ligne, aucune action sur soi, appui sur la notification | P60, P70 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.
 

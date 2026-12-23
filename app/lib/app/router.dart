@@ -79,6 +79,7 @@ String? redirectFor(
         if (_pendingAllows(location)) return null;
         return '/pending';
       }
+      if (location.startsWith('/admin') && !user.isAdmin) return '/map';
       return _guestOnlyPaths.contains(location) ? '/map' : null;
   }
 }
