@@ -14,6 +14,10 @@ async function settled(page: import('@playwright/test').Page) {
 
 test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ page, mock, step, context }) => {
   let target = ''
+  const missingImages: string[] = []
+  page.on('console', (msg) => {
+    if (msg.text().includes('could not be loaded')) missingImages.push(msg.text())
+  })
   await signIn(page, 'coord_chloe', { next: '/carte' })
 
   await step('P37.01', 'Ouvrir /carte', async () => {
@@ -23,6 +27,11 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await expect(T(page, 'ws.tab.nests')).toBeVisible()
     await expect(T(page, 'ws.count')).toContainText(/\d+ observations\s.\s\d+ nids/)
     await expect(T(page, 'ws.map')).toHaveAttribute('data-feature-count', /^[1-9]\d*$/)
+  })
+
+  await step('P37.15', 'Icônes et motifs de la carte fournis avant le rendu', async () => {
+    await settled(page)
+    expect(missingImages).toEqual([])
   })
 
   await step('P37.02', 'Séparateur glissé, URL et rechargement', async () => {
@@ -211,6 +220,9 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
   await step('P37.13', 'obs_alice : maille floutée, pas de contact', async () => {
     const aliceCtx = await context.browser()!.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })
     const alice = await aliceCtx.newPage()
+    alice.on('console', (msg) => {
+      if (msg.text().includes('could not be loaded')) missingImages.push(msg.text())
+    })
     await installMock(alice, { state: mock.state, as: 'alice' })
     await alice.goto(`/carte?fiche=n%3A${ids.nestBruno}&liste=nids`)
     await expect(T(alice, 'panel.nest')).toBeVisible()
@@ -219,6 +231,8 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await expect(T(alice, 'panel.farmer_contact')).toHaveCount(0)
     await expect(T(alice, 'panel.edit')).toHaveCount(0)
     await expect(T(alice, 'ws.map')).toHaveAttribute('data-blurred-count', /^[1-9]\d*$/)
+    await settled(alice)
+    expect(missingImages).toEqual([])
     await aliceCtx.close()
   })
 })

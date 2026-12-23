@@ -454,10 +454,10 @@
       const b = m.getBounds();
       onbounds?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
     });
-    m.on('styleimagemissing', (e) => {
-      if (m.hasImage(e.id)) return;
-      const img = resolveMissing(e.id);
-      if (img) m.addImage(e.id, img, IMAGE_OPTIONS);
+    m.setMissingStyleImageResolver((id) => {
+      if (m.hasImage(id)) return;
+      const img = resolveMissing(id);
+      if (img) m.addImage(id, img, IMAGE_OPTIONS);
     });
     m.on('style.load', () => install());
     m.on('error', (e) => {
