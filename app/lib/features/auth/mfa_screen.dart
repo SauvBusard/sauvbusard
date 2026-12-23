@@ -83,7 +83,7 @@ class _MfaScreenState extends ConsumerState<MfaScreen> {
           .read(sessionProvider.notifier)
           .loginMfa(mfaToken: token, code: code);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || ref.read(sessionProvider) is SessionBlocked) return;
       if (isMfaTokenExpired(e)) {
         SbToast.show(context, message: t.auth.mfa.expired);
         context.go('/login');

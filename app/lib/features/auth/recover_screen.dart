@@ -89,7 +89,7 @@ class _RecoverScreenState extends ConsumerState<RecoverScreen> {
         await context.push('/login/mfa', extra: outcome.token);
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || ref.read(sessionProvider) is SessionBlocked) return;
       setState(() => _error = authErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
