@@ -35,15 +35,13 @@ const ALLOWED = new Set<number>([StatementType.SELECT, StatementType.EXPLAIN]);
 
 const quote = (value: string) => value.replace(/'/g, "''");
 
-export const COORDINATE_TABLES = new Set(['nests', 'observations']);
-export const COORDINATE_ROUNDING = 'arrondies à 0,1 degré (environ 10 km)';
+export const COORDINATES = 'telles que publiées dans le snapshot, sans arrondi';
 
-function loadSql(name: string, path: string, allowCoordinates: boolean): string {
-  const projection = COORDINATE_TABLES.has(name) && !allowCoordinates ? '* REPLACE (round(lat, 1) AS lat, round(lon, 1) AS lon)' : '*';
-  if (path.endsWith('.parquet')) return `CREATE TABLE ${name} AS SELECT ${projection} FROM read_parquet('${quote(path)}')`;
+function loadSql(name: string, path: string): string {
+  if (path.endsWith('.parquet')) return `CREATE TABLE ${name} AS SELECT * FROM read_parquet('${quote(path)}')`;
   const table = TABLES.find((t) => t.name === name)!;
   const columns = table.columns.map(([column, type]) => `'${column}': '${type}'`).join(', ');
-  return `CREATE TABLE ${name} AS SELECT ${projection} FROM read_csv('${quote(path)}', header = true, columns = {${columns}}, dateformat = '%Y-%m-%d')`;
+  return `CREATE TABLE ${name} AS SELECT * FROM read_csv('${quote(path)}', header = true, columns = {${columns}}, dateformat = '%Y-%m-%d')`;
 }
 
 function emptySql(name: string): string {
@@ -81,7 +79,7 @@ export class Engine {
     const connection = await instance.connect();
     const tables: string[] = [];
     for (const [name, path] of state.tableFiles) {
-      await connection.run(loadSql(name, path, config.allowCoordinates));
+      await connection.run(loadSql(name, path));
       tables.push(name);
     }
     await lockDown(connection);

@@ -8,6 +8,7 @@
   import Badge from '../../lib/ui/Badge.svelte';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import Checkbox from '../../lib/ui/Checkbox.svelte';
   import ConfirmDialog from '../../lib/ui/ConfirmDialog.svelte';
   import Dialog from '../../lib/ui/Dialog.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
@@ -19,7 +20,7 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import FormError from './FormError.svelte';
   import Section from './Section.svelte';
-  import { activeCount, createMessage, EXPIRY_CHOICES, isActive, MAX_TOKENS, NAME_MAX, tokensApi, validName, type AccessToken, type CreatedToken } from './tokens';
+  import { activeCount, canWrite, createMessage, EXPIRY_CHOICES, isActive, MAX_TOKENS, NAME_MAX, tokensApi, validName, type AccessToken, type CreatedToken } from './tokens';
   import { problemMessage } from '../../lib/session/problem';
   import { TID } from './testids';
 
@@ -36,6 +37,7 @@
   let creating = $state(false);
   let name = $state('');
   let expiry = $state('90');
+  let write = $state(false);
   let password = $state('');
   let code = $state('');
   let busy = $state(false);
@@ -49,6 +51,7 @@
   function wipe() {
     name = '';
     expiry = '90';
+    write = false;
     password = '';
     code = '';
     created = null;
@@ -73,7 +76,7 @@
     busy = true;
     error = null;
     try {
-      created = await tokens.create(name, Number(expiry), { password, code: mfa ? code : undefined });
+      created = await tokens.create(name, Number(expiry), { password, code: mfa ? code : undefined }, write);
       password = '';
       code = '';
       await query.refresh();
@@ -117,7 +120,7 @@
 
 <Section
   title="Jetons d’accès"
-  description="Pour l’assistant MCP et vos scripts : un jeton donne un accès en lecture seule aux données d’analyse, rien d’autre."
+  description="Pour l’assistant MCP et vos scripts : un jeton donne accès en lecture aux données d’analyse et, seulement si vous le cochez à la création, à la modification de vos propres données. Jamais à votre compte ni à sa sécurité."
   testid={TID.tokens.section}
 >
   {#snippet aside()}
@@ -147,6 +150,7 @@
             <tr data-testid={TID.tokens.row(item.id)}>
               <td>
                 {item.name}
+                {#if canWrite(item)}<Badge tone="warning" testid={TID.tokens.scope(item.id)}>Modification</Badge>{:else}<Badge tone="neutral" testid={TID.tokens.scope(item.id)}>Lecture seule</Badge>{/if}
                 {#if !isActive(item)}<Badge tone="neutral">Expiré</Badge>{/if}
               </td>
               <td class="when tnum">{formatDate(item.created_at)}</td>
@@ -166,7 +170,7 @@
 <Dialog
   bind:open={creating}
   title={created ? 'Votre jeton' : 'Créer un jeton d’accès'}
-  description={created ? undefined : 'Confirmez votre identité pour créer un jeton en lecture seule sur les données d’analyse.'}
+  description={created ? undefined : 'Confirmez votre identité pour créer un jeton d’accès aux données d’analyse.'}
   width={520}
   {busy}
   closable={!created}
@@ -175,7 +179,7 @@
 >
   {#if created}
     <div class="secret-view">
-      <Banner tone="warning">Ce jeton ne sera plus jamais affiché. Copiez-le maintenant et gardez-le comme un mot de passe : il donne accès aux données d’analyse.</Banner>
+      <Banner tone="warning">Ce jeton ne sera plus jamais affiché. Copiez-le maintenant et gardez-le comme un mot de passe : il donne accès aux données d’analyse{canWrite(created) ? ' et permet de modifier vos données' : ''}.</Banner>
       <div class="secret-row">
         <code class="secret" data-testid={TID.tokens.secret}>{created.token}</code>
         <Button size="sm" icon={CopyIcon} onclick={copy} testid={TID.tokens.copy} data-autofocus>Copier</Button>
@@ -187,6 +191,20 @@
       <FormError message={error} testid={TID.tokens.error} />
       <TextField label="Nom" bind:value={name} maxlength={NAME_MAX} help="Par exemple : assistant MCP, script d’analyse." testid={TID.tokens.name} required data-autofocus />
       <Select label="Durée de validité" bind:value={expiry} options={EXPIRY_CHOICES} testid={TID.tokens.expiry} />
+      <Checkbox
+        bind:checked={write}
+        label="Autoriser la modification de mes données (MCP)"
+        help="Sans cette case, le jeton est en lecture seule."
+        testid={TID.tokens.write}
+      />
+      {#if write}
+        <Banner tone="warning" testid={TID.tokens.writeWarning}>
+          Avec ce jeton, un assistant d’IA pourra créer, modifier et mettre à la corbeille vos observations et vos nids, avec vos droits dans l’application
+          (ceux de votre secteur si vous êtes coordinateur). Il n’accède jamais à votre compte, à votre mot de passe, à la double authentification ni à
+          l’administration. Chaque modification est inscrite dans votre journal de sécurité. Ne le donnez qu’à un assistant en qui vous avez confiance et
+          vérifiez chaque modification qu’il propose.
+        </Banner>
+      {/if}
       <TextField label="Mot de passe" type="password" bind:value={password} autocomplete="current-password" testid={TID.tokens.password} required />
       {#if mfa}
         <TextField label="Code de l’application" bind:value={code} autocomplete="one-time-code" mono testid={TID.tokens.code} required />

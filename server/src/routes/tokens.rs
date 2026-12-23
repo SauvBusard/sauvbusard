@@ -16,6 +16,14 @@ const DEFAULT_DAYS: i64 = 90;
 const MAX_DAYS: i64 = 365;
 const MAX_NAME: usize = 60;
 
+fn scopes(can_write: bool) -> Value {
+    if can_write {
+        json!(["read", "write"])
+    } else {
+        json!(["read"])
+    }
+}
+
 async fn token_event(
     conn: &mut SqliteConnection,
     user_id: &str,
@@ -38,7 +46,7 @@ async fn token_event(
 
 pub async fn list(State(state): State<AppState>, MeUser(actor): MeUser) -> ApiResult<Json<Value>> {
     let rows = sqlx::query(
-        "SELECT id, name, created_at, expires_at, last_used_at FROM personal_tokens
+        "SELECT id, name, created_at, expires_at, last_used_at, can_write FROM personal_tokens
          WHERE account_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC, id DESC",
     )
     .bind(&actor.id)
@@ -54,6 +62,7 @@ pub async fn list(State(state): State<AppState>, MeUser(actor): MeUser) -> ApiRe
                     "created_at": r.get::<String, _>("created_at"),
                     "expires_at": r.get::<String, _>("expires_at"),
                     "last_used_at": r.get::<Option<String>, _>("last_used_at"),
+                    "scopes": scopes(r.get::<i64, _>("can_write") == 1),
                 })
             })
             .collect(),
@@ -66,6 +75,7 @@ pub struct CreateReq {
     expires_in_days: Option<i64>,
     password: String,
     code: Option<String>,
+    scopes: Option<Vec<String>>,
 }
 
 pub async fn create(
@@ -83,6 +93,16 @@ pub async fn create(
     if !(1..=MAX_DAYS).contains(&days) {
         errors.push(FieldError::new("expires_in_days", "1 to 365"));
     }
+    let requested = req.scopes.unwrap_or_else(|| vec!["read".to_string()]);
+    if !requested.iter().any(|s| s == "read")
+        || requested.iter().any(|s| s != "read" && s != "write")
+    {
+        errors.push(FieldError::new(
+            "scopes",
+            "[\"read\"] or [\"read\", \"write\"]",
+        ));
+    }
+    let can_write = requested.iter().any(|s| s == "write");
     if !errors.is_empty() {
         return Err(ApiError::validation(errors));
     }
@@ -104,7 +124,7 @@ pub async fn create(
     let id = uuid::Uuid::now_v7().to_string();
     let secret = pat::new_secret();
     sqlx::query(
-        "INSERT INTO personal_tokens (id, account_id, name, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO personal_tokens (id, account_id, name, token_hash, created_at, expires_at, can_write) VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(&actor.id)
@@ -112,6 +132,7 @@ pub async fn create(
     .bind(pat::hash(&secret))
     .bind(&created_at)
     .bind(&expires_at)
+    .bind(i64::from(can_write))
     .execute(&mut *tx)
     .await?;
     token_event(&mut tx, &actor.id, "token_created", &id, &created_at).await?;
@@ -124,6 +145,7 @@ pub async fn create(
             "token": secret,
             "created_at": created_at,
             "expires_at": expires_at,
+            "scopes": scopes(can_write),
         })),
     )
         .into_response())

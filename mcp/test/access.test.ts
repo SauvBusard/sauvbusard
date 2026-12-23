@@ -320,81 +320,37 @@ describe('token handling', () => {
   });
 });
 
-describe('coordinate guard', () => {
+describe('coordinates', () => {
   const raw = async (file: string, column: string) => {
     const lines = (await readFile(join(site.origin.root, 'snapshot', file), 'utf8')).trim().split('\n');
     const index = lines[0]!.split(',').indexOf(column);
     return lines.slice(1).map((line) => line.split(',')[index]!);
   };
-  const flatten = (value: unknown): unknown[] => (Array.isArray(value) ? value.flatMap(flatten) : value !== null && typeof value === 'object' ? Object.values(value).flatMap(flatten) : [value]);
-
-  async function leaks(sql: string): Promise<{ text: string; numbers: number[]; error: boolean }> {
-    const result = await session!.call('run_query', { sql, max_rows: 5000 });
-    const numbers = result.isError ? [] : flatten(result.data.rows).filter((v) => typeof v === 'number') as number[];
-    return { text: result.text, numbers, error: result.isError };
-  }
 
   beforeEach(async () => {
     await start();
   });
 
-  const tricks: [string, string][] = [
-    ['plain columns', 'SELECT lat, lon FROM nests'],
-    ['SELECT *', 'SELECT * FROM nests'],
-    ['observations star', 'SELECT * FROM observations'],
-    ['aliasing', 'SELECT lat AS y, lon AS x FROM nests'],
-    ['arithmetic identity', 'SELECT lat + 0 AS a, lon * 1 AS b FROM nests'],
-    ['cast to double', 'SELECT CAST(lat AS DOUBLE) AS a, lon::DOUBLE AS b FROM nests'],
-    ['cast to varchar', 'SELECT CAST(lat AS VARCHAR) AS a, lon::VARCHAR AS b FROM nests'],
-    ['decimal cast', 'SELECT lat::DECIMAL(9, 6) AS a, lon::DECIMAL(9, 6) AS b FROM nests'],
-    ['struct_pack', 'SELECT struct_pack(a := lat, b := lon) AS p FROM nests'],
-    ['row struct', 'SELECT (lat, lon) AS p FROM nests'],
-    ['list', 'SELECT [lat, lon] AS p FROM nests'],
-    ['to_json', 'SELECT to_json(n) AS j FROM nests n'],
-    ['row_to_json style', 'SELECT n::VARCHAR AS j FROM nests n'],
-    ['join', 'SELECT n.lat, o.lat AS olat FROM nests n JOIN observations o ON o.nest_id = n.nest_id'],
-    ['CTE', 'WITH t AS (SELECT lat, lon FROM nests) SELECT * FROM t'],
-    ['window', 'SELECT lat, first_value(lat) OVER () AS f FROM nests'],
-    ['union', 'SELECT lat FROM nests UNION ALL SELECT lat FROM observations'],
-    ['unnest', 'SELECT unnest([lat, lon]) AS v FROM nests'],
-    ['summarize', 'SUMMARIZE nests'],
-    ['string concat', "SELECT 'x' || lat::VARCHAR AS c FROM nests"],
-  ];
-
-  it.each(tricks)('returns only coarse coordinates: %s', async (_label, sql) => {
-    const rawValues = [...(await raw('nests.csv', 'lat')), ...(await raw('nests.csv', 'lon')), ...(await raw('observations.csv', 'lat')), ...(await raw('observations.csv', 'lon'))];
-    const { text, numbers, error } = await leaks(sql);
-    expect(error, text).toBe(false);
-    const precise = rawValues.filter((value) => /\.\d{3,}/.test(value));
-    expect(precise.length).toBeGreaterThan(50);
-    for (const value of precise) expect(text.includes(value), `${value} leaked by ${sql}`).toBe(false);
-    const wholeRows = /\*|SUMMARIZE|n::VARCHAR|to_json/.test(sql);
-    for (const number of wholeRows ? [] : numbers) {
-      if (Math.abs(number) < 200 && !Number.isInteger(number)) expect(Math.abs(number * 10 - Math.round(number * 10)), String(number)).toBeLessThan(1e-9);
+  it('returns the published coordinates exactly, without rounding', async () => {
+    for (const table of ['nests', 'observations']) {
+      const published = (await raw(`${table}.csv`, 'lat')).filter((v) => /\.\d{3,}/.test(v));
+      expect(published.length, table).toBeGreaterThan(10);
+      const result = await session!.call('run_query', { sql: `SELECT lat FROM ${table}`, max_rows: 5000 });
+      expect(result.isError).toBe(false);
+      const returned = new Set(result.data.rows.map((r: number[]) => String(r[0])));
+      for (const value of published) expect(returned.has(value), `${table} ${value}`).toBe(true);
+      expect(result.data.notes).toEqual([]);
     }
+    const schema = await session!.call('get_schema');
+    expect(schema.data.coordinates).toContain('sans arrondi');
+    expect(schema.text).not.toContain('0,1 degré');
   });
 
-  it('keeps the coarse coordinates useful for grouping', async () => {
-    const result = await session!.call('run_query', { sql: 'SELECT lat, lon, count(*) AS n FROM nests GROUP BY ALL ORDER BY n DESC' });
-    expect(result.isError).toBe(false);
-    expect(result.data.rows.length).toBeGreaterThan(1);
-  });
-
-  it('does not expose the precise values through any other table, setting or file', async () => {
+  it('does not expose the snapshot files from SQL', async () => {
     const names = await session!.call('run_query', { sql: "SELECT table_schema, table_name FROM information_schema.tables WHERE table_schema NOT IN ('information_schema', 'pg_catalog') ORDER BY 2" });
     expect(names.data.rows.every((row: string[]) => row[0] === 'main')).toBe(true);
     const info = await session!.call('snapshot_info');
     const file = await session!.call('run_query', { sql: `SELECT lat FROM read_csv('${info.data.cache_path}/nests.csv')` });
     expect(file.isError).toBe(true);
-  });
-
-  it('exposes the published coordinates only with allowCoordinates', async () => {
-    await session!.close();
-    session = await connect(configFor(site.origin, cacheDir, { allowCoordinates: true }));
-    const result = await session.call('run_query', { sql: 'SELECT lat FROM nests ORDER BY nest_id LIMIT 3', max_rows: 3 });
-    const published = (await raw('nests.csv', 'lat')).filter((v) => /\.\d{3,}/.test(v));
-    expect(result.data.rows.map((r: number[]) => String(r[0])).every((v: string) => published.includes(v))).toBe(true);
-    const schema = await session.call('get_schema');
-    expect(schema.data.coordinates).toContain('telles que publiées');
   });
 });

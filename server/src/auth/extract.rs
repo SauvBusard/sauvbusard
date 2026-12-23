@@ -27,6 +27,13 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<(Actor, Gate), 
     let token = header
         .strip_prefix("Bearer ")
         .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
+    if token.starts_with(super::pat::PREFIX) {
+        return parts
+            .extensions
+            .get::<super::pat::TokenActor>()
+            .map(|t| (t.0.clone(), Gate::Active))
+            .ok_or_else(|| ApiError::forbidden("personal_token_not_allowed"));
+    }
     let claims = super::token::verify_access(state.config.jwt_secret_bytes(), token).map_err(
         |e| match e {
             super::token::TokenError::Expired => ApiError::unauthorized("token_expired"),

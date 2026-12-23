@@ -37,8 +37,9 @@
     <h2 id="mcp">Serveur MCP</h2>
     <p class="muted">
       Le serveur <code>sauvbusard-mcp</code> tourne sur votre ordinateur : votre assistant (Claude, Codex, Mistral Vibe) y lit le guide et exécute ses requêtes
-      DuckDB en lecture seule sur le snapshot, téléchargé avec votre jeton d’accès personnel. Les résultats lus par l’assistant partent chez son fournisseur
-      d’IA : ne demandez que des agrégats.
+      DuckDB en lecture seule sur le snapshot, téléchargé avec votre jeton d’accès personnel, coordonnées exactes comprises. Avec un jeton autorisé à modifier,
+      il gère aussi vos observations, nids, visites et poussins : il vous montre chaque modification « avant → après » et n’écrit qu’après votre accord.
+      Les résultats lus par l’assistant, positions comprises, partent chez son fournisseur d’IA, sous votre responsabilité : n’en demandez pas plus que nécessaire.
     </p>
     {#if !MCP_RELEASED}
       <Banner tone="info" testid={TID.mcpPending}>
@@ -48,7 +49,10 @@
     {/if}
     <ol class="how">
       <li>
-        <span>Créez un jeton dans <strong>Compte &gt; Sécurité &gt; Jetons d’accès</strong> (lecture seule, révocable).</span>
+        <span>
+          Créez un jeton dans <strong>Compte &gt; Sécurité &gt; Jetons d’accès</strong> (révocable, lecture seule par défaut ; cochez « Autoriser la modification
+          de mes données (MCP) » pour que l’assistant puisse modifier vos données).
+        </span>
         <Button size="sm" icon={KeyRoundIcon} href={href('/compte/securite')} testid={TID.mcpToken}>Créer un jeton</Button>
       </li>
       <li><span>Copiez la configuration de votre outil et remplacez <code>sbp_COLLEZ_ICI_VOTRE_JETON</code> par ce jeton, sans la partager.</span></li>

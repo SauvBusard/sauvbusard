@@ -57,6 +57,11 @@
     sa position dans votre navigateur, sans rien envoyer ; hors de la zone couverte, le bouton « Rechercher en ligne » envoie, seulement quand vous
     cliquez, la position arrondie à environ 100 m à geo.api.gouv.fr et à l’IGN.
   </p>
+  <p>
+    Si vous branchez un assistant d’IA (serveur MCP) avec un jeton d’accès personnel, les données que vous consultez avec lui, positions exactes comprises,
+    et celles que vous lui faites écrire partent chez le fournisseur d’IA que vous avez choisi (Anthropic, OpenAI, Mistral…), sous votre responsabilité et avec
+    votre propre compte. Chaque modification faite avec un jeton est inscrite dans votre journal de sécurité.
+  </p>
 </LegalLayout>
 
 <style>

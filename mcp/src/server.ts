@@ -1,22 +1,25 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import type { Config } from './config.js';
-import { COORDINATE_ROUNDING, COORDINATE_TABLES, DEFAULT_MAX_ROWS, Engine, MAX_ROWS_LIMIT, QueryRefused, QueryTimeout } from './engine.js';
+import { Api } from './api.js';
+import { COORDINATES, DEFAULT_MAX_ROWS, Engine, MAX_ROWS_LIMIT, QueryRefused, QueryTimeout } from './engine.js';
 import { AuthError } from './http.js';
 import { redact, registerSecret } from './secret.js';
 import { TABLES } from './tables.js';
 import { extractSection, listSections, loadGuide, loadSchemaDoc, pickExamples, type Guide, type SchemaDoc } from './knowledge.js';
 import { cacheSize, CacheExpiredError, NoTokenError, purgeCache, readSyncedAt, syncSnapshot, type SnapshotState } from './snapshot.js';
 import { VERSION } from './version.js';
+import { registerWriteTools } from './write.js';
 
 const PRIVACY =
-  "Ces données sont réservées aux membres inscrits et validés de la protection des busards, à des fins de conservation : ne les utilisez jamais pour localiser un nid, ré-identifier une personne (observateur, agriculteur, propriétaire) ni les republier ou les résumer publiquement. Les résultats des outils sont transmis au fournisseur d'IA choisi par l'utilisateur : n'en demandez pas plus que nécessaire et préférez les agrégats.";
+  "Ces données sont réservées aux membres inscrits et validés de la protection des busards, à des fins de conservation : ne les utilisez jamais pour déranger un nid, ré-identifier une personne (observateur, agriculteur, propriétaire) ni les republier ou les résumer publiquement, et ne divulguez jamais la position d'un nid hors de l'association. Les résultats des outils, positions exactes comprises, sont transmis au fournisseur d'IA choisi par l'utilisateur, sous sa responsabilité et avec son compte : n'en demandez pas plus que nécessaire et préférez les agrégats.";
 
-const INSTRUCTIONS = `Serveur local d'analyse des données SauvBusard (protection des busards, LPO), accès réservé aux membres validés. Les requêtes s'exécutent en SQL DuckDB, en lecture seule, sur une copie locale.
-Démarche : get_guide (conventions, vocabulaire) puis get_schema (colonnes réelles), éventuellement list_examples, puis explain_query pour valider et run_query pour exécuter. Les codes (espèce, statut, culture...) se décodent avec la table codes. Les coordonnées sont arrondies à 0,1 degré par défaut. ${PRIVACY}`;
+const INSTRUCTIONS = `Serveur local des données SauvBusard (protection des busards, LPO), accès réservé aux membres validés.
+Analyse : requêtes SQL DuckDB en lecture seule sur une copie locale. Démarche : get_guide (conventions, vocabulaire) puis get_schema (colonnes réelles), éventuellement list_examples, puis explain_query pour valider et run_query pour exécuter. Les codes (espèce, statut, culture...) se décodent avec la table codes. Les coordonnées sont exactes, telles que publiées dans le snapshot.
+Modification (jeton avec la portée « write », mêmes droits que dans l'application) : retrouvez l'élément (run_query ou get_observation / get_nest, lus en direct), puis appelez l'outil de modification sans confirm pour obtenir l'aperçu « avant → après » et l'etag, montrez l'aperçu à l'utilisateur et ne rappelez l'outil avec confirm: true et l'etag qu'après son accord explicite. Le snapshot peut avoir quelques minutes de retard sur le serveur. ${PRIVACY}`;
 
 const MCP_GUIDE_NOTE =
-  "Note du serveur MCP : les sept tables sont déjà chargées (ne rejouez pas les CREATE TABLE ... read_csv du guide, les fichiers ne sont pas lisibles depuis le SQL) ; lat et lon de nests et observations sont arrondies à 0,1 degré ; manifest.json n'est pas lisible en SQL, utilisez snapshot_info pour la date et les effectifs.";
+  "Note du serveur MCP : les sept tables sont déjà chargées (ne rejouez pas les CREATE TABLE ... read_csv du guide, les fichiers ne sont pas lisibles depuis le SQL) ; lat et lon de nests et observations sont exactes, telles que publiées dans le snapshot ; manifest.json n'est pas lisible en SQL, utilisez snapshot_info pour la date et les effectifs.";
 
 const columnsShape = z.array(z.object({ name: z.string(), type: z.string() }));
 
@@ -135,18 +138,14 @@ export class Runtime {
 
   async schema(): Promise<SchemaData> {
     const { schemaDoc } = await this.docs();
-    const coordinates = this.config.allowCoordinates ? 'telles que publiées dans le snapshot' : COORDINATE_ROUNDING;
+    const coordinates = COORDINATES;
     const withDocs = (info: { name: string; rows: number | null; columns: { name: string; type: string }[] }): SchemaTable => {
       const doc = schemaDoc?.tables.get(info.name);
       return {
         name: info.name,
         description: doc?.description ?? null,
         rows: info.rows,
-        columns: info.columns.map((column) => {
-          const note = COORDINATE_TABLES.has(info.name) && (column.name === 'lat' || column.name === 'lon') && !this.config.allowCoordinates ? "Valeur arrondie à 0,1 degré (environ 10 km) par ce serveur." : null;
-          const described = [doc?.columns.get(column.name), note].filter(Boolean).join(' ');
-          return { ...column, description: described || null };
-        }),
+        columns: info.columns.map((column) => ({ ...column, description: doc?.columns.get(column.name) || null })),
       };
     };
     try {
@@ -220,7 +219,7 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
     {
       title: 'Schéma des tables',
       description:
-        'Returns the tables of the loaded snapshot with column names, DuckDB types, row counts and the snapshot date, computed from the actual local data (or, when no valid access token is configured, the documented schema without row counts, flagged by data_available=false) and enriched with descriptions from the site when available. lat/lon are rounded to 0.1 degree by default. Call it before writing SQL. Optional `table` restricts to one table.',
+        'Returns the tables of the loaded snapshot with column names, DuckDB types, row counts and the snapshot date, computed from the actual local data (or, when no valid access token is configured, the documented schema without row counts, flagged by data_available=false) and enriched with descriptions from the site when available. lat/lon are exact, as published in the snapshot. Call it before writing SQL. Optional `table` restricts to one table.',
       inputSchema: z.object({ table: z.string().optional().describe('Table name, e.g. nests') }),
       outputSchema: z.object({
         data_available: z.boolean(),
@@ -311,10 +310,7 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
         const notice = result.truncated
           ? `\n\nRésultat tronqué à ${result.rowCount} lignes (${result.truncationReason === 'max_rows' ? 'max_rows' : 'taille de la réponse'}) : agrégez, filtrez ou ajoutez LIMIT/OFFSET.`
           : `\n\n${result.rowCount} ligne(s) en ${result.elapsedMs} ms.`;
-        const notes =
-          !config.allowCoordinates && /\b(lat|lon)\b/i.test(sql)
-            ? ["lat et lon sont arrondies à 0,1 degré (environ 10 km) par ce serveur : un regroupement par maille est plus grossier que dans la documentation et les effectifs par maille sont plus élevés."]
-            : [];
+        const notes: string[] = [];
         return text(markdownTable(result.columns, result.rows) + notice + notes.map((n) => `\n\nNote : ${n}`).join(''), {
           columns: result.columns,
           rows: result.rows,
@@ -472,6 +468,8 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
       ],
     }),
   );
+
+  registerWriteTools(server, new Api(config.apiUrl, config.token, config.fetchTimeoutMs));
 
   return { server, runtime };
 }

@@ -21,7 +21,7 @@ const examples = JSON.parse(files['ai/schema.json']).examples.map((e) => ({
   reading: e.reading,
 }));
 
-const guide = `> Version embarquée dans sauvbusard-mcp, générée depuis \`docs/ai/sql-guide.md\` : elle sert quand le site est injoignable. Appelez \`get_schema\` pour le schéma réel (colonnes, types, effectifs) du snapshot chargé ; les coordonnées lat/lon des tables nests et observations y sont arrondies à 0,1 degré.
+const guide = `> Version embarquée dans sauvbusard-mcp, générée depuis \`docs/ai/sql-guide.md\` : elle sert quand le site est injoignable. Appelez \`get_schema\` pour le schéma réel (colonnes, types, effectifs) du snapshot chargé ; les coordonnées lat/lon des tables nests et observations y sont exactes, telles que publiées dans le snapshot.
 
 ${files['llms-full.txt']}`;
 

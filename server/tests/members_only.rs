@@ -853,11 +853,33 @@ async fn no_route_answers_data_without_an_active_account() {
     assert!(checked > 80, "only {checked} route methods checked");
 }
 
-#[tokio::test]
-async fn personal_tokens_open_nothing_but_the_snapshot() {
-    let app = app().await;
-    let (_, session) = app.active_user("route_jeton").await;
-    let (_, pat) = new_pat(&app, &session, "portée").await;
+const TOKEN_READS: [&str; 6] = [
+    "GET /observations",
+    "GET /observations/{id}",
+    "GET /nests",
+    "GET /nests/{id}",
+    "GET /nests/{id}/visits",
+    "GET /nests/{id}/chicks",
+];
+
+const TOKEN_WRITES: [&str; 14] = [
+    "POST /observations",
+    "PUT /observations/{id}",
+    "DELETE /observations/{id}",
+    "POST /nests",
+    "PUT /nests/{id}",
+    "DELETE /nests/{id}",
+    "POST /nests/{id}/status",
+    "POST /nests/{id}/visits",
+    "PUT /nest-visits/{id}",
+    "DELETE /nest-visits/{id}",
+    "POST /nests/{id}/chicks",
+    "PUT /nest-chicks/{id}",
+    "DELETE /nest-chicks/{id}",
+    "POST /trash/{type}/{id}/restore",
+];
+
+async fn walk_with_personal_token(app: &TestApp, pat: &str, write: bool) -> usize {
     let mut checked = 0;
     for route in discover_routes() {
         let path = concrete(&route.path);
@@ -867,27 +889,82 @@ async fn personal_tokens_open_nothing_but_the_snapshot() {
             path.clone()
         };
         for method in METHODS {
-            let (s, _, _) = app
-                .send(method.clone(), &url, Some(&pat), Some(json!({})))
+            let (s, _, v) = app
+                .send(method.clone(), &url, Some(pat), Some(json!({})))
                 .await;
             if !route.api && (method == Method::GET || method == Method::HEAD) {
                 assert_eq!(s, StatusCode::OK, "{method} {url}");
                 continue;
             }
-            if PUBLIC.contains(&route.path.as_str()) {
+            if PUBLIC.contains(&route.path.as_str()) || s == StatusCode::METHOD_NOT_ALLOWED {
                 continue;
             }
-            assert!(
-                s == StatusCode::UNAUTHORIZED || s == StatusCode::METHOD_NOT_ALLOWED,
-                "personal token {method} {url} answered {s}"
-            );
-            if s == StatusCode::UNAUTHORIZED {
+            let key = format!("{method} {}", route.path);
+            let head_of_read = method == Method::HEAD
+                && TOKEN_READS.contains(&format!("GET {}", route.path).as_str());
+            let code = if method == Method::HEAD {
+                match s {
+                    StatusCode::FORBIDDEN if TOKEN_WRITES.contains(&key.as_str()) => {
+                        "token_scope_insufficient"
+                    }
+                    StatusCode::FORBIDDEN => "personal_token_not_allowed",
+                    _ => "",
+                }
+            } else {
+                v["code"].as_str().unwrap_or_default()
+            };
+            if TOKEN_READS.contains(&key.as_str()) || head_of_read {
+                assert!(
+                    s != StatusCode::UNAUTHORIZED && s != StatusCode::FORBIDDEN,
+                    "personal token {key} answered {s} {v}"
+                );
+            } else if TOKEN_WRITES.contains(&key.as_str()) {
+                if write {
+                    assert!(
+                        code != "token_scope_insufficient" && code != "personal_token_not_allowed",
+                        "write token {key} answered {s} {v}"
+                    );
+                } else {
+                    assert_eq!(
+                        (s, code),
+                        (StatusCode::FORBIDDEN, "token_scope_insufficient"),
+                        "read token {key}"
+                    );
+                }
+            } else if route.api {
+                assert_eq!(
+                    (s, code),
+                    (StatusCode::FORBIDDEN, "personal_token_not_allowed"),
+                    "personal token {key}"
+                );
                 checked += 1;
+            } else {
+                assert_eq!(s, StatusCode::METHOD_NOT_ALLOWED, "{key}");
             }
         }
     }
-    assert!(checked > 80, "only {checked} route methods checked");
+    checked
+}
+
+#[tokio::test]
+async fn personal_tokens_open_only_their_scoped_routes() {
+    let app = app().await;
+    let (_, session) = app.active_user("route_jeton").await;
+    let (_, pat) = new_pat(&app, &session, "portée").await;
+    let checked = walk_with_personal_token(&app, &pat, false).await;
+    assert!(checked > 70, "only {checked} route methods checked");
     assert_eq!(manifest_status(&app, &pat).await, StatusCode::OK);
+
+    let (s, v) = create_token(
+        &app,
+        &session,
+        json!({"name": "écriture", "password": PASSWORD, "scopes": ["read", "write"]}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let writer = v["token"].as_str().expect("token").to_string();
+    let checked = walk_with_personal_token(&app, &writer, true).await;
+    assert!(checked > 70, "only {checked} route methods checked");
 }
 
 #[tokio::test]
