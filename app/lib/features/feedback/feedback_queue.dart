@@ -20,15 +20,19 @@ import '../../core/sync/sync_engine.dart';
 enum FeedbackCategory { bug, idea, question }
 
 class FeedbackMediaFile {
-  const FeedbackMediaFile({required this.path, this.video = false});
+  const FeedbackMediaFile({required this.path, this.video = false, this.screenshot = false});
 
-  factory FeedbackMediaFile.fromJson(Map<String, dynamic> json) =>
-      FeedbackMediaFile(path: json['path'] as String, video: json['video'] == true);
+  factory FeedbackMediaFile.fromJson(Map<String, dynamic> json) => FeedbackMediaFile(
+    path: json['path'] as String,
+    video: json['video'] == true,
+    screenshot: json['screenshot'] == true,
+  );
 
   final String path;
   final bool video;
+  final bool screenshot;
 
-  Map<String, dynamic> toJson() => {'path': path, 'video': video};
+  Map<String, dynamic> toJson() => {'path': path, 'video': video, 'screenshot': screenshot};
 }
 
 class FeedbackReport {
@@ -92,6 +96,19 @@ FormData feedbackForm(FeedbackReport report) {
   if (logs != null) form.fields.add(MapEntry('logs', logs));
   var n = 0;
   for (final m in report.media) {
+    if (m.screenshot) {
+      form.files.add(
+        MapEntry(
+          'screenshot',
+          MultipartFile.fromFileSync(
+            m.path,
+            filename: 'screenshot.jpg',
+            contentType: DioMediaType('image', 'jpeg'),
+          ),
+        ),
+      );
+      continue;
+    }
     n++;
     form.files.add(
       MapEntry(
@@ -135,6 +152,47 @@ Future<FeedbackSent> _postOnce(ApiClient api, FeedbackReport report) async {
   if (status < 200 || status >= 300) throw apiExceptionFromResponse(response);
   final data = response.data as Map<String, dynamic>;
   return FeedbackSent((data['reference'] as num).toInt(), data['url'] as String?);
+}
+
+class FeedbackPreview {
+  const FeedbackPreview({required this.title, required this.body});
+
+  final String title;
+  final String body;
+}
+
+Future<FeedbackPreview> fetchFeedbackPreview(
+  ApiClient api, {
+  required FeedbackCategory category,
+  required String description,
+  String? steps,
+  required Map<String, String> context,
+  String? logs,
+  required bool screenshot,
+  required int attachments,
+}) async {
+  final Response<dynamic> response;
+  try {
+    response = await api.dio.post<dynamic>(
+      '/feedback/preview',
+      data: {
+        'surface': 'app',
+        'category': category.name,
+        'description': description,
+        'steps': ?steps,
+        'context': context,
+        'logs': ?logs,
+        'screenshot': screenshot,
+        'attachments': attachments,
+      },
+    );
+  } on DioException catch (e) {
+    throw apiExceptionFromDio(e);
+  }
+  final status = response.statusCode ?? 0;
+  if (status < 200 || status >= 300) throw apiExceptionFromResponse(response);
+  final data = response.data as Map<String, dynamic>;
+  return FeedbackPreview(title: data['title'] as String, body: data['body'] as String);
 }
 
 final feedbackDirectoryProvider = Provider<Future<Directory>>((ref) async {

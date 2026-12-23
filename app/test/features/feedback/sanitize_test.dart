@@ -15,7 +15,9 @@ void main() {
       final item = c as Map<String, dynamic>;
       test(item['name'], () {
         expect(
-          sanitizeLogs(item['input'] as String, names: names),
+          item['mode'] == 'text'
+              ? sanitizeText(item['input'] as String, names: names)
+              : sanitizeLogs(item['input'] as String, names: names),
           item['expected'],
         );
       });

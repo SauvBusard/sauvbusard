@@ -149,7 +149,7 @@ pub struct Config {
     #[arg(
         long,
         env = "FEEDBACK_GITHUB_REPO",
-        default_value = "SauvBusard/retours"
+        default_value = "SauvBusard/sauvbusard"
     )]
     pub feedback_github_repo: String,
     #[arg(

@@ -30,6 +30,7 @@ struct Fake {
     log: Arc<Mutex<Vec<Recorded>>>,
     issues: Arc<AtomicUsize>,
     fail: Arc<AtomicUsize>,
+    branch: Arc<AtomicUsize>,
 }
 
 impl Fake {
@@ -39,7 +40,13 @@ impl Fake {
     fn issues(&self) -> Vec<Recorded> {
         self.requests()
             .into_iter()
-            .filter(|r| r.path.ends_with("/issues"))
+            .filter(|r| r.path.ends_with("/issues") && r.method == Method::POST)
+            .collect()
+    }
+    fn patches(&self) -> Vec<Recorded> {
+        self.requests()
+            .into_iter()
+            .filter(|r| r.method == Method::PATCH)
             .collect()
     }
     fn files(&self) -> Vec<Recorded> {
@@ -48,7 +55,16 @@ impl Fake {
             .filter(|r| r.path.contains("/contents/"))
             .collect()
     }
+    fn git(&self) -> Vec<String> {
+        self.requests()
+            .into_iter()
+            .filter(|r| r.path.contains("/git/"))
+            .map(|r| format!("{} {}", r.method, r.path))
+            .collect()
+    }
 }
+
+const REPO: &str = "/repos/SauvBusard/sauvbusard";
 
 async fn fake_handler(
     State(fake): State<Fake>,
@@ -75,27 +91,47 @@ async fn fake_handler(
             axum::Json(json!({"message": "down"})),
         );
     }
-    if let Some(file) = path.strip_prefix("/repos/SauvBusard/retours/contents/") {
-        return (
-            StatusCode::CREATED,
-            axum::Json(
-                json!({"content": {"html_url": format!("https://github.com/SauvBusard/retours/blob/main/{file}")}}),
-            ),
-        );
+    let Some(rest) = path.strip_prefix(REPO) else {
+        return (StatusCode::NOT_FOUND, axum::Json(json!({})));
+    };
+    match (method.clone(), rest) {
+        (Method::GET, "/git/ref/heads/feedback-media") => {
+            if fake.branch.load(Ordering::SeqCst) > 0 {
+                (StatusCode::OK, axum::Json(json!({"object": {"sha": "c1"}})))
+            } else {
+                (
+                    StatusCode::NOT_FOUND,
+                    axum::Json(json!({"message": "Not Found"})),
+                )
+            }
+        }
+        (Method::POST, "/git/trees") => (StatusCode::CREATED, axum::Json(json!({"sha": "t1"}))),
+        (Method::POST, "/git/commits") => (StatusCode::CREATED, axum::Json(json!({"sha": "c1"}))),
+        (Method::POST, "/git/refs") => {
+            fake.branch.store(1, Ordering::SeqCst);
+            (
+                StatusCode::CREATED,
+                axum::Json(json!({"ref": "refs/heads/feedback-media"})),
+            )
+        }
+        (Method::PUT, r) if r.starts_with("/contents/") => {
+            (StatusCode::CREATED, axum::Json(json!({"content": {}})))
+        }
+        (Method::POST, "/issues") => {
+            let n = fake.issues.fetch_add(1, Ordering::SeqCst) + 1;
+            (
+                StatusCode::CREATED,
+                axum::Json(
+                    json!({"number": n, "html_url": format!("https://github.com/SauvBusard/sauvbusard/issues/{n}")}),
+                ),
+            )
+        }
+        (Method::PATCH, r) if r.starts_with("/issues/") => (StatusCode::OK, axum::Json(json!({}))),
+        _ => (
+            StatusCode::NOT_FOUND,
+            axum::Json(json!({"message": "Not Found"})),
+        ),
     }
-    if path == "/repos/SauvBusard/retours/issues" && method == Method::POST {
-        let n = fake.issues.fetch_add(1, Ordering::SeqCst) + 1;
-        return (
-            StatusCode::CREATED,
-            axum::Json(
-                json!({"number": n, "html_url": format!("https://github.com/SauvBusard/retours/issues/{n}")}),
-            ),
-        );
-    }
-    (
-        StatusCode::NOT_FOUND,
-        axum::Json(json!({"message": "Not Found"})),
-    )
 }
 
 async fn start_fake() -> (Fake, String) {
@@ -128,10 +164,12 @@ fn id(n: u32) -> String {
 
 struct Form<'a> {
     id: String,
+    surface: &'a str,
     category: &'a str,
     description: String,
     logs: Option<String>,
     context: String,
+    screenshot: Option<Vec<u8>>,
     media: Vec<Vec<u8>>,
 }
 
@@ -139,11 +177,13 @@ impl Form<'_> {
     fn new(n: u32) -> Self {
         Form {
             id: id(n),
+            surface: "app",
             category: "bug",
             description: "La carte reste blanche après la synchro".into(),
             logs: None,
             context: json!({"app_version": "1.4.2", "route": "/nests/:id", "platform": "android"})
                 .to_string(),
+            screenshot: None,
             media: Vec::new(),
         }
     }
@@ -152,7 +192,7 @@ impl Form<'_> {
 async fn send(app: &TestApp, user: &str, form: &Form<'_>) -> (StatusCode, HeaderMap, Value) {
     let mut fields = vec![
         ("id", form.id.as_str()),
-        ("surface", "app"),
+        ("surface", form.surface),
         ("category", form.category),
         ("description", form.description.as_str()),
         ("steps", "1. ouvrir la carte\n2. synchroniser"),
@@ -161,7 +201,11 @@ async fn send(app: &TestApp, user: &str, form: &Form<'_>) -> (StatusCode, Header
     if let Some(l) = &form.logs {
         fields.push(("logs", l.as_str()));
     }
-    let files: Vec<(&str, &[u8])> = form.media.iter().map(|m| ("media", m.as_slice())).collect();
+    let mut files: Vec<(&str, &[u8])> = Vec::new();
+    if let Some(shot) = &form.screenshot {
+        files.push(("screenshot", shot.as_slice()));
+    }
+    files.extend(form.media.iter().map(|m| ("media", m.as_slice())));
     let (ct, body) = multipart(&fields, &files);
     let token = app.token(user);
     let (s, h, bytes) = app
@@ -178,10 +222,40 @@ fn all_text(fake: &Fake) -> String {
         .join("\n")
 }
 
-#[tokio::test]
-async fn creates_an_issue_with_media_sanitized_logs_and_no_identity() {
-    let (app, fake) = app_with_fake().await;
+const LEAKS: [&str; 14] = [
+    "alice_test",
+    "Alice Fictive",
+    "bob_test",
+    ALICE,
+    "48.692140",
+    "6.184320",
+    "48°41",
+    "26CP10175A",
+    "54395",
+    "eyJhbGci",
+    "0612345678",
+    "SECRET-GPS",
+    "camille@example.test",
+    "geo:48",
+];
+
+fn assert_no_leak(fake: &Fake) {
+    let everything = all_text(fake);
+    for leak in LEAKS {
+        assert!(!everything.contains(leak), "{leak} leaked to GitHub");
+    }
+    for r in fake.requests() {
+        assert_eq!(r.authorization, format!("Bearer {TOKEN}"));
+    }
+}
+
+fn gps_photo() -> Vec<u8> {
+    insert_after_soi(PHOTO_420, &exif(1, b"SECRET-GPS"))
+}
+
+async fn full_report(app: &TestApp) -> Value {
     let mut form = Form::new(1);
+    form.description = "Le nid 26CP10175A de bob_test à 48.692140, 6.184320 (48°41'31\"N) commune 54395 a disparu ; écrire à camille@example.test ou geo:48.69,6.18".into();
     form.logs = Some(
         [
             "12:00:00.000 I GET /api/v1/nests/0190f2a4-1b2c-7d3e-8f40-123456789abc 200 31 ms",
@@ -198,41 +272,72 @@ async fn creates_an_issue_with_media_sanitized_logs_and_no_identity() {
         "evil": "drop",
     })
     .to_string();
-    let gps_photo = insert_after_soi(PHOTO_420, &exif(1, b"SECRET-GPS"));
-    form.media = vec![gps_photo, CLIP.to_vec()];
-    let (s, _, v) = send(&app, ALICE, &form).await;
+    form.screenshot = Some(gps_photo());
+    form.media = vec![gps_photo(), CLIP.to_vec()];
+    let (s, _, v) = send(app, ALICE, &form).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
-    assert_eq!(v, json!({"reference": 1}));
+    v
+}
+
+#[tokio::test]
+async fn publishes_a_sanitized_public_issue_and_keeps_attachments_private() {
+    let (app, fake) = app_with_fake().await;
+    let v = full_report(&app).await;
+    assert_eq!(
+        v,
+        json!({"reference": 1, "url": "https://github.com/SauvBusard/sauvbusard/issues/1"})
+    );
+
+    assert_eq!(
+        fake.git(),
+        [
+            "GET /repos/SauvBusard/sauvbusard/git/ref/heads/feedback-media",
+            "POST /repos/SauvBusard/sauvbusard/git/trees",
+            "POST /repos/SauvBusard/sauvbusard/git/commits",
+            "POST /repos/SauvBusard/sauvbusard/git/refs",
+        ]
+    );
+    let refs = fake
+        .requests()
+        .into_iter()
+        .find(|r| r.path.ends_with("/git/refs"))
+        .unwrap();
+    assert_eq!(refs.body["ref"], "refs/heads/feedback-media");
+    let commit = fake
+        .requests()
+        .into_iter()
+        .find(|r| r.path.ends_with("/git/commits"))
+        .unwrap();
+    assert_eq!(commit.body["parents"], json!([]));
 
     let files = fake.files();
-    assert_eq!(files.len(), 2);
-    assert!(files.iter().all(|f| f.method == Method::PUT));
+    assert_eq!(files.len(), 1, "only the masked screenshot is published");
+    let shot = &files[0];
+    assert_eq!(shot.method, Method::PUT);
+    assert_eq!(shot.body["branch"], "feedback-media");
     assert!(
-        files[0].path.ends_with(&format!("/{}/1.jpg", id(1))),
-        "{}",
-        files[0].path
+        shot.path
+            .starts_with("/repos/SauvBusard/sauvbusard/contents/20")
     );
-    assert!(files[1].path.ends_with(&format!("/{}/2.mp4", id(1))));
-    assert!(files[0].path.contains("/contents/media/20"));
+    assert!(
+        shot.path.ends_with(&format!("/{}/1.jpg", id(1))),
+        "{}",
+        shot.path
+    );
     let jpeg = STANDARD
-        .decode(files[0].body["content"].as_str().unwrap())
+        .decode(shot.body["content"].as_str().unwrap())
         .unwrap();
     assert!(jpeg.starts_with(&[0xFF, 0xD8]));
     assert!(!contains(&jpeg, b"Exif"));
-    assert!(!contains(&jpeg, b"SECRET-GPS"));
-    let mp4 = STANDARD
-        .decode(files[1].body["content"].as_str().unwrap())
-        .unwrap();
-    assert_eq!(&mp4[4..8], b"ftyp");
 
     let issues = fake.issues();
     assert_eq!(issues.len(), 1);
     let issue = &issues[0];
-    assert_eq!(issue.authorization, format!("Bearer {TOKEN}"));
-    assert_eq!(issue.body["labels"], json!(["bug", "app"]));
-    assert_eq!(
-        issue.body["title"],
-        "[app] Bug : La carte reste blanche après la synchro"
+    assert_eq!(issue.body["labels"], json!(["feedback", "bug", "app"]));
+    let title = issue.body["title"].as_str().unwrap();
+    assert!(
+        title.starts_with("[app] Bug : Le nid <code> de <pseudo> à <coord>"),
+        "{title}"
     );
     let body = issue.body["body"].as_str().unwrap();
     for section in [
@@ -257,44 +362,254 @@ async fn creates_an_issue_with_media_sanitized_logs_and_no_identity() {
     );
     assert!(body.contains("Authorization: <secret>"));
     assert!(body.contains("D body <json>"));
-    assert!(body.contains("![Image 1](https://github.com/SauvBusard/retours/blob/main/media/"));
-    assert!(body.contains("?raw=true)"));
-    assert!(body.contains("[Vidéo](https://github.com/SauvBusard/retours/blob/main/media/"));
+    assert!(body.contains(
+        "![Capture d'écran masquée 1](https://github.com/SauvBusard/sauvbusard/raw/feedback-media/"
+    ));
+    assert!(body.contains("2 pièce(s) jointe(s) en attente de vérification."));
+    assert_no_leak(&fake);
 
-    let everything = all_text(&fake);
-    for leak in [
-        "alice_test",
-        "Alice Fictive",
-        ALICE,
-        "48.692140",
-        "6.184320",
-        "eyJhbGci",
-        "0612345678",
-        "SECRET-GPS",
-    ] {
-        assert!(!everything.contains(leak), "{leak} leaked to GitHub");
-    }
-    for r in fake.requests() {
-        assert_eq!(r.authorization, format!("Bearer {TOKEN}"));
-    }
-
-    let row: (String, i64, String, String, String) = sqlx::query_as(
-        "SELECT account_id, issue_number, issue_url, category, surface FROM feedback_reports WHERE id = ?",
+    let rows: Vec<(String, String, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT kind, status, storage_key, public_url FROM feedback_media WHERE feedback_id = ? ORDER BY position",
     )
     .bind(id(1))
-    .fetch_one(&app.state.pool)
+    .fetch_all(&app.state.pool)
     .await
     .unwrap();
+    assert_eq!(rows.len(), 3);
     assert_eq!(
-        row,
-        (
-            ALICE.to_string(),
-            1,
-            "https://github.com/SauvBusard/retours/issues/1".into(),
-            "bug".into(),
-            "app".into()
-        )
+        (rows[0].0.as_str(), rows[0].1.as_str()),
+        ("screenshot", "approved")
     );
+    assert!(rows[0].2.is_none() && rows[0].3.is_some());
+    for (row, kind) in rows[1..].iter().zip(["photo", "video"]) {
+        assert_eq!((row.0.as_str(), row.1.as_str()), (kind, "pending"));
+        let key = row.2.as_deref().unwrap();
+        let stored = app.state.photos.get(key).await.unwrap().unwrap();
+        assert!(!contains(&stored, b"SECRET-GPS"));
+        assert!(row.3.is_none());
+    }
+}
+
+#[tokio::test]
+async fn preview_shows_the_exact_public_text() {
+    let (app, fake) = app_with_fake().await;
+    let token = app.token(ALICE);
+    let input = json!({
+        "surface": "app",
+        "category": "bug",
+        "description": "Le nid 26CP10175A de bob_test à 48.692140, 6.184320 a disparu",
+        "steps": "1. ouvrir la carte\n2. synchroniser",
+        "context": {"app_version": "1.4.2", "route": "/nests/:id", "platform": "android"},
+        "screenshot": false,
+        "attachments": 1,
+    });
+    let (s, _, preview) = app
+        .send(
+            Method::POST,
+            "/api/v1/feedback/preview",
+            Some(&token),
+            Some(input),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{preview}");
+    assert_eq!(preview["labels"], json!(["feedback", "bug", "app"]));
+    assert!(fake.requests().is_empty());
+    let mut form = Form::new(2);
+    form.description = "Le nid 26CP10175A de bob_test à 48.692140, 6.184320 a disparu".into();
+    form.media = vec![PHOTO_420.to_vec()];
+    assert_eq!(send(&app, ALICE, &form).await.0, StatusCode::CREATED);
+    let issue = &fake.issues()[0];
+    assert_eq!(issue.body["title"], preview["title"]);
+    assert_eq!(issue.body["body"], preview["body"]);
+    assert!(
+        preview["body"]
+            .as_str()
+            .unwrap()
+            .contains("Le nid <code> de <pseudo> à <coord> a disparu")
+    );
+    let (s, _, _) = app
+        .send(
+            Method::POST,
+            "/api/v1/feedback/preview",
+            None,
+            Some(json!({})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn admin_approves_or_rejects_pending_attachments() {
+    let (app, fake) = app_with_fake().await;
+    full_report(&app).await;
+    let before = fake.requests().len();
+
+    assert_eq!(
+        app.get("/admin/feedback/media", ALICE).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let (s, list) = app.get("/admin/feedback/media", ADMIN).await;
+    assert_eq!(s, StatusCode::OK);
+    let items = list["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0]["kind"], "photo");
+    assert_eq!(items[0]["reference"], 1);
+    assert_eq!(items[0]["account"]["pseudonym"], "alice_test");
+    let photo = items[0]["id"].as_str().unwrap().to_string();
+    let video = items[1]["id"].as_str().unwrap().to_string();
+
+    let admin = app.token(ADMIN);
+    let (s, h, bytes) = app
+        .send_raw(
+            Method::GET,
+            &format!("/api/v1/admin/feedback/media/{photo}"),
+            Some(&admin),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(h["content-type"], "image/jpeg");
+    assert_eq!(h["cache-control"], "no-store");
+    assert!(bytes.starts_with(&[0xFF, 0xD8]));
+    assert_eq!(
+        fake.requests().len(),
+        before,
+        "nothing published before approval"
+    );
+
+    let user = app.token(ALICE);
+    let (s, _, _) = app
+        .send(
+            Method::POST,
+            &format!("/api/v1/admin/feedback/media/{photo}/approve"),
+            Some(&user),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, _, v) = app
+        .send(
+            Method::POST,
+            &format!("/api/v1/admin/feedback/media/{photo}/approve"),
+            Some(&admin),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "approved");
+    let public = v["public_url"].as_str().unwrap();
+    assert!(public.starts_with("https://github.com/SauvBusard/sauvbusard/raw/feedback-media/20"));
+    assert!(public.ends_with(&format!("/{}/2.jpg", id(1))));
+    let files = fake.files();
+    assert_eq!(files.len(), 2);
+    assert_eq!(files[1].body["branch"], "feedback-media");
+    let jpeg = STANDARD
+        .decode(files[1].body["content"].as_str().unwrap())
+        .unwrap();
+    assert!(!contains(&jpeg, b"Exif"));
+    assert_eq!(fake.git().len(), 5, "the existing branch is only checked");
+    let patch = fake.patches();
+    assert_eq!(patch.len(), 1);
+    assert_eq!(patch[0].path, "/repos/SauvBusard/sauvbusard/issues/1");
+    let body = patch[0].body["body"].as_str().unwrap();
+    assert!(body.contains(&format!("![Image 2]({public})")), "{body}");
+    assert!(body.contains("1 pièce(s) jointe(s) en attente de vérification."));
+
+    let (s, _, _) = app
+        .send(
+            Method::POST,
+            &format!("/api/v1/admin/feedback/media/{photo}/approve"),
+            Some(&admin),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+
+    let key: String = sqlx::query_scalar("SELECT storage_key FROM feedback_media WHERE id = ?")
+        .bind(&video)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    let (s, _, v) = app
+        .send(
+            Method::POST,
+            &format!("/api/v1/admin/feedback/media/{video}/reject"),
+            Some(&admin),
+            None,
+        )
+        .await;
+    assert_eq!(
+        (s, v["status"].as_str()),
+        (StatusCode::OK, Some("rejected"))
+    );
+    assert!(app.state.photos.get(&key).await.unwrap().is_none());
+    assert_eq!(fake.files().len(), 2, "a rejected file is never published");
+    let last = fake.patches().pop().unwrap();
+    let body = last.body["body"].as_str().unwrap();
+    assert!(!body.contains("en attente"));
+    assert!(!body.contains(".mp4"));
+    assert_eq!(
+        app.get("/admin/feedback/media", ADMIN).await.1["items"],
+        json!([])
+    );
+    assert_no_leak(&fake);
+}
+
+#[tokio::test]
+async fn unapproved_attachments_expire_after_thirty_days() {
+    let (app, _fake) = app_with_fake().await;
+    full_report(&app).await;
+    let keys: Vec<String> =
+        sqlx::query_scalar("SELECT storage_key FROM feedback_media WHERE status = 'pending'")
+            .fetch_all(&app.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(keys.len(), 2);
+    let report = retention::purge(&app.state.pool, app.state.photos.as_ref())
+        .await
+        .unwrap();
+    assert_eq!(report.feedback_media, 0);
+    sqlx::query("UPDATE feedback_media SET created_at = '2000-01-01T00:00:00.000Z'")
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    app.state
+        .photos
+        .put(
+            "private/feedback-media/orphan.jpg",
+            Bytes::from_static(b"x"),
+        )
+        .await
+        .unwrap();
+    let later = app.state.clock.now() + Duration::hours(2);
+    let report = retention::purge_at(&app.state.pool, app.state.photos.as_ref(), later)
+        .await
+        .unwrap();
+    assert_eq!(report.feedback_media, 3);
+    for key in keys
+        .iter()
+        .map(String::as_str)
+        .chain(["private/feedback-media/orphan.jpg"])
+    {
+        assert!(app.state.photos.get(key).await.unwrap().is_none(), "{key}");
+    }
+    assert_eq!(
+        app.count("SELECT COUNT(*) FROM feedback_media WHERE status = 'expired'")
+            .await,
+        2
+    );
+}
+
+#[tokio::test]
+async fn screenshots_are_accepted_from_the_app_only() {
+    let (app, fake) = app_with_fake().await;
+    let mut form = Form::new(3);
+    form.surface = "site";
+    form.screenshot = Some(PHOTO_420.to_vec());
+    let (s, _, v) = send(&app, ALICE, &form).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["errors"][0]["field"], "screenshot");
+    assert!(fake.requests().is_empty());
 }
 
 #[tokio::test]
@@ -316,14 +631,20 @@ async fn admin_gets_the_link_and_the_admin_list_names_the_reporter() {
     let mut form = Form::new(3);
     form.category = "idea";
     let (s, _, v) = send(&app, ALICE, &form).await;
-    assert_eq!((s, v), (StatusCode::CREATED, json!({"reference": 1})));
+    assert_eq!(
+        (s, v),
+        (
+            StatusCode::CREATED,
+            json!({"reference": 1, "url": "https://github.com/SauvBusard/sauvbusard/issues/1"})
+        )
+    );
     let mut form = Form::new(4);
     form.category = "question";
     let (s, _, v) = send(&app, ADMIN, &form).await;
     assert_eq!(s, StatusCode::CREATED);
     assert_eq!(
         v,
-        json!({"reference": 2, "url": "https://github.com/SauvBusard/retours/issues/2"})
+        json!({"reference": 2, "url": "https://github.com/SauvBusard/sauvbusard/issues/2"})
     );
 
     let (s, list) = app.get("/admin/feedback", ADMIN).await;
@@ -345,7 +666,7 @@ async fn admin_gets_the_link_and_the_admin_list_names_the_reporter() {
 }
 
 #[tokio::test]
-async fn retour_label_for_ideas_and_site_surface() {
+async fn enhancement_label_for_ideas_and_site_surface() {
     let (app, fake) = app_with_fake().await;
     let (ct, body) = multipart(
         &[
@@ -363,7 +684,10 @@ async fn retour_label_for_ideas_and_site_surface() {
         .await;
     assert_eq!(s, StatusCode::CREATED);
     let issue = &fake.issues()[0];
-    assert_eq!(issue.body["labels"], json!(["retour", "site"]));
+    assert_eq!(
+        issue.body["labels"],
+        json!(["feedback", "enhancement", "site"])
+    );
     assert_eq!(
         issue.body["title"],
         "[site] Idée : Un export PDF serait utile"
@@ -442,7 +766,7 @@ async fn rate_limited_after_five_per_hour_and_twenty_per_day() {
         .unwrap();
     let now = app.state.clock.now();
     for n in 0..20 {
-        sqlx::query("INSERT INTO feedback_reports (id, account_id, issue_number, issue_url, category, surface, created_at) VALUES (?, ?, 1, 'u', 'bug', 'app', ?)")
+        sqlx::query("INSERT INTO feedback_reports (id, account_id, issue_number, issue_url, issue_body, category, surface, created_at) VALUES (?, ?, 1, 'u', 'b', 'bug', 'app', ?)")
             .bind(id(200 + n))
             .bind(ALICE)
             .bind(sauvbusard_server::domain::time::fmt(now - Duration::hours(2) - Duration::minutes(i64::from(n))))

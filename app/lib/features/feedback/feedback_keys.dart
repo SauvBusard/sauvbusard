@@ -21,8 +21,10 @@ abstract final class FeedbackKeys {
   static const sourceGallery = 'feedback.source.gallery';
   static const logs = 'feedback.logs';
   static const preview = 'feedback.preview';
-  static const previewContext = 'feedback.preview.context';
-  static const previewLogs = 'feedback.preview.logs';
+  static const previewTitle = 'feedback.preview.title';
+  static const previewBody = 'feedback.preview.body';
+  static const previewOffline = 'feedback.preview.offline';
+  static const mediaNotice = 'feedback.media_notice';
   static const publicNotice = 'feedback.public_notice';
   static const send = 'feedback.send';
   static const error = 'feedback.error';

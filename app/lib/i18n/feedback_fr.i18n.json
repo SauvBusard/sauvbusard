@@ -16,7 +16,7 @@
   "media": "Photos et vidéo",
   "add_photo": "Ajouter une photo",
   "add_video": "Ajouter une vidéo",
-  "media_limit": "3 photos (capture comprise) et 1 vidéo au plus.",
+  "media_limit": "3 photos et 1 vidéo au plus.",
   "photo_label": "Photo $n",
   "video_label": "Vidéo",
   "video_preparing": "Préparation de la vidéo…",
@@ -27,11 +27,9 @@
   "preview": "Voir ce qui sera envoyé",
   "preview_context": "Contexte technique",
   "preview_logs": "Journal technique",
-  "preview_logs_empty": "Journal vide.",
-  "preview_logs_off": "Le journal ne sera pas joint.",
   "send": "Envoyer",
   "done": "Merci ! Retour n° $reference envoyé.",
-  "open_issue": "Ouvrir le ticket",
+  "open_issue": "Voir le ticket",
   "queued": "Retour enregistré : il sera envoyé dès le retour du réseau.",
   "disabled": "L'envoi de retours n'est pas activé sur ce serveur.",
   "rate_limited": "Trop de retours envoyés : réessayez plus tard.",
@@ -40,5 +38,10 @@
   "photo_error": "Cette image n'a pas pu être préparée.",
   "close": "Fermer",
   "map_masked": "carte masquée",
-  "public_notice": "Ce retour sera publié publiquement sur GitHub (sans votre pseudonyme ni positions). Les photos et vidéos jointes seront vérifiées par un administrateur avant publication."
+  "public_notice": "Ce retour sera publié publiquement sur GitHub (sans votre pseudonyme ni positions). Les photos et vidéos jointes seront vérifiées par un administrateur avant publication.",
+  "media_notice": "Les photos et vidéos jointes seront vérifiées par un administrateur avant publication.",
+  "preview_offline": "Aperçu approximatif hors ligne : le serveur applique les mêmes règles avant publication.",
+  "preview_loading": "Préparation de l'aperçu…",
+  "preview_description": "Description",
+  "preview_steps": "Étapes pour reproduire"
 }

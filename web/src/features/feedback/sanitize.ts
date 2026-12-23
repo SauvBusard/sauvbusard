@@ -13,23 +13,32 @@ const RULES: [RegExp, string][] = [
     '$1$2<secret>',
   ],
   [
-    /\b(farmer_name|farmer_phone|farmer_email|farmer_contact|farmer|agriculteur|exploitant|phone|telephone|tel|email|name|nom|prenom|first_name|last_name|display_name|pseudonym|pseudo|address|adresse|contact)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^,;&]+)/gi,
+    /\b(farmer_name|farmer_phone|farmer_email|farmer_contact|farmer|agriculteur|exploitant|phone|telephone|tel|email|name|nom|prenom|first_name|last_name|display_name|pseudonym|pseudo|address|adresse|contact|commune|lieu_dit|lieu-dit|lieudit|locality|place_name)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^,;&]+)/gi,
     '$1$2<redacted>',
   ],
-  [/\b(lat|lon|lng|latitude|longitude)\b(\s*[:=]\s*)-?\d+(\.\d+)?/gi, '$1$2<coord>'],
-  [/([A-Za-z0-9/._~%-])\?[^\s]+/g, '$1?<query>'],
+  [/\b(local_code|national_code|code_local|code_national|insee|code_insee)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi, '$1$2<code>'],
+  [/\b(lat|lon|lng|latitude|longitude|x|y|easting|northing)\b(\s*[:=]\s*)-?\d+([.,]\d+)?/gi, '$1$2<coord>'],
+  [/\bgeo:-?\d\S*/gi, 'geo:<coord>'],
+  [/@-?\d{1,3}\.\d+,-?\d{1,3}\.\d+(,\d+(\.\d+)?z)?/g, '@<coord>'],
+  [/\/\d{1,2}\/-?\d{1,3}\.\d+\/-?\d{1,3}\.\d+/g, '/<coord>'],
+  [/([A-Za-z0-9/._~%-])#\S+/g, '$1#<fragment>'],
+  [/([A-Za-z0-9/._~%-])\?\S+/g, '$1?<query>'],
   [/(\/home\/|\/Users\/|[A-Za-z]:\\Users\\)[^/\\\s]+/g, '$1<user>'],
   [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '<email>'],
   [/\b[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\b/g, '<id>'],
   [/\b[0-9A-Fa-f]{16,}\b/g, '<id>'],
+  [/\b\d{2}[A-Z]{2,3}(\d{5}|2[AB]\d{3})[A-Z]{1,2}\b/g, '<code>'],
   [/(\+33\s?|\b0)[1-9]([\s.-]?\d{2}){4}\b/g, '<phone>'],
   [/\+\d{1,3}([\s.-]?\d){7,14}\b/g, '<phone>'],
   [/\b\d{1,3}(\.\d{1,3}){3}\b/g, '<ip>'],
   [/\b([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b/g, '<ip>'],
   [/\b([0-9A-Fa-f]{1,4}:)+:([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4})*)?/g, '<ip>'],
-  [/-?\b\d{1,3}\.\d{3,}\s*[,; /]\s*-?\d{1,3}\.\d{3,}\b/g, '<coord>'],
-  [/\b\d{6,7}(\.\d+)?\s*[,; /]\s*\d{6,7}(\.\d+)?\b/g, '<coord>'],
-  [/-?\b\d{1,3}\.\d{4,}\b/g, '<coord>'],
+  [/\d{1,3}\s*°\s*\d{1,2}\s*['′’]\s*(\d{1,2}([.,]\d+)?\s*("|″|”|''))?\s*[NSEOW]?/g, '<coord>'],
+  [/-?\d{1,3}([.,]\d+)?\s*°\s*[NSEOW]?/g, '<coord>'],
+  [/-?\b\d{1,3}[.,]\d{2,}\s*[,; /]\s*-?\d{1,3}[.,]\d{2,}\b/g, '<coord>'],
+  [/\b\d{6,7}([.,]\d+)?\s*[,; /]\s*\d{6,7}([.,]\d+)?\b/g, '<coord>'],
+  [/-?\b\d{1,3}[.,]\d{4,}\b/g, '<coord>'],
+  [/\b(\d{5}|2[AB]\d{3})\b/g, '<code>'],
   [/([A-Za-z_-]\/)\d+\b/g, '$1<id>'],
   [/\b[A-Za-z0-9]{32,}\b/g, '<secret>'],
   [/@[A-Za-z][A-Za-z0-9_.-]+/g, '@<pseudo>'],
@@ -44,7 +53,10 @@ function nameRules(names: readonly string[]): RegExp[] {
 }
 
 function line(raw: string, names: RegExp[]): string {
-  let out = Array.from(raw).slice(0, MAX_LINE_CHARS).join('');
+  return rules(Array.from(raw).slice(0, MAX_LINE_CHARS).join(''), names);
+}
+
+function rules(out: string, names: RegExp[]): string {
   for (const [re, replacement] of RULES) out = out.replace(re, replacement);
   for (const re of names) for (let i = 0; i < 2; i++) out = out.replace(re, '$1<pseudo>$2');
   return out;
@@ -54,12 +66,23 @@ export function sanitizeLine(raw: string, names: readonly string[] = []): string
   return line(raw, nameRules(names));
 }
 
-export function sanitizeLogs(raw: string, names: readonly string[] = []): string {
-  const rules = nameRules(names);
+function splitLines(raw: string): string[] {
   const lines = raw.split('\n').map((l) => l.replace(/\r$/, ''));
   if (lines.length && lines[lines.length - 1] === '') lines.pop();
-  return lines
+  return lines;
+}
+
+export function sanitizeText(raw: string, names: readonly string[] = []): string {
+  const byName = nameRules(names);
+  return splitLines(raw)
+    .map((l) => rules(l, byName))
+    .join('\n');
+}
+
+export function sanitizeLogs(raw: string, names: readonly string[] = []): string {
+  const byName = nameRules(names);
+  return splitLines(raw)
     .slice(-MAX_LINES)
-    .map((l) => line(l, rules))
+    .map((l) => line(l, byName))
     .join('\n');
 }

@@ -136,6 +136,13 @@ export const TID = {
     screen: 'admin.feedback.screen',
     row: (reference: number) => `admin.feedback.row.${reference}`,
     empty: 'admin.feedback.empty',
+    mediaEmpty: 'admin.feedback.media.empty',
+    mediaRow: (id: string) => `admin.feedback.media.row.${id}`,
+    mediaPreview: (id: string) => `admin.feedback.media.preview.${id}`,
+    mediaApprove: (id: string) => `admin.feedback.media.approve.${id}`,
+    mediaReject: (id: string) => `admin.feedback.media.reject.${id}`,
+    mediaViewer: 'admin.feedback.media.viewer',
+    mediaError: 'admin.feedback.media.error',
   },
   health: {
     screen: 'admin.health.screen',

@@ -20,8 +20,8 @@
   import { feedback } from './bus.svelte';
   import { buildContext, type FeedbackContext } from './context';
   import { logText } from './logbuffer';
-  import { CATEGORIES, FEEDBACK_TEXT, MAX_DESCRIPTION, MAX_PHOTOS, MAX_STEPS, MAX_VIDEO_BYTES, feedbackError, sendFeedback, type FeedbackCategory, type FeedbackCreated } from './request';
-  import { sanitizeLogs } from './sanitize';
+  import { CATEGORIES, FEEDBACK_TEXT, MAX_DESCRIPTION, MAX_PHOTOS, MAX_STEPS, MAX_VIDEO_BYTES, feedbackError, previewFeedback, sendFeedback, type FeedbackCategory, type FeedbackCreated, type FeedbackDraft, type FeedbackPreview } from './request';
+  import { sanitizeLogs, sanitizeText } from './sanitize';
   import { FB } from './testids';
 
   type Shot = { blob: Blob; url: string };
@@ -40,6 +40,10 @@
   let encoding = $state(0);
   let error = $state<string | null>(null);
   let done = $state<FeedbackCreated | null>(null);
+  let previewOpen = $state(false);
+  let preview = $state<FeedbackPreview | null>(null);
+  let previewError = $state<string | null>(null);
+  let previewLoading = $state(false);
   let screenshotInput = $state<HTMLInputElement>();
   let photoInput = $state<HTMLInputElement>();
   let videoInput = $state<HTMLInputElement>();
@@ -59,6 +63,9 @@
     video = null;
     error = null;
     done = null;
+    previewOpen = false;
+    preview = null;
+    previewError = null;
     busy = false;
     id = crypto.randomUUID();
     context = buildContext(
@@ -143,25 +150,52 @@
     photos = photos.filter((_, j) => j !== i);
   }
 
+  function draft(): FeedbackDraft {
+    return {
+      id,
+      category: category as FeedbackCategory,
+      description: sanitizeText(description, names),
+      steps: sanitizeText(steps, names),
+      context,
+      logs: withLogs && logs ? logs : null,
+      photos: [...(screenshot ? [screenshot.blob] : []), ...photos.map((p) => p.blob)],
+      video: video?.blob ?? null,
+    };
+  }
+
+  $effect(() => {
+    if (!previewOpen || !feedback.open || done) return;
+    const next = draft();
+    if (!next.description.trim()) {
+      preview = null;
+      previewError = 'Décrivez d’abord le problème ou l’idée.';
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      previewLoading = true;
+      try {
+        preview = await previewFeedback(next, authorizedFetch, apiUrl('/feedback/preview'), controller.signal);
+        previewError = null;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+        previewError = feedbackError(e);
+      } finally {
+        if (!controller.signal.aborted) previewLoading = false;
+      }
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  });
+
   async function send() {
     if (!canSend) return;
     busy = true;
     error = null;
     try {
-      done = await sendFeedback(
-        {
-          id,
-          category: category as FeedbackCategory,
-          description,
-          steps,
-          context,
-          logs: withLogs && logs ? logs : null,
-          photos: [...(screenshot ? [screenshot.blob] : []), ...photos.map((p) => p.blob)],
-          video: video?.blob ?? null,
-        },
-        authorizedFetch,
-        apiUrl('/feedback'),
-      );
+      done = await sendFeedback(draft(), authorizedFetch, apiUrl('/feedback'));
     } catch (e) {
       error = feedbackError(e);
     } finally {
@@ -170,11 +204,11 @@
   }
 </script>
 
-<Dialog bind:open={feedback.open} title="Signaler un problème ou donner un avis" description="Votre retour part dans le dépôt privé de l’association, sans votre pseudonyme." width={640} {busy} testid={FB.dialog}>
+<Dialog bind:open={feedback.open} title="Signaler un problème ou donner un avis" description="Votre retour devient un ticket public sur GitHub, sans votre pseudonyme ni positions." width={640} {busy} testid={FB.dialog}>
   {#if done}
     <div class="done" data-testid={FB.done}>
       <p role="status"><strong data-testid={FB.reference}>{FEEDBACK_TEXT.thanks(done.reference)}</strong></p>
-      {#if done.url}<p><a href={done.url} target="_blank" rel="noopener noreferrer" data-testid={FB.issueLink}>Ouvrir le ticket</a></p>{/if}
+      {#if done.url}<p><a href={done.url} target="_blank" rel="noopener noreferrer" data-external data-testid={FB.issueLink}>Voir le ticket</a></p>{/if}
     </div>
   {:else}
     <div class="form">
@@ -195,10 +229,11 @@
         {#if screenshot}
           <div class="shot" data-testid={FB.screenshot}>
             <img src={screenshot.url} alt="Capture de l’écran jointe" />
-            <p class="warn" data-testid={FB.screenshotWarning}>La capture peut montrer des positions de nids : elle reste dans le dépôt privé de l’association.</p>
+            <p class="warn" data-testid={FB.screenshotWarning}>{FEEDBACK_TEXT.mediaReview}</p>
             <Button size="sm" variant="quiet" icon={XIcon} onclick={removeScreenshot} testid={FB.screenshotRemove}>Retirer la capture</Button>
           </div>
         {/if}
+        {#if photos.length || video}<p class="muted" data-testid={FB.mediaNotice}>{FEEDBACK_TEXT.mediaReview}</p>{/if}
         {#if photos.length || video}
           <ul class="thumbs">
             {#each photos as p, i (p.url)}
@@ -218,13 +253,20 @@
       </section>
 
       <Checkbox bind:checked={withLogs} label="Joindre le journal technique" help="Requêtes et erreurs récentes, sans identifiant, position, mot de passe ni contenu." testid={FB.logs} />
-      <details class="preview" data-testid={FB.preview}>
+      <details class="preview" data-testid={FB.preview} bind:open={previewOpen}>
         <summary>Voir ce qui sera envoyé</summary>
-        <h3>Contexte technique</h3>
-        <pre data-testid={FB.previewContext}>{JSON.stringify(context, null, 2)}</pre>
-        <h3>Journal technique {withLogs ? '' : '(non joint)'}</h3>
-        <pre data-testid={FB.previewLogs} class={{ off: !withLogs }}>{logs || '(vide)'}</pre>
+        {#if previewError}
+          <p class="muted" data-testid={FB.previewError}>{previewError}</p>
+        {:else if preview}
+          <h3>Titre</h3>
+          <pre data-testid={FB.previewTitle}>{preview.title}</pre>
+          <h3>Ticket public</h3>
+          <pre data-testid={FB.previewBody} aria-busy={previewLoading}>{preview.body}</pre>
+        {:else}
+          <p class="muted">Préparation de l’aperçu…</p>
+        {/if}
       </details>
+      <p class="public" data-testid={FB.publicNotice}>{FEEDBACK_TEXT.public}</p>
       {#if error}<Banner tone="error" testid={FB.error}>{error}</Banner>{/if}
     </div>
   {/if}
@@ -320,8 +362,12 @@
     white-space: pre-wrap;
     word-break: break-all;
   }
-  .preview pre.off {
-    opacity: 0.5;
+  .public {
+    padding: var(--space-3);
+    border-radius: var(--radius-card);
+    background: var(--warning-surface);
+    color: var(--warning-text);
+    font-weight: 600;
   }
   .done {
     padding: var(--space-4) 0;

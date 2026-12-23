@@ -26,6 +26,7 @@ export function startFakeGithub(port = 0) {
   const requests = []
   let issues = 0
   let failures = 0
+  const branches = new Set()
   const server = createServer((req, res) => {
     const chunks = []
     req.on('data', (c) => chunks.push(c))
@@ -52,17 +53,28 @@ export function startFakeGithub(port = 0) {
         failures -= 1
         return send(502, { message: 'fake failure' })
       }
-      const contents = url.match(/^\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/)
-      if (contents && req.method === 'PUT') {
-        const [, owner, repo, path] = contents
-        const html = `https://github.com/${owner}/${repo}/blob/main/${path}`
-        return send(201, { content: { path, html_url: html, download_url: `https://raw.githubusercontent.com/${owner}/${repo}/main/${path}` } })
+      const repo = url.match(/^\/repos\/([^/]+)\/([^/]+)(\/.*)$/)
+      if (!repo) return send(404, { message: 'Not Found' })
+      const [, owner, name, rest] = repo
+      const key = `${owner}/${name}`
+      if (rest === '/git/ref/heads/feedback-media' && req.method === 'GET') {
+        return branches.has(key) ? send(200, { object: { sha: 'fake-commit' } }) : send(404, { message: 'Not Found' })
       }
-      const issue = url.match(/^\/repos\/([^/]+)\/([^/]+)\/issues$/)
-      if (issue && req.method === 'POST') {
+      if (rest === '/git/trees' && req.method === 'POST') return send(201, { sha: 'fake-tree' })
+      if (rest === '/git/commits' && req.method === 'POST') return send(201, { sha: 'fake-commit' })
+      if (rest === '/git/refs' && req.method === 'POST') {
+        branches.add(key)
+        return send(201, { ref: 'refs/heads/feedback-media' })
+      }
+      if (rest.startsWith('/contents/') && req.method === 'PUT') {
+        const path = rest.slice('/contents/'.length)
+        return send(201, { content: { path, html_url: `https://github.com/${key}/blob/feedback-media/${path}` } })
+      }
+      if (rest === '/issues' && req.method === 'POST') {
         issues += 1
-        return send(201, { number: issues, html_url: `https://github.com/${issue[1]}/${issue[2]}/issues/${issues}` })
+        return send(201, { number: issues, html_url: `https://github.com/${key}/issues/${issues}` })
       }
+      if (/^\/issues\/\d+$/.test(rest) && req.method === 'PATCH') return send(200, {})
       return send(404, { message: 'Not Found' })
     })
   })

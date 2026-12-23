@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MAX_LINE_CHARS, MAX_LINES, sanitizeLine, sanitizeLogs } from './sanitize';
+import { MAX_LINE_CHARS, MAX_LINES, sanitizeLine, sanitizeLogs, sanitizeText } from './sanitize';
 
 const fixture = JSON.parse(readFileSync(resolve(__dirname, '../../../../qa/fixtures/feedback/sanitize.json'), 'utf8')) as {
   names: string[];
-  cases: { name: string; input: string; expected: string }[];
+  cases: { name: string; input: string; expected: string; mode?: 'logs' | 'text' }[];
 };
 
 describe('sanitizeLogs (jeu partagé)', () => {
   for (const c of fixture.cases) {
-    it(c.name, () => expect(sanitizeLogs(c.input, fixture.names)).toBe(c.expected));
+    it(c.name, () => expect((c.mode === 'text' ? sanitizeText : sanitizeLogs)(c.input, fixture.names)).toBe(c.expected));
   }
 });
 

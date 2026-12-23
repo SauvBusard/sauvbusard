@@ -36,16 +36,25 @@ final List<_Rule> _rules = [
     insensitive: true,
   ),
   _Rule(
-    r'''\b(farmer_name|farmer_phone|farmer_email|farmer_contact|farmer|agriculteur|exploitant|phone|telephone|tel|email|name|nom|prenom|first_name|last_name|display_name|pseudonym|pseudo|address|adresse|contact)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^,;&]+)''',
+    r'''\b(farmer_name|farmer_phone|farmer_email|farmer_contact|farmer|agriculteur|exploitant|phone|telephone|tel|email|name|nom|prenom|first_name|last_name|display_name|pseudonym|pseudo|address|adresse|contact|commune|lieu_dit|lieu-dit|lieudit|locality|place_name)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^,;&]+)''',
     r'$1$2<redacted>',
     insensitive: true,
   ),
   _Rule(
-    r'\b(lat|lon|lng|latitude|longitude)\b(\s*[:=]\s*)-?\d+(\.\d+)?',
+    r'''\b(local_code|national_code|code_local|code_national|insee|code_insee)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)''',
+    r'$1$2<code>',
+    insensitive: true,
+  ),
+  _Rule(
+    r'\b(lat|lon|lng|latitude|longitude|x|y|easting|northing)\b(\s*[:=]\s*)-?\d+([.,]\d+)?',
     r'$1$2<coord>',
     insensitive: true,
   ),
-  _Rule(r'([A-Za-z0-9/._~%-])\?[^\s]+', r'$1?<query>'),
+  _Rule(r'\bgeo:-?\d\S*', 'geo:<coord>', insensitive: true),
+  _Rule(r'@-?\d{1,3}\.\d+,-?\d{1,3}\.\d+(,\d+(\.\d+)?z)?', '@<coord>'),
+  _Rule(r'/\d{1,2}/-?\d{1,3}\.\d+/-?\d{1,3}\.\d+', '/<coord>'),
+  _Rule(r'([A-Za-z0-9/._~%-])#\S+', r'$1#<fragment>'),
+  _Rule(r'([A-Za-z0-9/._~%-])\?\S+', r'$1?<query>'),
   _Rule(r'(/home/|/Users/|[A-Za-z]:\\Users\\)[^/\\\s]+', r'$1<user>'),
   _Rule(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '<email>'),
   _Rule(
@@ -53,14 +62,21 @@ final List<_Rule> _rules = [
     '<id>',
   ),
   _Rule(r'\b[0-9A-Fa-f]{16,}\b', '<id>'),
+  _Rule(r'\b\d{2}[A-Z]{2,3}(\d{5}|2[AB]\d{3})[A-Z]{1,2}\b', '<code>'),
   _Rule(r'(\+33\s?|\b0)[1-9]([\s.-]?\d{2}){4}\b', '<phone>'),
   _Rule(r'\+\d{1,3}([\s.-]?\d){7,14}\b', '<phone>'),
   _Rule(r'\b\d{1,3}(\.\d{1,3}){3}\b', '<ip>'),
   _Rule(r'\b([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b', '<ip>'),
   _Rule(r'\b([0-9A-Fa-f]{1,4}:)+:([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4})*)?', '<ip>'),
-  _Rule(r'-?\b\d{1,3}\.\d{3,}\s*[,; /]\s*-?\d{1,3}\.\d{3,}\b', '<coord>'),
-  _Rule(r'\b\d{6,7}(\.\d+)?\s*[,; /]\s*\d{6,7}(\.\d+)?\b', '<coord>'),
-  _Rule(r'-?\b\d{1,3}\.\d{4,}\b', '<coord>'),
+  _Rule(
+    r'''\d{1,3}\s*°\s*\d{1,2}\s*['′’]\s*(\d{1,2}([.,]\d+)?\s*("|″|”|''))?\s*[NSEOW]?''',
+    '<coord>',
+  ),
+  _Rule(r'-?\d{1,3}([.,]\d+)?\s*°\s*[NSEOW]?', '<coord>'),
+  _Rule(r'-?\b\d{1,3}[.,]\d{2,}\s*[,; /]\s*-?\d{1,3}[.,]\d{2,}\b', '<coord>'),
+  _Rule(r'\b\d{6,7}([.,]\d+)?\s*[,; /]\s*\d{6,7}([.,]\d+)?\b', '<coord>'),
+  _Rule(r'-?\b\d{1,3}[.,]\d{4,}\b', '<coord>'),
+  _Rule(r'\b(\d{5}|2[AB]\d{3})\b', '<code>'),
   _Rule(r'([A-Za-z_-]/)\d+\b', r'$1<id>'),
   _Rule(r'\b[A-Za-z0-9]{32,}\b', '<secret>'),
   _Rule(r'@[A-Za-z][A-Za-z0-9_.-]+', '@<pseudo>'),
@@ -94,8 +110,11 @@ List<RegExp> _nameRules(Iterable<String> names) {
   ];
 }
 
-String _line(String raw, List<RegExp> names) {
-  var out = String.fromCharCodes(raw.runes.take(feedbackMaxLineChars));
+String _line(String raw, List<RegExp> names) =>
+    _apply(String.fromCharCodes(raw.runes.take(feedbackMaxLineChars)), names);
+
+String _apply(String input, List<RegExp> names) {
+  var out = input;
   for (final rule in _rules) {
     out = out.replaceAllMapped(rule.re, (m) => _expand(m, rule.replacement));
   }
@@ -124,4 +143,9 @@ String sanitizeLogs(String raw, {Iterable<String> names = const []}) {
   final lines = _splitLines(raw);
   final start = lines.length > feedbackMaxLines ? lines.length - feedbackMaxLines : 0;
   return [for (final l in lines.skip(start)) _line(l, rules)].join('\n');
+}
+
+String sanitizeText(String raw, {Iterable<String> names = const []}) {
+  final rules = _nameRules(names);
+  return [for (final l in _splitLines(raw)) _apply(l, rules)].join('\n');
 }

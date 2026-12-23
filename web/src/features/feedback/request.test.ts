@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../lib/session/problem';
-import { buildForm, feedbackError, FEEDBACK_TEXT, sendFeedback, type FeedbackDraft } from './request';
+import { buildForm, feedbackError, FEEDBACK_TEXT, previewFeedback, previewRequest, sendFeedback, type FeedbackDraft } from './request';
 
 const draft = (over: Partial<FeedbackDraft> = {}): FeedbackDraft => ({
   id: '0190f2a4-1b2c-7d3e-8f40-123456789abc',
@@ -67,5 +67,35 @@ describe('sendFeedback', () => {
   it('throws an ApiError with the problem', async () => {
     const fetcher = async () => new Response(JSON.stringify({ code: 'rate_limited' }), { status: 429, headers: { 'content-type': 'application/problem+json' } });
     await expect(sendFeedback(draft(), fetcher, '/x')).rejects.toMatchObject({ status: 429, code: 'rate_limited' });
+  });
+});
+
+describe('preview', () => {
+  it('describes the issue without the media bytes', () => {
+    const v = new Blob(['v'], { type: 'video/mp4' });
+    expect(previewRequest(draft({ video: v, steps: ' 1. ouvrir ' }))).toEqual({
+      surface: 'site',
+      category: 'bug',
+      description: 'La carte ne charge pas',
+      steps: '1. ouvrir',
+      context: { platform: 'web', route: '/carte' },
+      logs: '12:00:00.000 I GET /api/v1/me 200 3 ms',
+      screenshot: false,
+      attachments: 2,
+    });
+    const bare = previewRequest(draft({ logs: null, photos: [] }));
+    expect('logs' in bare).toBe(false);
+    expect('steps' in bare).toBe(false);
+    expect(bare.attachments).toBe(0);
+  });
+
+  it('posts JSON and returns the public text', async () => {
+    let seen: RequestInit | undefined;
+    const out = await previewFeedback(draft(), async (_u, init) => {
+      seen = init;
+      return new Response(JSON.stringify({ title: '[site] Bug : La carte', body: '## Description', labels: ['feedback', 'bug', 'site'] }), { status: 200 });
+    }, '/api/v1/feedback/preview');
+    expect(out.labels).toEqual(['feedback', 'bug', 'site']);
+    expect(JSON.parse(seen!.body as string).screenshot).toBe(false);
   });
 });

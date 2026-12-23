@@ -50,17 +50,22 @@ final feedbackPhotoEncoderProvider = Provider<FeedbackPhotoEncoder>(
   (ref) => encodeFeedbackPhoto,
 );
 
-Future<DecodedPhoto?> captureScreen() async {
+bool _rebuildBoundary() {
   final root = feedbackBoundaryKey.currentContext;
-  if (root is! Element) return null;
+  if (root is! Element) return false;
+  rebuildAllElements(root);
+  return true;
+}
+
+Future<DecodedPhoto?> captureScreen() async {
   PrivacyCapture.active = true;
   try {
-    rebuildAllElements(root);
+    if (!_rebuildBoundary()) return null;
     await WidgetsBinding.instance.endOfFrame;
     return await _captureBoundary();
   } finally {
     PrivacyCapture.active = false;
-    if (root.mounted) rebuildAllElements(root);
+    _rebuildBoundary();
   }
 }
 

@@ -434,14 +434,18 @@ paths:
       operationId: sendFeedback
       description: |
         Sends a bug report, an idea or a question from the app or the site (docs/domain/reference.md "Retours d'utilisation"). Bearer of an account
-        `pending` or `active` (403 `account_deletion_pending` during the grace period; anonymous 401). The server creates an issue in the private
-        GitHub repository FEEDBACK_GITHUB_REPO with its own token FEEDBACK_GITHUB_TOKEN; clients never talk to GitHub. Without a token the route answers
+        `pending` or `active` (403 `account_deletion_pending` during the grace period; anonymous 401). The server creates a PUBLIC issue in the
+        GitHub repository FEEDBACK_GITHUB_REPO with its own token FEEDBACK_GITHUB_TOKEN; clients never talk to GitHub. Everything is made safe for
+        the public before publication. Without a token the route answers
         503 `feedback_unavailable` (and `Reference.feedback_enabled` is false); a GitHub failure also answers 503 `feedback_unavailable`, and clients
         keep the report queued. Idempotent on the client `id`: the same id from the same account returns 201 with the existing reference and creates
-        nothing. Media: up to 3 JPEG photos and 1 MP4 video, validated and stripped with the rules of POST /photos (role "image", no thumbnail) and
-        PUT /videos/{id}/content (422 with the media codes, 413 `media_too_large`); each file is committed to the repository under
-        `media/<yyyy>/<mm>/<id>/<n>.<ext>` and linked from the issue body. `logs` and every `context` string are desensitised again by the server
-        (same rules as the clients). The issue names the reporter only by an opaque hash; the server records `feedback_reports` (admins only).
+        nothing. Media: up to 3 JPEG photos and 1 MP4 video in `media`, plus one `screenshot`, validated and stripped with the rules of POST /photos (role
+        "image", no thumbnail) and PUT /videos/{id}/content (422 with the media codes, 413 `media_too_large`). `screenshot` (app only, 422
+        otherwise) is the masked capture and is published at once on the orphan branch `feedback-media` (`<yyyy>/<mm>/<id>/1.jpg`, created if
+        absent, never on main). `media` parts are stored privately and listed in the issue as « N pièce(s) jointe(s) en attente de vérification. »
+        until an admin approves them (POST /admin/feedback/media/{id}/approve). `description`, `steps`, `logs` and every `context` string are
+        desensitised by the server (docs/domain/reference.md rules, names of all accounts). The issue names the reporter only by an opaque hash;
+        the server records `feedback_reports` and `feedback_media` (admins only).
         HTTP body limit 22 MiB (413 `payload_too_large`). 5 reports per account per hour and 20 per 24 h (429 `rate_limited`, `Retry-After`).
       requestBody:
         required: true
@@ -461,10 +465,11 @@ paths:
                   contentMediaType: application/json
                   description: 'JSON object; only the keys app_version, build, platform, os_version, device_class, screen, locale, theme, sun_mode, network, route are kept (strings, at most 120 characters each)'
                 logs: { type: string, maxLength: 262144, description: 'Desensitised technical log, last 300 lines' }
+                screenshot: { type: string, contentMediaType: image/jpeg, description: 'Masked app screenshot (surface app only), published without moderation' }
                 media:
                   type: array
                   maxItems: 4
-                  description: 'Repeated part `media`: image/jpeg (at most 3) or video/mp4 (at most 1), any file name (ignored)'
+                  description: 'Repeated part `media`: image/jpeg (at most 3) or video/mp4 (at most 1), any file name (ignored); kept private until approved'
                   items: { type: string, contentMediaType: application/octet-stream }
       responses:
         '201':
@@ -472,13 +477,137 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FeedbackCreated' }
-              example: { reference: 42 }
+              example: { reference: 42, url: 'https://github.com/SauvBusard/sauvbusard/issues/42' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '413': { $ref: '#/components/responses/TooLarge' }
         '422': { $ref: '#/components/responses/MediaInvalid' }
         '429': { $ref: '#/components/responses/TooMany' }
         '503': { $ref: '#/components/responses/Unavailable' }
+
+  /feedback/preview:
+    post:
+      tags: [me]
+      operationId: previewFeedback
+      description: |
+        Renders the exact public title, body and labels POST /feedback would publish for these fields, without calling GitHub (clients show it before
+        sending). Same account rules and 503 `feedback_unavailable` as POST /feedback; 120 previews per account per hour (429 `rate_limited`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [surface, category, description, context]
+              properties:
+                surface: { type: string, enum: [app, site] }
+                category: { type: string, enum: [bug, idea, question] }
+                description: { type: string, minLength: 1, maxLength: 5000 }
+                steps: { type: string, maxLength: 2000 }
+                context: { type: object, additionalProperties: { type: string } }
+                logs: { type: string, maxLength: 262144 }
+                screenshot: { type: boolean, description: 'A masked screenshot will be attached (app)' }
+                attachments: { type: integer, minimum: 0, maximum: 4, description: 'Number of media awaiting moderation' }
+      responses:
+        '200':
+          description: Public text
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [title, body, labels]
+                properties:
+                  title: { type: string }
+                  body: { type: string, description: 'Markdown; the screenshot URL is the placeholder capture-masquee.jpg' }
+                  labels: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /admin/feedback/media:
+    get:
+      tags: [admin]
+      operationId: listFeedbackMedia
+      description: Feedback attachments awaiting moderation, oldest first, at most 500 (admin, 2FA session). Deleted after 30 days without decision.
+      responses:
+        '200':
+          description: Pending attachments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/FeedbackMedia' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/feedback/media/{id}:
+    get:
+      tags: [admin]
+      operationId: getFeedbackMedia
+      description: Bytes of a pending attachment for preview (admin, 2FA session), `Cache-Control no-store`. 404 once approved, rejected or expired.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: File
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            video/mp4: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/feedback/media/{id}/approve:
+    post:
+      tags: [admin]
+      operationId: approveFeedbackMedia
+      description: |
+        Publishes a pending attachment on the branch `feedback-media` (`<yyyy>/<mm>/<feedback id>/<position>.<ext>`) and edits the issue body to
+        embed it; the private copy is deleted (admin, 2FA session). 404 once decided; 503 `feedback_unavailable` if GitHub fails (still pending).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Published
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, public_url]
+                properties:
+                  status: { type: string, enum: [approved] }
+                  public_url: { type: string, format: uri }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /admin/feedback/media/{id}/reject:
+    post:
+      tags: [admin]
+      operationId: rejectFeedbackMedia
+      description: Deletes a pending attachment and updates the issue body (admin, 2FA session). 404 once decided.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [rejected] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /admin/feedback:
     get:
@@ -3296,7 +3425,7 @@ components:
           items: { $ref: '#/components/schemas/SavedView' }
         feedback_reports:
           type: array
-          description: Feedback sent through POST /feedback (reference = GitHub issue number of the private repository)
+          description: Feedback sent through POST /feedback (reference = public GitHub issue number)
           items:
             type: object
             required: [id, reference, category, surface, created_at]
@@ -4101,19 +4230,37 @@ components:
 
     FeedbackCreated:
       type: object
-      required: [reference]
+      required: [reference, url]
       properties:
         reference: { type: integer, description: 'GitHub issue number, shown to the user' }
-        url: { type: string, format: uri, description: 'Issue URL, only for admins (the repository is private)' }
+        url: { type: string, format: uri, description: 'Public issue URL' }
     FeedbackReport:
       type: object
-      required: [id, reference, url, category, surface, created_at, account]
+      required: [id, reference, url, category, surface, created_at, pending_media, account]
       properties:
         id: { type: string, format: uuid }
         reference: { type: integer }
         url: { type: string, format: uri }
         category: { type: string, enum: [bug, idea, question] }
         surface: { type: string, enum: [app, site] }
+        created_at: { type: string, format: date-time }
+        pending_media: { type: integer, description: 'Attachments awaiting moderation' }
+        account:
+          type: object
+          required: [id, pseudonym]
+          properties:
+            id: { type: string, format: uuid }
+            pseudonym: { type: string }
+    FeedbackMedia:
+      type: object
+      required: [id, feedback_id, reference, url, kind, bytes, created_at, account]
+      properties:
+        id: { type: string, format: uuid }
+        feedback_id: { type: string, format: uuid }
+        reference: { type: integer }
+        url: { type: string, format: uri }
+        kind: { type: string, enum: [photo, video] }
+        bytes: { type: integer }
         created_at: { type: string, format: date-time }
         account:
           type: object

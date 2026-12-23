@@ -49,6 +49,9 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   double? _videoProgress;
   bool _logs = true;
   bool _preview = false;
+  FeedbackPreview? _previewData;
+  bool _previewOffline = false;
+  int _previewGeneration = 0;
   bool _busy = false;
   String? _error;
   FeedbackOutcome? _outcome;
@@ -105,7 +108,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     super.dispose();
   }
 
-  int get _photoCount => _photos.length + (_screenshot != null ? 1 : 0);
+  int get _photoCount => _photos.length;
 
   Future<T?> _pickSource<T>(String title, T camera, T gallery) {
     final f = t.feedback;
@@ -189,10 +192,15 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   Future<List<FeedbackMediaFile>> _writeMedia() async {
     final dir = await feedbackMediaDirectory(ref.read(feedbackDirectoryProvider), _id);
     final out = <FeedbackMediaFile>[];
-    final photos = [?_screenshot, ..._photos];
-    for (var i = 0; i < photos.length; i++) {
+    final shot = _screenshot;
+    if (shot != null) {
+      final file = File('${dir.path}/screenshot.jpg');
+      await file.writeAsBytes(shot);
+      out.add(FeedbackMediaFile(path: file.path, screenshot: true));
+    }
+    for (var i = 0; i < _photos.length; i++) {
       final file = File('${dir.path}/photo_${i + 1}.jpg');
-      await file.writeAsBytes(photos[i]);
+      await file.writeAsBytes(_photos[i]);
       out.add(FeedbackMediaFile(path: file.path));
     }
     final video = _video;
@@ -246,6 +254,102 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     });
   }
 
+  int get _attachments => _photos.length + (_video != null ? 1 : 0);
+
+  FeedbackPreview _localPreview() {
+    final f = t.feedback;
+    final description = sanitizeText(_description.text.trim(), names: _names);
+    final steps = sanitizeText(_steps.text.trim(), names: _names);
+    final category = switch (_category) {
+      FeedbackCategory.bug => f.category_bug,
+      FeedbackCategory.idea => f.category_idea,
+      FeedbackCategory.question => f.category_question,
+    };
+    final head = String.fromCharCodes(description.replaceAll('\n', ' ').runes.take(60));
+    final ctx = _context ?? const {};
+    return FeedbackPreview(
+      title: '[app] $category : $head',
+      body: [
+        '## ${f.preview_description}\n\n$description',
+        if (steps.isNotEmpty) '## ${f.preview_steps}\n\n$steps',
+        '## ${f.preview_context}\n\n${[for (final e in ctx.entries) '${e.key}: ${e.value}'].join('\n')}',
+        if (_logs && _logText.isNotEmpty) '## ${f.preview_logs}\n\n$_logText',
+      ].join('\n\n'),
+    );
+  }
+
+  Future<void> _togglePreview() async {
+    if (_preview) {
+      setState(() => _preview = false);
+      return;
+    }
+    final generation = ++_previewGeneration;
+    setState(() {
+      _preview = true;
+      _previewData = null;
+      _previewOffline = false;
+    });
+    final steps = _steps.text.trim();
+    FeedbackPreview? data;
+    if (ref.read(onlineProvider).value ?? true) {
+      try {
+        data = await fetchFeedbackPreview(
+          ref.read(apiClientProvider),
+          category: _category,
+          description: _description.text.trim(),
+          steps: steps.isEmpty ? null : steps,
+          context: _context ?? const {},
+          logs: _logs ? _logText : null,
+          screenshot: _screenshot != null,
+          attachments: _attachments,
+        );
+      } on Object {
+        data = null;
+      }
+    }
+    if (!mounted || generation != _previewGeneration) return;
+    setState(() {
+      _previewOffline = data == null;
+      _previewData = data ?? _localPreview();
+    });
+  }
+
+  Widget _previewPanel(BuildContext context) {
+    final f = t.feedback;
+    final sb = context.sb;
+    final c = sb.colors;
+    final data = _previewData;
+    return Padding(
+      padding: EdgeInsets.all(sb.margin),
+      child: data == null
+          ? Text(f.preview_loading, style: sb.text.bodySmall.copyWith(color: c.inkMuted))
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_previewOffline) ...[
+                  QaId(
+                    FeedbackKeys.previewOffline,
+                    child: Text(
+                      f.preview_offline,
+                      style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                QaId(
+                  FeedbackKeys.previewTitle,
+                  child: SelectableText(data.title, style: sb.text.titleSmall),
+                ),
+                const SizedBox(height: 8),
+                QaId(
+                  FeedbackKeys.previewBody,
+                  child: SelectableText(data.body, style: sb.text.mono),
+                ),
+              ],
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final f = t.feedback;
@@ -267,7 +371,6 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   Widget _done(FeedbackOutcome outcome) {
     final f = t.feedback;
     final sb = context.sb;
-    final user = ref.watch(currentUserProvider);
     final sent = outcome is FeedbackSent ? outcome : null;
     final url = sent?.url;
     return Column(
@@ -297,7 +400,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           FeedbackKeys.publicNotice,
           child: Text(f.public_notice, style: sb.text.bodySmall),
         ),
-        if (url != null && (user?.isAdmin ?? false)) ...[
+        if (url != null) ...[
           const SizedBox(height: 12),
           SbButton(
             qaKey: FeedbackKeys.openIssue,
@@ -346,7 +449,6 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     final f = t.feedback;
     final sb = context.sb;
     final c = sb.colors;
-    final ctx = _context ?? const {};
     final shot = _screenshot;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -473,6 +575,16 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
               enabled: _video == null && _videoProgress == null,
               onTap: _video == null && _videoProgress == null ? _addVideo : null,
             ),
+            Padding(
+              padding: EdgeInsets.all(sb.margin),
+              child: QaId(
+                FeedbackKeys.mediaNotice,
+                child: Text(
+                  f.media_notice,
+                  style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                ),
+              ),
+            ),
           ],
         ),
         SettingsGroup(
@@ -489,51 +601,21 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
               qaKey: FeedbackKeys.preview,
               leading: Icon(_preview ? Icons.expand_less_rounded : Icons.expand_more_rounded),
               title: f.preview,
-              onTap: () => setState(() => _preview = !_preview),
+              onTap: _togglePreview,
             ),
-            if (_preview)
-              Padding(
-                padding: EdgeInsets.all(sb.margin),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    QaId(
-                      FeedbackKeys.publicNotice,
-                      child: Text(f.public_notice, style: sb.text.bodySmall),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(f.preview_context, style: sb.text.label),
-                    const SizedBox(height: 4),
-                    QaId(
-                      FeedbackKeys.previewContext,
-                      child: SelectableText(
-                        [for (final e in ctx.entries) '${e.key}: ${e.value}'].join('\n'),
-                        style: sb.text.mono,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(f.preview_logs, style: sb.text.label),
-                    const SizedBox(height: 4),
-                    QaId(
-                      FeedbackKeys.previewLogs,
-                      child: SelectableText(
-                        !_logs
-                            ? f.preview_logs_off
-                            : _logText.isEmpty
-                            ? f.preview_logs_empty
-                            : _logText,
-                        style: sb.text.mono,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            if (_preview) _previewPanel(context),
           ],
         ),
         if (_error != null) ...[
           InlineError(message: _error!, qaKey: FeedbackKeys.error),
           const SizedBox(height: 12),
         ],
+        SbCard(
+          qaKey: FeedbackKeys.publicNotice,
+          tone: SbTone.info,
+          child: Text(f.public_notice, style: sb.text.body),
+        ),
+        const SizedBox(height: 12),
         SbButton(
           qaKey: FeedbackKeys.send,
           label: f.send,

@@ -47,7 +47,7 @@ class NestHeader extends StatelessWidget {
           );
     final place = [
       if (nest.str('local_code') != null) PrivacyCapture.text(nest.str('local_code')!),
-      if (nest.str('lieu_dit') != null) nest.str('lieu_dit')!,
+      if (nest.str('lieu_dit') != null) PrivacyCapture.text(nest.str('lieu_dit')!),
     ].join(' · ');
     final code = nest.str('national_code');
     final d = t.nests.detail;

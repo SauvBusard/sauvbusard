@@ -38,7 +38,8 @@ class PrivacyMask extends StatelessWidget {
             child: CustomPaint(
               painter: _StripesPainter(base: c.surfaceSunken, stripe: c.line),
               child: map
-                  ? Center(
+                  ? Align(
+                      alignment: const Alignment(0, 0.35),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(

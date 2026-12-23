@@ -67,17 +67,48 @@ impl Category {
     pub fn label_name(self) -> &'static str {
         match self {
             Self::Bug => "bug",
-            _ => "retour",
+            Self::Idea => "enhancement",
+            Self::Question => "question",
         }
     }
 }
 
+pub const FEEDBACK_LABEL: &str = "feedback";
+pub const PENDING_MEDIA_DAYS: i64 = 30;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MediaKind {
+    Screenshot,
     Photo,
     Video,
 }
 
-pub struct StoredMedia {
+impl MediaKind {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Screenshot => "screenshot",
+            Self::Photo => "photo",
+            Self::Video => "video",
+        }
+    }
+
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "screenshot" => Self::Screenshot,
+            "video" => Self::Video,
+            _ => Self::Photo,
+        }
+    }
+
+    pub fn ext(self) -> &'static str {
+        match self {
+            Self::Video => "mp4",
+            _ => "jpg",
+        }
+    }
+}
+
+pub struct PublishedMedia {
     pub kind: MediaKind,
     pub url: String,
 }
@@ -90,7 +121,6 @@ pub struct Report<'a> {
     pub context: &'a [(String, String)],
     pub logs: Option<&'a str>,
     pub reporter: &'a str,
-    pub media: &'a [StoredMedia],
 }
 
 pub fn clean_context(raw: &Value, names: &[&str]) -> Vec<(String, String)> {
@@ -157,29 +187,55 @@ pub fn body(r: &Report) -> String {
     for (k, v) in r.context {
         out.push_str(&format!("- {k} : {}\n", inline(v)));
     }
-    out.push('\n');
     if let Some(logs) = r.logs {
         let lines = logs.lines().count();
-        out.push_str("## Journal technique\n\n");
+        out.push_str("\n## Journal technique\n\n");
         out.push_str(&format!(
-            "<details><summary>Journal désensibilisé ({lines} lignes)</summary>\n\n{}\n\n</details>\n\n",
+            "<details><summary>Journal désensibilisé ({lines} lignes)</summary>\n\n{}\n\n</details>\n",
             fenced(logs)
         ));
     }
-    if !r.media.is_empty() {
-        out.push_str("## Médias\n\n");
-        let mut photo = 0;
-        for m in r.media {
-            match m.kind {
-                MediaKind::Photo => {
-                    photo += 1;
-                    out.push_str(&format!("![Image {photo}]({}?raw=true)\n\n", m.url));
-                }
-                MediaKind::Video => out.push_str(&format!("[Vidéo]({})\n\n", m.url)),
+    out
+}
+
+pub fn with_media(main: &str, published: &[PublishedMedia], pending: usize) -> String {
+    let mut out = main.trim_end().to_string();
+    out.push('\n');
+    if published.is_empty() && pending == 0 {
+        return out;
+    }
+    out.push_str("\n## Médias\n\n");
+    let mut image = 0;
+    for m in published {
+        match m.kind {
+            MediaKind::Video => out.push_str(&format!("[Vidéo]({})\n\n", m.url)),
+            MediaKind::Screenshot => {
+                image += 1;
+                out.push_str(&format!(
+                    "![Capture d'écran masquée {image}]({})\n\n",
+                    m.url
+                ));
+            }
+            MediaKind::Photo => {
+                image += 1;
+                out.push_str(&format!("![Image {image}]({})\n\n", m.url));
             }
         }
     }
+    if pending > 0 {
+        out.push_str(&format!(
+            "{pending} pièce(s) jointe(s) en attente de vérification.\n"
+        ));
+    }
     out
+}
+
+pub fn labels(category: Category, surface: &str) -> Vec<String> {
+    vec![
+        FEEDBACK_LABEL.to_string(),
+        category.label_name().to_string(),
+        surface.to_string(),
+    ]
 }
 
 #[cfg(test)]
@@ -237,19 +293,9 @@ mod tests {
     }
 
     #[test]
-    fn body_neutralises_fences_and_links_media() {
-        let media = [
-            StoredMedia {
-                kind: MediaKind::Photo,
-                url: "https://github.com/o/r/blob/main/media/1.jpg".into(),
-            },
-            StoredMedia {
-                kind: MediaKind::Video,
-                url: "https://github.com/o/r/blob/main/media/2.mp4".into(),
-            },
-        ];
+    fn body_neutralises_fences_and_lists_media() {
         let ctx = vec![("route".to_string(), "/a|b`c".to_string())];
-        let b = body(&Report {
+        let main = body(&Report {
             surface: "app",
             category: Category::Bug,
             description: "avant ~~~~ après",
@@ -257,14 +303,28 @@ mod tests {
             context: &ctx,
             logs: Some("l1\nl2"),
             reporter: "0123456789ab",
-            media: &media,
         });
-        assert!(b.contains("avant ~ ~ ~ ~ après"));
-        assert!(!b.contains("Étapes pour reproduire"));
-        assert!(b.contains("- Auteur : r-0123456789ab\n"));
-        assert!(b.contains("- route : `/a/b'c`\n"));
-        assert!(b.contains("<details><summary>Journal désensibilisé (2 lignes)</summary>"));
-        assert!(b.contains("![Image 1](https://github.com/o/r/blob/main/media/1.jpg?raw=true)"));
-        assert!(b.contains("[Vidéo](https://github.com/o/r/blob/main/media/2.mp4)"));
+        assert!(main.contains("avant ~ ~ ~ ~ après"));
+        assert!(!main.contains("Étapes pour reproduire"));
+        assert!(main.contains("- Auteur : r-0123456789ab\n"));
+        assert!(main.contains("- route : `/a/b'c`\n"));
+        assert!(main.contains("<details><summary>Journal désensibilisé (2 lignes)</summary>"));
+        assert_eq!(with_media(&main, &[], 0), format!("{}\n", main.trim_end()));
+        let published = [
+            PublishedMedia {
+                kind: MediaKind::Screenshot,
+                url: "https://github.com/o/r/raw/feedback-media/1.jpg".into(),
+            },
+            PublishedMedia {
+                kind: MediaKind::Video,
+                url: "https://github.com/o/r/raw/feedback-media/2.mp4".into(),
+            },
+        ];
+        let full = with_media(&main, &published, 2);
+        assert!(full.contains(
+            "![Capture d'écran masquée 1](https://github.com/o/r/raw/feedback-media/1.jpg)"
+        ));
+        assert!(full.contains("[Vidéo](https://github.com/o/r/raw/feedback-media/2.mp4)"));
+        assert!(full.ends_with("2 pièce(s) jointe(s) en attente de vérification.\n"));
     }
 }

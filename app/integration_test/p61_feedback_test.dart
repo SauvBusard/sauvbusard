@@ -50,43 +50,59 @@ void main() {
     await loginAs(tester, 'obs_alice');
     final run = uniqueRun();
 
-    await qaStep(tester, 'P61.01', 'Appui long sur l\'aide de la carte : formulaire avec capture', () async {
+    final contentsPath = RegExp(r'^/repos/SauvBusard/sauvbusard/contents/\d{4}/\d{2}/[0-9a-f-]+/1\.jpg$');
+    List<Map<String, dynamic>> contentsPuts(List<Map<String, dynamic>> requests) => [
+          for (final r in requests)
+            if (r['method'] == 'PUT' && (r['path'] as String).contains('/contents/')) r,
+        ];
+
+    await qaStep(tester, 'P61.01', 'Appui long sur l\'aide de la carte : formulaire avec capture masquée', () async {
       await waitFor(tester, byQa('shell.help'));
       await tester.longPress(byQa('shell.help'));
       await waitFor(tester, byQa('feedback.screen'));
       await waitFor(tester, byQa('feedback.screenshot.preview'), timeout: qaWait() * 2);
-      await expectTextIn(tester, 'feedback.screenshot', contains('dépôt privé'));
+      await expectTextIn(tester, 'feedback.screenshot', contains('masqués'));
+      await expectTextIn(tester, 'feedback.public_notice', contains('publié publiquement sur GitHub'));
+      await expectTextIn(tester, 'feedback.media_notice', contains('vérifiées par un administrateur'));
       expect(isActive(tester, 'feedback.category.bug'), isTrue);
+      expect(find.text('carte masquée'), findsNothing);
     });
 
-    await qaStep(tester, 'P61.02', 'Aperçu : contexte et journal désensibilisés', () async {
-      await tapQa(tester, 'feedback.preview');
-      await waitFor(tester, byQa('feedback.preview.logs'));
-      final logs = selectableIn(tester, 'feedback.preview.logs');
-      expect(logs, contains('HTTP '));
-      expect(logs, isNot(contains('obs_alice')));
-      expect(logs, isNot(contains('Bearer ey')));
-      expect(_coordinate.hasMatch(logs), isFalse);
-      final context = selectableIn(tester, 'feedback.preview.context');
-      expect(context, contains('route: /map'));
-      expect(context, contains('network: online'));
-    });
-
-    await qaStep(tester, 'P61.03', 'Envoyer un bug : numéro de retour sans lien', () async {
-      await enterQa(tester, 'feedback.description', 'La carte reste blanche $run');
+    await qaStep(tester, 'P61.02', 'Aperçu : texte public exact rendu par le serveur', () async {
+      await enterQa(tester, 'feedback.description', 'La carte reste blanche $run près de 48.69214, 6.18432 au nid 26CP10175A');
       await enterQa(tester, 'feedback.steps', 'Ouvrir la carte puis zoomer');
+      await tapQa(tester, 'feedback.preview');
+      await waitFor(tester, byQa('feedback.preview.title'), timeout: qaWait() * 2);
+      await expectAbsent(tester, 'feedback.preview.offline');
+      final title = selectableIn(tester, 'feedback.preview.title');
+      final body = selectableIn(tester, 'feedback.preview.body');
+      expect(title, startsWith('[app] Bug : La carte reste blanche'));
+      expect(body, contains(run));
+      expect(body, contains('/map'));
+      expect(body, contains('HTTP '));
+      for (final text in [title, body]) {
+        expect(text, isNot(contains('obs_alice')));
+        expect(text, isNot(contains('Bearer ey')));
+        expect(text, isNot(contains('26CP10175A')));
+        expect(_coordinate.hasMatch(text), isFalse);
+      }
+    });
+
+    await qaStep(tester, 'P61.03', 'Envoyer un bug : numéro de retour et lien public', () async {
       await tapQa(tester, 'feedback.send');
       await waitFor(tester, byQa('feedback.done'), timeout: qaWait() * 2);
       await expectTextIn(tester, 'feedback.done', matches(RegExp(r'Retour n° \d+ envoyé')));
-      await expectAbsent(tester, 'feedback.open_issue');
+      await expectTextIn(tester, 'feedback.public_notice', contains('publié publiquement sur GitHub'));
+      await waitFor(tester, byQa('feedback.open_issue'));
     });
 
-    await qaStep(tester, 'P61.04', 'Le faux GitHub a reçu un ticket privé désensibilisé', () async {
+    await qaStep(tester, 'P61.04', 'Le faux GitHub a reçu un ticket public anonymisé et la capture', () async {
       final requests = await waitIssues(tester, 1);
       final issue = issuesOf(requests).single;
+      expect(issue['path'], '/repos/SauvBusard/sauvbusard/issues');
       final body = issue['body'] as Map<String, dynamic>;
       expect(issue['authorization'], isNotNull);
-      expect(body['labels'], unorderedEquals(['bug', 'app']));
+      expect(body['labels'], unorderedEquals(['feedback', 'bug', 'app']));
       expect(body['title'] as String, startsWith('[app] Bug : '));
       final text = body['body'] as String;
       expect(text, contains('Contexte technique'));
@@ -94,19 +110,19 @@ void main() {
       expect(text, contains('Auteur : r-'));
       expect(text, isNot(contains('obs_alice')));
       expect(text, isNot(contains('Bearer')));
+      expect(text, isNot(contains('26CP10175A')));
       expect(_coordinate.hasMatch(text), isFalse);
-      final puts = [
-        for (final r in requests)
-          if (r['method'] == 'PUT' && (r['path'] as String).contains('/contents/media/')) r,
-      ];
+      final puts = contentsPuts(requests);
       expect(puts, hasLength(1));
+      expect(puts.single['path'] as String, matches(contentsPath));
       final put = puts.single['body'] as Map<String, dynamic>;
+      expect(put['branch'], 'feedback-media');
       expect(put['content_magic'] as String, startsWith('ffd8'));
       expect(put['content_has_exif'], isFalse);
       expect(jsonEncode(requests), isNot(contains('obs_alice')));
     });
 
-    await qaStep(tester, 'P61.05', 'Réglages › Aide : hors ligne, sans journal ni capture, envoi au retour du réseau', () async {
+    await qaStep(tester, 'P61.05', 'Réglages › Aide : hors ligne, photo en attente de vérification, envoi au retour du réseau', () async {
       await tapQa(tester, 'feedback.close');
       await tapQa(tester, 'shell.nav.settings');
       await tapQa(tester, 'settings.feedback');
@@ -121,24 +137,21 @@ void main() {
       await setSwitch(tester, 'feedback.logs', false);
       await setOnline(tester, false);
       await enterQa(tester, 'feedback.description', 'Idée hors ligne $run');
+      await tapQa(tester, 'feedback.preview');
+      await waitFor(tester, byQa('feedback.preview.offline'), timeout: qaWait() * 2);
+      expect(selectableIn(tester, 'feedback.preview.title'), startsWith('[app] Idée ou amélioration : Idée hors ligne'));
       await tapQa(tester, 'feedback.send');
       await waitFor(tester, byQa('feedback.queued'), timeout: qaWait() * 2);
       await setOnline(tester, true);
       final requests = await waitIssues(tester, 2);
       final issue = issuesOf(requests).last['body'] as Map<String, dynamic>;
-      expect(issue['labels'], unorderedEquals(['retour', 'app']));
+      expect(issue['labels'], unorderedEquals(['feedback', 'enhancement', 'app']));
       expect(issue['title'] as String, startsWith('[app] Idée'));
       final text = issue['body'] as String;
       expect(text, contains('Idée hors ligne $run'));
+      expect(text, contains('1 pièce(s) jointe(s) en attente de vérification'));
       expect(text, isNot(contains('HTTP ')));
-      final puts = [
-        for (final r in requests)
-          if (r['method'] == 'PUT' && (r['path'] as String).contains('/contents/media/')) r,
-      ];
-      expect(puts, hasLength(2));
-      final photo = puts.last['body'] as Map<String, dynamic>;
-      expect(photo['content_magic'] as String, startsWith('ffd8'));
-      expect(photo['content_has_exif'], isFalse);
+      expect(contentsPuts(requests), hasLength(1));
     });
     qaFinish();
   });

@@ -30,6 +30,10 @@ class _Harness {
         if (path == '/reference') {
           return ok({...referenceJson(), 'feedback_enabled': enabled});
         }
+        if (path == '/feedback/preview') {
+          previewRequests.add(options.data as Map<String, dynamic>);
+          return previewReply(options);
+        }
         if (path == '/feedback') {
           feedbackCalls++;
           return feedbackReply(options);
@@ -43,8 +47,20 @@ class _Harness {
   final AppDatabase db = memoryDatabase();
   late final FeatureApp app;
   int feedbackCalls = 0;
+  final previewRequests = <Map<String, dynamic>>[];
+  Reply Function(RequestOptions options) previewReply = (_) => (
+    status: 200,
+    body: {
+      'title': '[app] Bug : titre serveur',
+      'body': 'corps serveur',
+      'labels': ['feedback', 'bug', 'app'],
+    },
+  );
   Reply Function(RequestOptions options) feedbackReply =
-      (_) => (status: 201, body: {'reference': 42});
+      (_) => (
+        status: 201,
+        body: {'reference': 42, 'url': 'https://github.com/SauvBusard/sauvbusard/issues/42'},
+      );
 
   String lastBody() {
     final request = app.requestsTo('/feedback', method: 'POST').last;
@@ -81,24 +97,53 @@ void main() {
       ..add('I', 'login password=hunter2 at lat=48.69214 by obs_alice');
   });
 
-  testWidgets('l\'aperçu montre le journal désensibilisé et le contexte', (tester) async {
+  String shown(WidgetTester tester, String key) => tester
+      .widget<SelectableText>(find.descendant(of: qa(key), matching: find.byType(SelectableText)))
+      .data!;
+
+  testWidgets('l\'aperçu affiche le texte public rendu par le serveur', (tester) async {
     final h = _Harness();
     await h.open(tester);
+    await _describe(tester, 'Nid 26CP10175A à 48.69214, 6.18432');
+    expect(qa(FeedbackKeys.publicNotice), findsOneWidget);
+    expect(qa(FeedbackKeys.mediaNotice), findsOneWidget);
     await tapQa(tester, FeedbackKeys.preview);
-    final logs = find.descendant(of: qa(FeedbackKeys.previewLogs), matching: find.byType(SelectableText));
-    final shown = tester.widget<SelectableText>(logs).data!;
-    expect(shown, contains('password=<secret>'));
-    expect(shown, contains('lat=<coord>'));
-    expect(shown, contains('<pseudo>'));
-    expect(shown, isNot(contains('hunter2')));
-    expect(shown, isNot(contains('obs_alice')));
-    final context = tester
-        .widget<SelectableText>(
-          find.descendant(of: qa(FeedbackKeys.previewContext), matching: find.byType(SelectableText)),
-        )
-        .data!;
-    expect(context, contains('route: /nests/:id'));
-    expect(context, contains('device_class:'));
+    expect(shown(tester, FeedbackKeys.previewTitle), '[app] Bug : titre serveur');
+    expect(shown(tester, FeedbackKeys.previewBody), 'corps serveur');
+    expect(qa(FeedbackKeys.previewOffline), findsNothing);
+    final sent = h.previewRequests.single;
+    expect(sent['surface'], 'app');
+    expect(sent['category'], 'bug');
+    expect(sent['screenshot'], isTrue);
+    expect(sent['attachments'], 0);
+    expect((sent['context'] as Map)['route'], '/nests/:id');
+    expect(sent['logs'], contains('password=<secret>'));
+    expect(sent['logs'], isNot(contains('obs_alice')));
+    expect(sent['logs'], isNot(contains('hunter2')));
+    await disposeApp(tester);
+  });
+
+  testWidgets('aperçu hors ligne : version désensibilisée par l\'app et mention', (tester) async {
+    final h = _Harness();
+    h.previewReply = (options) => throw DioException.connectionError(
+          requestOptions: options,
+          reason: 'offline',
+        );
+    await h.open(tester);
+    await _describe(tester, 'Nid 26CP10175A à 48.69214, 6.18432 vu par obs_alice');
+    await tapQa(tester, FeedbackKeys.preview);
+    expect(qa(FeedbackKeys.previewOffline), findsOneWidget);
+    final title = shown(tester, FeedbackKeys.previewTitle);
+    final body = shown(tester, FeedbackKeys.previewBody);
+    expect(title, startsWith('[app] Bug : Nid <code>'));
+    for (final text in [title, body]) {
+      expect(text, isNot(contains('26CP10175A')));
+      expect(text, isNot(contains('48.69214')));
+      expect(text, isNot(contains('obs_alice')));
+      expect(text, isNot(contains('hunter2')));
+    }
+    expect(body, contains('route: /nests/:id'));
+    expect(body, contains('password=<secret>'));
     await disposeApp(tester);
   });
 
@@ -113,10 +158,12 @@ void main() {
     expect(body, isNot(contains('name="logs"')));
     expect(body, contains('name="surface"'));
     expect(body, contains('name="category"\r\n\r\nbug'));
-    expect('name="media"'.allMatches(body), hasLength(1));
-    expect(body, contains('filename="1.jpg"'));
+    expect(body, isNot(contains('name="media"')));
+    expect('name="screenshot"'.allMatches(body), hasLength(1));
+    expect(body, contains('filename="screenshot.jpg"'));
     expect(find.text('Merci ! Retour n° 42 envoyé.'), findsOneWidget);
-    expect(qa(FeedbackKeys.openIssue), findsNothing);
+    expect(qa(FeedbackKeys.publicNotice), findsOneWidget);
+    expect(qa(FeedbackKeys.openIssue), findsOneWidget);
     await disposeApp(tester);
   });
 
@@ -144,6 +191,7 @@ void main() {
     await tapQa(tester, FeedbackKeys.send);
     final body = h.lastBody();
     expect(body, isNot(contains('name="media"')));
+    expect(body, isNot(contains('name="screenshot"')));
     expect(body, contains('name="category"\r\n\r\nidea'));
     await disposeApp(tester);
   });

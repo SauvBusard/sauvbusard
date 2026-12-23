@@ -239,7 +239,18 @@ pub fn api(state: &AppState) -> Router<AppState> {
             "/feedback",
             post(feedback::create).layer(DefaultBodyLimit::max(crate::feedback::BODY_LIMIT_BYTES)),
         )
+        .route("/feedback/preview", post(feedback::preview))
         .route("/admin/feedback", get(feedback::admin_list))
+        .route("/admin/feedback/media", get(feedback::admin_media))
+        .route("/admin/feedback/media/{id}", get(feedback::admin_media_get))
+        .route(
+            "/admin/feedback/media/{id}/approve",
+            post(feedback::admin_media_approve),
+        )
+        .route(
+            "/admin/feedback/media/{id}/reject",
+            post(feedback::admin_media_reject),
+        )
         .merge(crate::stats::router())
         .merge(crate::exports::router())
 }

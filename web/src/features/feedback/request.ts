@@ -30,6 +30,25 @@ export interface FeedbackCreated {
   url?: string;
 }
 
+export interface FeedbackPreview {
+  title: string;
+  body: string;
+  labels: string[];
+}
+
+export function previewRequest(d: FeedbackDraft) {
+  return {
+    surface: 'site' as const,
+    category: d.category,
+    description: d.description.trim(),
+    ...(d.steps.trim() ? { steps: d.steps.trim() } : {}),
+    context: d.context,
+    ...(d.logs ? { logs: d.logs } : {}),
+    screenshot: false,
+    attachments: Math.min(d.photos.length, MAX_PHOTOS) + (d.video ? 1 : 0),
+  };
+}
+
 export function buildForm(d: FeedbackDraft): FormData {
   const form = new FormData();
   form.set('id', d.id);
@@ -51,6 +70,8 @@ export const FEEDBACK_TEXT = {
   refused: 'Média refusé : choisissez une autre photo ou une vidéo MP4 de 30 s au plus.',
   offline: 'Pas de connexion au serveur. Réessayez quand le réseau revient.',
   thanks: (reference: number) => `Merci ! Retour n° ${reference} envoyé.`,
+  public: 'Ce retour sera publié publiquement sur GitHub (sans votre pseudonyme ni positions). Les photos et vidéos jointes seront vérifiées par un administrateur avant publication.',
+  mediaReview: 'Les photos et vidéos jointes seront vérifiées par un administrateur avant publication.',
 };
 
 const MEDIA_CODES = /^(media_|video_)/;
@@ -67,6 +88,28 @@ export function feedbackError(error: unknown): string {
   }
   if (error.status === 0) return FEEDBACK_TEXT.offline;
   return error.message;
+}
+
+export async function previewFeedback(
+  draft: FeedbackDraft,
+  fetcher: (input: string, init?: RequestInit) => Promise<Response>,
+  url: string,
+  signal?: AbortSignal,
+): Promise<FeedbackPreview> {
+  let response: Response;
+  try {
+    response = await fetcher(url, {
+      method: 'POST',
+      body: JSON.stringify(previewRequest(draft)),
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      signal,
+    });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new ApiError(0, null);
+  }
+  if (!response.ok) throw new ApiError(response.status, await readProblem(response));
+  return (await response.json()) as FeedbackPreview;
 }
 
 export async function sendFeedback(
