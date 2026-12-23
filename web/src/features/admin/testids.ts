@@ -88,6 +88,7 @@ export const TID = {
     status: 'admin.user.status',
     role: 'admin.user.role',
     roleSave: 'admin.user.role.save',
+    staffToggle: 'admin.user.staff.toggle',
     sectors: 'admin.user.sectors',
     suspend: 'admin.user.suspend',
     reactivate: 'admin.user.reactivate',

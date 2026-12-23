@@ -16,6 +16,8 @@ import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../auth/members_only_notice.dart';
 import '../capture/location_picker_screen.dart' show defaultMapCenter;
+import '../field_days/field_day_card.dart';
+import '../field_days/field_day_estimate.dart' show localDay;
 import '../onboarding/onboarding_controller.dart';
 import '../onboarding/tutorial_model.dart';
 import 'map_controls.dart';
@@ -441,6 +443,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (!_legendOpen && selected == null)
+                  FieldDayCard(day: localDay(ref.read(clockProvider).now())),
                 if (!_legendOpen)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,

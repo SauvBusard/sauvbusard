@@ -421,3 +421,78 @@ pub async fn effort(pool: &SqlitePool, f: Filter) -> Result<Value, sqlx::Error> 
         "totals": effort_row(None, &EffortAgg { observers, observer_days, observations, visits }),
     }))
 }
+
+const FIELD_DAY_AGG: &str = "COUNT(*) AS days,
+    COALESCE(SUM(CASE WHEN f.mode = 'carpool_passenger' THEN 0 ELSE f.km END), 0) AS km,
+    COALESCE(SUM(f.duration_min), 0) AS minutes,
+    COUNT(DISTINCT CASE WHEN f.staff = 0 THEN f.author_id END) AS volunteers,
+    COUNT(DISTINCT CASE WHEN f.staff = 1 THEN f.author_id END) AS employees,
+    COALESCE(SUM(f.staff = 0), 0) AS volunteer_days,
+    COALESCE(SUM(f.staff = 1), 0) AS employee_days";
+
+fn field_day_row(row: &sqlx::sqlite::SqliteRow, grouped: bool) -> Value {
+    use sqlx::Row;
+    let minutes: i64 = row.get("minutes");
+    let hours = minutes as f64 / 60.0;
+    json!({
+        "year": if grouped { row.get::<Option<i64>, _>("year") } else { None },
+        "sector_id": if grouped { row.get::<Option<String>, _>("sector_id") } else { None },
+        "sector_name": if grouped { row.get::<Option<String>, _>("sector_name") } else { None },
+        "days": row.get::<i64, _>("days"),
+        "km": row.get::<i64, _>("km"),
+        "hours": round1(hours),
+        "volunteers": row.get::<i64, _>("volunteers"),
+        "employees": row.get::<i64, _>("employees"),
+        "volunteer_days": row.get::<i64, _>("volunteer_days"),
+        "employee_days": row.get::<i64, _>("employee_days"),
+        "days_8h": round1(hours / 8.0),
+    })
+}
+
+fn round1(v: f64) -> f64 {
+    (v * 10.0).round() / 10.0
+}
+
+pub async fn field_days(
+    pool: &SqlitePool,
+    year: Option<i64>,
+    sector_id: Option<String>,
+    only_sectors: Option<&[String]>,
+) -> Result<Value, sqlx::Error> {
+    let scope = |qb: &mut QueryBuilder<Sqlite>| {
+        qb.push(" WHERE f.deleted_at IS NULL");
+        if let Some(y) = year {
+            qb.push(" AND CAST(substr(f.day, 1, 4) AS INTEGER) = ")
+                .push_bind(y);
+        }
+        if let Some(s) = &sector_id {
+            qb.push(" AND f.sector_id = ").push_bind(s.clone());
+        }
+        if let Some(list) = only_sectors {
+            if list.is_empty() {
+                qb.push(" AND 0");
+            } else {
+                qb.push(" AND f.sector_id IN (");
+                let mut sep = qb.separated(", ");
+                for s in list {
+                    sep.push_bind(s.clone());
+                }
+                qb.push(")");
+            }
+        }
+    };
+    let mut qb = QueryBuilder::<Sqlite>::new(format!(
+        "SELECT CAST(substr(f.day, 1, 4) AS INTEGER) AS year, f.sector_id AS sector_id, s.name AS sector_name, {FIELD_DAY_AGG}
+         FROM field_days f LEFT JOIN sectors s ON s.id = f.sector_id"
+    ));
+    scope(&mut qb);
+    qb.push(" GROUP BY year, f.sector_id ORDER BY year DESC, s.name IS NULL, s.name, f.sector_id");
+    let rows = qb.build().fetch_all(pool).await?;
+    let mut qb = QueryBuilder::<Sqlite>::new(format!("SELECT {FIELD_DAY_AGG} FROM field_days f"));
+    scope(&mut qb);
+    let total = qb.build().fetch_one(pool).await?;
+    Ok(json!({
+        "rows": rows.iter().map(|r| field_day_row(r, true)).collect::<Vec<_>>(),
+        "totals": field_day_row(&total, false),
+    }))
+}

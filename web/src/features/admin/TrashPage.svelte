@@ -2,7 +2,8 @@
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import { href } from '../../app/router.svelte';
-  import { invalidate, mutate, type BatchOperation } from '../../lib/data';
+  import { api } from '../../lib/api';
+  import { invalidate, mutate, type BatchOperation, type BatchResult } from '../../lib/data';
   import Badge from '../../lib/ui/Badge.svelte';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -103,8 +104,17 @@
     busy = true;
     failures = [];
     try {
-      const ops: BatchOperation[] = targets.map((t) => ({ op, type: t.type, id: t.id }));
-      const results = await mutate(ops);
+      const batched = targets.filter((t) => t.type !== 'field_day');
+      const ops: BatchOperation[] = batched.map((t) => ({ op, type: t.type as BatchOperation['type'], id: t.id }));
+      const results: BatchResult[] = ops.length ? await mutate(ops) : [];
+      for (const t of targets.filter((x) => x.type === 'field_day')) {
+        try {
+          await api(op === 'restore' ? `/trash/field_day/${t.id}/restore` : `/trash/field_day/${t.id}`, { method: op === 'restore' ? 'POST' : 'DELETE' });
+          results.push({ index: results.length, id: t.id, status: 'applied' });
+        } catch (e) {
+          results.push({ index: results.length, id: t.id, status: 'forbidden', error: { code: (e as { code?: string }).code ?? 'internal' } } as BatchResult);
+        }
+      }
       const okIds = new Set(results.filter((r) => r.status === 'applied').map((r) => r.id));
       const bad = targets.filter((t) => !okIds.has(t.id));
       items = items.filter((i) => !okIds.has(i.id));

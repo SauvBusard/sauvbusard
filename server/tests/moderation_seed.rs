@@ -36,7 +36,10 @@ async fn login_token(app: &TestApp, pseudonym: &str) -> String {
 #[tokio::test]
 async fn the_v2_dataset_loads_with_rules_consents_dates_photo_and_reports() {
     let (app, summary, ids) = seeded_qa().await;
-    assert!(summary.ends_with("photos=1 reports=2"), "{summary}");
+    assert!(
+        summary.ends_with("photos=1 reports=2 field_days=4"),
+        "{summary}"
+    );
 
     let me = |pseudonym: &'static str| {
         let app = &app;
@@ -150,7 +153,7 @@ async fn seeding_twice_changes_nothing() {
         .await
         .expect("seed");
     assert!(
-        again.contains("users=0") && again.ends_with("photos=0 reports=0"),
+        again.contains("users=0") && again.ends_with("photos=0 reports=0 field_days=0"),
         "{again}"
     );
     assert_eq!(app.count("SELECT COUNT(*) FROM photos").await, 1);

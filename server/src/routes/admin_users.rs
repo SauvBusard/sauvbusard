@@ -23,7 +23,7 @@ pub const USER_SELECT: &str = "SELECT u.id, u.pseudonym, u.display_name, u.role,
     u.totp_enabled_at IS NOT NULL AS totp_enabled,
     u.membership_card_state, u.membership_card_submitted_at, u.membership_card_resubmit_reason,
     u.membership_card_requested_at, u.membership_card_verified_at,
-    u.membership_card_key IS NOT NULL AS card_file_stored, u.national_volunteer_id,
+    u.membership_card_key IS NOT NULL AS card_file_stored, u.staff, u.national_volunteer_id,
     (SELECT v.pseudonym FROM users v WHERE v.id = u.membership_card_verified_by) AS verified_by_pseudonym,
     (SELECT COUNT(*) FROM observations o WHERE o.author_id = u.id AND o.deleted_at IS NULL) AS observation_count,
     (SELECT COUNT(*) FROM nests n WHERE n.author_id = u.id AND n.deleted_at IS NULL) AS nest_count,
@@ -85,6 +85,7 @@ async fn user_json(
         "totp_enabled": r.get::<i64, _>("totp_enabled") == 1,
         "coordinator_sector_ids": sectors,
         "deletion_due_at": r.get::<Option<String>, _>("deletion_due_at"),
+        "staff": r.get::<i64, _>("staff") != 0,
         "membership_card": super::membership_card::admin_card_json(r),
         "national_volunteer_id": r.get::<Option<String>, _>("national_volunteer_id"),
     }))
@@ -414,6 +415,45 @@ pub async fn set_status(
         .await?
         .map(Json)
         .ok_or_else(ApiError::not_found)
+}
+
+#[derive(serde::Deserialize)]
+pub struct StaffReq {
+    staff: bool,
+}
+
+pub async fn set_staff(
+    State(state): State<AppState>,
+    AuthUser(actor): AuthUser,
+    Path(id): Path<String>,
+    ApiJson(req): ApiJson<StaffReq>,
+) -> ApiResult<Json<Value>> {
+    actor.require_admin_session()?;
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let at = state.clock.stamp();
+    let done = sqlx::query("UPDATE users SET staff = ?, updated_at = ? WHERE id = ?")
+        .bind(req.staff)
+        .bind(&at)
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::not_found());
+    }
+    admin_event(
+        &mut tx,
+        (&actor.id, &actor.pseudonym),
+        "user_staff_changed",
+        ("user", &id),
+        &json!({ "staff": req.staff }),
+        &at,
+    )
+    .await?;
+    let user = load_user(&mut tx, &id)
+        .await?
+        .ok_or_else(ApiError::not_found)?;
+    tx.commit().await?;
+    Ok(Json(user))
 }
 
 pub async fn reset_code(

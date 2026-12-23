@@ -15,6 +15,7 @@ import '../../core/ui/share_feedback.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../feedback/feedback_entry.dart';
+import '../field_days/field_days_keys.dart';
 import '../onboarding/onboarding_keys.dart';
 import 'membership_card_screen.dart';
 import 'push_settings_row.dart';
@@ -59,6 +60,29 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: s.remember_last_hint,
                 switchValue: prefs.rememberLast,
                 onSwitch: notifier.setRememberLast,
+              ),
+            ],
+          ),
+          SettingsGroup(
+            title: t.fieldDays.section,
+            children: [
+              SbListRow(
+                qaKey: FieldDaysKeys.settingsRow,
+                leading: const Icon(Icons.directions_car_outlined),
+                title: t.fieldDays.title,
+                subtitle: t.fieldDays.settings_hint,
+                chevron: true,
+                onTap: () => context.push('/settings/field-days'),
+              ),
+              SbListRow(
+                qaKey: FieldDaysKeys.settingsHomeCommune,
+                leading: const Icon(Icons.home_work_outlined),
+                title: t.fieldDays.commune.row,
+                subtitle: user?.homeCommune?.name ?? t.fieldDays.commune.none,
+                chevron: true,
+                onTap: user == null
+                    ? null
+                    : () => context.push('/settings/home-commune'),
               ),
             ],
           ),

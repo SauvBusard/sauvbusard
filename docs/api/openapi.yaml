@@ -53,6 +53,7 @@ tags:
   - name: photos
   - name: videos
   - name: nests
+  - name: field-days
   - name: sync
   - name: community
   - name: sectors
@@ -1071,6 +1072,130 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/VoteSummary' }
 
+  /field-days:
+    get:
+      tags: [field-days]
+      operationId: listFieldDays
+      description: |
+        Non-deleted field days visible to the caller (reference.md « Journées de terrain ») : own days; a coordinator also sees the days of their sectors;
+        an admin with a 2FA session sees all. Newest `day` first, ties by id. At most 2000 rows (no cursor).
+      parameters:
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/SectorId'
+        - name: author_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: mine
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Field days and their totals
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldDayPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [field-days]
+      operationId: createFieldDay
+      description: |
+        Online creation for the caller (author = caller, `staff` copied from the account). Idempotent on `id`; an existing id the caller may edit is treated
+        like PUT without `If-Match` (last-write-wins on `updated_at`, 200 with the stored record when stale). Another non-deleted day of the same author on
+        the same `day` returns 409 `field_day_exists` with `server_record`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FieldDayInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldDay' }
+        '200':
+          description: Existing id, stale write; stored record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldDay' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /field-days/points:
+    get:
+      tags: [field-days]
+      operationId: fieldDayPoints
+      description: |
+        The caller's own points of a local day (Europe/Paris), for the client-side km estimate : observations (`observed_at`, exact position) and nest
+        visits (`visited_at`, exact position of the nest), not in the trash, sorted by time. Never another member's points.
+      parameters:
+        - name: day
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Points of the day
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FieldDayPoint' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /field-days/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [field-days]
+      operationId: getFieldDay
+      responses:
+        '200':
+          description: Field day
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldDay' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [field-days]
+      operationId: putFieldDay
+      description: |
+        Full replace by the author, a coordinator of the day's sector, or an admin with a 2FA session (403 `mfa_enrolment_required` without it). The author
+        and `staff` are kept, `updated_by` = caller. Same last-write-wins and `If-Match` rules as PUT /observations/{id} (409 or 412 `stale`). 409
+        `field_day_exists` when another non-deleted day of the author has the same `day`.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FieldDayInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldDay' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      tags: [field-days]
+      operationId: deleteFieldDay
+      description: Moves to the trash (same editors as PUT), restorable for 90 days via /trash/field_day/{id}/restore or by a push with `deleted_at = null` and a newer `updated_at`. Idempotent.
+      responses:
+        '204': { description: 'Deleted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /photos:
     post:
       tags: [photos]
@@ -1620,6 +1745,32 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Invalid' }
 
+  /admin/users/{id}/staff:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [admin]
+      operationId: adminSetUserStaff
+      description: Sets the salaried (`true`) or volunteer (`false`) status of an account. Admin with a 2FA session. Applies to field days created afterwards; existing days keep their `staff`. Records an admin event `user_staff_changed`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [staff]
+              properties:
+                staff: { type: boolean }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
   /admin/users/{id}/membership-card:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -1825,7 +1976,7 @@ paths:
       parameters:
         - name: type
           in: query
-          schema: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video] }
+          schema: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video, field_day] }
         - name: author_id
           in: query
           schema: { type: string, format: uuid }
@@ -2601,6 +2752,25 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /stats/field-days:
+    get:
+      tags: [stats]
+      operationId: statsFieldDays
+      description: |
+        Field-day totals per season (year of `day`) and sector, plus overall totals (reference.md « Journées de terrain »). Coordinator (rows of their
+        sectors only) or admin with a 2FA session; 403 otherwise. Trash excluded; passenger km excluded from `km`.
+      parameters:
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/SectorId'
+      responses:
+        '200':
+          description: Totals
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatsFieldDays' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /exports/observations.csv:
     get:
       tags: [exports]
@@ -2638,6 +2808,29 @@ paths:
           content:
             application/geo+json:
               schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /exports/field-days.csv:
+    get:
+      tags: [exports]
+      operationId: exportFieldDaysCsv
+      description: |
+        Field days visible to the caller (same rule as GET /field-days), one row per day, oldest first. Columns : `day`, `pseudonym`, `status`
+        (`benevole` or `salarie`), `sector`, `mode`, `km`, `counted_km`, `hours` (decimal, dot), `notes`. Audited as entity_type `export`,
+        entity_id `exports/field-days.csv?<query>`. `Content-Disposition` attachment.
+      parameters:
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/SectorId'
+        - name: mine
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: CSV
+          content:
+            text/csv:
+              schema: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -2984,7 +3177,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Uniqueness (`pseudonym_taken`), last-write-wins (`stale`, with `server_record`), membership card (`membership_card_missing`, `membership_card_not_expected`), limits (`token_limit_reached`, `device_limit_reached`), national workbook (`national_template_missing`)
+      description: Uniqueness (`pseudonym_taken`, `field_day_exists` with `server_record`), last-write-wins (`stale`, with `server_record`), membership card (`membership_card_missing`, `membership_card_not_expected`), limits (`token_limit_reached`, `device_limit_reached`), national workbook (`national_template_missing`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -3274,7 +3467,7 @@ components:
       type: object
       required: [type, id, author_id, author_pseudonym, label, deleted_at, purge_at, parent_type, parent_id, children_count]
       properties:
-        type: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video] }
+        type: { type: string, enum: [observation, nest, nest_visit, nest_chick, photo, video, field_day] }
         id: { type: string, format: uuid }
         author_id: { type: [string, 'null'], format: uuid }
         author_pseudonym: { type: [string, 'null'] }
@@ -3319,6 +3512,7 @@ components:
         deletion_due_at: { type: [string, 'null'], format: date-time }
         membership_card: { $ref: '#/components/schemas/AdminMembershipCard' }
         national_volunteer_id: { $ref: '#/components/schemas/NationalVolunteerId' }
+        staff: { type: boolean, description: 'Salaried (true) or volunteer (false)' }
     NationalVolunteerId:
       type: [string, 'null']
       pattern: '^[0-9]{1,10}$'
@@ -3705,13 +3899,24 @@ components:
         consent_required: { type: boolean, description: 'True when the current policy version is not accepted; the app blocks until POST /me/consents' }
         video_bytes_used: { type: integer, readOnly: true, description: 'Bytes counted against the video quota (videos and posters, unfinished uploads by declared size)' }
         photo_bytes_used: { type: integer, readOnly: true, description: 'Bytes counted against the photo quota (all photos of the caller, trash included, as the upload check counts them)' }
+        staff: { type: boolean, readOnly: true, description: 'Salaried (true) or volunteer (false), set by an admin; copied into each new field day' }
+        home_commune: { oneOf: [{ $ref: '#/components/schemas/HomeCommune' }, { type: 'null' }], description: 'Optional starting commune for the field-day km estimate (commune level only)' }
     MePatch:
       type: object
       properties:
         pseudonym: { type: string, minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9_.-]+$' }
         display_name: { type: [string, 'null'], maxLength: 64 }
         locale: { type: string, enum: [fr, en] }
+        home_commune: { oneOf: [{ $ref: '#/components/schemas/HomeCommune' }, { type: 'null' }], description: 'null erases it' }
         national_volunteer_id: { $ref: '#/components/schemas/NationalVolunteerId' }
+    HomeCommune:
+      type: object
+      required: [insee, name, lat, lon]
+      properties:
+        insee: { type: string, minLength: 5, maxLength: 5, description: 'INSEE commune code' }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        lat: { type: number, minimum: 41, maximum: 52, description: 'Commune centroid, rounded by the server to 3 decimals' }
+        lon: { type: number, minimum: -6, maximum: 10, description: 'Commune centroid, rounded by the server to 3 decimals' }
     PasswordChange:
       type: object
       required: [current_password, new_password]
@@ -4339,7 +4544,7 @@ components:
 
     SyncPullResponse:
       type: object
-      required: [observations, nests, nest_visits, nest_chicks, next_cursor, has_more]
+      required: [observations, nests, nest_visits, nest_chicks, field_days, next_cursor, has_more]
       properties:
         observations:
           type: array
@@ -4353,6 +4558,9 @@ components:
         nest_chicks:
           type: array
           items: { $ref: '#/components/schemas/NestChick' }
+        field_days:
+          type: array
+          items: { $ref: '#/components/schemas/FieldDay' }
         next_cursor: { type: string, description: 'Always present; store it even when has_more is false' }
         has_more: { type: boolean }
     SyncPushRequest:
@@ -4370,6 +4578,9 @@ components:
         nest_chicks:
           type: array
           items: { $ref: '#/components/schemas/NestChickInput' }
+        field_days:
+          type: array
+          items: { $ref: '#/components/schemas/FieldDayInput' }
     SyncPushResponse:
       type: object
       required: [results]
@@ -4380,7 +4591,7 @@ components:
             type: object
             required: [entity, id, status]
             properties:
-              entity: { type: string, enum: [nest, observation, nest_visit, nest_chick] }
+              entity: { type: string, enum: [nest, observation, nest_visit, nest_chick, field_day] }
               id: { type: string, format: uuid }
               status: { type: string, enum: [applied, stale, forbidden, invalid] }
               error: { $ref: '#/components/schemas/Problem' }
@@ -4626,6 +4837,90 @@ components:
           properties:
             id: { type: string, format: uuid }
             pseudonym: { type: string }
+    FieldDayMode:
+      type: string
+      enum: [car, bike, foot, carpool_passenger]
+    FieldDayInput:
+      allOf:
+        - $ref: '#/components/schemas/SyncMeta'
+        - type: object
+          required: [day, km, mode, notes]
+          properties:
+            day: { type: string, format: date, description: 'Local date; not after the server date + 1 day' }
+            km: { type: integer, minimum: 0, maximum: 2000 }
+            duration_min: { type: [integer, 'null'], minimum: 0, maximum: 1440 }
+            mode: { $ref: '#/components/schemas/FieldDayMode' }
+            sector_id: { type: [string, 'null'], format: uuid, description: 'Existing sector; null lets the server take the sector of the author''s first saisie of the day' }
+            notes: { type: string, maxLength: 500 }
+    FieldDay:
+      allOf:
+        - $ref: '#/components/schemas/FieldDayInput'
+        - type: object
+          required: [author_id, author_pseudonym, staff, counted_km, sector_id, updated_by]
+          properties:
+            author_id: { type: [string, 'null'], format: uuid, readOnly: true }
+            author_pseudonym: { type: [string, 'null'], readOnly: true }
+            staff: { type: boolean, readOnly: true, description: 'Account status at creation' }
+            counted_km: { type: integer, readOnly: true, description: '0 for carpool_passenger, km otherwise' }
+            updated_by: { type: [string, 'null'], format: uuid, readOnly: true }
+    FieldDayTotals:
+      type: object
+      required: [days, km, minutes]
+      properties:
+        days: { type: integer }
+        km: { type: integer, description: 'Sum of counted_km' }
+        minutes: { type: integer }
+    FieldDayPage:
+      type: object
+      required: [items, totals, seasons]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/FieldDay' }
+        totals: { $ref: '#/components/schemas/FieldDayTotals' }
+        seasons:
+          type: array
+          description: Totals per season (year of `day`) over the returned items, newest first
+          items:
+            allOf:
+              - $ref: '#/components/schemas/FieldDayTotals'
+              - type: object
+                required: [year]
+                properties:
+                  year: { type: integer }
+    FieldDayPoint:
+      type: object
+      required: [kind, id, at, lat, lon]
+      properties:
+        kind: { type: string, enum: [observation, nest_visit] }
+        id: { type: string, format: uuid }
+        at: { type: string, format: date-time }
+        lat: { type: number }
+        lon: { type: number }
+    StatsFieldDaysRow:
+      type: object
+      required: [year, sector_id, sector_name, days, km, hours, volunteers, employees, volunteer_days, employee_days, days_8h]
+      properties:
+        year: { type: [integer, 'null'], description: 'null in totals' }
+        sector_id: { type: [string, 'null'], format: uuid, description: 'null for days without sector, and in totals' }
+        sector_name: { type: [string, 'null'] }
+        days: { type: integer }
+        km: { type: integer, description: 'Sum of counted_km (passenger km excluded)' }
+        hours: { type: number, description: 'Sum of duration_min / 60, 1 decimal' }
+        volunteers: { type: integer, description: 'Distinct authors whose day has staff = false' }
+        employees: { type: integer, description: 'Distinct authors whose day has staff = true' }
+        volunteer_days: { type: integer }
+        employee_days: { type: integer }
+        days_8h: { type: number, description: 'hours / 8, 1 decimal (« Total journées (j=8h) » of the Mission rapaces summary)' }
+    StatsFieldDays:
+      type: object
+      required: [rows, totals]
+      properties:
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/StatsFieldDaysRow' }
+        totals: { $ref: '#/components/schemas/StatsFieldDaysRow' }
+
     Reference:
       type: object
       required: [privacy_policy_version, data_controller, privacy_contact_email, media_limits, registration_open, membership_card, terms_version, support_contact, moderation_response_hours, report_reasons, trash_days, account_deletion_grace_days, species, sexes, breeding_indices, tag_statuses, nest_statuses, nest_status_transitions, sheet_types, nest_types, habitats, protection_methods, adult_identities, chick_sexes, farmer_agreements, wing_age_table, departements]

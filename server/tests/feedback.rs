@@ -922,14 +922,14 @@ async fn reports_follow_the_account_and_expire_after_a_year() {
 }
 
 #[tokio::test]
-async fn migration_0020_chains_from_the_previous_migration() {
+async fn migration_0021_chains_from_the_previous_migration() {
     let migrator = sqlx::migrate!("./migrations");
     let previous = migrator
         .iter()
         .map(|m| m.version)
-        .filter(|v| *v < 20)
+        .filter(|v| *v < 21)
         .max()
-        .expect("a migration before 0020");
+        .expect("a migration before 0021");
     let dir = tempfile::tempdir().expect("tempdir");
     let pool = sauvbusard_server::db::connect(&format!("sqlite://{}/old.db", dir.path().display()))
         .await
