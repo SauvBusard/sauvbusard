@@ -128,10 +128,7 @@ class MediaRepository {
     await sync.syncNow();
   }
 
-  Future<bool> restorePhoto(
-    String id, {
-    PhotosLocalCompanion? ifAbsent,
-  }) async {
+  Future<bool> restorePhoto(String id, {PhotosLocalCompanion? ifAbsent}) async {
     final local = await (db.select(
       db.photosLocal,
     )..where((p) => p.id.equals(id))).getSingleOrNull();
@@ -146,10 +143,7 @@ class MediaRepository {
     return true;
   }
 
-  Future<bool> restoreVideo(
-    String id, {
-    VideosLocalCompanion? ifAbsent,
-  }) async {
+  Future<bool> restoreVideo(String id, {VideosLocalCompanion? ifAbsent}) async {
     final local = await (db.select(
       db.videosLocal,
     )..where((v) => v.id.equals(id))).getSingleOrNull();

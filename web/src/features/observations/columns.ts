@@ -137,7 +137,7 @@ export function buildObservationColumns(getViewer: () => Viewer | null): ColumnD
       priority: 2,
       serverSort: 'breeding_index',
       value: (r) => r.breeding_index,
-      text: (r) => String(r.breeding_index),
+      text: (r) => (r.breeding_index === 0 ? '–' : String(r.breeding_index)),
       editor: {
         kind: 'select',
         field: 'breeding_index',

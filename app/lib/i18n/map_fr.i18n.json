@@ -23,7 +23,10 @@
   "legend": {
     "toggle": "Filtres et légende",
     "open": "Filtres",
-    "close": "Fermer",
+    "close": "Fermer la légende",
+    "handle": "Poignée de la légende",
+    "expand": "Agrandir",
+    "collapse": "Réduire",
     "title": "Filtres et légende",
     "reset": "Tout réinitialiser",
     "species": "Espèces",

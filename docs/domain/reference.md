@@ -66,9 +66,9 @@ Tous les champs à liste sont obligatoires et ont une valeur par défaut.
 
 - Type de fiche : `NID` (œufs ou jeunes présents), `CPL` (couple sans œufs ni jeunes).
 - Type de nid : `birth` (Naissance), `host` (Accueil), `care_center` (CDS), `hack` (Taquet), `release_site` (Site de lâcher).
-- Code local : libre, propre au responsable de secteur.
+- Code local : libre, propre au responsable de secteur. À la création, l'app et le site proposent une valeur modifiable si le champ est vide : `<commune courte>-<AA>-<n>` (ex. `Toul-26-3`), commune sans accents ni espaces (`Saint-` abrégé `St-`, 20 caractères au plus), `AA` = saison, `n` = rang du nid parmi ceux de l'auteur dans la saison, incrémenté jusqu'à ne reprendre aucun code local existant de l'auteur. Une valeur saisie ou existante n'est jamais remplacée.
 - Code national : calculé, `AA` + code espèce + INSEE commune + lettre d'ordre dans la commune (`A`, `B`…), ex. `26CP10175A`.
-- Localisation : région, département, commune (INSEE), lieu-dit, lat/lon.
+- Localisation : région, département, commune (INSEE), lieu-dit, lat/lon. La commune (nom, code postal, INSEE), le département, la région et le lieu-dit le plus proche (rayon 1,5 km, distance affichée) sont remplis depuis la position, hors ligne (`docs/geodata.md`) ; les champs restent modifiables et une saisie de l'utilisateur n'est remplacée que par l'action « Remplir depuis la position ». La commune se corrige par son nom ou son code postal (recherche sans accents ni casse dans les communes embarquées, département affiché pour les homonymes) ; le code INSEE est stocké en arrière-plan, affiché en petit, et ne se saisit qu'en dépliant « Saisir un code INSEE » pour une commune absente de la liste. Région et département restent calculés par le serveur depuis lat/lon ; le serveur accepte tout code INSEE bien formé (communes fusionnées, fiches anciennes) et reste seul à attribuer le code national.
 - Dates : couple localisé, nid localisé, première visite, ponte estimée, envol, moisson + précision (`exact`, `before`, `after`).
 - Stade de la nichée à la première visite : texte court (ex. « 2 œufs et 3 jeunes de 10 à 15 j »).
 - Drone : oui/non, nombre de survols.
@@ -449,6 +449,7 @@ Administration (site seulement ; l'app n'a pas d'écran d'administration) :
 | Contenu concerné | observations, nids, visites, poussins, photos, vidéos supprimés par un utilisateur, un coordinateur ou un admin |
 | Durée | 90 jours, puis effacement définitif (purge quotidienne) |
 | Restauration | par qui pouvait supprimer (auteur ; coordinateur pour les nids, visites et poussins de son secteur ; admin) |
+| Admin et contenu d'autrui | décision du propriétaire du 2026-12-23 : un admin modifie, met à la corbeille et restaure tout contenu de tout membre (observations, nids, visites, poussins, photos, vidéos), en session 2FA comme toute fonction d'administration (403 `mfa_enrolment_required` sinon ; le site l'explique avant le clic avec un lien vers l'activation) ; l'auteur reste inchangé, la fiche garde l'admin comme dernier modificateur, chaque action écrit un `admin_events` (`content_updated`, `content_deleted`, `content_restored`) |
 | Pendant ces 90 jours | invisible de tous les autres utilisateurs, des exports, du snapshot et des statistiques ; visible dans la corbeille de son auteur et dans celle des admins |
 | Enfants | supprimer une observation ou un nid masque ses médias, visites et poussins ; restaurer le parent les rend visibles |
 | Effacement immédiat | « Supprimer définitivement » ou « Vider la corbeille » par l'auteur, ou par un admin (demande d'effacement) |
