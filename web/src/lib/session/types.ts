@@ -34,6 +34,7 @@ export interface Me {
   accepted_terms_version: string | null;
   terms_required: boolean;
   membership_card: MembershipCard;
+  national_volunteer_id?: string | null;
   video_bytes_used?: number;
   photo_bytes_used?: number;
 }

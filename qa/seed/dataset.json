@@ -18,7 +18,8 @@
         "tf7u-n6xh-s2am",
         "ck7m-zqwz-2snk",
         "7lti-mixu-t5dm"
-      ]
+      ],
+      "national_volunteer_id": "9001"
     },
     {
       "id": "019b0000-0001-79f2-93e4-49390e742a42",
@@ -46,7 +47,8 @@
       "password": "Busard-QA-2026!",
       "role": "coordinator",
       "status": "active",
-      "created_at": "2026-01-05T08:00:00Z"
+      "created_at": "2026-01-05T08:00:00Z",
+      "national_volunteer_id": "9002"
     },
     {
       "id": "019b0000-0003-71b1-81bd-22ce04c2228b",
@@ -7030,5 +7032,6 @@
       "reason": "inappropriate",
       "created_at": "2026-06-14T10:00:00Z"
     }
-  ]
+  ],
+  "national_template": "fixture"
 }
