@@ -949,7 +949,9 @@ paths:
         (1 048 576) so that each request finishes well inside reverse-proxy read timeouts on a slow rural uplink. `Content-Range: bytes <start>-<end>/<total>`
         is required; `<total>` must equal the declared `bytes` and `<start>` must equal the current `received_bytes`, otherwise 409
         `upload_offset_mismatch` with header `Upload-Offset: <received_bytes>` (the client resumes from there). A chunk already received
-        (end < received_bytes) returns 200 with the record, so a retried request is harmless.
+        (end < received_bytes) returns 200 with the record, so a retried request is harmless. Exception: when `received_bytes` already equals the declared
+        `bytes` (all bytes stored, finalisation failed transiently with a 5xx) and the request carries the last chunk, the body is ignored and finalisation is
+        run again; concurrent retries are serialised per video and a video already `ready` answers 200.
         When the last byte arrives the server verifies the SHA-256, parses the MP4 in pure Rust and validates it (single `avc1` track, profile
         66/77/100, level <= 42, 8-bit 4:2:0, no audio or metadata track, coded size within 1920x1080 in either orientation, rotation matrix 0/90/180/270,
         average fps <= 30.5, media duration 1 000..30 500 ms, average bitrate <= 4 Mbit/s), then rewrites it without re-encoding: `ftyp`, cleaned `moov`

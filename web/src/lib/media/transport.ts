@@ -69,10 +69,10 @@ export async function putVideoChunks(
   onprogress: (sent: number) => void,
   signal?: AbortSignal,
 ): Promise<VideoRecord> {
-  let offset = from;
+  const total = file.size;
+  let offset = from >= total && total > 0 ? Math.floor((total - 1) / chunkBytes) * chunkBytes : from;
   let last: VideoRecord | null = null;
   let resumes = 0;
-  const total = file.size;
   while (offset < total) {
     const end = Math.min(offset + chunkBytes, total);
     try {

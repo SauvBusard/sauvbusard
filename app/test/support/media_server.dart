@@ -61,6 +61,7 @@ class FakeVideoServer {
   int chunks = 0;
   MediaReply? Function(RequestOptions options)? override;
   String? refuseAtEnd;
+  int transientFinalisationFailures = 0;
 
   Map<String, Object?> record() => {
     'id': id,
@@ -101,6 +102,10 @@ class FakeVideoServer {
       ranges.add(range);
       final match = RegExp(r'bytes (\d+)-(\d+)/(\d+)').firstMatch(range)!;
       final start = int.parse(match.group(1)!);
+      final end = int.parse(match.group(2)!);
+      if (received.length == total && !ready && end + 1 == total) {
+        return _finalise();
+      }
       if (start != received.length) {
         return reply(
           409,
@@ -110,20 +115,27 @@ class FakeVideoServer {
       }
       chunks++;
       received.addAll(data);
-      if (received.length == total) {
-        final refusal = refuseAtEnd;
-        if (refusal != null) {
-          received.clear();
-          return reply(422, problem(422, refusal));
-        }
-        if (sha256.convert(received).toString() != sha) {
-          received.clear();
-          return reply(422, problem(422, 'upload_checksum_mismatch'));
-        }
-        ready = true;
-      }
+      if (received.length == total) return _finalise();
       return reply(200, record());
     }
     return reply(404, problem(404, 'not_found'));
+  }
+
+  MediaReply _finalise() {
+    if (transientFinalisationFailures > 0) {
+      transientFinalisationFailures--;
+      return reply(500, problem(500, 'internal'));
+    }
+    final refusal = refuseAtEnd;
+    if (refusal != null) {
+      received.clear();
+      return reply(422, problem(422, refusal));
+    }
+    if (sha256.convert(received).toString() != sha) {
+      received.clear();
+      return reply(422, problem(422, 'upload_checksum_mismatch'));
+    }
+    ready = true;
+    return reply(200, record());
   }
 }

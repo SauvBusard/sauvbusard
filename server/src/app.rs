@@ -9,8 +9,11 @@ use crate::photos::PhotoStore;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::SqlitePool;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Semaphore;
+
+pub type FinalizeGates = Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>;
 
 #[derive(Default)]
 pub struct BackupState {
@@ -36,6 +39,7 @@ pub struct AppState {
     pub backup_cache: Arc<BackupCache>,
     pub signer: Arc<UrlSigner>,
     pub video_slots: Arc<Semaphore>,
+    pub finalize_gates: Arc<FinalizeGates>,
 }
 
 impl AppState {
@@ -70,6 +74,26 @@ impl AppState {
             backup_cache: Arc::new(Mutex::new(BackupState::default())),
             signer,
             video_slots: Arc::new(Semaphore::new(2)),
+            finalize_gates: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    pub fn finalize_gate(&self, id: &str) -> Arc<tokio::sync::Mutex<()>> {
+        self.finalize_gates
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(id.to_string())
+            .or_default()
+            .clone()
+    }
+
+    pub fn release_finalize_gate(&self, id: &str, gate: Arc<tokio::sync::Mutex<()>>) {
+        let mut gates = self
+            .finalize_gates
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if Arc::strong_count(&gate) == 2 {
+            gates.remove(id);
         }
     }
 
