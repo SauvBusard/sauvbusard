@@ -6,6 +6,69 @@ use common::media::*;
 use common::*;
 use sauvbusard_server::media::upload::purge_abandoned;
 
+use sauvbusard_server::photos::{PhotoStore, StoreFuture, StoredObject};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+struct FlakyStore {
+    inner: Arc<dyn PhotoStore>,
+    video_failures: AtomicUsize,
+    video_puts: AtomicUsize,
+}
+
+impl PhotoStore for FlakyStore {
+    fn put<'a>(&'a self, key: &'a str, data: bytes::Bytes) -> StoreFuture<'a, ()> {
+        if key.starts_with("videos/") && key.ends_with(".mp4") {
+            if self
+                .video_failures
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                .is_ok()
+            {
+                return Box::pin(async { Err("injected store failure".to_string()) });
+            }
+            self.video_puts.fetch_add(1, Ordering::SeqCst);
+        }
+        self.inner.put(key, data)
+    }
+    fn get<'a>(&'a self, key: &'a str) -> StoreFuture<'a, Option<bytes::Bytes>> {
+        self.inner.get(key)
+    }
+    fn delete<'a>(&'a self, key: &'a str) -> StoreFuture<'a, ()> {
+        self.inner.delete(key)
+    }
+    fn size<'a>(&'a self, key: &'a str) -> StoreFuture<'a, Option<u64>> {
+        self.inner.size(key)
+    }
+    fn get_range<'a>(
+        &'a self,
+        key: &'a str,
+        start: u64,
+        end: u64,
+    ) -> StoreFuture<'a, bytes::Bytes> {
+        self.inner.get_range(key, start, end)
+    }
+    fn list<'a>(&'a self, prefix: &'a str) -> StoreFuture<'a, Vec<StoredObject>> {
+        self.inner.list(prefix)
+    }
+}
+
+async fn flaky_app(failures: usize) -> (TestApp, Arc<FlakyStore>) {
+    let slot = Arc::new(std::sync::Mutex::new(None));
+    let captured = slot.clone();
+    let app = TestApp::seeded_with_store(move |inner| {
+        let store = Arc::new(FlakyStore {
+            inner,
+            video_failures: AtomicUsize::new(failures),
+            video_puts: AtomicUsize::new(0),
+        });
+        *captured.lock().unwrap() = Some(store.clone());
+        store
+    })
+    .await;
+    let store = slot.lock().unwrap().take().expect("store");
+    (app, store)
+}
+
 fn clip() -> Vec<u8> {
     Mp4 {
         udta: true,
@@ -1017,4 +1080,109 @@ async fn futures_join(
     let c = app.upload_all(users[2], &videos[2].0, &videos[2].1, 1_048_576);
     let (a, b, c) = tokio::join!(a, b, c);
     vec![a.status, b.status, c.status]
+}
+
+#[tokio::test]
+async fn transient_finalisation_failure_leaves_the_upload_resumable() {
+    let (app, store) = flaky_app(1).await;
+    let id = vid(40);
+    let video = clip();
+    assert_eq!(
+        app.create_video(ALICE, &id, obs_parent(), &video)
+            .await
+            .status,
+        StatusCode::CREATED
+    );
+    let failed = app.upload_all(ALICE, &id, &video, 700).await;
+    assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+
+    assert_eq!(
+        app.count("SELECT COUNT(*) FROM videos WHERE status = 'uploading'")
+            .await,
+        1
+    );
+    assert!(app.part_file(&id).exists());
+    let resumed = app.create_video(ALICE, &id, obs_parent(), &video).await;
+    assert_eq!(resumed.status, StatusCode::OK);
+    assert_eq!(resumed.json()["status"], "uploading");
+    assert_eq!(resumed.json()["received_bytes"], video.len());
+
+    let last = video.len() - video.len() % 700;
+    let last = if last == video.len() {
+        video.len() - 700
+    } else {
+        last
+    };
+    let finished = app.put_chunk(ALICE, &id, &video, last, video.len()).await;
+    assert_eq!(finished.status, StatusCode::OK);
+    assert_eq!(finished.json()["status"], "ready");
+    assert_eq!(store.video_puts.load(Ordering::SeqCst), 1);
+    assert!(!app.part_file(&id).exists());
+    assert!(!stored(&app, &id).is_empty());
+}
+
+#[tokio::test]
+async fn simultaneous_finalisation_retries_process_the_video_once() {
+    let (app, store) = flaky_app(1).await;
+    let id = vid(41);
+    let video = clip();
+    assert_eq!(
+        app.create_video(ALICE, &id, obs_parent(), &video)
+            .await
+            .status,
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        app.upload_all(ALICE, &id, &video, 700).await.status,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    let last = ((video.len() - 1) / 700) * 700;
+    let (a, b, c) = tokio::join!(
+        app.put_chunk(ALICE, &id, &video, last, video.len()),
+        app.put_chunk(ALICE, &id, &video, last, video.len()),
+        app.put_chunk(ALICE, &id, &video, last, video.len()),
+    );
+    for r in [&a, &b, &c] {
+        assert_eq!(
+            r.status,
+            StatusCode::OK,
+            "{}",
+            String::from_utf8_lossy(&r.body)
+        );
+        assert_eq!(r.json()["status"], "ready");
+    }
+    assert_eq!(store.video_puts.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        app.count("SELECT COUNT(*) FROM videos WHERE status = 'ready'")
+            .await,
+        1
+    );
+    assert!(app.state.finalize_gates.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn permanent_finalisation_failure_still_erases_the_upload() {
+    let (app, _store) = flaky_app(0).await;
+    let id = vid(42);
+    let video = clip();
+    let mut bad = video.clone();
+    let at = bad.len() - 1;
+    bad[at] ^= 0xFF;
+    assert_eq!(
+        app.create_video_declared(
+            ALICE,
+            &id,
+            obs_parent(),
+            bad.len() as u64,
+            &sha256_hex(&video)
+        )
+        .await
+        .status,
+        StatusCode::CREATED
+    );
+    let refused = app.upload_all(ALICE, &id, &bad, 700).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(refused.code(), "upload_checksum_mismatch");
+    assert_eq!(app.count("SELECT COUNT(*) FROM videos").await, 0);
+    assert!(!app.part_file(&id).exists());
 }

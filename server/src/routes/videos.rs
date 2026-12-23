@@ -290,7 +290,8 @@ pub async fn put_content(
             "range beyond the declared size",
         ));
     }
-    if end < received {
+    let fully_received = received == declared;
+    if end < received && !(fully_received && end + 1 == declared) {
         return Ok(json_of(&state, &actor, &row).await?.into_response());
     }
     if received < declared && start != received {
@@ -342,6 +343,32 @@ pub async fn put_content(
 }
 
 async fn finalize(state: &AppState, actor: &Actor, id: &str, declared: u64) -> ApiResult<Response> {
+    let gate = state.finalize_gate(id);
+    let result = {
+        let _turn = gate.lock().await;
+        finalize_once(state, actor, id, declared).await
+    };
+    state.release_finalize_gate(id, gate);
+    result
+}
+
+async fn finalize_once(
+    state: &AppState,
+    actor: &Actor,
+    id: &str,
+    declared: u64,
+) -> ApiResult<Response> {
+    let current = sqlx::query("SELECT * FROM videos WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or_else(ApiError::not_found)?;
+    if current.get::<Option<String>, _>("deleted_at").is_some() {
+        return Err(ApiError::not_found());
+    }
+    if current.get::<String, _>("status") == "ready" {
+        return Ok(json_of(state, actor, &current).await?.into_response());
+    }
     let raw = tokio::fs::read(part_path(state, id))
         .await
         .map_err(ApiError::internal)?;
