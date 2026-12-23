@@ -23,7 +23,7 @@ Prix : 0 (gratuit). Disponibilité : pays choisis par le propriétaire (par déf
 
 ## C. Confidentialité de l'app
 
-« Commencer » > « Oui, nous collectons des données » > cocher uniquement les types du tableau de `ios/listing.md` (nom, localisation précise, photos ou vidéos, autres données, autre contenu utilisateur, ID utilisateur). Pour chacun : lié à l'identité de l'utilisateur = Oui, utilisé pour le suivi = Non, finalité « Fonctionnalités de l'app ». Aucune donnée d'utilisation, diagnostics ni achats. « Publier » (page de réponses, pas la soumission de l'app).
+« Commencer » > « Oui, nous collectons des données » > cocher uniquement les types du tableau de `ios/listing.md` (nom, localisation précise, photos ou vidéos, autres données, autre contenu utilisateur, ID utilisateur, autres données de diagnostic). Pour chacun : lié à l'identité de l'utilisateur = Oui, utilisé pour le suivi = Non, finalité « Fonctionnalités de l'app ». Aucune donnée d’utilisation ni achats ; diagnostics : seulement « Autres données de diagnostic » (retour volontaire). « Publier » (page de réponses, pas la soumission de l'app).
 
 ## D. Page de la version (« iOS App » > version à préparer, langue Français)
 

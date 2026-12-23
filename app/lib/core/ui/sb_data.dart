@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'privacy_capture.dart';
 import 'sb_base.dart';
 import 'sb_controls.dart';
 import 'sb_surfaces.dart';
@@ -901,7 +902,7 @@ class SbMiniMap extends StatelessWidget {
             borderRadius: BorderRadius.circular(SbRadius.s),
             border: Border.all(color: c.line, width: sb.borderWidth),
           ),
-          child: inner,
+          child: PrivacyMask(map: true, child: inner),
         ),
       ),
     );

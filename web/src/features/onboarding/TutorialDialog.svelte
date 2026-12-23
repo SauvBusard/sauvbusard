@@ -1,7 +1,10 @@
 <script lang="ts">
   import CheckIcon from '@lucide/svelte/icons/check';
   import PlayIcon from '@lucide/svelte/icons/play';
+  import MessageSquareWarningIcon from '@lucide/svelte/icons/message-square-warning';
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
+  import { feedbackEnabled, openFeedback } from '../feedback/bus.svelte';
+  import { FB } from '../feedback/testids';
   import { session } from '../../lib/session/index.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import ConfirmDialog from '../../lib/ui/ConfirmDialog.svelte';
@@ -86,6 +89,20 @@
   </ol>
   {#if checklistHere}
     <section class="first" aria-label="Premiers pas"><Checklist compact onaction={() => (open = false)} /></section>
+  {/if}
+  {#if feedbackEnabled()}
+    <div class="feedback">
+      <span>Un problème, une idée, une question ?</span>
+      <Button
+        size="sm"
+        icon={MessageSquareWarningIcon}
+        onclick={() => {
+          open = false;
+          openFeedback();
+        }}
+        testid={FB.open}>Signaler un problème ou donner un avis</Button
+      >
+    </div>
   {/if}
   <p class="keys">Cette fenêtre s’ouvre avec <Kbd keys="h" /> ; pendant une visite, <Kbd keys="ArrowLeft" /> <Kbd keys="ArrowRight" /> naviguent et <Kbd keys="Escape" /> quitte.</p>
   {#snippet footer()}
@@ -213,6 +230,17 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     background: var(--surface-muted);
+  }
+  .feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
   }
   .keys {
     display: flex;

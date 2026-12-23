@@ -128,7 +128,25 @@ server_env() {
   export PRIVACY_CONTACT_EMAIL=privacy@example.test
   export SUPPORT_CONTACT=support@example.test
   export CORS_ORIGINS="http://127.0.0.1:$WEB_PORT"
+  export FEEDBACK_GITHUB_TOKEN="qa-only-fake-github-token"
+  export FEEDBACK_GITHUB_API="${QA_FAKE_GITHUB_URL:?}"
   export RUST_LOG="${RUST_LOG:-info,tower_http::trace::on_response=debug}"
+}
+
+start_fake_github() {
+  local out="$1" port
+  node "$QA/fake-github.mjs" 0 >"$out" 2>>"$run_dir/fake-github.log" &
+  pids+=("$!")
+  for _ in $(seq 1 40); do
+    port="$(head -n1 "$out" 2>/dev/null || true)"
+    if [[ -n "$port" ]]; then
+      echo "http://127.0.0.1:$port"
+      return 0
+    fi
+    sleep 0.25
+  done
+  echo "fake GitHub did not start" >&2
+  return 1
 }
 
 fresh_server() {
@@ -218,7 +236,7 @@ playwright_run() {
 
 app_shard() {
   local name="$1"
-  local port dir home shard_dir pid_server="" pid_x="" status=0
+  local port dir home shard_dir pid_server="" pid_x="" pid_gh="" gh_port="" status=0
   port="$(free_port)"
   dir="$tmp/db-app-$name"
   home="$tmp/home-$name"
@@ -226,7 +244,20 @@ app_shard() {
   rm -rf "$dir" "$home"
   mkdir -p "$dir" "$home/data" "$home/config" "$home/cache" "$home/tmp" "$shard_dir/app"
   # shellcheck disable=SC2064
-  trap "kill \$pid_server \$pid_x 2>/dev/null || true" RETURN
+  trap "kill \$pid_server \$pid_x \$pid_gh 2>/dev/null || true" RETURN
+  node "$QA/fake-github.mjs" 0 >"$shard_dir/fake-github.port" 2>>"$shard_dir/fake-github.log" &
+  pid_gh=$!
+  for _ in $(seq 1 40); do
+    gh_port="$(head -n1 "$shard_dir/fake-github.port" 2>/dev/null || true)"
+    [[ -n "$gh_port" ]] && break
+    sleep 0.25
+  done
+  if [[ -z "$gh_port" ]]; then
+    echo "[$name] fake GitHub did not start" >&2
+    echo 1 >"$tmp/status-$name"
+    return 0
+  fi
+  export QA_FAKE_GITHUB_URL="http://127.0.0.1:$gh_port"
   (
     API_PORT="$port"
     server_env "$dir"
@@ -276,6 +307,7 @@ app_shard() {
     TMPDIR="$home/tmp" \
     QA_SCENARIO_FILE="$name" \
     QA_API_URL="http://127.0.0.1:$port" \
+    QA_FAKE_GITHUB_URL="$QA_FAKE_GITHUB_URL" \
     QA_ARTIFACTS_DIR="$shard_dir" \
     QA_DONE_FILE="$shard_dir/done.json" \
     timeout "${QA_SHARD_TIMEOUT:-900}" "$bundle/sauvbusard" >"$shard_dir/app.log" 2>&1 || status=$?
@@ -371,6 +403,8 @@ csp_stage() {
 }
 
 target_web() {
+  QA_FAKE_GITHUB_URL="$(start_fake_github "$tmp/fake-github-web.port")"
+  export QA_FAKE_GITHUB_URL
   fresh_server web
   mkdir -p "$tmp/db-web/snapshot"
   if [[ -n "${QA_SNAPSHOT_DIR:-}" ]]; then

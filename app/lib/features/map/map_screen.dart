@@ -223,7 +223,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     return Stack(
       children: [
         Positioned.fill(
-          child: QaId(
+          child: PrivacyMask(map: true, child: QaId(
             MapKeys.view,
             child: FlutterMap(
               mapController: _controller,
@@ -353,7 +353,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 ),
               ],
             ),
-          ),
+          )),
         ),
         if (remote.isLoading)
           Positioned(

@@ -73,6 +73,8 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `MEDIA_UPLOAD_TTL_H`, `MEDIA_URL_TTL_S` | optionnelles | Délai avant abandon d'un envoi de vidéo en cours (24 h) ; validité des URL signées de lecture (3600 s). |
 | `VIDEO_QUOTA_BYTES_PER_USER`, `PHOTO_QUOTA_BYTES_PER_USER`, `MEDIA_STORAGE_MAX_BYTES` | optionnelles | Quota vidéo par compte (512 Mio), quota photo par compte (2 Gio, 409 `photo_quota_exceeded`) ; plafond du stockage des médias (20 Gio, 0 = sans plafond). |
 | `REGISTRATION_OPEN`, `ACCOUNT_DELETION_GRACE_DAYS` | optionnelles | Inscriptions ouvertes (`true`) ; délai de grâce avant suppression d'un compte (28 jours, 1 à 28). |
+| `FEEDBACK_GITHUB_TOKEN` | optionnelle, **à saisir** pour activer les retours | Jeton GitHub à grain fin limité au dépôt `SauvBusard/sauvbusard` (voir section 4 ter). Vide : « Signaler un problème » est masqué dans l'app et le site. Ne jamais le mettre dans le dépôt ; sauvegarde dans Infisical. |
+| `FEEDBACK_GITHUB_REPO` | optionnelle | Défaut `SauvBusard/sauvbusard` (dépôt public : le serveur publie des tickets anonymisés, voir section 4 ter). |
 | `SUPPORT_CONTACT` | optionnelle | Contact d'assistance et de modération ; vide : reprend `PRIVACY_CONTACT_EMAIL`. Ne jamais le mettre dans le dépôt. |
 | `SOURCE_COMMIT` | fournie par Coolify | Commit déployé, passé en argument de build `SAUVBUSARD_GIT_SHA` du serveur (version affichée par l'administration : `<version>+<commit>`). `unknown` hors Coolify. |
 | `APNS_KEY_P8` | **à saisir** pour les notifications iOS | Clé d'authentification APNs (`AuthKey_<id>.p8`) créée dans le compte Apple Developer (Certificates, Identifiers & Profiles, **Keys**, service « Apple Push Notifications service (APNs) »). Saisir le contenu PEM, ou de préférence sa version base64 sur une ligne (`base64 -w0 AuthKey_XXXXXXXXXX.p8`), en variable secrète. Vide : APNs désactivé, l'inscription fonctionne. Ne jamais la mettre dans le dépôt. |
@@ -114,6 +116,29 @@ Générer à la main une valeur équivalente (si on préfère saisir soi-même) 
 openssl rand -hex 32   # JWT, sel, secret RPC, secret S3
 openssl rand -hex 16   # identifiant de clé S3
 ```
+
+### 4 ter. Retours d'utilisation (jeton GitHub)
+
+Les retours de l'app et du site deviennent des tickets **publics** du dépôt `SauvBusard/sauvbusard`, anonymisés par le serveur avant publication (`docs/domain/reference.md` « Retours d'utilisation »). Étiquettes : `feedback`, `bug`, `enhancement`, `question`, `app`, `site` (GitHub crée les absentes au premier ticket ; les créer à l'avance dans Issues > Labels permet de choisir leurs couleurs). Les fichiers publiés vont sur la branche orpheline `feedback-media`, créée par le serveur au premier besoin, jamais sur `main`. Seul le serveur détient le jeton.
+
+1. Créer le jeton : sur GitHub, avatar > **Settings** > **Developer settings** > **Personal access tokens** > **Fine-grained tokens** > **Generate new token**.
+   - Token name : `sauvbusard-feedback` ; Expiration : 366 jours au plus (noter la date de renouvellement) ; description : « Serveur SauvBusard : tickets de retours ».
+   - Resource owner : l'organisation **SauvBusard** (si l'organisation exige une approbation des jetons, un propriétaire l'approuve dans Organization settings > Personal access tokens > Pending requests).
+   - Repository access : **Only select repositories** > `SauvBusard/sauvbusard` uniquement.
+   - Permissions > Repository permissions : **Issues : Read and write**, **Contents : Read and write** (Metadata : Read-only s'ajoute seul). Aucune autre permission, aucune permission d'organisation ou de compte.
+   - **Generate token**, copier la valeur `github_pat_…` (affichée une seule fois).
+2. Si une règle de protection (Settings > Rules > Rulesets) couvre toutes les branches, exclure `feedback-media`, sinon la publication des fichiers échoue (503).
+3. Sauvegarder le jeton dans Infisical (environnement `prod`, dossier `/sauvbusard`, clé `FEEDBACK_GITHUB_TOKEN`) : écrire `FEEDBACK_GITHUB_TOKEN=github_pat_…` dans un fichier temporaire en mode 600, `infisical secrets set --file=<fichier> --path=/sauvbusard --env=prod`, puis effacer le fichier (jamais la valeur en argument de commande).
+4. Dans Coolify, **Environment Variables** : `FEEDBACK_GITHUB_TOKEN` = la valeur (cocher « Is Secret »), laisser `FEEDBACK_GITHUB_REPO` vide (défaut) ; **Redeploy**.
+5. Vérifier : `GET https://api-bird.bb-bbb.com/api/v1/reference` renvoie `"feedback_enabled": true` ; envoyer un retour « Question » depuis le site avec une photo, vérifier le ticket `[site] Question : …` (auteur `r-…`, aucun pseudonyme, « 1 pièce(s) jointe(s) en attente de vérification. »), approuver la photo dans « Retours » du tableau de bord, vérifier qu'elle s'affiche dans le ticket, puis fermer le ticket.
+6. Renouvellement : avant l'expiration, régénérer le jeton (**Regenerate token**), mettre à jour Infisical puis Coolify et redéployer. Jeton expiré ou révoqué : les retours répondent 503 et l'app les garde dans sa file jusqu'au renouvellement.
+
+Modération : « Retours » du tableau de bord (admin 2FA) liste les pièces jointes en attente. Refuser toute image qui montre une position de nid, une carte, une personne, une plaque ou une donnée personnelle. Sans décision, elles sont supprimées au bout de 30 jours.
+
+Retirer un fichier publié (demande d'effacement ou erreur de modération) :
+1. Supprimer le fichier de la branche : dépôt > sélecteur de branche `feedback-media` > `<aaaa>/<mm>/<id du retour>/<n>.jpg` > menu `…` > **Delete file** > commit sur `feedback-media` ; modifier le ticket pour retirer le lien.
+2. Le fichier reste dans l'historique de la branche. Pour l'effacer vraiment, réécrire la branche (elle ne sert qu'aux médias, sans risque pour le code) : `git clone --single-branch -b feedback-media git@github.com:SauvBusard/sauvbusard.git fm && cd fm && git checkout --orphan neuf && git commit -m "Pièces jointes des retours" && git push --force origin neuf:feedback-media` (le dernier état est recommité sans historique), puis demander au support GitHub de purger les vues en cache si le fichier était sensible.
+3. Ticket à expurger : **Edit** sur le ticket (l'historique des modifications reste visible des seuls administrateurs ; « Delete revision » l'efface) ou **Delete issue**.
 
 ## 5. Déploiement automatique
 

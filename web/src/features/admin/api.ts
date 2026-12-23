@@ -1,4 +1,6 @@
-import { api } from '../../lib/api';
+import { api, apiUrl } from '../../lib/api';
+import { authorizedFetch } from '../../lib/session/index.svelte';
+import { ApiError, readProblem } from '../../lib/session/problem';
 import type { MembershipCard, MembershipCardReason, MembershipCardState, Role } from '../../lib/session/types';
 
 export type AccountStatus = 'pending' | 'active' | 'rejected' | 'suspended';
@@ -182,6 +184,7 @@ export function adminMessage(error: unknown): string {
   if (code === 'validation') return (error as Error).message && (error as Error).message !== 'HTTP 422' ? (error as Error).message : 'Cette action n’est pas possible dans l’état actuel.';
   if (code === 'not_found') return 'Élément introuvable : il a peut-être déjà été traité.';
   if (code === 'network') return 'Connexion impossible au serveur.';
+  if (code === 'feedback_unavailable') return 'GitHub est injoignable ou l’envoi de retours n’est pas activé : réessayez plus tard.';
   return 'Une erreur est survenue. Réessayez.';
 }
 
@@ -249,3 +252,47 @@ export const EVENT_SHORT: Record<string, string> = {
   report_actioned: 'Signalement traité',
 };
 export const TARGET_LABEL: Record<string, string> = { user: 'Compte', sector: 'Secteur', ...TYPE_LABEL };
+export interface FeedbackReport {
+  id: string;
+  reference: number;
+  url: string;
+  category: 'bug' | 'idea' | 'question';
+  surface: 'app' | 'site';
+  created_at: string;
+  account: { id: string; pseudonym: string };
+}
+
+export const getFeedback = (signal?: AbortSignal) => api<{ items: FeedbackReport[] }>('/admin/feedback', { signal });
+
+export const FEEDBACK_CATEGORY_LABEL: Record<FeedbackReport['category'], string> = { bug: 'Bug', idea: 'Idée ou amélioration', question: 'Question' };
+export const FEEDBACK_SURFACE_LABEL: Record<FeedbackReport['surface'], string> = { app: 'App', site: 'Site' };
+
+export interface FeedbackMedia {
+  id: string;
+  feedback_id: string;
+  reference: number;
+  url: string;
+  kind: 'photo' | 'video';
+  bytes: number;
+  created_at: string;
+  account: { id: string; pseudonym: string };
+}
+
+export const getFeedbackMedia = (signal?: AbortSignal) => api<{ items: FeedbackMedia[] }>('/admin/feedback/media', { signal });
+
+export const approveFeedbackMedia = (id: string) =>
+  api<{ status: 'approved'; public_url: string }>(`/admin/feedback/media/${encodeURIComponent(id)}/approve`, { method: 'POST' });
+
+export const rejectFeedbackMedia = (id: string) => api<{ status: 'rejected' }>(`/admin/feedback/media/${encodeURIComponent(id)}/reject`, { method: 'POST' });
+
+export async function fetchFeedbackMedia(id: string, signal?: AbortSignal): Promise<Blob> {
+  let response: Response;
+  try {
+    response = await authorizedFetch(apiUrl(`/admin/feedback/media/${encodeURIComponent(id)}`), { signal, cache: 'no-store' });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new ApiError(0, null);
+  }
+  if (!response.ok) throw new ApiError(response.status, await readProblem(response));
+  return response.blob();
+}

@@ -1,7 +1,7 @@
 use crate::app::AppState;
 use crate::auth::accounts::{erase_user, remove_card};
 use crate::domain::time;
-use crate::photos::{MEMBERSHIP_CARD_PREFIX, PhotoStore};
+use crate::photos::{FEEDBACK_MEDIA_PREFIX, MEMBERSHIP_CARD_PREFIX, PhotoStore};
 use crate::trash::{Files, remove_files};
 use chrono::{DateTime, Duration, Utc};
 use sqlx::SqlitePool;
@@ -37,6 +37,8 @@ pub struct Report {
     pub reports: u64,
     pub membership_cards: u64,
     pub orphan_membership_cards: u64,
+    pub feedback_reports: u64,
+    pub feedback_media: u64,
 }
 
 pub async fn purge(pool: &SqlitePool, photos: &dyn PhotoStore) -> Result<Report, String> {
@@ -229,6 +231,12 @@ pub async fn purge_at(
         .await
         .map_err(e)?
         .rows_affected();
+    report.feedback_reports = sqlx::query("DELETE FROM feedback_reports WHERE created_at < ?")
+        .bind(before(crate::feedback::RETENTION_DAYS))
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?
+        .rows_affected();
     report.admin_events = sqlx::query("DELETE FROM admin_events WHERE at < ?")
         .bind(before(AUDIT_DAYS))
         .execute(&mut *tx)
@@ -272,6 +280,7 @@ pub async fn purge_at(
     }
     remove_files(photos, &files).await;
     report.orphan_membership_cards = sweep_orphan_cards(pool, photos, now).await?;
+    report.feedback_media = sweep_feedback_media(pool, photos, now).await?;
     tracing::info!(?report, "retention purge done");
     Ok(report)
 }
@@ -308,6 +317,48 @@ async fn sweep_orphan_cards(
     for object in objects {
         if object.last_modified < cutoff && !referenced.contains(&object.key) {
             remove_card(photos, &object.key).await;
+            swept += 1;
+        }
+    }
+    Ok(swept)
+}
+
+async fn sweep_feedback_media(
+    pool: &SqlitePool,
+    photos: &dyn PhotoStore,
+    now: DateTime<Utc>,
+) -> Result<u64, String> {
+    let e = |x: sqlx::Error| x.to_string();
+    let expired: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id, storage_key FROM feedback_media WHERE status = 'pending' AND storage_key IS NOT NULL AND created_at < ?",
+    )
+    .bind(time::fmt(now - Duration::days(crate::feedback::PENDING_MEDIA_DAYS)))
+    .fetch_all(pool)
+    .await
+    .map_err(e)?;
+    let mut swept = 0;
+    for (id, key) in expired {
+        photos.delete(&key).await?;
+        sqlx::query(
+            "UPDATE feedback_media SET status = 'expired', storage_key = NULL WHERE id = ?",
+        )
+        .bind(&id)
+        .execute(pool)
+        .await
+        .map_err(e)?;
+        swept += 1;
+    }
+    let referenced: std::collections::HashSet<String> =
+        sqlx::query_scalar("SELECT storage_key FROM feedback_media WHERE storage_key IS NOT NULL")
+            .fetch_all(pool)
+            .await
+            .map_err(e)?
+            .into_iter()
+            .collect();
+    let cutoff = now - Duration::hours(ORPHAN_CARD_GRACE_HOURS);
+    for object in photos.list(FEEDBACK_MEDIA_PREFIX).await? {
+        if object.last_modified < cutoff && !referenced.contains(&object.key) {
+            photos.delete(&object.key).await?;
             swept += 1;
         }
     }

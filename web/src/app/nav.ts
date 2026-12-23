@@ -13,6 +13,7 @@ const GROUPS: { id: NavGroup; label: string; testid?: string }[] = [
 const COUNT_LABEL: Record<NavCount, (n: number) => string> = {
   approvals: (n) => `${n} compte${n > 1 ? 's' : ''} en attente`,
   reports: (n) => `${n} signalement${n > 1 ? 's' : ''} ouvert${n > 1 ? 's' : ''}`,
+  feedback: (n) => `${n} pièce${n > 1 ? 's' : ''} jointe${n > 1 ? 's' : ''} à vérifier`,
   trash: (n) => `${n} élément${n > 1 ? 's' : ''} dans la corbeille`,
 };
 

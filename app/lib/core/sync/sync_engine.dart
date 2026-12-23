@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
+import '../../features/feedback/feedback_queue.dart';
 import '../../i18n/strings.g.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../db/db_provider.dart';
 import '../device/providers.dart';
+import '../log/app_log.dart';
 import '../qa/qa_id.dart';
 import 'sync_service.dart';
 import 'video_progress.dart';
@@ -25,7 +27,10 @@ class SyncPhaseNotifier extends Notifier<SyncPhase> {
   @override
   SyncPhase build() => SyncPhase.idle;
 
-  void set(SyncPhase phase) => state = phase;
+  void set(SyncPhase phase) {
+    if (phase != state) AppLog.instance.add('I', 'sync ${phase.name}');
+    state = phase;
+  }
 }
 
 final syncPhaseProvider = NotifierProvider<SyncPhaseNotifier, SyncPhase>(
@@ -80,6 +85,7 @@ final syncEngineProvider = Provider<SyncEngine>(
 
 final syncCoordinatorProvider = Provider<void>((ref) {
   if (!ref.watch(syncAutoStartProvider)) return;
+  ref.watch(feedbackFlushProvider);
   final engine = ref.watch(syncEngineProvider);
   final debounce = ref.watch(syncDebounceProvider);
   Timer? timer;

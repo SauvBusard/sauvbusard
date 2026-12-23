@@ -22,6 +22,9 @@
   import Tour from './Tour.svelte';
   import TutorialDialog from './TutorialDialog.svelte';
   import Welcome from './Welcome.svelte';
+  import { loadReference } from '../../app/reference.svelte';
+  import { feedbackEnabled } from '../feedback/bus.svelte';
+  import FeedbackDialog from '../feedback/FeedbackDialog.svelte';
 
   let dialogOpen = $state(false);
   let resumed = false;
@@ -192,6 +195,7 @@
   });
 
   onMount(() => {
+    void loadReference();
     window.addEventListener('storage', syncFromStorage);
     return () => {
       window.removeEventListener('storage', syncFromStorage);
@@ -226,6 +230,8 @@
 {#if env}
   <TutorialDialog bind:open={dialogOpen} {chapters} {env} {fresh} onplay={(id) => play(id)} onall={playAll} onreset={resetAll} />
 {/if}
+
+{#if feedbackEnabled()}<FeedbackDialog />{/if}
 
 <div class="sr-only" aria-live="polite" data-testid={TOUR.live}>{announce}</div>
 
