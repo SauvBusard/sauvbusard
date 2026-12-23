@@ -132,7 +132,7 @@ export function buildObservationColumns(getViewer: () => Viewer | null): ColumnD
     {
       key: 'breeding_index',
       label: 'Comportement',
-      width: 200,
+      width: 184,
       defaultVisible: true,
       priority: 2,
       serverSort: 'breeding_index',
