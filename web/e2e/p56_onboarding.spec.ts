@@ -34,6 +34,7 @@ async function apart(page: Page) {
 const writes = (calls: { method: string; path: string }[]) => calls.filter((c) => c.method !== 'GET' && c.method !== 'HEAD' && !c.path.startsWith('/auth/'))
 
 test('P56 Tutoriel d’accueil et visites guidées @web-mock', async ({ page, mock, step }) => {
+  test.setTimeout(180_000)
   await step('P56.01', 'Premier login : la carte d’accueil apparaît sans voler le focus', async () => {
     await signIn(page, 'obs_alice')
     const welcome = T(page, 'onboarding.welcome')

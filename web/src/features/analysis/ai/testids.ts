@@ -17,6 +17,7 @@ export const TID = {
   mcp: 'ai.mcp',
   mcpPending: 'ai.mcp.pending',
   mcpToken: 'ai.mcp.token',
+  mcpTabs: 'ai.mcp.tabs',
   mcpSetup: (i: number) => `ai.mcp.setup.${i}`,
   mcpCopy: (i: number) => `ai.mcp.setup.${i}.copy`,
   error: 'ai.error',

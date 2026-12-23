@@ -4,9 +4,13 @@
   import { href } from '../../../app/router.svelte';
   import Banner from '../../../lib/ui/Banner.svelte';
   import Button from '../../../lib/ui/Button.svelte';
+  import Tabs from '../../../lib/ui/Tabs.svelte';
   import { toast } from '../../../lib/ui/toasts.svelte';
   import { MCP_RELEASE, MCP_RELEASED, MCP_SETUPS } from './mcp';
   import { TID } from './testids';
+
+  let client = $state(MCP_SETUPS[0]?.id ?? '');
+  const tabs = MCP_SETUPS.map((s) => ({ value: s.id, label: s.name }));
 
   async function copy(text: string) {
     try {
@@ -17,6 +21,16 @@
     }
   }
 </script>
+
+{#snippet setupView(i: number)}
+  <div class="setup" data-testid={TID.mcpSetup(i)} data-client={MCP_SETUPS[i]!.id}>
+    <div class="head">
+      <p class="muted path">{MCP_SETUPS[i]!.path}</p>
+      <Button size="sm" icon={CopyIcon} testid={TID.mcpCopy(i)} onclick={() => copy(MCP_SETUPS[i]!.config)}>Copier la configuration</Button>
+    </div>
+    <pre><code>{MCP_SETUPS[i]!.config}</code></pre>
+  </div>
+{/snippet}
 
 {#if MCP_SETUPS.length}
   <section class="card" data-testid={TID.mcp} aria-labelledby="mcp">
@@ -39,16 +53,11 @@
       </li>
       <li><span>Copiez la configuration de votre outil et remplacez <code>sbp_COLLEZ_ICI_VOTRE_JETON</code> par ce jeton, sans la partager.</span></li>
     </ol>
-    {#each MCP_SETUPS as setup, i (setup.id)}
-      <div class="setup" data-testid={TID.mcpSetup(i)} data-client={setup.id}>
-        <div class="head">
-          <h3>{setup.name}</h3>
-          <Button size="sm" icon={CopyIcon} testid={TID.mcpCopy(i)} onclick={() => copy(setup.config)}>Copier la configuration</Button>
-        </div>
-        <p class="muted path">{setup.path}</p>
-        <pre><code>{setup.config}</code></pre>
-      </div>
-    {/each}
+    <Tabs {tabs} bind:value={client} label="Outil d’IA" testid={TID.mcpTabs}>
+      {#snippet panel(id)}
+        {@render setupView(MCP_SETUPS.findIndex((s) => s.id === id))}
+      {/snippet}
+    </Tabs>
   </section>
 {/if}
 
@@ -66,13 +75,12 @@
     display: grid;
     gap: var(--space-2);
     margin: 0;
-    padding-left: var(--space-4);
+    padding-left: var(--space-6);
+    list-style: decimal;
   }
-  .how li {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
+  .how li :global(a) {
+    margin-left: var(--space-2);
+    vertical-align: middle;
   }
   .setup {
     display: grid;
@@ -84,10 +92,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-  }
-  h3 {
-    font: var(--text-md);
-    font-weight: 600;
   }
   .path {
     font: var(--text-xs);
@@ -101,5 +105,7 @@
     background: var(--surface-muted);
     font-size: 12.5px;
     line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 </style>
