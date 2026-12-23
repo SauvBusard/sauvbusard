@@ -27,7 +27,7 @@ import 'package:drift/native.dart' show NativeDatabase;
 import 'package:path_provider/path_provider.dart' show getTemporaryDirectory;
 import 'package:sauvbusard/core/db/database.dart' show AppDatabase;
 import 'package:sauvbusard/core/db/db_provider.dart';
-import 'package:sauvbusard/core/sync/sync_engine.dart' show syncPhaseProvider;
+import 'package:sauvbusard/core/sync/sync_engine.dart' show SyncPhase, syncPhaseProvider;
 import 'package:sauvbusard/core/ui/ui.dart' show SbPressable;
 import 'package:sauvbusard/features/onboarding/onboarding_controller.dart' show onboardingPromptsProvider;
 import 'qa_step.dart';
@@ -223,9 +223,17 @@ Future<void> expectPending(WidgetTester tester, int count, {Duration? timeout}) 
     final shown = byQa('shell.sync_badge').evaluate().isEmpty
         ? 0
         : int.tryParse(textIn(tester, 'shell.sync_badge').replaceAll(RegExp(r'\D'), '')) ?? 0;
-    if (shown == count) return;
+    // The badge alone lags the outbox (stream not yet rebuilt, shell offstage during a pop)
+    // and reaches 0 before photos and videos are sent: require the queue and the sync loop too.
+    final queued = (await tester.runAsync(() => readProvider(tester, outboxDaoProvider).pending()))!.length;
+    final settled = count > 0 || readProvider(tester, syncPhaseProvider) != SyncPhase.syncing;
+    if (shown == count && queued == count && settled) return;
     if (DateTime.now().isAfter(deadline)) {
-      expect(shown, count, reason: 'shell.sync_badge ${await syncDiagnostics(tester)}');
+      expect(
+        (shown, queued, settled),
+        (count, count, true),
+        reason: 'shell.sync_badge, outbox, synchro terminée ${await syncDiagnostics(tester)}',
+      );
       return;
     }
     await tester.pump(const Duration(milliseconds: 100));
