@@ -304,6 +304,7 @@ Décision du propriétaire du 2026-12-23 : chaque nouvelle inscription (compte `
 | Jeton | `apns` : 64 à 200 caractères hexadécimaux ; `fcm` : jeton d'enregistrement FCM, 100 à 4096 caractères parmi `A-Z a-z 0-9 _ : -` ; sinon 422 `validation` (champ `token`) |
 | Nombre | 10 appareils par compte au plus (409 `device_limit_reached`) ; un même jeton n'appartient qu'à un compte (le dernier qui l'enregistre) |
 | Contenu | titre « SauvBusard », texte « Nouvelle demande d'inscription : N en attente » (N = comptes en attente), lien `/admin/accounts?status=pending` ; aucune donnée personnelle (ni pseudonyme ni carte) |
+| Toucher la notification | l'app s'ouvre sur l'écran « Validations » (administration de l'app, voir « Administration dans l'app ») ; toute autre route est ignorée |
 | Fréquence | au plus une notification par appareil et par 60 s ; une rafale d'inscriptions n'en envoie qu'une |
 | Effacement | à la déconnexion (l'app supprime l'appareil), à la perte du rôle admin, à la suspension, au refus, à la demande de suppression, au changement ou à la récupération du mot de passe, quand le service de notification déclare le jeton invalide, et avec le compte |
 | Journal de sécurité | `push_device_registered`, `push_device_removed` (cible `push_device`) |
@@ -423,7 +424,21 @@ Compte actif :
 | Rubrique du compte (app : Réglages > Carte d'adhérent ; site : Compte > Profil) | titre « Carte d'adhérent LPO » ; état `submitted` « Envoyée le {date}, en attente de vérification » ; `verified` « Vérifiée le {date} » ; `requested` « Nouvelle carte demandée : {motif} » ; `missing` « Aucune carte envoyée » ; `not_required` « Aucune carte requise pour votre compte » ; boutons « Voir ma carte » (si un fichier existe), « Remplacer la carte » (« Envoyer une carte » sans fichier ; absent pour `not_required`) |
 | Remplacement par un compte actif | confirmation : « Votre nouvelle carte sera vérifiée par un administrateur. L'ancienne sera effacée. Votre compte reste actif. » · « Envoyer » |
 
-Administration (site seulement ; l'app n'a pas d'écran d'administration) :
+Administration dans l'app (décision du propriétaire du 2026-12-23 : validations et gestion des utilisateurs sont aussi disponibles dans l'app, en plus du site ; les autres fonctions d'administration restent sur le site) :
+
+| Règle | Valeur |
+|---|---|
+| Accès | Réglages › Administration, réservé aux comptes `admin` ; un autre rôle n'a pas l'entrée et toute route `/admin` de l'app le renvoie à la carte |
+| Session 2FA | mêmes règles que le site : sans session 2FA (`Me.mfa_session` faux, ou 403 `mfa_enrolment_required`), les écrans affichent « Double authentification requise » avec « Se reconnecter avec la 2FA » (2FA déjà activée : déconnexion puis écran de connexion avec le code) ou « Activer maintenant » (ouvre Réglages › Sécurité) ; l'app n'envoie aucune requête d'administration tant que la session n'est pas 2FA et ne contourne jamais la règle du serveur |
+| Écrans | « Validations » (comptes `pending`, compteur, état de la carte), « Utilisateurs » (recherche par pseudonyme ou nom affiché, filtre d'état), fiche utilisateur, visionneuse de la carte |
+| Fiche utilisateur | état et motif, note de présentation (tant que le compte est en attente), état de la carte d'adhérent (mêmes libellés que le site), activité, rôle |
+| Décisions | `pending` : « Approuver » (désactivé avec « Impossible de valider : la carte d'adhérent n'a pas été envoyée. » quand la carte est `missing` ou `requested` et exigée) et « Refuser… » (motif facultatif de 280 caractères) ; `rejected` : « Approuver » ; `active` : « Suspendre… » (motif facultatif) ; `suspended` : « Réactiver » ; compte `active` avec carte `submitted` : « Marquer comme vérifiée » ; aucune action sur son propre compte |
+| Rôle | sélection du rôle (et des secteurs pour un coordinateur) comme sur le site, `PUT /admin/users/{id}/role` ; le contrôle est isolé dans `role_control.dart` |
+| Carte d'adhérent | image visible des seuls administrateurs en session 2FA, lue sans cache disque, chaque consultation journalisée (`membership_card_viewed`) |
+| Connexion | en ligne seulement : aucune file hors ligne, message « Réseau indisponible » et « Réessayer » ; les listes se rechargent à l'ouverture et au retour d'une fiche, jamais par interrogation périodique ; pas de mise à jour optimiste |
+| Hors de l'app | demande d'une nouvelle carte, code de réinitialisation, réinitialisation de la 2FA, effacement d'un compte, décisions en lot, signalements, secteurs, journal : site seulement |
+
+Administration (site) :
 
 | Élément | Texte |
 |---|---|
@@ -776,6 +791,25 @@ Le serveur copie le modèle et n'écrit que des valeurs dans les cellules de sai
 | `C78` | Contacté le | `farmer_contacted_on` |
 
 Dans `bordereaux_de_nid`, ligne 4 + rang : `D` et `E` (référence et nom du secteur) = nom du secteur ; `AG` (date de ponte) = `laying_estimated_on`. Les autres colonnes sont des formules qui recopient la fiche.
+
+### Journées de terrain dans le classeur
+
+Demande du propriétaire du 2026-12-23 (suite des « Journées de terrain ») : le même export remplit les feuilles d'effort du modèle à partir des journées de terrain de la saison (année de `day`) et du périmètre (`scope=sector` : journées de ce secteur ; `all` : toutes, sans secteur comprises), hors corbeille. Mêmes droits que l'export. Seul le premier classeur d'un ZIP reçoit ces feuilles, pour ne pas compter deux fois. Sans journée, ou si le modèle n'a pas ces feuilles, elles restent identiques octet pour octet. Seules des cellules de saisie sont écrites ; les cellules à formule ne reçoivent que leur valeur en cache.
+
+| Feuille, cellules | Libellé du modèle | Donnée SauvBusard |
+|---|---|---|
+| `km!A18:A61` | Date | `day` (date Excel), journées de **bénévoles** seulement (`staff = false`), triées par date puis pseudonyme |
+| `km!B18:B61` | Motif | « {pseudonyme} : {motif} » ; motif = `notes` si l'appelant voit la journée (règle « Droits » des journées), sinon ou si vide « Prospection busards » ; passager : suffixe « (covoiturage, passager) » ; pas de pseudonyme pour une journée anonymisée |
+| `km!C18:C61` | Temps passé (Heures) | `duration_min / 60`, 2 décimales ; vide sans durée |
+| `km!D18:D61` | Kilomètres parcourus | `counted_km` (0 pour un passager) |
+| `km!C62`, `km!D62` | Total (formules) | valeur en cache : somme des lignes, vide si 0 |
+| `Synthèse_action!C10`, `D10` | A1 Busards : Temps, Km (formules `km!C62`, `km!D62`) | valeur en cache : mêmes totaux |
+| `Résumé_mission_rapace!M9`, `M10` | Nombre de bénévoles, de salariés | auteurs distincts des journées de bénévoles, de salariés |
+| `Résumé_mission_rapace!R9`, `R10` | Journées bénévoles, salariés (j = 8 h) | heures des journées de bénévoles, de salariés ÷ 8, 1 décimale (comme `days_8h` de `GET /stats/field-days`) |
+| `Résumé_mission_rapace!R14` | Nombre de km réalisés pour cette action | somme des `counted_km` de toutes les journées (bénévoles et salariés) |
+| `Résumé_mission_rapace!M11`, `R11` | Totaux (formules) | valeur en cache : sommes |
+
+Plus de 44 journées de bénévoles : une ligne par mois (date = 1er du mois ; motif « Prospection busards, juin 2026 : {n} journée(s), {m} bénévole(s) » ; heures et km additionnés). Écarts : nom, téléphone et adresse du bénévole (`km!A15`, `Synthèse_action!A4:A5`), autres frais (`km!E`), autres actions de la synthèse, coordinateur, zone, superficie et tableau des espèces du résumé restent vides ; la feuille « km » est prévue par bénévole, SauvBusard la remplit pour le périmètre exporté.
 
 ### Correspondance des codes
 

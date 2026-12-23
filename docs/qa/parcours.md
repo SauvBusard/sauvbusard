@@ -1038,7 +1038,7 @@ Cible `web-mock`, option `onboarding: true` (accueil automatique actif), 1440 ×
 
 Demande du propriétaire du 2026-12-23 : les fiches de nid d'une saison remplies dans le classeur national officiel (reference.md « Export au format national (Excel) »), réservées aux manageurs de données et au-dessus (aujourd'hui coordinateur, ou administrateur en session 2FA ; règle unique `canExportNationalXlsx` côté site, `can_export_national_xlsx` côté serveur). Le modèle est importé par un administrateur ; le serveur QA en reçoit un fictif par le seed.
 
-Premier test (`@web-mock`, `p63_national_export.spec.ts`) : étapes 1 à 8 ; second test (`@web`, serveur réel) : étapes 10 à 12.
+Premier test (`@web-mock`, `p63_national_export.spec.ts`) : étapes 1 à 8 ; second test (`@web`, serveur réel) : étapes 10 à 13.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
@@ -1053,6 +1053,7 @@ Premier test (`@web-mock`, `p63_national_export.spec.ts`) : étapes 1 à 8 ; sec
 | 10 | Serveur réel, `obs_alice` : `/nids` ; `GET /exports/nests.xlsx` avec son jeton | Pas d'action ; 403 `national_export_forbidden` | `national_export.open` (absent) |
 | 11 | `coord_chloe` : Nids › « Exporter au format national (Excel) », « Tous », saison 2026 | Fichier `nids_2026.xlsx` (ou `.zip` au-delà de 30 nids) au type annoncé, commençant par `PK`, rempli à partir du modèle fictif du seed | `national_export.open`, `national_export.scope`, `national_export.season`, `national_export.submit` |
 | 12 | `admin_dan` (2FA) : « Modèle Excel national » | Le modèle fictif du seed est en service et listé | `admin.template.current`, `admin.template.versions` |
+| 13 | Serveur réel, `coord_chloe` (API) : journées de terrain 2026 de `SECTOR_NORD` (`GET /field-days`), puis `GET /exports/nests.xlsx?scope=sector&sector_id=…&season=2026` | Feuille `km` : une ligne par journée de bénévole à partir de la ligne 18, date Excel et km comptés (passager à 0), ligne suivante vide, total `D62` en cache et formule intacte ; `Synthèse_action!D10` = même total ; `Résumé_mission_rapace!R14` = km comptés de toutes les journées, `M9` = bénévoles distincts | — |
 
 ### P64 Export au format national (Excel) — app
 
@@ -1094,7 +1095,7 @@ Notifications natives des administrateurs à chaque nouvelle demande d'inscripti
 |---|---|---|---|
 | 1 | `admin_dan` se connecte, Réglages › Administration | Ligne « Notifications d'inscription », interrupteur coupé, « Désactivées » | `settings.push`, `settings.push.status` |
 | 2 | Activer | Permission demandée une fois ; « Activées : vous êtes prévenu… » ; `GET /me/push-devices` liste un appareil `fcm` sans jeton | `settings.push.toggle` |
-| 3 | Appui sur une notification `/admin/accounts?status=pending`, puis sur une route inconnue | La page web `/admin/validations` s'ouvre une seule fois ; la route inconnue est ignorée | — |
+| 3 | Appui sur une notification `/inconnu`, puis sur `/admin/accounts?status=pending` | La route inconnue est ignorée ; l'écran « Validations » de l'app s'ouvre (aucune page web ouverte) ; retour, retour : Réglages | `admin.validations.screen`, `admin.validations.total` |
 | 4 | Firebase fournit un nouveau jeton | L'ancien appareil est supprimé, un seul appareil enregistré, d'id différent | — |
 | 5 | Désactiver | « Désactivées » ; liste vide ; jeton supprimé sur l'appareil | `settings.push.toggle` |
 | 6 | Activer avec la permission refusée | « Les notifications sont refusées… » ; « Ouvrir les réglages » ouvre les réglages du système ; rien d'enregistré | `settings.push.open_settings` |
@@ -1178,6 +1179,28 @@ Seed : journées fictives d'`obs_bruno` (`FIELD_DAY_BRUNO_1` le 2026-06-10, voit
 | 22 | (`web-mock`) `admin_dan` : ligne sans secteur, bascule du statut | 1 salarié ; bascule enregistrée | `fieldday.effort.row.<year>.none`, `admin.user.staff.toggle` |
 
 Autres clés du site : `fieldday.commune.section`, `fieldday.commune.staff`, `fieldday.list.error`, `fieldday.effort.empty`, `fieldday.effort.error`, `fieldday.form.sector`, `fieldday.form.passenger_help`. Serveur (`server/tests/field_days.rs`) : création, unicité par date (POST, PUT, push), droits membre, coordinateur dans et hors secteur, admin avec et sans 2FA, auteur gardé et dernier éditeur, totaux sans les km des passagers, ETag et 412, synchro, corbeille, points du jour, commune de départ, statut salarié, suppression du compte.
+### P70 Administration dans l'app — app
+
+Validation des inscriptions et gestion des utilisateurs depuis Réglages › Administration (décision du propriétaire du 2026-12-23). Le scénario crée ses propres comptes par l'API : `qa_val_ok_<run>` et `qa_val_no_<run>` (carte envoyée), `qa_val_nc_<run>` (inscrit sans carte), et ne modifie aucun compte du seed. Il tourne contre le serveur QA réel ; `admin_dan` se connecte avec son code TOTP, `admin_sans2fa` sans.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | (test) Créer les trois comptes en attente | Cartes `submitted`, `submitted`, `missing` | — |
+| 2 | `admin_sans2fa` : Réglages › Administration | Écran « Double authentification requise », bouton « Activer maintenant », aucune entrée « Validations » ni liste ; retour et déconnexion | `settings.admin`, `admin.gate`, `admin.gate.action`, `admin.validations` (absent) |
+| 3 | `obs_alice` : Réglages | Pas d'entrée Administration | `settings.admin` (absent) |
+| 4 | `admin_dan` : Réglages › Administration | Accueil avec le compteur des validations | `admin.screen`, `admin.validations.count` |
+| 5 | Validations | « N comptes en attente » ; une ligne par compte créé, avec l'état de sa carte | `admin.validations.screen`, `admin.validations.total`, `admin.validations.row.<id>` |
+| 6 | Compte sans carte | « Carte d'adhérent manquante », « Approuver » désactivé avec « Impossible de valider : la carte d'adhérent n'a pas été envoyée. », pas de bouton « Voir la carte » ; reste `pending` côté serveur | `admin.user.screen`, `admin.user.card`, `admin.user.approve`, `admin.user.approve.blocked`, `admin.user.card.view` (absent) |
+| 7 | Compte avec carte : état « En attente », « Carte reçue le … », « Voir la carte » | L'image de la carte s'affiche (chaque lecture est journalisée par le serveur) ; retour à la fiche | `admin.user.status`, `admin.user.card.view`, `admin.card.image` |
+| 8 | « Approuver » | « Actif » ; serveur : `active`, carte `verified` ; retour : la ligne a disparu de la file ; le compte accède à l'API | `admin.user.approve`, `admin.user.status` |
+| 9 | Autre compte : « Refuser… », motif « Carte illisible », confirmer | « Refusé » ; serveur : `rejected` avec le motif ; la ligne a disparu | `admin.user.reject`, `admin.reason.field`, `admin.reason.confirm` |
+| 10 | Utilisateurs : rechercher le pseudonyme ; fiche ; « Suspendre… » avec motif ; « Réactiver » | La recherche écarte les autres comptes ; « Suspendu » puis « Actif », confirmés par le serveur | `admin.users`, `admin.users.screen`, `admin.users.search`, `admin.users.row.<id>`, `admin.user.suspend`, `admin.user.reactivate` |
+| 11 | Rôle « Coordinateur », un secteur, « Enregistrer le rôle » | Serveur : rôle `coordinator` et ce secteur | `admin.role.option.coordinator`, `admin.role.sector.<id>`, `admin.role.save` |
+| 12 | Rôle « Observateur », enregistrer | Serveur : rôle `observer` | `admin.role.option.observer`, `admin.user.toast` |
+| 13 | Hors ligne : Validations | « Connexion requise » et message hors ligne ; réseau rétabli puis « Réessayer » : la liste revient | `admin.offline`, `admin.error.retry`, `admin.validations.total` |
+| 14 | Sa propre fiche | Ni « Suspendre » ni « Enregistrer le rôle » | `admin.user.suspend` (absent), `admin.role.save` (absent) |
+
+Couvert par les tests widget (`app/test/features/admin/`) et non par ce scénario : 403 `mfa_enrolment_required` renvoyé par le serveur malgré une session jugée 2FA, refus 409 `membership_card_missing`, annulation de la feuille de motif, « Marquer comme vérifiée » d'un compte actif à carte remplacée, état vide, route `/admin` renvoyée à la carte pour un non-admin, rendu clair, sombre et plein soleil à 320 px et texte à 200 % (goldens) ; clés vérifiées par ces tests : `admin.error`, `admin.validations.empty`, `admin.validations.more`, `admin.users.filter`, `admin.users.empty`, `admin.users.more`, `admin.user.note`, `admin.user.error`, `admin.reason.cancel`, `admin.role`, `admin.role.error`, `admin.card.screen`, `admin.card.error`. Non repris dans l'app : demande d'une nouvelle carte, code de réinitialisation, réinitialisation de la 2FA, effacement, décisions en lot, signalements, secteurs, journal (site, P32 et P51). Le toucher de la notification est vérifié par P60.3.
 
 ### Automatisation web (T70)
 
@@ -1207,7 +1230,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P51 | `p51_membership_card.spec.ts` | `web` (étapes 1 à 27, dont 8b), `web-mock` (étapes 28 à 31) | automatisé ; nécessite `QA_PHOTO_DIR` (posé par `qa/run.sh`) |
 | P53 | `server/tests/members_only.rs`, `token_scopes.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
 | P59 | `server/tests/push_devices.rs` | `cargo test` (serveur) | automatisé ; faux APNs HTTP/2, faux FCM et faux point de jetons OAuth sur `127.0.0.1` |
-| P63 | `p63_national_export.spec.ts` | `web-mock` (étapes 1 à 8), `web` (étapes 10 à 12) | automatisé ; le serveur réel exige le modèle fictif importé par le seed |
+| P63 | `p63_national_export.spec.ts` | `web-mock` (étapes 1 à 8), `web` (étapes 10 à 13) | automatisé ; le serveur réel exige le modèle fictif importé par le seed |
 | P69 | `p69_field_days.spec.ts` | `web` (étapes 1 à 16), `web-mock` (étapes 1 à 9, 20 à 22) | automatisé |
 | P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; `mock.hold` retient une réponse jusqu'à sa libération (étape 9) ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
 | P62 | `p62_feedback.spec.ts` | `web` | automatisé ; nécessite `QA_FAKE_GITHUB_URL` (faux GitHub démarré par `qa/run.sh`) |
@@ -1480,8 +1503,9 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |
 | Historique des modifications (versions immuables écrites par la base dans la même transaction), comparaison, retour à une version (admin), dernières modifications, annulation en masse des modifications d'un membre, anonymisation à l'effacement du compte | P65, P66, P70 |
 | Retours d'utilisation (signaler un problème, donner un avis) : formulaire, capture masquée, journal technique désensibilisé, aperçu du ticket public, file hors ligne de l'app, ticket GitHub public anonymisé, pièces jointes vérifiées par un administrateur avant publication, liste administrateur | P61, P62 |
-| Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, sans modèle, aucun nid), import versionné du modèle par un administrateur, N° d'intervenant national (compte et administration) | P63 |
+| Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, feuilles « km », « Synthèse_action » et « Résumé_mission_rapace » remplies par les journées de terrain), import versionné du modèle par un administrateur, N° d'intervenant national (compte et administration) | P63 |
 | App : export au format national (Excel) réservé aux manageurs de données (Nids › menu, secteur ou tous, saison, partage du fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |
+| Administration dans l'app : entrée réservée aux administrateurs, explication sans session 2FA, validations (compteur, carte, approbation, refus avec motif, validation bloquée sans carte), utilisateurs (recherche, suspension, réactivation, rôle et secteurs), hors ligne, aucune action sur soi, appui sur la notification | P60, P70 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.
 
