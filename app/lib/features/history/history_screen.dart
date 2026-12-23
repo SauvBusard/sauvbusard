@@ -26,7 +26,7 @@ final historyProvider = FutureProvider.autoDispose
     );
 
 bool canOpenHistory(Me? me, String? authorId) =>
-    me != null && (me.isCoordinator || (authorId != null && authorId == me.id));
+    me != null && (me.isDataManager || me.isSectorResponsible || (authorId != null && authorId == me.id));
 
 String historyViaLabel(String via) {
   final v = t.history.via;

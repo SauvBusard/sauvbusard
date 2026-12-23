@@ -1,4 +1,4 @@
-export type Role = 'observer' | 'coordinator' | 'admin';
+export type Role = 'observer' | 'confirmed_observer' | 'data_manager' | 'admin';
 
 export type AccountStatus = 'pending' | 'active' | 'rejected' | 'suspended';
 
@@ -83,6 +83,7 @@ export interface Problem {
   title: string;
   status: number;
   code: string;
+  required_grade?: Role;
   detail?: string;
   errors?: { field: string; message: string }[];
   server_record?: Record<string, unknown>;

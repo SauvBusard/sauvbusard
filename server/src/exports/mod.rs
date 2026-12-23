@@ -3,7 +3,7 @@ pub mod public;
 
 use crate::app::AppState;
 use crate::auth::extract::AuthUser;
-use crate::domain::actor::Actor;
+use crate::domain::actor::{Actor, Role};
 use crate::domain::field_days;
 use crate::domain::store;
 use crate::error::{ApiError, ApiResult};
@@ -76,6 +76,7 @@ async fn observations_csv(
     RawQuery(raw): RawQuery,
     Query(p): Query<Params>,
 ) -> ApiResult<Response> {
+    actor.require_grade(Role::DataManager)?;
     let filter = obs_filter(&p)?;
     let salt = salt(&state)?;
     let rows = public::observations(&state.pool, salt, &filter).await?;
@@ -93,6 +94,7 @@ async fn observations_geojson(
     RawQuery(raw): RawQuery,
     Query(p): Query<Params>,
 ) -> ApiResult<Response> {
+    actor.require_grade(Role::DataManager)?;
     let filter = obs_filter(&p)?;
     let salt = salt(&state)?;
     let rows = public::observations(&state.pool, salt, &filter).await?;
@@ -119,13 +121,16 @@ async fn nests_csv(
         sector_id: p.get("sector_id").cloned(),
         nest_id: None,
     };
-    if let Some(id) = p.get("nest_id").filter(|_| exact) {
+    if exact && p.contains_key("nest_id") {
+        let id = &p["nest_id"];
         let found: Option<String> =
             sqlx::query_scalar("SELECT id FROM nests WHERE id = ? AND deleted_at IS NULL")
                 .bind(id)
                 .fetch_optional(&state.pool)
                 .await?;
         filter.nest_id = Some(found.ok_or_else(ApiError::not_found)?);
+    } else if !(exact && actor.coordinates(filter.sector_id.as_deref())) {
+        actor.require_grade(Role::DataManager)?;
     }
     let salt = salt(&state)?;
     let rows = public::nests(&state.pool, salt, &filter, exact).await?;

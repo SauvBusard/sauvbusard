@@ -30,6 +30,7 @@ abstract final class AdminKeys {
   static const userCardVerify = 'admin.user.card.verify';
   static const userApprove = 'admin.user.approve';
   static const userApproveBlocked = 'admin.user.approve.blocked';
+  static const userApproveGrade = 'admin.user.approve.grade';
   static const userReject = 'admin.user.reject';
   static const userSuspend = 'admin.user.suspend';
   static const userReactivate = 'admin.user.reactivate';
@@ -51,5 +52,6 @@ abstract final class AdminKeys {
   static String validationRow(String id) => 'admin.validations.row.$id';
   static String userRow(String id) => 'admin.users.row.$id';
   static String roleOption(String code) => 'admin.role.option.$code';
+  static String approveGradeOption(String code) => 'admin.user.approve.grade.$code';
   static String roleSector(String id) => 'admin.role.sector.$id';
 }

@@ -471,9 +471,12 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
     expect(hasExif(own.body)).toBe(false)
 
     const trace = /membership|carte[_ -]?d.?adh|adh[ée]rent|EX-0000|Camille|obs_carte|\/9j\//i
+    const exporter = await token('admin_sans2fa')
     for (const path of ['/exports/observations.csv', '/exports/observations.geojson', '/exports/nests.csv']) {
       expect((await call(path, null)).status, path).toBe(401)
-      const res = await call(path, bearer)
+      const refused = await call(path, bearer)
+      expect([refused.status, refused.code], path).toEqual([403, 'grade_insufficient'])
+      const res = await call(path, exporter)
       expect(res.status, path).toBe(200)
       expect(res.body.toString('utf8'), path).not.toMatch(trace)
     }
@@ -610,10 +613,12 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
     await admin.goto('/admin/validations')
     await expect(tid(admin, `admin.approvals.card.${OBS.asked}`)).toHaveText('Carte à vérifier')
     await expect(tid(admin, `admin.approvals.approve.${OBS.asked}`)).toBeEnabled()
+    await tid(admin, `admin.approvals.grade.${OBS.asked}`).selectOption('confirmed_observer')
     await tid(admin, `admin.approvals.approve.${OBS.asked}`).click()
     await expect(tid(admin, `admin.approvals.row.${OBS.asked}`)).toHaveCount(0)
     const record = await call(`/admin/users/${OBS.asked}`, await adminToken())
     expect(record.json.status).toBe('active')
+    expect(record.json.role).toBe('confirmed_observer')
     expect(record.json.membership_card.state).toBe('verified')
     await third.reload()
     await expect(tid(third, 'ws.map')).toBeVisible()

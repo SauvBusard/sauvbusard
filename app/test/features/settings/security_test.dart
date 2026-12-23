@@ -287,6 +287,29 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('a role change in the journal names the new grade', (tester) async {
+    await tallScreen(tester);
+    server.events = [
+      {
+        'kind': 'role_changed',
+        'at': DateTime.utc(2026, 12, 1, 8).toIso8601String(),
+        'by_admin': true,
+        'role': 'data_manager',
+      },
+      {
+        'kind': 'role_changed',
+        'at': DateTime.utc(2026, 11, 1, 8).toIso8601String(),
+        'by_admin': true,
+        'role': null,
+      },
+    ];
+    final app = appFor();
+    await app.open(tester, '/settings/security/journal');
+    expect(find.text('Grade modifié : Manageur de données'), findsOneWidget);
+    expect(find.text('Votre rôle a changé'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
   testWidgets('the security journal is empty or offline friendly', (tester) async {
     await tallScreen(tester);
     final app = appFor();

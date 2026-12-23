@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { GRADE_DESCRIPTION } from '../../lib/session/grade-texts';
+  import { GRADE_LABEL } from '../../lib/session/grades';
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { api } from '../../lib/api';
   import { href } from '../../app/router.svelte';
@@ -31,7 +33,6 @@
     pseudonym !== (me?.pseudonym ?? '') || displayName.trim() !== (me?.display_name ?? '') || volunteerId.trim() !== (me?.national_volunteer_id ?? ''),
   );
   trackUnsaved(() => dirty, () => busy);
-  const ROLES = { observer: 'Observateur', coordinator: 'Coordinateur', admin: 'Administrateur' } as const;
 
   async function save() {
     if (busy || pseudonymError || volunteerError || !dirty) return;
@@ -97,16 +98,17 @@
 
     <CommuneCard />
 
-    <Section title="Rôle et appartenance">
+    <Section title="Grade et appartenance">
       <dl>
-        <div><dt>Rôle</dt><dd><Badge tone={me.role === 'admin' ? 'accent' : 'neutral'}>{ROLES[me.role]}</Badge></dd></div>
-        {#if me.role === 'coordinator'}
-          <div><dt>Secteurs</dt><dd class="tnum">{me.coordinator_sector_ids.length} secteur{me.coordinator_sector_ids.length > 1 ? 's' : ''} coordonné{me.coordinator_sector_ids.length > 1 ? 's' : ''}</dd></div>
+        <div><dt>Grade</dt><dd><Badge tone={me.role === 'admin' ? 'accent' : 'neutral'} testid={TID.grade}>{GRADE_LABEL[me.role]}</Badge></dd></div>
+        <div><dt>Ce qu’il donne</dt><dd data-testid={TID.gradeDescription}>{GRADE_DESCRIPTION[me.role]}</dd></div>
+        {#if me.coordinator_sector_ids.length}
+          <div><dt>Secteurs</dt><dd class="tnum" data-testid={TID.sectors}>Responsable de {me.coordinator_sector_ids.length} secteur{me.coordinator_sector_ids.length > 1 ? 's' : ''}</dd></div>
         {/if}
         <div><dt>Membre depuis</dt><dd>{formatLongDate(me.created_at)}</dd></div>
         <div><dt>Profil public</dt><dd><a href={href(`/utilisateurs/${me.id}`)} data-testid={TID.profileLink}>Voir mon profil public</a></dd></div>
       </dl>
-      <p class="muted note">Le rôle et les secteurs sont attribués par un administrateur.</p>
+      <p class="muted note">Le grade et les secteurs sont attribués par un administrateur.</p>
     </Section>
   {/if}
 </AccountLayout>

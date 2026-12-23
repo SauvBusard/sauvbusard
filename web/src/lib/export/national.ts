@@ -30,7 +30,7 @@ export const NATIONAL_EXPORT_EMPTY = 'Aucun nid pour ces critères.';
 
 export function canExportNationalXlsx(me: Me | null | undefined): boolean {
   if (!me || me.status !== 'active') return false;
-  return me.role === 'coordinator' || (me.role === 'admin' && me.mfa_session);
+  return me.role === 'data_manager' || (me.role === 'admin' && me.mfa_session);
 }
 
 export function nationalExportBlockedReason(me: Me | null | undefined): string | null {

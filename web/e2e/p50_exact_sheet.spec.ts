@@ -28,7 +28,7 @@ const call = (path: string, bearer: string, init: RequestInit = {}) =>
 test('P50 Fiche exacte d’un nid sur le serveur réel @web', async ({ page, step }) => {
   const nest = ids.NEST_BRUNO
 
-  await step('P50.01', 'Membre actif (observatrice) : confirmation sans mention d’audit, fichier nommé, une ligne de données', async () => {
+  await step('P50.01', 'Membre actif (observatrice confirmée) : confirmation sans mention d’audit, fichier nommé, une ligne de données', async () => {
     await login(page, 'obs_alice')
     await expect(tid(page, 'topbar.account')).toBeVisible()
     await page.goto(`/nids/${nest}`)
@@ -58,7 +58,7 @@ test('P50 Fiche exacte d’un nid sur le serveur réel @web', async ({ page, ste
     expect(all.every((e) => (e as { entity_type?: string }).entity_type === 'export')).toBe(true)
   })
 
-  await step('P50.03', 'Même fichier pour un coordinateur et un autre membre ; nid absent : 404 ; anonyme : 401', async () => {
+  await step('P50.03', 'Même fichier pour une responsable de secteur et un autre membre ; nid absent : 404 ; anonyme : 401', async () => {
     const chloe = await token('coord_chloe')
     const alice = await token('obs_alice')
     const asChloe = await call(`/exports/nests.csv?exact=true&nest_id=${nest}`, chloe)

@@ -138,7 +138,10 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
         error: _actionError,
         selfId: ref.watch(currentUserProvider)?.id,
         cardRequired: ref.watch(referenceProvider).value?.membershipCard.required ?? false,
-        onApprove: () => _decide('active', t.admin.user.approved_toast),
+        onApprove: (role) => _run(
+          () => ref.read(adminRepositoryProvider).setStatus(widget.id, 'active', role: role),
+          t.admin.user.approved_toast,
+        ),
         onReactivate: () => _decide('active', t.admin.user.reactivated_toast),
         onVerify: () => _run(
           () => ref.read(adminRepositoryProvider).verifyCard(widget.id),
@@ -202,7 +205,7 @@ class _Fiche extends StatelessWidget {
   final Object? error;
   final String? selfId;
   final bool cardRequired;
-  final VoidCallback onApprove;
+  final ValueChanged<String> onApprove;
   final VoidCallback onReactivate;
   final VoidCallback onVerify;
   final VoidCallback onReject;
@@ -294,7 +297,7 @@ class _Fiche extends StatelessWidget {
               ),
           ],
         ),
-        if (!self)
+        if (!self && user.status != AccountStatus.pending && user.status != AccountStatus.rejected)
           SettingsGroup(
             title: t.admin.role.title,
             children: [
@@ -345,7 +348,7 @@ class _Fiche extends StatelessWidget {
   }
 }
 
-class _Actions extends StatelessWidget {
+class _Actions extends StatefulWidget {
   const _Actions({
     required this.user,
     required this.busy,
@@ -359,21 +362,48 @@ class _Actions extends StatelessWidget {
   final AdminUser user;
   final bool busy;
   final bool blocked;
-  final VoidCallback onApprove;
+  final ValueChanged<String> onApprove;
   final VoidCallback onReactivate;
   final VoidCallback onReject;
   final VoidCallback onSuspend;
 
   @override
+  State<_Actions> createState() => _ActionsState();
+}
+
+class _ActionsState extends State<_Actions> {
+  String _approveRole = 'observer';
+
+  @override
   Widget build(BuildContext context) {
     final u = t.admin.user;
     final sb = context.sb;
-    SbButton approve() => SbButton(
-      qaKey: AdminKeys.userApprove,
-      label: u.approve,
-      expanded: true,
-      loading: busy,
-      onPressed: blocked ? null : onApprove,
+    final _Actions(:user, :busy, :blocked, :onReactivate, :onReject, :onSuspend) = widget;
+    Widget approve() => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(u.approve_grade, style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted)),
+        const SizedBox(height: 4),
+        SbSegmented<String>(
+          groupLabel: u.approve_grade,
+          value: _approveRole,
+          perRow: 1,
+          qaKey: AdminKeys.userApproveGrade,
+          optionQaKey: (c) => AdminKeys.approveGradeOption(c.value),
+          onChanged: busy ? (_) {} : (v) => setState(() => _approveRole = v),
+          choices: [for (final code in adminRoleCodes) SbChoice(value: code, label: roleLabel(code))],
+        ),
+        const SizedBox(height: 4),
+        Text(roleDescription(_approveRole), style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted)),
+        const SizedBox(height: 12),
+        SbButton(
+          qaKey: AdminKeys.userApprove,
+          label: u.approve,
+          expanded: true,
+          loading: busy,
+          onPressed: blocked ? null : () => widget.onApprove(_approveRole),
+        ),
+      ],
     );
     final children = switch (user.status) {
       AccountStatus.pending => [

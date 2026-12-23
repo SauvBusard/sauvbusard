@@ -72,6 +72,7 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<(Actor, Gate), 
         if web > 0 {
             actor.via = "web";
         }
+        actor.web = web > 0;
     }
     let gate = if row.get::<Option<String>, _>("deletion_due_at").is_some() {
         Gate::Deletion
@@ -80,6 +81,9 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<(Actor, Gate), 
     } else {
         Gate::Active
     };
+    if gate == Gate::Active && actor.web {
+        super::web_grade(actor.role)?;
+    }
     Ok((actor, gate))
 }
 

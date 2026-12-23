@@ -331,7 +331,7 @@ async fn role_and_sector_changes_are_journaled_and_admin_cannot_demote_self() {
         .put(
             &format!("/admin/users/{BOB}/role"),
             ADMIN,
-            json!({"role": "coordinator", "sector_ids": [SECTOR]}),
+            json!({"role": "confirmed_observer", "sector_ids": [SECTOR]}),
         )
         .await;
     assert_eq!(s, StatusCode::OK);

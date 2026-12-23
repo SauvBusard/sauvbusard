@@ -1,5 +1,6 @@
 <script lang="ts">
   import ListChecksIcon from '@lucide/svelte/icons/list-checks';
+  import { gradeAtLeast } from '../../lib/session/grades';
   import { session } from '../../lib/session/index.svelte';
   import Popover from '../../lib/ui/Popover.svelte';
   import Tooltip from '../../lib/ui/Tooltip.svelte';
@@ -11,7 +12,7 @@
   let { rail }: { rail: boolean } = $props();
   let open = $state(false);
 
-  const facts = $derived({ totpEnabled: session.me?.totp_enabled === true });
+  const facts = $derived({ totpEnabled: session.me?.totp_enabled === true, sql: gradeAtLeast(session.me, 'data_manager') });
   const prog = $derived(progress(onboarding.data, facts));
   const visible = $derived(showDock(onboarding.data, facts, onboarding.auto, session.me?.status === 'active' && !session.gate));
   const R = 9;

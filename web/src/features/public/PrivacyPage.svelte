@@ -38,7 +38,7 @@
     <li>Aucun traceur, aucune mesure d’audience, aucun cookie publicitaire. Le seul cookie est celui de la session (technique, nécessaire).</li>
     <li>
       Les positions des nids et des observations sont exactes et réservées aux membres vérifiés : chaque compte est validé par un administrateur avec la
-      carte d’adhérent LPO. Seul le contact de l’agriculteur reste limité à l’auteur du nid, aux coordinateurs du secteur et aux administrateurs.
+      carte d’adhérent LPO. Seul le contact de l’agriculteur reste limité à l’auteur du nid, aux responsables du secteur, aux manageurs de données et aux administrateurs en session avec double authentification.
     </li>
     <li>
       Pour vérifier votre adhésion, une photo de votre carte d’adhérent LPO est demandée à l’inscription ; seuls vous et les administrateurs la voient, elle

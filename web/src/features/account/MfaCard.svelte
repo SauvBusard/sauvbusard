@@ -169,6 +169,8 @@
 
   {#if me?.role === 'admin' && !enabled}
     <Banner tone="warning">La double authentification est obligatoire pour utiliser les fonctions d’administration.</Banner>
+  {:else if me?.role === 'data_manager' && !enabled}
+    <Banner tone="warning">La double authentification est nécessaire pour corriger le contenu des autres membres.</Banner>
   {/if}
 
   {#if step === 'idle'}

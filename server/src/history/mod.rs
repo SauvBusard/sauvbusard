@@ -88,13 +88,13 @@ pub async fn commit(mut tx: Transaction<'_, Sqlite>) -> Result<(), sqlx::Error> 
 }
 
 pub fn can_revert(actor: &Actor, _kind: Kind) -> bool {
-    actor.admin_session()
+    actor.manages_content()
 }
 
 fn require_revert(actor: &Actor, kind: Kind) -> ApiResult<()> {
     if can_revert(actor, kind) {
         Ok(())
-    } else if actor.is_admin() {
+    } else if actor.edits_any_content() {
         Err(ApiError::forbidden("mfa_enrolment_required"))
     } else {
         Err(ApiError::forbidden("forbidden"))
@@ -794,7 +794,7 @@ async fn plan(conn: &mut SqliteConnection, req: &BulkRequest) -> ApiResult<Vec<P
 }
 
 pub async fn bulk_revert(state: &AppState, actor: &Actor, req: BulkRequest) -> ApiResult<Value> {
-    require_revert(actor, Kind::Observation)?;
+    actor.require_admin_session()?;
     let at = state.clock.stamp();
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let planned = plan(&mut tx, &req).await?;

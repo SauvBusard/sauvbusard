@@ -18,7 +18,7 @@ Textes dans `fr-FR/` (format deliver). Limites : nom 30, sous-titre 30, mots-cl�
 | Règles de la communauté | `https://sauvbusard.github.io/sauvbusard/rules/` (aussi dans l'app et dans les notes de revue) |
 | URL de la politique de confidentialité | `fr-FR/privacy_url.txt` |
 | Contact de l'équipe de revue | email : valeur de la variable GitHub `PRIVACY_CONTACT_EMAIL` ; nom et téléphone : à fournir par le propriétaire |
-| Compte de démonstration pour la revue | Compte fictif **déjà validé** (état `active`, sans 2FA) créé par le propriétaire sur le serveur de production ; identifiants (pseudonyme et mot de passe) saisis dans « Informations de connexion » (jamais dans le dépôt) |
+| Compte de démonstration pour la revue | Compte fictif **déjà validé** (état `active`, sans 2FA, grade `observer` ou `confirmed_observer`, jamais `data_manager` ni `admin`) créé par le propriétaire sur le serveur de production ; identifiants (pseudonyme et mot de passe) saisis dans « Informations de connexion » (jamais dans le dépôt) |
 | Conformité à l'export (chiffrement) | L'app n'utilise que le chiffrement HTTPS du système : répondre « exempté » après lecture des questions de la console |
 
 ## Notes pour l'équipe de revue

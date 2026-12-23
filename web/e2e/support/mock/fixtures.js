@@ -93,18 +93,20 @@ export const FAKE_FARMER_CONTACTS = [
 ];
 
 const USER_DEFS = [
-  ['alice', 'obs_alice', 'Alice Fictive', 'observer', 'active', []],
-  ['bruno', 'obs_bruno', 'Bruno Fictif', 'observer', 'active', []],
-  ['chloe', 'coord_chloe', 'Chloé Fictive', 'coordinator', 'active', [SECTOR_NORD]],
+  ['alice', 'obs_alice', 'Alice Fictive', 'confirmed_observer', 'active', []],
+  ['bruno', 'obs_bruno', 'Bruno Fictif', 'confirmed_observer', 'active', []],
+  ['chloe', 'coord_chloe', 'Chloé Fictive', 'confirmed_observer', 'active', [SECTOR_NORD]],
   ['dan', 'admin_dan', 'Dan Fictif', 'admin', 'active', []],
-  ['novice', 'obs_novice', null, 'observer', 'active', []],
-  ['louise', 'obs_louise', 'Louise Factice', 'observer', 'active', []],
-  ['marc', 'coord_marc', 'Marc Modèle', 'coordinator', 'active', [SECTOR_SUD]],
+  ['novice', 'obs_novice', null, 'confirmed_observer', 'active', []],
+  ['louise', 'obs_louise', 'Louise Factice', 'confirmed_observer', 'active', []],
+  ['marc', 'coord_marc', 'Marc Modèle', 'confirmed_observer', 'active', [SECTOR_SUD]],
   ['attente', 'obs_attente', 'Nina Exemple', 'observer', 'pending', []],
   ['attente2', 'obs_attente2', 'Yanis Imaginaire', 'observer', 'pending', []],
   ['attente_vieux', 'obs_attente_vieux', null, 'observer', 'pending', []],
   ['suspendu', 'obs_suspendu', 'Sam Suspendu', 'observer', 'suspended', []],
-  ['inactif', 'obs_inactif', 'Ines Inactive', 'observer', 'active', []],
+  ['inactif', 'obs_inactif', 'Ines Inactive', 'confirmed_observer', 'active', []],
+  ['terrain', 'obs_terrain', 'Tess Terrain', 'observer', 'active', []],
+  ['emma', 'gest_emma', 'Emma Fictive', 'data_manager', 'active', []],
 ];
 
 const PENDING_AGE = { attente: 2, attente2: 5, attente_vieux: 40 };
@@ -129,8 +131,8 @@ export function buildUsers() {
     status_changed_at: status === 'active' || status === 'suspended' ? iso(Date.UTC(2026, 0, 12 + i, 9, 0)) : null,
     last_seen_at: iso(key === 'inactif' ? Date.UTC(2025, 5, 2, 9, 0) : PENDING_AGE[key] ? BASE_NOW - PENDING_AGE[key] * DAY : BASE_NOW - (i + 1) * 3600000 * 5),
     last_sync_at: ['attente', 'attente2', 'attente_vieux', 'inactif'].includes(key) ? null : iso(BASE_NOW - (i + 2) * 3600000 * 9),
-    totp_enabled: role === 'admin',
-    recovery_codes_remaining: role === 'admin' ? 8 : 0,
+    totp_enabled: role === 'admin' || role === 'data_manager',
+    recovery_codes_remaining: role === 'admin' || role === 'data_manager' ? 8 : 0,
     coordinator_sector_ids: sectors,
     deletion_due_at: null,
     accepted_privacy_policy_version: '2026-12-01',
@@ -489,8 +491,8 @@ export function buildEvents(users, data) {
   };
   add('user_approved', 'user', byKey.alice.id, { reason: null, pseudonym: 'obs_alice' }, 24 * 60);
   add('user_approved', 'user', byKey.bruno.id, { reason: null, pseudonym: 'obs_bruno' }, 24 * 59);
-  add('role_changed', 'user', byKey.chloe.id, { role: 'coordinator', sector_ids: [SECTOR_NORD], pseudonym: 'coord_chloe' }, 24 * 50);
-  add('role_changed', 'user', byKey.marc.id, { role: 'coordinator', sector_ids: [SECTOR_SUD], pseudonym: 'coord_marc' }, 24 * 49);
+  add('role_changed', 'user', byKey.chloe.id, { role: 'confirmed_observer', previous_role: 'observer', sector_ids: [SECTOR_NORD], pseudonym: 'coord_chloe' }, 24 * 50);
+  add('role_changed', 'user', byKey.marc.id, { role: 'confirmed_observer', previous_role: 'observer', sector_ids: [SECTOR_SUD], pseudonym: 'coord_marc' }, 24 * 49);
   add('sector_created', 'sector', SECTOR_NORD, { name: 'Woëvre' }, 24 * 70);
   add('sector_updated', 'sector', SECTOR_CENTRE, { name: 'Toulois et Lorraine centrale' }, 24 * 40);
   add('user_suspended', 'user', byKey.suspendu.id, { reason: 'Propos déplacés dans un commentaire', pseudonym: 'obs_suspendu' }, 24 * 20);

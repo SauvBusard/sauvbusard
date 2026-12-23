@@ -6,6 +6,7 @@ import MapIcon from '@lucide/svelte/icons/map';
 import PencilLineIcon from '@lucide/svelte/icons/pencil-line';
 import ShieldCheckIcon from '@lucide/svelte/icons/shield-check';
 import UserCheckIcon from '@lucide/svelte/icons/user-check';
+import { gradeAtLeast } from '../../lib/session/grades';
 import { CATALOG, type ChapterId, type ChapterMeta, type Viewer } from './catalog';
 import type { Side } from './geometry';
 import type { Target } from './targets';
@@ -50,6 +51,8 @@ export interface ChapterDef extends ChapterMeta {
 }
 
 const meta = (id: ChapterId): ChapterMeta => CATALOG.find((c) => c.id === id)!;
+
+export const isDataManager = (env: Env): boolean => gradeAtLeast(env.viewer.role, 'data_manager');
 
 const SAVE_KEYS = ['Mod+Enter', 'Mod+Shift+Enter'];
 
@@ -180,7 +183,7 @@ export const CHAPTERS: ChapterDef[] = [
         id: 'farmer',
         target: 'entry.nest.farmer_contact',
         title: 'Le contact de l’agriculteur',
-        body: 'Visible du responsable du nid et des coordinateurs seulement, jamais exporté.',
+        body: 'Visible du responsable du nid et des responsables de secteur seulement, jamais exporté.',
         prefer: ['top', 'bottom'],
       },
       {
@@ -324,6 +327,7 @@ export const CHAPTERS: ChapterDef[] = [
       },
       {
         id: 'sql',
+        when: isDataManager,
         route: '/sql',
         screen: 'sql.screen',
         target: 'sql.editor',
@@ -336,6 +340,7 @@ export const CHAPTERS: ChapterDef[] = [
       },
       {
         id: 'saved',
+        when: isDataManager,
         target: 'sql.saved',
         title: 'Mes requêtes',
         body: 'Enregistrez une requête pour la retrouver ; « Exemples » donne des points de départ.',
@@ -343,6 +348,7 @@ export const CHAPTERS: ChapterDef[] = [
       },
       {
         id: 'exports',
+        when: isDataManager,
         target: ['sql.export_csv', 'sql.run'],
         title: 'Les exports',
         body: 'CSV, Parquet ou PNG. Ces données sont réservées aux membres validés : ne les diffusez pas, un nid repéré peut être détruit.',
@@ -350,6 +356,7 @@ export const CHAPTERS: ChapterDef[] = [
       },
       {
         id: 'ai',
+        when: isDataManager,
         target: 'sql.ai_help',
         title: 'L’aide IA',
         body: 'Votre assistant IA écrit la requête avec le guide des tables et des règles ; relisez-la toujours avant de l’exécuter.',
@@ -357,6 +364,7 @@ export const CHAPTERS: ChapterDef[] = [
       },
       {
         id: 'ai_guide',
+        when: isDataManager,
         route: '/analyse/aide-ia',
         screen: 'ai.screen',
         target: ['ai.copy_guide', 'ai.screen'],

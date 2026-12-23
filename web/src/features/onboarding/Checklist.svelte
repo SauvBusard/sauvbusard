@@ -2,18 +2,19 @@
   import CheckIcon from '@lucide/svelte/icons/check';
   import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
   import { navigate } from '../../app/router.svelte';
+  import { gradeAtLeast } from '../../lib/session/grades';
   import { session } from '../../lib/session/index.svelte';
   import Kbd from '../../lib/ui/Kbd.svelte';
   import ProgressBar from '../../lib/ui/ProgressBar.svelte';
   import { openTutorial, startTutorial } from './bus.svelte';
-  import { doneTasks, progress, TASKS, type TaskDef } from './checklist';
+  import { doneTasks, progress, tasksFor, type TaskDef } from './checklist';
   import type { TaskId } from './state';
   import { onboarding, update } from './store.svelte';
   import { TOUR } from './testids';
 
   let { compact = false, onaction }: { compact?: boolean; onaction?: () => void } = $props();
 
-  const facts = $derived({ totpEnabled: session.me?.totp_enabled === true });
+  const facts = $derived({ totpEnabled: session.me?.totp_enabled === true, sql: gradeAtLeast(session.me, 'data_manager') });
   const done = $derived(doneTasks(onboarding.data, facts));
   const prog = $derived(progress(onboarding.data, facts));
 
@@ -38,7 +39,7 @@
   </div>
   <ProgressBar label="Premiers pas" value={prog.done} max={prog.total} />
   <ul>
-    {#each TASKS as task (task.id)}
+    {#each tasksFor(facts) as task (task.id)}
       <li class={{ ok: done.has(task.id) }} data-testid={TOUR.task(task.id)} data-done={done.has(task.id)}>
         <span class="mark" aria-hidden="true">{#if done.has(task.id)}<CheckIcon size={12} strokeWidth={2.5} />{/if}</span>
         <span class="text">

@@ -72,7 +72,7 @@ async fn a_trashed_observation_vanishes_for_everyone_but_stays_in_the_authors_an
         .send_raw(
             Method::GET,
             "/api/v1/exports/observations.csv",
-            Some(&app.token(BOB)),
+            Some(&app.token(ADMIN)),
             None,
         )
         .await;
@@ -97,7 +97,7 @@ async fn a_trashed_observation_vanishes_for_everyone_but_stays_in_the_authors_an
         .send_raw(
             Method::GET,
             "/api/v1/exports/observations.csv",
-            Some(&app.token(BOB)),
+            Some(&app.token(ADMIN)),
             None,
         )
         .await;

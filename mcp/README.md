@@ -2,7 +2,7 @@
 
 Serveur MCP local (stdio) qui aide un assistant IA (Claude, Codex, Mistral Vibe) à écrire et exécuter des requêtes SQL DuckDB sur les données de suivi SauvBusard et, avec un jeton autorisé à modifier, à gérer vos observations et vos nids avec exactement vos droits dans l'application.
 
-L'accès aux données est réservé aux membres inscrits et validés par un administrateur. Il faut un jeton d'accès personnel : site SauvBusard, Compte > Sécurité > Jetons d'accès (valable 90 jours par défaut, révocable). En lecture seule par défaut ; cochez « Autoriser la modification de mes données (MCP) » pour les outils d'écriture.
+L'accès aux données est réservé aux membres inscrits et validés par un administrateur, de grade manageur de données ou plus (un grade inférieur reçoit « Grade insuffisant »). Il faut un jeton d'accès personnel : site SauvBusard, Compte > Sécurité > Jetons d'accès (valable 90 jours par défaut, révocable). En lecture seule par défaut ; cochez « Autoriser la modification de mes données (MCP) » pour les outils d'écriture.
 
 Le serveur tourne sur votre machine : il télécharge les fichiers du snapshot avec votre jeton, les garde en cache local et exécute les requêtes localement. Les lectures en direct et les modifications passent par l'API REST du serveur SauvBusard, jamais par le snapshot. Rien n'est envoyé ailleurs qu'au serveur SauvBusard et au site (lecture du guide). Les résultats que l'assistant lit, positions exactes comprises, sont en revanche transmis au fournisseur d'IA que vous avez choisi, sous votre responsabilité : n'en demandez pas plus que nécessaire.
 

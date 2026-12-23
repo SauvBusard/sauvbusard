@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test, expect } from './support/step'
 import { download, isPng, readText, tid } from './support/web'
-import { login } from './support/real'
+import { TOTP_SECRET_EMMA, freshTotp, login } from './support/real'
 
 const speciesSql = 'SELECT species, count(*) n FROM observations GROUP BY 1 ORDER BY 2 DESC'
 const editorInput = (page: import('@playwright/test').Page) => tid(page, 'sql.editor').locator('.cm-content')
@@ -18,7 +18,7 @@ test('P17 Atelier SQL @web', async ({ page, step, context }) => {
   test.setTimeout(300_000)
 
   await step('P17.01', 'Exemple « Bilan par département »', async () => {
-    await login(page, 'obs_alice', { next: '/analyse' })
+    await login(page, 'gest_emma', { code: await freshTotp(TOTP_SECRET_EMMA), next: '/analyse' })
     await expect(tid(page, 'sidebar.item.sql')).toBeVisible({ timeout: 30_000 })
     await tid(page, 'sidebar.item.sql').click()
     await tid(page, 'sql.examples').click()
@@ -201,7 +201,7 @@ const availableMb = (): number => {
 test('P17 Atelier SQL : grosse requête @web', async ({ page, step }) => {
   test.setTimeout(300_000)
   test.skip(availableMb() < 3000, 'moins de 3 Go de mémoire disponible : une requête de 1 000 000 de lignes fait tomber Chromium')
-  await login(page, 'obs_alice', { next: '/sql' })
+  await login(page, 'gest_emma', { code: await freshTotp(TOTP_SECRET_EMMA), next: '/sql' })
   await expect(tid(page, 'sql.editor')).toBeVisible({ timeout: 60_000 })
   await step('P17.10', 'Grosse requête : troncature, annulation, défilement', async () => {
     await replaceEditor(page, 'SELECT * FROM range(1000000)')

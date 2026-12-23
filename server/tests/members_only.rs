@@ -91,7 +91,7 @@ async fn snapshot_answers_only_active_approved_accounts() {
         (StatusCode::FORBIDDEN, Some("account_pending"))
     );
 
-    let (id, token) = app.active_user("membre_ok").await;
+    let (id, token) = active_manager(&app, "membre_ok").await;
     let (s, h, _) = snap(&app, Method::GET, "nests.csv", Some(&token), &[]).await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(
@@ -120,14 +120,14 @@ async fn snapshot_answers_only_active_approved_accounts() {
         (StatusCode::FORBIDDEN, Some("account_deletion_pending"))
     );
 
-    let (id, token) = app.active_user("membre_suspendu").await;
+    let (id, token) = active_manager(&app, "membre_suspendu").await;
     app.set_status(&id, "suspended").await;
     let (s, _, v) = snap(&app, Method::GET, "nests.csv", Some(&token), &[]).await;
     assert_eq!(
         (s, v["code"].as_str()),
         (StatusCode::FORBIDDEN, Some("account_suspended"))
     );
-    let (id, token) = app.active_user("membre_refuse").await;
+    let (id, token) = active_manager(&app, "membre_refuse").await;
     app.set_status(&id, "rejected").await;
     let (s, _, v) = snap(&app, Method::GET, "nests.csv", Some(&token), &[]).await;
     assert_eq!(
@@ -139,7 +139,7 @@ async fn snapshot_answers_only_active_approved_accounts() {
 #[tokio::test]
 async fn personal_token_keeps_etag_range_and_conditional_requests() {
     let app = app().await;
-    let (_, session) = app.active_user("membre_range").await;
+    let (_, session) = active_manager(&app, "membre_range").await;
     let (_, pat) = new_pat(&app, &session, "duckdb").await;
     let (s, h, _) = snap(&app, Method::GET, "codes.csv", Some(&pat), &[]).await;
     assert_eq!(s, StatusCode::OK);
@@ -228,7 +228,7 @@ async fn cors_admits_the_site_origin_only() {
     let (_, h, _) = preflight("https://evil.example.test").await;
     assert!(!h.contains_key("access-control-allow-origin"));
 
-    let (_, token) = app.active_user("membre_cors").await;
+    let (_, token) = active_manager(&app, "membre_cors").await;
     let (s, h, _) = snap(
         &app,
         Method::GET,
@@ -260,7 +260,7 @@ async fn cors_admits_the_site_origin_only() {
 #[tokio::test]
 async fn snapshot_downloads_are_rate_limited_per_account_and_logged() {
     let app = app().await;
-    let (id, token) = app.active_user("membre_journal").await;
+    let (id, token) = active_manager(&app, "membre_journal").await;
     assert_eq!(manifest_status(&app, &token).await, StatusCode::OK);
     let (s, ..) = snap(
         &app,
@@ -305,7 +305,7 @@ async fn snapshot_downloads_are_rate_limited_per_account_and_logged() {
         }
     }
     assert_eq!(limited, Some(StatusCode::TOO_MANY_REQUESTS));
-    let (_, other) = app.active_user("membre_voisin").await;
+    let (_, other) = active_manager(&app, "membre_voisin").await;
     assert_eq!(manifest_status(&app, &other).await, StatusCode::OK);
 }
 
@@ -320,7 +320,7 @@ async fn token_creation_requires_reauthentication_and_an_active_account() {
         (StatusCode::FORBIDDEN, Some("account_pending"))
     );
 
-    let (_, token) = app.active_user("pat_reauth").await;
+    let (_, token) = active_manager(&app, "pat_reauth").await;
     let (s, _) = create_token(&app, &token, json!({"name": "mcp"})).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
     let (s, v) = create_token(
@@ -407,6 +407,11 @@ async fn token_creation_asks_for_the_second_factor_when_enabled() {
         )
         .await;
     assert_eq!(s, StatusCode::OK);
+    sqlx::query("UPDATE users SET role = 'data_manager' WHERE id = ?")
+        .bind(ALICE)
+        .execute(&app.state.pool)
+        .await
+        .expect("grade");
     let (_, _, login) = app.login("alice_test", PASSWORD).await;
     let (_, _, pair) = app
         .anon(
@@ -434,7 +439,7 @@ async fn token_creation_asks_for_the_second_factor_when_enabled() {
 #[tokio::test]
 async fn token_lifecycle_list_use_revoke_and_audit() {
     let app = app().await;
-    let (uid, session) = app.active_user("pat_cycle").await;
+    let (uid, session) = active_manager(&app, "pat_cycle").await;
     let (id, pat) = new_pat(&app, &session, "Claude Code").await;
 
     let (s, _, list) = app.bearer(Method::GET, "/me/tokens", &session, None).await;
@@ -473,7 +478,7 @@ async fn token_lifecycle_list_use_revoke_and_audit() {
     let second = last_used().await.expect("updated");
     assert!(second > first);
 
-    let (_, other) = app.active_user("pat_autre").await;
+    let (_, other) = active_manager(&app, "pat_autre").await;
     let (s, _, _) = app
         .bearer(Method::DELETE, &format!("/me/tokens/{id}"), &other, None)
         .await;
@@ -544,7 +549,7 @@ async fn token_lifecycle_list_use_revoke_and_audit() {
 #[tokio::test]
 async fn at_most_five_active_tokens_per_account() {
     let app = app().await;
-    let (_, session) = app.active_user("pat_cinq").await;
+    let (_, session) = active_manager(&app, "pat_cinq").await;
     let mut ids = Vec::new();
     for n in 0..5 {
         ids.push(new_pat(&app, &session, &format!("jeton {n}")).await.0);
@@ -574,7 +579,7 @@ async fn at_most_five_active_tokens_per_account() {
 #[tokio::test]
 async fn expired_tokens_stop_working_and_leave_the_list() {
     let app = app().await;
-    let (_, session) = app.active_user("pat_expire").await;
+    let (_, session) = active_manager(&app, "pat_expire").await;
     let (s, v) = create_token(
         &app,
         &session,
@@ -609,7 +614,7 @@ async fn expired_tokens_stop_working_and_leave_the_list() {
 async fn tokens_die_with_password_change_reset_suspension_deletion_and_erasure() {
     let app = app().await;
 
-    let (_, session) = app.active_user("pat_mdp").await;
+    let (_, session) = active_manager(&app, "pat_mdp").await;
     let (_, pat) = new_pat(&app, &session, "a").await;
     let (s, _, _) = app
         .bearer(
@@ -622,7 +627,7 @@ async fn tokens_die_with_password_change_reset_suspension_deletion_and_erasure()
     assert_eq!(s, StatusCode::OK);
     assert_eq!(manifest_status(&app, &pat).await, StatusCode::UNAUTHORIZED);
 
-    let (uid, session) = app.active_user("pat_reset").await;
+    let (uid, session) = active_manager(&app, "pat_reset").await;
     let (_, pat) = new_pat(&app, &session, "b").await;
     let (s, v) = app
         .post(&format!("/admin/users/{uid}/reset-code"), ADMIN, json!({}))
@@ -638,7 +643,7 @@ async fn tokens_die_with_password_change_reset_suspension_deletion_and_erasure()
     assert_eq!(s, StatusCode::OK);
     assert_eq!(manifest_status(&app, &pat).await, StatusCode::UNAUTHORIZED);
 
-    let (uid, session) = app.active_user("pat_suspendu").await;
+    let (uid, session) = active_manager(&app, "pat_suspendu").await;
     let (_, pat) = new_pat(&app, &session, "c").await;
     let (s, v) = app
         .put(
@@ -658,7 +663,7 @@ async fn tokens_die_with_password_change_reset_suspension_deletion_and_erasure()
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(manifest_status(&app, &pat).await, StatusCode::UNAUTHORIZED);
 
-    let (_, session) = app.active_user("pat_depart").await;
+    let (_, session) = active_manager(&app, "pat_depart").await;
     let (_, pat) = new_pat(&app, &session, "d").await;
     let (s, _, _) = app
         .bearer(
@@ -671,7 +676,7 @@ async fn tokens_die_with_password_change_reset_suspension_deletion_and_erasure()
     assert_eq!(s, StatusCode::ACCEPTED);
     assert_eq!(manifest_status(&app, &pat).await, StatusCode::UNAUTHORIZED);
 
-    let (uid, session) = app.active_user("pat_efface").await;
+    let (uid, session) = active_manager(&app, "pat_efface").await;
     let (_, pat) = new_pat(&app, &session, "e").await;
     let (s, _, _) = app
         .bearer(
@@ -949,7 +954,7 @@ async fn walk_with_personal_token(app: &TestApp, pat: &str, write: bool) -> usiz
 #[tokio::test]
 async fn personal_tokens_open_only_their_scoped_routes() {
     let app = app().await;
-    let (_, session) = app.active_user("route_jeton").await;
+    let (_, session) = active_manager(&app, "route_jeton").await;
     let (_, pat) = new_pat(&app, &session, "portée").await;
     let checked = walk_with_personal_token(&app, &pat, false).await;
     assert!(checked > 70, "only {checked} route methods checked");
@@ -970,7 +975,12 @@ async fn personal_tokens_open_only_their_scoped_routes() {
 #[tokio::test]
 async fn data_surfaces_answer_an_active_member() {
     let app = app().await;
-    let (_, token) = app.active_user("membre_donnees").await;
+    let (id, token) = active_manager(&app, "membre_donnees").await;
+    sqlx::query("UPDATE users SET role = 'data_manager' WHERE id = ?")
+        .bind(&id)
+        .execute(&app.state.pool)
+        .await
+        .expect("grade");
     for path in [
         "/stats/summary",
         "/stats/years",
@@ -1076,4 +1086,14 @@ async fn migration_0014_keeps_accounts_and_their_history() {
         .await
         .expect("count");
     assert_eq!(left, 0);
+}
+
+async fn active_manager(app: &TestApp, pseudonym: &str) -> (String, String) {
+    let (id, token) = app.active_user(pseudonym).await;
+    sqlx::query("UPDATE users SET role = 'data_manager' WHERE id = ?")
+        .bind(&id)
+        .execute(&app.state.pool)
+        .await
+        .expect("grade");
+    (id, token)
 }

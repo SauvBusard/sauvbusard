@@ -52,7 +52,7 @@ Le projet est mené avec **LPO Meurthe-et-Moselle, Meuse, Vosges** (association 
 - **Carte communautaire** : observations et nids de tous, légende, filtres par espèce, statut de nid et période, fonds Plan IGN et orthophoto.
 - **Rejoindre une observation** : distance, cap, ouverture dans l'app de navigation du téléphone.
 - **Confiance** : votes sur les observations, recommandations entre observateurs.
-- **Rôles** : observateur, coordinateur de secteur, administrateur.
+- **Grades** : observateur (application seulement), observateur confirmé (application et site de base), manageur de données (site complet, corrections de tout le contenu avec la 2FA), administrateur ; responsabilité de secteur possible dès observateur confirmé.
 - **Modération** : règles de la communauté acceptées à l'inscription, signalement d'un contenu ou d'un compte, masquage d'un utilisateur, examen par un administrateur.
 - **Corbeille** de 90 jours avec restauration.
 
@@ -107,7 +107,7 @@ SauvBusard est conçu pour le RGPD, sans traceur ni publicité.
 - **Compte minimal** : un pseudonyme et un mot de passe, aucune adresse e-mail. Chaque compte est validé par un administrateur ; double authentification TOTP facultative (obligatoire pour l'administration) ; récupération par codes de secours.
 - **Vos droits dans l'app** : export de vos données, suppression du compte (délai de grâce de 28 jours) avec anonymisation ou effacement de vos contributions.
 - **Accès réservé aux membres vérifiés** : chaque compte est validé par un administrateur avec la carte d'adhérent LPO ; les positions ne sont jamais publiques.
-- **Contacts d'agriculteurs** : visibles du seul auteur et des coordinateurs, jamais exportés.
+- **Contacts d'agriculteurs** : visibles du seul auteur, des responsables du secteur, des manageurs de données et administrateurs en session 2FA, jamais exportés.
 
 Le détail des traitements, des durées de conservation et le contact figurent dans la [politique de confidentialité](docs/privacy.md).
 

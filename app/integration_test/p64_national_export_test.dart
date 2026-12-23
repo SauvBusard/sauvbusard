@@ -45,7 +45,7 @@ void main() {
     });
 
     await logoutViaSettings(tester);
-    await loginAs(tester, 'coord_chloe');
+    await loginAs(tester, 'gest_emma');
 
     await qaStep(tester, 'P64.03', 'Manageur de données : ouvrir l’export', () async {
       await tapQa(tester, 'shell.nav.nests');
@@ -60,6 +60,7 @@ void main() {
       if (previous.existsSync()) previous.deleteSync();
       await tapQa(tester, 'nests.national_export.scope.sector');
       await waitFor(tester, byQa('nests.national_export.sector.$sector'));
+      await tapQa(tester, 'nests.national_export.sector.$sector');
       await tapQa(tester, 'nests.national_export.submit');
       await waitFor(tester, byQa('share.done'));
       await expectTextIn(tester, 'share.done', contains('nids_2026.xlsx'));
@@ -72,7 +73,7 @@ void main() {
 
     await qaStep(tester, 'P64.05', 'API : type et nom du fichier', () async {
       final api = QaApi();
-      await api.login(tester, 'coord_chloe');
+      await api.login(tester, 'gest_emma');
       final response = await api.send(tester, 'GET', '/api/v1/exports/nests.xlsx?season=2026&scope=sector&sector_id=$sector');
       expect(response.status, 200);
       expect(response.headers['content-type'], startsWith(_xlsx));

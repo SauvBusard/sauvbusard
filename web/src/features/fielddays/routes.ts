@@ -1,6 +1,7 @@
 import CalendarCheckIcon from '@lucide/svelte/icons/calendar-check';
 import RouteIcon from '@lucide/svelte/icons/route';
 import type { RouteDef } from '../../app/types';
+import { canSeeEffort } from './access';
 import { TID } from './testids';
 
 export const routes: RouteDef[] = [
@@ -19,7 +20,7 @@ export const routes: RouteDef[] = [
     title: 'Effort de terrain',
     crumbs: [{ label: 'Terrain' }, { label: 'Effort de terrain' }],
     access: 'user',
-    roles: ['coordinator', 'admin'],
+    allow: canSeeEffort,
     nav: { group: 'field', icon: RouteIcon, order: 50, label: 'Effort de terrain', testid: TID.navEffort },
   },
 ];

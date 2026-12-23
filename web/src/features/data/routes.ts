@@ -9,6 +9,7 @@ export const routes: RouteDef[] = [
     title: 'Jeux de données',
     crumbs: [{ label: 'Analyse', path: '/analyse' }, { label: 'Jeux de données' }],
     access: 'user',
+    grade: 'data_manager',
     snapshot: true,
     nav: { group: 'analysis', icon: DownloadIcon, order: 90, testid: TID.nav, goKey: 'd' },
   },
@@ -18,6 +19,7 @@ export const routes: RouteDef[] = [
     title: 'Dictionnaire des colonnes',
     crumbs: [{ label: 'Analyse', path: '/analyse' }, { label: 'Jeux de données', path: '/donnees' }, { label: 'Dictionnaire' }],
     access: 'user',
+    grade: 'data_manager',
     snapshot: true,
   },
 ];

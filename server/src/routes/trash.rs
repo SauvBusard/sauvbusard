@@ -64,7 +64,7 @@ pub async fn admin_trash(
     AuthUser(actor): AuthUser,
     Query(p): Query<Params>,
 ) -> ApiResult<Json<Value>> {
-    actor.require_admin_session()?;
+    actor.require_content_session()?;
     let kind = match p.get("type") {
         None => None,
         Some(t) => Some(

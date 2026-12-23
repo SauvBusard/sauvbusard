@@ -50,7 +50,7 @@ export const PARAMS: Record<string, ParamSpec> = {
   marquage: { kind: 'list' },
   sexe: { kind: 'list' },
   type: { kind: 'enum', values: ['photo', 'video'] },
-  role: { kind: 'enum', values: ['observer', 'coordinator', 'admin'] },
+  role: { kind: 'enum', values: ['observer', 'confirmed_observer', 'data_manager', 'admin'] },
   carte: { kind: 'enum', values: ['not_required', 'missing', 'submitted', 'verified', 'requested'] },
   journal: { kind: 'enum', values: ['actions', 'telechargements'], default: 'actions' },
 };

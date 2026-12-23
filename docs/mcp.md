@@ -1,6 +1,6 @@
 # Serveur MCP pour assistants IA
 
-`mcp/` contient `sauvbusard-mcp`, un serveur MCP local (stdio) qui permet à Claude, Codex ou Mistral Vibe d'écrire et d'exécuter des requêtes SQL DuckDB sur les données SauvBusard et, avec un jeton autorisé à modifier, de gérer ses observations, nids, visites et poussins (création, modification, corbeille, restauration) avec exactement ses droits dans l'application. Les données sont réservées aux membres inscrits et validés : le serveur exige le jeton d'accès personnel du membre. Détails des outils et des garde-fous : [`mcp/README.md`](../mcp/README.md).
+`mcp/` contient `sauvbusard-mcp`, un serveur MCP local (stdio) qui permet à Claude, Codex ou Mistral Vibe d'écrire et d'exécuter des requêtes SQL DuckDB sur les données SauvBusard et, avec un jeton autorisé à modifier, de gérer ses observations, nids, visites et poussins (création, modification, corbeille, restauration) avec exactement ses droits dans l'application. Les données sont réservées aux membres inscrits et validés de grade manageur de données ou plus (`docs/architecture.md` §6 : IA et SQL sont réservés aux manageurs) : le serveur exige le jeton d'accès personnel du membre. Détails des outils et des garde-fous : [`mcp/README.md`](../mcp/README.md).
 
 ## Obtenir un jeton
 

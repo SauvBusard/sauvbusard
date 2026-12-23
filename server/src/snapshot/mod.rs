@@ -1,6 +1,7 @@
 use crate::app::AppState;
 use crate::auth::extract::SnapshotUser;
 use crate::config::Config;
+use crate::domain::actor::Role;
 use crate::domain::reference::{
     ADULT_IDENTITIES, BREEDING_INDICES, CHICK_SEXES, Codes, FARMER_AGREEMENTS, HABITATS,
     NEST_STATUSES, NEST_TYPES, PROTECTION_METHODS, SEXES, SHEET_TYPES, SPECIES, SPECIES_META,
@@ -360,6 +361,7 @@ async fn serve_file(
     UrlPath(name): UrlPath<String>,
     req_headers: HeaderMap,
 ) -> ApiResult<Response> {
+    actor.require_grade(Role::ConfirmedObserver)?;
     state
         .limiter
         .check(

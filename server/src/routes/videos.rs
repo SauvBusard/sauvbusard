@@ -61,7 +61,7 @@ async fn visible(state: &AppState, actor: &Actor, id: &str) -> ApiResult<SqliteR
     let ready = row.get::<String, _>("status") == "ready";
     let trashed = row.get::<Option<String>, _>("deleted_at").is_some()
         || parent_trashed(&mut conn, &row).await?;
-    if !ready || (trashed && !actor.is_admin()) {
+    if !ready || (trashed && !actor.manages_content()) {
         return Err(ApiError::not_found());
     }
     Ok(row)
@@ -213,8 +213,8 @@ pub async fn delete(
         .ok_or_else(ApiError::not_found)?;
     if row.get::<String, _>("status") == "uploading" {
         let author: Option<String> = row.get("author_id");
-        actor.guard_any_content(author.as_deref())?;
-        if !actor.is_author(author.as_deref()) && !actor.can_edit_any_content() {
+        actor.guard_foreign_content(author.as_deref(), None)?;
+        if !actor.is_author(author.as_deref()) && !actor.manages_content() {
             return Err(ApiError::forbidden("forbidden"));
         }
         erase_upload(&state, &id).await?;
@@ -255,7 +255,7 @@ pub async fn put_content(
         .ok_or_else(ApiError::not_found)?;
     if !actor.is_author(row.get::<Option<String>, _>("author_id").as_deref()) {
         return Err(
-            if row.get::<String, _>("status") == "ready" || actor.is_admin() {
+            if row.get::<String, _>("status") == "ready" || actor.manages_content() {
                 ApiError::forbidden("forbidden")
             } else {
                 ApiError::not_found()

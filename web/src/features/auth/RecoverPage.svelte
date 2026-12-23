@@ -1,11 +1,13 @@
 <script lang="ts">
   import { href, navigate } from '../../app/router.svelte';
   import { manager, problemMessage } from '../../lib/session/index.svelte';
+  import { isGradeRefusal } from '../../lib/session/problem';
   import Button from '../../lib/ui/Button.svelte';
   import { PASSWORD_RULES } from '../../lib/ui/autofill';
   import TextField from '../../lib/ui/TextField.svelte';
   import AuthCard from './AuthCard.svelte';
   import ErrorLine from './ErrorLine.svelte';
+  import GradeRefused from './GradeRefused.svelte';
   import { TID } from './testids';
 
   let login = $state('');
@@ -13,6 +15,7 @@
   let password = $state('');
   let busy = $state(false);
   let error = $state<string | null>(null);
+  let refused = $state(false);
   let touched = $state(false);
   const passwordError = $derived(touched && password.length > 0 && password.length < 10 ? '10 caractères minimum.' : null);
 
@@ -30,13 +33,17 @@
       if (result.kind === 'mfa') navigate(`/connexion?suite=${encodeURIComponent('/carte')}`, { replace: true });
       else navigate('/carte', { replace: true });
     } catch (err) {
-      error = problemMessage(err);
+      if (isGradeRefusal(err)) refused = true;
+      else error = problemMessage(err);
     } finally {
       busy = false;
     }
   }
 </script>
 
+{#if refused}
+  <GradeRefused />
+{:else}
 <AuthCard
   title="Mot de passe oublié"
   lead="Sans email : utilisez un de vos codes de secours, ou le code de réinitialisation donné de vive voix par un administrateur."
@@ -75,6 +82,7 @@
     <a href={href('/connexion')}>Retour à la connexion</a>
   {/snippet}
 </AuthCard>
+{/if}
 
 <style>
   form {

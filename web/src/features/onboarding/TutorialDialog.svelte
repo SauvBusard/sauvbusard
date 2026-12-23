@@ -7,6 +7,7 @@
   import { navigate } from '../../app/router.svelte';
   import { feedbackEnabled, openFeedback } from '../feedback/bus.svelte';
   import { FB } from '../feedback/testids';
+  import { gradeAtLeast } from '../../lib/session/grades';
   import { session } from '../../lib/session/index.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import ConfirmDialog from '../../lib/ui/ConfirmDialog.svelte';
@@ -40,7 +41,7 @@
 
   let confirmReset = $state(false);
 
-  const facts = $derived({ totpEnabled: session.me?.totp_enabled === true });
+  const facts = $derived({ totpEnabled: session.me?.totp_enabled === true, sql: gradeAtLeast(session.me, 'data_manager') });
   const prog = $derived(progress(onboarding.data, facts));
   const approved = $derived(session.me?.status === 'active' && !session.gate);
   const checklistHere = $derived(approved && !prog.complete && !showDock(onboarding.data, facts, onboarding.auto, approved));

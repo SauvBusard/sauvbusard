@@ -1,9 +1,9 @@
 {
   "users": [
     {"id": "01900000-0000-7000-8000-000000000001", "pseudonym": "admin_test", "password": "fixture-password-1", "role": "admin", "totp_secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "created_at": "2026-01-01T00:00:00Z"},
-    {"id": "01900000-0000-7000-8000-000000000002", "pseudonym": "coord_test", "password": "fixture-password-1", "role": "coordinator", "created_at": "2026-01-01T00:00:00Z"},
-    {"id": "01900000-0000-7000-8000-000000000003", "pseudonym": "alice_test", "display_name": "Alice Fictive", "password": "fixture-password-1", "role": "observer", "created_at": "2026-01-01T00:00:00Z"},
-    {"id": "01900000-0000-7000-8000-000000000004", "pseudonym": "bob_test", "password": "fixture-password-1", "role": "observer", "created_at": "2026-01-01T00:00:00Z"}
+    {"id": "01900000-0000-7000-8000-000000000002", "pseudonym": "coord_test", "password": "fixture-password-1", "role": "confirmed_observer", "created_at": "2026-01-01T00:00:00Z"},
+    {"id": "01900000-0000-7000-8000-000000000003", "pseudonym": "alice_test", "display_name": "Alice Fictive", "password": "fixture-password-1", "role": "confirmed_observer", "created_at": "2026-01-01T00:00:00Z"},
+    {"id": "01900000-0000-7000-8000-000000000004", "pseudonym": "bob_test", "password": "fixture-password-1", "role": "confirmed_observer", "created_at": "2026-01-01T00:00:00Z"}
   ],
   "sectors": [
     {

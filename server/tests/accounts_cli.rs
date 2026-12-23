@@ -164,7 +164,7 @@ async fn seed_accepts_status_totp_and_recovery_codes() {
     let doc = json!({"users": [
         {"id": uid(1), "pseudonym": "attente_seed", "password": PASSWORD, "status": "pending", "registration_note": "note fictive"},
         {"id": uid(4), "pseudonym": "refuse_seed", "password": PASSWORD, "status": "rejected", "status_reason": "Compte de test refusé"},
-        {"id": uid(2), "pseudonym": "totp_seed", "password": PASSWORD, "role": "coordinator", "totp_secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "recovery_codes": ["abcd-efgh-ijkl"]},
+        {"id": uid(2), "pseudonym": "totp_seed", "password": PASSWORD, "role": "data_manager", "totp_secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "recovery_codes": ["abcd-efgh-ijkl"]},
         {"id": uid(3), "pseudonym": "ancien_seed", "password": PASSWORD, "created_at": "2025-01-01T00:00:00Z"},
     ]});
     seed::run(&app.state, &doc).await.unwrap();

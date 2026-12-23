@@ -4,8 +4,9 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './support/step'
 import { test as mockTest, expect as mockExpect, T, TOTP, signIn } from './support/mock'
 import { download, tid } from './support/web'
+import { sessionToken } from './support/card'
 import { apiUrl, ids, password } from './support/seed'
-import { freshTotp, login, logout } from './support/real'
+import { TOTP_SECRET_EMMA, freshTotp, login, logout } from './support/real'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const api = `${apiUrl}/api/v1`
@@ -61,20 +62,20 @@ async function exportFrom(page: Page, scope: 'all' | 'sector', season: number, s
 
 mockTest('P63 Export au format national (Excel), cas simulés @web-mock', async ({ page, mock, step }) => {
   mockTest.setTimeout(180_000)
-  await step('P63.01', 'Observateur : action absente des Nids, réservée sur Jeux de données', async () => {
+  await step('P63.01', 'Observateur confirmé : action absente des Nids, Jeux de données réservés aux manageurs', async () => {
     await signIn(page, 'obs_alice')
     await page.goto('/nids')
     await mockExpect(T(page, 'ws')).toBeVisible()
     await mockExpect(T(page, 'national_export.open')).toHaveCount(0)
     await page.goto('/donnees')
-    await mockExpect(T(page, 'national_export.reserved')).toHaveText('Réservé aux manageurs de données et aux administrateurs.')
+    await mockExpect(T(page, 'shell.grade_insufficient')).toBeVisible()
     await mockExpect(T(page, 'national_export.open')).toHaveCount(0)
     mockExpect(mock.callsTo('GET', '/exports/national-template')).toHaveLength(0)
   })
 
-  await step('P63.02', 'Coordinateur : secteur obligatoire, téléchargement nids_2026.xlsx', async () => {
+  await step('P63.02', 'Manageur de données : secteur obligatoire, téléchargement nids_2026.xlsx', async () => {
     await mockLogout(page)
-    await signIn(page, 'coord_chloe')
+    await signIn(page, 'gest_emma', { code: TOTP })
     await page.goto('/donnees')
     await exportFrom(page, 'sector', 2026)
     await T(page, 'national_export.sector').selectOption('')
@@ -171,7 +172,7 @@ mockTest('P63 Export au format national (Excel), cas simulés @web-mock', async 
 test('P63 Export au format national (Excel) sur le serveur réel @web', async ({ page, step }) => {
   const season = 2026
 
-  await step('P63.10', 'Observateur : pas d’action dans les Nids, API refusée (403 national_export_forbidden)', async () => {
+  await step('P63.10', 'Observateur confirmé et responsable de secteur : pas d’action dans les Nids, API refusée (403 national_export_forbidden)', async () => {
     await login(page, 'obs_alice')
     await expect(tid(page, 'topbar.account')).toBeVisible()
     await page.goto('/nids')
@@ -182,11 +183,15 @@ test('P63 Export au format national (Excel) sur le serveur réel @web', async ({
     const refused = await fetch(`${api}/exports/nests.xlsx?season=${season}`, { headers: { authorization: `Bearer ${access_token}` } })
     expect(refused.status).toBe(403)
     expect((await refused.json()).code).toBe('national_export_forbidden')
+    const coord = await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'coord_chloe', password }) })
+    const sectorRefused = await fetch(`${api}/exports/nests.xlsx?season=${season}`, { headers: { authorization: `Bearer ${(await coord.json()).access_token}` } })
+    expect(sectorRefused.status).toBe(403)
+    expect((await sectorRefused.json()).code).toBe('national_export_forbidden')
     await logout(page)
   })
 
-  await step('P63.11', 'Coordinateur : export de tous les nids de la saison depuis les Nids, classeur Excel', async () => {
-    await login(page, 'coord_chloe')
+  await step('P63.11', 'Manageur de données : export de tous les nids de la saison depuis les Nids, classeur Excel', async () => {
+    await login(page, 'gest_emma', { code: await freshTotp(TOTP_SECRET_EMMA) })
     await expect(tid(page, 'topbar.account')).toBeVisible()
     await page.goto('/nids')
     await expect(tid(page, 'national_export.open')).toBeEnabled()
@@ -224,7 +229,7 @@ test('P63 Export au format national (Excel) sur le serveur réel @web', async ({
     const volunteers = days.filter((d) => !d.staff).sort((a, b) => a.day.localeCompare(b.day))
     expect(volunteers.length).toBeGreaterThan(0)
     expect(volunteers.length).toBeLessThanOrEqual(44)
-    const exported = await fetch(`${api}/exports/nests.xlsx?season=${season}&scope=sector&sector_id=${sector}`, { headers: await auth() })
+    const exported = await fetch(`${api}/exports/nests.xlsx?season=${season}&scope=sector&sector_id=${sector}`, { headers: { authorization: `Bearer ${await sessionToken(page.context())}` } })
     expect(exported.status).toBe(200)
     let files = unzip(Buffer.from(await exported.arrayBuffer()))
     if (!files.has('xl/workbook.xml')) files = unzip(files.get(`nids_${season}_1.xlsx`)!)

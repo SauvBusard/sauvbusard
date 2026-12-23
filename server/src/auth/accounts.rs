@@ -82,6 +82,28 @@ pub async fn event(
     Ok(())
 }
 
+pub async fn grade_event(
+    conn: &mut SqliteConnection,
+    user_id: &str,
+    kind: &str,
+    actor_id: &str,
+    at: &str,
+    role: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO account_events (id, user_id, kind, actor_id, at, target_type, target_id) VALUES (?, ?, ?, ?, ?, 'grade', ?)",
+    )
+    .bind(uuid::Uuid::now_v7().to_string())
+    .bind(user_id)
+    .bind(kind)
+    .bind(actor_id)
+    .bind(at)
+    .bind(role)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 pub async fn moderation_event(
     conn: &mut SqliteConnection,
     user_id: &str,

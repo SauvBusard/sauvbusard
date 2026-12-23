@@ -6,7 +6,7 @@ import 'nest_record.dart';
 bool hasSectorAuthority(Me me, NestRecord nest) {
   if (canEditAnyContent(me)) return true;
   final sector = nest.sectorId;
-  return me.role == 'coordinator' &&
+  return me.isSectorResponsible &&
       sector != null &&
       me.coordinatorSectorIds.contains(sector);
 }

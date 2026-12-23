@@ -20,7 +20,8 @@
   import { invalidate, mutate, useQuery } from '../../lib/data';
   import { lightboxItems, openLightbox } from '../../lib/media';
   import { problemMessage, session } from '../../lib/session/index.svelte';
-  import { coordinatesSector, isAdminViewer, isAuthor, needsAdminMfa, viewerOf } from '../../lib/table/access';
+  import { coordinatesSector, isAuthor, needsAdminMfa, viewerOf } from '../../lib/table/access';
+  import { gradeAtLeast } from '../../lib/session/grades';
   import { breedingLabel, fullReference, labelOf, loadFullReference, speciesLabel } from '../../lib/table/reference.svelte';
   import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -59,7 +60,7 @@
   const viewer = $derived(viewerOf(session.me));
   const detail = $derived(query.data);
   const view = $derived(detail ? observationView(detail, viewer) : null);
-  const canHistory = $derived(!!detail && !!viewer && (isAuthor(viewer, detail) || isAdminViewer(viewer) || coordinatesSector(viewer, detail)));
+  const canHistory = $derived(!!detail && !!viewer && (isAuthor(viewer, detail) || gradeAtLeast(viewer, 'data_manager') || coordinatesSector(viewer, detail)));
   const notFound = $derived(query.error instanceof ApiError && query.error.status === 404);
 
   let tab = $state('details');

@@ -104,7 +104,7 @@ final _cases = <_Case>[
     () => const AdminUserScreen(id: 'u-active'),
     modes: [SbMode.light],
     height: 2800,
-    act: (tester) => _tapKey(tester, AdminKeys.roleOption('coordinator')),
+    act: (tester) => _tapKey(tester, AdminKeys.roleOption('data_manager')),
   ),
   _Case(
     'user_suspended',

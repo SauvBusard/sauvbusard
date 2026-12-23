@@ -51,7 +51,7 @@ test('P54 Snapshot réservé aux membres validés sur le serveur réel @web', as
   })
 
   await step('P54.33', 'Jeton d’accès : snapshot oui, API non, puis révocation', async () => {
-    await login(page, 'obs_alice', { next: '/compte/securite' })
+    await login(page, 'admin_sans2fa', { next: '/compte/securite' })
     await tid(page, 'account.tokens.create').click()
     await tid(page, 'account.tokens.name').fill('qa réel')
     await tid(page, 'account.tokens.password').fill(password)

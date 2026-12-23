@@ -28,28 +28,30 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 
 ### Jeu de données (`qa/seed/dataset.json`, entièrement fictif)
 
-| Pseudonyme | Email | Rôle | Particularité |
+| Pseudonyme | Email | Grade | Particularité |
 |---|---|---|---|
-| `obs_alice` | alice@example.test | observer | compte de 60 jours, 6 observations dont `OBS_ALICE_1`, éligible au vote |
-| `obs_bruno` | bruno@example.test | observer | auteur de `OBS_BRUNO_PUBLIC` (indice 1), `OBS_BRUNO_SENSIBLE` (indice 6), du nid `NEST_BRUNO` (protégé, dans `SECTOR_NORD`, contact agriculteur « Agriculteur Fictif 00 00 00 00 00 ») |
-| `coord_chloe` | chloe@example.test | coordinator | coordinatrice de `SECTOR_NORD` |
+| `obs_alice` | alice@example.test | confirmed_observer | compte de 60 jours, 6 observations dont `OBS_ALICE_1`, éligible au vote |
+| `obs_bruno` | bruno@example.test | confirmed_observer | auteur de `OBS_BRUNO_PUBLIC` (indice 1), `OBS_BRUNO_SENSIBLE` (indice 6), du nid `NEST_BRUNO` (protégé, dans `SECTOR_NORD`, contact agriculteur « Agriculteur Fictif 00 00 00 00 00 ») |
+| `coord_chloe` | chloe@example.test | confirmed_observer | responsable du secteur `SECTOR_NORD` |
 | `admin_dan` | dan@example.test | admin | salarié (`staff`), journée de terrain `FIELD_DAY_DAN_1` sans secteur (P69) |
-| `obs_novice` | novice@example.test | observer | créé le jour même, 0 observation (vote non compté) |
-| `obs_ancien` | ancien@example.test | observer | a accepté la politique `2025-01-01` seulement |
-| `obs_partant`, `obs_partant2` | partant@example.test, partant2@example.test | observer | suppressions de compte ; `obs_partant` a des observations anciennes |
+| `obs_novice` | novice@example.test | confirmed_observer | créé le jour même, 0 observation (vote non compté) |
+| `obs_ancien` | ancien@example.test | confirmed_observer | a accepté la politique `2025-01-01` seulement |
+| `obs_partant`, `obs_partant2` | partant@example.test, partant2@example.test | confirmed_observer | suppressions de compte ; `obs_partant` a des observations anciennes |
 | `obs_attente` | — | observer | compte `pending` avec note de présentation « Bénévole fictif du groupe local » |
 | `obs_attente2` | — | observer | compte `pending`, validé ou refusé par le tableau de bord (P32) |
 | `obs_attente_vieux` | — | observer | compte `pending` créé il y a 20 jours (compte mort « en attente ») |
 | `obs_refuse` | — | observer | compte `rejected`, motif « Compte de test refusé » |
-| `obs_suspendu` | — | observer | compte `suspended` |
-| `obs_temoin1`, `obs_temoin2` | — | observer | comptes actifs ; chacun a déjà signalé la photo `PHOTO_BRUNO_1` (photo du seed, auteur `obs_bruno`, sur `OBS_BRUNO_PUBLIC`), motif `inappropriate` |
-| `obs_regles` | — | observer | compte actif, a accepté les règles `2026-01-01` seulement (antérieures à `TERMS_VERSION`) |
+| `obs_suspendu` | — | confirmed_observer | compte `suspended` |
+| `obs_temoin1`, `obs_temoin2` | — | confirmed_observer | comptes actifs ; chacun a déjà signalé la photo `PHOTO_BRUNO_1` (photo du seed, auteur `obs_bruno`, sur `OBS_BRUNO_PUBLIC`), motif `inappropriate` |
+| `obs_regles` | — | confirmed_observer | compte actif, a accepté les règles `2026-01-01` seulement (antérieures à `TERMS_VERSION`) |
 | `admin_sans2fa` | — | admin | compte actif sans 2FA (P45 : l'administration exige l'activation) |
 | `obs_carte` | — | observer | compte `pending`, carte `submitted` (`membership_card.jpg`), note « Bénévole fictif, carte jointe » (P51) |
 | `obs_sans_carte` | — | observer | compte `pending`, carte `missing` (P51) |
 | `obs_carte_demandee` | — | observer | compte `pending`, carte `requested` (motif `unreadable`, fichier conservé) (P51) |
-| `obs_carte_active` | — | observer | compte `active`, carte `submitted` (`membership_card_2.jpg`), vérifiée une première fois il y a 400 jours par `admin_dan` (P51) |
-| `obs_carte_expiree` | — | observer | compte `active`, carte `verified` par `admin_dan` (P51) |
+| `obs_carte_active` | — | confirmed_observer | compte `active`, carte `submitted` (`membership_card_2.jpg`), vérifiée une première fois il y a 400 jours par `admin_dan` (P51) |
+| `obs_carte_expiree` | — | confirmed_observer | compte `active`, carte `verified` par `admin_dan` (P51) |
+| `obs_terrain` | — | observer | application seulement : le site refuse sa connexion (P74) |
+| `gest_emma` | — | data_manager | 2FA active (secret TOTP fixe, `qa/seed/README.md`) : site complet, corrige le contenu des autres (P74) |
 
 Fichiers ajoutés pour le web : `qa/fixtures/serie.tsv` (5 lignes de saisie en série, dont une espèce « BSM » et une heure vide), `qa/fixtures/local.csv` (3 lignes fictives), `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid d'`obs_alice`), `qa/images/blurry.jpg`, `qa/media/harrier.heic`.
 
@@ -57,7 +59,7 @@ Cartes d'adhérent du seed : images fictives générées par `qa/seed/images.mjs
 
 Mot de passe commun : `Busard-QA-2026!`. Ids fixes dans `qa/seed/ids.json`. En plus : ~200 observations et ~40 nids sur 2023-2026 dans les départements 54, 55, 88 pour les stats. Les valeurs attendues des stats sont calculées une fois et stockées dans `qa/seed/expected.json`.
 
-Comptes sans email (architecture.md §8) : la connexion se fait par pseudonyme ; la colonne « Email » ci-dessus n'est plus saisie ni stockée. Tous les comptes du seed sont `active` sauf indication contraire. `admin_dan` a la 2FA active avec un secret TOTP fixe (`qa/seed/ids.json`, QA seulement) ; `obs_alice` et `obs_bruno` ont 10 codes de secours connus du seed.
+Comptes sans email (architecture.md §8) : la connexion se fait par pseudonyme ; la colonne « Email » ci-dessus n'est plus saisie ni stockée. Tous les comptes du seed sont `active` sauf indication contraire. `admin_dan` et `gest_emma` ont la 2FA active avec un secret TOTP fixe (`qa/seed/README.md`, QA seulement) ; `obs_alice` et `obs_bruno` ont 10 codes de secours connus du seed.
 
 ### Faux matériel (`BUSARD_FAKE_DEVICE=true` ou overrides de test)
 
@@ -285,6 +287,8 @@ Les statistiques exigent un compte validé. Test widget `stats_members_only_test
 
 ### P15 Export CSV — app
 
+Compte `gest_emma` (manageur de données) : les exports nationaux lui sont réservés (P74.12 pour un observateur).
+
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Télécharger les observations (CSV) ; la carte d'export porte la mention d'usage | « ne partagez pas les positions des nids » ; « observations.csv » | `shell.nav.stats`, `stats.screen`, `stats.exports.notice`, `stats.export_csv.observations`, `share.done` |
@@ -355,7 +359,7 @@ Connecté en `obs_alice` (les données sont réservées aux membres validés).
 | 2 | Alice : la fiche | « exacte » ; « B-01 · Lieu fictif Bruno » ; « 54395 » ; `nest_detail.farmer_contact` absent ; `nest_detail.edit` absent ; `nest_detail.transition.failed` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision`, `nest_detail.info` |
 | 3 | coord_chloe ouvre NEST_BRUNO | « exacte » ; « Agriculteur Fictif » | `shell.nav.map`, `map.popup.open`, `nest_detail.screen`, `nest_detail.precision`, `nest_detail.farmer_contact`, `nest_detail.transition.failed` |
 | 4 | Chloé ouvre un nid hors secteur | « exacte » ; `nest_detail.farmer_contact` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision` |
-| 5 | Alice : bordereau exact accordé, sans contact agriculteur | HTTP 200 ; « Lieu fictif Bruno » ; « Agriculteur Fictif » absent | — |
+| 5 | Alice : bordereau exact accordé, sans contact agriculteur | Export national exact : 403 `grade_insufficient` ; bordereau du nid de Bruno : HTTP 200, « Lieu fictif Bruno », « Agriculteur Fictif » absent | — |
 
 ### P21 Erreurs et cas limites — app
 
@@ -716,7 +720,7 @@ Connectée `coord_chloe`, puis `obs_alice` à l'étape 9, puis de nouveau la coo
 | 4 | Ligne vide des poussins : bague `FRP-0200`, sexe « Mâle probable », aile `98`, baguage du jour | Aperçu « 14 jours » avant l'enregistrement ; ligne avec âge et date de naissance | `nest.chicks.new`, `nest.chicks.age_preview`, `nest.chicks.row.<i>` |
 | 5 | Modifier en ligne le poids du poussin, puis « Annuler » | Valeur revenue | `nest.chicks.cell.<id>.weight_g`, `toast.undo` |
 | 6 | Onglet « Fiche complète » : culture « Orge d'hiver », œufs `12` | Enregistré ; avertissement non bloquant « Valeur inhabituelle » | `nest.tab.form`, `nest.form.habitat`, `nest.form.eggs_count`, `nest.form.warning` |
-| 7 | « Bordereau exact (CSV) » | CSV téléchargé ; (test) colonnes exactes de `docs/analytics.md`, aucune colonne agriculteur ; ligne d'audit `export` | `nest.export_exact` |
+| 7 | « Bordereau exact (CSV) » (bordereau du secteur, responsable du secteur ou manageur de données) | CSV téléchargé ; (test) colonnes exactes de `docs/analytics.md`, aucune colonne agriculteur ; ligne d'audit `export` | `nest.export_exact` |
 | 8 | `/nids`, cocher deux nids protégés du secteur, « Transition » > « Jeunes à l'envol », appliquer | Deux statuts changés ; (test) historique enregistré pour chacun | `ws.actions.transition`, `batch_transition.option.fledged`, `batch_transition.apply` |
 | 9 | `obs_alice` ouvre `/nids/NEST_BRUNO` | Lieu-dit, code national et position exacte (mini-carte « Position exacte du nid ») visibles ; pas de contact agriculteur ; ni modification ni transition | `nest.screen`, `minimap`, `nest.farmer_contact` (absent), `nest.transition` (absent) |
 | 10 | Coordinatrice : `/nids/nouveau` ; lire « Type de fiche » ; ouvrir les listes « Type de nid », « Méthode de protection » et « Type de culture » | Le choix « Couple cantonné (sans œufs ni poussins) » porte le code « CPL » en petit et aucun choix ne s'appelle « CPL » ; chaque option de ces trois listes a un libellé en clair différent de son code (le code, s'il existe, est un repère en petit à droite : « Élevage au taquet » · Taquet, « Centre de soins » · CDS) ; le champ s'intitule « Type de culture », jamais « Milieu de nidification » | `entry.nest.sheet_type`, `entry.nest.sheet_type.<code>`, `entry.nest.nest_type`, `entry.nest.nest_type.option.<code>`, `entry.nest.protection_method`, `entry.nest.protection_method.option.<code>`, `entry.nest.habitat`, `entry.nest.habitat.option.<code>` |
@@ -808,10 +812,10 @@ Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou
 | # | Action | Attendu | testid |
 |---|---|---|---|
 | 1 | Anonyme : `/analyse`, `/analyse/phenologie`, `/sql`, `/donnees`, `/donnees/dictionnaire`, puis `/nids/NEST_BRUNO` et `/admin` ; puis `/regles`, `/a-propos`, `/confidentialite` | Les données, le nid et l'administration redirigent vers la connexion (`suite=`), aucune requête vers le snapshot ; les trois pages légales s'ouvrent | `analysis.screen` (absent), `data.screen` (absent), `auth.login.screen` |
-| 2 | `obs_alice` : `/admin` | « Accès réservé aux administrateurs » ; (test) aucun morceau JS d'administration téléchargé | `admin.forbidden` |
+| 2 | `obs_alice` (observateur confirmé) : `/admin` | « Accès réservé aux administrateurs » ; (test) aucun morceau JS d'administration téléchargé | `admin.forbidden` |
 | 3 | `obs_alice` : palette, taper le lieu-dit de `NEST_BRUNO` (`qa/seed/dataset.json`) | `NEST_BRUNO` trouvé | `palette.input`, `palette.result.0` |
-| 4 | `coord_chloe` : même recherche | `NEST_BRUNO` trouvé | `palette.result.0` |
-| 5 | `coord_chloe` : un nid hors de son secteur | Position exacte, code national et lieu-dit visibles, bordereau exact proposé ; ni contact ni modification | `nest.screen`, `minimap`, `nest.export_exact`, `nest.farmer_contact` (absent), `nest.edit` (absent) |
+| 4 | `coord_chloe` (observateur confirmé, responsable de `SECTOR_NORD`) : même recherche | `NEST_BRUNO` trouvé | `palette.result.0` |
+| 5 | `coord_chloe` : un nid hors de son secteur | Position exacte, code national et lieu-dit visibles ; ni bordereau du secteur, ni contact, ni modification | `nest.screen`, `minimap`, `nest.export_exact` (absent), `nest.farmer_contact` (absent), `nest.edit` (absent) |
 | 6 | `coord_chloe` : `/nids` puis `/observations`, exporter le tableau en CSV | (test) aucune colonne `farmer_contact`, aucun contact agriculteur dans le fichier | `grid.export_csv` |
 | 7 | `admin_sans2fa` : connexion, `/admin` | Groupe Administration visible ; page « Double authentification requise » avec « Activer maintenant » ; (test) `GET /admin/summary` → 403 `mfa_enrolment_required` | `admin.mfa_required`, `admin.mfa_required.enable` |
 | 8 | `admin_dan` : « Journal » > « Téléchargements » | Uniquement des lignes d'export (fichiers `.csv`), dont celles de `coord_chloe` ; URL `journal=telechargements` | `admin.audit.tab.downloads`, `admin.audit.row.0` |
@@ -833,17 +837,17 @@ Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou
 | 11 | Ouvrir une ligne avec `Entrée` puis presser `e` avant la fin du chargement de la fiche (réponse retenue) | Aucune navigation tant que la fiche charge ; dès qu'elle est prête, le formulaire `/observations/<id>/modifier` s'ouvre | `grid.row.<id>`, `panel.obs` |
 | 12 | `/nids/nouveau` : « ? » de « Type de nid » en clair puis en sombre ; (390) idem ; (390) puis zoom 200 % sur `/glossaire` | Texte de la bulle à un contraste ≥ 4,5 dans les deux thèmes ; la bulle reste dans la fenêtre à 390 px ; aucun défilement horizontal sur `/glossaire` | `glossary.help.<id>`, `glossary.popover`, `glossary.screen` |
 
-### P47 Secteurs et coordinateurs — web
+### P47 Secteurs et responsables — web
 
 Connecté `admin_dan` (session 2FA). Fichier `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid du seed d'`obs_alice`).
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | « Secteurs » | Carte avec `SECTOR_NORD`, liste : nom, coordinateurs (`coord_chloe`), nids de la saison | `admin.nav.sectors`, `admin.sectors.map`, `admin.sectors.row.<id>` |
+| 1 | « Secteurs » | Carte avec `SECTOR_NORD`, liste : nom, responsables (`coord_chloe`), nids de la saison | `admin.nav.sectors`, `admin.sectors.map`, `admin.sectors.row.<id>` |
 | 2 | « Importer un GeoJSON » : déposer `secteur_sud.geojson`, propriété du nom `nom`, « Enregistrer » | Aperçu sur la carte, puis secteur « Sud » listé | `admin.sectors.import`, `admin.sectors.import.name_property`, `admin.sectors.import.save` |
-| 3 | Coordinateurs du secteur Sud : ajouter `obs_bruno` | (test) Bruno a le rôle `coordinator` avec ce secteur ; (test) le nid d'Alice du secteur Sud est exact pour Bruno | `admin.sectors.coordinators.<id>` |
+| 3 | Responsables du secteur Sud : ajouter `obs_bruno` | (test) Bruno garde son grade `confirmed_observer` avec ce secteur ; (test) Bruno voit le contact agriculteur du nid d'Alice du secteur Sud | `admin.sectors.coordinators.<id>` |
 | 4 | Renommer « Sud » en « Sud fictif » ; puis « Supprimer », confirmer | Liste à jour ; (test) le nid n'a plus de secteur | `admin.sectors.rename.<id>`, `admin.sectors.delete.<id>`, `admin.confirm` |
-| 5 | « Utilisateurs » > fiche `obs_bruno` > rôle « Observateur » | Rôle mis à jour, secteurs vidés | `admin.user.role` |
+| 5 | « Utilisateurs » > fiche `obs_bruno` > grade « Observateur » | Grade mis à jour, secteurs vidés | `admin.user.role` |
 | 6 | « Journal » | `sector_created`, `sector_updated`, `sector_deleted`, `role_changed` par `admin_dan` | `admin.audit.row.0` |
 
 ### P48 Sessions actives, conflit, corbeille, journal des téléchargements, fiche exacte, quota — web
@@ -929,7 +933,7 @@ Cible `web` (serveur réel, `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true` par dé
 | 23 | (390) File des validations puis visionneuse de `obs_carte_demandee` | Visionneuse plein écran (390 × 844) ; image rendue ; « Refuser », « Demander une nouvelle carte », « Pivoter » et « Fermer » entièrement dans la fenêtre | `admin.approvals.card.<id>`, `admin.approvals.view_card.<id>`, `admin.card_viewer.dialog`, `admin.card_viewer.request`, `admin.card_viewer.reject`, `admin.card_viewer.close`, `admin.card_viewer.rotate` |
 | 24 | Inscription `qa_carte2_<run>` avec carte, envoi coupé en 503, puis (test) route rétablie, « Réessayer » | « Carte d'adhérent envoyée. » et « Réessayer » disparu ; (test) `GET /me` `submitted` ; écran d'attente « Carte d'adhérent envoyée le … » | `auth.register.card.input`, `auth.recovery_codes.card_retry`, `auth.recovery_codes.card_status`, `gate.pending.card.status` |
 | 25 | (test) Envois répétés de ce compte ; `DELETE /me` sans `immediate` ; `GET /me/membership-card` ; lecture admin ; `POST /me/deletion/cancel` | 429 `rate_limited` avant le onzième envoi ; 202 ; 403 `account_deletion_pending` ; carte toujours stockée et lisible par l'administrateur ; annulation 200, carte de nouveau lisible | — |
-| 26 | Se connecter `obs_carte_demandee` (compte `pending`, carte demandée) ; envoyer `membership_card_2.jpg` ; `admin_dan` : « Validations », « Valider » | « Un administrateur demande une nouvelle carte d'adhérent : Carte non valide (autre association ou autre document). », « Envoyer une nouvelle carte » puis « Carte d'adhérent envoyée le … » ; la ligne montre « Carte à vérifier » et « Valider » est actif ; après validation, compte `active`, carte `verified` ; le titulaire arrive sur la carte après rechargement | `gate.pending.card.status`, `gate.pending.card.pick`, `gate.pending.card.input`, `gate.pending.card.send`, `admin.approvals.card.<id>`, `admin.approvals.approve.<id>` |
+| 26 | Se connecter `obs_carte_demandee` (compte `pending`, carte demandée) ; envoyer `membership_card_2.jpg` ; `admin_dan` : « Validations », grade « Observateur confirmé », « Valider » | « Un administrateur demande une nouvelle carte d'adhérent : Carte non valide (autre association ou autre document). », « Envoyer une nouvelle carte » puis « Carte d'adhérent envoyée le … » ; la ligne montre « Carte à vérifier » et « Valider » est actif ; après validation, compte `active`, carte `verified` ; le titulaire arrive sur la carte après rechargement | `gate.pending.card.status`, `gate.pending.card.pick`, `gate.pending.card.input`, `gate.pending.card.send`, `admin.approvals.card.<id>`, `admin.approvals.approve.<id>` |
 | 27 | Fiche du compte refusé `qa_carte_<run>` : « Effacer… », saisir le pseudonyme, confirmer | Compte introuvable ; (test) un fichier de moins dans le stockage QA, carte 404 | `admin.user.card`, `admin.user.erase`, `admin.confirm.typed`, `admin.confirm` |
 | 28 | (web-mock) `obs_attente` : à chaque code de refus de `PUT /me/membership-card` (413 `payload_too_large`, 422 `media_unsupported_format`, 409 `membership_card_not_expected`, 429 `rate_limited`, 507 `storage_full`), envoyer une carte | Message de `reference.md` : « Image trop lourde (1,5 Mo au plus)… », « Image refusée : choisissez une autre photo de votre carte. », « Votre compte n'attend pas de carte d'adhérent. », « Trop d'envois rapprochés… », « Le serveur est plein… » ; « Réessayer » visible | `gate.pending.card.input`, `gate.pending.card.send`, `gate.pending.card.error`, `gate.pending.card.retry` |
 | 29 | (web-mock) Dix envois déjà faits dans l'heure, onzième envoi | « Trop d'envois rapprochés. Réessayez dans quelques minutes. » ; carte toujours `missing` | `gate.pending.card.error` |
@@ -957,7 +961,7 @@ Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 28.
 | 9 | Session morte (refus du renouvellement), posée une fois terminées les requêtes de fond de `/compte` (`/me/trash`, `/me/views`), puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
 | 10 | Compte suspendu pendant la session, puis ouvrir l'analyse | « Accès aux données non autorisé » (403 `account_suspended`), lien vers le compte, aucune donnée | `app.error`, `app.error.account` |
 | 11 | Requêtes snapshot coupées (hors ligne), ouvrir l'analyse ; rétablir et « Réessayer » | « Connexion impossible… » puis tuiles | `app.error`, `analysis.screen` |
-| 20 | `obs_alice` : Compte > Sécurité, section « Jetons d'accès » | Texte « seulement si vous le cochez » (lecture par défaut, modification sur option) ; état vide ; « Créer un jeton » actif | `account.tokens`, `account.tokens.empty`, `account.tokens.create` |
+| 20 | `obs_alice` promue manageuse de données (les jetons, outils IA et SQL, sont réservés aux manageurs) : Compte > Sécurité, section « Jetons d'accès » | Texte « seulement si vous le cochez » (lecture par défaut, modification sur option) ; état vide ; « Créer un jeton » actif | `account.tokens`, `account.tokens.empty`, `account.tokens.create` |
 | 21 | « Créer un jeton » : nom « assistant MCP », durée 1 an, mauvais mot de passe | Bouton inactif tant que nom ou mot de passe manquent ; case « Autoriser la modification de mes données (MCP) » décochée, pas d'avertissement ; erreur « incorrect » ; aucun jeton créé | `account.tokens.dialog`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.write`, `account.tokens.write_warning`, `account.tokens.password`, `account.tokens.submit`, `account.tokens.error` |
 | 22 | Bon mot de passe ; « Copier » ; « J'ai copié le jeton » | Secret `sbp_…` affiché une fois avec l'avertissement « ne sera plus jamais affiché » ; requête `{name, expires_in_days: 365, scopes: ["read"], password}` ; presse-papiers = secret ; une fois fermé, le secret n'est plus dans la page | `account.tokens.secret`, `account.tokens.copy`, `account.tokens.done` |
 | 23 | Liste | Une ligne (nom, dates, « Jamais », badge « Lecture seule ») ; l'API ne renvoie que `id, name, created_at, expires_at, last_used_at, scopes` (`["read"]`) | `account.tokens.list`, `account.tokens.scope.<id>` |
@@ -1046,36 +1050,36 @@ Cible `web-mock`, option `onboarding: true` (accueil automatique actif), 1440 ×
 
 ### P63 Export au format national (Excel) — web
 
-Demande du propriétaire du 2026-12-23 : les fiches de nid d'une saison remplies dans le classeur national officiel (reference.md « Export au format national (Excel) »), réservées aux manageurs de données et au-dessus (aujourd'hui coordinateur, ou administrateur en session 2FA ; règle unique `canExportNationalXlsx` côté site, `can_export_national_xlsx` côté serveur). Le modèle est importé par un administrateur ; le serveur QA en reçoit un fictif par le seed.
+Demande du propriétaire du 2026-12-23 : les fiches de nid d'une saison remplies dans le classeur national officiel (reference.md « Export au format national (Excel) »), réservées aux manageurs de données et au-dessus (grade `data_manager`, ou administrateur en session 2FA ; une responsabilité de secteur seule ne suffit pas ; règle unique `canExportNationalXlsx` côté site, `can_export_national_xlsx` côté serveur). Le modèle est importé par un administrateur ; le serveur QA en reçoit un fictif par le seed.
 
 Premier test (`@web-mock`, `p63_national_export.spec.ts`) : étapes 1 à 8 ; second test (`@web`, serveur réel) : étapes 10 à 13.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | `obs_alice` : `/nids`, puis `/donnees` | Aucune action « Exporter au format national (Excel) » ; sur Jeux de données : « Réservé aux manageurs de données et aux administrateurs. » ; aucune requête vers `/exports/national-template` | `national_export.open` (absent), `national_export.reserved` |
-| 2 | `coord_chloe` : Jeux de données › « Exporter au format national (Excel) », « Un secteur », saison 2026, secteur vidé puis choisi, « Exporter » | « Exporter » inactif sans secteur ; fichier `nids_2026.xlsx`, type `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, commence par `PK` ; requête `scope=sector`, `season=2026`, `sector_id` ; dialogue fermé | `national_export.open`, `national_export.dialog`, `national_export.scope`, `national_export.sector`, `national_export.season`, `national_export.submit` |
+| 1 | `obs_alice` (observatrice confirmée) : `/nids`, puis `/donnees` | Aucune action « Exporter au format national (Excel) » ; Jeux de données : page « Réservé aux manageurs de données » (grade requis) ; aucune requête vers `/exports/national-template` | `national_export.open` (absent), `shell.grade_insufficient` |
+| 2 | `gest_emma` (manageuse de données, 2FA) : Jeux de données › « Exporter au format national (Excel) », « Un secteur », saison 2026, secteur vidé puis choisi, « Exporter » | « Exporter » inactif sans secteur ; fichier `nids_2026.xlsx`, type `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, commence par `PK` ; requête `scope=sector`, `season=2026`, `sector_id` ; dialogue fermé | `national_export.open`, `national_export.dialog`, `national_export.scope`, `national_export.sector`, `national_export.season`, `national_export.submit` |
 | 3 | Nids : même action, « Tous », saison 2019 | « Aucun nid pour ces critères. » (404 `national_export_empty`) ; requête `scope=all&season=2019` sans secteur | `national_export.error` |
 | 4 | Aucun modèle importé, Jeux de données | Action inactive ; « Aucun modèle national importé : demandez à un administrateur. » | `national_export.missing`, `national_export.open` |
 | 5 | `admin_dan` (2FA) : Administration › « Modèle Excel national » ; déposer `modele.xls`, puis un `.xlsx` de 20 Mo + 1 octet | Page vide « Aucun modèle national importé… » ; « Choisissez un fichier Excel .xlsx. » puis « Fichier trop lourd : 20 Mo au plus. » ; rien n'est envoyé | `admin.nav.template`, `admin.template.screen`, `admin.template.empty`, `admin.template.file`, `admin.template.error` |
 | 6 | Déposer un fichier qui n'est pas le classeur ; réponses 413 puis 507 | « Ce fichier n'est pas le classeur national attendu. » suivi des feuilles manquantes données par le serveur (422 `national_template_invalid`) ; « Fichier trop lourd : 20 Mo au plus. » ; « Le stockage du serveur est plein… » | `admin.template.error` |
 | 7 | Déposer `modele_national_2026.xlsx` | Version 1 en service (fichier, taille, année, date), listée avec `admin_dan` ; dans les Nids, l'action d'export redevient active | `admin.template.current`, `admin.template.versions`, `admin.template.version.<n>` |
 | 8 | Compte › Profil : « N° d'intervenant national » `12a` puis `4321` ; fiche administrateur d'`obs_alice` : `1234` | `12a` : « Enregistrer » inactif ; `PATCH /me` `{national_volunteer_id: "4321"}` ; `PUT /admin/users/{id}/national-volunteer-id` `{national_volunteer_id: "1234"}` | `account.national_volunteer_id`, `account.save`, `admin.user.national_volunteer_id`, `admin.user.national_volunteer_id.save` |
-| 10 | Serveur réel, `obs_alice` : `/nids` ; `GET /exports/nests.xlsx` avec son jeton | Pas d'action ; 403 `national_export_forbidden` | `national_export.open` (absent) |
-| 11 | `coord_chloe` : Nids › « Exporter au format national (Excel) », « Tous », saison 2026 | Fichier `nids_2026.xlsx` (ou `.zip` au-delà de 30 nids) au type annoncé, commençant par `PK`, rempli à partir du modèle fictif du seed | `national_export.open`, `national_export.scope`, `national_export.season`, `national_export.submit` |
+| 10 | Serveur réel, `obs_alice` (observatrice confirmée) : `/nids` ; `GET /exports/nests.xlsx` avec son jeton, puis avec celui de `coord_chloe` (responsable de secteur, observatrice confirmée) | Pas d'action ; 403 `national_export_forbidden` les deux fois | `national_export.open` (absent) |
+| 11 | `gest_emma` (2FA) : Nids › « Exporter au format national (Excel) », « Tous », saison 2026 | Fichier `nids_2026.xlsx` (ou `.zip` au-delà de 30 nids) au type annoncé, commençant par `PK`, rempli à partir du modèle fictif du seed | `national_export.open`, `national_export.scope`, `national_export.season`, `national_export.submit` |
 | 12 | `admin_dan` (2FA) : « Modèle Excel national » | Le modèle fictif du seed est en service et listé | `admin.template.current`, `admin.template.versions` |
-| 13 | Serveur réel, `coord_chloe` (API) : journées de terrain 2026 de `SECTOR_NORD` (`GET /field-days`), puis `GET /exports/nests.xlsx?scope=sector&sector_id=…&season=2026` | Feuille `km` : une ligne par journée de bénévole à partir de la ligne 18, date Excel et km comptés (passager à 0), ligne suivante vide, total `D62` en cache et formule intacte ; `Synthèse_action!D10` = même total ; `Résumé_mission_rapace!R14` = km comptés de toutes les journées, `M9` = bénévoles distincts | — |
+| 13 | Serveur réel, `coord_chloe` (API, responsable du secteur) : journées de terrain 2026 de `SECTOR_NORD` (`GET /field-days`), puis, avec la session 2FA d'`admin_dan`, `GET /exports/nests.xlsx?scope=sector&sector_id=…&season=2026` | Feuille `km` : une ligne par journée de bénévole à partir de la ligne 18, date Excel et km comptés (passager à 0), ligne suivante vide, total `D62` en cache et formule intacte ; `Synthèse_action!D10` = même total ; `Résumé_mission_rapace!R14` = km comptés de toutes les journées, `M9` = bénévoles distincts | — |
 
 ### P64 Export au format national (Excel) — app
 
-Même export que P63, depuis l'app (reference.md « Export au format national (Excel) ») : Nids › menu « Exporter au format national (Excel) », réservé aux manageurs de données et au-dessus (aujourd'hui coordinateur, ou administrateur en session 2FA ; règle unique `canExportNationalXlsx` dans `app/lib/features/nests/national_export.dart`). Le fichier reçu est partagé comme les exports CSV (feuille de partage du système ; `FakeFileSharer` l'écrit dans `artifacts/<run>/app/files/` en QA). En ligne seulement, jamais mis en file d'attente. Le serveur QA reçoit un modèle fictif par le seed (`national_template: "fixture"`). Automatisé par `app/integration_test/p64_national_export_test.dart`.
+Même export que P63, depuis l'app (reference.md « Export au format national (Excel) ») : Nids › menu « Exporter au format national (Excel) », réservé aux manageurs de données et au-dessus (grade `data_manager`, ou administrateur en session 2FA ; règle unique `canExportNationalXlsx` dans `app/lib/features/nests/national_export.dart`). Le fichier reçu est partagé comme les exports CSV (feuille de partage du système ; `FakeFileSharer` l'écrit dans `artifacts/<run>/app/files/` en QA). En ligne seulement, jamais mis en file d'attente. Le serveur QA reçoit un modèle fictif par le seed (`national_template: "fixture"`). Automatisé par `app/integration_test/p64_national_export_test.dart`.
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | `obs_alice` : onglet Nids ; API `GET /exports/nests.xlsx?season=2026&scope=all` avec son jeton | Pas de menu ni d'entrée d'export ; 403 `national_export_forbidden` | `nests.menu` (absent), `nests.menu.national_export` (absent) |
 | 2 | Réglages › Modifier mon profil : « N° d'intervenant national » (`9001` du seed affiché) remplacé par `x43-21`, Enregistrer | Seuls les chiffres restent (`4321`) ; « Profil mis à jour » ; `GET /me` renvoie `national_volunteer_id: "4321"` (remis à `9001` ensuite) | `settings.edit_profile`, `settings.edit_profile.national_volunteer_id`, `settings.edit_profile.save` |
-| 3 | `coord_chloe` : Nids › menu › « Exporter au format national (Excel) » | Feuille ouverte, saison préremplie à l'année en cours (2026, horloge QA) | `nests.menu`, `nests.menu.national_export`, `nests.national_export.sheet`, `nests.national_export.season` |
-| 4 | « Un secteur » (son secteur présélectionné), « Exporter » | Toast « nids_2026.xlsx » ; fichier partagé `nids_2026.xlsx` commençant par `PK` ; feuille fermée | `nests.national_export.scope`, `nests.national_export.scope.<scope>`, `nests.national_export.sector`, `nests.national_export.sector.<id>`, `nests.national_export.submit`, `share.done` |
-| 5 | API, même requête avec le jeton de `coord_chloe` | 200, `Content-Type` `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition` `nids_2026.xlsx` | — |
+| 3 | `gest_emma` (manageuse de données) : Nids › menu › « Exporter au format national (Excel) » | Feuille ouverte, saison préremplie à l'année en cours (2026, horloge QA) | `nests.menu`, `nests.menu.national_export`, `nests.national_export.sheet`, `nests.national_export.season` |
+| 4 | « Un secteur », choisir le secteur Nord, « Exporter » | Toast « nids_2026.xlsx » ; fichier partagé `nids_2026.xlsx` commençant par `PK` ; feuille fermée | `nests.national_export.scope`, `nests.national_export.scope.<scope>`, `nests.national_export.sector`, `nests.national_export.sector.<id>`, `nests.national_export.submit`, `share.done` |
+| 5 | API, même requête avec le jeton de `gest_emma` | 200, `Content-Type` `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition` `nids_2026.xlsx` | — |
 | 6 | Rouvrir l'export, saison 1999, « Exporter » | « Aucun nid pour ces critères. » ; rien de partagé | `nests.national_export.error` |
 | 7 | Couper le réseau | « Export disponible en ligne seulement. » ; « Exporter » inactif | `nests.national_export.offline`, `nests.national_export.submit` |
 
@@ -1188,6 +1192,7 @@ Seed : journées fictives d'`obs_bruno` (`FIELD_DAY_BRUNO_1` le 2026-06-10, voit
 | 20 | (`web-mock`) Modifier une journée changée entre-temps | 412 : boîte de conflit, « Garder ma version » enregistre | `conflict.dialog`, `conflict.keep_mine` |
 | 21 | (`web-mock`) `coord_chloe` : effort | 3 journées, 95 km, 2 bénévoles, pas de ligne sans secteur | `fieldday.effort.row.<year>.<sector_id>` |
 | 22 | (`web-mock`) `admin_dan` : ligne sans secteur, bascule du statut | 1 salarié ; bascule enregistrée | `fieldday.effort.row.<year>.none`, `admin.user.staff.toggle` |
+| 23 | (`web-mock`) `gest_emma` (manageuse de données, 2FA, sans secteur) : « Effort de terrain » | Entrée de menu visible ; lignes Nord et sans secteur ; journée d'`admin_dan` listée | `sidebar.item.field_effort`, `fieldday.effort.row.<year>.<sector_id>`, `fieldday.row.<id>` |
 
 Autres clés du site : `fieldday.commune.section`, `fieldday.commune.staff`, `fieldday.list.error`, `fieldday.effort.empty`, `fieldday.effort.error`, `fieldday.form.sector`, `fieldday.form.passenger_help`. Serveur (`server/tests/field_days.rs`) : création, unicité par date (POST, PUT, push), droits membre, coordinateur dans et hors secteur, admin avec et sans 2FA, auteur gardé et dernier éditeur, totaux sans les km des passagers, ETag et 412, synchro, corbeille, points du jour, commune de départ, statut salarié, suppression du compte.
 ### P70 Administration dans l'app — app
@@ -1203,13 +1208,13 @@ Validation des inscriptions et gestion des utilisateurs depuis Réglages › Adm
 | 5 | Validations | « N comptes en attente » ; une ligne par compte créé, avec l'état de sa carte | `admin.validations.screen`, `admin.validations.total`, `admin.validations.row.<id>` |
 | 6 | Compte sans carte | « Carte d'adhérent manquante », « Approuver » désactivé avec « Impossible de valider : la carte d'adhérent n'a pas été envoyée. », pas de bouton « Voir la carte » ; reste `pending` côté serveur | `admin.user.screen`, `admin.user.card`, `admin.user.approve`, `admin.user.approve.blocked`, `admin.user.card.view` (absent) |
 | 7 | Compte avec carte : état « En attente », « Carte reçue le … », « Voir la carte » | L'image de la carte s'affiche (chaque lecture est journalisée par le serveur) ; retour à la fiche | `admin.user.status`, `admin.user.card.view`, `admin.card.image` |
-| 8 | « Approuver » | « Actif » ; serveur : `active`, carte `verified` ; retour : la ligne a disparu de la file ; le compte accède à l'API | `admin.user.approve`, `admin.user.status` |
+| 8 | « Grade à l'attribution » : « Observateur » présélectionné avec sa description ; choisir « Observateur confirmé », « Approuver » | « Actif » ; serveur : `active`, grade `confirmed_observer`, carte `verified` ; retour : la ligne a disparu de la file ; le compte accède à l'API | `admin.user.approve.grade`, `admin.user.approve.grade.<grade>`, `admin.user.approve`, `admin.user.status` |
 | 9 | Autre compte : « Refuser… », motif « Carte illisible », confirmer | « Refusé » ; serveur : `rejected` avec le motif ; la ligne a disparu | `admin.user.reject`, `admin.reason.field`, `admin.reason.confirm` |
 | 10 | Utilisateurs : rechercher le pseudonyme ; fiche ; « Suspendre… » avec motif ; « Réactiver » | La recherche écarte les autres comptes ; « Suspendu » puis « Actif », confirmés par le serveur | `admin.users`, `admin.users.screen`, `admin.users.search`, `admin.users.row.<id>`, `admin.user.suspend`, `admin.user.reactivate` |
-| 11 | Rôle « Coordinateur », un secteur, « Enregistrer le rôle » | Serveur : rôle `coordinator` et ce secteur | `admin.role.option.coordinator`, `admin.role.sector.<id>`, `admin.role.save` |
-| 12 | Rôle « Observateur », enregistrer | Serveur : rôle `observer` | `admin.role.option.observer`, `admin.user.toast` |
+| 11 | Grade « Manageur de données » (quatre grades proposés, pas de « Coordinateur »), un secteur dont il devient responsable, « Enregistrer le grade » | Serveur : grade `data_manager` et ce secteur | `admin.role.option.data_manager`, `admin.role.sector.<id>`, `admin.role.save` |
+| 12 | Grade « Observateur », enregistrer | Serveur : grade `observer`, plus aucun secteur | `admin.role.option.observer`, `admin.user.toast` |
 | 13 | Hors ligne : Validations | « Connexion requise » et message hors ligne ; réseau rétabli puis « Réessayer » : la liste revient | `admin.offline`, `admin.error.retry`, `admin.validations.total` |
-| 14 | Sa propre fiche | Ni « Suspendre » ni « Enregistrer le rôle » | `admin.user.suspend` (absent), `admin.role.save` (absent) |
+| 14 | Sa propre fiche | Ni « Suspendre » ni « Enregistrer le grade » | `admin.user.suspend` (absent), `admin.role.save` (absent) |
 
 Couvert par les tests widget (`app/test/features/admin/`) et non par ce scénario : 403 `mfa_enrolment_required` renvoyé par le serveur malgré une session jugée 2FA, refus 409 `membership_card_missing`, annulation de la feuille de motif, « Marquer comme vérifiée » d'un compte actif à carte remplacée, état vide, route `/admin` renvoyée à la carte pour un non-admin, rendu clair, sombre et plein soleil à 320 px et texte à 200 % (goldens) ; clés vérifiées par ces tests : `admin.error`, `admin.validations.empty`, `admin.validations.more`, `admin.users.filter`, `admin.users.empty`, `admin.users.more`, `admin.user.note`, `admin.user.error`, `admin.reason.cancel`, `admin.role`, `admin.role.error`, `admin.card.screen`, `admin.card.error`. Non repris dans l'app : demande d'une nouvelle carte, code de réinitialisation, réinitialisation de la 2FA, effacement, décisions en lot, signalements, secteurs, journal (site, P32 et P51). Le toucher de la notification est vérifié par P60.3.
 
@@ -1284,6 +1289,48 @@ Non automatisé : 1, 2, 3, 4, 5, 6 (gestionnaire de mots de passe réel).
 | 4 | Se reconnecter (site et app) avec la 2FA | Le code de Mots de passe d'Apple est proposé sur le champ du code et l'envoie seul | `auth.mfa.code` |
 | 5 | Android, Proton Pass (puis Bitwarden) comme service d'autoremplissage : connexion dans l'app, puis sur le site dans Chrome | Proposition d'enregistrer après la connexion de l'app ; identifiant proposé sur le site et inversement (assetlinks) ; code TOTP proposé sur le champ unique | `auth.login.email`, `auth.mfa.code` |
 | 6 | Navigateur de bureau avec 1Password ou Bitwarden : changer le mot de passe sur `/compte/securite` | Le gestionnaire met à jour l'entrée du bon pseudonyme (champ caché `username`) et propose un mot de passe respectant `passwordrules` | |
+
+### P74 Grades — web
+
+Décision du propriétaire du 2026-12-23 (`docs/architecture.md` §6). Comptes `obs_terrain` (observateur), `obs_alice` (observateur confirmé), `gest_emma` (manageur de données, 2FA), `admin_dan`. Captures des menus par grade, de la page de refus et du sélecteur de grade.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `obs_terrain` : connexion au site | Page « Votre grade (Observateur) donne accès à l'application mobile. Demandez à un administrateur l'accès au site. » avec les liens des stores ; (test) 403 `grade_insufficient`, `required_grade` `confirmed_observer`, aucune session | `auth.login.submit`, `auth.grade_refused`, `auth.grade_refused.message`, `auth.grade_refused.stores` |
+| 2 | `obs_alice` : barre latérale | Carte, Observations, Nids, Photothèque, Tableau de bord ; ni Phénologie, Qualité, Atelier SQL, Aide IA, Jeux de données, ni Administration | `sidebar.item.analysis`, `sidebar.item.sql` (absent), `sidebar.group.admin` (absent) |
+| 3 | `obs_alice` : `/sql`, `/analyse/qualite`, palette « SQL » ; Mon compte, Sécurité | Page « Réservé aux manageurs de données » avec grade requis et grade actuel, lien vers la carte ; palette sans résultat ; grade et description sur le compte ; pas de section « Jetons d'accès » | `shell.grade_insufficient`, `palette.empty`, `account.profile.grade`, `account.profile.grade.description` |
+| 4 | `gest_emma` (2FA) : barre latérale, « Corbeille » d'administration | Analyses complètes, Atelier SQL, Aide IA, Jeux de données ; Administration réduite à la corbeille de tous ; `/admin/utilisateurs` refusé | `sidebar.group.admin`, `admin.nav.trash`, `admin.trash.screen`, `admin.forbidden` |
+| 5 | `gest_emma` : modifier un champ d'une observation d'`obs_bruno` | Valeur enregistrée ; (test) `PUT` accepté | `ws.actions.edit_field`, `batch_edit.field`, `batch_edit.value`, `batch_edit.apply` |
+| 6 | `gest_emma` : mettre l'observation à la corbeille, puis la restaurer depuis la corbeille de tous | Disparue puis revenue ; (test) purge définitive refusée (`grade_insufficient`, admin) | `ws.actions.trash`, `confirm.ok`, `admin.trash.screen` |
+| 7 | `admin_dan` : fiche d'`obs_alice`, grade « Manageur de données » | Description du grade, secteurs proposés, enregistré ; (test) `role_changed` | `admin.users.search`, `admin.user.role`, `admin.user.sectors`, `admin.user.role.save` |
+| 8 | `admin_dan` : « Validations », grade « Observateur confirmé » pour un compte en attente, « Valider » | Légende des quatre grades ; (test) compte `active` avec le grade choisi | `admin.approvals.grades`, `admin.approvals.grade.<id>` |
+| 9 | Session d'un observateur confirmé dont le grade passe à « Observateur » | Retour à la page de refus à l'appel suivant | `auth.grade_refused` |
+
+### P74 Grades — app
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 10 | `obs_terrain` : Réglages | « Votre grade : Observateur », « Application mobile uniquement » | `shell.nav.settings`, `settings.profile.grade` |
+| 11 | `obs_terrain` : carte, puis Réglages | Carte et réglages utilisables | `shell.nav.map`, `map.count`, `settings.security` |
+| 12 | `obs_terrain` : Statistiques, carte « Télécharger les données » | « Exports nationaux réservés aux manageurs de données » ; aucun bouton d'export CSV | `shell.nav.stats`, `stats.exports.reserved`, `stats.export_csv.observations` (absent), `stats.export_csv.nests` (absent) |
+
+### P74 Grades — serveur
+
+Tests de `server/tests/grades.rs`.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 20 | Base à la migration 0015 (admin, observateur actif et en attente, coordinateur avec secteur, jeton personnel), puis migration jusqu'à la dernière | `coordinator` → `confirmed_observer` (secteur gardé, aucun pouvoir de manageur), `observer` → `confirmed_observer`, `admin` inchangé ; aucune autre donnée perdue ; `coordinator` refusé par la contrainte | `migration_0023_maps_roles_and_keeps_sectors` |
+| 21 | Observateur, observateur confirmé, manageur : `/search`, `/media`, `/me/views`, `POST /batch`, `/snapshot/*` ; `POST /me/tokens` ; exports nationaux ; `/stats`, `/sectors`, observations, nids, corbeille, synchro ; routes d'administration | Observateur 403 `grade_insufficient` (`confirmed_observer`) ; exports : manageur seulement (`data_manager`) ; routes de l'app ouvertes à tous ; `GET /stats/field-days` : 403 pour l'observateur et l'observateur confirmé sans secteur, 200 pour le manageur ; administration refusée au manageur | `each_grade_reaches_only_its_routes` |
+| 22 | Jeton personnel d'un manageur, d'un observateur confirmé, d'un observateur sur le snapshot | Manageur servi ; les autres 403 `grade_insufficient` (`data_manager`) ; création de jeton : manageur et plus | `personal_tokens_read_the_snapshot_only_for_data_managers` |
+| 23 | Observateur : connexion `session: "web"`, puis connexion de l'app | Web : 403 sans cookie ni famille ; app : session, données lisibles ; observateur confirmé : session web | `observers_get_no_web_session_but_keep_the_app` |
+| 24 | Grade abaissé à `observer` pendant une session web | Jeton d'accès et rafraîchissement : 403 `grade_insufficient`, famille révoquée | `lowering_a_grade_to_observer_closes_the_open_web_session` |
+| 25 | Inscription web en attente, puis validation en observateur | Session d'attente utilisable, puis refusée après validation | `pending_registration_keeps_its_web_session_until_approved_as_observer` |
+| 26 | Validation avec `role` (inconnu, `data_manager`), suspension avec `role`, validation en lot avec `role` | 422 ; grade posé et `approved` du journal avec `role` ; 422 ; grade posé ; `role` avec une autre action : 422 | `approval_sets_the_chosen_grade_and_journals_it` |
+| 27 | `PUT /admin/users/{id}/role` | `role_changed` avec le nouveau grade dans le journal de sécurité, `previous_role` dans le journal admin ; `coordinator` 422 ; non-admin 403 | `role_change_is_journaled_with_the_new_grade` |
+| 28 | Secteur donné à un observateur confirmé, un manageur, un admin, puis à un observateur | Contact agriculteur du nid du secteur et transition hors graphe sans 2FA pour les trois ; observateur : 422 | `sector_responsibility_works_on_every_grade_but_observer` |
+| 29 | Manageur sans puis avec session 2FA : nid d'autrui, suppression, corbeille de tous, purge, restauration ; observateur confirmé | Sans 2FA : sans contact agriculteur, 403 `mfa_enrolment_required` ; avec : contact visible, modifié, supprimé, listé, purge 403 `grade_insufficient` (`admin`), restauré, `content_deleted` et `content_restored` au journal admin ; observateur confirmé : 403 | `data_managers_correct_any_content_with_a_2fa_session` |
+| 30 | Admin sans 2FA ; filtre `role` de la liste des comptes | 403 `mfa_enrolment_required` ; `data_manager` accepté, `coordinator` 422 | `admin_functions_still_require_a_2fa_session` |
 
 ### P53 Données réservées aux membres et jetons d'accès personnels — serveur
 
@@ -1386,11 +1433,11 @@ Tests de `server/tests/history.rs` ; seed minimal.
 | # | Action | Attendu | testid |
 |---|---|---|---|
 | 1 | Créer une observation, la modifier (`If-Match`), la mettre en corbeille, la restaurer ; renvoyer par la synchro une ligne identique plus récente | Versions `create`, `update` (« Effectif : 1 → 3 », compte, pseudonyme, rôle, canal `app`), `trash`, `restore` ; le renvoi identique n'en ajoute pas | `every_mutation_path_writes_a_version_with_its_actor_and_channel` |
-| 2 | Coordinateur modifie un nid de son secteur ; l'autrice le met en corbeille ; photo supprimée par son autrice ; vidéo mise en corbeille par une décision de modération ; modification depuis une session web ; demande de suppression du compte avec ses observations | Rôle `coordinator`, « Œufs : — → 5 », contact agriculteur absent ; visites et poussins `trash` avec le nid ; photo `trash` par son autrice ; vidéo `trash` par l'admin, canal `admin` ; canal `web` ; observations du compte `trash` par lui ; aucun contexte de changement laissé ouvert | `every_mutation_path_writes_a_version_with_its_actor_and_channel` |
+| 2 | Responsable de secteur (observateur confirmé) modifie un nid de son secteur ; l'autrice le met en corbeille ; photo supprimée par son autrice ; vidéo mise en corbeille par une décision de modération ; modification depuis une session web ; demande de suppression du compte avec ses observations | Rôle `confirmed_observer`, « Œufs : — → 5 », contact agriculteur absent ; visites et poussins `trash` avec le nid ; photo `trash` par son autrice ; vidéo `trash` par l'admin, canal `admin` ; canal `web` ; observations du compte `trash` par lui ; aucun contexte de changement laissé ouvert | `every_mutation_path_writes_a_version_with_its_actor_and_channel` |
 | 3 | Lire l'historique : autre observateur, admin sans 2FA, autrice, admin, coordinateur (nid de son secteur) ; élément en corbeille ; id inconnu | 403, 403, 200, 200 (`can_revert`), 200 sans ligne `access_audit` ; 404 pour un autre que l'autrice ; 404 | `history_is_readable_by_those_who_may_edit_and_reads_are_not_logged` |
 | 4 | Deux modifications (effectif, puis indice et latitude) ; l'admin revient à la version 1 avec `If-Match: "3"` et un motif | Version 4 `revert`, `reverted_to` 1, motif, canal `admin` ; contenu égal à la version 1 (`compare_to=1` sans changement) ; maille floutée recalculée ; nouveau `seq` ; versions 2 et 3 gardées ; résumé « Retour à la version 1 ; Indice : 4 → 1 ; … » ; `admin_events` `content_reverted` | `a_revert_writes_a_new_version_equal_to_the_chosen_one_and_keeps_the_later_ones` |
 | 5 | Retour sans `If-Match`, avec une version périmée, vers la version courante, vers une version inconnue, vers un contenu déjà identique | 428 `precondition_required` ; 412 `stale` avec la liste à jour ; 409 `version_is_current` ; 404 ; 409 `version_is_current` sans nouvelle version | `a_revert_needs_the_current_version_in_if_match` |
-| 6 | Retour par l'autrice, un coordinateur, un autre observateur, un admin sans 2FA | 403 `forbidden` ×3, 403 `mfa_enrolment_required` ; aucune version ajoutée | `only_an_admin_with_a_2fa_session_may_revert` |
+| 6 | Retour par l'autrice, un responsable de secteur, un autre observateur, un admin sans 2FA ; puis un manageur de données sans 2FA, avec 2FA ; ce manageur demande un aperçu d'annulation en masse | 403 `forbidden` ×3, 403 `mfa_enrolment_required`, aucune version ajoutée ; manageur : 403 `mfa_enrolment_required`, puis 200 (version 3) ; annulation en masse : 403 `forbidden` (admin seulement) | `only_content_managers_with_a_2fa_session_may_revert` |
 | 7 | Nid passé à « jalonné » puis en corbeille ; retour à la version 1 ; 100 jours plus tard, retour à la version « corbeille » ; photo en corbeille puis retour | Nid vivant, statut « localisé », visite et poussin restaurés, événement de statut « Retour à la version 1 » ; nouvelle corbeille à l'heure courante (pas l'ancienne date) avec ses enfants ; photo restaurée | `a_revert_restores_the_trash_state_children_and_nest_status` |
 | 8 | Un membre modifie deux observations et en crée une ; une écriture `system` (import) lui est attribuée ; une autre membre modifie la sienne ; aperçu de l'annulation en masse ; confirmation avec un mauvais nombre, sans nombre, puis avec le bon ; nouvel aperçu ; coordinateur | Aperçu : 3 éléments (2 `revert`, 1 `trash`), sans l'écriture `system`, rien d'écrit ; 409 `preview_outdated` ×2 ; valeurs rétablies, création en corbeille, l'autre membre intacte, 3 versions du même lot avec le motif, un `content_bulk_reverted` ; nouvel aperçu : 0 ; coordinateur 403 | `bulk_revert_previews_then_undoes_every_change_of_a_member` |
 | 9 | Dernières modifications filtrées par membre, type et date, une par page ; non-admin ; export RGPD | Plus récente d'abord, résumé, version courante, libellé « Busard Saint-Martin, 14/05/2026 », curseur puis fin ; jamais `initial` ; 403 ; `content_changes` liste ses deux modifications sans instantané | `the_admin_feed_filters_and_pages_the_latest_changes` |
@@ -1399,7 +1446,7 @@ Tests de `server/tests/history.rs` ; seed minimal.
 | 12 | Colonnes de chaque table historisée comparées aux clés de son dernier instantané | Égales (hors `seq`, `updated_by`, `received_bytes`), journées de terrain comprises : une colonne ajoutée sans déclencheur à jour fait échouer le test | `every_versioned_table_snapshots_all_its_columns` |
 | 13 | Base en migration `0021` (observation, nid avec déplacements, visite, photo, vidéo en cours d'envoi, journée de terrain, événements admin dont `user_staff_changed` et `content_updated` sur une journée), migration `0022` ; puis une écriture sans contexte et une mise à jour technique | Une version 1 `initial` par élément (`system`, sans compte, date = `updated_at`), aucune pour la vidéo en cours ; déplacements gardés en tableau ; journal conservé et ses actions toutes encore acceptées (dont `content_reverted`, `content_bulk_reverted`) ; écriture sans contexte : version 2 attribuée à `updated_by` ; `seq` et secteur seuls : aucune version ; aucune violation de clé étrangère | `migration_0022_starts_every_item_with_an_initial_version` |
 | 14 | Journée de terrain : création, modification des kilomètres, corbeille ; un autre membre lit l'historique ; une autre journée prend la même date ; l'admin revient à la version 1 ; la journée gênante part en corbeille, nouveau retour ; effacement (anonymisation) de l'autrice | Versions `create`, `update` (« Kilomètres : 30 → 55 », `app`) ; 403 pour l'autre membre ; 409 `field_day_exists` ; puis 200, kilomètres rétablis, version `revert` de l'admin ; après effacement, plus aucun motif ni id de l'autrice dans les versions | `field_days_are_versioned_revertable_and_forget_their_notes` |
-| 15 | Écriture par un jeton personnel en écriture ; modification par un admin de l'observation d'un autre membre | Versions attribuées à l'autrice avec le canal `token`, puis à l'admin (rôle `admin`, jamais `system`) ; aucun contexte resté ouvert | `token_writes_and_admin_edits_are_attributed_to_their_author` |
+| 15 | Écriture par un jeton personnel en écriture (autrice manageuse de données) ; modification par un admin de l'observation d'un autre membre | Versions attribuées à l'autrice avec le canal `token`, puis à l'admin (rôle `admin`, jamais `system`) ; aucun contexte resté ouvert | `token_writes_and_admin_edits_are_attributed_to_their_author` |
 | 16 | Filtre de date « 24/12/2026 » et « depuis le » d'une annulation en masse, pour un changement fait à 00 h 20, heure de Paris (23 h 20 UTC la veille) | Le jour couvre minuit à minuit heure de Paris, été comme hiver : le changement apparaît | `a_bare_date_bounds_the_paris_day_across_daylight_saving` (test unitaire de `server/src/domain/time.rs`, partagé par tous les filtres de date, voir P73) |
 
 
@@ -1498,7 +1545,8 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Corbeille : annulation, restauration, propagation aux appareils, effacement définitif, vider | P31, P32 |
 | Suppression de compte : délai de grâce, annulation, effacement immédiat | P31 |
 | Administration web : comptes, validations au clavier, comptes morts, stockage, état, corbeille en lot, journal, anciennes routes | P32 |
-| Secteurs et coordinateurs (import GeoJSON) | P47 |
+| Secteurs et responsables de secteur (import GeoJSON) | P47 |
+| Grades (observateur, observateur confirmé, manageur de données, administrateur) : refus du site aux observateurs, menus et pages par grade, correction du contenu d'autrui par un manageur en 2FA, choix du grade à la validation et dans la fiche, journal, migration des anciens rôles, grade dans le profil de l'app | P74 |
 | Sessions actives (liste, révocation, autres sessions, session courante) | P48 |
 | Conflit de version avec nom du dernier éditeur | P39, P48 |
 | Corbeille : nid avec visites et poussins | P48 |
@@ -1538,7 +1586,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
 | Journées de terrain : commune de départ, carte du jour, estimation des km (avec et sans commune), saisie, hors ligne, doublon, covoiturage passager non compté, corbeille, totaux de saison, effort par secteur (coordinateur, admin), statut salarié, export CSV, confidentialité | P68, P69 |
 | Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |
-| Historique des modifications (versions immuables écrites par la base dans la même transaction), comparaison, retour à une version (admin), dernières modifications, annulation en masse des modifications d'un membre, anonymisation à l'effacement du compte | P65, P66, P71 |
+| Historique des modifications (versions immuables écrites par la base dans la même transaction), comparaison, retour à une version (manageur de données ou admin en session 2FA), dernières modifications et annulation en masse des modifications d’un membre (admin), anonymisation à l'effacement du compte | P65, P66, P71 |
 | Dates : une date seule désigne un jour entier à l'heure de Paris (listes, année, médias, statistiques, journaux, historique, saison par défaut) | P72, P73, P71 |
 | Retours d'utilisation (signaler un problème, donner un avis) : formulaire, capture masquée, journal technique désensibilisé, aperçu du ticket public, file hors ligne de l'app, ticket GitHub public anonymisé, pièces jointes vérifiées par un administrateur avant publication, liste administrateur | P61, P62 |
 | Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, feuilles « km », « Synthèse_action » et « Résumé_mission_rapace » remplies par les journées de terrain), import versionné du modèle par un administrateur, N° d'intervenant national (compte et administration) | P63 |
@@ -1547,21 +1595,25 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.
 
-## 4. Matrice des rôles (web)
+## 4. Matrice des grades (web)
 
-Chaque case renvoie à l'étape qui la vérifie. Toute position est exacte pour un compte actif, champs localisants compris ; seul le contact agriculteur reste privé (auteur du nid, coordinateurs du secteur, admin avec 2FA).
+Chaque case renvoie à l'étape qui la vérifie. Toute position est exacte pour un compte actif, champs localisants compris ; seul le contact agriculteur reste privé (auteur du nid, responsables du secteur, manageur de données ou admin avec 2FA). « Responsable » = observateur confirmé (ou plus) avec un secteur.
 
-| Capacité | Anonyme | Observateur | Coordinateur (son secteur) | Coordinateur (hors secteur) | Admin sans 2FA | Admin avec 2FA |
-|---|---|---|---|---|---|---|
-| Analyse, SQL, jeux de données (comptes actifs et validés uniquement) | non → connexion (P45.1, P53, P54.1) ; compte en attente : écran d'attente (P54.2) | oui (P54.3) | oui | oui | oui | oui |
-| Espace carte, tableaux | non → connexion (P35.8) | oui (P37.13) | oui (P37.1) | oui | oui | oui |
-| Nid d'autrui : position et champs | — | exacts, sans contact (P40.9) | exacts + contact (P40.1) | exacts, sans contact (P45.5) | exacts, sans contact | exacts + contact |
-| Observation sensible d'autrui | — | exacte, avec notes (P44.12) | exacte | exacte | exacte | exacte |
-| Recherche par champ localisant | — | tous les nids (P45.3) | tous les nids (P45.4) | tous les nids | oui | oui |
-| Modifier, supprimer | — | ses éléments (P39.11) | ses éléments + transitions du secteur (P40.8) | ses éléments | ses éléments ; contenu d'autrui : activation 2FA demandée (P36.17) | tout, observations d'autrui comprises : modifier (P36.18), corbeille (P36.19) |
-| Bordereau exact | — | oui, journalisé | oui, journalisé (P40.7) | oui (P45.5) | oui | oui |
-| Export CSV d'un tableau | — | sans contact | sans contact (P45.6) | sans contact | sans contact | sans contact |
-| Export au format national (Excel) | — | non, expliqué (P63.1, P63.10) | oui (P63.2, P63.11) | oui | non, 2FA demandée | oui ; import du modèle (P63.5 à P63.7) |
-| Administration | non → connexion (P45.1) | refusé (P45.2) | refusé | refusé | activation 2FA requise (P45.7) | oui (P32.2) |
-| Journal des téléchargements | — | non | non | non | non | oui (P45.8) |
-| Journées de terrain d'autrui, effort par secteur | — | non (P69.10) | voir, modifier (P69.11, P69.12) | non | non | toutes (P69.13) |
+| Capacité | Anonyme | Observateur | Obs. confirmé | Responsable (son secteur) | Manageur sans 2FA | Manageur avec 2FA | Admin sans 2FA | Admin avec 2FA |
+|---|---|---|---|---|---|---|---|---|
+| Connexion au site | — | refusée, page dédiée (P74.1, P74.9) | oui (P74.2) | oui | oui | oui (P74.4) | oui | oui |
+| Espace carte, tableaux, photothèque, tableau de bord | non → connexion (P35.8) ; compte en attente : écran d'attente (P54.2) | — | oui (P37.13, P74.2) | oui (P37.1) | oui | oui | oui | oui |
+| Analyses avancées, Atelier SQL, Aide IA, Jeux de données | non → connexion (P45.1, P53, P54.1) | — | page « grade requis » (P74.3) | idem | oui | oui (P74.4) | oui | oui |
+| Nid d'autrui : position et champs | — | — | exacts, sans contact (P40.9) | exacts + contact (P40.1) ; hors secteur sans contact (P45.5) | exacts, sans contact | exacts + contact | exacts, sans contact | exacts + contact |
+| Recherche par champ localisant | — | — | tous les nids (P45.3) | tous les nids (P45.4) | oui | oui | oui | oui |
+| Modifier, supprimer, restaurer le contenu d'autrui | — | — | non (P39.11) | nids, visites, poussins du secteur (P40.8) | non | oui (P74.5, P74.6) | activation 2FA demandée (P36.17) | oui, observations comprises : modifier (P36.18), corbeille (P36.19) |
+| Bordereau exact d'un nid | — | — | oui, journalisé (P50.1) | oui | oui | oui | oui | oui |
+| Bordereau exact d'un secteur | — | — | non (P45.5) | oui (P40.7) | oui | oui | oui | oui |
+| Export CSV d'un tableau | — | — | sans contact | sans contact (P45.6) | sans contact | sans contact | sans contact | sans contact |
+| Export au format national (Excel) | — | — | non, expliqué (P63.1, P63.10) | non, expliqué | oui, sans contacts (P63.2) | oui, contacts (P63.11) | non, 2FA demandée | oui ; import du modèle (P63.5 à P63.7) |
+| Corbeille de tous | — | — | non | non | activation 2FA requise | oui (P74.4) | activation 2FA requise | oui |
+| Administration (comptes, validations, grades, modération) | non → connexion (P45.1) | — | refusé (P45.2) | refusé | refusé | refusé (P74.4) | activation 2FA requise (P45.7) | oui (P32.2, P74.7, P74.8) |
+| Journées de terrain d'autrui, effort par secteur | — | — | non (P69.10) | voir, modifier (P69.11, P69.12) | effort de tous les secteurs ; journées : activation 2FA requise | toutes | activation 2FA requise | toutes (P69.13) |
+| Historique d'un élément d'autrui ; revenir à une version | — | — | non (P65.11) | lire, sans retour (P71.3) | non | lire et revenir (P71.6) | activation 2FA requise (P71.6) | oui (P65) |
+| Dernières modifications, annulation en masse d'un membre | — | — | refusé (P65.11) | refusé | refusé | refusé (P71.6) | activation 2FA requise | oui (P65, P71.8) |
+| Journal des téléchargements | — | — | non | non | non | non | non | oui (P45.8) |

@@ -55,8 +55,8 @@ void main() {
       );
     });
 
-    test('sector coordinator and admin may set any other status', () {
-      final coordinator = _me('chloe', role: 'coordinator', sectors: ['north']);
+    test('sector responsible and admin may set any other status', () {
+      final coordinator = _me('chloe', role: 'confirmed_observer', sectors: ['north']);
       expect(
         allowedTransitions(coordinator, _nest(author: 'bruno', status: 'protected')),
         containsAll(['failed', 'suspected', 'fledged_cleared']),
@@ -76,14 +76,33 @@ void main() {
       expect(canEditNest(_me('dan', role: 'admin'), _nest(author: 'bruno')), isFalse);
       expect(canEditAnyContent(_me('dan', role: 'admin', mfa: true)), isTrue);
       expect(canEditAnyContent(_me('dan', role: 'admin')), isFalse);
-      expect(canEditAnyContent(_me('chloe', role: 'coordinator', sectors: ['north'], mfa: true)), isFalse);
+      expect(canEditAnyContent(_me('chloe', role: 'confirmed_observer', sectors: ['north'], mfa: true)), isFalse);
+      expect(canEditAnyContent(_me('emma', role: 'data_manager', mfa: true)), isTrue);
       expect(canEditAnyContent(null), isFalse);
+    });
+
+    test('a content manager needs the 2FA session to edit foreign nests', () {
+      final nest = _nest(author: 'bruno');
+      expect(canEditNest(_me('emma', role: 'data_manager', mfa: true), nest), isTrue);
+      expect(canEditNest(_me('emma', role: 'data_manager'), nest), isFalse);
+      expect(canEditNest(_me('dan', role: 'admin'), nest), isFalse);
+    });
+
+    test('a legacy coordinator keeps only its sector rights', () {
+      expect(canEditNest(_me('old', role: 'coordinator', mfa: true), _nest(author: 'bruno')), isFalse);
+      expect(canEditNest(_me('old', role: 'coordinator', sectors: ['north'], mfa: true), _nest(author: 'bruno')), isTrue);
+    });
+
+    test('sector rights need no 2FA but never apply to an observer', () {
+      final nest = _nest(author: 'bruno');
+      expect(canEditNest(_me('emma', role: 'data_manager', sectors: ['north']), nest), isTrue);
+      expect(canEditNest(_me('obs', sectors: ['north']), nest), isFalse);
     });
 
     test('other users have no transition nor edit, the author has', () {
       expect(allowedTransitions(_me('alice'), _nest(author: 'bruno')), isEmpty);
       expect(canEditNest(_me('alice'), _nest(author: 'bruno')), isFalse);
-      final outside = _me('chloe', role: 'coordinator', sectors: ['south']);
+      final outside = _me('chloe', role: 'confirmed_observer', sectors: ['south']);
       expect(canEditNest(outside, _nest(author: 'bruno')), isFalse);
       expect(canEditNest(_me('alice'), _nest()), isTrue);
       expect(canEditNest(null, _nest()), isFalse);

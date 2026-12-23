@@ -65,7 +65,10 @@ void main() {
     await qaStep(tester, 'P20.05', 'Alice : bordereau exact accordé, sans contact agriculteur', () async {
       final api = QaApi();
       await api.login(tester, 'obs_alice');
-      final response = await api.send(tester, 'GET', '/api/v1/exports/nests.csv?exact=true');
+      final (status, body) = await api.raw(tester, 'GET', '/api/v1/exports/nests.csv?exact=true');
+      expect(status, 403);
+      expect((body as Map)['code'], 'grade_insufficient');
+      final response = await api.send(tester, 'GET', '/api/v1/exports/nests.csv?exact=true&nest_id=${ids['NEST_BRUNO']}');
       expect(response.status, 200);
       final text = utf8.decode(response.bytes);
       expect(text, contains('Lieu fictif Bruno'));

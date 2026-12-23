@@ -18,6 +18,11 @@ async fn pat(app: &TestApp, user: &str, name: &str, scopes: Option<Value>) -> St
     if let Some(s) = scopes {
         body["scopes"] = s;
     }
+    sqlx::query("UPDATE users SET role = 'data_manager' WHERE id = ? AND role <> 'admin'")
+        .bind(user)
+        .execute(&app.state.pool)
+        .await
+        .expect("grade");
     let (s, v) = app.post("/me/tokens", user, body).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     v["token"].as_str().expect("token").to_string()
@@ -61,6 +66,11 @@ const NEW_OBS: &str = "01900000-0000-7000-8000-000000009001";
 #[tokio::test]
 async fn tokens_are_read_only_unless_write_is_ticked() {
     let app = TestApp::seeded().await;
+    sqlx::query("UPDATE users SET role = 'data_manager' WHERE id = ?")
+        .bind(ALICE)
+        .execute(&app.state.pool)
+        .await
+        .expect("grade");
     let (s, v) = app
         .post(
             "/me/tokens",
@@ -478,7 +488,7 @@ async fn write_token_never_reaches_account_security_or_admin_routes() {
     }
     assert_eq!(
         app.count(&format!(
-            "SELECT COUNT(*) FROM users WHERE id = '{BOB}' AND role = 'observer' AND status = 'active'"
+            "SELECT COUNT(*) FROM users WHERE id = '{BOB}' AND role = 'confirmed_observer' AND status = 'active'"
         ))
         .await,
         1

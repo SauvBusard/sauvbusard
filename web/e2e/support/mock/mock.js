@@ -13,7 +13,8 @@ import { adminCard, approvalError, cardFilter, cardsBytes, cardsToReview, member
 
 export { PASSWORD, TOTP, FAKE_FARMER_CONTACTS };
 
-const ROLE_USER = { admin: 'dan', coordinator: 'chloe', observer: 'alice' };
+const ROLE_USER = { admin: 'dan', data_manager: 'emma', confirmed_observer: 'alice', observer: 'terrain' };
+const GRADES = ['observer', 'confirmed_observer', 'data_manager', 'admin'];
 
 export function buildState(opts = {}) {
   const users = buildUsers();
@@ -204,8 +205,10 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     return { author_pseudonym: a.pseudonym, author_hidden: false };
   };
   const isAdmin = (v) => v?.role === 'admin';
-  const coordinates = (v, rec) => v?.role === 'coordinator' && rec.sector_id && v.coordinator_sector_ids.includes(rec.sector_id);
-  const canEdit = (v, rec) => !!v && (isAdmin(v) || rec.author_id === v.id || coordinates(v, rec));
+  const gradeOk = (v, g) => !!v && GRADES.indexOf(v.role) >= GRADES.indexOf(g);
+  const isManager = (v) => isAdmin(v) || (v?.role === 'data_manager' && v.totp_enabled && v.mfaSession !== false);
+  const coordinates = (v, rec) => !!v && v.role !== 'observer' && rec.sector_id && v.coordinator_sector_ids.includes(rec.sector_id);
+  const canEdit = (v, rec) => !!v && (isManager(v) || rec.author_id === v.id || coordinates(v, rec));
   const canSeeContact = canEdit;
   const photosOf = (type, id) => state.photos.filter((p) => !p.deleted_at && (type === 'observation' ? p.observation_id === id : p.nest_id === id));
   const photoJson = (p) => ({
@@ -453,9 +456,26 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       } else if (ct.includes('multipart')) entry.body = { multipart: true };
     }
     const auth = () => {
-      if (current) return true;
-      problem(401, 'unauthorized');
+      if (!current) {
+        problem(401, 'unauthorized');
+        return false;
+      }
+      if (current.role === 'observer' && current.status === 'active') {
+        problem(403, 'grade_insufficient', undefined, { required_grade: 'confirmed_observer' });
+        return false;
+      }
+      return true;
+    };
+    const needGrade = (g) => {
+      if (!auth()) return false;
+      if (gradeOk(current, g)) return true;
+      problem(403, 'grade_insufficient', undefined, { required_grade: g });
       return false;
+    };
+    const webRefused = (u) => {
+      if (u.role !== 'observer' || u.status !== 'active') return false;
+      problem(403, 'grade_insufficient', undefined, { required_grade: 'confirmed_observer' });
+      return true;
     };
     const admin = () => {
       if (!auth()) return false;
@@ -501,6 +521,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (!u || body?.password !== u.password) return problem(401, 'invalid_credentials');
       if (u.status === 'rejected') return problem(403, 'account_rejected', u.status_reason ?? undefined);
       if (u.status === 'suspended') return problem(403, 'account_suspended', u.status_reason ?? undefined);
+      if (body?.session === 'web' && webRefused(u)) return;
       if (u.totp_enabled) return json(200, { mfa_required: true, mfa_token: `mfa-${u.id}`, expires_in: 300 });
       current = u;
       u.mfaSession = false;
@@ -510,6 +531,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       const u = byId(String(body?.mfa_token ?? '').replace('mfa-', ''));
       if (!u) return problem(401, 'mfa_invalid');
       if (String(body?.code).replace(/\s/g, '') !== TOTP) return problem(401, 'mfa_invalid');
+      if (webRefused(u)) return;
       current = u;
       u.mfaSession = true;
       return json(200, tokenPair());
@@ -525,12 +547,14 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       const u = state.users.find((x) => x.pseudonym === body?.login);
       if (!u || !/^[A-Z0-9]{5}-[A-Z0-9]{5}$/i.test(String(body?.code ?? ''))) return problem(401, 'recovery_invalid');
       u.password = body.new_password;
+      if (body?.session === 'web' && webRefused(u)) return;
       current = u;
       return json(200, tokenPair());
     }
     if (p === '/auth/refresh' && method === 'POST') {
       if (headers['x-requested-with'] !== 'sauvbusard') return problem(403, 'forbidden');
       if (!current) return problem(401, 'refresh_invalid');
+      if (webRefused(current)) return;
       return json(200, tokenPair());
     }
     if (p === '/auth/logout' && method === 'POST') {
@@ -626,7 +650,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       return json(200, [
         { kind: 'password_changed', at: iso(BASE_NOW - 40 * 86400000), by_admin: false },
         { kind: 'mfa_enabled', at: iso(BASE_NOW - 39 * 86400000), by_admin: false },
-        { kind: 'approved', at: current.created_at, by_admin: true },
+        { kind: 'approved', at: current.created_at, by_admin: true, role: current.role },
         { kind: 'registered', at: current.created_at, by_admin: false },
       ]);
     }
@@ -650,7 +674,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       return noContent();
     }
     if (p === '/me/views') {
-      if (!auth()) return;
+      if (!needGrade('confirmed_observer')) return;
       if (method === 'POST') {
         const v = { id: body.id ?? newId(10), user_id: current.id, kind: body.kind, name: body.name, state: body.state, pinned: !!body.pinned, created_at: now(), updated_at: now() };
         state.views.push(v);
@@ -659,7 +683,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       return json(200, state.views.filter((v) => v.user_id === current.id && (!q.get('kind') || v.kind === q.get('kind'))).map(viewJson));
     }
     if ((m = /^\/me\/views\/([^/]+)$/.exec(p))) {
-      if (!auth()) return;
+      if (!needGrade('confirmed_observer')) return;
       const v = state.views.find((x) => x.id === m[1] && x.user_id === current.id);
       if (!v) return problem(404, 'not_found');
       if (method === 'DELETE') {
@@ -671,7 +695,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     }
 
     if (p === '/search' && method === 'GET') {
-      if (!auth()) return;
+      if (!needGrade('confirmed_observer')) return;
       const term = (q.get('q') ?? '').trim().toLowerCase();
       if (!term) return json(200, { items: [] });
       const limit = Number(q.get('limit') ?? 8);
@@ -685,7 +709,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
         const hay = `${label} ${o.wing_tag_code ?? ''} ${o._commune}`.toLowerCase();
         if (hay.includes(term)) items.push({ kind: 'observation', id: o.id, label: `${label}${o.wing_tag_code ? ` · ${o.wing_tag_code}` : ''}`, sublabel: `${o.observed_at.slice(0, 10)} · ${o._commune}`, location_precision: 'exact' });
       }
-      for (const u of state.users.filter((x) => x.status === 'active')) if (u.pseudonym.includes(term)) items.push({ kind: 'user', id: u.id, label: u.pseudonym, sublabel: { observer: 'Observateur', coordinator: 'Coordinateur', admin: 'Administrateur' }[u.role] });
+      for (const u of state.users.filter((x) => x.status === 'active')) if (u.pseudonym.includes(term)) items.push({ kind: 'user', id: u.id, label: u.pseudonym, sublabel: { observer: 'Observateur', confirmed_observer: 'Observateur confirmé', data_manager: 'Manageur de données', admin: 'Administrateur' }[u.role] });
       for (const s of SECTORS) if (s.name.toLowerCase().includes(term)) items.push({ kind: 'sector', id: s.id, label: s.name, sublabel: 'Secteur' });
       return json(200, { items: items.slice(0, limit) });
     }
@@ -802,7 +826,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     }
 
     if (p === '/batch' && method === 'POST') {
-      if (!auth()) return;
+      if (!needGrade('confirmed_observer')) return;
       const ops = body?.operations ?? [];
       const results = ops.map((op, index) => runOp(op, index));
       return json(200, { results });
@@ -836,7 +860,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (!photo) return problem(404, 'not_found');
       if (method === 'DELETE') {
         if (!auth()) return;
-        if (photo.author_id !== current.id && !isAdmin(current)) return problem(403, 'forbidden');
+        if (photo.author_id !== current.id && !isManager(current)) return problem(403, 'forbidden');
         photo.deleted_at = now();
         return noContent();
       }
@@ -923,14 +947,14 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (!video || video.deleted_at) return problem(404, 'not_found');
       if (!auth()) return;
       if (method === 'DELETE') {
-        if (video.author_id !== current.id && !isAdmin(current)) return problem(403, 'forbidden');
+        if (video.author_id !== current.id && !isManager(current)) return problem(403, 'forbidden');
         video.deleted_at = now();
         return noContent();
       }
       return json(200, videoJson(video));
     }
     if (p === '/media' && method === 'GET') {
-      if (!auth()) return;
+      if (!needGrade('confirmed_observer')) return;
       const species = (q.get('species') ?? '').split(',').filter(Boolean);
       const items = [];
       for (const ph of state.photos.filter((x) => !x.deleted_at)) {
@@ -1042,7 +1066,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
           const refusal = approvalError(state, u);
           if (refusal) return { user_id: id, ok: false, error: { type: 'about:blank', title: problemTitle[refusal.code] ?? refusal.code, status: refusal.status, code: refusal.code } };
         }
-        if (map[body.action]) setStatus(u, map[body.action], body.reason);
+        if (map[body.action]) setStatus(u, map[body.action], body.reason, body.action === 'approve' ? body.role : undefined);
         else eraseUser(u, body.action === 'delete' ? 'delete' : 'anonymise');
         return { user_id: id, ok: true };
       });
@@ -1066,16 +1090,21 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
         const refusal = approvalError(state, u);
         if (refusal) return problem(refusal.status, refusal.code);
       }
-      setStatus(u, body.status, body.reason);
+      if (body.role && !(body.status === 'active' && ['pending', 'rejected'].includes(u.status))) return problem(422, 'validation');
+      if (body.role && !GRADES.includes(body.role)) return problem(422, 'validation');
+      setStatus(u, body.status, body.reason, body.role);
       return json(200, adminUser(u));
     }
     if ((m = /^\/admin\/users\/([^/]+)\/role$/.exec(p)) && method === 'PUT') {
       if (!admin()) return;
       const u = byId(m[1]);
       if (!u) return problem(404, 'not_found');
+      if (!GRADES.includes(body.role)) return problem(422, 'validation');
+      if (body.role === 'observer' && (body.sector_ids ?? []).length) return problem(422, 'validation');
+      const previous = u.role;
       u.role = body.role;
-      u.coordinator_sector_ids = body.role === 'coordinator' ? (body.sector_ids ?? []) : [];
-      event('role_changed', 'user', u.id, { role: body.role, sector_ids: u.coordinator_sector_ids, pseudonym: u.pseudonym });
+      u.coordinator_sector_ids = body.role === 'observer' ? [] : (body.sector_ids ?? u.coordinator_sector_ids);
+      event('role_changed', 'user', u.id, { role: body.role, previous_role: previous, sector_ids: u.coordinator_sector_ids, pseudonym: u.pseudonym });
       return json(200, publicUser(u));
     }
     if ((m = /^\/admin\/users\/([^/]+)\/national-volunteer-id$/.exec(p)) && method === 'PUT') {
@@ -1137,7 +1166,11 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       return json(200, { version: '0.9.0-qa', started_at: new Date(BASE_NOW - 3 * 86400000).toISOString(), database_ok: true, store_ok: true, store_kind: 'fs', last_purge_at: new Date(BASE_NOW - 6 * 3600000).toISOString(), last_snapshot_at: new Date(BASE_NOW - 20 * 3600000).toISOString(), backup: { source: 'unknown', last_replicated_at: null } });
     }
     if (p === '/admin/trash' && method === 'GET') {
-      if (!admin()) return;
+      if (!auth()) return;
+      if (!isAdmin(current)) {
+        if (!gradeOk(current, 'data_manager')) return problem(403, 'grade_insufficient', undefined, { required_grade: 'data_manager' });
+        if (!isManager(current)) return problem(403, 'mfa_enrolment_required');
+      }
       let items = trashItems();
       if (q.get('type')) items = items.filter((x) => x.type === q.get('type'));
       if (q.get('author_id')) items = items.filter((x) => x.author_id === q.get('author_id'));
@@ -1168,22 +1201,23 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (!auth()) return;
       const rec = trashRecord(m[1], m[2]);
       if (!rec || !rec.deleted_at) return problem(404, 'not_found');
-      if (!isAdmin(current) && rec.author_id !== current.id) return problem(403, 'forbidden');
+      if (!isManager(current) && rec.author_id !== current.id) return problem(403, current.role === 'data_manager' ? 'mfa_enrolment_required' : 'forbidden');
+      if (method === 'DELETE' && current.role === 'data_manager' && rec.author_id !== current.id) return problem(403, 'grade_insufficient', undefined, { required_grade: 'admin' });
       if (m[3] && method === 'POST') {
         rec.deleted_at = null;
-        if (isAdmin(current)) event('content_restored', m[1], rec.id, { author_id: rec.author_id });
+        if (isManager(current) && rec.author_id !== current.id) event('content_restored', m[1], rec.id, { author_id: rec.author_id });
         return noContent();
       }
       if (method === 'DELETE') {
         removeRecord(m[1], m[2]);
-        if (isAdmin(current)) event('content_purged', m[1], rec.id, { author_id: rec.author_id });
+        if (isManager(current) && rec.author_id !== current.id) event('content_purged', m[1], rec.id, { author_id: rec.author_id });
         return noContent();
       }
     }
 
     const fieldDayJson = (d) => ({ ...d, author_pseudonym: byId(d.author_id)?.pseudonym ?? null, counted_km: d.mode === 'carpool_passenger' ? 0 : d.km });
-    const fieldDaySeen = (d) => !d.deleted_at && (isAdmin(current) || d.author_id === current.id || (current.role === 'coordinator' && current.coordinator_sector_ids.includes(d.sector_id)));
-    const fieldDayEditable = (d) => isAdmin(current) || d.author_id === current.id || (current.role === 'coordinator' && current.coordinator_sector_ids.includes(d.sector_id));
+    const fieldDaySeen = (d) => !d.deleted_at && (isManager(current) || d.author_id === current.id || coordinates(current, d));
+    const fieldDayEditable = (d) => isManager(current) || d.author_id === current.id || coordinates(current, d);
     const totalsOf = (list) => ({ days: list.length, km: list.reduce((s, d) => s + (d.mode === 'carpool_passenger' ? 0 : d.km), 0), minutes: list.reduce((s, d) => s + (d.duration_min ?? 0), 0) });
     const fieldDayList = () => {
       let list = fieldDays().filter(fieldDaySeen);
@@ -1232,7 +1266,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     }
     if (p === '/stats/field-days' && method === 'GET') {
       if (!auth()) return;
-      if (!isAdmin(current) && current.role !== 'coordinator') return problem(403, 'forbidden');
+      if (!gradeOk(current, 'data_manager') && !(current.role !== 'observer' && current.coordinator_sector_ids.length > 0)) return problem(403, 'forbidden');
       const list = fieldDayList();
       const row = (year, sectorId, rows) => {
         const hours = Math.round((rows.reduce((s, d) => s + (d.duration_min ?? 0), 0) / 60) * 10) / 10;
@@ -1288,6 +1322,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
         state.audit.push({ actor_id: current.id, actor_pseudonym: current.pseudonym, entity_type: 'export', entity_id: `nests.csv:nest_id=${one.id}`, day: at.slice(0, 10), first_at: at, last_at: at, count: 1 });
         return csv('nids.csv', ['id', 'code_national', 'espece', 'annee', 'statut', 'lat', 'lon', 'commune_insee', 'lieu_dit', 'oeufs', 'poussins_max', 'envolés'], [[one.id, one.national_code, one.species, one.season_year, one.status, one.lat, one.lon, one.commune_insee, one.lieu_dit, one.eggs_count, one.chicks_max, one.fledged_total]]);
       }
+      const sectorSheet = q.get('exact') === 'true' && q.get('sector_id') && coordinates(current, { sector_id: q.get('sector_id') });
+      if (!sectorSheet && !needGrade('data_manager')) return;
       let items = state.nests.filter((n) => !n.deleted_at);
       if (q.get('year')) items = items.filter((n) => n.season_year === Number(q.get('year')));
       if (q.get('sector_id')) items = items.filter((n) => n.sector_id === q.get('sector_id'));
@@ -1295,7 +1331,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     }
     if (p === '/exports/national-template' || p === '/exports/nests.xlsx') {
       if (!auth()) return;
-      if (!(current.role === 'coordinator' || (isAdmin(current) && current.totp_enabled && current.mfaSession !== false))) return problem(403, isAdmin(current) ? 'mfa_enrolment_required' : 'national_export_forbidden');
+      if (!(current.role === 'data_manager' || (isAdmin(current) && current.totp_enabled && current.mfaSession !== false))) return problem(403, isAdmin(current) ? 'mfa_enrolment_required' : 'national_export_forbidden');
       const latest = [...state.nationalTemplates].sort((a, b) => b.version - a.version)[0];
       if (p === '/exports/national-template') {
         if (!latest) return problem(404, 'national_template_missing');
@@ -1316,6 +1352,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       return send(200, zip, { 'content-disposition': `attachment; filename="${filename}"` }, many ? 'application/zip' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     }
     if (p === '/exports/observations.csv') {
+      if (!needGrade('data_manager')) return;
       let items = state.observations.filter((o) => !o.deleted_at);
       if (q.get('species')) items = items.filter((o) => q.get('species').split(',').includes(o.species));
       return csv('observations.csv', ['id', 'observed_at', 'species', 'sex', 'breeding_index', 'count', 'lat', 'lon', 'precision'], items.map((o) => [o.id, o.observed_at, o.species, o.sex, o.breeding_index, o.count, o.lat, o.lon, 'exact']));
@@ -1430,14 +1467,15 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
   function isNeverSynced(u) {
     return u.status === 'active' && !u.last_sync_at && daysSince(u.created_at) > 14;
   }
-  function setStatus(u, status, reason) {
+  function setStatus(u, status, reason, role) {
     const wasPending = u.status === 'pending';
     if (status === 'active') onApproved(state, u, current);
+    if (status === 'active' && wasPending && role) u.role = role;
     u.status = status;
     u.status_reason = reason || null;
     u.status_changed_at = now();
     const action = status === 'rejected' ? 'user_rejected' : status === 'suspended' ? 'user_suspended' : wasPending ? 'user_approved' : 'user_reactivated';
-    event(action, 'user', u.id, { reason: reason || null, pseudonym: u.pseudonym });
+    event(action, 'user', u.id, { reason: reason || null, pseudonym: u.pseudonym, ...(action === 'user_approved' ? { role: u.role } : {}) });
   }
   function eraseUser(u, mode) {
     for (const o of state.observations) if (o.author_id === u.id && mode === 'delete') o.deleted_at ??= now();
@@ -1503,7 +1541,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     return null;
   }
   function transition(n, to, note) {
-    const privileged = isAdmin(current) || coordinates(current, n);
+    const privileged = isManager(current) || coordinates(current, n);
     if (!privileged && n.author_id !== current.id) return { status: 403, code: 'forbidden' };
     if (!privileged && to !== n.status && !TABLES.nest_status_transitions[n.status].includes(to)) return { status: 422, code: 'invalid_transition', detail: `Transition ${n.status} vers ${to} interdite.` };
     if (to !== n.status) {
@@ -1531,7 +1569,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     const parentNest = (r) => (op.type === 'nest' ? r : state.nests.find((n) => n.id === r.nest_id));
     const allowed = (r) => {
       if (op.type === 'nest_visit' || op.type === 'nest_chick') return canEdit(current, parentNest(r));
-      if (op.type === 'photo') return r.author_id === current.id || isAdmin(current);
+      if (op.type === 'photo') return r.author_id === current.id || isManager(current);
       return canEdit(current, r);
     };
     if (op.op === 'create') {
@@ -1552,10 +1590,11 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     }
     if (!rec) return fail('not_found', 'not_found');
     if (op.op === 'restore' || op.op === 'purge') {
-      if (!isAdmin(current) && rec.author_id !== current.id && !(parentNest(rec) && canEdit(current, parentNest(rec)))) return fail('forbidden', 'forbidden');
+      if (!isManager(current) && rec.author_id !== current.id && !(parentNest(rec) && canEdit(current, parentNest(rec)))) return fail('forbidden', current.role === 'data_manager' ? 'mfa_enrolment_required' : 'forbidden');
+      if (op.op === 'purge' && current.role === 'data_manager' && rec.author_id !== current.id) return fail('forbidden', 'grade_insufficient', { required_grade: 'admin' });
       if (op.op === 'restore') rec.deleted_at = null;
       else removeRecord(op.type, op.id);
-      if (isAdmin(current)) event(op.op === 'restore' ? 'content_restored' : 'content_purged', op.type, op.id, { author_id: rec.author_id ?? null });
+      if (isManager(current) && rec.author_id !== current.id) event(op.op === 'restore' ? 'content_restored' : 'content_purged', op.type, op.id, { author_id: rec.author_id ?? null });
       return { index, id: op.id, status: 'applied', ...(op.op === 'restore' ? { record: project(rec) } : {}) };
     }
     if (rec.deleted_at) return fail('not_found', 'not_found');

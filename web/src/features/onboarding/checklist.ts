@@ -18,6 +18,11 @@ export const TASKS: TaskDef[] = [
 
 export interface Facts {
   totpEnabled: boolean;
+  sql?: boolean;
+}
+
+export function tasksFor(facts: Facts): TaskDef[] {
+  return TASKS.filter((t) => t.id !== 'sql' || facts.sql !== false);
 }
 
 export function doneTasks(store: Stored, facts: Facts): Set<TaskId> {
@@ -27,8 +32,9 @@ export function doneTasks(store: Stored, facts: Facts): Set<TaskId> {
 }
 
 export function progress(store: Stored, facts: Facts): { done: number; total: number; complete: boolean } {
-  const done = TASKS.filter((t) => doneTasks(store, facts).has(t.id)).length;
-  return { done, total: TASKS.length, complete: done === TASKS.length };
+  const tasks = tasksFor(facts);
+  const done = tasks.filter((t) => doneTasks(store, facts).has(t.id)).length;
+  return { done, total: tasks.length, complete: done === tasks.length };
 }
 
 export function showDock(store: Stored, facts: Facts, auto: boolean, approved: boolean): boolean {

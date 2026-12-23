@@ -11,9 +11,9 @@ info:
     Errors use application/problem+json (schema Problem). Lists use cursor pagination (`limit`, `cursor` -> `next_cursor`).
     Accounts (docs/domain/reference.md "Comptes"): no email is ever sent or stored; login is the pseudonym. Every bearer route other than `/me`,
     `/me/*` and `/auth/*` returns 403 `account_pending` for a pending account and 403 `account_deletion_pending` during an account deletion grace period;
-    status and role are re-read from the database on every request. Every `/admin/*` route, `PUT /admin/users/{id}/role`, sector writes and admin
-    edits and deletions of others' content require an admin whose session was opened with 2FA (JWT claim `mfa`), otherwise 403 `mfa_enrolment_required`.
-    An admin without such a session has no edit right on others' content and sees farmer contacts only as an observer does. Positions are exact for every active account (membership verified with the LPO card at validation).
+    status and role are re-read from the database on every request. Every `/admin/*` route, `PUT /admin/users/{id}/role`, sector writes and
+    edits and deletions of others' content require an admin (or, for content and `GET /admin/trash`, a data manager) whose session was opened with 2FA (JWT claim `mfa`), otherwise 403 `mfa_enrolment_required`.
+    An admin or data manager without such a session has no edit right on others' content outside their sectors and sees farmer contacts only as an observer does. Positions are exact for every active account (membership verified with the LPO card at validation).
     An access token dies with its session: once the refresh family is revoked (logout, password change or recovery, 2FA change, suspension), the token returns 401.
     Deletions (observations, nests, visits, chicks, photos, videos) move the item to a 90-day trash (`deleted_at`); see the /trash routes.
     History (reference.md "Historique et retour arrière"): every create, update, trash, restore and revert of these items writes an immutable
@@ -38,6 +38,16 @@ info:
     rights that need one (admin on others' content) are refused. A `read` token on a write route: 403 `token_scope_insufficient`. Any other
     route (account, security, tokens, membership card, admin, sync, batch, search, media, purge): 403 `personal_token_not_allowed`. Token
     writes are limited to 60 per 10 minutes per token (429 `rate_limited`) and each successful one adds a `token_write` security event.
+    Grades (owner decision 2026-12-23, docs/architecture.md §6): `Role` is ordered observer < confirmed_observer < data_manager < admin. A grade below
+    a route's minimum gets 403 `grade_insufficient` with `required_grade`. `observer` (mobile app only): no web session (`session = web` on login,
+    login/mfa, recover and refresh, and any request made with a web-session token, for an `active` account) and no `GET /search`, `GET /media`,
+    `/me/views*`, `POST /batch`, `/snapshot/*`, all of which need `confirmed_observer`.
+    Personal tokens (creation with `POST /me/tokens` and every use, owner decision: AI and SQL tools are for data managers) need `data_manager`.
+    `/exports/observations.csv`, `/exports/observations.geojson` and `/exports/nests.csv` without `exact` (national exports) need `data_manager`.
+    Content management = `data_manager` or `admin` with a 2FA session: farmer contacts everywhere, editing, trashing and restoring
+    others' content, `GET /admin/trash`; without the 2FA session such actions get 403 `mfa_enrolment_required`. Purging others' trash, moderation,
+    accounts, grades, sectors, audit and the other `/admin/*` routes stay admin-only. Sector responsibility (`coordinator_sector_ids`) can be held
+    by any grade except `observer` and keeps its rights (nests, visits and chicks of the sector, no 2FA needed).
     LPO membership card (reference.md "Carte d'adhérent LPO"): sent by its holder right after POST /auth/register with the returned session
     (PUT /me/membership-card), kept while the account exists, viewable only by its holder and by admins with a 2FA session (each admin view audited),
     never in exports, the snapshot, sync payloads, public profiles or logs; always served with `Cache-Control: no-store`.
@@ -130,7 +140,8 @@ paths:
         `detail` when one was given; the same applies to every bearer route); `pending` accounts and accounts whose deletion
         is pending get a normal session (their `Me.status` / `Me.deletion_due_at` tell the client which screen to show).
         If 2FA is enabled the response is an `MfaChallenge` instead of a session; finish with POST /auth/login/mfa.
-        `session = web` (every browser client, all roles: the desktop web application on an origin of CORS_ORIGINS): the refresh token is not returned
+        `session = web` (every browser client: the desktop web application on an origin of CORS_ORIGINS; an `active` account of grade `observer` gets
+        403 `grade_insufficient` with `required_grade: confirmed_observer` and no session, here, at /auth/login/mfa, /auth/recover and /auth/refresh): the refresh token is not returned
         in the body but set as cookie `sb_refresh` (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth, absolute lifetime WEB_SESSION_TTL_H, 24 h by default, with no
         extension past that and no idle cut-off; with `remember = true` the session instead lasts WEB_SESSION_REMEMBER_DAYS, 30 by default, rolling:
         every refresh extends it); such requests must carry header `X-Requested-With: sauvbusard`. Admin routes always need a 2FA session. Rate limited 10/min/IP;
@@ -784,7 +795,7 @@ paths:
       tags: [me]
       operationId: createPersonalToken
       description: |
-        Creates a personal access token for scripts and local tools (e.g. an MCP server) that read the snapshot. Active account only (403 otherwise).
+        Creates a personal access token for scripts and local tools (e.g. an MCP server) that read the snapshot. Active account of grade `data_manager` or more (403 `account_*` or `grade_insufficient` otherwise); a personal token of a lower grade also gets 403 `grade_insufficient` on `/snapshot/*`.
         Re-authentication in the same request, like other sensitive account actions: current `password`, plus `code` (TOTP or recovery code) when 2FA
         is enabled (401 `invalid_credentials` or `mfa_invalid`). The secret is 32 random bytes from the operating system, returned once as
         `sbp_` + base64url without padding; only its SHA-256 is stored. At most 5 active tokens per account: 409 `token_limit_reached`.
@@ -889,7 +900,7 @@ paths:
     get:
       tags: [me]
       operationId: listMyTrash
-      description: Own items in the trash (deleted less than 90 days ago), newest deletion first, including items of own entities deleted by a coordinator or admin.
+      description: Own items in the trash (deleted less than 90 days ago), newest deletion first, including items of own entities deleted by a sector responsible, data manager or admin.
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -1079,8 +1090,8 @@ paths:
       tags: [field-days]
       operationId: listFieldDays
       description: |
-        Non-deleted field days visible to the caller (reference.md « Journées de terrain ») : own days; a coordinator also sees the days of their sectors;
-        an admin with a 2FA session sees all. Newest `day` first, ties by id. At most 2000 rows (no cursor).
+        Non-deleted field days visible to the caller (reference.md « Journées de terrain ») : own days; a sector responsible also sees the days of their sectors;
+        a data manager or admin with a 2FA session sees all. Newest `day` first, ties by id. At most 2000 rows (no cursor).
       parameters:
         - $ref: '#/components/parameters/Year'
         - $ref: '#/components/parameters/SectorId'
@@ -1168,7 +1179,7 @@ paths:
       tags: [field-days]
       operationId: putFieldDay
       description: |
-        Full replace by the author, a coordinator of the day's sector, or an admin with a 2FA session (403 `mfa_enrolment_required` without it). The author
+        Full replace by the author, a responsible of the day's sector, or a data manager or admin with a 2FA session (403 `mfa_enrolment_required` without it). The author
         and `staff` are kept, `updated_by` = caller. Same last-write-wins and `If-Match` rules as PUT /observations/{id} (409 or 412 `stale`). 409
         `field_day_exists` when another non-deleted day of the author has the same `day`.
       parameters:
@@ -1553,8 +1564,8 @@ paths:
       tags: [me]
       operationId: restoreFromTrash
       description: |
-        Restores a trashed item (deleted less than 90 days ago) for whoever could delete it, except content trashed by moderation (admins only): author; sector coordinator for nests, visits and chicks of
-        their sector; admin (admin event recorded). Sets `deleted_at = null`, `updated_at = now` and a new `seq`, so the restore reaches the author's other
+        Restores a trashed item (deleted less than 90 days ago) for whoever could delete it, except content trashed by moderation (admins only): author; sector responsible for nests, visits and chicks of
+        their sector; data manager or admin with a 2FA session (admin event recorded). Sets `deleted_at = null`, `updated_at = now` and a new `seq`, so the restore reaches the author's other
         devices through pull. Restoring a child whose parent is still in the trash returns 422 `validation` (restore the parent first).
         Purged or unknown: 404.
       responses:
@@ -1571,7 +1582,7 @@ paths:
       tags: [me]
       operationId: purgeFromTrash
       description: |
-        "Supprimer définitivement": erases a trashed item now (children and files included), for its author or an admin (admin event recorded). Honours an
+        "Supprimer définitivement": erases a trashed item now (children and files included), for its author or an admin with a 2FA session (admin event recorded; a data manager gets 403 `grade_insufficient` on others' items). Honours an
         erasure request without waiting 90 days. Irreversible.
       responses:
         '204': { description: 'Erased' }
@@ -1586,7 +1597,7 @@ paths:
       operationId: listObservationVersions
       description: |
         History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
-        previous one. Readable by whoever may edit the item: author, sector coordinator, admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
+        previous one. Readable by whoever may edit the item: author, sector responsible, data manager or admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
       responses:
         '200':
           description: Versions
@@ -1624,8 +1635,8 @@ paths:
       tags: [observations]
       operationId: revertObservation
       description: |
-        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
-        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: data manager or
+        admin with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
         VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
@@ -1661,7 +1672,7 @@ paths:
       operationId: listNestVersions
       description: |
         History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
-        previous one. Readable by whoever may edit the item: author, sector coordinator, admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
+        previous one. Readable by whoever may edit the item: author, sector responsible, data manager or admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
       responses:
         '200':
           description: Versions
@@ -1699,8 +1710,8 @@ paths:
       tags: [nests]
       operationId: revertNest
       description: |
-        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
-        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: data manager or
+        admin with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
         VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
@@ -1736,7 +1747,7 @@ paths:
       operationId: listNestVisitVersions
       description: |
         History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
-        previous one. Readable by whoever may edit the item: author, sector coordinator, admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
+        previous one. Readable by whoever may edit the item: author, sector responsible, data manager or admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
       responses:
         '200':
           description: Versions
@@ -1774,8 +1785,8 @@ paths:
       tags: [nests]
       operationId: revertNestVisit
       description: |
-        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
-        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: data manager or
+        admin with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
         VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
@@ -1811,7 +1822,7 @@ paths:
       operationId: listNestChickVersions
       description: |
         History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
-        previous one. Readable by whoever may edit the item: author, sector coordinator, admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
+        previous one. Readable by whoever may edit the item: author, sector responsible, data manager or admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
       responses:
         '200':
           description: Versions
@@ -1849,8 +1860,8 @@ paths:
       tags: [nests]
       operationId: revertNestChick
       description: |
-        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
-        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: data manager or
+        admin with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
         VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
@@ -1886,7 +1897,7 @@ paths:
       operationId: listFieldDayVersions
       description: |
         History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
-        previous one. Readable by whoever may edit the item: author, sector coordinator, admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
+        previous one. Readable by whoever may edit the item: author, sector responsible, data manager or admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
       responses:
         '200':
           description: Versions
@@ -1924,8 +1935,8 @@ paths:
       tags: [field-days]
       operationId: revertFieldDay
       description: |
-        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
-        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: data manager or
+        admin with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
         VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; the author and the
         staff flag are kept. 409 `field_day_exists` when another live field day of the member covers the restored date. Writes `admin_events`
         `content_reverted`. 409 `version_is_current` when version `n` already equals the current content.
@@ -1960,7 +1971,7 @@ paths:
       operationId: listPhotoVersions
       description: |
         History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
-        previous one. Readable by whoever may edit the item: author, sector coordinator, admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
+        previous one. Readable by whoever may edit the item: author, sector responsible, data manager or admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
       responses:
         '200':
           description: Versions
@@ -1998,8 +2009,8 @@ paths:
       tags: [photos]
       operationId: revertPhoto
       description: |
-        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
-        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: data manager or
+        admin with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
         VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
@@ -2035,7 +2046,7 @@ paths:
       operationId: listVideoVersions
       description: |
         History of the item (reference.md "Historique et retour arrière"), newest first, each version with its field-level changes against the
-        previous one. Readable by whoever may edit the item: author, sector coordinator, admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
+        previous one. Readable by whoever may edit the item: author, sector responsible, data manager or admin with a 2FA session. Others: 403 `forbidden` (404 for an item in the trash).
       responses:
         '200':
           description: Versions
@@ -2073,8 +2084,8 @@ paths:
       tags: [videos]
       operationId: revertVideo
       description: |
-        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: admin
-        with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
+        "Revenir à cette version": writes a new version whose content equals version `n` (later versions are kept). Policy `can_revert`: data manager or
+        admin with a 2FA session. `If-Match: "<current_version>"` is required (428 `precondition_required` without it, 412 `stale` with the current
         VersionList in `server_record` if another write happened). Restores the editable fields and the trash state of version `n`; computed
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
@@ -2258,7 +2269,7 @@ paths:
     post:
       tags: [admin]
       operationId: adminBulkUsers
-      description: One action on up to 200 users; each result is independent. An admin cannot act on themselves. Each success records an admin event. `approve` applies the membership card rule of PUT /admin/users/{id}/status per user (per-item 409 `membership_card_missing`).
+      description: One action on up to 200 users; each result is independent. An admin cannot act on themselves. Each success records an admin event. `approve` applies the membership card rule of PUT /admin/users/{id}/status per user (per-item 409 `membership_card_missing`) and gives every approved account the grade `role` (default `observer`); `role` with another action is 422.
       requestBody:
         required: true
         content:
@@ -2311,6 +2322,8 @@ paths:
       description: |
         Approve (`active`), reject, suspend or reactivate (`active`). Rejecting or suspending revokes all refresh tokens. The registration note is erased at the
         first decision. Not on oneself. Records an admin event and a security event of the user.
+        Grade: approving a `pending` or `rejected` account sets its grade to `role` (default `observer`; an `observer` loses any sector responsibility);
+        the security event `approved` and the admin event detail carry the grade. `role` with any other decision is 422.
         Membership card: approving a `pending` or `rejected` account while REGISTRATION_REQUIRES_MEMBERSHIP_CARD is true and its card state is `missing` or
         `requested` returns 409 `membership_card_missing`. Approving with state `submitted` or `verified` sets `verified` with `verified_at` = now and
         `verified_by` = the admin. With the option off, `missing` or `requested` without a stored file become `not_required`. Reject, suspend and reactivate
@@ -2558,7 +2571,7 @@ paths:
     get:
       tags: [admin]
       operationId: adminListTrash
-      description: Every trashed item of every user, newest deletion first. Restore and purge with /trash/{type}/{id}.
+      description: Every trashed item of every user, newest deletion first. Restore and purge with /trash/{type}/{id}. Data manager or admin with a 2FA session (403 `grade_insufficient` below `data_manager`, 403 `mfa_enrolment_required` without 2FA).
       parameters:
         - name: type
           in: query
@@ -2700,7 +2713,7 @@ paths:
       operationId: putNest
       description: |
         Full replace, last-write-wins. A `status` change is validated against `Reference.nest_status_transitions` for the author;
-        coordinators of the nest's sector and admins may set any status. Invalid: 422 `invalid_transition`. Each change records a status event.
+        responsibles of the nest's sector and data managers or admins with a 2FA session may set any status. Invalid: 422 `invalid_transition`. Each change records a status event.
         `If-Match`: same precondition as PUT /observations/{id} (412 `stale`).
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -2722,7 +2735,7 @@ paths:
     delete:
       tags: [nests]
       operationId: deleteNest
-      description: Soft delete (author, sector coordinator, admin). Its visits and chicks are soft-deleted in the same transaction.
+      description: Soft delete (author, sector responsible, data manager or admin with a 2FA session). Its visits and chicks are soft-deleted in the same transaction.
       responses:
         '204': { description: 'Deleted' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -2880,7 +2893,7 @@ paths:
       operationId: batch
       description: |
         Desktop web bulk and inline edits. Up to 200 operations applied in order, each in its own transaction with the same rules as the single routes
-        (ownership, coordinator rights, transitions graph, trash rights, moderation restore rule); one failure never
+        (ownership, sector and content-management rights, transitions graph, trash rights, moderation restore rule); one failure never
         undoes another. `create` = POST of the entity (idempotent on `id`); `update` = partial change of writable fields merged into the stored row,
         `if_match` required (412-like `stale` result with `record` = current version on mismatch), server sets `updated_at`; `delete` = move to trash;
         `restore` = POST /trash/{type}/{id}/restore; `purge` = DELETE /trash/{type}/{id}; `transition` = POST /nests/{id}/status. Photos and videos accept
@@ -3157,6 +3170,10 @@ paths:
     put:
       tags: [admin]
       operationId: setRole
+      description: |
+        Changes the grade and the sector responsibility. Admin with a 2FA session. An observer cannot hold sectors (422 on a non-empty `sector_ids`).
+        Records the security event `role_changed` with the new grade (`role` in GET /me/security-events) and the admin event `role_changed`
+        (`detail`: `role`, `previous_role`, `sector_ids`). Leaving `admin` removes the push devices.
       requestBody:
         required: true
         content:
@@ -3343,8 +3360,8 @@ paths:
       tags: [stats]
       operationId: statsFieldDays
       description: |
-        Field-day totals per season (year of `day`) and sector, plus overall totals (reference.md « Journées de terrain »). Coordinator (rows of their
-        sectors only) or admin with a 2FA session; 403 otherwise. Trash excluded; passenger km excluded from `km`.
+        Field-day totals per season (year of `day`) and sector, plus overall totals (reference.md « Journées de terrain »). Sector responsible (rows of their
+        sectors only), data manager (all rows, no 2FA needed: totals only) or admin with a 2FA session; 403 otherwise. Trash excluded; passenger km excluded from `km`.
       parameters:
         - $ref: '#/components/parameters/Year'
         - $ref: '#/components/parameters/SectorId'
@@ -3425,10 +3442,10 @@ paths:
       tags: [exports]
       operationId: exportNestsCsv
       description: |
-        "Bordereau de nids", one row per nest. Active account. Default: columns of `nests.csv` (docs/analytics.md), exact coordinates, audited as entity_type `export`, entity_id `exports/nests.csv?<query>`.
-        `exact=true` is open to every active account: adds `national_code`, `local_code`, `commune_insee`, `lieu_dit`,
-        `failure_cause` and `remarks`; audited (entity_type `export`). Farmer contact is never exported.
-        `nest_id` (only with `exact=true`, ignored otherwise) restricts the export to one nest: 404 when it is absent or in the trash.
+        "Bordereau de nids", one row per nest. Default (national export): grade `data_manager` or more, otherwise 403 `grade_insufficient`; columns of `nests.csv` (docs/analytics.md), exact coordinates, audited as entity_type `export`, entity_id `exports/nests.csv?<query>`.
+        `exact=true` adds `national_code`, `local_code`, `commune_insee`, `lieu_dit`, `failure_cause` and `remarks`; audited (entity_type `export`). Farmer contact is never exported.
+        Without `nest_id` it is a national export (grade `data_manager` or more), except the sector sheet: `exact=true&sector_id=<id>` is also open to a
+        responsible of that sector. `nest_id` (only with `exact=true`, ignored otherwise) restricts the export to one nest and is open to every active account: 404 when it is absent or in the trash.
       parameters:
         - $ref: '#/components/parameters/Year'
         - $ref: '#/components/parameters/SpeciesList'
@@ -3474,10 +3491,10 @@ paths:
       description: |
         Nest sheets of one season in the national census workbook (reference.md "Export au format national"), filled into a copy of the current template
         uploaded by an admin: formulas, styles, merged cells, data validations and every untouched sheet are kept byte for byte; Excel recalculates on open.
-        Data managers and above only (policy `can_export_national_xlsx`: coordinator, or admin with a 2FA session; the coordinator role becomes
-        « manageur de données » with the user grades): 403 `national_export_forbidden` for any other account, 403 `mfa_enrolment_required` for an admin
-        without a 2FA session. Exact positions for every caller. Farmer contact only on the nests whose `farmer_contact` the caller may see (author, coordinator
-        of the nest's sector, admin with a 2FA session); empty cells otherwise. Nests in the trash are excluded. Order: sector name, then `created_at`.
+        Data managers and above only (policy `can_export_national_xlsx`: `data_manager`, or admin with a 2FA session; a sector responsibility
+        alone is not enough): 403 `national_export_forbidden` for any other account, 403 `mfa_enrolment_required` for an admin
+        without a 2FA session. Exact positions for every caller. Farmer contact only on the nests whose `farmer_contact` the caller may see (author, responsible
+        of the nest's sector, data manager or admin with a 2FA session); empty cells otherwise. Nests in the trash are excluded. Order: sector name, then `created_at`.
         Up to 30 nests: one workbook `nids_<season>.xlsx`. More: a ZIP `nids_<season>.zip` of workbooks `nids_<season>_<n>.xlsx` of 30 nests each,
         numbered continuously (N° 1 to 30, 31 to 60…). Field days of the season and scope (reference.md "Journées de terrain dans le classeur") fill the
         sheets `km`, `Synthèse_action` and `Résumé_mission_rapace` of the first workbook only; the notes of a day the caller may not see are left out.
@@ -3847,8 +3864,9 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, device_limit_reached, national_template_missing, national_template_invalid, national_export_empty, national_export_forbidden, feedback_unavailable, precondition_required, version_is_current, preview_outdated, too_many_changes]
+          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, device_limit_reached, national_template_missing, national_template_invalid, national_export_empty, national_export_forbidden, feedback_unavailable, precondition_required, version_is_current, preview_outdated, too_many_changes, grade_insufficient]
         detail: { type: string }
+        required_grade: { $ref: '#/components/schemas/Role', description: 'Present with code `grade_insufficient`: the minimal grade' }
         errors:
           type: array
           items:
@@ -4056,7 +4074,8 @@ components:
         at: { type: string, format: date-time }
         by_admin: { type: boolean, description: 'The admin is not named to the user' }
         reason: { oneOf: [{ $ref: '#/components/schemas/ReportReason' }, { type: 'null' }], description: 'For content_moderated and suspended by moderation: statement of reason' }
-        target_type: { type: [string, 'null'], description: 'For content_moderated; `personal_token` for token_created and token_revoked (target_id = token id); `push_device` for push_device_registered and push_device_removed (target_id = device id); for token_write the content written: `observation`, `nest`, `nest_visit` or `nest_chick` (target_id = its id)' }
+        target_type: { type: [string, 'null'], description: 'For content_moderated; `personal_token` for token_created and token_revoked (target_id = token id); `push_device` for push_device_registered and push_device_removed (target_id = device id); for token_write the content written: `observation`, `nest`, `nest_visit` or `nest_chick` (target_id = its id); `grade` for role_changed and approved (target_id = new grade)' }
+        role: { oneOf: [{ $ref: '#/components/schemas/Role' }, { type: 'null' }], description: 'For role_changed and approved: the grade given (absent for events recorded before grades)' }
         target_id: { type: [string, 'null'] }
         token_name: { type: [string, 'null'], description: 'For token_write: name of the personal token used (« Modification via jeton personnel {nom} »)' }
         token_action: { type: [string, 'null'], enum: [create, update, trash, restore, status, null], description: 'For token_write' }
@@ -4109,7 +4128,7 @@ components:
         created_at: { type: string, format: date-time }
         actor_id: { type: [string, 'null'], format: uuid, description: 'null for the initial state and once the actor account is erased' }
         actor_pseudonym: { type: [string, 'null'], description: 'null when unknown, erased, in deletion grace or blocked by the caller: clients show « un membre »' }
-        actor_role: { type: [string, 'null'], enum: [observer, coordinator, admin, null] }
+        actor_role: { type: [string, 'null'], enum: [observer, confirmed_observer, data_manager, admin, coordinator, null], description: '`coordinator` only in versions written before the grades (migration 0023)' }
         via: { type: string, enum: [app, web, token, admin, system] }
         reason: { type: [string, 'null'], maxLength: 500 }
         reverted_to: { type: [integer, 'null'], description: 'With kind `revert`: the version restored (0 = creation undone by a bulk revert)' }
@@ -4271,6 +4290,7 @@ components:
       properties:
         status: { type: string, enum: [active, rejected, suspended] }
         reason: { type: [string, 'null'], maxLength: 280, description: 'Shown to the user on the login refusal' }
+        role: { oneOf: [{ $ref: '#/components/schemas/Role' }, { type: 'null' }], description: 'Only when approving a pending or rejected account: grade given (default observer)' }
     AdminBulkRequest:
       type: object
       required: [action, user_ids]
@@ -4282,6 +4302,7 @@ components:
           maxItems: 200
           items: { type: string, format: uuid }
         reason: { type: [string, 'null'], maxLength: 280 }
+        role: { oneOf: [{ $ref: '#/components/schemas/Role' }, { type: 'null' }], description: 'Only with approve: grade given to every approved account (default observer)' }
     AdminBulkResponse:
       type: object
       required: [results]
@@ -4543,7 +4564,8 @@ components:
       enum: ['yes', 'no', pending]
     Role:
       type: string
-      enum: [observer, coordinator, admin]
+      description: 'Grade, ordered: observer (mobile app only), confirmed_observer (app + basic site), data_manager (app + full site, content management with 2FA), admin'
+      enum: [observer, confirmed_observer, data_manager, admin]
     ReputationLevel:
       type: string
       enum: [new, bronze, silver, gold]
@@ -5012,7 +5034,7 @@ components:
             female_melanistic: { type: boolean }
             farmer_agreement: { $ref: '#/components/schemas/FarmerAgreement' }
             farmer_contacted_on: { type: [string, 'null'], format: date }
-            farmer_contact: { type: [string, 'null'], maxLength: 512, description: 'Personal data. Write: key absent = unchanged, null or empty = removed. Read: author, sector coordinators and admins only, otherwise null.' }
+            farmer_contact: { type: [string, 'null'], maxLength: 512, description: 'Personal data. Write: key absent = unchanged, null or empty = removed. Read: author, sector responsibles and data managers or admins with a 2FA session only, otherwise null.' }
             remarks: { type: [string, 'null'], maxLength: 2000 }
     Nest:
       allOf:
@@ -5364,7 +5386,7 @@ components:
         role: { $ref: '#/components/schemas/Role' }
         sector_ids:
           type: array
-          description: For role coordinator, replaces the user's sector list; cleared for other roles
+          description: Replaces the user's sector responsibility (any grade except observer; absent or empty clears it)
           items: { type: string, format: uuid }
 
     GeoJsonPolygon:

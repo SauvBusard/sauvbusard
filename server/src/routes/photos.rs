@@ -121,7 +121,7 @@ pub async fn get(
     let trashed = row.get::<Option<String>, _>("deleted_at").is_some()
         || row.get::<Option<String>, _>("parent_deleted_at").is_some();
     if trashed
-        && !actor.is_admin()
+        && !actor.manages_content()
         && !actor.is_author(row.get::<Option<String>, _>("author_id").as_deref())
     {
         return Err(ApiError::not_found());

@@ -35,6 +35,7 @@ const writes = (calls: { method: string; path: string }[]) => calls.filter((c) =
 
 test('P56 Tutoriel d’accueil et visites guidées @web-mock', async ({ page, mock, step }) => {
   test.setTimeout(240_000)
+  mock.state.users.find((u: { key: string }) => u.key === 'alice').role = 'data_manager'
   await step('P56.01', 'Premier login : la carte d’accueil apparaît sans voler le focus', async () => {
     await signIn(page, 'obs_alice')
     const welcome = T(page, 'onboarding.welcome')

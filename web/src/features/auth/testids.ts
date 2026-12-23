@@ -54,6 +54,12 @@ export const TID = {
     newPassword: 'auth.recover.new_password',
     submit: 'auth.recover.submit',
   },
+  gradeRefused: {
+    screen: 'auth.grade_refused',
+    message: 'auth.grade_refused.message',
+    stores: 'auth.grade_refused.stores',
+    back: 'auth.grade_refused.back',
+  },
   sessionExpired: 'auth.session_expired',
   gate: {
     consent: 'gate.consent',

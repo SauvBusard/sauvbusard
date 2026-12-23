@@ -1,7 +1,7 @@
 use super::util::*;
 use crate::app::AppState;
 use crate::auth::extract::{ApiJson, AuthUser};
-use crate::domain::actor::Actor;
+use crate::domain::actor::{Actor, Role};
 use crate::domain::community::public_user;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult, FieldError};
@@ -299,12 +299,12 @@ pub async fn set_role(
     ApiJson(req): ApiJson<RoleReq>,
 ) -> ApiResult<Json<Value>> {
     require_admin(&actor)?;
-    if !["observer", "coordinator", "admin"].contains(&req.role.as_str()) {
+    let Some(grade) = Role::from_code(&req.role) else {
         return Err(ApiError::invalid(
             "role",
-            "must be observer, coordinator or admin",
+            "must be observer, confirmed_observer, data_manager or admin",
         ));
-    }
+    };
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let current: Option<String> = sqlx::query_scalar("SELECT role FROM users WHERE id = ?")
         .bind(&id)
@@ -322,11 +322,13 @@ pub async fn set_role(
             "an administrator cannot demote themselves and one active administrator must remain",
         ));
     }
-    let sectors = if req.role == "coordinator" {
-        req.sector_ids.unwrap_or_default()
-    } else {
-        Vec::new()
-    };
+    let sectors = req.sector_ids.unwrap_or_default();
+    if !grade.can_hold_sectors() && !sectors.is_empty() {
+        return Err(ApiError::invalid(
+            "sector_ids",
+            "an observer cannot be responsible for a sector",
+        ));
+    }
     for s in &sectors {
         let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sectors WHERE id = ?")
             .bind(s)
@@ -357,7 +359,15 @@ pub async fn set_role(
         crate::push::remove_all(&mut tx, &id).await?;
     }
     let at = state.clock.stamp();
-    crate::auth::accounts::event(&mut tx, &id, "role_changed", Some(&actor.id), &at).await?;
+    crate::auth::accounts::grade_event(
+        &mut tx,
+        &id,
+        "role_changed",
+        &actor.id,
+        &at,
+        grade.as_str(),
+    )
+    .await?;
     audit(
         &mut tx,
         &state,
@@ -365,7 +375,7 @@ pub async fn set_role(
         "role_changed",
         "user",
         &id,
-        json!({ "role": req.role }),
+        json!({ "role": grade.as_str(), "previous_role": current, "sector_ids": sectors }),
     )
     .await?;
     let user = public_user(&mut tx, &id, &actor)

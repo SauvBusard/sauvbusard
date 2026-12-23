@@ -14,6 +14,7 @@
   import Select from '../../lib/ui/Select.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import { GRADES } from '../../lib/session/grades';
   import { ROLE_LABEL, STATUS_LABEL, STATUS_TONE, adminMessage, getUsers, type AdminUser, type UserSort } from './api';
   import CardBadge from './CardBadge.svelte';
   import { CARD_FILTER_OPTIONS } from './cards';
@@ -31,7 +32,7 @@
   const columns: ColumnDef<AdminUser>[] = [
     col('pseudonym', 'Pseudonyme', 140, (u) => u.pseudonym, { serverSort: 'pseudonym' }),
     col('display_name', 'Nom affiché', 130, (u) => u.display_name, { priority: 5 }),
-    col('role', 'Rôle', 110, (u) => ROLE_LABEL[u.role], { priority: 3 }),
+    col('role', 'Grade', 110, (u) => ROLE_LABEL[u.role], { priority: 3 }),
     col('status', 'État', 95, (u) => STATUS_LABEL[u.status], { rich: true }),
     col('card', 'Carte', 170, (u) => u.membership_card.state, { rich: true, priority: 3, text: (u) => u.membership_card.state }),
     col('created', 'Créé', 95, (u) => u.created_at, { serverSort: 'created_at', text: (u) => formatDate(u.created_at), priority: 4 }),
@@ -149,7 +150,7 @@
 
 <div class={['layout', { inline: inline && selectedId, narrow: selectedId }]}>
   <section class="adm-page" data-testid={TID.users.screen}>
-    <PageHead title="Utilisateurs" lead="Comptes, rôles et volumes. Ouvrez une fiche pour agir sur un compte." />
+    <PageHead title="Utilisateurs" lead="Comptes, grades et volumes. Ouvrez une fiche pour agir sur un compte." />
 
     <div class="adm-toolbar">
       <div class="grow">
@@ -166,10 +167,10 @@
       </div>
       <div class="sel">
         <Select
-          label="Rôle"
+          label="Grade"
           value={role}
           onchange={(e) => setParams({ role: e.currentTarget.value || null }, 'replace')}
-          options={[{ value: '', label: 'Tous' }, ...(['observer', 'coordinator', 'admin'] as const).map((r) => ({ value: r, label: ROLE_LABEL[r] }))]}
+          options={[{ value: '', label: 'Tous' }, ...GRADES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))]}
           testid={TID.users.filterRole}
         />
       </div>
