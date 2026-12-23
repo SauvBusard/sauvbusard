@@ -58,7 +58,7 @@ Côté client :
 Côté serveur :
 - Chaque table synchronisée a une colonne `seq` ; toute écriture prend `seq = (UPDATE seq_counter SET value = value + 1 RETURNING value)` dans la même transaction. Le curseur est la valeur `seq` encodée en texte opaque.
 - Upsert dernière écriture gagnante : appliqué si la ligne n'existe pas, ou si `incoming.updated_at > stored.updated_at`. Sinon `stale` avec la version serveur. Égalité : `stale`.
-- Contrôle de propriété : seul l'auteur modifie ses entités ; coordinateur du secteur et admin peuvent modifier nids, visites et poussins de leur secteur (`author_id` inchangé). Une ligne existante avec un autre auteur et sans droit renvoie `forbidden`. Un id inconnu crée la ligne avec `author_id = utilisateur courant`.
+- Contrôle de propriété : seul l'auteur modifie ses entités ; coordinateur du secteur peut modifier nids, visites et poussins de son secteur, un admin en session 2FA tout contenu d'autrui, observations comprises (`author_id` inchangé, `updated_by` = l'admin, événement `content_updated`) ; sans session 2FA un admin reçoit 403 `mfa_enrolment_required` sur le contenu d'autrui. Une ligne existante avec un autre auteur et sans droit renvoie `forbidden`. Un id inconnu crée la ligne avec `author_id = utilisateur courant`.
 - `updated_at` dans le futur de plus de 5 min par rapport à l'horloge serveur : ramené à l'heure serveur.
 - Les lignes supprimées sont purgées définitivement après 90 jours. Un curseur plus ancien que la dernière purge reçoit `410 cursor_expired` : le client efface son curseur et refait un pull complet (`cursor` absent), sans perdre son outbox.
 - Signalements et masquages : hors entités synchronisées, ils passent par une seconde file locale `pending_actions` (id, type `report` | `block` | `unblock`, charge JSON, créée le) vidée après le push des entités et avant les médias, dans l'ordre de création, avec les mêmes déclencheurs (§17.4).
@@ -101,11 +101,13 @@ Filtres spatiaux : `bbox` porte sur les coordonnées réelles.
 | Lire observations et nids (positions exactes, §5) | non | oui | oui | oui |
 | Contact agriculteur (`farmer_contact`) | non | les siens | siens + son secteur | tous avec une session 2FA |
 | Créer / modifier / supprimer ses observations, nids, visites, poussins | non | oui | oui | oui |
-| Modifier nids, visites, poussins d'autrui | non | non | dans son secteur | oui |
+| Modifier nids, visites, poussins d'autrui | non | non | dans son secteur | oui (session 2FA ; `author_id` inchangé, `updated_by` = l'admin, événement `content_updated`) |
+| Modifier une observation d'autrui | non | non | non | oui (session 2FA ; `author_id` inchangé, `updated_by` = l'admin, événement `content_updated`) |
+| Mettre à la corbeille une observation, un nid, une visite, un poussin d'autrui | non | non | nids, visites, poussins de son secteur | oui (session 2FA, événement `content_deleted`) |
 | Transition de statut de nid hors graphe | non | non | dans son secteur | oui |
 | Voter sur une observation d'autrui, recommander un utilisateur | non | oui (si éligible, §7) | oui | oui |
 | Export bordereau exact (`?exact=true`, journalisé) | non | oui | oui | oui |
-| Supprimer une photo ou vidéo d'autrui (modération, demande d'effacement) | non | non | non | oui |
+| Supprimer une photo ou vidéo d'autrui (modération, demande d'effacement) | non | non | non | oui (session 2FA) |
 | Signaler un contenu ou un utilisateur, masquer un utilisateur (§17) | non | oui | oui | oui |
 | Traiter les signalements (§17) | non | non | non | oui (session 2FA) |
 | Valider, refuser, suspendre, réactiver des comptes ; codes de réinitialisation ; réinitialiser une 2FA | non | non | non | oui (session 2FA) |

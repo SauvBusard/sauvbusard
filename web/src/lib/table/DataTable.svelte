@@ -485,7 +485,7 @@
           {/if}
           {#each cols as c, ci (c.key)}
             <div class={['cell', 'hcell', { end: c.align === 'end', sorted: !!sortOf(c.key), first: ci === 0, withcheck: selectable }]} role="columnheader" aria-sort={sortAria(c.key)} data-testid={testids.header ? testids.header(c.key) : GRID.header(c.key)}>
-              <button type="button" class="hbtn" onclick={(e) => onheader(e, c)} title={`Trier par ${c.label}${c.unit ? ` (${c.unit})` : ''}`}>
+              <button type="button" class="hbtn" onclick={(e) => onheader(e, c)} aria-label={`Trier par ${c.label}${c.unit ? ` (${c.unit})` : ''}`}>
                 <span class="hlabel">{c.label}{#if c.unit}<span class="unit"> ({c.unit})</span>{/if}</span>
                 {#if sortOf(c.key)}
                   {#if sortOf(c.key)?.desc}<ArrowDownIcon size={12} aria-hidden="true" />{:else}<ArrowUpIcon size={12} aria-hidden="true" />{/if}
