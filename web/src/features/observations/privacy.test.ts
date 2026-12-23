@@ -6,7 +6,7 @@ import { observationView, project } from './privacy';
 
 const alice: Viewer = { id: 'alice', role: 'observer', sectorIds: [] };
 const bruno: Viewer = { id: 'bruno', role: 'observer', sectorIds: [] };
-const dan: Viewer = { id: 'dan', role: 'admin', sectorIds: [] };
+const dan: Viewer = { id: 'dan', role: 'admin', sectorIds: [], mfa: true };
 
 describe('observation view', () => {
   it('shows everything to the author of an exact record', () => {
@@ -36,8 +36,9 @@ describe('observation view', () => {
     expect(observationView(rec, bruno)).toMatchObject({ showUnderReview: false, showNotes: false });
   });
 
-  it('lets an admin trash but not edit', () => {
-    expect(observationView(obsRow(), dan)).toMatchObject({ canTrash: true, canEdit: false });
+  it('lets an admin with a 2FA session edit and trash, and neither without it', () => {
+    expect(observationView(obsRow(), dan)).toMatchObject({ canTrash: true, canEdit: true });
+    expect(observationView(obsRow(), { ...dan, mfa: false })).toMatchObject({ canTrash: false, canEdit: false });
   });
 
   it('keeps notes of a sensitive raw record and empties those of a hidden author', () => {

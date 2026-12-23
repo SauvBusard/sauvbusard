@@ -63,6 +63,7 @@ export const ACTIONS = {
   editField: 'ws.actions.edit_field',
   transition: 'ws.actions.transition',
   trash: 'ws.actions.trash',
+  enableMfa: 'ws.actions.enable_mfa',
   exportCsv: 'ws.actions.export_csv',
   clear: 'ws.actions.clear',
 } as const;
