@@ -49,11 +49,6 @@ final _states = [
     prepare: (t) => _tap(t, MapKeys.marker('OWN')),
   ),
   _State(
-    'popup_blurred_nest',
-    const MapScenario(),
-    prepare: (t) => _tap(t, MapKeys.marker('N4')),
-  ),
-  _State(
     'stack_sheet',
     const MapScenario(),
     prepare: (t) => _tap(t, MapKeys.marker('stack.S1')),
@@ -112,7 +107,6 @@ void main() {
           lat: 48.70,
           lon: 5.92,
           species: 'pygargus',
-          joinable: true,
           observedAt: DateTime.utc(2026, 6, 1, 8, 15),
         ),
       ),
@@ -124,19 +118,6 @@ void main() {
           lat: 48.70,
           lon: 5.92,
           species: 'cyaneus',
-          joinable: true,
-          observedAt: DateTime.utc(2026, 6, 1, 8, 15),
-        ),
-      ),
-      null,
-    ),
-    'blurred': (
-      AsyncData(
-        JoinTarget(
-          lat: 48.70,
-          lon: 5.92,
-          species: 'pygargus',
-          joinable: false,
           observedAt: DateTime.utc(2026, 6, 1, 8, 15),
         ),
       ),

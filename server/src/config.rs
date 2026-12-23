@@ -80,9 +80,7 @@ pub struct Config {
     pub snapshot_interval_h: u64,
     #[arg(long, env = "SNAPSHOT_SALT", hide_env_values = true)]
     pub snapshot_salt: Option<String>,
-    #[arg(long, env = "BLUR_GRID_M", default_value_t = 5000)]
-    pub blur_grid_m: u32,
-    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-23")]
+    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-24")]
     pub privacy_policy_version: String,
     #[arg(long, env = "ACCESS_TOKEN_TTL_S", default_value_t = 900)]
     pub access_token_ttl_s: u64,
@@ -160,9 +158,6 @@ impl Config {
             return Err(
                 "PHOTO_STORE=s3 requires S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY".into(),
             );
-        }
-        if self.blur_grid_m == 0 {
-            return Err("BLUR_GRID_M must be positive".into());
         }
         if self.media_upload_ttl_h == 0 || self.media_url_ttl_s == 0 {
             return Err("MEDIA_UPLOAD_TTL_H and MEDIA_URL_TTL_S must be positive".into());

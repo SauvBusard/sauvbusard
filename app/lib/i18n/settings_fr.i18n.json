@@ -15,7 +15,6 @@
   "rules": "Règles de la communauté",
   "about": "À propos",
   "delete_title": "Supprimer mon compte",
-  "audit_title": "Journal d'accès",
   "about_title": "À propos",
   "about_licenses": "Licences open source",
   "about_licenses_hint": "Bibliothèques, polices et leurs licences",
@@ -29,7 +28,6 @@
   "section_security": "Sécurité",
   "section_community": "Communauté",
   "section_data": "Mes données",
-  "section_admin": "Administration",
   "section_help": "Aide",
   "public_profile": "Voir mon profil public",
   "public_profile_label": "Voir mon profil public",
@@ -47,8 +45,6 @@
   "export_data_hint": "Export complet au format JSON (RGPD)",
   "export_failed": "Export impossible pour le moment",
   "delete_account": "Supprimer mon compte",
-  "audit_open": "Journal d'accès",
-  "audit_hint": "Accès aux données exactes",
   "offline_only": "Disponible en ligne",
   "offline_only_hint": "Connectez-vous à internet pour utiliser cet écran.",
   "profile": {
@@ -225,14 +221,6 @@
     "dialog_content_anonymise": "Vos observations resteront, sans lien avec vous.",
     "dialog_content_delete": "Vos observations seront effacées avec le compte.",
     "dialog_confirm": "Supprimer"
-  },
-  "audit": {
-    "intro": "Accès aux données exactes par des coordinateurs ou administrateurs, une ligne par jour.",
-    "empty": "Aucun accès enregistré",
-    "more": "Charger la suite",
-    "observation": "observation",
-    "nest": "nid",
-    "export": "export"
   },
   "card": {
     "title": "Carte d'adhérent LPO",

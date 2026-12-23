@@ -7,7 +7,6 @@ export function normalizeNest(raw: Record<string, unknown>): NestRow {
   const photos = Array.isArray(raw.photos) ? raw.photos.length : 0;
   const videos = Array.isArray(raw.videos) ? raw.videos.length : 0;
   const visits = Array.isArray(raw.visits) ? raw.visits.length : 0;
-  const precision = raw.location_precision === 'exact' ? 'exact' : 'blurred';
   return {
     id: String(raw.id),
     species: str(raw.species) ?? 'unknown',
@@ -17,11 +16,10 @@ export function normalizeNest(raw: Record<string, unknown>): NestRow {
     status: str(raw.status) ?? 'suspected',
     lat: int(raw.lat) ?? 0,
     lon: int(raw.lon) ?? 0,
-    location_precision: precision,
-    national_code: precision === 'exact' ? str(raw.national_code) : null,
-    local_code: precision === 'exact' ? str(raw.local_code) : null,
-    commune_insee: precision === 'exact' ? str(raw.commune_insee) : null,
-    lieu_dit: precision === 'exact' ? str(raw.lieu_dit) : null,
+    national_code: str(raw.national_code),
+    local_code: str(raw.local_code),
+    commune_insee: str(raw.commune_insee),
+    lieu_dit: str(raw.lieu_dit),
     departement_code: str(raw.departement_code),
     sector_id: str(raw.sector_id),
     habitat: str(raw.habitat),

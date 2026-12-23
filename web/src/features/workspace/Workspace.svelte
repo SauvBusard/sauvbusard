@@ -15,7 +15,7 @@
   import { router } from '../../app/router.svelte';
   import { isTypingTarget } from '../../lib/ui/keys';
   import { queryKey, useQuery } from '../../lib/data';
-  import { MapLegend, MapView, parseView, formatView, DEFAULT_GRID_M, POINT_BUDGET, inBounds } from '../../lib/map';
+  import { MapLegend, MapView, parseView, formatView, POINT_BUDGET, inBounds } from '../../lib/map';
   import type { Basemap, MapLayerId, MapView as View } from '../../lib/map/types';
   import { viewerOf } from '../../lib/table/access';
   import ActionBar from '../../lib/table/ActionBar.svelte';
@@ -55,11 +55,11 @@
   const params = $derived(new URLSearchParams(router.search));
   const kind = $derived<Kind>(mode === 'observations' ? 'observation' : mode === 'nests' ? 'nest' : params.get('liste') === 'nids' ? 'nest' : 'observation');
   const basemap = $derived<Basemap>(params.get('fond') === 'ortho' ? 'ortho' : 'plan');
-  const defaultLayers = $derived<MapLayerId[]>(mode === 'observations' ? ['obs', 'mailles'] : mode === 'nests' ? ['nids', 'mailles'] : ['obs', 'nids', 'mailles']);
+  const defaultLayers = $derived<MapLayerId[]>(mode === 'observations' ? ['obs'] : mode === 'nests' ? ['nids'] : ['obs', 'nids']);
   const layerIds = $derived.by<MapLayerId[]>(() => {
     const text = params.get('couches');
     if (!text) return defaultLayers;
-    const allowed = ['obs', 'nids', 'secteurs', 'mailles', 'densite'];
+    const allowed = ['obs', 'nids', 'secteurs', 'densite'];
     return text.split(',').filter((c): c is MapLayerId => allowed.includes(c));
   });
   const layers = $derived(new Set<MapLayerId>(layerIds));
@@ -103,7 +103,6 @@
   const truncated = $derived(!!(obsQuery.data?.truncated || nestQuery.data?.truncated));
   const settled = $derived(!loading && !obsQuery.placeholder && !nestQuery.placeholder && !obsQuery.loading && !nestQuery.loading);
   const noun = $derived(kind === 'nest' ? ['nid', 'nids'] : ['observation', 'observations']);
-  const gridM = $derived(fullReference.value?.blur_grid_m ?? DEFAULT_GRID_M);
 
   const selectedKeys = $derived(selection.ids);
   const selectedRows = $derived(
@@ -144,7 +143,7 @@
     const set = new Set(layerIds);
     if (on) set.add(id);
     else set.delete(id);
-    const order: MapLayerId[] = ['obs', 'nids', 'secteurs', 'mailles', 'densite'];
+    const order: MapLayerId[] = ['obs', 'nids', 'secteurs', 'densite'];
     const list = order.filter((x) => set.has(x));
     const same = list.join(',') === defaultLayers.join(',');
     change({ couches: same ? null : list.length ? list.join(',') : 'none' });
@@ -440,7 +439,6 @@
               {layers}
               {selectedKeys}
               hoverKey={selection.hoverId}
-              {gridM}
               pickKind={kind}
               view={initialView ?? parseView(params.get('vue'))}
               fit={fitRequest}
@@ -466,7 +464,6 @@
                   <div class="layers">
                     {#if needObs}<Checkbox label="Observations" checked={layers.has('obs')} onchange={(e) => setLayer('obs', e.currentTarget.checked)} testid={TID.layer('obs')} />{/if}
                     {#if needNests}<Checkbox label="Nids" checked={layers.has('nids')} onchange={(e) => setLayer('nids', e.currentTarget.checked)} testid={TID.layer('nids')} />{/if}
-                    <Checkbox label={`Positions floutées (mailles de ${formatInt(Math.round(gridM / 1000))} km)`} checked={layers.has('mailles')} onchange={(e) => setLayer('mailles', e.currentTarget.checked)} testid={TID.layer('mailles')} />
                     <Checkbox label="Secteurs" checked={layers.has('secteurs')} onchange={(e) => setLayer('secteurs', e.currentTarget.checked)} testid={TID.layer('secteurs')} />
                     <Checkbox label="Densité" checked={layers.has('densite')} onchange={(e) => setLayer('densite', e.currentTarget.checked)} testid={TID.layer('densite')} />
                     <hr />
@@ -479,7 +476,7 @@
                   <Button size="sm" icon={ScrollTextIcon} onclick={toggle} aria-expanded={expanded} aria-controls={controls} testid={TID.legendToggle}>Légende</Button>
                 {/snippet}
                 {#snippet children()}
-                  <MapLegend {layers} gridKm={Math.round(gridM / 1000)} testid={TID.legend} />
+                  <MapLegend {layers} testid={TID.legend} />
                 {/snippet}
               </Popover>
             </div>

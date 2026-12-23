@@ -59,19 +59,17 @@ void main() {
     ]) {
       expect(qa(key), findsOneWidget, reason: key);
     }
-    expect(qa(SettingsKeys.audit), findsNothing);
     expect(find.text('COMPTE'), findsOneWidget);
     expect(find.text('ADMINISTRATION'), findsNothing);
     await disposeApp(tester);
   });
 
-  testWidgets('Moi shows the administration group for administrators only', (tester) async {
+  testWidgets('Moi shows the role for administrators without an administration group', (tester) async {
     await tallScreen(tester);
     final app = appFor(session: const SessionSignedIn(adminUser));
     await app.open(tester, '/settings');
-    expect(qa(SettingsKeys.audit), findsOneWidget);
     expect(find.text('Administrateur'), findsOneWidget);
-    expect(find.text('ADMINISTRATION'), findsOneWidget);
+    expect(find.text('ADMINISTRATION'), findsNothing);
     await disposeApp(tester);
   });
 

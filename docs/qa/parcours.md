@@ -20,7 +20,7 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
   3. Paramètres en dernier : `<id>` (id d'entité), `<code>` (code de `reference.md`), `<i>` (index à partir de 0), `<key>` (nom de colonne ou de filtre de l'API : `species`, `observed_at`…), `<type>` (`observation`, `nest`, `photo`, `video`, `user`).
   4. Suffixes réservés : `.screen` (page ou écran), `.dialog`, `.row.<id>`, `.cell.<id>.<key>`, `.option.<code>`, `.toggle`, `.export_csv`, `.export_png`, `.error`, `.empty`, `.count`.
   5. Déclaration : constantes dans `web/src/features/<feature>/testids.ts` (ou `web/src/app/testids.ts` pour la coquille). Une clé de ce livre absente de `web/src` est un bug (contrôle `qa/coverage.mjs`).
-- La carte WebGL n'a pas d'éléments DOM par entité : le conteneur `ws.map` (et `analysis.map`, `home.map`) porte `data-feature-count`, `data-selected-ids`, `data-hover-id`, `data-blurred-count`, `data-basemap` ; en build QA, `window.__sbQa.map.project(id)` renvoie les coordonnées écran d'une entité pour que le test clique à la souris au bon endroit.
+- La carte WebGL n'a pas d'éléments DOM par entité : le conteneur `ws.map` (et `analysis.map`, `home.map`) porte `data-feature-count`, `data-selected-ids`, `data-hover-id`, `data-basemap` ; en build QA, `window.__sbQa.map.project(id)` renvoie les coordonnées écran d'une entité pour que le test clique à la souris au bon endroit.
 - Clés transverses du web (coquille, toutes les pages ; tenues hors du §2, dont les clés sont vérifiées dans `app/lib`) : `sidebar`, `sidebar.rail`, `sidebar.toggle`, `sidebar.group.<field|analysis|admin>`, `sidebar.item.<map|observations|nests|media|trash|analysis|phenology|reproduction|effort|compare|tags|quality|sql|data|rules|admin>`, `sidebar.view.<id>`, `sidebar.count.<approvals|reports>`, `sidebar.login`, `sidebar.help`, `topbar.breadcrumbs`, `topbar.tour`, `topbar.search`, `topbar.account`, `topbar.skip_link`, `palette.dialog`, `palette.input`, `palette.item.<i>`, `palette.result.<i>`, `palette.action.<nom>`, `palette.empty`, `shortcuts.dialog`, `toast`, `toast.undo`, `confirm.dialog`, `confirm.ok`, `confirm.cancel`, `conflict.dialog`, `conflict.take_theirs`, `conflict.keep_mine`, `banner.mobile_apps`, `banner.offline`, `account.logout`, `legal.footer.contact`.
 - Clés paramétrées : `<code>` = code de `reference.md` (ex. `capture.species.option.pygargus`), `<id>` = id d'entité, `<i>` = index à partir de 0.
 - Les clés sont déclarées dans `app/lib/features/<feature>/<feature>_keys.dart` (constantes, fonctions pour les clés paramétrées) et `web/src/features/<feature>/testids.ts`. Une clé de ce livre absente du code est un bug. « (absent) » signifie que l'étape vérifie que le widget n'existe pas.
@@ -112,7 +112,7 @@ Connecté `obs_alice`.
 | 1 | Ouvrir « + Observation » | « GPS » ; « 10:00 » | `capture.fab`, `capture.screen`, `capture.location.summary`, `capture.datetime` |
 | 2 | Espèce : Busard cendré | « Busard cendré » | `capture.species`, `capture.species.option.pygargus` |
 | 3 | Sexe : Mâle | « Mâle » | `capture.sex`, `capture.sex.option.male` |
-| 4 | Comportement : 5 – Passage de proie | « Passage de proie » ; « Observation sensible : position floutée pour les autres » | `capture.behaviour`, `capture.sensitive_hint`, `capture.behaviour.option.5` |
+| 4 | Comportement : 5 – Passage de proie | « Passage de proie » ; « Observation sensible : visible des seuls membres vérifiés » | `capture.behaviour`, `capture.sensitive_hint`, `capture.behaviour.option.5` |
 | 4b | Aide sur l'indice de comportement | « Passage de proie » | `capture.behaviour.help`, `capture.behaviour.help.option.2`, `capture.behaviour.help.option.5`, `capture.behaviour` |
 | 5 | Marquage : Lu | Étape réussie | `capture.tag_status`, `capture.wing_tag_code`, `capture.ring_number`, `capture.tag_status.option.read` |
 | 6 | Saisir marque r12 et bague FRP-0001 | Étape réussie | `capture.wing_tag_code`, `capture.ring_number` |
@@ -178,7 +178,7 @@ Connecté `obs_alice`.
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Onglet Carte : marqueurs et regroupement | Étape réussie | `shell.nav.map`, `map.view`, `map.count`, `map.cluster` |
-| 2 | Ouvrir la légende | « Secteurs » ; « Mailles floutées » | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.sectors`, `map.layer.blur_cells`, `map.layer.species.pygargus` |
+| 2 | Ouvrir la légende | « Secteurs » | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.sectors`, `map.layer.species.pygargus` |
 | 3 | Décocher Busard cendré | Étape réussie | `map.layer.species.pygargus` |
 | 4 | Décocher les nids puis cocher Protégé | Étape réussie | `map.layer.nests`, `map.layer.nest_status.protected` |
 | 5 | Activer Secteurs | Étape réussie | `map.layer.sectors`, `map.legend.toggle`, `map.legend.panel` |
@@ -198,7 +198,7 @@ Les secteurs, les observations et les nids de la carte sont demandés avec la se
 | 1 | Détail OBS_BRUNO_PUBLIC puis Rejoindre | Étape réussie | `obs_detail.join`, `join.screen`, `join.bearing`, `join.distance` |
 | 2 | Rapprocher le GPS de 1 km | Étape réussie | `join.distance` |
 | 3 | Ouvrir dans l'app de navigation | « Navigation externe ouverte » ; « 48.69900 » ; « 5.90500 » | `join.open_external`, `join.external_opened` |
-| 4 | OBS_BRUNO_SENSIBLE : position floutée | « Position floutée (~5 km) » ; `obs_detail.join` absent ; `obs_detail.notes` absent | `map.popup.close`, `obs_detail.precision` |
+| 4 | OBS_BRUNO_SENSIBLE : position exacte, itinéraire et notes visibles | « Position exacte » ; `obs_detail.join` présent ; « secteur sensible » | `map.popup.close`, `obs_detail.precision`, `obs_detail.join`, `obs_detail.notes` |
 
 ### P10 Voter sur une observation — app
 
@@ -342,16 +342,15 @@ Connecté en `obs_alice` (les données sont réservées aux membres validés).
 | 5 | Alice ouvre une ancienne observation de obs_partant | « Utilisateur supprimé » ; `profile.screen` absent | `auth.login.email`, `auth.login.password`, `auth.login.submit`, `shell.nav.map`, `obs_detail.author` |
 | 6 | obs_partant2 : supprimer aussi mes observations | « Compte supprimé » ; « 404 » | `shell.nav.map`, `delete.mode.delete`, `auth.login.screen`, `auth.account_deleted` |
 
-### P20 Rôles et floutage — app
+### P20 Rôles et positions exactes — app
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Alice : NEST_BRUNO sur la carte | « floutée » | `map.popup` |
-| 2 | Alice : la fiche | « floutée » ; `nest_detail.national_code` absent ; `nest_detail.farmer_contact` absent ; `nest_detail.edit` absent ; `nest_detail.transition.failed` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision` |
+| 1 | Alice : NEST_BRUNO sur la carte | « exacte » | `map.popup` |
+| 2 | Alice : la fiche | « exacte » ; « B-01 · Lieu fictif Bruno » ; « 54395 » ; `nest_detail.farmer_contact` absent ; `nest_detail.edit` absent ; `nest_detail.transition.failed` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision`, `nest_detail.info` |
 | 3 | coord_chloe ouvre NEST_BRUNO | « exacte » ; « Agriculteur Fictif » | `shell.nav.map`, `map.popup.open`, `nest_detail.screen`, `nest_detail.precision`, `nest_detail.farmer_contact`, `nest_detail.transition.failed` |
-| 4 | Chloé ouvre un nid hors secteur | « floutée » | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision` |
-| 5 | admin_dan : journal d'accès | « coord_chloe » | `shell.nav.settings`, `settings.audit`, `audit.item.0` |
-| 6 | Alice : export exact refusé | « 403 » | — |
+| 4 | Chloé ouvre un nid hors secteur | « exacte » ; `nest_detail.farmer_contact` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision` |
+| 5 | Alice : bordereau exact accordé, sans contact agriculteur | HTTP 200 ; « Lieu fictif Bruno » ; « Agriculteur Fictif » absent | — |
 
 ### P21 Erreurs et cas limites — app
 
@@ -427,7 +426,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Alice : vidéo de OBS_BRUNO_PUBLIC | Étape réussie | `obs_detail.screen`, `obs_detail.video.0`, `obs_detail.video.0.play` |
-| 2 | Alice : OBS_BRUNO_SENSIBLE floutée, médias visibles | « floutée » | `obs_detail.screen`, `obs_detail.precision`, `obs_detail.photo.0`, `obs_detail.video.0` |
+| 2 | Alice : OBS_BRUNO_SENSIBLE exacte, médias visibles | « exacte » | `obs_detail.screen`, `obs_detail.precision`, `obs_detail.photo.0`, `obs_detail.video.0` |
 | 3 | API : compte en attente refusé partout | Étape réussie | — |
 | 4 | coord_chloe : NEST_BRUNO, photo et vidéo, sans suppression | `nest_detail.video.0.delete` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.photo.0`, `nest_detail.video.0` |
 | 5 | admin_dan supprime la vidéo de OBS_BRUNO_PUBLIC | Étape réussie | `obs_detail.video.0`, `obs_detail.video.0.delete`, `obs_detail.video.0.delete.confirm` |
@@ -646,7 +645,7 @@ Connectée `coord_chloe` (coordinatrice de `SECTOR_NORD`).
 | 10 | Touche `f` | Carte cadrée sur la sélection (URL `vue=` modifiée) | `ws.map` |
 | 11 | Touches `m`, `t`, `t` | Carte seule, tableau seul, retour à la vue partagée | `ws.split` |
 | 12 | « Exporter PNG » de la carte | PNG non vide | `ws.export_png` |
-| 13 | Se connecter `obs_alice` dans une autre session, ouvrir le panneau de `NEST_BRUNO` | Maille floutée (`data-blurred-count` ≥ 1), badge « Position floutée (~5 km) », pas de contact, ni modifier ni transition | `panel.precision`, `panel.farmer_contact` (absent), `panel.edit` (absent) |
+| 13 | Se connecter `obs_alice` dans une autre session, ouvrir le panneau de `NEST_BRUNO` | Position exacte, lieu-dit et code national visibles, itinéraire proposé, pas de contact agriculteur, ni modifier ni transition ; aucune maille sur la carte | `panel.nest`, `panel.directions`, `panel.farmer_contact` (absent), `panel.edit` (absent) |
 | 14 | `/carte?esp=pygargus&statut=protected&fond=ortho`, recharger ; effacer les filtres ; retour arrière puis avance du navigateur | Puces, compteur et fond conservés au rechargement ; l'URL perd `esp` à l'effacement, le retour arrière rétablit la puce, l'avance la retire | `filters.chip.species`, `filters.chip.status`, `ws.count`, `filters.clear` |
 
 ### P38 Tableaux denses et vues enregistrées — web
@@ -703,7 +702,7 @@ Connectée `coord_chloe`, puis `obs_alice` à l'étape 9.
 | 6 | Onglet « Fiche complète » : culture « Orge d'hiver », œufs `12` | Enregistré ; avertissement non bloquant « Valeur inhabituelle » | `nest.tab.form`, `nest.form.habitat`, `nest.form.eggs_count`, `nest.form.warning` |
 | 7 | « Bordereau exact (CSV) » | CSV téléchargé ; (test) colonnes exactes de `docs/analytics.md`, aucune colonne agriculteur ; ligne d'audit `export` | `nest.export_exact` |
 | 8 | `/nids`, cocher deux nids protégés du secteur, « Transition » > « Jeunes à l'envol », appliquer | Deux statuts changés ; (test) historique enregistré pour chacun | `ws.actions.transition`, `batch_transition.option.fledged`, `batch_transition.apply` |
-| 9 | `obs_alice` ouvre `/nids/NEST_BRUNO` | Bandeau « Position floutée (~5 km) » ; ni lieu-dit, ni codes, ni contact ; ni modification ni transition | `nest.precision`, `nest.farmer_contact` (absent), `nest.transition` (absent) |
+| 9 | `obs_alice` ouvre `/nids/NEST_BRUNO` | Lieu-dit, code national et position exacte (mini-carte « Position exacte du nid ») visibles ; pas de contact agriculteur ; ni modification ni transition | `nest.screen`, `minimap`, `nest.farmer_contact` (absent), `nest.transition` (absent) |
 
 ### P41 Médias au bureau — web
 
@@ -779,9 +778,9 @@ Connectée `obs_alice`.
 | 9 | `/compte/masques` > « Ne plus masquer » | Liste vide ; pseudonyme et médias de retour | `account.blocked.row.<id>`, `account.blocked.row.<id>.unblock`, `account.blocked.empty` |
 | 10 | Son propre profil > `⋯` | Ni « Signaler » ni « Masquer » | `user.more`, `user.report` (absent) |
 | 11 | Panneau de `OBS_BRUNO_PUBLIC` : « Itinéraire » ; « Envoyer au téléphone » | (test) nouvel onglet vers `https://www.openstreetmap.org/directions` avec les coordonnées exactes (intercepté, non chargé) ; QR code d'une URI `geo:` | `panel.directions`, `panel.send_to_phone`, `panel.qr` |
-| 12 | Panneau de `OBS_BRUNO_SENSIBLE` | Badge flouté ; ni « Itinéraire » ni notes | `panel.precision`, `panel.directions` (absent), `panel.notes` (absent) |
+| 12 | Panneau de `OBS_BRUNO_SENSIBLE` d'une autre personne | Position exacte : « Itinéraire », « Copier les coordonnées » (le lien OpenStreetMap contient les coordonnées exactes) et notes visibles | `panel.directions`, `panel.copy_coordinates`, `panel.notes` |
 
-### P45 Rôles, floutage et accès au bureau — web
+### P45 Rôles, accès réservé aux membres vérifiés et accès au bureau — web
 
 Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou ailleurs.
 
@@ -789,12 +788,12 @@ Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou
 |---|---|---|---|
 | 1 | Anonyme : `/analyse`, `/analyse/phenologie`, `/sql`, `/donnees`, `/donnees/dictionnaire`, puis `/nids/NEST_BRUNO` et `/admin` ; puis `/regles`, `/a-propos`, `/confidentialite` | Les données, le nid et l'administration redirigent vers la connexion (`suite=`), aucune requête vers le snapshot ; les trois pages légales s'ouvrent | `analysis.screen` (absent), `data.screen` (absent), `auth.login.screen` |
 | 2 | `obs_alice` : `/admin` | « Accès réservé aux administrateurs » ; (test) aucun morceau JS d'administration téléchargé | `admin.forbidden` |
-| 3 | `obs_alice` : palette, taper le lieu-dit de `NEST_BRUNO` (`qa/seed/dataset.json`) | Aucun résultat de nid | `palette.input`, `palette.empty` |
+| 3 | `obs_alice` : palette, taper le lieu-dit de `NEST_BRUNO` (`qa/seed/dataset.json`) | `NEST_BRUNO` trouvé | `palette.input`, `palette.result.0` |
 | 4 | `coord_chloe` : même recherche | `NEST_BRUNO` trouvé | `palette.result.0` |
-| 5 | `coord_chloe` : un nid hors de son secteur | Flouté, ni contact ni bordereau exact | `nest.precision`, `nest.export_exact` (absent) |
-| 6 | `coord_chloe` : `/nids`, exporter le tableau en CSV | (test) aucune colonne `farmer_contact`, remarques absentes | `grid.export_csv` |
+| 5 | `coord_chloe` : un nid hors de son secteur | Position exacte, code national et lieu-dit visibles, bordereau exact proposé ; ni contact ni modification | `nest.screen`, `minimap`, `nest.export_exact`, `nest.farmer_contact` (absent), `nest.edit` (absent) |
+| 6 | `coord_chloe` : `/nids` puis `/observations`, exporter le tableau en CSV | (test) aucune colonne `farmer_contact`, aucun contact agriculteur dans le fichier | `grid.export_csv` |
 | 7 | `admin_sans2fa` : connexion, `/admin` | Groupe Administration visible ; page « Double authentification requise » avec « Activer maintenant » ; (test) `GET /admin/summary` → 403 `mfa_enrolment_required` | `admin.mfa_required`, `admin.mfa_required.enable` |
-| 8 | `admin_dan` : « Journal » > « Accès exacts » | Lignes `coord_chloe` / `NEST_BRUNO` du jour et `export` (P40 étape 7) | `admin.audit.tab.access`, `admin.audit.row.0` |
+| 8 | `admin_dan` : « Journal » > « Téléchargements » | Uniquement des lignes d'export (fichiers `.csv`), dont celles de `coord_chloe` ; URL `journal=telechargements` | `admin.audit.tab.downloads`, `admin.audit.row.0` |
 
 ### P46 Clavier seul, accessibilité, largeurs, thème — web
 
@@ -825,7 +824,7 @@ Connecté `admin_dan` (session 2FA). Fichier `qa/fixtures/secteur_sud.geojson` (
 | 5 | « Utilisateurs » > fiche `obs_bruno` > rôle « Observateur » | Rôle mis à jour, secteurs vidés | `admin.user.role` |
 | 6 | « Journal » | `sector_created`, `sector_updated`, `sector_deleted`, `role_changed` par `admin_dan` | `admin.audit.row.0` |
 
-### P48 Sessions actives, conflit, corbeille, journal, fiche exacte, quota — web
+### P48 Sessions actives, conflit, corbeille, journal des téléchargements, fiche exacte, quota — web
 
 Doublure d'API (`web-mock`). Connectée `obs_alice` (étapes 1 à 6), puis `admin_dan` (session 2FA, étapes 7 à 11) ; `obs_alice` à l'étape 12.
 
@@ -839,10 +838,10 @@ Doublure d'API (`web-mock`). Connectée `obs_alice` (étapes 1 à 6), puis `admi
 | 6 | Mettre à la corbeille un nid qui a des visites et des poussins ; `/corbeille` de son auteur | Mention « avec N visites et poussins » (« avec 1 visite ou poussin » pour 1), libellé du serveur affiché tel quel | `trash.row.<id>.children` |
 | 7 | `/admin` avec un compte en attente depuis 40 jours, puis 2 jours | « Le plus ancien attend depuis 40 jours », ton d'avertissement (`data-tone="warning"`) à partir de 7 jours ; sinon neutre | `admin.summary.pending.age` |
 | 8 | `/admin/secteurs` | Colonne « Nids de la saison 2026 » égale au nombre de nids du secteur | `admin.sectors.row.<id>.season_count` |
-| 9 | `/admin/journal`, onglet « Accès exacts », filtre « Type de cible » = nid, puis identifiant | Requête avec `entity_type` puis `entity_id` ; URL `journal=acces&cible=nest&cibleid=<id>` | `admin.audit.tab.access`, `admin.audit.filter.target_type`, `admin.audit.filter.target_id` |
-| 10 | Fiche d'un nid puis d'une observation, « Plus d'actions » > « Voir le journal de cet élément » (administrateur) | Journal ouvert sur « Accès exacts », filtre prérempli | `nest.audit_link`, `obs.audit_link` |
-| 11 | Fiche d'un nid, « Plus d'actions » > « Exporter la fiche exacte (CSV) » | La confirmation indique que l'accès est enregistré dans le journal d'audit ; fichier `sauvbusard_fiche-exacte_<code>_<date>.csv` d'une ligne ; requête `exact=true&nest_id=<id>` ; ligne ajoutée au journal | `nest.export_sheet`, `nest.export_sheet.confirm` |
-| 12 | Fiche d'un nid dont `obs_alice` ne voit que la position floutée | Aucune entrée « Exporter la fiche exacte » ni lien du journal | `nest.more` |
+| 9 | `/admin/journal`, onglet « Téléchargements » | Une ligne par export ou téléchargement du snapshot ; aucun filtre de type ni d'identifiant de cible ; requête sans `entity_type` ; URL `journal=telechargements` | `admin.audit.tab.downloads`, `admin.audit.row.<i>` |
+| 10 | Fiche d'un nid puis d'une observation (administrateur), « Plus d'actions » | Aucune entrée « Voir le journal de cet élément » | `nest.more`, `nest.audit_link` (absent), `obs.audit_link` (absent) |
+| 11 | Fiche d'un nid, « Plus d'actions » > « Exporter la fiche exacte (CSV) » | La confirmation indique que le fichier est réservé aux membres vérifiés, sans mention d'audit, de journal ni de votre nom ; fichier `sauvbusard_fiche-exacte_<code>_<date>.csv` d'une ligne ; requête `exact=true&nest_id=<id>` ; seule une ligne `export` est ajoutée au journal ; le message de succès ne parle pas du journal | `nest.export_sheet`, `nest.export_sheet.confirm` |
+| 12 | `obs_alice` ouvre le nid d'une autre personne, « Plus d'actions » > « Exporter la fiche exacte (CSV) » | L'entrée est proposée ; le fichier ne contient aucun contact agriculteur | `nest.more`, `nest.export_sheet` |
 | 13 | `/compte/donnees` | « Espace de stockage » : quota de photos (50 Mio dans la doublure) et photos et vidéo utilisées | `account.storage`, `account.storage.photo_quota`, `account.storage.photo_usage`, `account.storage.video_usage` |
 | 14 | Modifier une observation, déposer une photo alors que le quota est atteint, enregistrer | « Quota de photos atteint : supprimez d'anciennes photos (la corbeille compte aussi) puis réessayez. » ; aucune photo ajoutée | `upload.dropzone`, `upload.item.0.status` |
 
@@ -868,13 +867,13 @@ Noms de fichiers exportés (toutes les étapes d'export de P16, P17, P32, P37, P
 
 ### P50 Fiche exacte d'un nid sur le serveur réel — web
 
-Cible `web` (serveur réel). Connecté `coord_chloe` pour l'export ; `admin_dan` (code calculé) et `obs_alice` par l'API.
+Cible `web` (serveur réel). Connecté `obs_alice` pour l'export ; `admin_dan` (code calculé), `coord_chloe` et `obs_alice` par l'API.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Fiche de `NEST_BRUNO` > « Plus d'actions » > « Exporter la fiche exacte (CSV) », confirmer | Fichier `sauvbusard_fiche-exacte_<code>_<date>.csv` : en-tête et une ligne contenant l'identifiant du nid | `nest.export_sheet`, `nest.export_sheet.confirm` |
-| 2 | (test) `GET /admin/audit?entity_type=nest&entity_id=<nid>` et `entity_type=export` | Lignes au nom de `coord_chloe` ; `entity_id` seul : 422 | |
-| 3 | (test) Admin crée un secteur éloigné et y nomme `obs_alice` coordinatrice ; `GET /exports/nests.csv?exact=true&nest_id=<nid>` par elle | 403 ; 404 pour un nid inexistant ; 403 aussi après retour au rôle observateur ; le secteur est supprimé en fin de test | |
+| 1 | `obs_alice` : fiche de `NEST_BRUNO` > « Plus d'actions » > « Exporter la fiche exacte (CSV) », confirmer | La confirmation parle des membres vérifiés, sans audit ni journal ; fichier `sauvbusard_fiche-exacte_<code>_<date>.csv` : en-tête (avec `lieu_dit`, sans colonne agriculteur) et une ligne contenant l'identifiant du nid | `nest.export_sheet`, `nest.export_sheet.confirm` |
+| 2 | (test) `GET /admin/audit?entity_type=export` par `admin_dan` ; `entity_type=nest` et `entity_type=observation` | Une ligne `export` au nom de `obs_alice` contenant l'identifiant du nid ; toutes les lignes sont de type `export` ; les autres types : 422 | |
+| 3 | (test) `GET /exports/nests.csv?exact=true&nest_id=<nid>` par `coord_chloe`, par `obs_alice`, sans jeton ; nid inexistant | Même fichier (200) pour les deux comptes actifs ; 404 pour un nid inexistant ; 401 sans jeton | |
 
 ### P51 Carte d'adhérent LPO — web
 
@@ -1066,7 +1065,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 
 Étape optionnelle de `qa/run.sh --only web` : la vérification de la politique de sécurité de contenu (`web/scripts/csp-check.sh`, `web/scripts/csp.spec.ts`) construit le site avec une API fictive, le sert avec `deploy/web/Caddyfile` dans l'image `caddy:2-alpine` et joue carte, analyse, atelier SQL, export PNG, encodage de photo, compte et administration dans Chromium en collectant toute violation. Elle ne tourne que si Docker répond (`docker info`) ; sinon un message l'indique et l'étape est ignorée. `QA_SKIP_CSP=1` la désactive ; la sortie est dans `artifacts/<run>/web/csp.log` et un échec fait échouer la cible.
 
-Clés réelles à retenir : `ws.layer.secteurs`, `ws.layer.densite`, `ws.layer.mailles` ; `filters.option.add.<clé>` ; `ws.actions.clear` ; les champs de date et d'heure sont des textes `jj/mm/aaaa` et `hh:mm`.
+Clés réelles à retenir : `ws.layer.secteurs`, `ws.layer.densite` ; `filters.option.add.<clé>` ; `ws.actions.clear` ; les champs de date et d'heure sont des textes `jj/mm/aaaa` et `hh:mm`.
 
 ### P58 Serveur MCP local avec un jeton personnel — mcp, manuel
 
@@ -1111,19 +1110,21 @@ Décision du propriétaire du 2026-12-22 (`docs/analytics.md` §0, `docs/archite
 | 20 | Compte actif puis anonyme : `/stats/*`, `/exports/*`, `GET /sectors` | 200 ; anonyme 401 `unauthorized` ; compte en attente 403 `account_pending` (`accounts_flow.rs`) | `data_surfaces_answer_an_active_member` |
 | 21 | Base en migration `0013` avec un compte et son journal, migration `0014` | Compte et événements conservés (motifs, cibles, motif de carte) ; `token_created` accepté ; nom de jeton vide ou de 61 caractères refusé ; aucune violation de clé étrangère ; jetons effacés avec le compte | `migration_0014_keeps_accounts_and_their_history` |
 | 22 | `purge` avec des jetons expirés ou révoqués depuis 31 et 2 jours | Seuls ceux de plus de 30 jours effacés | `retention_purge.rs` |
+| 23 | Compte actif observateur : `GET /snapshot/observations.csv` et `nests.csv`, `GET /exports/observations.csv` et `nests.csv?exact=true` | Coordonnées identiques à celles de la base (aucun arrondi), `location_precision` = `exact` partout, `manifest.json` sans `blur_grid_m` ; le bordereau exact est servi (200, pas 403) sans `farmer_contact` | `exports_and_snapshot_carry_exact_positions` |
+| 24 | Base en migration `0014` avec des lignes `access_audit` de type `observation`, `nest` et `export`, migration `0015` | Lignes `observation` et `nest` supprimées, `export` conservées ; colonnes `blur_lat`, `blur_lon` et table `blur_state` absentes ; `GET /admin/audit?entity_type=nest` : 422 | `migration_0015_drops_blur_and_position_audit` |
 
 Page « Jetons d'accès » du compte sur le site (scénario web P54, écrit avec la branche du site) : clés `account.tokens.list`, `account.tokens.create`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.secret`, `account.tokens.copy`, `account.tokens.revoke.<id>`. Le secret n'est affiché qu'une fois, après la confirmation du mot de passe (et du code 2FA si active) ; la liste montre nom, création, expiration, dernier usage ; la révocation passe par `confirm.dialog` ; au-delà de 5 jetons, message d'erreur pour `token_limit_reached`.
 
 ## 2. Clés transverses
 
-`shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `share.done`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile`, `settings.audit` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
+`shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `share.done`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
 
 
 
 
 
 
-Clés présentes dans l'app et exercées indirectement ou par plusieurs scénarios : `shell.help`, `tutorial.title`, `tutorial.previous`, `tutorial.replay_all`, `tutorial.reset.cancel`, `tutorial.chapter.<id>`, `first_steps.dismiss`, `shell.back`, `shell.close`, `trash.toast`, `block.toast`, `deletion.erase_now.dialog.confirm`, `deletion.erase_now.dialog.cancel`, `auth.register.password.error`, `auth.register.display_name`, `auth.register.to_login`, `pending.card.progress`, `auth.back`, `auth.notice.dismiss`, `auth.recovery_codes.copy`, `auth.recovery_codes.share`, `pending.welcome`, `recover.confirm_password`, `recover.submit`, `deletion.code`, `deletion.logout`, `rules.accept`, `terms.logout`, `consent.read_policy`, `consent.logout`, `privacy.controller`, `privacy.contact`, `capture.location.retry`, `capture.count.dec`, `capture.saved.view`, `capture.species.more`, `capture.video.sync`, `capture.video.sync.remove`, `capture.photo.busy`, `capture.photo.busy.remove`, `capture.photo.error`, `capture.photo.waiting.<id>`, `location_picker.screen`, `location_picker.coords`, `photo_editor.crop_cancel`, `photo_editor.cancel`, `photo_editor.preview`, `video_trim.handle_start`, `video_trim.handle_end`, `profile.endorse_count`, `profile.member_since`, `profile.observations`, `profile.nests`, `profile.error`, `profile.report`, `profile.votes`, `block.cancel`, `map.refresh`, `map.filter.reset`, `map.stack.sheet`, `map.stack.item.<id>`, `nests.list`, `nests.empty`, `nests.item.<id>`, `nest_detail.unavailable`, `nest_detail.photo.viewer.close`, `nest_detail.lifecycle`, `nest_detail.laying`, `nest_detail.protection`, `nest_detail.info`, `nest_detail.map`, `nest_detail.author_hidden`, `nest_detail.media`, `nest_detail.photo.limit`, `nest_detail.photo.source.camera`, `nest_detail.retry`, `nest_detail.chick.delete.<id>`, `nest_form.season_year`, `nest_form.location.pick`, `nest_form.location.gps`, `nest_form.gps_denied`, `nest_form.first_visit_on`, `nest_form.laying_estimated_on`, `nest_form.brood_stage`, `nest_form.laying_code`, `nest_form.eggs_unhatched`, `nest_form.chicks_dead_in_nest`, `nest_form.chicks_missing`, `nest_form.chicks_ringed`, `nest_form.fledged_ringed`, `nest_form.dead_after_fledging`, `nest_form.failure_cause`, `nest_form.protection_removed_on`, `nest_form.male_tag_code`, `nest_form.male_ring`, `nest_form.male_melanistic`, `nest_form.female_identity`, `nest_form.female_tag_code`, `nest_form.female_ring`, `nest_form.female_melanistic`, `nest_form.validation_error`, `nest_form.saved`, `nest_form.move.remove.<id>`, `visit_form.visited_at`, `visit_form.validation_error`, `mine.empty`, `mine.empty.action`, `mine.error`, `obs_detail.score`, `obs_detail.duplicate_hint`, `obs_detail.sync_error`, `obs_detail.block`, `obs_detail.menu.edit`, `obs_detail.menu.delete`, `obs_detail.photos`, `obs_detail.error`, `photo.under_review`, `photo_viewer.close`, `video_player.more`, `video_player.report`, `video_player.seek`, `video_player.time`, `video_player.error`, `mine.filter.<id>`, `obs_detail.sync_error.edit`, `obs_detail.photo.<id>.waiting`, `obs_detail.video.<id>.delete.cancel`, `settings.theme.system`, `settings.theme.light`, `settings.rules`, `settings.edit_profile`, `settings.edit_profile.pseudonym`, `settings.edit_profile.display_name`, `settings.edit_profile.save`, `settings.edit_profile.cancel`, `settings.edit_profile.error`, `settings.edit_profile.screen`, `settings.trash`, `about.licenses`, `delete.code`, `delete.confirm_dialog`, `delete.confirm_dialog.cancel`, `audit.screen`, `audit.empty`, `audit.more`, `audit.error`, `security.offline`, `security.mfa.cancel`, `security.mfa.copy`, `security.mfa.open_app`, `security.mfa.error`, `security.mfa.disable.error`, `security.recovery_codes.remaining`, `security.recovery.code`, `security.recovery.error`, `security.events`, `security.events.screen`, `security.events.empty`, `security.events.error`, `security.banner.dismiss`, `security.events.item.<id>`, `blocked.screen`, `blocked.error`, `blocked.offline`, `reports.empty_state`, `reports.error`, `reports.offline`, `reports.more`, `reports.item.<id>`, `reports.item.<id>.status`, `trash.empty.cancel`, `trash.offline`, `trash.error`, `trash.error.retry`, `trash.more`, `stats.load_error`, `stats.retry`, `stats.empty`, `stats.reset_filters`, `stats.loading`, `stats.exports`, `stats.tile.<id>`.
+Clés présentes dans l'app et exercées indirectement ou par plusieurs scénarios : `shell.help`, `tutorial.title`, `tutorial.previous`, `tutorial.replay_all`, `tutorial.reset.cancel`, `tutorial.chapter.<id>`, `first_steps.dismiss`, `shell.back`, `shell.close`, `trash.toast`, `block.toast`, `deletion.erase_now.dialog.confirm`, `deletion.erase_now.dialog.cancel`, `auth.register.password.error`, `auth.register.display_name`, `auth.register.to_login`, `pending.card.progress`, `auth.back`, `auth.notice.dismiss`, `auth.recovery_codes.copy`, `auth.recovery_codes.share`, `pending.welcome`, `recover.confirm_password`, `recover.submit`, `deletion.code`, `deletion.logout`, `rules.accept`, `terms.logout`, `consent.read_policy`, `consent.logout`, `privacy.controller`, `privacy.contact`, `capture.location.retry`, `capture.count.dec`, `capture.saved.view`, `capture.species.more`, `capture.video.sync`, `capture.video.sync.remove`, `capture.photo.busy`, `capture.photo.busy.remove`, `capture.photo.error`, `capture.photo.waiting.<id>`, `location_picker.screen`, `location_picker.coords`, `photo_editor.crop_cancel`, `photo_editor.cancel`, `photo_editor.preview`, `video_trim.handle_start`, `video_trim.handle_end`, `profile.endorse_count`, `profile.member_since`, `profile.observations`, `profile.nests`, `profile.error`, `profile.report`, `profile.votes`, `block.cancel`, `map.refresh`, `map.filter.reset`, `map.stack.sheet`, `map.stack.item.<id>`, `nests.list`, `nests.empty`, `nests.item.<id>`, `nest_detail.unavailable`, `nest_detail.photo.viewer.close`, `nest_detail.lifecycle`, `nest_detail.laying`, `nest_detail.protection`, `nest_detail.info`, `nest_detail.map`, `nest_detail.author_hidden`, `nest_detail.media`, `nest_detail.photo.limit`, `nest_detail.photo.source.camera`, `nest_detail.retry`, `nest_detail.chick.delete.<id>`, `nest_form.season_year`, `nest_form.location.pick`, `nest_form.location.gps`, `nest_form.gps_denied`, `nest_form.first_visit_on`, `nest_form.laying_estimated_on`, `nest_form.brood_stage`, `nest_form.laying_code`, `nest_form.eggs_unhatched`, `nest_form.chicks_dead_in_nest`, `nest_form.chicks_missing`, `nest_form.chicks_ringed`, `nest_form.fledged_ringed`, `nest_form.dead_after_fledging`, `nest_form.failure_cause`, `nest_form.protection_removed_on`, `nest_form.male_tag_code`, `nest_form.male_ring`, `nest_form.male_melanistic`, `nest_form.female_identity`, `nest_form.female_tag_code`, `nest_form.female_ring`, `nest_form.female_melanistic`, `nest_form.validation_error`, `nest_form.saved`, `nest_form.move.remove.<id>`, `visit_form.visited_at`, `visit_form.validation_error`, `mine.empty`, `mine.empty.action`, `mine.error`, `obs_detail.score`, `obs_detail.duplicate_hint`, `obs_detail.sync_error`, `obs_detail.block`, `obs_detail.menu.edit`, `obs_detail.menu.delete`, `obs_detail.photos`, `obs_detail.error`, `photo.under_review`, `photo_viewer.close`, `video_player.more`, `video_player.report`, `video_player.seek`, `video_player.time`, `video_player.error`, `mine.filter.<id>`, `obs_detail.sync_error.edit`, `obs_detail.photo.<id>.waiting`, `obs_detail.video.<id>.delete.cancel`, `settings.theme.system`, `settings.theme.light`, `settings.rules`, `settings.edit_profile`, `settings.edit_profile.pseudonym`, `settings.edit_profile.display_name`, `settings.edit_profile.save`, `settings.edit_profile.cancel`, `settings.edit_profile.error`, `settings.edit_profile.screen`, `settings.trash`, `about.licenses`, `delete.code`, `delete.confirm_dialog`, `delete.confirm_dialog.cancel`, `security.offline`, `security.mfa.cancel`, `security.mfa.copy`, `security.mfa.open_app`, `security.mfa.error`, `security.mfa.disable.error`, `security.recovery_codes.remaining`, `security.recovery.code`, `security.recovery.error`, `security.events`, `security.events.screen`, `security.events.empty`, `security.events.error`, `security.banner.dismiss`, `security.events.item.<id>`, `blocked.screen`, `blocked.error`, `blocked.offline`, `reports.empty_state`, `reports.error`, `reports.offline`, `reports.more`, `reports.item.<id>`, `reports.item.<id>.status`, `trash.empty.cancel`, `trash.offline`, `trash.error`, `trash.error.retry`, `trash.more`, `stats.load_error`, `stats.retry`, `stats.empty`, `stats.reset_filters`, `stats.loading`, `stats.exports`, `stats.tile.<id>`.
 
 ## 3. Matrice de couverture
 
@@ -1147,7 +1148,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Modifier / supprimer ses observations | P06, P07 |
 | Carte : légende, couches, filtres, fonds, position | P08 |
 | Rejoindre une observation | P09 |
-| Floutage | P09, P15, P20 |
+| Positions exactes pour tout compte actif (plus de floutage, décision du 2026-12-23) | P09, P15, P20 |
 | Votes et score, éligibilité | P10 |
 | Profil public, réputation, recommandation | P11 |
 | Fiche de nid, transitions, actions conseillées | P12, P13 |
@@ -1167,7 +1168,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Atelier SQL : complétion, schéma, graphe, exports, partage, limites, historique, requêtes enregistrées, fichier local | P17 |
 | Export RGPD | P18 |
 | Suppression de compte | P19 |
-| Rôles, audit | P20 |
+| Rôles | P20 |
 | Thème, accessibilité | P23 |
 | Vidéo : ajout caméra et galerie, découpe, lecture, retrait | P24, P25 |
 | Vidéo : limites (durée, définition, cadence, débit, pistes, codec, nombre, quota) | P25 |
@@ -1187,8 +1188,8 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Conflit de version avec nom du dernier éditeur | P39, P48 |
 | Corbeille : nid avec visites et poussins | P48 |
 | Tuile d'ancienneté des comptes en attente, colonne de saison des secteurs | P48 |
-| Journal des accès exacts : filtre de cible et lien depuis une fiche | P48 |
-| Fiche exacte d'un nid (confirmation, audit, droits) | P48, P50 |
+| Journal des téléchargements (exports et snapshot) : filtres | P48 |
+| Fiche exacte d'un nid (confirmation, journal des téléchargements, ouverte à tout compte actif) | P48, P50 |
 | Quota de photos, espace de stockage | P48 |
 | Reconnexion en place, retour arrière et fermeture avec saisie non enregistrée | P49 |
 | Colonnes masquées selon la largeur | P49 |
@@ -1211,7 +1212,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : analyse avancée, intervalles, filtre croisé, comparaison interannuelle, effort | P42 |
 | Web : compte, 2FA, codes de secours, corbeille, export RGPD, préférences, suppression du compte | P43 |
 | Web : votes, profils, signalement, masquage, itinéraire, envoi au téléphone | P44 |
-| Web : rôles, floutage, recherche limitée, export sans contact, obligation 2FA, audit des accès exacts | P45 |
+| Web : rôles, positions exactes, recherche sur tous les nids, export sans contact, obligation 2FA, journal des téléchargements | P45 |
 | Web : clavier seul, focus, mouvement réduit, thème sombre, 1024 et 390 px, zoom 200 %, noms accessibles | P46 |
 | Web : tutoriel d'accueil (membre, en attente), visites guidées par chapitre et par rôle, exercice de saisie sans envoi, « Premiers pas », aide h, palette, « ? » de page, réinitialisation | P56 |
 | Contact publié | P33 |
@@ -1224,17 +1225,17 @@ Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.
 
 ## 4. Matrice des rôles (web)
 
-Chaque case renvoie à l'étape qui la vérifie. « exact » = position et champs localisants exacts ; « flouté » = maille de `BLUR_GRID_M` sans champ localisant.
+Chaque case renvoie à l'étape qui la vérifie. Toute position est exacte pour un compte actif, champs localisants compris ; seul le contact agriculteur reste privé (auteur du nid, coordinateurs du secteur, admin avec 2FA).
 
 | Capacité | Anonyme | Observateur | Coordinateur (son secteur) | Coordinateur (hors secteur) | Admin sans 2FA | Admin avec 2FA |
 |---|---|---|---|---|---|---|
 | Analyse, SQL, jeux de données (comptes actifs et validés uniquement) | non → connexion (P45.1, P53, P54.1) ; compte en attente : écran d'attente (P54.2) | oui (P54.3) | oui | oui | oui | oui |
 | Espace carte, tableaux | non → connexion (P35.8) | oui (P37.13) | oui (P37.1) | oui | oui | oui |
-| Nid d'autrui sensible | — | flouté (P40.9) | exact + contact (P40.1) | flouté (P45.5) | exact | exact |
-| Observation sensible d'autrui | — | flouté, sans notes (P44.12) | exact dans le secteur | flouté | exact | exact |
-| Recherche par champ localisant | — | ses nids seulement (P45.3) | son secteur (P45.4) | non | oui | oui |
+| Nid d'autrui : position et champs | — | exacts, sans contact (P40.9) | exacts + contact (P40.1) | exacts, sans contact (P45.5) | exacts, sans contact | exacts + contact |
+| Observation sensible d'autrui | — | exacte, avec notes (P44.12) | exacte | exacte | exacte | exacte |
+| Recherche par champ localisant | — | tous les nids (P45.3) | tous les nids (P45.4) | tous les nids | oui | oui |
 | Modifier, supprimer | — | ses éléments (P39.11) | ses éléments + transitions du secteur (P40.8) | ses éléments | tout | tout |
-| Bordereau exact | — | ses nids | oui, audité (P40.7) | non (P45.5) | oui | oui |
+| Bordereau exact | — | oui, journalisé | oui, journalisé (P40.7) | oui (P45.5) | oui | oui |
 | Export CSV d'un tableau | — | sans contact | sans contact (P45.6) | sans contact | sans contact | sans contact |
 | Administration | non → connexion (P45.1) | refusé (P45.2) | refusé | refusé | activation 2FA requise (P45.7) | oui (P32.2) |
-| Journal des accès exacts | — | non | non | non | non | oui (P45.8) |
+| Journal des téléchargements | — | non | non | non | non | oui (P45.8) |

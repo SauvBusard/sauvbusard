@@ -60,7 +60,7 @@ bool matchesFilter(NestFilter filter, String status, bool todo) => switch (filte
 };
 
 bool canSeeFarmerContact(Me? me, NestRecord nest) {
-  if (me == null || nest.blurred || nest.str('farmer_contact') == null) return false;
+  if (me == null || nest.str('farmer_contact') == null) return false;
   return nest.authorId == me.id || hasSectorAuthority(me, nest);
 }
 

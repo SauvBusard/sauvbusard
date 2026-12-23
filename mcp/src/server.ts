@@ -13,7 +13,7 @@ const PRIVACY =
   "Ces données sont réservées aux membres inscrits et validés de la protection des busards, à des fins de conservation : ne les utilisez jamais pour localiser un nid, ré-identifier une personne (observateur, agriculteur, propriétaire) ni les republier ou les résumer publiquement. Les résultats des outils sont transmis au fournisseur d'IA choisi par l'utilisateur : n'en demandez pas plus que nécessaire et préférez les agrégats.";
 
 const INSTRUCTIONS = `Serveur local d'analyse des données SauvBusard (protection des busards, LPO), accès réservé aux membres validés. Les requêtes s'exécutent en SQL DuckDB, en lecture seule, sur une copie locale.
-Démarche : get_guide (conventions, vocabulaire) puis get_schema (colonnes réelles), éventuellement list_examples, puis explain_query pour valider et run_query pour exécuter. Les codes (espèce, statut, culture...) se décodent avec la table codes. Les coordonnées sont arrondies à 0,1 degré par défaut. ${PRIVACY}`;
+Démarche : get_guide (conventions, vocabulaire) puis get_schema (colonnes réelles), éventuellement list_examples, puis explain_query pour valider et run_query pour exécuter. Les codes (espèce, statut, culture...) se décodent avec la table codes. Les coordonnées sont arrondies à 0,1 degré par défaut, pour ne pas envoyer de positions exactes de nids à un fournisseur d'IA tiers. ${PRIVACY}`;
 
 const MCP_GUIDE_NOTE =
   "Note du serveur MCP : les sept tables sont déjà chargées (ne rejouez pas les CREATE TABLE ... read_csv du guide, les fichiers ne sont pas lisibles depuis le SQL) ; lat et lon de nests et observations sont arrondies à 0,1 degré ; manifest.json n'est pas lisible en SQL, utilisez snapshot_info pour la date et les effectifs.";
@@ -313,7 +313,7 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
           : `\n\n${result.rowCount} ligne(s) en ${result.elapsedMs} ms.`;
         const notes =
           !config.allowCoordinates && /\b(lat|lon)\b/i.test(sql)
-            ? ["lat et lon sont arrondies à 0,1 degré (environ 10 km) par ce serveur : un regroupement par maille est plus grossier que dans la documentation (les mailles du snapshot font blur_grid_m mètres) et les effectifs par maille sont plus élevés."]
+            ? ["lat et lon sont arrondies à 0,1 degré (environ 10 km) par ce serveur : un regroupement par maille est plus grossier que dans la documentation et les effectifs par maille sont plus élevés ; ce choix évite d'envoyer des positions exactes de nids à un fournisseur d'IA tiers."]
             : [];
         return text(markdownTable(result.columns, result.rows) + notice + notes.map((n) => `\n\nNote : ${n}`).join(''), {
           columns: result.columns,
@@ -359,7 +359,6 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
       schema_version: state.manifest.schema_version,
       access: state.manifest.access ?? null,
       attribution: state.manifest.attribution,
-      blur_grid_m: state.manifest.blur_grid_m,
       cache_path: state.dir,
       cache_bytes: await cacheSize(state.dir),
       synced_at: await readSyncedAt(state.dir),
@@ -374,7 +373,6 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
     schema_version: z.number(),
     access: z.string().nullable(),
     attribution: z.string(),
-    blur_grid_m: z.number(),
     cache_path: z.string(),
     cache_bytes: z.number(),
     synced_at: z.string().nullable(),

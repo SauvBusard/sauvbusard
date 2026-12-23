@@ -1,4 +1,4 @@
-use super::actor::{Actor, Role};
+use super::actor::Actor;
 use super::lookups::Lookups;
 use super::reference::{round3, wilson};
 use super::{nests, observations, store};
@@ -69,34 +69,6 @@ fn numeric(col: Col) -> bool {
     matches!(col, Col::Num(_) | Col::Fledged)
 }
 
-fn push_privileged(qb: &mut QueryBuilder<Sqlite>, a: &str, viewer: &Actor) {
-    if viewer.admin_session() {
-        qb.push("1 = 1");
-        return;
-    }
-    qb.push(format!("({a}.author_id = "))
-        .push_bind(viewer.id.clone());
-    if viewer.role == Role::Coordinator && !viewer.sectors.is_empty() {
-        qb.push(format!(" OR {a}.sector_id IN ("));
-        let mut sep = qb.separated(", ");
-        for s in &viewer.sectors {
-            sep.push_bind(s.clone());
-        }
-        qb.push(")");
-    }
-    qb.push(")");
-}
-
-pub fn push_nest_exact(qb: &mut QueryBuilder<Sqlite>, viewer: &Actor) {
-    push_privileged(qb, "n", viewer);
-}
-
-pub fn push_obs_exact(qb: &mut QueryBuilder<Sqlite>, viewer: &Actor) {
-    qb.push("(o.breeding_index < 3 OR ");
-    push_privileged(qb, "o", viewer);
-    qb.push(")");
-}
-
 fn push_col(qb: &mut QueryBuilder<Sqlite>, col: Col, viewer: &Actor) {
     match col {
         Col::Text(c) => {
@@ -113,9 +85,7 @@ fn push_col(qb: &mut QueryBuilder<Sqlite>, col: Col, viewer: &Actor) {
                 );
         }
         Col::NationalCode => {
-            qb.push("(CASE WHEN ");
-            push_nest_exact(qb, viewer);
-            qb.push(" THEN COALESCE(n.national_code, '') ELSE '' END)");
+            qb.push("COALESCE(n.national_code, '')");
         }
         Col::Fledged => {
             qb.push("(CASE WHEN n.fledged_before_harvest IS NULL AND n.fledged_after_harvest IS NULL THEN -1 ELSE COALESCE(n.fledged_before_harvest, 0) + COALESCE(n.fledged_after_harvest, 0) END)");
@@ -278,22 +248,13 @@ fn push_not_blocked(qb: &mut QueryBuilder<Sqlite>, a: &str, viewer: &Actor) {
         .push(format!(" AND b.blocked_id = {a}.author_id)"));
 }
 
-fn push_bbox(
-    qb: &mut QueryBuilder<Sqlite>,
-    a: &str,
-    bbox: Option<(f64, f64, f64, f64)>,
-    exact: &dyn Fn(&mut QueryBuilder<Sqlite>),
-) {
+fn push_bbox(qb: &mut QueryBuilder<Sqlite>, a: &str, bbox: Option<(f64, f64, f64, f64)>) {
     let Some((w, s, e, n)) = bbox else { return };
     for (axis, lo, hi) in [("lon", w, e), ("lat", s, n)] {
-        qb.push(" AND (CASE WHEN ");
-        exact(qb);
-        qb.push(format!(
-            " THEN {a}.{axis} ELSE {a}.blur_{axis} END) BETWEEN "
-        ))
-        .push_bind(lo)
-        .push(" AND ")
-        .push_bind(hi);
+        qb.push(format!(" AND {a}.{axis} BETWEEN "))
+            .push_bind(lo)
+            .push(" AND ")
+            .push_bind(hi);
     }
 }
 
@@ -345,7 +306,7 @@ fn push_visible_media(qb: &mut QueryBuilder<Sqlite>, viewer: &Actor, table: &str
 }
 
 fn push_obs_filters(qb: &mut QueryBuilder<Sqlite>, f: &ObsFilter, viewer: &Actor) {
-    push_bbox(qb, "o", f.bbox, &|qb| push_obs_exact(qb, viewer));
+    push_bbox(qb, "o", f.bbox);
     push_in(qb, "o.species", &f.species);
     push_in(qb, "o.sex", &f.sexes);
     push_in(qb, "o.tag_status", &f.tag_statuses);
@@ -430,7 +391,7 @@ pub struct NestFilter {
 }
 
 fn push_nest_filters(qb: &mut QueryBuilder<Sqlite>, f: &NestFilter, viewer: &Actor) {
-    push_bbox(qb, "n", f.bbox, &|qb| push_nest_exact(qb, viewer));
+    push_bbox(qb, "n", f.bbox);
     push_in(qb, "n.species", &f.species);
     push_in(qb, "n.status", &f.statuses);
     push_in(qb, "n.habitat", &f.habitats);
@@ -477,8 +438,6 @@ fn push_nest_filters(qb: &mut QueryBuilder<Sqlite>, f: &NestFilter, viewer: &Act
         qb.push(")");
     }
     if let Some(q) = &f.q {
-        qb.push(" AND ");
-        push_nest_exact(qb, viewer);
         qb.push(" AND (");
         let p = contains(q);
         for (i, c) in ["national_code", "local_code", "lieu_dit", "commune_insee"]
@@ -575,12 +534,11 @@ pub fn observation_summary(v: &Value) -> Value {
 
 fn nest_summary(
     viewer: &Actor,
-    grid_m: f64,
     lk: &Lookups,
     visits: &HashMap<String, (i64, Option<String>)>,
     row: &SqliteRow,
 ) -> Value {
-    let (mut v, _) = nests::view_row(row, viewer, grid_m, lk);
+    let mut v = nests::view_row(row, viewer, lk);
     let id = row.get::<String, _>("id");
     let o = v.as_object_mut().expect("object");
     o.insert("photos".into(), Value::Array(lk.photos(&id)));
@@ -630,23 +588,21 @@ pub async fn list_nests(state: &AppState, viewer: &Actor, q: NestQuery) -> ApiRe
     let mut conn = state.pool.acquire().await?;
     let filters = |qb: &mut QueryBuilder<Sqlite>| push_nest_filters(qb, &q.filter, viewer);
     let fetched = fetch(&mut conn, &NESTS, viewer, &q.window, &filters).await?;
-    let grid = state.blur_grid();
     let lk = nests::lookups(&mut conn, viewer, &state.signer, &fetched.rows).await?;
     let items = if q.summary {
         let visits = visit_stats(&mut conn, &fetched.rows).await?;
         fetched
             .rows
             .iter()
-            .map(|row| nest_summary(viewer, grid, &lk, &visits, row))
+            .map(|row| nest_summary(viewer, &lk, &visits, row))
             .collect()
     } else {
         fetched
             .rows
             .iter()
-            .map(|row| nests::view_row(row, viewer, grid, &lk).0)
+            .map(|row| nests::view_row(row, viewer, &lk))
             .collect()
     };
-    lk.flush(&mut conn, viewer).await?;
     Ok(page(items, fetched.next, fetched.total))
 }
 
@@ -658,15 +614,8 @@ pub async fn list_observations(state: &AppState, viewer: &Actor, q: ObsQuery) ->
     } else {
         fetch(&mut conn, &OBSERVATIONS, viewer, &q.window, &filters).await?
     };
-    let full = observations::view_rows(
-        &mut conn,
-        &fetched.rows,
-        viewer,
-        state.blur_grid(),
-        false,
-        &state.signer,
-    )
-    .await?;
+    let full =
+        observations::view_rows(&mut conn, &fetched.rows, viewer, false, &state.signer).await?;
     let items = if q.summary {
         full.iter().map(observation_summary).collect()
     } else {

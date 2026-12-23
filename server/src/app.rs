@@ -96,8 +96,4 @@ impl AppState {
             gates.remove(id);
         }
     }
-
-    pub fn blur_grid(&self) -> f64 {
-        f64::from(self.config.blur_grid_m)
-    }
 }

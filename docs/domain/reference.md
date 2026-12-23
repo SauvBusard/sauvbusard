@@ -205,7 +205,7 @@ Sur l'appareil, une vidéo de galerie de plus de 30 s est raccourcie à une fen�
 
 ### Visibilité des médias
 
-- Photos, vidéos et affiches sont visibles de tout utilisateur connecté dont le compte est **actif** (validé par un administrateur, voir « Comptes »), y compris sur les entités sensibles ; la protection vient de la validation des comptes. Le floutage des positions (architecture.md §5) est inchangé.
+- Photos, vidéos et affiches sont visibles de tout utilisateur connecté dont le compte est **actif** (validé par un administrateur, voir « Comptes »), y compris sur les entités sensibles ; la protection vient de la validation des comptes (carte d'adhérent LPO vérifiée). Les positions sont exactes pour tout compte actif (architecture.md §5, décision du 2026-12-23).
 - Elles ne figurent jamais dans le snapshot ni dans les exports.
 - Un média supprimé passe 90 jours en corbeille (voir « Corbeille ») et n'est visible pendant ce temps que de son auteur et des admins.
 
@@ -473,7 +473,7 @@ L'acceptation est versionnée séparément de la politique de confidentialité (
 |---|---|
 | Qui | tout compte actif, envers tout autre compte sauf soi-même ; 500 masquages au plus |
 | Effet, pour celui qui masque seulement | pseudonyme remplacé par « Utilisateur masqué », profil remplacé par un écran « Vous avez masqué cet utilisateur » (avec « Ne plus masquer »), photos, vidéos et notes d'observation de cet utilisateur retirées ; sa recommandation éventuelle de cet utilisateur est retirée |
-| Ce qui reste visible | le marqueur et les données de suivi des observations et des nids (espèce, date, position selon le floutage, statut, protection, comptages, remarques de nid) : un nid ne doit jamais disparaître de la carte d'un bénévole, la protection passe avant |
+| Ce qui reste visible | le marqueur et les données de suivi des observations et des nids (espèce, date, position exacte, statut, protection, comptages, remarques de nid) : un nid ne doit jamais disparaître de la carte d'un bénévole, la protection passe avant |
 | Discrétion | jamais notifié ; l'utilisateur masqué ne voit aucune différence et peut toujours voter |
 | Annulation | Réglages > Utilisateurs masqués > « Ne plus masquer » |
 | Portée | le compte (tous les appareils), appliqué par le serveur et par le cache de l'app |

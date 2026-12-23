@@ -19,10 +19,10 @@ Document de conception, pas la politique de confidentialité publiée. SauvBusar
 | Coordination avec les agriculteurs | contact agriculteur (texte libre) saisi sur un nid | Intérêt légitime (6.1.f) ; information de l'agriculteur par le bénévole qui le contacte |
 | Communauté (votes, recommandations, réputation) | votes, recommandations | Exécution des conditions d'utilisation |
 | Modération (signalements, masquages, règles de la communauté) | signalement : auteur du signalement, cible et son auteur, motif, commentaire facultatif, décision ; liste des utilisateurs masqués ; version et date d'acceptation des règles | Signalement et décision : intérêt légitime (6.1.f) à garder un espace sans contenu abusif, et obligation des stores ; masquage et acceptation des règles : exécution des conditions d'utilisation (6.1.b) |
-| Analyse des données par les membres (site, atelier SQL, téléchargements, outils locaux) | snapshot pseudonymisé et flouté (`docs/analytics.md`), statistiques, exports ; réservés aux comptes validés et actifs, plus publiés (décision du propriétaire du 2026-12-22 : la localisation des nids pourrait servir à les détruire) | Intérêt légitime (6.1.f) : suivi et bilan de la protection par l'association |
+| Analyse des données par les membres (site, atelier SQL, téléchargements, outils locaux) | snapshot pseudonymisé (`docs/analytics.md`), statistiques, exports ; réservés aux comptes validés et actifs, plus publiés (décision du propriétaire du 2026-12-22 : la localisation des nids pourrait servir à les détruire) | Intérêt légitime (6.1.f) : suivi et bilan de la protection par l'association |
 | Jetons d'accès personnels (scripts, serveur MCP) | nom choisi, empreinte SHA-256 du secret (jamais le secret), dates de création, d'expiration, de dernier usage (à l'heure près) et de révocation | Exécution des conditions d'utilisation (6.1.b), à la demande du membre |
-| Journal des téléchargements de données | pseudonyme et id du compte, fichier du snapshot ou export et filtres, jour et heure du premier téléchargement du jour ; jamais le jeton | Intérêt légitime et obligation de sécurité (art. 32) : savoir qui a téléchargé les positions, même floutées, en cas de fuite |
-| Sécurité | journal d'audit des accès aux positions exactes, journal des actions d'administration, journal de sécurité du compte, journaux techniques | Intérêt légitime et obligation de sécurité (art. 32) |
+| Journal des téléchargements de données | pseudonyme et id du compte, fichier du snapshot ou export et filtres, jour et heure du premier téléchargement du jour ; jamais le jeton | Intérêt légitime et obligation de sécurité (art. 32) : savoir qui a téléchargé les positions en cas de fuite |
+| Sécurité | journal des téléchargements (exports et snapshot), journal des actions d'administration, journal de sécurité du compte, journaux techniques | Intérêt légitime et obligation de sécurité (art. 32) |
 
 Le consentement enregistré (`consents`, version de politique) prouve l'information et l'acceptation ; un changement de version bloque l'app jusqu'à nouvelle acceptation (`Me.consent_required`).
 
@@ -39,8 +39,8 @@ Le consentement enregistré (`consents`, version de politique) prouve l'informat
 | Codes de secours et de réinitialisation | `recovery_codes`, `reset_codes`, HMAC poivré | personne | jamais |
 | Journal de sécurité du compte | `account_events` | l'utilisateur (sans le nom de l'admin), admins | jamais |
 | Journal des actions d'administration | `admin_events` | admins | jamais |
-| Position et date des observations | `observations` | voir architecture.md §5 | arrondie ou floutée, date sans heure |
-| Nids | `nests` | floutés sauf auteur, coordinateur du secteur, admin | floutés, sans commune ni lieu-dit |
+| Position et date des observations | `observations` | voir architecture.md §5 | exacte pour les membres vérifiés (décision du propriétaire du 2026-12-23, accès sécurisé par la carte d'adhérent LPO), date sans heure dans les exports et le snapshot |
+| Nids | `nests` | tout compte actif (membre vérifié par sa carte d'adhérent LPO) | positions exactes dans les exports ; commune et lieu-dit seulement dans le bordereau exact |
 | Contact agriculteur | `nest_farmer_contacts` | auteur du nid, coordinateurs du secteur, admins | jamais |
 | Photos | stockage objet, sans EXIF, XMP, ICC ni autre métadonnée | comptes actifs (validés) | jamais |
 | Vidéos et leurs affiches | stockage objet, MP4 sans son, sans boîtes de métadonnées ni dates | comptes actifs (validés) | jamais |
@@ -52,7 +52,7 @@ Le consentement enregistré (`consents`, version de politique) prouve l'informat
 | Jetons d'accès personnels | `personal_tokens` (empreinte SHA-256, nom, dates) ; le secret n'est montré qu'une fois au membre | le membre (liste sans secret, révocation) | jamais |
 | Vues enregistrées du site (filtres, tri, colonnes, requêtes SQL) | `saved_views` | l'utilisateur | jamais (incluses dans son export RGPD) |
 | Préférences et historique dans le navigateur | `localStorage` du poste (thème, densité, historique SQL sur le snapshot, éléments récents et derniers choix de saisie effacés à la déconnexion) | l'utilisateur sur ce poste | jamais ; aucun jeton, aucune position exacte, aucun contact agriculteur |
-| Audit (accès exacts, téléchargements du snapshot et des exports) | `access_audit` | admins | jamais |
+| Journal des téléchargements (snapshot et exports ; les consultations de positions ne sont plus journalisées, les anciennes lignes ont été supprimées par la migration `0015`) | `access_audit` | admins | jamais |
 | Adresse IP | mémoire uniquement (limitation de débit) ; journaux de l'hébergeur | admins système | jamais |
 
 Minimisation : pas d'email (aucun serveur de courrier ; connexion par pseudonyme, récupération par codes de secours ou code remis en personne par un admin ; la migration `0003` efface les emails déjà saisis), pas de date de naissance, pas de téléphone, pas de géolocalisation en arrière-plan, pas de suivi de trace GPS en v1, `member_since` publié au mois près.
@@ -61,7 +61,7 @@ Médias (règles exactes : `docs/domain/reference.md` « Médias », mise en œu
 - Encodage sur l'appareil ; le serveur ne réencode pas mais refuse tout fichier non conforme et retire sans perte toutes les métadonnées : pour les JPEG, tous les segments APPn (EXIF dont GPS, XMP, ICC, MPF, IPTC), les commentaires et ce qui suit la fin d'image ; pour les MP4, les boîtes `udta`, `meta`, `uuid` (dont les coordonnées `©xyz` et le modèle d'appareil), les listes d'édition (qui peuvent cacher des images « coupées ») et les dates de création. Un client modifié ne peut donc pas faire stocker de position GPS.
 - Vidéos **sans son**, retiré sur l'appareil et refusé par le serveur : les voix des bénévoles, d'agriculteurs ou de passants sont des données personnelles sans utilité pour le suivi des nids, et le chant des busards a peu de valeur ici.
 - Vidéos courtes (30 s), 1080p au plus, 1 par observation et 2 par nid, quota de 512 Mio par utilisateur : moins de données personnelles filmées par accident (visages, plaques, fermes), moins de stockage.
-- Une image ou une vidéo de paysage peut localiser un nid flouté. Choix du propriétaire : les médias restent visibles de tous les comptes actifs ; la protection repose sur la validation de chaque compte par un administrateur (personne de confiance connue de l'association). À réévaluer dans l'AIPD (§8).
+- Une image ou une vidéo de paysage peut localiser un nid. Choix du propriétaire : les médias restent visibles de tous les comptes actifs ; la protection repose sur la validation de chaque compte par un administrateur (personne de confiance connue de l'association). À réévaluer dans l'AIPD (§8).
 - L'app invite à ne filmer ni personnes ni plaques (texte d'aide à l'ajout d'une vidéo). Le floutage automatique des visages et plaques reste « plus tard ».
 - Lecture des vidéos par URL signée, valable une heure pour un seul utilisateur, sans `Referer` transmis.
 
@@ -86,7 +86,7 @@ Carte d'adhérent LPO (règles : `docs/domain/reference.md` « Carte d'adhérent
 | Contenu supprimé (observations, nids, visites, poussins, photos, vidéos) | corbeille de 90 jours (restauration possible), puis effacement définitif, fichiers compris ; immédiat sur « Supprimer définitivement » ou « Vider la corbeille » |
 | Envoi de vidéo inachevé | 24 h sans progrès, puis effacement |
 | Jetons de rafraîchissement et libellé d'appareil de la session (famille du navigateur et du système tirée du User-Agent, ex. « Firefox sur Linux » ; aucune adresse IP) | 30 jours après expiration ou révocation ; visible et révocable par l'utilisateur (`GET /me/sessions`, `DELETE /me/sessions/{id}`) |
-| Audit d'accès, dont le journal des téléchargements (une ligne par compte, fichier et jour) | 1 an |
+| Journal des téléchargements d'exports et du snapshot (une ligne par compte, fichier et jour) | 1 an |
 | Jetons d'accès personnels | jusqu'à expiration (1 à 365 jours, 90 par défaut) ou révocation, puis 30 jours ; révoqués avec les sessions (changement ou récupération du mot de passe, suspension, refus, demande de suppression) ; effacés avec le compte |
 | Signalement | ouvert jusqu'à la décision, puis 1 an après la décision (preuve de la modération, récidive), puis effacement ; auteur du signalement remplacé par « compte effacé » si son compte est supprimé |
 | Masquages | jusqu'à « Ne plus masquer » ou suppression de l'un des deux comptes |
@@ -144,4 +144,4 @@ Critères CNIL potentiellement réunis : données de localisation, croisement av
 10. Indiquer dans la politique l'absence d'email, le délai de grâce de 28 jours, la corbeille de 90 jours, l'option d'effacement immédiat et la persistance de 30 jours dans les sauvegardes.
 11. Remplir les questionnaires des stores (Play « Sécurité des données », App Store « Confidentialité de l'app ») à partir du §3 : voir `store/`.
 12. Rédiger et publier les règles de la communauté (texte de `docs/domain/reference.md`) avec leur date (`TERMS_VERSION`) ; renseigner `SUPPORT_CONTACT` (ou laisser le défaut `PRIVACY_CONTACT_EMAIL`) ; s'organiser pour qu'un admin regarde les signalements au moins une fois par jour.
-13. Politique version `2026-12-23` (`PRIVACY_POLICY_VERSION`, page `site/privacy/`) : les données ne sont plus publiées (réservées aux membres validés), jetons d'accès personnels et journal des téléchargements ajoutés ; chaque compte revoit l'écran de consentement une fois. Vérifier que la mise à jour des questionnaires des stores (`store/`) suit.
+13. Politique version `2026-12-24` (`PRIVACY_POLICY_VERSION`, page `site/privacy/`) : positions exactes visibles de tous les membres vérifiés (plus de floutage, décision du 2026-12-23), journal d'accès limité aux téléchargements ; les données ne sont pas publiées (réservées aux membres validés, version `2026-12-23`) ; chaque compte revoit l'écran de consentement une fois. Vérifier que la mise à jour des questionnaires des stores (`store/`) suit.

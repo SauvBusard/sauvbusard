@@ -43,7 +43,6 @@ class MapFiltersNotifier extends Notifier<MapFilters> {
   }
 
   void setSectors(bool value) => state = state.copyWith(sectors: value);
-  void setBlurCells(bool value) => state = state.copyWith(blurCells: value);
 
   void setPeriod(MapPeriod period) {
     state = state.copyWith(period: period, from: null, to: null);
@@ -237,7 +236,6 @@ final mapDataProvider = Provider<MapData>((ref) {
     sectors: remote.sectors,
     fetchedAt: remote.fetchedAt,
     fromCache: remote.fromCache,
-    blurGridM: remote.blurGridM,
   );
 });
 

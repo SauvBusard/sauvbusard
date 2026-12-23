@@ -140,7 +140,7 @@ void main() {
     final app = await pumpOnboarding(tester, db: db, data: _welcomed);
     app.controller.startChapter(Chapters.map);
     await waitCard(tester);
-    final route = find.bySemanticsLabel(RegExp(r'^Visite guidée « La carte », étape 1 sur 6'));
+    final route = find.bySemanticsLabel(RegExp(r'^Visite guidée « La carte », étape 1 sur 5'));
     expect(route, findsOneWidget);
     final data = tester.getSemantics(route).getSemanticsData();
     expect(data.flagsCollection.scopesRoute, isTrue);

@@ -60,7 +60,6 @@ void main() {
         await revealQa(tester, 'map.layer.nest_status.$status');
       }
       await expectTextIn(tester, 'map.layer.sectors', contains('Secteurs'));
-      await expectTextIn(tester, 'map.layer.blur_cells', contains('Mailles floutées'));
       for (final status in ['Nid supposé', 'Nid localisé', 'Protégé', 'Nid en échec']) {
         expect(find.descendant(of: byQa('map.legend.panel'), matching: find.textContaining(status)), findsWidgets, reason: status);
       }

@@ -148,3 +148,72 @@ async fn migrations_apply_twice_without_effect() {
     assert!(first >= 3);
     assert_eq!(second, first);
 }
+
+#[tokio::test]
+async fn migration_0015_drops_blur_and_position_audit() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let pool = db::connect(&format!("sqlite://{}/v14.db", dir.path().display()))
+        .await
+        .expect("db");
+    sqlx::migrate!("./migrations")
+        .run_to(14, &pool)
+        .await
+        .expect("migrate to 0014");
+    sqlx::query("INSERT INTO observations (id, author_id, seq, observed_at, lat, lon, blur_lat, blur_lon, created_at, updated_at) VALUES ('o1', NULL, 1, '2026-05-14T09:00:00.000Z', 48.69012, 6.18234, 48.7, 6.2, '2026-05-14T09:00:00.000Z', '2026-05-14T09:00:00.000Z')")
+        .execute(&pool)
+        .await
+        .expect("obs");
+    sqlx::query("INSERT INTO blur_state (id, grid_m) VALUES (1, 5000)")
+        .execute(&pool)
+        .await
+        .expect("blur state");
+    for (kind, id) in [
+        ("observation", "o1"),
+        ("nest", "n1"),
+        ("export", "snapshot/observations.csv"),
+    ] {
+        sqlx::query("INSERT INTO access_audit (actor_id, actor_pseudonym, entity_type, entity_id, day, first_at) VALUES ('u-admin', 'admin_test', ?, ?, '2026-12-01', '2026-12-01T10:00:00.000Z')")
+            .bind(kind)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .expect("audit");
+    }
+
+    db::migrate(&pool).await.expect("migrate to latest");
+
+    let audit: Vec<(String, String)> =
+        sqlx::query_as("SELECT entity_type, entity_id FROM access_audit")
+            .fetch_all(&pool)
+            .await
+            .expect("audit");
+    assert_eq!(
+        audit,
+        vec![("export".into(), "snapshot/observations.csv".into())]
+    );
+    for table in ["observations", "nests"] {
+        let columns: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT name FROM pragma_table_info('{table}')"
+        )))
+        .fetch_all(&pool)
+        .await
+        .expect("columns");
+        assert!(columns.contains(&"lat".to_string()), "{table}");
+        assert!(
+            !columns.iter().any(|c| c.starts_with("blur_")),
+            "{table}: {columns:?}"
+        );
+    }
+    let blur_state: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'blur_state'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("tables");
+    assert_eq!(blur_state, 0);
+    let kept: (f64, f64) = sqlx::query_as("SELECT lat, lon FROM observations WHERE id = 'o1'")
+        .fetch_one(&pool)
+        .await
+        .expect("obs");
+    assert_eq!(kept, (48.69012, 6.18234));
+}

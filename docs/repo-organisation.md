@@ -48,7 +48,7 @@ Dépôt `SauvBusard/sauvbusard`, projet mené avec LPO Meurthe-et-Moselle, Meuse
 
 | Document | Rôle |
 |---|---|
-| [`architecture.md`](architecture.md) | Composants, synchro, floutage, permissions, auth, photos, CI/CD |
+| [`architecture.md`](architecture.md) | Composants, synchro, visibilité des positions, permissions, auth, photos, CI/CD |
 | [`domain/reference.md`](domain/reference.md) | Codes et règles métier (source de vérité) |
 | [`api/openapi.yaml`](api/openapi.yaml) | Contrat d'API |
 | [`analytics.md`](analytics.md) | Format du snapshot (réservé aux membres), site d'analyse |

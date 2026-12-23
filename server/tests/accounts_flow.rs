@@ -26,7 +26,7 @@ async fn register_creates_pending_account_with_recovery_codes() {
                 "display_name": "Nouveau Fictif",
                 "registration_note": "bénévole du groupe fictif",
                 "email": "ignored@example.test",
-                "accepted_privacy_policy_version": "2026-12-23", "accepted_terms_version": "2026-12-21",
+                "accepted_privacy_policy_version": "2026-12-24", "accepted_terms_version": "2026-12-21",
             })),
         )
         .await;
@@ -73,7 +73,7 @@ async fn register_creates_pending_account_with_recovery_codes() {
                 "pseudonym": "note_trop_longue",
                 "password": PASSWORD,
                 "registration_note": "x".repeat(281),
-                "accepted_privacy_policy_version": "2026-12-23", "accepted_terms_version": "2026-12-21",
+                "accepted_privacy_policy_version": "2026-12-24", "accepted_terms_version": "2026-12-21",
             })),
         )
         .await;
@@ -230,7 +230,10 @@ async fn role_is_reread_from_the_database() {
     let (_, _, before) = app
         .bearer(Method::GET, &format!("/nests/{NEST}"), &t, None)
         .await;
-    assert_eq!(before["location_precision"], "exact");
+    assert_eq!(
+        before["farmer_contact"],
+        "agriculteur-fictif@example.test 00 00 00 00 00"
+    );
     sqlx::query("UPDATE users SET role = 'observer' WHERE id = ?")
         .bind(COORD)
         .execute(&app.state.pool)
@@ -239,7 +242,8 @@ async fn role_is_reread_from_the_database() {
     let (_, _, nest) = app
         .bearer(Method::GET, &format!("/nests/{NEST}"), &t, None)
         .await;
-    assert_eq!(nest["location_precision"], "blurred");
+    assert_eq!(nest["farmer_contact"], Value::Null);
+    assert_eq!(nest["location_precision"], "exact");
 }
 
 #[tokio::test]

@@ -140,7 +140,7 @@ void main() {
     expect(qa(MapKeys.popup), findsNothing);
 
     await tapKey(tester, MapKeys.marker('NEST_A'));
-    expect(find.textContaining('Position floutée'), findsOneWidget);
+    expect(find.textContaining('Position exacte'), findsOneWidget);
 
     await disposeApp(tester);
   });
@@ -339,7 +339,7 @@ void main() {
     },
   );
 
-  testWidgets('join is refused for a blurred sensitive observation', (
+  testWidgets('join is offered for a sensitive observation', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(420, 900));
@@ -353,7 +353,6 @@ void main() {
             lat: 48.70,
             lon: 5.92,
             breeding: 6,
-            precision: 'blurred',
           ),
         ),
       ),
@@ -361,8 +360,7 @@ void main() {
     await settle(tester);
     GoRouter.of(tester.element(qa(MapKeys.view))).push('/join/OBS_S');
     await settle(tester);
-    expect(find.textContaining('Position floutée'), findsOneWidget);
-    expect(qa(MapKeys.joinOpenExternal), findsNothing);
+    expect(qa(MapKeys.joinOpenExternal), findsOneWidget);
     await disposeApp(tester);
   });
 }

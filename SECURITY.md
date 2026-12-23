@@ -14,7 +14,7 @@ Indiquez le composant (`app/`, `server/`, `web/`), la version, les étapes de re
 
 ## Périmètre
 
-Dernière version publiée du serveur, de l'app et du site d'analyse. Sont notamment sensibles : authentification et jetons, floutage des positions, contact agriculteur, photos (EXIF), export RGPD. Voir [`docs/privacy.md`](docs/privacy.md).
+Dernière version publiée du serveur, de l'app et du site d'analyse. Sont notamment sensibles : authentification et jetons, accès aux positions, contact agriculteur, photos (EXIF), export RGPD. Voir [`docs/privacy.md`](docs/privacy.md).
 
 ## Hors périmètre
 

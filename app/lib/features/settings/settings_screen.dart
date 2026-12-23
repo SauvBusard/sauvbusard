@@ -141,20 +141,6 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
-          if (user?.isAdmin ?? false)
-            SettingsGroup(
-              title: s.section_admin,
-              children: [
-                SbListRow(
-                  qaKey: SettingsKeys.audit,
-                  leading: const Icon(Icons.fact_check_outlined),
-                  title: s.audit_open,
-                  subtitle: s.audit_hint,
-                  chevron: true,
-                  onTap: () => context.push('/settings/audit'),
-                ),
-              ],
-            ),
           SettingsGroup(
             title: s.section_help,
             children: [
