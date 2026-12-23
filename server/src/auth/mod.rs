@@ -51,7 +51,7 @@ pub async fn me_json(
         "SELECT id, pseudonym, display_name, role, status, status_reason, locale, created_at,
                 totp_enabled_at IS NOT NULL AS totp_enabled, deletion_due_at,
                 membership_card_state, membership_card_submitted_at, membership_card_resubmit_reason,
-                membership_card_requested_at, membership_card_verified_at
+                membership_card_requested_at, membership_card_verified_at, national_volunteer_id
          FROM users WHERE id = ?",
     )
     .bind(id)
@@ -154,6 +154,7 @@ pub async fn me_json(
         "video_bytes_used": video_bytes,
         "photo_bytes_used": photo_bytes,
         "membership_card": crate::routes::membership_card::card_json(&u),
+        "national_volunteer_id": u.get::<Option<String>, _>("national_volunteer_id"),
     }))
 }
 

@@ -10,6 +10,16 @@ export const TID = {
     trash: 'admin.nav.trash',
     audit: 'admin.nav.audit',
     feedback: 'admin.nav.feedback',
+    template: 'admin.nav.template',
+  },
+  template: {
+    screen: 'admin.template.screen',
+    current: 'admin.template.current',
+    empty: 'admin.template.empty',
+    file: 'admin.template.file',
+    error: 'admin.template.error',
+    versions: 'admin.template.versions',
+    version: (n: number) => `admin.template.version.${n}`,
   },
   confirm: 'admin.confirm',
   summary: {
@@ -94,6 +104,8 @@ export const TID = {
     cardView: 'admin.user.card.view',
     cardVerify: 'admin.user.card.verify',
     cardRequest: 'admin.user.card.request',
+    volunteerId: 'admin.user.national_volunteer_id',
+    volunteerIdSave: 'admin.user.national_volunteer_id.save',
   },
   dead: {
     screen: 'admin.dead.screen',

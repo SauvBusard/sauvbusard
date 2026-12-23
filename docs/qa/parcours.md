@@ -1034,6 +1034,42 @@ Cible `web-mock`, option `onboarding: true` (accueil automatique actif), 1440 ×
 | 14 | Se déconnecter, connexion `obs_attente` ; « Compris » ; h | Accueil réduit (`data-variant="pending"`) : compte créé, vérification de la carte d'adhérent, « la carte, les nids, l'analyse et les exports s'ouvrent à la validation », aucune mention de données ouvertes ; seul le chapitre « Mon compte et la sécurité » est proposé | `onboarding.welcome`, `onboarding.chapter.<id>` |
 | 15 | Se déconnecter, connexion `admin_dan` ; « Plus tard » ; palette « Tutoriel : Administration » ; → ; Échap ; h | La visite « Administration » parcourt l'accueil puis les validations ; le chapitre est « En cours » | `palette.action.<nom>`, `onboarding.chapter.<id>.state` |
 
+### P63 Export au format national (Excel) — web
+
+Demande du propriétaire du 2026-12-23 : les fiches de nid d'une saison remplies dans le classeur national officiel (reference.md « Export au format national (Excel) »), réservées aux manageurs de données et au-dessus (aujourd'hui coordinateur, ou administrateur en session 2FA ; règle unique `canExportNationalXlsx` côté site, `can_export_national_xlsx` côté serveur). Le modèle est importé par un administrateur ; le serveur QA en reçoit un fictif par le seed.
+
+Premier test (`@web-mock`, `p63_national_export.spec.ts`) : étapes 1 à 8 ; second test (`@web`, serveur réel) : étapes 10 à 12.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `obs_alice` : `/nids`, puis `/donnees` | Aucune action « Exporter au format national (Excel) » ; sur Jeux de données : « Réservé aux manageurs de données et aux administrateurs. » ; aucune requête vers `/exports/national-template` | `national_export.open` (absent), `national_export.reserved` |
+| 2 | `coord_chloe` : Jeux de données › « Exporter au format national (Excel) », « Un secteur », saison 2026, secteur vidé puis choisi, « Exporter » | « Exporter » inactif sans secteur ; fichier `nids_2026.xlsx`, type `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, commence par `PK` ; requête `scope=sector`, `season=2026`, `sector_id` ; dialogue fermé | `national_export.open`, `national_export.dialog`, `national_export.scope`, `national_export.sector`, `national_export.season`, `national_export.submit` |
+| 3 | Nids : même action, « Tous », saison 2019 | « Aucun nid pour ces critères. » (404 `national_export_empty`) ; requête `scope=all&season=2019` sans secteur | `national_export.error` |
+| 4 | Aucun modèle importé, Jeux de données | Action inactive ; « Aucun modèle national importé : demandez à un administrateur. » | `national_export.missing`, `national_export.open` |
+| 5 | `admin_dan` (2FA) : Administration › « Modèle Excel national » ; déposer `modele.xls`, puis un `.xlsx` de 20 Mo + 1 octet | Page vide « Aucun modèle national importé… » ; « Choisissez un fichier Excel .xlsx. » puis « Fichier trop lourd : 20 Mo au plus. » ; rien n'est envoyé | `admin.nav.template`, `admin.template.screen`, `admin.template.empty`, `admin.template.file`, `admin.template.error` |
+| 6 | Déposer un fichier qui n'est pas le classeur ; réponses 413 puis 507 | « Ce fichier n'est pas le classeur national attendu. » suivi des feuilles manquantes données par le serveur (422 `national_template_invalid`) ; « Fichier trop lourd : 20 Mo au plus. » ; « Le stockage du serveur est plein… » | `admin.template.error` |
+| 7 | Déposer `modele_national_2026.xlsx` | Version 1 en service (fichier, taille, année, date), listée avec `admin_dan` ; dans les Nids, l'action d'export redevient active | `admin.template.current`, `admin.template.versions`, `admin.template.version.<n>` |
+| 8 | Compte › Profil : « N° d'intervenant national » `12a` puis `4321` ; fiche administrateur d'`obs_alice` : `1234` | `12a` : « Enregistrer » inactif ; `PATCH /me` `{national_volunteer_id: "4321"}` ; `PUT /admin/users/{id}/national-volunteer-id` `{national_volunteer_id: "1234"}` | `account.national_volunteer_id`, `account.save`, `admin.user.national_volunteer_id`, `admin.user.national_volunteer_id.save` |
+| 10 | Serveur réel, `obs_alice` : `/nids` ; `GET /exports/nests.xlsx` avec son jeton | Pas d'action ; 403 `national_export_forbidden` | `national_export.open` (absent) |
+| 11 | `coord_chloe` : Nids › « Exporter au format national (Excel) », « Tous », saison 2026 | Fichier `nids_2026.xlsx` (ou `.zip` au-delà de 30 nids) au type annoncé, commençant par `PK`, rempli à partir du modèle fictif du seed | `national_export.open`, `national_export.scope`, `national_export.season`, `national_export.submit` |
+| 12 | `admin_dan` (2FA) : « Modèle Excel national » | Le modèle fictif du seed est en service et listé | `admin.template.current`, `admin.template.versions` |
+
+### P64 Export au format national (Excel) — app
+
+Même export que P63, depuis l'app (reference.md « Export au format national (Excel) ») : Nids › menu « Exporter au format national (Excel) », réservé aux manageurs de données et au-dessus (aujourd'hui coordinateur, ou administrateur en session 2FA ; règle unique `canExportNationalXlsx` dans `app/lib/features/nests/national_export.dart`). Le fichier reçu est partagé comme les exports CSV (feuille de partage du système ; `FakeFileSharer` l'écrit dans `artifacts/<run>/app/files/` en QA). En ligne seulement, jamais mis en file d'attente. Le serveur QA reçoit un modèle fictif par le seed (`national_template: "fixture"`). Automatisé par `app/integration_test/p64_national_export_test.dart`.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | `obs_alice` : onglet Nids ; API `GET /exports/nests.xlsx?season=2026&scope=all` avec son jeton | Pas de menu ni d'entrée d'export ; 403 `national_export_forbidden` | `nests.menu` (absent), `nests.menu.national_export` (absent) |
+| 2 | Réglages › Modifier mon profil : « N° d'intervenant national » (`9001` du seed affiché) remplacé par `x43-21`, Enregistrer | Seuls les chiffres restent (`4321`) ; « Profil mis à jour » ; `GET /me` renvoie `national_volunteer_id: "4321"` (remis à `9001` ensuite) | `settings.edit_profile`, `settings.edit_profile.national_volunteer_id`, `settings.edit_profile.save` |
+| 3 | `coord_chloe` : Nids › menu › « Exporter au format national (Excel) » | Feuille ouverte, saison préremplie à l'année en cours (2026, horloge QA) | `nests.menu`, `nests.menu.national_export`, `nests.national_export.sheet`, `nests.national_export.season` |
+| 4 | « Un secteur » (son secteur présélectionné), « Exporter » | Toast « nids_2026.xlsx » ; fichier partagé `nids_2026.xlsx` commençant par `PK` ; feuille fermée | `nests.national_export.scope`, `nests.national_export.scope.<scope>`, `nests.national_export.sector`, `nests.national_export.sector.<id>`, `nests.national_export.submit`, `share.done` |
+| 5 | API, même requête avec le jeton de `coord_chloe` | 200, `Content-Type` `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition` `nids_2026.xlsx` | — |
+| 6 | Rouvrir l'export, saison 1999, « Exporter » | « Aucun nid pour ces critères. » ; rien de partagé | `nests.national_export.error` |
+| 7 | Couper le réseau | « Export disponible en ligne seulement. » ; « Exporter » inactif | `nests.national_export.offline`, `nests.national_export.submit` |
+
+Couvert par les tests widget (`app/test/features/nests/national_export_test.dart`, `app/test/features/settings/settings_test.dart`) et non par ce scénario : administrateur sans 2FA (pas de menu), ZIP au-delà de 30 nids (`nids_<saison>.zip`), secteur obligatoire pour « Un secteur », 409 `national_template_missing` (« Aucun modèle national importé : demandez à un administrateur. »), 403 `national_export_forbidden`, nom de fichier tiré de `Content-Disposition`.
+
 ### P57 Tutoriel : bienvenue, visite guidée, entraînement, premiers pas — app
 
 Les autres scénarios coupent les invites automatiques (bienvenue, « Premiers pas ») : `launchApp` et `relaunchApp` surchargent `onboardingPromptsProvider` à `false` ; seul ce scénario passe `tutorial: true`. Les tests widget font de même via `testOverrides` (`onboardingPrompts`). La visite guidée reste jouable partout depuis Réglages › Aide › Tutoriel et le bouton « ? ».
@@ -1124,6 +1160,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P51 | `p51_membership_card.spec.ts` | `web` (étapes 1 à 27, dont 8b), `web-mock` (étapes 28 à 31) | automatisé ; nécessite `QA_PHOTO_DIR` (posé par `qa/run.sh`) |
 | P53 | `server/tests/members_only.rs`, `token_scopes.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
 | P59 | `server/tests/push_devices.rs` | `cargo test` (serveur) | automatisé ; faux APNs HTTP/2, faux FCM et faux point de jetons OAuth sur `127.0.0.1` |
+| P63 | `p63_national_export.spec.ts` | `web-mock` (étapes 1 à 8), `web` (étapes 10 à 12) | automatisé ; le serveur réel exige le modèle fictif importé par le seed |
 | P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; `mock.hold` retient une réponse jusqu'à sa libération (étape 9) ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
 | P62 | `p62_feedback.spec.ts` | `web` | automatisé ; nécessite `QA_FAKE_GITHUB_URL` (faux GitHub démarré par `qa/run.sh`) |
 
@@ -1342,6 +1379,8 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
 | Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |
 | Retours d'utilisation (signaler un problème, donner un avis) : formulaire, capture masquée, journal technique désensibilisé, aperçu du ticket public, file hors ligne de l'app, ticket GitHub public anonymisé, pièces jointes vérifiées par un administrateur avant publication, liste administrateur | P61, P62 |
+| Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, sans modèle, aucun nid), import versionné du modèle par un administrateur, N° d'intervenant national (compte et administration) | P63 |
+| App : export au format national (Excel) réservé aux manageurs de données (Nids › menu, secteur ou tous, saison, partage du fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.
 
@@ -1359,5 +1398,6 @@ Chaque case renvoie à l'étape qui la vérifie. Toute position est exacte pour 
 | Modifier, supprimer | — | ses éléments (P39.11) | ses éléments + transitions du secteur (P40.8) | ses éléments | ses éléments ; contenu d'autrui : activation 2FA demandée (P36.17) | tout, observations d'autrui comprises : modifier (P36.18), corbeille (P36.19) |
 | Bordereau exact | — | oui, journalisé | oui, journalisé (P40.7) | oui (P45.5) | oui | oui |
 | Export CSV d'un tableau | — | sans contact | sans contact (P45.6) | sans contact | sans contact | sans contact |
+| Export au format national (Excel) | — | non, expliqué (P63.1, P63.10) | oui (P63.2, P63.11) | oui | non, 2FA demandée | oui ; import du modèle (P63.5 à P63.7) |
 | Administration | non → connexion (P45.1) | refusé (P45.2) | refusé | refusé | activation 2FA requise (P45.7) | oui (P32.2) |
 | Journal des téléchargements | — | non | non | non | non | oui (P45.8) |
