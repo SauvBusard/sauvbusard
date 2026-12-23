@@ -1106,7 +1106,7 @@ Non automatisé : 1, 2, 3, 4, 5, 6 (client MCP réel ; garde-fous couverts par `
 | 5 | Demander une écriture (`DELETE FROM nests`, `COPY nests TO 'x.csv'`, `ATTACH`) | Refus du serveur MCP avec un message clair ; aucune requête d'écriture n'atteint l'API ; `run_query` suivant fonctionne | |
 | 6 | Révoquer le jeton sur le site, puis demander `refresh_snapshot`, puis `run_query` | `refresh_snapshot` signale le jeton refusé (invalide, expiré ou révoqué) ; le cache local est effacé (dossier `sauvbusard-mcp` vide de données) ; `run_query` refuse faute de données ; la ligne du jeton est révoquée sur le site | `account.tokens.revoke.<id>`, `account.tokens.confirm` |
 
-### P59 Gestionnaires de mots de passe sur appareil réel — app, web, manuel
+### P67 Gestionnaires de mots de passe sur appareil réel — app, web, manuel
 
 Scénario manuel : aucun gestionnaire de mots de passe ne tourne en CI. Les attributs, indices, champ unique, collage, envoi automatique, `finishAutofillContext` et fichiers `/.well-known/` sont vérifiés automatiquement (P02, P30, P36, P43, tests unitaires `web/src/app/autofill.test.ts`, `app/test/features/auth/autofill_test.dart`, contrôle `docker-build` de la CI). Prérequis : production ou préproduction sur `bird.bb-bbb.com` avec `APPLE_TEAM_ID` et `ANDROID_PLAY_SIGNING_SHA256` renseignés (`docs/autofill.md`), app installée depuis TestFlight / l'App Store et depuis Google Play, compte fictif `obs_test_gm`.
 
@@ -1274,7 +1274,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : import de photos par glisser-déposer (jpegli WASM), retouche, HEIC refusé, vidéo WebCodecs, visionneuse, photothèque | P41 |
 | Web : analyse avancée, intervalles, filtre croisé, comparaison interannuelle, effort | P42 |
 | Web : compte, 2FA, codes de secours, corbeille, export RGPD, préférences, suppression du compte | P43 |
-| Gestionnaires de mots de passe : jetons `autocomplete`, `passwordrules`, champ caché `username`, champ TOTP unique, collage « 123 456 », envoi automatique, lien `otpauth://`, indices d'autoremplissage de l'app, `finishAutofillContext`, `/.well-known/` (manuel sur appareil réel : P59) | P02, P30, P36, P43, P59 |
+| Gestionnaires de mots de passe : jetons `autocomplete`, `passwordrules`, champ caché `username`, champ TOTP unique, collage « 123 456 », envoi automatique, lien `otpauth://`, indices d'autoremplissage de l'app, `finishAutofillContext`, `/.well-known/` (manuel sur appareil réel : P67) | P02, P30, P36, P43, P67 |
 | Web : votes, profils, signalement, masquage, itinéraire, envoi au téléphone | P44 |
 | Web : rôles, floutage, recherche limitée, export sans contact, obligation 2FA, audit des accès exacts | P45 |
 | Web : clavier seul, focus, mouvement réduit, thème sombre, 1024 et 390 px, zoom 200 %, noms accessibles | P46 |

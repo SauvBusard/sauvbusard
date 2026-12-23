@@ -32,12 +32,12 @@ La CI (`docker-build`, image `web`) démarre l'image et vérifie type de contenu
 - Code TOTP : un seul champ numérique (`TextInputType.number`, chiffres seuls, 6 au plus : un collage « 123 456 » donne `123456`), envoi automatique au 6ᵉ chiffre.
 - `TextInput.finishAutofillContext()` après une connexion acceptée (mot de passe juste, avant ou sans l'étape 2FA), une inscription réussie et un mot de passe réinitialisé : le gestionnaire propose d'enregistrer.
 - Activation 2FA : « Ajouter à mon gestionnaire de mots de passe » ouvre l'URI `otpauth://` (Mots de passe d'Apple, Proton Pass, Bitwarden et la plupart des applications d'authentification le prennent en charge) ; « Copier » copie la clé (effacée du presse-papiers après 60 s).
-- iOS : entitlement `com.apple.developer.associated-domains` = `webcredentials:bird.bb-bbb.com` (`app/ios/Runner/Runner.entitlements`, `CODE_SIGN_ENTITLEMENTS`), vérifié dans l'IPA signée par `.github/scripts/verify-ipa.sh`. Exige la capacité « Associated Domains » sur l'App ID et un profil régénéré (`docs/release/app-store-connect.md` §1).
+- iOS : entitlement `com.apple.developer.associated-domains` = `webcredentials:bird.bb-bbb.com` (`app/ios/Runner/Runner.entitlements`, `CODE_SIGN_ENTITLEMENTS` des configurations Release et Profile), vérifié dans l'IPA signée par `.github/scripts/verify-ipa.sh`. Exige la capacité « Associated Domains » sur l'App ID et un profil régénéré (`docs/release/app-store-connect.md` §1).
 - Android : ressource `asset_statements` (`[{"include": "https://bird.bb-bbb.com/.well-known/assetlinks.json"}]`) et `<meta-data android:name="asset_statements">` dans le manifeste ; les `android:autofillHints` viennent des indices Flutter.
 
 ## Ce que la CI ne peut pas vérifier
 
-Aucun gestionnaire de mots de passe ne tourne en CI : la proposition d'enregistrement, le remplissage du code depuis Mots de passe d'Apple et la validation de l'association par Apple (CDN) et Google se vérifient sur appareil réel (ligne manuelle de `docs/qa/parcours.md`, P30 et P43).
+Aucun gestionnaire de mots de passe ne tourne en CI : la proposition d'enregistrement, le remplissage du code depuis Mots de passe d'Apple et la validation de l'association par Apple (CDN) et Google se vérifient sur appareil réel (scénario manuel P67 de `docs/qa/parcours.md`).
 
 ## Références
 
