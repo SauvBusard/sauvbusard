@@ -1,14 +1,49 @@
 import { readFileSync } from 'node:fs'
+import { inflateRawSync } from 'node:zlib'
 import type { Page } from '@playwright/test'
 import { test, expect } from './support/step'
 import { test as mockTest, expect as mockExpect, T, TOTP, signIn } from './support/mock'
 import { download, tid } from './support/web'
-import { apiUrl, password } from './support/seed'
+import { apiUrl, ids, password } from './support/seed'
 import { freshTotp, login, logout } from './support/real'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const api = `${apiUrl}/api/v1`
 const isZip = (path: string) => readFileSync(path).subarray(0, 2).toString('latin1') === 'PK'
+
+function unzip(buf: Buffer): Map<string, Buffer> {
+  const end = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]))
+  const count = buf.readUInt16LE(end + 10)
+  let at = buf.readUInt32LE(end + 16)
+  const files = new Map<string, Buffer>()
+  for (let i = 0; i < count; i++) {
+    const method = buf.readUInt16LE(at + 10)
+    const size = buf.readUInt32LE(at + 20)
+    const nameLen = buf.readUInt16LE(at + 28)
+    const skip = nameLen + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32)
+    const name = buf.subarray(at + 46, at + 46 + nameLen).toString('utf8')
+    const local = buf.readUInt32LE(at + 42)
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28)
+    const data = buf.subarray(start, start + size)
+    files.set(name, method === 8 ? inflateRawSync(data) : data)
+    at += 46 + skip
+  }
+  return files
+}
+
+function sheetXml(files: Map<string, Buffer>, name: string): string {
+  const wb = files.get('xl/workbook.xml')!.toString('utf8')
+  const rels = files.get('xl/_rels/workbook.xml.rels')!.toString('utf8')
+  const rid = new RegExp(`<sheet [^>]*name="${name}"[^>]*r:id="([^"]+)"`).exec(wb)![1]
+  const target = new RegExp(`<Relationship [^>]*Id="${rid}"[^>]*Target="([^"]+)"`).exec(rels)?.[1]
+    ?? new RegExp(`<Relationship [^>]*Target="([^"]+)"[^>]*Id="${rid}"`).exec(rels)![1]
+  return files.get(`xl/${target.replace(/^\/?xl\//, '')}`)!.toString('utf8')
+}
+
+function cell(xml: string, ref: string): string | undefined {
+  const c = new RegExp(`<c r="${ref}"[^>]*?(?:/>|>(.*?)</c>)`).exec(xml)?.[1] ?? ''
+  return /<t[^>]*>([^<]*)<\/t>/.exec(c)?.[1] ?? /<v>([^<]*)<\/v>/.exec(c)?.[1]
+}
 
 async function mockLogout(page: Page) {
   await T(page, 'topbar.account').click()
@@ -175,5 +210,37 @@ test('P63 Export au format national (Excel) sur le serveur réel @web', async ({
     await expect(tid(page, 'admin.template.current')).toContainText('Version')
     await expect(tid(page, 'admin.template.versions')).toContainText('1')
     await expect(tid(page, 'admin.template.empty')).toHaveCount(0)
+  })
+
+  await step('P63.13', 'Journées de terrain du secteur dans les feuilles « km », « Synthèse_action » et « Résumé_mission_rapace »', async () => {
+    const auth = async () => {
+      const res = await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'coord_chloe', password }) })
+      return { authorization: `Bearer ${(await res.json()).access_token}` }
+    }
+    const sector = ids.SECTOR_NORD
+    const list = await (await fetch(`${api}/field-days?year=${season}&sector_id=${sector}`, { headers: await auth() })).json()
+    type Day = { day: string; author_id: string | null; staff: boolean; counted_km: number }
+    const days: Day[] = list.items
+    const volunteers = days.filter((d) => !d.staff).sort((a, b) => a.day.localeCompare(b.day))
+    expect(volunteers.length).toBeGreaterThan(0)
+    expect(volunteers.length).toBeLessThanOrEqual(44)
+    const exported = await fetch(`${api}/exports/nests.xlsx?season=${season}&scope=sector&sector_id=${sector}`, { headers: await auth() })
+    expect(exported.status).toBe(200)
+    let files = unzip(Buffer.from(await exported.arrayBuffer()))
+    if (!files.has('xl/workbook.xml')) files = unzip(files.get(`nids_${season}_1.xlsx`)!)
+    const km = sheetXml(files, 'km')
+    const excelDay = (iso: string) => String((Date.parse(`${iso}T00:00:00Z`) - Date.UTC(1899, 11, 30)) / 86_400_000)
+    volunteers.forEach((d, i) => {
+      expect(cell(km, `A${18 + i}`)).toBe(excelDay(d.day))
+      expect(cell(km, `D${18 + i}`)).toBe(String(d.counted_km))
+    })
+    expect(cell(km, `B${18 + volunteers.length}`)).toBeUndefined()
+    const volunteerKm = volunteers.reduce((n, d) => n + d.counted_km, 0)
+    expect(cell(km, 'D62')).toBe(volunteerKm === 0 ? '' : String(volunteerKm))
+    expect(km).toMatch(/<c r="D62"[^>]*><f>IF\(SUM\(D18:D61\)=0,(&quot;|")(&quot;|"),SUM\(D18:D61\)\)<\/f>/)
+    expect(cell(sheetXml(files, 'Synthèse_action'), 'D10')).toBe(volunteerKm === 0 ? '' : String(volunteerKm))
+    const summary = sheetXml(files, 'Résumé_mission_rapace')
+    expect(cell(summary, 'R14')).toBe(String(days.reduce((n, d) => n + d.counted_km, 0)))
+    expect(cell(summary, 'M9')).toBe(String(new Set(days.filter((d) => !d.staff && d.author_id).map((d) => d.author_id)).size))
   })
 })
