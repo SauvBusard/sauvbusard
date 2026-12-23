@@ -73,7 +73,6 @@ pub async fn view_row(
     conn: &mut SqliteConnection,
     row: &sqlx::sqlite::SqliteRow,
     viewer: &Actor,
-    grid_m: f64,
     with_duplicates: bool,
     lk: &Lookups,
 ) -> Result<Value, sqlx::Error> {
@@ -85,10 +84,7 @@ pub async fn view_row(
             .map_or(Value::Null, Value::from),
     );
     let id = m["id"].as_str().unwrap_or_default().to_string();
-    let p = project::observation(&mut m, viewer, grid_m);
-    if p.audit {
-        lk.audit("observation", &id);
-    }
+    project::observation(&mut m);
     m.insert("photos".into(), Value::Array(lk.photos(&id)));
     m.insert("videos".into(), Value::Array(lk.videos(&id)));
     let (up, down) = lk.votes(&id);
@@ -101,11 +97,7 @@ pub async fn view_row(
     );
     crate::moderation::shape::observation(lk, viewer, &mut m);
     if with_duplicates {
-        let ids = if p.exact {
-            duplicates(conn, viewer, &id, &m_exact_coords(row)).await?
-        } else {
-            Vec::new()
-        };
+        let ids = duplicates(conn, &id, &m_exact_coords(row)).await?;
         m.insert("possible_duplicate_ids".into(), json!(ids));
     }
     Ok(Value::Object(m))
@@ -115,7 +107,6 @@ pub async fn view_rows(
     conn: &mut SqliteConnection,
     rows: &[sqlx::sqlite::SqliteRow],
     viewer: &Actor,
-    grid_m: f64,
     with_duplicates: bool,
     signer: &UrlSigner,
 ) -> Result<Vec<Value>, sqlx::Error> {
@@ -123,9 +114,8 @@ pub async fn view_rows(
     let lk = Lookups::load(conn, viewer, signer, Parent::Observation, &ids).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in rows {
-        out.push(view_row(conn, row, viewer, grid_m, with_duplicates, &lk).await?);
+        out.push(view_row(conn, row, viewer, with_duplicates, &lk).await?);
     }
-    lk.flush(conn, viewer).await?;
     Ok(out)
 }
 
@@ -140,14 +130,13 @@ fn m_exact_coords(row: &sqlx::sqlite::SqliteRow) -> (f64, f64, String, String) {
 
 async fn duplicates(
     conn: &mut SqliteConnection,
-    viewer: &Actor,
     id: &str,
     (lat, lon, species, observed_at): &(f64, f64, String, String),
 ) -> Result<Vec<String>, sqlx::Error> {
     let dlat = 0.0046;
     let dlon = dlat / lat.to_radians().cos().max(0.01);
     let rows = sqlx::query(
-        "SELECT id, lat, lon, breeding_index, author_id, sector_id FROM observations WHERE id != ? AND deleted_at IS NULL AND species = ?
+        "SELECT id, lat, lon FROM observations WHERE id != ? AND deleted_at IS NULL AND species = ?
          AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?
          AND abs(julianday(observed_at) - julianday(?)) <= 0.08334 ORDER BY observed_at, id",
     )
@@ -162,14 +151,6 @@ async fn duplicates(
     .await?;
     Ok(rows
         .iter()
-        .filter(|r| {
-            project::observation_exact(
-                viewer,
-                r.get("breeding_index"),
-                r.get::<Option<String>, _>("author_id").as_deref(),
-                r.get::<Option<String>, _>("sector_id").as_deref(),
-            )
-        })
         .filter(|r| geo::haversine_m(*lat, *lon, r.get("lat"), r.get("lon")) < 500.0)
         .map(|r| r.get::<String, _>("id"))
         .collect())
@@ -195,7 +176,6 @@ pub async fn load(
         &mut conn,
         std::slice::from_ref(&row),
         viewer,
-        state.blur_grid(),
         with_duplicates,
         &state.signer,
     )
@@ -245,7 +225,6 @@ pub async fn write_with(
         let v = vals[k].as_f64().unwrap_or(0.0);
         vals.insert(k.into(), Value::from(geo::round5(v)));
     }
-    geo::blur_columns(&mut vals, state.blur_grid());
     let id = vals["id"].as_str().unwrap_or_default().to_string();
     let now = time::now();
     let max_updated = time::offset_now(Duration::minutes(5));

@@ -44,6 +44,8 @@
     grid-template-columns: auto 1fr;
     height: 100vh;
     height: 100dvh;
+    position: relative;
+    overflow: clip;
   }
   .no-sidebar {
     grid-template-columns: 1fr;
@@ -63,6 +65,7 @@
     min-height: 0;
   }
   main {
+    position: relative;
     flex: 1;
     min-width: 0;
     overflow: auto;

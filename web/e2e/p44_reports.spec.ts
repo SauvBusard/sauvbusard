@@ -1,6 +1,6 @@
 import { test, expect, T, signIn } from './support/mock'
 
-type Rec = { id: string; author_id: string; deleted_at: string | null; sensitive?: boolean; observation_id?: string; lat: number; lon: number }
+type Rec = { id: string; author_id: string; deleted_at: string | null; sensitive?: boolean; observation_id?: string; lat: number; lon: number; notes?: string }
 
 test('P44 Communauté, signalement et masquage au bureau @web-mock', async ({ page, context, mock, step }) => {
   const user = (key: string) => mock.state.users.find((u: { key: string }) => u.key === key)
@@ -128,10 +128,16 @@ test('P44 Communauté, signalement et masquage au bureau @web-mock', async ({ pa
     await page.keyboard.press('Escape')
   })
 
-  await step('P44.12', 'Observation sensible : floutée, sans itinéraire ni notes', async () => {
+  await step('P44.12', 'Observation sensible d’autrui : position exacte, itinéraire et notes visibles', async () => {
+    expect(sensitive.notes?.trim()).toBeTruthy()
     await page.goto(`/observations/${sensitive.id}`)
-    await expect(T(page, 'panel.precision')).toBeVisible()
-    await expect(T(page, 'panel.directions')).toHaveCount(0)
-    await expect(T(page, 'panel.notes')).toHaveCount(0)
+    await expect(T(page, 'panel.directions')).toBeVisible()
+    await expect(T(page, 'panel.copy_coordinates')).toBeVisible()
+    await expect(T(page, 'panel.notes')).toContainText(sensitive.notes!)
+    const popup = page.waitForEvent('popup')
+    await T(page, 'panel.directions').click()
+    const tab = await popup
+    expect(tab.url()).toContain(`${sensitive.lat.toFixed(5)},${sensitive.lon.toFixed(5)}`)
+    await tab.close()
   })
 })

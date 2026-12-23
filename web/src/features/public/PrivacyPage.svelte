@@ -37,9 +37,8 @@
     <li>Aucun email n’est demandé : votre identifiant est un pseudonyme.</li>
     <li>Aucun traceur, aucune mesure d’audience, aucun cookie publicitaire. Le seul cookie est celui de la session (technique, nécessaire).</li>
     <li>
-      Les positions des nids et des observations sensibles sont floutées dans les données d’analyse, réservées aux membres validés{#if ref?.blur_grid_m}
-        (maille de {Math.round(ref.blur_grid_m / 1000)}&nbsp;km){/if} ; les coordinateurs voient les positions exactes de leur secteur, chaque accès est
-      journalisé.
+      Les positions des nids et des observations sont exactes et réservées aux membres vérifiés : chaque compte est validé par un administrateur avec la
+      carte d’adhérent LPO. Seul le contact de l’agriculteur reste limité à l’auteur du nid, aux coordinateurs du secteur et aux administrateurs.
     </li>
     <li>
       Pour vérifier votre adhésion, une photo de votre carte d’adhérent LPO est demandée à l’inscription ; seuls vous et les administrateurs la voient, elle
@@ -65,7 +64,9 @@
   <h2>Hébergement et tiers</h2>
   <p>
     L’application est servie par un serveur de l’association. Les seuls services tiers contactés par votre navigateur sont les tuiles de carte
-    OpenFreeMap et les orthophotos de l’IGN, sans cookie ni transmission de l’adresse de la page.
+    OpenFreeMap et les orthophotos de l’IGN, sans cookie ni transmission de l’adresse de la page. La commune et le lieu-dit d’un nid sont déduits de
+    sa position dans votre navigateur, sans rien envoyer ; hors de la zone couverte, le bouton « Rechercher en ligne » envoie, seulement quand vous
+    cliquez, la position arrondie à environ 100 m à geo.api.gouv.fr et à l’IGN.
   </p>
 </LegalLayout>
 

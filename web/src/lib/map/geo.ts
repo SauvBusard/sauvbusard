@@ -1,54 +1,8 @@
-import type { BlurredCell, MapEntity, MapView } from './types';
+import type { MapView } from './types';
 
-export const DEFAULT_GRID_M = 5000;
 export const CLUSTER_THRESHOLD = 2000;
 export const CLUSTER_MAX_ZOOM = 8;
 export const POINT_BUDGET = 20_000;
-
-const M_PER_DEG_LAT = 111_320;
-
-export function cellBounds(lat: number, lon: number, gridM: number = DEFAULT_GRID_M): [number, number, number, number] {
-  const dlat = gridM / M_PER_DEG_LAT;
-  const dlon = dlat / Math.cos((lat * Math.PI) / 180);
-  return [lon - dlon / 2, lat - dlat / 2, lon + dlon / 2, lat + dlat / 2];
-}
-
-export function cellRing(lat: number, lon: number, gridM: number = DEFAULT_GRID_M): [number, number][] {
-  const [w, s, e, n] = cellBounds(lat, lon, gridM);
-  return [
-    [w, s],
-    [e, s],
-    [e, n],
-    [w, n],
-    [w, s],
-  ];
-}
-
-export function groupBlurred(entities: MapEntity[]): BlurredCell[] {
-  const cells = new Map<string, { cell: BlurredCell; counts: Map<string, number> }>();
-  for (const e of entities) {
-    if (!e.blurred) continue;
-    const id = `${e.kind}|${e.lat.toFixed(5)},${e.lon.toFixed(5)}`;
-    let entry = cells.get(id);
-    if (!entry) {
-      entry = { cell: { id, kind: e.kind, lat: e.lat, lon: e.lon, keys: [], code: e.code }, counts: new Map() };
-      cells.set(id, entry);
-    }
-    entry.cell.keys.push(e.key);
-    entry.counts.set(e.code, (entry.counts.get(e.code) ?? 0) + 1);
-  }
-  return [...cells.values()].map(({ cell, counts }) => {
-    let best = cell.code;
-    let max = 0;
-    for (const [code, n] of counts) {
-      if (n > max) {
-        best = code;
-        max = n;
-      }
-    }
-    return { ...cell, code: best };
-  });
-}
 
 export function shouldCluster(visibleCount: number): boolean {
   return visibleCount > CLUSTER_THRESHOLD;

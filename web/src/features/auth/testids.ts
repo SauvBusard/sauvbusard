@@ -13,6 +13,7 @@ export const TID = {
     code: 'auth.mfa.code',
     submit: 'auth.mfa.submit',
     useRecovery: 'auth.mfa.use_recovery',
+    username: 'auth.mfa.username',
     back: 'auth.mfa.back',
   },
   register: {

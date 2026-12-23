@@ -11,6 +11,7 @@ async function logout(page: Page) {
 }
 
 test('P32 Administration @web-mock', async ({ page, mock, step }) => {
+  test.setTimeout(240_000)
   const batches = () => mock.callsTo('POST', '/batch')
 
   await step('P32.01', 'Sans session puis observateur', async () => {
@@ -161,6 +162,46 @@ test('P32 Administration @web-mock', async ({ page, mock, step }) => {
   await step('P32.12', 'Rechargement : toujours connecté', async () => {
     await page.goto('/admin')
     await expect(T(page, 'admin.summary.pending')).toBeVisible()
+  })
+
+  await step('P32.15', 'Coquille plein écran, viewport court ou large, barre repliée ou dépliée', async () => {
+    const routes = ['/carte', '/observations', '/corbeille', '/admin/corbeille', '/admin/journal']
+    for (const [width, height] of [[1240, 455], [1280, 600], [1440, 900], [1920, 1080]]) {
+      await page.setViewportSize({ width, height })
+      for (const rail of [false, true]) {
+        await page.evaluate((v) => localStorage.setItem('sb.u.sidebar', v), rail ? '1' : '0')
+        for (const route of routes) {
+          await page.goto(route)
+          await expect(T(page, 'topbar.account')).toBeVisible()
+          const nav = T(page, rail ? 'sidebar.rail' : 'sidebar')
+          await expect(nav).toBeVisible()
+          await page.evaluate(() => window.scrollTo(10_000, 10_000))
+          const m = await page.evaluate(() => {
+            const main = document.getElementById('contenu')!
+            const shell = main.closest('.shell')!.getBoundingClientRect()
+            const navs = document.querySelectorAll('nav[aria-label="Navigation principale"]')
+            return {
+              shell: [shell.x, shell.y, shell.width, shell.height],
+              page: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
+              scroll: [window.scrollX, window.scrollY],
+              mains: document.querySelectorAll('#contenu').length,
+              navs: navs.length,
+              navRight: navs[0]!.getBoundingClientRect().right,
+              mainLeft: main.getBoundingClientRect().left
+            }
+          })
+          const where = `${route} ${width}×${height} ${rail ? 'repliée' : 'dépliée'}`
+          expect(m.shell, where).toEqual([0, 0, width, height])
+          expect(m.page, where).toEqual([width, height])
+          expect(m.scroll, where).toEqual([0, 0])
+          expect(m.mains, where).toBe(1)
+          expect(m.navs, where).toBe(1)
+          expect(m.mainLeft, where).toBe(m.navRight)
+        }
+      }
+    }
+    await page.evaluate(() => localStorage.removeItem('sb.u.sidebar'))
+    await page.setViewportSize({ width: 1440, height: 900 })
   })
 
   await step('P32.13', 'Déconnexion', async () => {

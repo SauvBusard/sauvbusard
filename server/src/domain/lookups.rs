@@ -1,12 +1,10 @@
 use super::actor::Actor;
 use super::store::{self, ELIGIBLE_USER, eligibility_cutoff};
-use super::time;
 use crate::media::sign::UrlSigner;
 use crate::moderation::{REVIEW_THRESHOLD, Target};
 use serde_json::Value;
 use sqlx::{Row, SqliteConnection};
 use std::collections::{HashMap, HashSet};
-use std::sync::Mutex;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Parent {
@@ -30,7 +28,6 @@ pub struct Lookups {
     videos: HashMap<String, Vec<Value>>,
     votes: HashMap<String, (i64, i64)>,
     my_votes: HashMap<String, i64>,
-    audits: Mutex<Vec<(&'static str, String)>>,
 }
 
 fn json_ids(ids: &[String]) -> String {
@@ -74,7 +71,6 @@ impl Lookups {
             videos: HashMap::new(),
             votes: HashMap::new(),
             my_votes: HashMap::new(),
-            audits: Mutex::new(Vec::new()),
         };
         if ids.is_empty() {
             return Ok(lk);
@@ -159,39 +155,5 @@ impl Lookups {
 
     pub fn my_vote(&self, id: &str) -> Option<i64> {
         self.my_votes.get(id).copied()
-    }
-
-    pub fn audit(&self, entity_type: &'static str, id: &str) {
-        self.audits
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push((entity_type, id.to_string()));
-    }
-
-    pub async fn flush(
-        &self,
-        conn: &mut SqliteConnection,
-        viewer: &Actor,
-    ) -> Result<(), sqlx::Error> {
-        let pending = std::mem::take(&mut *self.audits.lock().unwrap_or_else(|e| e.into_inner()));
-        if pending.is_empty() {
-            return Ok(());
-        }
-        let now = time::now();
-        for chunk in pending.chunks(500) {
-            let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
-                "INSERT OR IGNORE INTO access_audit (actor_id, actor_pseudonym, entity_type, entity_id, day, first_at) ",
-            );
-            qb.push_values(chunk, |mut b, (kind, id)| {
-                b.push_bind(viewer.id.clone())
-                    .push_bind(viewer.pseudonym.clone())
-                    .push_bind(*kind)
-                    .push_bind(id.clone())
-                    .push_bind(now[..10].to_string())
-                    .push_bind(now.clone());
-            });
-            qb.build().execute(&mut *conn).await?;
-        }
-        Ok(())
     }
 }

@@ -214,15 +214,8 @@ final List<ChapterDef> tutorialChapters = [
         checkpoint: true,
       ),
       TourStep(
-        id: 'blur',
-        targets: const [MapKeys.layerBlurCells],
-        title: () => t.tutorial.steps.map.blur.title,
-        body: () => t.tutorial.steps.map.blur.body,
-        group: 'legend',
-      ),
-      TourStep(
         id: 'legend_close',
-        targets: const [MapKeys.legendToggle],
+        targets: const [MapKeys.legendClose],
         title: () => t.tutorial.steps.map.legend_close.title,
         body: () => t.tutorial.steps.map.legend_close.body,
         action: StepAction.tap,
@@ -433,15 +426,8 @@ final List<ChapterDef> tutorialChapters = [
     available: _admin,
     steps: [
       TourStep(
-        id: 'audit',
-        targets: const [SettingsKeys.audit],
-        title: () => t.tutorial.steps.admin.audit.title,
-        body: () => t.tutorial.steps.admin.audit.body,
-        checkpoint: true,
-      ),
-      TourStep(
         id: 'web',
-        targets: const [SettingsKeys.audit],
+        targets: const [SettingsKeys.security],
         title: () => t.tutorial.steps.admin.web.title,
         body: () => t.tutorial.steps.admin.web.body,
         checkpoint: true,

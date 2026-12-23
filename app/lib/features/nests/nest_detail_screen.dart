@@ -8,7 +8,6 @@ import '../../core/device/photo_source.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
-import '../../core/reference/reference_repository.dart';
 import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
@@ -277,7 +276,8 @@ class NestBody extends ConsumerWidget {
     try {
       final probe = await adder.probe(picked.path);
       var start = 0;
-      final limit = mediaSpec.videoMaxDurationMs + MediaSpec.durationToleranceMs;
+      final limit =
+          mediaSpec.videoMaxDurationMs + MediaSpec.durationToleranceMs;
       if (probe.durationMs > limit) {
         if (!context.mounted) return;
         final chosen = await context.push<int>(
@@ -309,10 +309,8 @@ class NestBody extends ConsumerWidget {
     final transitions = allowedTransitions(me, nest);
     final base = '/nests/${nest.id}';
     final now = ref.watch(clockProvider).now();
-    final blurKm =
-        ((ref.watch(referenceProvider).value?.blurGridM ?? 5000) / 1000)
-            .toStringAsFixed(0);
-    final media = ref.watch(nestMediaProvider(nest.id)).value ?? const NestMedia();
+    final media =
+        ref.watch(nestMediaProvider(nest.id)).value ?? const NestMedia();
     final showContact = canSeeFarmerContact(me, nest);
     final actions = ref.read(nestActionsProvider);
     final showHistory =
@@ -322,8 +320,8 @@ class NestBody extends ConsumerWidget {
         canOpenHistory(me, nest.authorId);
 
     final sections = <Widget>[
-      NestHeader(data: data, now: now, blurKm: blurKm),
-      NestMapCard(nest: nest, blurKm: blurKm),
+      NestHeader(data: data, now: now),
+      NestMapCard(nest: nest),
       NestLifecycleCard(data: data),
       if (editable)
         NextStepCard(
@@ -363,38 +361,37 @@ class NestBody extends ConsumerWidget {
         ),
       ),
       if (ProtectionGroup.hasContent(nest)) ProtectionGroup(nest: nest),
-      if (!nest.blurred && (showContact || editable))
+      if (showContact || editable)
         FarmerGroup(nest: nest, showContact: showContact),
-      if (!nest.blurred || media.photos.isNotEmpty || media.videos.isNotEmpty)
-        MediaGroup(
-          media: media,
-          editable: editable,
-          canDelete: (author) =>
-              author == null || author == me?.id || (me?.isAdmin ?? false),
-          onAddPhoto: () => _addPhoto(context, ref),
-          preparingVideo: ref.watch(
-            nestVideoPreparingProvider.select((m) => m[nest.id]),
-          ),
-          onAddVideo: () => _addVideo(context, ref),
-          onDeleteVideo: (video, _) => _confirmThenDelete(
-            context,
-            ref,
-            confirmKey: NestsKeys.videoDeleteConfirm,
-            title: d.video_delete_title,
-            trashMessage: d.trash_video,
-            delete: () => actions.deleteVideo(video.id),
-            restore: () => actions.restoreVideo(video, nest.id),
-          ),
-          onDeletePhoto: (photo, _) => _confirmThenDelete(
-            context,
-            ref,
-            confirmKey: NestsKeys.photoDeleteConfirm,
-            title: d.photo_delete_title,
-            trashMessage: d.trash_photo,
-            delete: () => actions.deletePhoto(photo, nest.id),
-            restore: () => actions.restorePhoto(photo, nest.id),
-          ),
+      MediaGroup(
+        media: media,
+        editable: editable,
+        canDelete: (author) =>
+            author == null || author == me?.id || (me?.isAdmin ?? false),
+        onAddPhoto: () => _addPhoto(context, ref),
+        preparingVideo: ref.watch(
+          nestVideoPreparingProvider.select((m) => m[nest.id]),
         ),
+        onAddVideo: () => _addVideo(context, ref),
+        onDeleteVideo: (video, _) => _confirmThenDelete(
+          context,
+          ref,
+          confirmKey: NestsKeys.videoDeleteConfirm,
+          title: d.video_delete_title,
+          trashMessage: d.trash_video,
+          delete: () => actions.deleteVideo(video.id),
+          restore: () => actions.restoreVideo(video, nest.id),
+        ),
+        onDeletePhoto: (photo, _) => _confirmThenDelete(
+          context,
+          ref,
+          confirmKey: NestsKeys.photoDeleteConfirm,
+          title: d.photo_delete_title,
+          trashMessage: d.trash_photo,
+          delete: () => actions.deletePhoto(photo, nest.id),
+          restore: () => actions.restorePhoto(photo, nest.id),
+        ),
+      ),
       InfoGroups(nest: nest),
       if (showHistory) HistoryOpenRow(path: '$base/history'),
       if (data.history.isNotEmpty)

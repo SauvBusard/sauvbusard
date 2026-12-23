@@ -15,6 +15,7 @@
     testid,
     input = $bindable(),
     type = 'text',
+    id: fixedId,
     ...rest
   }: Omit<HTMLInputAttributes, 'value'> & {
     label: string;
@@ -27,9 +28,11 @@
     icon?: Component;
     testid?: string;
     input?: HTMLInputElement;
+    passwordrules?: string;
   } = $props();
 
-  const id = $props.id();
+  const autoId = $props.id();
+  const id = $derived(fixedId ?? autoId);
   const Icon = $derived(icon);
 </script>
 

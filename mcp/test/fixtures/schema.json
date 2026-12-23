@@ -80,7 +80,7 @@
           "type": "INTEGER",
           "nullable": false,
           "unit": null,
-          "description": "Indice de reproduction : 0 hors reproduction, 1 à 9 selon le comportement observé (section 7). Une valeur `>= 3` rend la position floutée.",
+          "description": "Indice de reproduction : 0 hors reproduction, 1 à 9 selon le comportement observé (section 7).",
           "vocabulary": "breeding_index"
         },
         {
@@ -124,7 +124,7 @@
           "type": "DOUBLE",
           "nullable": false,
           "unit": "degrés",
-          "description": "Latitude WGS 84, floutée (centre de maille) ou arrondie à 2 décimales selon `location_precision`."
+          "description": "Latitude WGS 84, exacte."
         },
         {
           "name": "lon",
@@ -138,10 +138,9 @@
           "type": "VARCHAR",
           "nullable": false,
           "unit": null,
-          "description": "`blurred` : centre d'une maille de `blur_grid_m` (observations sensibles) ; `rounded` : arrondi à 2 décimales.",
+          "description": "Toujours `exact` ; conservée pour compatibilité avec les anciennes requêtes.",
           "values": [
-            "blurred",
-            "rounded"
+            "exact"
           ]
         },
         {
@@ -214,7 +213,7 @@
       "file": "nests.csv",
       "key": "nest_id",
       "grain": "une ligne par **fiche de nid et par saison** (`season_year`) ; un nid suivi plusieurs années donne plusieurs fiches. Les fiches `CPL` (couple sans œufs ni jeunes) sont dans la même table.",
-      "description": "Fiches de nids : localisation floutée, dates clés, ponte, jeunes, protection, adultes, accord de l'agriculteur. C'est la table de référence pour les bilans de reproduction.",
+      "description": "Fiches de nids : localisation exacte, dates clés, ponte, jeunes, protection, adultes, accord de l'agriculteur. C'est la table de référence pour les bilans de reproduction.",
       "references": [
         {
           "column": "departement_code",
@@ -279,14 +278,14 @@
           "type": "DOUBLE",
           "nullable": false,
           "unit": "degrés",
-          "description": "Latitude du centre de la maille (toujours floutée)."
+          "description": "Latitude WGS 84, exacte."
         },
         {
           "name": "lon",
           "type": "DOUBLE",
           "nullable": false,
           "unit": "degrés",
-          "description": "Longitude du centre de la maille (toujours floutée)."
+          "description": "Longitude WGS 84, exacte."
         },
         {
           "name": "region_code",
@@ -1259,8 +1258,8 @@
       "id": "E01",
       "title": "Date du snapshot et effectifs",
       "question": "« De quand datent les données et combien de lignes y a-t-il par fichier ? »",
-      "sql": "SELECT f.name AS fichier, f.rows AS lignes, m.generated_at, m.blur_grid_m\nFROM (\n  SELECT generated_at, blur_grid_m, unnest(files) AS f\n  FROM read_json('manifest.json')\n) AS m\nORDER BY f.name\nLIMIT 20;",
-      "reading": "une ligne par fichier avec son nombre de lignes, la date de génération du snapshot (à citer dans toute réponse) et la taille de la maille de floutage en mètres. Dans l'atelier SQL du site, le manifeste n'est pas une table : la date est affichée en haut de page."
+      "sql": "SELECT f.name AS fichier, f.rows AS lignes, m.generated_at\nFROM (\n  SELECT generated_at, unnest(files) AS f\n  FROM read_json('manifest.json')\n) AS m\nORDER BY f.name\nLIMIT 20;",
+      "reading": "une ligne par fichier avec son nombre de lignes, la date de génération du snapshot (à citer dans toute réponse). Dans l'atelier SQL du site, le manifeste n'est pas une table : la date est affichée en haut de page."
     },
     {
       "id": "E02",
@@ -1329,15 +1328,15 @@
       "id": "E11",
       "title": "Observations par indice de reproduction",
       "question": "« Combien d'observations pour chaque indice de reproduction, avec leur libellé ? »",
-      "sql": "SELECT o.breeding_index AS indice, c.label_fr AS libelle, count(*) AS observations,\n       count(*) FILTER (WHERE o.location_precision = 'blurred') AS floutees\nFROM observations o\nJOIN codes c ON c.list = 'breeding_index' AND c.code = o.breeding_index::VARCHAR\nGROUP BY ALL\nORDER BY indice;",
-      "reading": "`codes.code` est du texte, d'où le `::VARCHAR`. La colonne `floutees` montre que toutes les observations d'indice 3 et plus ont une position floutée."
+      "sql": "SELECT o.breeding_index AS indice, c.label_fr AS libelle, count(*) AS observations,\n       count(*) FILTER (WHERE o.breeding_index >= 3) AS sensibles\nFROM observations o\nJOIN codes c ON c.list = 'breeding_index' AND c.code = o.breeding_index::VARCHAR\nGROUP BY ALL\nORDER BY indice;",
+      "reading": "`codes.code` est du texte, d'où le `::VARCHAR`. La colonne `sensibles` compte les observations d'indice 3 et plus (comportement suggérant un nid), à manipuler avec soin."
     },
     {
       "id": "E12",
-      "title": "Part des positions floutées",
-      "question": "« Quelle part des observations a une position floutée plutôt qu'arrondie ? »",
-      "sql": "SELECT year AS annee,\n       count(*) AS observations,\n       count(*) FILTER (WHERE location_precision = 'blurred') AS floutees,\n       round(100.0 * count(*) FILTER (WHERE location_precision = 'blurred') / count(*), 1) AS pct_floutees\nFROM observations\nGROUP BY ALL\nORDER BY annee;",
-      "reading": "les observations d'indice 3 et plus sont floutées. Ne tirez de ces positions aucune information plus fine que la maille (règle 6)."
+      "title": "Part des observations sensibles",
+      "question": "« Quelle part des observations est d'indice 3 ou plus (sensibles) ? »",
+      "sql": "SELECT year AS annee,\n       count(*) AS observations,\n       count(*) FILTER (WHERE breeding_index >= 3) AS sensibles,\n       round(100.0 * count(*) FILTER (WHERE breeding_index >= 3) / count(*), 1) AS pct_sensibles\nFROM observations\nGROUP BY ALL\nORDER BY annee;",
+      "reading": "les observations d'indice 3 et plus suggèrent la présence d'un nid. Ne tirez de ces positions aucune localisation de nid (règle 6)."
     },
     {
       "id": "E13",
@@ -1398,9 +1397,9 @@
     {
       "id": "E21",
       "title": "Grille de densité sans exposer de petits groupes",
-      "question": "« Où sont concentrés les nids, à l'échelle des mailles de floutage ? »",
-      "sql": "SELECT round(lat, 3) AS lat_maille, round(lon, 3) AS lon_maille,\n       count(*) AS nids, count(*) >= 3 AS publiable\nFROM nests\nGROUP BY ALL\nORDER BY nids DESC\nLIMIT 50;",
-      "reading": "`lat` et `lon` des nids sont des centres de mailles, un groupe correspond donc à une maille. La colonne `publiable` applique le seuil de 3 nids de la règle 5 : ne rapportez que les mailles où elle vaut `true`, car un nid isolé dans sa maille serait trop facile à repérer. Ces lignes contiennent des coordonnées : ne les publiez pas (règle 9)."
+      "question": "« Où sont concentrés les nids, à l'échelle de mailles d'environ 10 km ? »",
+      "sql": "SELECT round(lat, 1) AS lat_maille, round(lon, 1) AS lon_maille,\n       count(*) AS nids, count(*) >= 3 AS publiable\nFROM nests\nGROUP BY ALL\nORDER BY nids DESC\nLIMIT 50;",
+      "reading": "`round(lat, 1)` et `round(lon, 1)` regroupent les nids par maille d'environ 10 km. La colonne `publiable` applique le seuil de 3 nids de la règle 5 : ne rapportez que les mailles où elle vaut `true`, car un nid isolé dans sa maille serait trop facile à repérer. Ces lignes contiennent des coordonnées : ne les publiez pas (règle 9)."
     },
     {
       "id": "E22",

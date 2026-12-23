@@ -9,7 +9,6 @@ import '../../core/auth/session.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
-import '../../core/reference/reference_repository.dart';
 import '../../core/ui/map_tiles.dart';
 import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
@@ -222,15 +221,11 @@ class _DetailBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sb = context.sb;
     final c = sb.colors;
-    final reference = ref.watch(referenceProvider).value;
-    final blurKm = ((reference?.blurGridM ?? 5000) / 1000).round();
-    final precision = view.exact
-        ? (view.gpsAccuracyM != null && view.locationSource != 'map'
-              ? t.observations.precision_exact_accuracy(
-                  meters: view.gpsAccuracyM!.round(),
-                )
-              : t.observations.precision_exact)
-        : t.observations.precision_blurred(km: blurKm);
+    final precision = view.gpsAccuracyM != null && view.locationSource != 'map'
+        ? t.observations.precision_exact_accuracy(
+            meters: view.gpsAccuracyM!.round(),
+          )
+        : t.observations.precision_exact;
     final photos = hidden ? const <PhotoRef>[] : view.photos;
     final videos = hidden ? const <VideoRef>[] : view.videos;
     final summary = [
@@ -345,18 +340,11 @@ class _DetailBody extends ConsumerWidget {
         const SizedBox(height: 12),
         Align(
           alignment: Alignment.centerLeft,
-          child: view.exact
-              ? SbStatusPill(
-                  qaKey: ObservationsKeys.detailPrecision,
-                  icon: Icons.my_location_rounded,
-                  label: precision,
-                )
-              : SbStatusPill(
-                  qaKey: ObservationsKeys.detailPrecision,
-                  sbIcon: SbIcons.blurCell,
-                  tone: SbTone.info,
-                  label: precision,
-                ),
+          child: SbStatusPill(
+            qaKey: ObservationsKeys.detailPrecision,
+            icon: Icons.my_location_rounded,
+            label: precision,
+          ),
         ),
         const SizedBox(height: 16),
         _WhenWhere(view: view),
@@ -403,16 +391,14 @@ class _DetailBody extends ConsumerWidget {
           const SizedBox(height: 12),
           HistoryOpenRow(path: '/observations/${view.id}/history'),
         ],
-        if (view.exact) ...[
-          const SizedBox(height: 16),
-          SbButton(
-            label: t.observations.join_title,
-            leading: const Icon(Icons.navigation_rounded),
-            expanded: true,
-            qaKey: ObservationsKeys.detailJoin,
-            onPressed: () => context.push('/join/${view.id}'),
-          ),
-        ],
+        const SizedBox(height: 16),
+        SbButton(
+          label: t.observations.join_title,
+          leading: const Icon(Icons.navigation_rounded),
+          expanded: true,
+          qaKey: ObservationsKeys.detailJoin,
+          onPressed: () => context.push('/join/${view.id}'),
+        ),
         if (canEdit) ...[
           const SizedBox(height: 12),
           Row(
@@ -600,9 +586,7 @@ class _WhenWhere extends ConsumerWidget {
         : t.observations.source_gps;
     final coordinates = SbFormat.coordinates(view.lat, view.lon);
     final Widget miniMap;
-    if (!view.exact) {
-      miniMap = const SbMiniMap(kind: SbMiniMapKind.blurred, height: 120);
-    } else if (!online) {
+    if (!online) {
       miniMap = SbMiniMap(
         kind: SbMiniMapKind.unavailable,
         height: 120,
@@ -641,32 +625,19 @@ class _WhenWhere extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(width: 140, child: miniMap),
-            if (view.exact) ...[
-              const SizedBox(width: 12),
-              Expanded(
-                child: QaId(
-                  ObservationsKeys.detailLocationSource,
-                  child: Text(
-                    t.observations.location_line(
-                      coordinates: coordinates,
-                      source: source,
-                    ),
-                    style: sb.text.mono.copyWith(fontSize: 14, color: c.ink),
+            const SizedBox(width: 12),
+            Expanded(
+              child: QaId(
+                ObservationsKeys.detailLocationSource,
+                child: Text(
+                  t.observations.location_line(
+                    coordinates: coordinates,
+                    source: source,
                   ),
+                  style: sb.text.mono.copyWith(fontSize: 14, color: c.ink),
                 ),
               ),
-            ] else ...[
-              const SizedBox(width: 12),
-              Expanded(
-                child: QaId(
-                  ObservationsKeys.detailLocationSource,
-                  child: Text(
-                    t.observations.blurred_hint,
-                    style: sb.text.bodySmall.copyWith(color: c.inkMuted),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ],
         ),
       ],

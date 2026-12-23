@@ -11,7 +11,6 @@ import '../../core/auth/session.dart';
 import '../../core/device/location_service.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
-import '../../core/reference/reference_repository.dart';
 import '../../core/ui/map_tiles.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
@@ -19,7 +18,6 @@ import '../auth/members_only_notice.dart';
 import '../capture/location_picker_screen.dart' show defaultMapCenter;
 import '../onboarding/onboarding_controller.dart';
 import '../onboarding/tutorial_model.dart';
-import 'geo.dart';
 import 'map_controls.dart';
 import 'map_keys.dart';
 import 'map_layers.dart';
@@ -125,6 +123,16 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     });
   }
 
+  void _openLegend() {
+    setState(() {
+      _legendOpen = true;
+      _selected = null;
+    });
+    ref.read(onboardingProvider.notifier).markTask(FirstStepTask.legend);
+  }
+
+  void _closeLegend() => setState(() => _legendOpen = false);
+
   Future<void> _openStack(
     MapGroup group,
     Set<String> pending,
@@ -149,7 +157,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     _markersKey = key;
     final groups = groupMapItems(visible);
     _markers = [
-      for (final g in groups.exact)
+      for (final g in groups)
         exactMarker(
           g,
           pending: pending,
@@ -158,31 +166,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           onStack: (g) => _openStack(g, pending, me),
         ),
     ];
-    _blurMarkers = [
-      for (final g in groups.blurred)
-        blurMarker(
-          g,
-          onItem: _select,
-          onStack: (g) => _openStack(g, pending, me),
-        ),
-    ];
-    _blurGroups = groups.blurred;
     return _markers;
   }
-
-  List<Marker> _blurMarkers = const [];
-  List<MapGroup> _blurGroups = const [];
-
-  List<Polygon> _blurPolygons(int gridM, Color color) => [
-    for (final g in _blurGroups)
-      Polygon(
-        points: blurCellCorners(g.lat, g.lon, gridM),
-        color: color.withValues(alpha: 0.08),
-        borderColor: color,
-        borderStrokeWidth: 1.5,
-        pattern: StrokePattern.dashed(segments: const [6, 4]),
-      ),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -193,8 +178,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final pending =
         ref.watch(mapPendingObservationIdsProvider).value ?? const <String>{};
     final me = ref.watch(currentUserProvider)?.pseudonym;
-    final gridM =
-        ref.watch(referenceProvider).value?.blurGridM ?? data.blurGridM;
     final sb = context.sb;
     final c = sb.colors;
     final fix = _fix;
@@ -250,6 +233,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 backgroundColor: c.surfaceSunken,
                 onTap: (_, _) {
                   if (_selected != null) _select(null);
+                  if (_legendOpen) _closeLegend();
                 },
                 onPositionChanged: (_, hasGesture) {
                   if (hasGesture) _stopFollowing();
@@ -302,8 +286,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           ),
                     ],
                   ),
-                if (filters.blurCells)
-                  PolygonLayer(polygons: _blurPolygons(gridM, c.info)),
                 QaId(
                   MapKeys.cluster,
                   child: MarkerClusterLayerWidget(
@@ -320,7 +302,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     ),
                   ),
                 ),
-                MarkerLayer(markers: _blurMarkers),
                 if (fix != null) ...[
                   if (fix.accuracyM != null)
                     CircleLayer(
@@ -386,8 +367,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               ),
             ),
           ),
-        if (_legendOpen)
-          Positioned.fill(child: MapLegendPanel(blurGridM: gridM)),
         Positioned(
           top: 8,
           left: 0,
@@ -431,6 +410,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             ],
           ),
         ),
+        if (_legendOpen)
+          Positioned.fill(
+            child: MapLegendPanel(
+              countText: countText,
+              onClose: _closeLegend,
+            ),
+          ),
         if (remote.hasError && !remote.hasValue)
           Positioned(
             left: 8,
@@ -441,7 +427,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 : SbErrorState(
                     title: t.map.load_error,
                     retryLabel: t.common.retry,
-                    onRetry: () => ref.read(remoteMapProvider.notifier).refresh(),
+                    onRetry: () =>
+                        ref.read(remoteMapProvider.notifier).refresh(),
                   ),
           ),
         Positioned(
@@ -454,29 +441,20 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Flexible(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: MapFilterPill(
-                          open: _legendOpen,
-                          active: filters.hasLayerFilters,
-                          countText: countText,
-                          onTap: () {
-                            setState(() {
-                              _legendOpen = !_legendOpen;
-                              if (_legendOpen) _selected = null;
-                            });
-                            if (_legendOpen) {
-                              ref.read(onboardingProvider.notifier).markTask(FirstStepTask.legend);
-                            }
-                          },
+                if (!_legendOpen)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Flexible(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: MapFilterPill(
+                            active: filters.hasLayerFilters,
+                            countText: countText,
+                            onTap: _openLegend,
+                          ),
                         ),
                       ),
-                    ),
-                    if (!_legendOpen) ...[
                       const SizedBox(width: 12),
                       Column(
                         mainAxisSize: MainAxisSize.min,
@@ -487,13 +465,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         ],
                       ),
                     ],
-                  ],
-                ),
+                  ),
                 if (selected != null) ...[
                   const SizedBox(height: 8),
                   MapPopup(
                     item: selected,
-                    blurGridM: gridM,
                     own:
                         selected.observation != null &&
                         me != null &&

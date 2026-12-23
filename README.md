@@ -76,20 +76,21 @@ Busard cendré, busard Saint-Martin, busard des roseaux, busard pâle, et « bus
 
 | Plateforme | Canal | État |
 |---|---|---|
-| Android | Google Play | à venir |
-| Android | APK des releases GitHub, mises à jour par [Obtainium](docs/install/obtainium.md) | à la première release |
-| iOS | App Store | à venir |
-| iOS | IPA des releases GitHub, installée par [SideStore](docs/install/sidestore.md) | à la première release |
-| Navigateur (bureau) | application de bureau sur `https://bird.bb-bbb.com` (l'app Flutter n'existe pas sur le web) | au déploiement |
+| Android | APK des [releases GitHub](https://github.com/SauvBusard/sauvbusard/releases/latest), mises à jour par [Obtainium](docs/install/obtainium.md) | **disponible** (v0.1.1) |
+| Android | Google Play | test interne, sur invitation ; publication publique à venir |
+| iOS | IPA des [releases GitHub](https://github.com/SauvBusard/sauvbusard/releases/latest), installée par [SideStore](docs/install/sidestore.md) | **disponible** (v0.1.1) |
+| iOS | TestFlight | test, sur invitation ; App Store à venir |
+| Navigateur (bureau) | application de bureau sur [`https://bird.bb-bbb.com`](https://bird.bb-bbb.com) (l'app Flutter n'existe pas sur le web) | **en ligne** |
+
+L'application est réservée aux membres de l'association : un compte doit être validé par un administrateur (carte d'adhérent LPO) avant d'accéder aux données.
 
 ## Données réservées aux membres
 
-Les données ne sont pas publiques : la localisation des nids, même approximative, pourrait servir à les détruire. Le serveur produit chaque jour un jeu de données d'analyse, téléchargeable en CSV et interrogeable en SQL depuis l'application de bureau, réservé aux comptes validés et actifs de l'association (session ou jeton d'accès personnel, chaque téléchargement journalisé). Aucune licence n'est accordée sur ces données. Le dictionnaire des tables et des indicateurs est dans [`docs/analytics.md`](docs/analytics.md).
+Les données ne sont pas publiques : la localisation des nids pourrait servir à les détruire. Le serveur produit chaque jour un jeu de données d'analyse, téléchargeable en CSV et interrogeable en SQL depuis l'application de bureau, réservé aux comptes validés et actifs de l'association (session ou jeton d'accès personnel, chaque téléchargement journalisé). Aucune licence n'est accordée sur ces données. Le dictionnaire des tables et des indicateurs est dans [`docs/analytics.md`](docs/analytics.md).
 
-Même entre membres, ce jeu de données ne désigne jamais un nid :
+Chaque compte est validé par un administrateur avec la carte d'adhérent LPO, et les positions sont exactes pour les membres vérifiés. Le jeu de données :
 
-- ramène la position des nids et des indices de reproduction probables à une maille d'environ 5 km ;
-- arrondit les autres positions à environ 1 km et retire l'heure ;
+- retire l'heure des observations ;
 - ne contient ni adresse e-mail, ni pseudonyme, ni coordonnées d'agriculteur.
 
 ## Pour les assistants IA
@@ -105,7 +106,7 @@ SauvBusard est conçu pour le RGPD, sans traceur ni publicité.
 
 - **Compte minimal** : un pseudonyme et un mot de passe, aucune adresse e-mail. Chaque compte est validé par un administrateur ; double authentification TOTP facultative (obligatoire pour l'administration) ; récupération par codes de secours.
 - **Vos droits dans l'app** : export de vos données, suppression du compte (délai de grâce de 28 jours) avec anonymisation ou effacement de vos contributions.
-- **Positions exactes réservées** : l'auteur, les coordinateurs du secteur et les administrateurs ; tous les autres voient une position floutée.
+- **Accès réservé aux membres vérifiés** : chaque compte est validé par un administrateur avec la carte d'adhérent LPO ; les positions ne sont jamais publiques.
 - **Contacts d'agriculteurs** : visibles du seul auteur et des coordinateurs, jamais exportés.
 
 Le détail des traitements, des durées de conservation et le contact figurent dans la [politique de confidentialité](docs/privacy.md).
@@ -120,7 +121,7 @@ flowchart LR
   subgraph Serveur
     api["API Rust (axum)<br>SQLite"]
     photos[("Photos<br>stockage objet")]
-    snap["Snapshot membres<br>flouté, sans donnée personnelle"]
+    snap["Snapshot membres<br>pseudonymisé"]
   end
   subgraph Analyse
     web["Application de bureau Svelte<br>DuckDB-WASM"]
@@ -134,7 +135,7 @@ flowchart LR
 | Dossier | Rôle | Pile |
 |---|---|---|
 | [`app/`](app/) | App Android et iOS : saisie hors ligne, carte, nids, statistiques | Flutter, Riverpod, drift |
-| [`server/`](server/) | API REST, synchronisation, photos, floutage, exports, snapshot réservé aux membres | Rust, axum, sqlx, SQLite |
+| [`server/`](server/) | API REST, synchronisation, photos, exports, snapshot réservé aux membres | Rust, axum, sqlx, SQLite |
 | [`web/`](web/) | Application de bureau (navigateur) : analyse des données (membres validés), administration | Svelte 5, DuckDB-WASM, MapLibre |
 | [`qa/`](qa/) | Parcours QA automatisé de bout en bout | Playwright, `integration_test` |
 | [`brand/`](brand/) | Logo, icônes, logo partenaire | SVG |

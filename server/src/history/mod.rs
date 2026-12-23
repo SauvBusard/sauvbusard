@@ -427,7 +427,6 @@ pub fn parse_if_match(headers: &axum::http::HeaderMap) -> ApiResult<i64> {
 
 async fn apply(
     conn: &mut SqliteConnection,
-    state: &AppState,
     actor: &Actor,
     kind: Kind,
     id: &str,
@@ -498,7 +497,6 @@ async fn apply(
         }
     }
     if to > 0 && matches!(kind, Kind::Observation | Kind::Nest) {
-        crate::geo::blur_columns(&mut vals, state.blur_grid());
         let p = crate::geo::place(
             conn,
             vals["lat"].as_f64().unwrap_or(0.0),
@@ -619,7 +617,7 @@ pub async fn revert(
         },
     )
     .await?;
-    apply(&mut tx, state, actor, kind, id, to, &at).await?;
+    apply(&mut tx, actor, kind, id, to, &at).await?;
     let created = version_count(&mut tx, kind, id).await?;
     if created == current {
         return Err(ApiError::conflict("version_is_current"));
@@ -807,7 +805,7 @@ pub async fn bulk_revert(state: &AppState, actor: &Actor, req: BulkRequest) -> A
             },
         )
         .await?;
-        apply(&mut tx, state, actor, p.kind, &p.id, p.to, &at).await?;
+        apply(&mut tx, actor, p.kind, &p.id, p.to, &at).await?;
     }
     if !planned.is_empty() {
         admin_event(

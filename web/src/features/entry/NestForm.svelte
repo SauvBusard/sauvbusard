@@ -1,7 +1,7 @@
 <script lang="ts">
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { fieldMessage, problemMessage } from '../../lib/session/problem';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { navigate } from '../../app/router.svelte';
   import { api, ApiError } from '../../lib/api';
   import { invalidate } from '../../lib/data';
@@ -29,6 +29,10 @@
   import { uuidv7 } from './ids';
   import { emptyNest, NEST_LABEL, orderedNestErrors, toNestInput, validateNest, type NestDraft, type NestErrors, type NestField } from './nest';
   import PointMap from './PointMap.svelte';
+  import { applyPlace, emptyAutoState, isAuto, markEdited, observePlace, onlinePlace, placeDiffers, suggestLocalCode, type AutoState } from './autofill';
+  import CommuneField from './CommuneField.svelte';
+  import PlaceSummary from './PlaceSummary.svelte';
+  import { distanceLabel, loadGazetteer, type Gazetteer } from './places';
   import { loadFullReference, toOptions, type FullReference } from './refdata';
   import { TID } from './testids';
 
@@ -44,6 +48,12 @@
   let confirmLeave = $state(false);
   let scope = $state<HTMLElement>();
   let currentId = $state(uuidv7());
+  let gazetteer = $state<Gazetteer | null>(null);
+  let auto = $state<AutoState>(emptyAutoState());
+  let filledAt = $state('');
+  let searching = $state(false);
+  let onlineError = $state<string | null>(null);
+  let mine: { code: string | null; year: number }[] = [];
 
   const queue = new MediaQueue({ remaining: () => remaining, photoMax: () => ref?.media_limits.photo_max_per_nest ?? 12 });
   const remaining = $derived(remainingFor('nest', { photos: 0, videos: 0 }, ref?.media_limits));
@@ -70,6 +80,14 @@
       },
       (e) => (loadError = e as Error),
     );
+    loadGazetteer().then(
+      (g) => (gazetteer = g),
+      () => {},
+    );
+    api<{ items: { local_code: string | null; season_year: number }[] }>('/nests', { query: { mine: true, view: 'summary', limit: 5000 } }).then(
+      (page) => (mine = page.items.map((n) => ({ code: n.local_code, year: n.season_year }))),
+      () => {},
+    );
     const stop = installLeaveGuard(() => dirty && !saving);
     return () => {
       stop();
@@ -86,6 +104,57 @@
   $effect(() => {
     if (showErrors) errors = validateNest(draft);
   });
+
+  function fill(force = false) {
+    const p = draft.position;
+    if (!p || !gazetteer) return;
+    const found = gazetteer.lookup(p.lat, p.lon);
+    const season = draft.season ?? new Date().getFullYear();
+    const next = applyPlace({ commune: draft.commune, lieuDit: draft.lieuDit, localCode: draft.localCode }, auto, found, { force, localCode: (name) => suggestLocalCode(name, season, mine) });
+    draft.commune = next.values.commune;
+    draft.lieuDit = next.values.lieuDit;
+    draft.localCode = next.values.localCode;
+    auto = next.state;
+    onlineError = null;
+  }
+
+  $effect(() => {
+    const p = draft.position;
+    const key = p ? `${p.lat},${p.lon}` : '';
+    if (!gazetteer || key === untrack(() => filledAt)) return;
+    filledAt = key;
+    if (p) untrack(() => fill());
+    else auto = observePlace(untrack(() => auto), null);
+  });
+
+  async function searchOnline() {
+    const p = draft.position;
+    if (!p || searching) return;
+    searching = true;
+    onlineError = null;
+    try {
+      const found = await onlinePlace(p.lat, p.lon);
+      if (!found) onlineError = 'Aucune commune trouvée pour cette position.';
+      else {
+        const season = draft.season ?? new Date().getFullYear();
+        const next = applyPlace({ commune: draft.commune, lieuDit: draft.lieuDit, localCode: draft.localCode }, auto, found, { force: true, localCode: (name) => suggestLocalCode(name, season, mine) });
+        draft.commune = next.values.commune;
+        draft.lieuDit = next.values.lieuDit;
+        draft.localCode = next.values.localCode;
+        auto = next.state;
+      }
+    } catch {
+      onlineError = 'Recherche impossible : vérifiez la connexion puis réessayez.';
+    } finally {
+      searching = false;
+    }
+  }
+
+  function pickCommune(insee: string) {
+    draft.commune = insee;
+    auto = markEdited(auto, 'commune');
+  }
+  const lieuDitHelp = $derived(auto.place?.lieuDit && isAuto(auto, 'lieuDit', draft.lieuDit) ? `Lieu-dit le plus proche, à ${distanceLabel(auto.place.lieuDit.distanceM)} · rempli depuis la position` : undefined);
 
   async function submit(next: boolean) {
     if (saving) return;
@@ -116,7 +185,9 @@
       toast('Nid enregistré', { tone: 'success' });
       if (next) {
         const keep = { species: draft.species, season: draft.season, commune: draft.commune, lieuDit: draft.lieuDit, position: draft.position };
+        mine = [...mine, { code: draft.localCode.trim() || null, year: draft.season ?? new Date().getFullYear() }];
         draft = { ...emptyNest(), ...keep };
+        filledAt = '';
         baseline = JSON.stringify(draft);
         queue.clear();
         currentId = uuidv7();
@@ -206,16 +277,19 @@
             <Select label="Type de nid" bind:value={draft.nestType} options={toOptions(ref.nest_types)} testid={TID.nest.nestType} />
             <Select label="Statut" bind:value={draft.status} options={transitions} testid={TID.nest.status} />
           </div>
-          <TextField label="Code local" bind:value={draft.localCode} error={errors.localCode} help="Libre, propre au responsable de secteur." testid={TID.nest.localCode} />
+          <TextField label="Code local" bind:value={draft.localCode} error={errors.localCode} help={isAuto(auto, 'localCode', draft.localCode) ? 'Proposé automatiquement : commune, année, numéro. Modifiable.' : 'Libre, propre au responsable de secteur.'} testid={TID.nest.localCode} />
         </section>
 
         <section aria-labelledby="s-loc">
           <h2 id="s-loc">Localisation</h2>
           <CoordinateField label="Position" bind:value={draft.position} required error={errors.position} help="Cliquez sur la carte ou saisissez des coordonnées." testid={TID.nest.position} />
           <div class="two">
-            <TextField label="Commune (INSEE)" bind:value={draft.commune} error={errors.commune} inputmode="text" maxlength={5} testid={TID.nest.commune} />
-            <TextField label="Lieu-dit" bind:value={draft.lieuDit} error={errors.lieuDit} testid={TID.nest.lieuDit} />
+            <CommuneField {gazetteer} insee={draft.commune} fallback={auto.place?.commune ?? null} auto={isAuto(auto, 'commune', draft.commune)} error={errors.commune} onpick={pickCommune} testid={TID.nest.commune} manualTestid={TID.nest.communeInsee} />
+            <TextField label="Lieu-dit" bind:value={draft.lieuDit} error={errors.lieuDit} help={lieuDitHelp} testid={TID.nest.lieuDit} />
           </div>
+          {#if draft.position && gazetteer}
+            <PlaceSummary insee={draft.commune} differs={placeDiffers(auto, draft) ? auto.place : null} outOfArea={auto.outOfArea} {searching} error={onlineError} onfill={() => fill(true)} ononline={searchOnline} testid={TID.nest.place} />
+          {/if}
           <Combobox label="Milieu de nidification" bind:value={draft.habitat} options={habitatOptions} testid={TID.nest.habitat} />
         </section>
 
@@ -294,7 +368,7 @@
       </div>
       <aside class="mapcol" aria-label="Carte de pointage">
         <PointMap value={draft.position} onpick={(p: Coordinates) => (draft.position = p)} testid={TID.nest.map} label="Carte : cliquez pour placer le nid" />
-        <p class="legend">Un clic place le point, le marqueur se déplace. Un nid est toujours une donnée sensible : sa position est floutée pour les autres.</p>
+        <p class="legend">Un clic place le point, le marqueur se déplace. Un nid est toujours une donnée sensible : sa position exacte est réservée aux membres vérifiés.</p>
       </aside>
     </div>
 

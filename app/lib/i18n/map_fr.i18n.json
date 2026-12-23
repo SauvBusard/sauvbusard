@@ -23,15 +23,15 @@
   "legend": {
     "toggle": "Filtres et légende",
     "open": "Filtres",
-    "close": "Fermer",
+    "close": "Fermer la légende",
+    "handle": "Poignée de la légende",
+    "expand": "Agrandir",
+    "collapse": "Réduire",
     "title": "Filtres et légende",
     "reset": "Tout réinitialiser",
     "species": "Espèces",
     "nests": "Nids",
-    "layers": "Autres couches",
-    "sectors": "Secteurs",
-    "blur_cells": "Mailles floutées (~$km km)",
-    "blur_hint": "Position à ~$km km près"
+    "sectors": "Secteurs"
   },
   "filter": {
     "all": "Tout",
@@ -66,8 +66,7 @@
     "own": "votre observation",
     "unsynced": "non synchronisée",
     "cluster": "$count éléments regroupés",
-    "stack": "$count éléments à cette position",
-    "cell": "$count éléments dans une maille floutée"
+    "stack": "$count éléments à cette position"
   },
   "stack": {
     "title": "$count éléments ici",
@@ -79,7 +78,6 @@
     "score": "Score de fiabilité $score",
     "open": "Voir la fiche",
     "close": "Fermer",
-    "blurred": "Position floutée ~$km km",
     "exact": "Position exacte",
     "nest": "Nid",
     "count": "Effectif : $count",
@@ -92,7 +90,6 @@
     "no_position": "Position indisponible : activez la localisation pour voir la distance et le cap.",
     "open_external": "Ouvrir dans l'app de navigation",
     "external_opened": "Navigation externe ouverte",
-    "blurred": "Position floutée : l'itinéraire n'est pas disponible pour cette observation.",
     "not_found": "Observation introuvable",
     "arrow_hint": "La flèche indique le cap par rapport au nord"
   }

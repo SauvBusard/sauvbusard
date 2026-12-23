@@ -308,14 +308,10 @@ async fn a_revert_writes_a_new_version_equal_to_the_chosen_one_and_keeps_the_lat
         (record["count"].clone(), record["breeding_index"].clone()),
         (json!(1), json!(1))
     );
-    let blur: (f64,) = sqlx::query_as("SELECT blur_lat FROM observations WHERE id = ?")
-        .bind(OBS_PLAIN)
-        .fetch_one(&app.state.pool)
-        .await
-        .expect("blur");
-    let expected =
-        sauvbusard_server::geo::blur(48.70123, 6.20456, f64::from(app.state.config.blur_grid_m)).0;
-    assert_eq!(blur.0, expected);
+    assert_eq!(
+        (record["lat"].clone(), record["lon"].clone()),
+        (json!(48.70123), json!(6.20456))
+    );
     assert!(
         app.count(&format!(
             "SELECT seq FROM observations WHERE id = '{OBS_PLAIN}'"
@@ -793,13 +789,7 @@ async fn every_versioned_table_snapshots_all_its_columns() {
     app.insert_photo(&uid(9401), Some(OBS_PLAIN), None, ALICE)
         .await;
     app.insert_video(&uid(9402), OBS_BOB, BOB, 1000, 100).await;
-    let not_snapshotted = [
-        "seq",
-        "blur_lat",
-        "blur_lon",
-        "updated_by",
-        "received_bytes",
-    ];
+    let not_snapshotted = ["seq", "updated_by", "received_bytes"];
     for (kind, table) in [
         ("observation", "observations"),
         ("nest", "nests"),
@@ -916,7 +906,7 @@ async fn migration_0021_starts_every_item_with_an_initial_version() {
             "system".to_string()
         )
     );
-    sqlx::query("UPDATE observations SET seq = 9, blur_lat = 1, sector_id = NULL WHERE id = 'o1'")
+    sqlx::query("UPDATE observations SET seq = 9, sector_id = NULL WHERE id = 'o1'")
         .execute(&pool)
         .await
         .expect("technical");
