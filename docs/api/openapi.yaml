@@ -2893,7 +2893,9 @@ paths:
         without a 2FA session. Exact positions for every caller. Farmer contact only on the nests whose `farmer_contact` the caller may see (author, coordinator
         of the nest's sector, admin with a 2FA session); empty cells otherwise. Nests in the trash are excluded. Order: sector name, then `created_at`.
         Up to 30 nests: one workbook `nids_<season>.xlsx`. More: a ZIP `nids_<season>.zip` of workbooks `nids_<season>_<n>.xlsx` of 30 nests each,
-        numbered continuously (N° 1 to 30, 31 to 60…). Audited as entity_type `export`, entity_id `exports/nests.xlsx?<query>`.
+        numbered continuously (N° 1 to 30, 31 to 60…). Field days of the season and scope (reference.md "Journées de terrain dans le classeur") fill the
+        sheets `km`, `Synthèse_action` and `Résumé_mission_rapace` of the first workbook only; the notes of a day the caller may not see are left out.
+        Audited as entity_type `export`, entity_id `exports/nests.xlsx?<query>`.
         409 `national_template_missing` without a template; 404 `national_export_empty` when no nest matches; 404 `not_found` for an unknown `sector_id`.
       parameters:
         - name: season

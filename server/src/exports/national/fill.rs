@@ -474,6 +474,7 @@ pub fn fill(
     year: i64,
     nests: &[NestData],
     first_rank: usize,
+    days: &[super::effort::DayData],
 ) -> Result<Vec<u8>, String> {
     let mut pkg = template.clone();
     let sheets: HashMap<String, String> = pkg.sheets()?.into_iter().collect();
@@ -547,6 +548,7 @@ pub fn fill(
     }
     let xml = patch_sheet(&recap_xml, &recap_edits)?;
     pkg.set(&recap_path, xml.into_bytes());
+    super::effort::fill_effort(&mut pkg, days)?;
     pkg.finish_for_recalc()?;
     pkg.write()
 }
