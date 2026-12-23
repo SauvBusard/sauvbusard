@@ -1,3 +1,4 @@
+pub mod effort;
 pub mod fill;
 pub mod fixture;
 pub mod xlsx;
@@ -14,6 +15,7 @@ use axum::Json;
 use axum::extract::{Multipart, Path, Query, RawQuery, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use effort::DayData;
 use fill::{Geo, NestData, SHEETS_PER_BOOK};
 use serde_json::{Value, json};
 use sqlx::{Row, SqlitePool};
@@ -336,18 +338,77 @@ pub async fn load_nests(
     Ok(out)
 }
 
+pub async fn load_days(
+    pool: &SqlitePool,
+    viewer: &Actor,
+    sel: &Selection,
+) -> Result<Vec<DayData>, sqlx::Error> {
+    let mut qb = sqlx::QueryBuilder::new(
+        "SELECT f.day, f.author_id, f.sector_id, f.staff, f.mode, f.km, f.duration_min, f.notes, u.pseudonym
+         FROM field_days f LEFT JOIN users u ON u.id = f.author_id
+         WHERE f.deleted_at IS NULL AND substr(f.day, 1, 4) = ",
+    );
+    qb.push_bind(sel.season.to_string());
+    if let Some(s) = &sel.sector_id {
+        qb.push(" AND f.sector_id = ").push_bind(s.clone());
+    }
+    qb.push(" ORDER BY f.day, u.pseudonym, f.id");
+    let rows = qb.build().fetch_all(pool).await?;
+    Ok(rows
+        .iter()
+        .map(|r| {
+            let author: Option<String> = r.get("author_id");
+            let sector: Option<String> = r.get("sector_id");
+            let notes = if crate::domain::field_days::visible_to(
+                viewer,
+                author.as_deref(),
+                sector.as_deref(),
+            ) {
+                r.get("notes")
+            } else {
+                None
+            };
+            DayData {
+                day: r.get("day"),
+                author_id: author,
+                pseudonym: r.get("pseudonym"),
+                staff: r.get::<i64, _>("staff") != 0,
+                mode: r.get("mode"),
+                km: r.get("km"),
+                duration_min: r.get("duration_min"),
+                notes,
+            }
+        })
+        .collect())
+}
+
 pub enum Export {
     Book(Vec<u8>),
     Zip(Vec<u8>),
 }
 
-pub fn build(template: &[u8], season: i64, nests: &[NestData]) -> Result<Export, String> {
+pub fn build(
+    template: &[u8],
+    season: i64,
+    nests: &[NestData],
+    days: &[DayData],
+) -> Result<Export, String> {
     let pkg = Package::open(template)?;
     let geo = Geo::read(&pkg)?;
     let books: Vec<Vec<u8>> = nests
         .chunks(SHEETS_PER_BOOK)
         .enumerate()
-        .map(|(i, chunk)| fill::fill(&pkg, &geo, season, chunk, i * SHEETS_PER_BOOK + 1))
+        .map(|(i, chunk)| {
+            let book_days = if i == 0 { days } else { &[] };
+            fill::fill(
+                &pkg,
+                &geo,
+                season,
+                chunk,
+                i * SHEETS_PER_BOOK + 1,
+                book_days,
+            )
+        })
         .collect::<Result<_, _>>()?;
     if books.len() == 1 {
         return Ok(Export::Book(books.into_iter().next().unwrap_or_default()));
@@ -416,14 +477,16 @@ async fn nests_xlsx(
         .await
         .map_err(ApiError::internal)?
         .ok_or_else(|| ApiError::conflict("national_template_missing"))?;
-    let nests = load_nests(&state.pool, &actor, &Selection { season, sector_id }).await?;
+    let sel = Selection { season, sector_id };
+    let nests = load_nests(&state.pool, &actor, &sel).await?;
     if nests.is_empty() {
         return Err(ApiError::code(
             StatusCode::NOT_FOUND,
             "national_export_empty",
         ));
     }
-    let built = tokio::task::spawn_blocking(move || build(&template, season, &nests))
+    let days = load_days(&state.pool, &actor, &sel).await?;
+    let built = tokio::task::spawn_blocking(move || build(&template, season, &nests, &days))
         .await
         .map_err(ApiError::internal)?
         .map_err(ApiError::internal)?;

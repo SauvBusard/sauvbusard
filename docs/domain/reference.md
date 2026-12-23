@@ -657,6 +657,25 @@ Le serveur copie le modèle et n'écrit que des valeurs dans les cellules de sai
 
 Dans `bordereaux_de_nid`, ligne 4 + rang : `D` et `E` (référence et nom du secteur) = nom du secteur ; `AG` (date de ponte) = `laying_estimated_on`. Les autres colonnes sont des formules qui recopient la fiche.
 
+### Journées de terrain dans le classeur
+
+Demande du propriétaire du 2026-12-23 (suite des « Journées de terrain ») : le même export remplit les feuilles d'effort du modèle à partir des journées de terrain de la saison (année de `day`) et du périmètre (`scope=sector` : journées de ce secteur ; `all` : toutes, sans secteur comprises), hors corbeille. Mêmes droits que l'export. Seul le premier classeur d'un ZIP reçoit ces feuilles, pour ne pas compter deux fois. Sans journée, ou si le modèle n'a pas ces feuilles, elles restent identiques octet pour octet. Seules des cellules de saisie sont écrites ; les cellules à formule ne reçoivent que leur valeur en cache.
+
+| Feuille, cellules | Libellé du modèle | Donnée SauvBusard |
+|---|---|---|
+| `km!A18:A61` | Date | `day` (date Excel), journées de **bénévoles** seulement (`staff = false`), triées par date puis pseudonyme |
+| `km!B18:B61` | Motif | « {pseudonyme} : {motif} » ; motif = `notes` si l'appelant voit la journée (règle « Droits » des journées), sinon ou si vide « Prospection busards » ; passager : suffixe « (covoiturage, passager) » ; pas de pseudonyme pour une journée anonymisée |
+| `km!C18:C61` | Temps passé (Heures) | `duration_min / 60`, 2 décimales ; vide sans durée |
+| `km!D18:D61` | Kilomètres parcourus | `counted_km` (0 pour un passager) |
+| `km!C62`, `km!D62` | Total (formules) | valeur en cache : somme des lignes, vide si 0 |
+| `Synthèse_action!C10`, `D10` | A1 Busards : Temps, Km (formules `km!C62`, `km!D62`) | valeur en cache : mêmes totaux |
+| `Résumé_mission_rapace!M9`, `M10` | Nombre de bénévoles, de salariés | auteurs distincts des journées de bénévoles, de salariés |
+| `Résumé_mission_rapace!R9`, `R10` | Journées bénévoles, salariés (j = 8 h) | heures des journées de bénévoles, de salariés ÷ 8, 1 décimale (comme `days_8h` de `GET /stats/field-days`) |
+| `Résumé_mission_rapace!R14` | Nombre de km réalisés pour cette action | somme des `counted_km` de toutes les journées (bénévoles et salariés) |
+| `Résumé_mission_rapace!M11`, `R11` | Totaux (formules) | valeur en cache : sommes |
+
+Plus de 44 journées de bénévoles : une ligne par mois (date = 1er du mois ; motif « Prospection busards, juin 2026 : {n} journée(s), {m} bénévole(s) » ; heures et km additionnés). Écarts : nom, téléphone et adresse du bénévole (`km!A15`, `Synthèse_action!A4:A5`), autres frais (`km!E`), autres actions de la synthèse, coordinateur, zone, superficie et tableau des espèces du résumé restent vides ; la feuille « km » est prévue par bénévole, SauvBusard la remplit pour le périmètre exporté.
+
 ### Correspondance des codes
 
 Le test serveur échoue si un code SauvBusard n'a pas de valeur, ou si la valeur n'est pas dans la liste du modèle.

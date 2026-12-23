@@ -1038,7 +1038,7 @@ Cible `web-mock`, option `onboarding: true` (accueil automatique actif), 1440 ×
 
 Demande du propriétaire du 2026-12-23 : les fiches de nid d'une saison remplies dans le classeur national officiel (reference.md « Export au format national (Excel) »), réservées aux manageurs de données et au-dessus (aujourd'hui coordinateur, ou administrateur en session 2FA ; règle unique `canExportNationalXlsx` côté site, `can_export_national_xlsx` côté serveur). Le modèle est importé par un administrateur ; le serveur QA en reçoit un fictif par le seed.
 
-Premier test (`@web-mock`, `p63_national_export.spec.ts`) : étapes 1 à 8 ; second test (`@web`, serveur réel) : étapes 10 à 12.
+Premier test (`@web-mock`, `p63_national_export.spec.ts`) : étapes 1 à 8 ; second test (`@web`, serveur réel) : étapes 10 à 13.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
@@ -1053,6 +1053,7 @@ Premier test (`@web-mock`, `p63_national_export.spec.ts`) : étapes 1 à 8 ; sec
 | 10 | Serveur réel, `obs_alice` : `/nids` ; `GET /exports/nests.xlsx` avec son jeton | Pas d'action ; 403 `national_export_forbidden` | `national_export.open` (absent) |
 | 11 | `coord_chloe` : Nids › « Exporter au format national (Excel) », « Tous », saison 2026 | Fichier `nids_2026.xlsx` (ou `.zip` au-delà de 30 nids) au type annoncé, commençant par `PK`, rempli à partir du modèle fictif du seed | `national_export.open`, `national_export.scope`, `national_export.season`, `national_export.submit` |
 | 12 | `admin_dan` (2FA) : « Modèle Excel national » | Le modèle fictif du seed est en service et listé | `admin.template.current`, `admin.template.versions` |
+| 13 | Serveur réel, `coord_chloe` (API) : journées de terrain 2026 de `SECTOR_NORD` (`GET /field-days`), puis `GET /exports/nests.xlsx?scope=sector&sector_id=…&season=2026` | Feuille `km` : une ligne par journée de bénévole à partir de la ligne 18, date Excel et km comptés (passager à 0), ligne suivante vide, total `D62` en cache et formule intacte ; `Synthèse_action!D10` = même total ; `Résumé_mission_rapace!R14` = km comptés de toutes les journées, `M9` = bénévoles distincts | — |
 
 ### P64 Export au format national (Excel) — app
 
@@ -1179,7 +1180,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P51 | `p51_membership_card.spec.ts` | `web` (étapes 1 à 27, dont 8b), `web-mock` (étapes 28 à 31) | automatisé ; nécessite `QA_PHOTO_DIR` (posé par `qa/run.sh`) |
 | P53 | `server/tests/members_only.rs`, `token_scopes.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
 | P59 | `server/tests/push_devices.rs` | `cargo test` (serveur) | automatisé ; faux APNs HTTP/2, faux FCM et faux point de jetons OAuth sur `127.0.0.1` |
-| P63 | `p63_national_export.spec.ts` | `web-mock` (étapes 1 à 8), `web` (étapes 10 à 12) | automatisé ; le serveur réel exige le modèle fictif importé par le seed |
+| P63 | `p63_national_export.spec.ts` | `web-mock` (étapes 1 à 8), `web` (étapes 10 à 13) | automatisé ; le serveur réel exige le modèle fictif importé par le seed |
 | P69 | `p69_field_days.spec.ts` | `web` (étapes 1 à 16), `web-mock` (étapes 1 à 9, 20 à 22) | automatisé |
 | P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; `mock.hold` retient une réponse jusqu'à sa libération (étape 9) ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
 
@@ -1398,7 +1399,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
 | Journées de terrain : commune de départ, carte du jour, estimation des km (avec et sans commune), saisie, hors ligne, doublon, covoiturage passager non compté, corbeille, totaux de saison, effort par secteur (coordinateur, admin), statut salarié, export CSV, confidentialité | P68, P69 |
 | Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |
-| Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, sans modèle, aucun nid), import versionné du modèle par un administrateur, N° d'intervenant national (compte et administration) | P63 |
+| Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, feuilles « km », « Synthèse_action » et « Résumé_mission_rapace » remplies par les journées de terrain), import versionné du modèle par un administrateur, N° d'intervenant national (compte et administration) | P63 |
 | App : export au format national (Excel) réservé aux manageurs de données (Nids › menu, secteur ou tous, saison, partage du fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.
