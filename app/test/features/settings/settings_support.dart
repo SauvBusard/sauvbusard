@@ -22,7 +22,7 @@ const adminUser = Me(
 
 const totpSecret = 'JBSWY3DPEHPK3PXP';
 const otpauthUri =
-    'otpauth://totp/SauvBusard:obs_alice?secret=$totpSecret&issuer=SauvBusard';
+    'otpauth://totp/SauvBusard:obs_alice?secret=$totpSecret&issuer=SauvBusard&algorithm=SHA1&digits=6&period=30';
 const recoveryCodes = [
   'aaaa-bbbb-cccc',
   'dddd-eeee-ffff',

@@ -1,12 +1,17 @@
 <script lang="ts">
+  import CopyIcon from '@lucide/svelte/icons/copy';
+  import KeyRoundIcon from '@lucide/svelte/icons/key-round';
   import { onDestroy } from 'svelte';
   import { api } from '../../lib/api';
   import { invalidate } from '../../lib/data/index.svelte';
   import { manager, problemMessage, session } from '../../lib/session/index.svelte';
+  import AccountHint from '../../lib/ui/AccountHint.svelte';
+  import { groupSecret } from '../../lib/ui/autofill';
   import Badge from '../../lib/ui/Badge.svelte';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Dialog from '../../lib/ui/Dialog.svelte';
+  import OtpField from '../../lib/ui/OtpField.svelte';
   import QrCode from '../../lib/ui/QrCode.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
@@ -18,6 +23,7 @@
 
   const security = securityApi(api);
   const me = $derived(session.me);
+  const pseudonym = $derived(me?.pseudonym ?? '');
   const enabled = $derived(me?.totp_enabled ?? false);
 
   type Step = 'idle' | 'password' | 'scan' | 'codes';
@@ -53,6 +59,16 @@
   }
 
   onDestroy(wipe);
+
+  async function copySecret() {
+    if (!setup) return;
+    try {
+      await navigator.clipboard.writeText(setup.secret);
+      toast('Clé copiée.', { tone: 'success' });
+    } catch {
+      toast('Impossible de copier : sélectionnez la clé à la main.', { tone: 'error' });
+    }
+  }
 
   function cancelEnrolment() {
     wipe();
@@ -173,7 +189,8 @@
   {:else if step === 'password'}
     <form class="stack" onsubmit={(e) => { e.preventDefault(); void start(); }}>
       <FormError message={error} />
-      <TextField label="Mot de passe" type="password" bind:value={password} autocomplete="current-password" help="Confirmez votre identité pour commencer." testid={TID.mfa.password} required data-autofocus />
+      <AccountHint value={pseudonym} testid={TID.mfa.username} />
+      <TextField label="Mot de passe" type="password" name="password" bind:value={password} autocomplete="current-password" help="Confirmez votre identité pour commencer." testid={TID.mfa.password} required data-autofocus />
       <div class="actions">
         <Button variant="quiet" onclick={cancelEnrolment}>Annuler</Button>
         <Button type="submit" variant="primary" loading={busy} disabled={!password} testid={TID.mfa.start}>Continuer</Button>
@@ -188,13 +205,21 @@
         <ol class="steps">
           <li>Scannez le QR code avec votre application (FreeOTP, Aegis, Google Authenticator, etc.).</li>
           <li>
+            Ou ajoutez-la à votre gestionnaire de mots de passe (Mots de passe d’Apple, Proton Pass, Bitwarden, 1Password, etc.) :
+            <div class="manager">
+              <Button size="sm" variant="secondary" icon={KeyRoundIcon} href={setup.otpauth_uri} testid={TID.mfa.addToManager}>Ajouter à mon gestionnaire</Button>
+              <Button size="sm" variant="quiet" icon={CopyIcon} onclick={copySecret} testid={TID.mfa.copySecret}>Copier la clé</Button>
+            </div>
+          </li>
+          <li>
             Ou saisissez cette clé à la main :
-            <code class="secret" data-testid={TID.mfa.secret}>{setup.secret}</code>
+            <code class="secret" data-testid={TID.mfa.secret} data-secret={setup.secret}>{groupSecret(setup.secret)}</code>
           </li>
           <li>Entrez le premier code affiché pour valider.</li>
         </ol>
         <FormError message={error} />
-        <TextField label="Code à 6 chiffres" bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength={7} mono testid={TID.mfa.code} required />
+        <AccountHint value={pseudonym} />
+        <OtpField label="Code à 6 chiffres" bind:value={code} autosubmit testid={TID.mfa.code} />
         <div class="actions">
           <Button variant="quiet" onclick={cancelEnrolment} testid={TID.mfa.cancel}>Annuler</Button>
           <Button type="submit" variant="primary" loading={busy} disabled={!validTotpCode(code)} testid={TID.mfa.confirm}>Activer</Button>
@@ -220,8 +245,9 @@
   {:else}
     <form class="stack" id="regen" onsubmit={(e) => { e.preventDefault(); void regenerate(); }}>
       <FormError message={regenError} />
-      <TextField label="Mot de passe" type="password" bind:value={regenPassword} autocomplete="current-password" testid={TID.recovery.password} required data-autofocus />
-      <TextField label="Code de l’application" bind:value={regenCode} autocomplete="one-time-code" mono testid={TID.recovery.code} required />
+      <AccountHint value={pseudonym} />
+      <TextField label="Mot de passe" type="password" name="password" bind:value={regenPassword} autocomplete="current-password" testid={TID.recovery.password} required data-autofocus />
+      <OtpField label="Code de l’application" bind:value={regenCode} autosubmit testid={TID.recovery.code} />
     </form>
   {/if}
   {#snippet footer()}
@@ -246,7 +272,8 @@
 >
   <form class="stack" id="disable" onsubmit={(e) => { e.preventDefault(); void disable(); }}>
     <FormError message={disableError} />
-    <TextField label="Mot de passe" type="password" bind:value={disablePassword} autocomplete="current-password" testid={TID.mfa.disablePassword} required data-autofocus />
+    <AccountHint value={pseudonym} />
+    <TextField label="Mot de passe" type="password" name="password" bind:value={disablePassword} autocomplete="current-password" testid={TID.mfa.disablePassword} required data-autofocus />
     <TextField label="Code de l’application ou code de secours" bind:value={disableCode} autocomplete="one-time-code" mono testid={TID.mfa.disableCode} required />
   </form>
   {#snippet footer()}
@@ -279,6 +306,12 @@
     gap: var(--space-2);
     margin: 0;
     padding-left: var(--space-4);
+  }
+  .manager {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
   }
   .secret {
     display: block;

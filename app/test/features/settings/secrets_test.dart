@@ -124,7 +124,7 @@ void main() {
     await type(tester, SettingsKeys.mfaPassword, server.password);
     await tapQa(tester, SettingsKeys.mfaPasswordSubmit);
     await type(tester, SettingsKeys.mfaCode, server.goodCode);
-    await tapQa(tester, SettingsKeys.mfaConfirm);
+    await settle(tester);
     expect(qa('auth.recovery_codes.screen'), findsOneWidget);
 
     final store = app.container(tester).read(tokenStoreProvider) as MemoryTokenStore;

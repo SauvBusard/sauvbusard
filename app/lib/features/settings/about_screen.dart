@@ -52,6 +52,11 @@ class AboutScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             Text(s.about_body, style: sb.text.body),
+            const SizedBox(height: 12),
+            Text(
+              t.places.credits,
+              style: sb.text.caption.copyWith(color: sb.colors.inkMuted),
+            ),
             const SizedBox(height: 24),
             SettingsGroup(
               children: [

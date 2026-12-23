@@ -19,6 +19,7 @@ export const TID = {
   boundsFilter: 'ws.layer.bounds',
   legend: 'ws.legend',
   legendToggle: 'ws.legend.toggle',
+  legendClose: 'ws.legend.close',
   exportPng: 'ws.export_png',
   fit: 'ws.fit',
   zoomIn: 'ws.zoom_in',

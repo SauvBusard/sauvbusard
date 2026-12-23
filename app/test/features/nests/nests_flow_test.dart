@@ -70,7 +70,11 @@ void main() {
     expect(find.text('48.68000, 5.89000'), findsOneWidget);
 
     await _choose(tester, NestsKeys.formSpecies, 'pygargus');
-    await _enter(tester, NestsKeys.formCommuneInsee, '54528');
+    await reveal(tester, NestsKeys.formCommune);
+    await tapKey(tester, NestsKeys.formCommune);
+    await tester.enterText(qa(NestsKeys.formCommuneSearch), 'toul');
+    await tester.pump();
+    await tapKey(tester, NestsKeys.formCommuneOption('54528'));
     await _enter(tester, NestsKeys.formLieuDit, 'Le Grand Champ');
     await _enter(tester, NestsKeys.formLocalCode, 'A-01');
     await _choose(tester, NestsKeys.formHabitat, 'BLE');

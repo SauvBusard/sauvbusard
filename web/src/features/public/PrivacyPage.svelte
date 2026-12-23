@@ -53,7 +53,9 @@
   <h2>Hébergement et tiers</h2>
   <p>
     L’application est servie par un serveur de l’association. Les seuls services tiers contactés par votre navigateur sont les tuiles de carte
-    OpenFreeMap et les orthophotos de l’IGN, sans cookie ni transmission de l’adresse de la page.
+    OpenFreeMap et les orthophotos de l’IGN, sans cookie ni transmission de l’adresse de la page. La commune et le lieu-dit d’un nid sont déduits de
+    sa position dans votre navigateur, sans rien envoyer ; hors de la zone couverte, le bouton « Rechercher en ligne » envoie, seulement quand vous
+    cliquez, la position arrondie à environ 100 m à geo.api.gouv.fr et à l’IGN.
   </p>
 </LegalLayout>
 

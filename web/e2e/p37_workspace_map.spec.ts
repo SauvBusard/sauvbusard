@@ -14,6 +14,10 @@ async function settled(page: import('@playwright/test').Page) {
 
 test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ page, mock, step, context }) => {
   let target = ''
+  const missingImages: string[] = []
+  page.on('console', (msg) => {
+    if (msg.text().includes('could not be loaded')) missingImages.push(msg.text())
+  })
   await signIn(page, 'coord_chloe', { next: '/carte' })
 
   await step('P37.01', 'Ouvrir /carte', async () => {
@@ -23,6 +27,11 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await expect(T(page, 'ws.tab.nests')).toBeVisible()
     await expect(T(page, 'ws.count')).toContainText(/\d+ observations\s.\s\d+ nids/)
     await expect(T(page, 'ws.map')).toHaveAttribute('data-feature-count', /^[1-9]\d*$/)
+  })
+
+  await step('P37.15', 'Icônes de la carte fournies avant le rendu', async () => {
+    await settled(page)
+    expect(missingImages).toEqual([])
   })
 
   await step('P37.02', 'Séparateur glissé, URL et rechargement', async () => {
@@ -184,6 +193,26 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.png$/)
     expect(file.size).toBeGreaterThan(0)
     expect(isPng(file.path)).toBe(true)
+  })
+
+  await step('P37.16', 'Légende : croix, Échap et clic extérieur la ferment', async () => {
+    const toggle = T(page, 'ws.legend.toggle')
+    await toggle.click()
+    await expect(T(page, 'ws.legend')).toBeVisible()
+    const close = (await T(page, 'ws.legend.close').boundingBox())!
+    const content = (await T(page, 'ws.legend').boundingBox())!
+    expect(close.y + close.height).toBeLessThanOrEqual(content.y)
+    await T(page, 'ws.legend.close').click()
+    await expect(T(page, 'ws.legend')).toHaveCount(0)
+    await expect(toggle).toBeFocused()
+    await toggle.click()
+    await expect(T(page, 'ws.legend')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(T(page, 'ws.legend')).toHaveCount(0)
+    await toggle.click()
+    await expect(T(page, 'ws.legend')).toBeVisible()
+    await T(page, 'ws.count').click()
+    await expect(T(page, 'ws.legend')).toHaveCount(0)
   })
 
   await step('P37.14', 'Paramètres d’URL conservés au rechargement et à la navigation', async () => {

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sauvbusard/core/device/location_service.dart';
 
 import 'support/harness.dart';
 import 'support/qa_step.dart';
@@ -20,6 +21,16 @@ Future<void> transition(WidgetTester tester, String status) async {
   tick(tester);
   await tapQa(tester, 'nest_detail.transition.confirm');
   await waitGone(tester, byQa('nest_detail.transition.confirm'));
+}
+
+Future<void> expectField(WidgetTester tester, String key, Matcher matcher) async {
+  await revealQa(tester, key);
+  final deadline = DateTime.now().add(qaWait());
+  while (!matcher.matches(fieldValue(tester, key), <dynamic, dynamic>{}) &&
+      DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(fieldValue(tester, key), matcher, reason: key);
 }
 
 Future<void> openEdit(WidgetTester tester) async {
@@ -57,9 +68,34 @@ void main() {
       await expectTextIn(tester, 'nest_form.location', contains('48.68000, 5.89000'));
     });
 
+    await qaStep(tester, 'P12.01b', 'Commune et lieu-dit remplis depuis la position, saisie gardée', () async {
+      await expectTextIn(tester, 'nest_form.commune', contains('Toul (54200)'));
+      await expectTextIn(tester, 'nest_form.commune.detail', equals('Meurthe-et-Moselle · Grand Est · INSEE 54528'));
+      await expectTextIn(tester, 'nest_form.commune.auto', contains('Rempli depuis la position'));
+      await expectField(tester, 'nest_form.lieu_dit', equals('Place Pont des Cordeliers'));
+      await expectField(tester, 'nest_form.local_code', matches(RegExp(r'^Toul-\d\d-\d+$')));
+      await enterQa(tester, 'nest_form.lieu_dit', 'Mon champ');
+      fakeLocation(tester).setPosition(const GeoFix(lat: 48.735, lon: 5.82, accuracyM: 8));
+      await tapQa(tester, 'nest_form.location.gps');
+      await expectTextIn(tester, 'nest_form.commune', contains('Lagney (54200)'));
+      await expectField(tester, 'nest_form.lieu_dit', equals('Mon champ'));
+      await tapQa(tester, 'nest_form.place.fill');
+      await expectField(tester, 'nest_form.lieu_dit', equals('les Plantes'));
+      fakeLocation(tester).setPosition(const GeoFix(lat: 48.68, lon: 5.89, accuracyM: 8));
+      await tapQa(tester, 'nest_form.location.gps');
+      await expectTextIn(tester, 'nest_form.commune', contains('Toul (54200)'));
+      await expectTextIn(tester, 'nest_form.location', contains('48.68000, 5.89000'));
+    });
+
     await qaStep(tester, 'P12.02', 'Renseigner la fiche et enregistrer', () async {
       await chooseOption(tester, 'nest_form.species', 'pygargus');
-      await enterQa(tester, 'nest_form.commune_insee', '54528');
+      await tapQa(tester, 'nest_form.commune');
+      await enterQa(tester, 'nest_form.commune.search', 'epin');
+      await expectTextIn(tester, 'nest_form.commune.option.88160', contains('Épinal (88000)'));
+      await enterQa(tester, 'nest_form.commune.search', '54200');
+      await tapQa(tester, 'nest_form.commune.option.54528');
+      await expectTextIn(tester, 'nest_form.commune.detail', endsWith('INSEE 54528'));
+      expect(byQa('nest_form.commune_insee'), findsNothing);
       await enterQa(tester, 'nest_form.lieu_dit', 'Le Grand Champ');
       await enterQa(tester, 'nest_form.local_code', 'A-01');
       await chooseOption(tester, 'nest_form.habitat', 'BLE', viaSheet: true);

@@ -5,6 +5,8 @@
   import { ApiError, manager, problemMessage } from '../../lib/session/index.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Checkbox from '../../lib/ui/Checkbox.svelte';
+  import AccountHint from '../../lib/ui/AccountHint.svelte';
+  import OtpField from '../../lib/ui/OtpField.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import AuthCard from './AuthCard.svelte';
   import ErrorLine from './ErrorLine.svelte';
@@ -97,6 +99,8 @@
         label="Pseudonyme"
         bind:value={login}
         bind:input={loginInput}
+        id="username"
+        name="username"
         autocomplete="username"
         autocapitalize="none"
         spellcheck="false"
@@ -109,6 +113,8 @@
         type="password"
         bind:value={password}
         bind:input={passwordInput}
+        id="current-password"
+        name="password"
         autocomplete="current-password"
         required
         testid={TID.login.password}
@@ -131,20 +137,22 @@
   >
     <form onsubmit={submitCode} novalidate>
       <ErrorLine message={error} />
+      <AccountHint value={login.trim()} testid={TID.mfa.username} />
       {#if recovery}
-        <TextField label="Code de secours" bind:value={code} bind:input={codeInput} autocomplete="off" spellcheck="false" mono required testid={TID.mfa.code} />
-      {:else}
         <TextField
-          label="Code de l’application d’authentification"
+          label="Code de secours"
           bind:value={code}
           bind:input={codeInput}
-          autocomplete="one-time-code"
-          inputmode="numeric"
-          maxlength={7}
+          name="recovery"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
           mono
           required
           testid={TID.mfa.code}
         />
+      {:else}
+        <OtpField label="Code de l’application d’authentification" bind:value={code} bind:input={codeInput} autosubmit testid={TID.mfa.code} />
       {/if}
       <Button type="submit" variant="primary" loading={busy} full testid={TID.mfa.submit}>Vérifier</Button>
       <div class="row">
