@@ -158,3 +158,9 @@ pub fn membership_card_key() -> String {
     let hex: String = token.iter().map(|b| format!("{b:02x}")).collect();
     format!("{MEMBERSHIP_CARD_PREFIX}{hex}.jpg")
 }
+
+pub const FEEDBACK_MEDIA_PREFIX: &str = "private/feedback-media/";
+
+pub fn feedback_media_key(id: &str, ext: &str) -> String {
+    format!("{FEEDBACK_MEDIA_PREFIX}{id}.{ext}")
+}

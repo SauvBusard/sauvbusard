@@ -42,8 +42,10 @@ class NestHeader extends StatelessWidget {
             n: days,
           );
     final place = [
-      if (nest.str('local_code') != null) nest.str('local_code')!,
-      if (nest.str('lieu_dit') != null) nest.str('lieu_dit')!,
+      if (nest.str('local_code') != null)
+        PrivacyCapture.text(nest.str('local_code')!),
+      if (nest.str('lieu_dit') != null)
+        PrivacyCapture.text(nest.str('lieu_dit')!),
     ].join(' · ');
     final code = nest.str('national_code');
     final d = t.nests.detail;
@@ -81,7 +83,7 @@ class NestHeader extends StatelessWidget {
         QaId(
           NestsKeys.detailNationalCode,
           child: Text(
-            code ?? d.national_code_pending,
+            code == null ? d.national_code_pending : PrivacyCapture.text(code),
             style: code == null
                 ? sb.text.bodySmall.copyWith(color: c.inkMuted)
                 : sb.text.mono,
