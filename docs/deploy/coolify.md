@@ -6,6 +6,7 @@ Pile complète (API, photos, sauvegarde, sites) déployée depuis `docker-compos
 |---|---|---|---|
 | `server` | API Rust (SQLite dans le volume `data`) | `https://api-bird.bb-bbb.com` | 8787 |
 | `web` | Application de bureau Svelte (`/`, build Node/pnpm de `web/`), Caddy sans TLS ; `/app` et `/app/*` redirigent vers `/` | `https://bird.bb-bbb.com` | 8080 |
+| `ntfy` | Serveur UnifiedPush (ntfy) des notifications Android des administrateurs (volume `ntfy-data` : cache des messages et base des droits) | `https://push-bird.bb-bbb.com` | 8080 |
 | `s3` | Garage, stockage objet S3 des photos (volume `s3-data`) | non | 3900 |
 | `s3-init` | Initialisation idempotente de Garage (layout, clé, buckets), tâche unique | non | |
 | `db-restore` | Restaure la base depuis la réplique si le volume `data` est vide, tâche unique | non | |
@@ -15,7 +16,7 @@ Le fichier compose ne publie aucun port hôte et ne gère pas le TLS : le proxy 
 
 Les envois de vidéos en cours (`MEDIA_UPLOAD_DIR=/data/uploads`) sont écrits sur disque local, dans le volume `data` : ils survivent à un redémarrage du serveur et l'app reprend là où elle s'était arrêtée. Ils ne sont jamais envoyés vers S3 avant validation complète.
 
-Ordre de démarrage garanti par `depends_on` : `s3` (sain) puis `s3-init` (terminé) puis `db-restore` (terminé) puis `server` (sain) puis `backup`. `web` démarre indépendamment (il sert `/legal.json` en relayant `server`, sans bloquer s'il est absent).
+Ordre de démarrage garanti par `depends_on` : `s3` (sain) puis `s3-init` (terminé) puis `db-restore` (terminé) puis `server` (sain) puis `backup`. `web` et `ntfy` démarrent indépendamment (`web` sert `/legal.json` en relayant `server`, sans bloquer s'il est absent).
 
 ## 1. DNS
 
@@ -25,10 +26,11 @@ Coolify tourne derrière le tunnel Cloudflare `home-tunnel` (LXC 104), dont la r
 |---|---|---|
 | `bird.bb-bbb.com` | CNAME (proxifié) | `<id du tunnel>.cfargotunnel.com` |
 | `api-bird.bb-bbb.com` | CNAME (proxifié) | `<id du tunnel>.cfargotunnel.com` |
+| `push-bird.bb-bbb.com` | CNAME (proxifié) | `<id du tunnel>.cfargotunnel.com` |
 
 `cloudflared tunnel route dns home-tunnel <nom>` crée chaque entrée (`sync-domains.py` le fait aussi après un déploiement Coolify). L'API est sur `api-bird` et non `api.bird` : le certificat Cloudflare gratuit ne couvre qu'un niveau de sous-domaine (`*.bb-bbb.com`).
 
-Sur le réseau local, Technitium résout ces deux noms vers HAProxy (`192.168.1.13`, certificat `*.bb-bbb.com`), qui relaie vers le port 80 de Coolify.
+Sur le réseau local, Technitium résout ces trois noms vers HAProxy (`192.168.1.13`, certificat `*.bb-bbb.com`), qui relaie vers le port 80 de Coolify.
 
 ## 2. Créer la ressource
 
@@ -43,10 +45,11 @@ Dans la ressource, section **Domains** (un champ par service ayant un port expos
 
 - service `server` : `http://api-bird.bb-bbb.com:8787`
 - service `web` : `http://bird.bb-bbb.com:8080`
+- service `ntfy` : `http://push-bird.bb-bbb.com:8080`
 
 En `http://` : le tunnel et HAProxy parlent HTTP à Traefik ; un domaine en `https://` ferait rediriger Traefik vers HTTPS en boucle.
 
-Le suffixe `:8787` / `:8080` est le port interne du conteneur, pas un port public. Le fichier compose déclare `SERVICE_FQDN_SERVER_8787` et `SERVICE_FQDN_WEB_8080` : Coolify pré-remplit un domaine temporaire (sslip.io) pour ces deux services, à remplacer par les domaines ci-dessus. Aucun autre service n'a de domaine.
+Le suffixe `:8787` / `:8080` est le port interne du conteneur, pas un port public. Le fichier compose déclare `SERVICE_FQDN_SERVER_8787`, `SERVICE_FQDN_WEB_8080` et `SERVICE_FQDN_NTFY_8080` : Coolify pré-remplit un domaine temporaire (sslip.io) pour ces trois services, à remplacer par les domaines ci-dessus. Aucun autre service n'a de domaine.
 
 ## 4. Variables d'environnement
 
@@ -73,6 +76,10 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `REGISTRATION_OPEN`, `ACCOUNT_DELETION_GRACE_DAYS` | optionnelles | Inscriptions ouvertes (`true`) ; délai de grâce avant suppression d'un compte (28 jours, 1 à 28). |
 | `SUPPORT_CONTACT` | optionnelle | Contact d'assistance et de modération ; vide : reprend `PRIVACY_CONTACT_EMAIL`. Ne jamais le mettre dans le dépôt. |
 | `SOURCE_COMMIT` | fournie par Coolify | Commit déployé, passé en argument de build `SAUVBUSARD_GIT_SHA` du serveur (version affichée par l'administration : `<version>+<commit>`). `unknown` hors Coolify. |
+| `APNS_KEY_P8` | **à saisir** pour les notifications iOS | Clé d'authentification APNs (`AuthKey_<id>.p8`) créée dans le compte Apple Developer (Certificates, Identifiers & Profiles, **Keys**, service « Apple Push Notifications service (APNs) »). Saisir le contenu PEM, ou de préférence sa version base64 sur une ligne (`base64 -w0 AuthKey_XXXXXXXXXX.p8`), en variable secrète. Vide : APNs désactivé (ligne `APNs push disabled` au démarrage), l'inscription fonctionne. Ne jamais la mettre dans le dépôt. |
+| `APNS_KEY_ID`, `APNS_TEAM_ID` | **à saisir** avec la clé | Identifiant de la clé (10 caractères, affiché avec la clé) et Team ID du compte Apple Developer. |
+| `APNS_TOPIC`, `APNS_ENV` | optionnelles | Défauts `org.sauvbusard.app` (identifiant de bundle) et `production` (TestFlight et App Store utilisent l'environnement de production ; `sandbox` seulement pour une app installée depuis Xcode). |
+| `PUSH_UNIFIEDPUSH_ORIGINS`, `PUSH_PUBLIC_URL` | optionnelles | Défaut `https://push-bird.bb-bbb.com` pour les deux : origines UnifiedPush vers lesquelles le serveur accepte de poster (garde contre la falsification de requêtes) et `base-url` du ntfy. À changer ensemble si le domaine du ntfy change. |
 | `PHOTO_BUCKET`, `BACKUP_LOCAL_BUCKET` | optionnelles | Défauts `sauvbusard-photos`, `sauvbusard-backup`. |
 | `BACKUP_S3_*` | optionnelles | Voir section 7 (sauvegarde hors site). |
 
@@ -91,6 +98,25 @@ Valeurs à saisir pour la chaîne Cloudflare, `cloudflared`, Traefik :
 Vérifier après le déploiement : au démarrage, le journal du serveur contient `client address policy` avec `trusted_proxies=[...] client_ip_header=...` (configuration seulement, jamais d'adresse de visiteur). Pour confirmer la résolution : `RUST_LOG=info,sauvbusard_server=debug` temporairement, une requête `POST /api/v1/auth/login` avec un mauvais mot de passe depuis deux réseaux différents, et lire les lignes `client address resolved` (niveau debug uniquement) ; elles doivent donner deux adresses différentes, la vôtre et non celle de `cloudflared` ou de Traefik. Remettre `RUST_LOG` ensuite. Test sans journal : 11 connexions ratées de suite depuis un réseau donnent 429, et une connexion depuis un autre réseau (téléphone en 4G) passe encore.
 
 Attention : `SERVICE_PASSWORD_64_SNAPSHOTSALT` doit rester stable (changer le sel change tous les pseudonymes `observer_pid` publiés) ; `SERVICE_PASSWORD_64_JWT` invalide les sessions s'il change (les utilisateurs se reconnectent). `SERVICE_PASSWORD_S3KEY` / `SERVICE_PASSWORD_64_S3SECRET` : si l'un change, changer les deux (Garage ne permet pas de recréer une clé supprimée avec le même identifiant, et `s3-init` échoue volontairement si le secret diffère pour un identifiant existant). Les anciennes clés restent valables dans Garage, sans conséquence.
+
+### 4 ter. Notifications push des administrateurs
+
+Le serveur prévient les administrateurs de chaque nouvelle inscription (`docs/architecture.md` §8.9) : iOS par Apple APNs, Android par le service `ntfy` de la pile (UnifiedPush).
+
+- **Clé APNs** : créer la clé dans le compte Apple Developer (voir `APNS_KEY_P8` ci-dessus ; une clé sert à toutes les apps de l'équipe, Apple n'en permet le téléchargement qu'une fois). Sauvegarder le fichier `.p8`, son identifiant et le Team ID dans Infisical, dossier `/sauvbusard` (`APNS_KEY_P8` en base64, `APNS_KEY_ID`, `APNS_TEAM_ID`), puis les saisir dans Coolify et redéployer. Clé compromise : la révoquer chez Apple, en créer une autre, mettre à jour Infisical et Coolify.
+- **ntfy** (`deploy/ntfy/server.yml`, image officielle `binwiederhier/ntfy` épinglée par empreinte) : `base-url` `https://push-bird.bb-bbb.com`, `behind-proxy: true` (adresse du visiteur lue dans `X-Forwarded-For` pour les limites), interface web désactivée (`web-root: disable`), inscriptions et connexions fermées, pièces jointes désactivées, messages de 4 Kio au plus gardés 12 h. Droits : `auth-default-access: deny-all` et une seule règle `*:up*:rw` : les anonymes ne peuvent publier et s'abonner que sur les sujets `up…` créés par les distributeurs UnifiedPush, tout autre sujet répond 403. La documentation ntfy (https://docs.ntfy.sh/config/#example-unifiedpush et https://docs.ntfy.sh/config/#acl-entries-via-the-config) demande d'ouvrir le préfixe `up*` aux anonymes ; elle propose l'écriture seule quand le téléphone se connecte avec un compte ntfy, ici aucun compte n'existe et l'app ntfy du téléphone s'abonne en anonyme, d'où la lecture et l'écriture. Limites par visiteur : rafale de 60 requêtes rechargée d'une toutes les 5 s, 30 abonnements, 2000 messages par jour. Santé : `GET /v1/health` (`{"healthy":true}`).
+- **Android** : l'administrateur installe l'app ntfy (F-Droid ou Play), y choisit `https://push-bird.bb-bbb.com` comme serveur par défaut, puis active les notifications dans SauvBusard.
+
+Vérifications après déploiement :
+
+```bash
+curl -fsS https://push-bird.bb-bbb.com/v1/health                                  # {"healthy":true,...}
+curl -sS -o /dev/null -w '%{http_code}\n' -d test https://push-bird.bb-bbb.com/upVerifPile01   # 200
+curl -sS -o /dev/null -w '%{http_code}\n' -d test https://push-bird.bb-bbb.com/annonces        # 403
+curl -sS -o /dev/null -w '%{http_code}\n' https://push-bird.bb-bbb.com/                        # 404 (pas d'interface web)
+```
+
+Le journal du serveur indique au démarrage `APNs push enabled` (ou `APNs push disabled` avec la raison).
 
 Générer à la main une valeur équivalente (si on préfère saisir soi-même) :
 
@@ -123,7 +149,7 @@ La CI (`ci.yml`, jobs `docker-compose` et `docker-build`) valide `docker-compose
 
    La commande affiche l'identifiant du compte puis 10 codes de secours, montrés une seule fois : les noter dans le gestionnaire de mots de passe. Le serveur lit `ACCOUNT_SECRETS_KEY` dans l'environnement du conteneur ; aucune option supplémentaire n'est nécessaire.
 3. Activer la double authentification de l'administrateur (obligatoire pour toute route d'administration) : ouvrir `https://bird.bb-bbb.com/`, se connecter avec le pseudonyme, aller dans **Compte** puis **Sécurité** (`/compte/securite`), saisir le mot de passe, scanner le QR code (ou saisir la clé) dans une application TOTP, puis saisir le premier code. La session passe en 2FA et la section **Administration** devient utilisable ; les inscriptions en attente s'y valident. Mot de passe oublié ou 2FA perdue : `reset-password --pseudonym <p>` et `reset-2fa --pseudonym <p>` se lancent de la même façon (`docker exec`).
-4. Santé des services : chaque service durable (`s3`, `server`, `backup`, `web`) déclare un `healthcheck` dans `docker-compose.yml`, que Coolify affiche (« Running (healthy) »). Les services à exécution unique `s3-init` et `db-restore` portent `exclude_from_hc: true` : leur arrêt normal ne dégrade pas l'état de la pile. Cette clé est propre à Coolify ; pour valider le fichier avec Docker seul : `grep -v '^    exclude_from_hc:' docker-compose.yml | docker compose -f - config -q`.
+4. Santé des services : chaque service durable (`s3`, `server`, `backup`, `web`, `ntfy`) déclare un `healthcheck` dans `docker-compose.yml`, que Coolify affiche (« Running (healthy) »). Les services à exécution unique `s3-init` et `db-restore` portent `exclude_from_hc: true` : leur arrêt normal ne dégrade pas l'état de la pile. Cette clé est propre à Coolify ; pour valider le fichier avec Docker seul : `grep -v '^    exclude_from_hc:' docker-compose.yml | docker compose -f - config -q`.
 5. Vérifications :
 
    ```bash
@@ -172,10 +198,11 @@ Perte maximale : la dernière dizaine de secondes de commits.
 
 - **Mise à jour** : merger sur `main` ; Coolify construit puis remplace les conteneurs. Les migrations de la base s'appliquent au démarrage du serveur : elles doivent rester rétrocompatibles (la version précédente doit pouvoir tourner sur le schéma migré).
 - **Retour arrière** : dans Coolify, **Deployments**, relancer le déploiement du commit précédent (**Redeploy** sur l'entrée voulue, ou `git revert` puis push sur `main`, voie préférée car elle laisse une trace). Les données (volumes `data`, `s3-data`) ne sont pas touchées. Si une migration non rétrocompatible a été appliquée, restaurer la base d'avant migration (`-timestamp` de la section 7) avant de redéployer l'ancienne version.
+- **ntfy** : version et empreinte figées dans `deploy/ntfy/Dockerfile` (Dependabot propose les mises à jour) ; les sujets UnifiedPush survivent dans le volume `ntfy-data`, qu'il n'est pas utile de sauvegarder (perdu, les téléphones se réabonnent et les messages en attente de moins de 12 h sont perdus).
 - **Garage** : la version est figée par `GARAGE_VERSION` dans `deploy/garage/Dockerfile` (il n'existe pas de tag flottant). Lire les notes de version avant de changer de version majeure.
 - **Node** : l'image de build suit `node:lts-alpine` et pnpm la version de `packageManager`. Pour forcer une mise à jour, relancer un déploiement sans cache (**Force rebuild**).
 
-- **Vulnérabilités des images** : le job `trivy` de `security.yml` construit les quatre images (`server`, `web`, `backup`, `garage`) et échoue sur toute faille HIGH ou CRITICAL corrigeable, à chaque changement concerné, à chaque push sur `main` et chaque lundi (build sans cache). Les images `web`, `backup` et `garage` appliquent `apk upgrade` / `apt-get upgrade` dans leur dernière étape, et les binaires Caddy et Litestream sont recompilés sur un Go à jour avec les modules corrigés (voir les commentaires des Dockerfile). Coolify ne reconstruit qu'à chaque push et le cache de couches figerait ces mises à jour : quand le scan hebdomadaire passe au rouge (ou que le rapport de vulnérabilités de Coolify en signale), lancer **Redeploy** sur la ressource avec **Force rebuild without cache** (cases à cocher dans la fenêtre de redéploiement), puis relire le rapport.
+- **Vulnérabilités des images** : le job `trivy` de `security.yml` construit les cinq images (`server`, `web`, `backup`, `garage`, `ntfy`) et échoue sur toute faille HIGH ou CRITICAL corrigeable, à chaque changement concerné, à chaque push sur `main` et chaque lundi (build sans cache). Les images `web`, `backup`, `garage` et `ntfy` appliquent `apk upgrade` / `apt-get upgrade` dans leur dernière étape, et les binaires Caddy et Litestream sont recompilés sur un Go à jour avec les modules corrigés (voir les commentaires des Dockerfile). Coolify ne reconstruit qu'à chaque push et le cache de couches figerait ces mises à jour : quand le scan hebdomadaire passe au rouge (ou que le rapport de vulnérabilités de Coolify en signale), lancer **Redeploy** sur la ressource avec **Force rebuild without cache** (cases à cocher dans la fenêtre de redéploiement), puis relire le rapport.
 
 ## 9. Limites connues de cette procédure
 
