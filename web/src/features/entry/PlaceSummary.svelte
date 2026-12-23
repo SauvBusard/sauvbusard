@@ -1,12 +1,10 @@
 <script lang="ts">
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import { communeLabel, type Commune, type Place } from './places';
+  import { communeLabel, type Place } from './places';
 
   let {
     insee,
-    commune,
-    auto,
     differs,
     outOfArea,
     searching,
@@ -16,8 +14,6 @@
     testid,
   }: {
     insee: string;
-    commune: Commune | null;
-    auto: boolean;
     differs: Place | null;
     outOfArea: boolean;
     searching: boolean;
@@ -28,14 +24,8 @@
   } = $props();
 </script>
 
-<div class="place">
-  {#if insee.trim()}
-    <div class="commune" data-testid={testid}>
-      <strong>{commune ? communeLabel(commune) : `Commune ${insee.trim()}`}</strong>
-      {#if commune?.departement.name}<span class="muted">{commune.departement.name} · {commune.region.name}</span>{/if}
-      {#if auto}<span class="muted" data-testid={`${testid}.auto`}>Rempli depuis la position</span>{/if}
-    </div>
-  {/if}
+{#if differs || outOfArea}
+<div class="place" data-testid={testid}>
   {#if differs}
     <div class="row">
       {#if differs.commune.insee !== insee.trim().toUpperCase()}<span class="muted">La position est dans {communeLabel(differs.commune)}</span>{/if}
@@ -51,19 +41,12 @@
     {#if error}<p class="error" role="alert" data-testid={`${testid}.online_error`}>{error}</p>{/if}
   {/if}
 </div>
+{/if}
 
 <style>
   .place {
     display: grid;
     gap: var(--space-2);
-  }
-  .place:empty {
-    display: none;
-  }
-  .commune {
-    display: grid;
-    gap: 2px;
-    font: var(--text-sm);
   }
   .row {
     display: flex;

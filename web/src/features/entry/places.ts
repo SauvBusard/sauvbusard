@@ -16,6 +16,7 @@ export interface Gazetteer {
   edition: string;
   communes: Commune[];
   byInsee(insee: string): Commune | undefined;
+  search(query: string, limit?: number): Commune[];
   lookup(lat: number, lon: number): Place | null;
 }
 
@@ -28,6 +29,17 @@ interface Shape {
   commune: Commune;
   bbox: [number, number, number, number];
   rings: Int32Array[];
+}
+
+export function foldText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }
 
 function metres(lat: number): { x: number; y: number } {
@@ -142,6 +154,7 @@ export function decodeGazetteer(buffer: ArrayBuffer | Uint8Array): Gazetteer {
     ys[i] = py;
   }
   const index = new Map(shapes.map((s) => [s.commune.insee, s.commune]));
+  const folded = shapes.map((s) => foldText(s.commune.name));
 
   function communeAt(lat: number, lon: number): Commune | null {
     const x = Math.round(lon * COMMUNE_Q);
@@ -186,6 +199,12 @@ export function decodeGazetteer(buffer: ArrayBuffer | Uint8Array): Gazetteer {
     edition,
     communes: shapes.map((s) => s.commune),
     byInsee: (insee) => index.get(insee.trim().toUpperCase()),
+    search(query, limit = 20) {
+      const q = foldText(query);
+      if (!q) return [];
+      const hits = shapes.map((s) => s.commune).filter((c, i) => folded[i]!.startsWith(q) || c.postcodes.some((p) => p.startsWith(q)));
+      return hits.sort((a, b) => Number(b.core) - Number(a.core) || a.name.length - b.name.length || a.name.localeCompare(b.name, 'fr')).slice(0, limit);
+    },
     lookup(lat, lon) {
       const commune = communeAt(lat, lon);
       return commune ? { commune, lieuDit: lieuDitAt(lat, lon) } : null;

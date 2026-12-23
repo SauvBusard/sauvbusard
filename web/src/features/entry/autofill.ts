@@ -17,6 +17,12 @@ export function isAuto(state: AutoState, field: AutoField, value: string): boole
 
 const free = (state: AutoState, field: AutoField, value: string) => value.trim() === '' || state.auto[field] === value;
 
+export function markEdited(state: AutoState, field: AutoField): AutoState {
+  const auto = { ...state.auto };
+  delete auto[field];
+  return { ...state, auto };
+}
+
 export function observePlace(state: AutoState, found: Place | null): AutoState {
   return { ...state, place: found, outOfArea: found === null };
 }

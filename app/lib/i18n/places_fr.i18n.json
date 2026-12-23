@@ -1,5 +1,12 @@
 {
   "commune_detail": "$departement · $region",
+  "commune": "Commune",
+  "commune_placeholder": "Nom ou code postal, ex. Toul ou 54200",
+  "commune_none": "Aucune commune trouvée dans la zone couverte.",
+  "insee": "INSEE $insee",
+  "manual_insee": "Saisir un code INSEE",
+  "manual_insee_label": "Code INSEE",
+  "manual_insee_hint": "Pour une commune absente de la liste.",
   "auto": "Rempli depuis la position",
   "fill": "Remplir depuis la position",
   "differs": "La position est dans $commune",

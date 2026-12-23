@@ -70,6 +70,24 @@ void main() {
       .controller
       .text;
 
+  String? communeDetail() {
+    final f = find.descendant(of: qa(NestsKeys.formCommuneDetail), matching: find.byType(Text));
+    return f.evaluate().isEmpty ? null : (f.evaluate().first.widget as Text).data;
+  }
+
+  Finder communeShows(String label) =>
+      find.descendant(of: qa(NestsKeys.formCommune), matching: find.text(label));
+
+  Future<void> pickCommune(WidgetTester tester, String query, String insee) async {
+    await _reveal(tester, NestsKeys.formCommune);
+    await tester.tap(qa(NestsKeys.formCommune));
+    await settle(tester);
+    await tester.enterText(qa(NestsKeys.formCommuneSearch), query);
+    await tester.pump();
+    await tester.tap(qa(NestsKeys.formCommuneOption(insee)));
+    await settle(tester);
+  }
+
   Future<void> moveGps(WidgetTester tester, FeatureApp app, double lat, double lon) async {
     (app.container(tester).read(locationServiceProvider) as FakeLocationService)
         .setPosition(GeoFix(lat: lat, lon: lon, accuracyM: 5));
@@ -80,14 +98,12 @@ void main() {
 
   testWidgets('the position fills commune, lieu-dit and a local code', (tester) async {
     await open(tester, '/nests/new');
-    await _reveal(tester, NestsKeys.formPlace);
-    final place = find.descendant(of: qa(NestsKeys.formPlace), matching: find.byType(Text));
-    expect(find.descendant(of: qa(NestsKeys.formPlace), matching: find.text('Toul (54200)')), findsOneWidget);
-    expect(place.evaluate().map((e) => (e.widget as Text).data), contains('Meurthe-et-Moselle · Grand Est'));
-    expect(qa(NestsKeys.formPlaceAuto), findsOneWidget);
+    await _reveal(tester, NestsKeys.formCommuneAuto);
+    expect(communeShows('Toul (54200)'), findsOneWidget);
+    expect(communeDetail(), 'Meurthe-et-Moselle · Grand Est · INSEE 54528');
+    expect(qa(NestsKeys.formCommuneInsee), findsNothing);
     expect(qa(NestsKeys.formPlaceOutOfArea), findsNothing);
     final lieuDit = testGazetteer.lookup(48.68, 5.89)!.lieuDit!;
-    expect(textOf(tester, NestsKeys.formCommuneInsee), '54528');
     expect(textOf(tester, NestsKeys.formLieuDit), lieuDit.name);
     expect(textOf(tester, NestsKeys.formLocalCode), matches(RegExp(r'^Toul-\d\d-1$')));
     expect(find.textContaining('Lieu-dit le plus proche, à'), findsOneWidget);
@@ -99,7 +115,7 @@ void main() {
     await _enter(tester, NestsKeys.formLieuDit, 'Mon champ');
     await _enter(tester, NestsKeys.formLocalCode, 'A-01');
     await moveGps(tester, app, 48.735, 5.82);
-    expect(textOf(tester, NestsKeys.formCommuneInsee), '54288');
+    expect(communeDetail(), endsWith('INSEE 54288'));
     expect(textOf(tester, NestsKeys.formLieuDit), 'Mon champ');
     expect(textOf(tester, NestsKeys.formLocalCode), 'A-01');
     await _reveal(tester, NestsKeys.formPlaceFill);
@@ -132,15 +148,15 @@ void main() {
     );
     await moveGps(tester, app, 48.85661, 2.35222);
     await _reveal(tester, NestsKeys.formPlaceOutOfArea);
-    expect(textOf(tester, NestsKeys.formCommuneInsee), isEmpty);
+    expect(communeDetail(), isNull);
     expect(textOf(tester, NestsKeys.formLocalCode), isEmpty);
     expect(calls, isEmpty);
     await _reveal(tester, NestsKeys.formPlaceOnline);
     await tester.tap(qa(NestsKeys.formPlaceOnline));
     await settle(tester);
     expect(calls.map((u) => '${u.queryParameters['lat']},${u.queryParameters['lon']}').toSet(), {'48.857,2.352'});
-    expect(textOf(tester, NestsKeys.formCommuneInsee), '75056');
-    expect(find.descendant(of: qa(NestsKeys.formPlace), matching: find.text('Commune fictive (75001)')), findsOneWidget);
+    expect(communeDetail(), 'Paris · Île-de-France · INSEE 75056');
+    expect(communeShows('Commune fictive (75001)'), findsOneWidget);
     expect(qa(NestsKeys.formPlaceOutOfArea), findsNothing);
     await disposeApp(tester);
   });
@@ -173,16 +189,60 @@ void main() {
     final now = DateTime.utc(2026, 6, 15);
     await db.nestsDao.saveNest(draft.toCompanion(now: now, createdAt: now), now: now);
     final app = await open(tester, '/nests/n1/edit');
-    expect(textOf(tester, NestsKeys.formCommuneInsee), '54395');
     expect(textOf(tester, NestsKeys.formLieuDit), 'Lieu fictif');
     expect(textOf(tester, NestsKeys.formLocalCode), isEmpty);
-    await _reveal(tester, NestsKeys.formPlace);
-    expect(find.descendant(of: qa(NestsKeys.formPlace), matching: find.text('Nancy (54000)')), findsOneWidget);
-    expect(qa(NestsKeys.formPlaceAuto), findsNothing);
+    await _reveal(tester, NestsKeys.formCommune);
+    expect(communeShows('Nancy (54000)'), findsOneWidget);
+    expect(communeDetail(), endsWith('INSEE 54395'));
+    expect(qa(NestsKeys.formCommuneAuto), findsNothing);
     expect(qa(NestsKeys.formPlaceFill), findsOneWidget);
     await moveGps(tester, app, 48.735, 5.82);
-    expect(textOf(tester, NestsKeys.formCommuneInsee), '54395');
+    expect(communeDetail(), endsWith('INSEE 54395'));
     expect(textOf(tester, NestsKeys.formLocalCode), isEmpty);
+    await disposeApp(tester);
+  });
+
+  testWidgets('the commune is corrected by name or postcode, never by typing the INSEE code', (tester) async {
+    final app = await open(tester, '/nests/new');
+    await _reveal(tester, NestsKeys.formCommune);
+    await tester.tap(qa(NestsKeys.formCommune));
+    await settle(tester);
+    await tester.enterText(qa(NestsKeys.formCommuneSearch), 'autrey');
+    await tester.pump();
+    for (final (insee, dep) in [('54032', 'Meurthe-et-Moselle'), ('88021', 'Vosges')]) {
+      expect(find.descendant(of: qa(NestsKeys.formCommuneOption(insee)), matching: find.text(dep)), findsOneWidget);
+    }
+    await tester.enterText(qa(NestsKeys.formCommuneSearch), 'EPIN');
+    await tester.pump();
+    expect(find.descendant(of: qa(NestsKeys.formCommuneOption('88160')), matching: find.text('Épinal (88000)')), findsOneWidget);
+    await tester.tap(qa(NestsKeys.formCommuneOption('88160')));
+    await settle(tester);
+    expect(communeShows('Épinal (88000)'), findsOneWidget);
+    expect(communeDetail(), 'Vosges · Grand Est · INSEE 88160');
+    expect(qa(NestsKeys.formCommuneAuto), findsNothing);
+    await moveGps(tester, app, 48.735, 5.82);
+    expect(communeDetail(), endsWith('INSEE 88160'));
+    await pickCommune(tester, '54200', '54528');
+    expect(communeShows('Toul (54200)'), findsOneWidget);
+    expect(qa(NestsKeys.formCommuneAuto), findsNothing);
+    await moveGps(tester, app, 48.68, 5.89);
+    expect(communeDetail(), endsWith('INSEE 54528'));
+    expect(qa(NestsKeys.formCommuneAuto), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('an unknown commune can still be entered by INSEE code behind a disclosure', (tester) async {
+    final app = await open(tester, '/nests/new');
+    await moveGps(tester, app, 48.85661, 2.35222);
+    expect(qa(NestsKeys.formCommuneInsee), findsNothing);
+    await _reveal(tester, NestsKeys.formCommuneManual);
+    await tester.tap(qa(NestsKeys.formCommuneManual));
+    await settle(tester);
+    await _enter(tester, NestsKeys.formCommuneInsee, '75056');
+    expect(communeShows('Commune 75056'), findsOneWidget);
+    expect(communeDetail(), 'INSEE 75056');
+    await _enter(tester, NestsKeys.formCommuneInsee, '7505');
+    expect(find.text(t.nests.validation.commune), findsWidgets);
     await disposeApp(tester);
   });
 

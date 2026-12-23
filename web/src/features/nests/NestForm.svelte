@@ -1,7 +1,8 @@
 <script lang="ts">
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { onMount, untrack } from 'svelte';
-  import { applyPlace, emptyAutoState, isAuto, observePlace, onlinePlace, placeDiffers, type AutoState } from '../entry/autofill';
+  import { applyPlace, emptyAutoState, isAuto, markEdited, observePlace, onlinePlace, placeDiffers, type AutoState } from '../entry/autofill';
+  import CommuneField from '../entry/CommuneField.svelte';
   import PlaceSummary from '../entry/PlaceSummary.svelte';
   import { loadGazetteer, type Gazetteer, type Place } from '../entry/places';
   import { fullReference } from '../../lib/table/reference.svelte';
@@ -99,10 +100,10 @@
     }
   }
 
-  const placeCommune = $derived.by(() => {
-    const insee = (text.commune_insee ?? '').trim().toUpperCase();
-    return gazetteer?.byInsee(insee) ?? (auto.place?.commune.insee === insee ? auto.place.commune : null);
-  });
+  function pickCommune(insee: string) {
+    text.commune_insee = insee;
+    auto = markEdited(auto, 'commune');
+  }
 
   load();
 
@@ -190,7 +191,9 @@
       <summary>{section.label}</summary>
       <div class="grid">
         {#each specs.filter((s) => s.section === section.key) as spec (spec.key)}
-          {#if spec.kind === 'text'}
+          {#if spec.key === 'commune_insee'}
+            <CommuneField {gazetteer} insee={text.commune_insee ?? ''} fallback={auto.place?.commune ?? null} auto={isAuto(auto, 'commune', text.commune_insee ?? '')} error={errors[spec.key]} onpick={pickCommune} testid={TID.formCommune} manualTestid={TID.formField(spec.key)} />
+          {:else if spec.kind === 'text'}
             <TextField label={spec.label} bind:value={text[spec.key]} error={errors[spec.key]} help={warningFor(spec.key)} maxlength={spec.max} testid={TID.formField(spec.key)} mono={spec.key.includes('code') || spec.key.includes('ring')} />
           {:else if spec.kind === 'moves'}
             <TextField label={spec.label} bind:value={text[spec.key]} error={errors[spec.key]} testid={TID.formField(spec.key)} />
@@ -208,7 +211,7 @@
         {/each}
         {#if section.key === 'location' && gazetteer && num.lat != null && num.lon != null}
           <div class="wide">
-            <PlaceSummary insee={text.commune_insee ?? ''} commune={placeCommune} auto={isAuto(auto, 'commune', text.commune_insee ?? '')} differs={placeDiffers(auto, { commune: text.commune_insee ?? '', lieuDit: text.lieu_dit ?? '' }) ? auto.place : null} outOfArea={auto.outOfArea} {searching} error={onlineError} onfill={() => applyFound(auto.place, true)} ononline={searchOnline} testid={TID.formPlace} />
+            <PlaceSummary insee={text.commune_insee ?? ''} differs={placeDiffers(auto, { commune: text.commune_insee ?? '', lieuDit: text.lieu_dit ?? '' }) ? auto.place : null} outOfArea={auto.outOfArea} {searching} error={onlineError} onfill={() => applyFound(auto.place, true)} ononline={searchOnline} testid={TID.formPlace} />
           </div>
         {/if}
       </div>

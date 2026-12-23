@@ -22,9 +22,9 @@ import 'form_widgets.dart';
 import 'nest_draft.dart';
 import 'nest_jump_bar.dart';
 import 'nest_record.dart';
-import 'nest_rules.dart';
 import 'nests_keys.dart';
 import 'place_autofill.dart';
+import 'commune_field.dart';
 import 'place_block.dart';
 import 'places.dart';
 
@@ -473,7 +473,6 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         PlaceBlock(
           draft: draft,
           autofill: _places,
-          commune: commune,
           ready: gazetteer != null,
           searching: _searching,
           onlineError: _onlineError,
@@ -518,16 +517,15 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
               : null,
           onChanged: (v) => update(() => draft.localCode = v),
         ),
-        FormText(
-          qaKey: NestsKeys.formCommuneInsee,
-          label: f.commune_insee,
-          value: draft.communeInsee,
-          mono: true,
-          errorText: draft.communeInsee.trim().isNotEmpty &&
-                  !inseePattern.hasMatch(draft.communeInsee.trim().toUpperCase())
-              ? t.nests.validation.commune
-              : null,
-          onChanged: (v) => update(() => draft.communeInsee = v),
+        CommuneField(
+          gazetteer: gazetteer,
+          insee: draft.communeInsee,
+          commune: commune,
+          auto: _places.isAuto(PlaceField.commune, draft.communeInsee),
+          onPick: (v) => update(() {
+            draft.communeInsee = v;
+            _places.markEdited(PlaceField.commune);
+          }),
         ),
         FormText(
           qaKey: NestsKeys.formLieuDit,

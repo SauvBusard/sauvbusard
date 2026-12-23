@@ -73,3 +73,24 @@ describe('bundle copies', () => {
     expect(Buffer.from(web).equals(app)).toBe(true);
   });
 });
+
+describe('commune search', () => {
+  it('finds communes by accent and case insensitive name prefix or postcode', () => {
+    expect(g.search('epin')[0]).toMatchObject({ insee: '88160', name: 'Épinal', postcodes: ['88000'] });
+    expect(g.search('TOUL')[0]?.insee).toBe('54528');
+    expect(g.search('54200').every((c) => c.postcodes.some((p) => p.startsWith('54200')))).toBe(true);
+    expect(g.search('54200').map((c) => c.insee)).toContain('54288');
+    expect(g.search('pont a mou')[0]?.name).toBe('Pont-à-Mousson');
+    expect(g.search('vandoeuvre')[0]?.name).toBe('Vandœuvre-lès-Nancy');
+    expect(g.search('')).toEqual([]);
+    expect(g.search('zzzz')).toEqual([]);
+    expect(g.search('autrey').map((c) => c.departement.code).sort()).toEqual(['54', '88']);
+    expect(g.search('a', 5)).toHaveLength(5);
+  });
+
+  it('lists the bundle area before neighbouring communes', () => {
+    const hits = g.search('a', 2000);
+    const firstMargin = hits.findIndex((c) => !c.core);
+    expect(hits.slice(firstMargin).every((c) => !c.core)).toBe(true);
+  });
+});

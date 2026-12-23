@@ -17,6 +17,8 @@ class PlaceAutofill {
   bool _free(PlaceField field, String value) =>
       value.trim().isEmpty || _auto[field] == value;
 
+  void markEdited(PlaceField field) => _auto.remove(field);
+
   void observe(Place? found) {
     place = found;
     outOfArea = found == null;

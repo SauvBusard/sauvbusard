@@ -29,7 +29,8 @@
   import { uuidv7 } from './ids';
   import { emptyNest, NEST_LABEL, orderedNestErrors, toNestInput, validateNest, type NestDraft, type NestErrors, type NestField } from './nest';
   import PointMap from './PointMap.svelte';
-  import { applyPlace, emptyAutoState, isAuto, observePlace, onlinePlace, placeDiffers, suggestLocalCode, type AutoState } from './autofill';
+  import { applyPlace, emptyAutoState, isAuto, markEdited, observePlace, onlinePlace, placeDiffers, suggestLocalCode, type AutoState } from './autofill';
+  import CommuneField from './CommuneField.svelte';
   import PlaceSummary from './PlaceSummary.svelte';
   import { distanceLabel, loadGazetteer, type Gazetteer } from './places';
   import { loadFullReference, toOptions, type FullReference } from './refdata';
@@ -149,7 +150,10 @@
     }
   }
 
-  const placeCommune = $derived(gazetteer?.byInsee(draft.commune) ?? (auto.place?.commune.insee === draft.commune.trim().toUpperCase() ? auto.place.commune : null));
+  function pickCommune(insee: string) {
+    draft.commune = insee;
+    auto = markEdited(auto, 'commune');
+  }
   const lieuDitHelp = $derived(auto.place?.lieuDit && isAuto(auto, 'lieuDit', draft.lieuDit) ? `Lieu-dit le plus proche, à ${distanceLabel(auto.place.lieuDit.distanceM)} · rempli depuis la position` : undefined);
 
   async function submit(next: boolean) {
@@ -280,11 +284,11 @@
           <h2 id="s-loc">Localisation</h2>
           <CoordinateField label="Position" bind:value={draft.position} required error={errors.position} help="Cliquez sur la carte ou saisissez des coordonnées." testid={TID.nest.position} />
           <div class="two">
-            <TextField label="Commune (INSEE)" bind:value={draft.commune} error={errors.commune} inputmode="text" maxlength={5} testid={TID.nest.commune} />
+            <CommuneField {gazetteer} insee={draft.commune} fallback={auto.place?.commune ?? null} auto={isAuto(auto, 'commune', draft.commune)} error={errors.commune} onpick={pickCommune} testid={TID.nest.commune} manualTestid={TID.nest.communeInsee} />
             <TextField label="Lieu-dit" bind:value={draft.lieuDit} error={errors.lieuDit} help={lieuDitHelp} testid={TID.nest.lieuDit} />
           </div>
           {#if draft.position && gazetteer}
-            <PlaceSummary insee={draft.commune} commune={placeCommune} auto={isAuto(auto, 'commune', draft.commune)} differs={placeDiffers(auto, draft) ? auto.place : null} outOfArea={auto.outOfArea} {searching} error={onlineError} onfill={() => fill(true)} ononline={searchOnline} testid={TID.nest.place} />
+            <PlaceSummary insee={draft.commune} differs={placeDiffers(auto, draft) ? auto.place : null} outOfArea={auto.outOfArea} {searching} error={onlineError} onfill={() => fill(true)} ononline={searchOnline} testid={TID.nest.place} />
           {/if}
           <Combobox label="Milieu de nidification" bind:value={draft.habitat} options={habitatOptions} testid={TID.nest.habitat} />
         </section>

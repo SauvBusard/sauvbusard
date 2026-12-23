@@ -86,12 +86,27 @@ class _Shape {
   }
 }
 
+const _plain = {
+  'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ç': 'c', 'è': 'e', 'é': 'e',
+  'ê': 'e', 'ë': 'e', 'î': 'i', 'ï': 'i', 'ô': 'o', 'ö': 'o', 'ù': 'u',
+  'û': 'u', 'ü': 'u', 'ÿ': 'y', 'œ': 'oe', 'æ': 'ae',
+};
+
+String foldText(String text) {
+  final out = StringBuffer();
+  for (final ch in text.toLowerCase().split('')) {
+    out.write(_plain[ch] ?? ch);
+  }
+  return out.toString().replaceAll(RegExp('[^a-z0-9]+'), ' ').trim();
+}
+
 double _metresX(double lat) => 111320 * math.cos(lat * math.pi / 180);
 const _metresY = 110540.0;
 
 class Gazetteer {
   Gazetteer._(this.edition, this._shapes, this._names, this._xs, this._ys)
-      : _index = {for (final s in _shapes) s.commune.insee: s.commune};
+      : _index = {for (final s in _shapes) s.commune.insee: s.commune},
+        _folded = [for (final s in _shapes) foldText(s.commune.name)];
 
   factory Gazetteer.decode(Uint8List bytes) {
     var at = 0;
@@ -193,10 +208,27 @@ class Gazetteer {
   final Int32List _xs;
   final Int32List _ys;
   final Map<String, Commune> _index;
+  final List<String> _folded;
 
   Iterable<Commune> get communes => _shapes.map((s) => s.commune);
 
   Commune? byInsee(String insee) => _index[insee.trim().toUpperCase()];
+
+  List<Commune> search(String query, {int limit = 20}) {
+    final q = foldText(query);
+    if (q.isEmpty) return const [];
+    final hits = [
+      for (var i = 0; i < _shapes.length; i++)
+        if (_folded[i].startsWith(q) ||
+            _shapes[i].commune.postcodes.any((p) => p.startsWith(q)))
+          _shapes[i].commune,
+    ]..sort((a, b) {
+        if (a.core != b.core) return a.core ? -1 : 1;
+        final byLength = a.name.length.compareTo(b.name.length);
+        return byLength != 0 ? byLength : foldText(a.name).compareTo(foldText(b.name));
+      });
+    return hits.take(limit).toList();
+  }
 
   Place? lookup(double lat, double lon) {
     final commune = _communeAt(lat, lon);

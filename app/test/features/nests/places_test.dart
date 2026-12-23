@@ -94,6 +94,28 @@ void main() {
     });
   });
 
+  group('commune search', () {
+    test('matches name prefixes without accents or case, and postcodes', () {
+      expect(g.search('epin').first.label, 'Épinal (88000)');
+      expect(g.search('TOUL').first.insee, '54528');
+      expect(g.search('pont a mou').first.name, 'Pont-à-Mousson');
+      expect(g.search('vandoeuvre').first.name, 'Vandœuvre-lès-Nancy');
+      final byPostcode = g.search('54200', limit: 100);
+      expect(byPostcode.map((c) => c.insee), containsAll(['54528', '54288']));
+      expect(byPostcode.every((c) => c.postcodes.any((p) => p.startsWith('54200'))), isTrue);
+      expect(g.search('autrey').map((c) => c.departementCode), containsAll(['54', '88']));
+      expect(g.search(''), isEmpty);
+      expect(g.search('zzzz'), isEmpty);
+      expect(g.search('a', limit: 5), hasLength(5));
+    });
+
+    test('lists the covered départements before the margin', () {
+      final hits = g.search('a', limit: 3000);
+      final firstMargin = hits.indexWhere((c) => !c.core);
+      expect(hits.skip(firstMargin).every((c) => !c.core), isTrue);
+    });
+  });
+
   group('autofill', () {
     NestDraft blank() => NestDraft.blank('n1', 2026);
 
@@ -125,6 +147,15 @@ void main() {
       expect((d.communeInsee, d.lieuDit, d.localCode), ('54395', 'Mon champ', 'A-01'));
       expect(a.isAuto(PlaceField.commune, d.communeInsee), isFalse);
       expect(a.differs(d), isTrue);
+    });
+
+    test('a commune picked from the list stays even when it equals the automatic one', () {
+      final d = blank();
+      final a = PlaceAutofill()..apply(d, _toul, localCode: _code);
+      a.markEdited(PlaceField.commune);
+      expect(a.isAuto(PlaceField.commune, d.communeInsee), isFalse);
+      a.apply(d, _lagney, localCode: _code);
+      expect(d.communeInsee, '54528');
     });
 
     test('the explicit action overwrites commune and lieu-dit, never the local code', () {

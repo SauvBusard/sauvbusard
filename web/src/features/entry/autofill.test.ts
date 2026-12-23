@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPlace, emptyAutoState, isAuto, onlinePlace, placeDiffers, shortCommune, suggestLocalCode, type AutoValues } from './autofill';
+import { applyPlace, emptyAutoState, isAuto, markEdited, onlinePlace, placeDiffers, shortCommune, suggestLocalCode, type AutoValues } from './autofill';
 import type { Place } from './places';
 
 const commune = (insee: string, name: string) => ({ insee, name, postcodes: ['54200'], departement: { code: '54', name: 'Meurthe-et-Moselle' }, region: { code: '44', name: 'Grand Est' }, core: true });
@@ -43,6 +43,13 @@ describe('location autofill', () => {
     const noLieuDit: Place = { commune: lagney.commune, lieuDit: null };
     const { values } = applyPlace({ commune: '', lieuDit: 'Mon champ', localCode: '' }, emptyAutoState(), noLieuDit, { force: true });
     expect(values.lieuDit).toBe('Mon champ');
+  });
+
+  it('a commune picked from the list counts as a user edit, even if it equals the automatic one', () => {
+    const first = applyPlace(blank, emptyAutoState(), toul);
+    const picked = markEdited(first.state, 'commune');
+    expect(isAuto(picked, 'commune', '54528')).toBe(false);
+    expect(applyPlace(first.values, picked, lagney).values.commune).toBe('54528');
   });
 
   it('treats existing record values as user values', () => {
