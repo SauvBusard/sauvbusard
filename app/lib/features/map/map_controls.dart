@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
-import '../../core/ui/map_tiles.dart' show Basemap;
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'map_keys.dart';
@@ -179,90 +178,6 @@ class MapPeriodBar extends ConsumerWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class MapBasemapControl extends ConsumerWidget {
-  const MapBasemapControl({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sb = context.sb;
-    final c = sb.colors;
-    final basemap = ref.watch(mapFiltersProvider.select((f) => f.basemap));
-    final notifier = ref.read(mapFiltersProvider.notifier);
-    Widget item(Basemap value, String label, String key, Color swatch) {
-      final selected = basemap == value;
-      final fg = selected ? c.onPrimary : c.ink;
-      return sbQa(
-        key,
-        SbPressable(
-          onTap: () => notifier.setBasemap(value),
-          radius: SbRadius.s,
-          selected: selected,
-          semanticLabel: label,
-          excludeChildSemantics: true,
-          child: Container(
-            constraints: BoxConstraints(minHeight: 48, minWidth: sb.target),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: selected ? c.primary : Colors.transparent,
-              borderRadius: BorderRadius.circular(SbRadius.s),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 24,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: swatch,
-                    borderRadius: BorderRadius.circular(3),
-                    border: Border.all(color: fg, width: 1),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(label, style: sb.text.labelSmall.copyWith(color: fg)),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return IntrinsicWidth(
-      child: Container(
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(SbRadius.m),
-          border: Border.all(
-            color: sb.isSun ? c.lineStrong : c.line,
-            width: sb.borderWidth,
-          ),
-          boxShadow: sb.floatShadow,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            item(
-              Basemap.plan,
-              t.map.basemap.plan,
-              MapKeys.basemapPlan,
-              const Color(0xFFE3EAD3),
-            ),
-            item(
-              Basemap.ortho,
-              t.map.basemap.ortho,
-              MapKeys.basemapOrtho,
-              const Color(0xFF4F6B3A),
-            ),
-          ],
-        ),
       ),
     );
   }

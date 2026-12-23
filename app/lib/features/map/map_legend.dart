@@ -80,13 +80,6 @@ class MapLegendPanel extends ConsumerWidget {
             const SizedBox(height: 8),
             _SectionTitle(t.map.legend.layers),
             SbListRow(
-              qaKey: MapKeys.layerSectors,
-              title: t.map.legend.sectors,
-              leading: Icon(Icons.crop_square_rounded, color: c.primary),
-              switchValue: filters.sectors,
-              onSwitch: notifier.setSectors,
-            ),
-            SbListRow(
               qaKey: MapKeys.layerBlurCells,
               title: t.map.legend.blur_cells(km: km),
               subtitle: t.map.legend.blur_hint(km: km),
