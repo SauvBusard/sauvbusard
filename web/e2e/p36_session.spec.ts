@@ -217,16 +217,16 @@ test('P36 Session web, double authentification, états du compte @web', async ({
   })
 
   const api = `${apiUrl}/api/v1`
-  const member = await (await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'obs_extra_1', password }) })).json()
+  const memberToken = async (): Promise<string> => (await (await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'obs_extra_1', password }) })).json()).access_token
   const foreign = crypto.randomUUID()
   const stamp = new Date(Date.now() - 60_000).toISOString()
   const created = await fetch(`${api}/observations`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${member.access_token}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${await memberToken()}`, 'content-type': 'application/json' },
     body: JSON.stringify({ id: foreign, created_at: stamp, updated_at: stamp, observed_at: stamp, lat: 48.69012, lon: 6.18234, location_source: 'gps', species: 'cyaneus', sex: 'male', breeding_index: 0, tag_status: 'undefined', melanistic: false, count: 1, notes: '' }),
   })
   expect(created.status).toBe(201)
-  const memberSees = async () => (await fetch(`${api}/observations/${foreign}`, { headers: { authorization: `Bearer ${member.access_token}` } })).status
+  const memberSees = async () => (await fetch(`${api}/observations/${foreign}`, { headers: { authorization: `Bearer ${await memberToken()}` } })).status
 
   await step('P36.17', 'Admin sans 2FA : corbeille d’autrui expliquée avant le clic', async () => {
     await page.keyboard.press('Escape')
@@ -259,7 +259,7 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await tid(page, 'grid.editor').press('Enter')
     await expect(tid(page, `grid.cell.${foreign}.count`)).toHaveText('5')
     await expect(page.getByText('Modification non autorisée.')).toHaveCount(0)
-    const record = await (await fetch(`${api}/observations/${foreign}`, { headers: { authorization: `Bearer ${member.access_token}` } })).json()
+    const record = await (await fetch(`${api}/observations/${foreign}`, { headers: { authorization: `Bearer ${await memberToken()}` } })).json()
     expect(record.count).toBe(5)
     expect(record.author_pseudonym).toBe('obs_extra_1')
   })
