@@ -9,6 +9,7 @@ export const TID = {
   block: 'panel.block',
   copyLink: 'panel.copy_link',
   trash: 'panel.trash',
+  trashMfa: 'panel.trash_mfa',
   sendToPhone: 'panel.send_to_phone',
   phoneDialog: 'panel.phone.dialog',
   qr: 'panel.qr',

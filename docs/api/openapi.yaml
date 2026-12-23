@@ -12,7 +12,7 @@ info:
     Accounts (docs/domain/reference.md "Comptes"): no email is ever sent or stored; login is the pseudonym. Every bearer route other than `/me`,
     `/me/*` and `/auth/*` returns 403 `account_pending` for a pending account and 403 `account_deletion_pending` during an account deletion grace period;
     status and role are re-read from the database on every request. Every `/admin/*` route, `PUT /admin/users/{id}/role`, sector writes and admin
-    deletions of others' content require an admin whose session was opened with 2FA (JWT claim `mfa`), otherwise 403 `mfa_enrolment_required`.
+    edits and deletions of others' content require an admin whose session was opened with 2FA (JWT claim `mfa`), otherwise 403 `mfa_enrolment_required`.
     An admin without such a session has no edit right on others' content and sees farmer contacts only as an observer does. Positions are exact for every active account (membership verified with the LPO card at validation).
     An access token dies with its session: once the refresh family is revoked (logout, password change or recovery, 2FA change, suspension), the token returns 401.
     Deletions (observations, nests, visits, chicks, photos, videos) move the item to a 90-day trash (`deleted_at`); see the /trash routes.
@@ -202,7 +202,7 @@ paths:
       operationId: refresh
       description: |
         Rotates the refresh token (body) or the `sb_refresh` cookie (web session: empty body, header `X-Requested-With: sauvbusard`, Origin in CORS_ORIGINS).
-        Reusing a revoked token revokes its whole family and returns 401 `refresh_reused`. Expired or unknown token returns 401 `refresh_invalid`.
+        Reusing a revoked token revokes its whole family and returns 401 `refresh_reused`, except within 10 seconds of its rotation while the family still has an active token: a new pair is then issued in the same family (lost response, page reload during a refresh). Expired or unknown token returns 401 `refresh_invalid`.
         Refresh does not ask for 2FA again: an installed app keeps working offline and online for the 30-day sliding life of its family. A `rejected`
         or `suspended` account gets 403 and its families are revoked.
       requestBody:
@@ -1001,7 +1001,7 @@ paths:
       tags: [observations]
       operationId: putObservation
       description: |
-        Full replace by its author, last-write-wins on `updated_at`. Older or equal `updated_at` returns 409 `stale` with `Problem.server_record`.
+        Full replace by its author or an admin with a 2FA session (author unchanged, `content_updated` event), last-write-wins on `updated_at`. Older or equal `updated_at` returns 409 `stale` with `Problem.server_record`.
         With `If-Match` (desktop web): applied only when the stored `updated_at` equals the given version, the body `updated_at` is ignored and the server
         sets `updated_at = max(now, stored + 1 ms)`; a mismatch returns 412 `stale` with `server_record`.
       parameters:
@@ -1025,7 +1025,7 @@ paths:
     delete:
       tags: [observations]
       operationId: deleteObservation
-      description: Moves to the trash by its author (`deleted_at = updated_at = now`), restorable for 90 days via /trash/observation/{id}/restore or by pushing it with `deleted_at = null` and a newer `updated_at`. Idempotent.
+      description: Moves to the trash by its author or an admin with a 2FA session (403 `mfa_enrolment_required` otherwise; `content_deleted` event) (`deleted_at = updated_at = now`), restorable for 90 days via /trash/observation/{id}/restore or by pushing it with `deleted_at = null` and a newer `updated_at`. Idempotent.
       responses:
         '204': { description: 'Deleted' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -3287,7 +3287,7 @@ components:
         id: { type: string, format: uuid }
         actor_id: { type: string }
         actor_pseudonym: { type: string }
-        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, sector_created, sector_updated, sector_deleted, report_dismissed, report_actioned, snapshot_refreshed, membership_card_viewed, membership_card_verified, membership_card_requested] }
+        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, content_updated, sector_created, sector_updated, sector_deleted, report_dismissed, report_actioned, snapshot_refreshed, membership_card_viewed, membership_card_verified, membership_card_requested] }
         target_type: { type: string, enum: [user, observation, nest, nest_visit, nest_chick, photo, video, sector, snapshot] }
         target_id: { type: string }
         detail: { type: object, description: 'Never contains a password, code, secret, membership card image, storage key or anything read on a card. `user_approved` adds `membership_card` (`verified` or `not_required`)' }

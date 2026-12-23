@@ -177,7 +177,7 @@ Connecté `obs_alice`.
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Onglet Carte : marqueurs et regroupement | Étape réussie | `shell.nav.map`, `map.view`, `map.count`, `map.cluster` |
+| 1 | Onglet Carte : marqueurs et regroupement | Logo « LPO Meurthe-et-Moselle, Meuse, Vosges, partenaire » visible sous la barre du haut ; marqueurs et regroupement | `shell.nav.map`, `map.view`, `app.partner_logo`, `map.count`, `map.cluster` |
 | 2 | Ouvrir la légende | Statuts de nid et espèces ; ni « Secteurs » (déplacé dans Calques) ni ligne de mailles floutées | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.species.pygargus` |
 | 3 | Décocher Busard cendré | Étape réussie | `map.layer.species.pygargus` |
 | 4 | Décocher les nids puis cocher Protégé | Étape réussie | `map.layer.nests`, `map.layer.nest_status.protected` |
@@ -190,7 +190,7 @@ Connecté `obs_alice`.
 | 11 | API : secteurs refusés sans compte (décision du propriétaire du 2026-12-22 : données réservées aux membres validés) | 401 `unauthorized` | — |
 | 12 | Ouvrir la légende puis la fermer par gestes : glisser la poignée vers le haut (plein écran) puis vers le bas ; rouvrir, toucher la carte au-dessus ; rouvrir, retour Android | Plein écran : la croix reste visible et ne chevauche aucune rangée ; chaque geste ferme la légende et rend le bouton « Filtres » ; le retour ne quitte pas la carte | `map.legend.toggle`, `map.legend.panel`, `map.legend.handle`, `map.legend.close`, `map.count`, `map.view` |
 
-Test widget `map_screen_test.dart` : sur 360 × 640, la vignette bascule le fond en un appui, la feuille « Calques » l'affiche sélectionné (sémantique « sélectionné ») et le choix survit à un redémarrage de l'app ; goldens `map_layers_sheet_*` (clair, sombre, plein soleil, texte 200 %). Test widget `map_legend_test.dart` : la légende est une feuille glissante (moitié, plein écran) ; glisser l'en-tête ou le contenu vers le bas, toucher la carte hors de la feuille, le retour Android, la croix ou l'action « Fermer la légende » de la poignée (lecteur d'écran) la ferment ; glisser vers le haut l'agrandit, un appui sur la poignée la ramène à moitié ; sur 320 × 640 et 360 × 640, texte 100 % et 200 %, clair, sombre, plein soleil, la croix (icône 24 px, cible 48 px, en haut à droite de l'en-tête) ne chevauche aucune rangée de la légende, y compris en plein écran. Test widget `map_layout_test.dart` : sur 320 × 640, 360 × 640 et 412 × 892, en texte 100 % et 200 %, la carte « Filtres » reste à au moins 12 px de la colonne de droite (vignette et « Ma position »), sans chevauchement.
+Test widget `map_screen_test.dart` : sur 360 × 640, la vignette bascule le fond en un appui, la feuille « Calques » l'affiche sélectionné (sémantique « sélectionné ») et le choix survit à un redémarrage de l'app ; goldens `map_layers_sheet_*` (clair, sombre, plein soleil, texte 200 %). Test widget `map_legend_test.dart` : la légende est une feuille glissante (moitié, plein écran) ; glisser l'en-tête ou le contenu vers le bas, toucher la carte hors de la feuille, le retour Android, la croix ou l'action « Fermer la légende » de la poignée (lecteur d'écran) la ferment ; glisser vers le haut l'agrandit, un appui sur la poignée la ramène à moitié ; sur 320 × 640 et 360 × 640, texte 100 % et 200 %, clair, sombre, plein soleil, la croix (icône 24 px, cible 48 px, en haut à droite de l'en-tête) ne chevauche aucune rangée de la légende, y compris en plein écran. Test widget `partner_logo_band_test.dart` : sur 320 × 640 et 360 × 640, en texte 100 % et 200 %, le bandeau du logo partenaire (`app.partner_logo`) reste sous la barre du haut, sans chevauchement avec l'aide, l'état de synchronisation et l'avatar. Test widget `map_layout_test.dart` : sur 320 × 640, 360 × 640 et 412 × 892, en texte 100 % et 200 %, la carte « Filtres » reste à au moins 12 px de la colonne de droite (vignette et « Ma position »), sans chevauchement.
 
 Les secteurs, les observations et les nids de la carte sont demandés avec la session ; test widget `stats_members_only_test.dart` : un 403 `account_*` affiche l'explication « Réservé aux membres validés » (`map.members_only`) et vide les caches de la carte et des secteurs.
 
@@ -368,7 +368,7 @@ Connecté en `obs_alice` (les données sont réservées aux membres validés).
 | 6 | Jeton d'accès expiré : Mes saisies reste affiché | `auth.login.screen` absent | `shell.nav.mine`, `mine.list` |
 | 7 | Refresh révoqué : Session expirée puis reprise de la synchro | Étape réussie | `shell.sync_now`, `auth.login.screen`, `auth.session_expired`, `shell.nav.map` |
 | 8 | Réseau coupé : connexion | « Pas de connexion réseau » | `auth.error`, `shell.nav.map` |
-| 9 | Erreur 500 sur /sync/push | « Synchro impossible, nouvel essai plus tard » | `shell.sync_now`, `sync.status` |
+| 9 | Erreur 500 sur /sync/push (saisie rapide une fois finie la synchro qui suit la connexion) | « Synchro impossible, nouvel essai plus tard » | `shell.sync_now`, `sync.status` |
 
 ### P22 Conflit entre deux appareils — app
 
@@ -419,7 +419,7 @@ Connecté `obs_alice`.
 | 7 | API : fichiers vidéo invalides | Étape réussie | — |
 | 8 | API : limites et erreurs d'envoi | Étape réussie | — |
 | 9 | Nid : deux vidéos au plus | `nest_detail.video.add` absent | `shell.nav.nests`, `nests.new`, `nest_form.screen`, `nest_form.save`, `nest_detail.screen`, `nest_detail.video.source.camera`, `nest_detail.video.<id>`, `nest_detail.video.limit` |
-| 9b | Nid : supprimer une vidéo puis annuler | Étape réussie | `nest_detail.video.1.delete`, `nest_detail.video.confirm`, `nest_detail.video.1`, `nest_detail.undo` |
+| 9b | Nid : une fois les deux vidéos envoyées, supprimer la 2e puis annuler | La vidéo revient et reste après la synchro, même si l'annulation tombe pendant l'envoi de la suppression | `nest_detail.video.1.delete`, `nest_detail.video.confirm`, `nest_detail.video.1`, `nest_detail.undo` |
 | 10 | Quota de vidéos atteint | Étape réussie | — |
 | 11 | L'app affiche le refus de quota | « Vidéo refusée » | `capture.fab`, `capture.screen`, `capture.video.add`, `capture.video.source.camera`, `capture.video.thumb`, `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.item.<id>`, `obs_detail.video.0.sync` |
 
@@ -458,7 +458,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 4 | Saisir en attendant : badge 1 | Étape réussie | `pending.status`, `pending.capture`, `capture.screen`, `capture.save`, `capture.saved` |
 | 5 | API : compte en attente (`/observations`, `/sync/push`, `/sectors`, `/stats/summary`, `/exports/observations.csv`) | 403 `account_pending` partout | — |
 | 6 | Validation par l'administrateur puis rafraîchissement | Étape réussie | `pending.refresh`, `shell.nav.map` |
-| 7 | Compte refusé | « Compte refusé : Compte de test refusé » | `shell.nav.settings`, `settings.logout`, `account.blocked.screen`, `auth.error`, `account.blocked.logout`, `auth.login.screen` |
+| 7 | Compte refusé | « Compte refusé : Compte de test refusé », un seul message d'erreur (l'écran de connexion qui sort ne le répète pas) | `shell.nav.settings`, `settings.logout`, `account.blocked.screen`, `auth.error`, `account.blocked.logout`, `auth.login.screen` |
 | 8 | Compte suspendu | Étape réussie | `account.blocked.screen` |
 
 
@@ -619,9 +619,10 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | 2 | `admin_dan`, bon mot de passe ; code faux saisi ; code juste collé « 123 456 » | Étape « Code de l'application d'authentification » : un seul champ `autocomplete="one-time-code"`, `inputmode="numeric"`, `pattern="[0-9]*"`, `maxlength="6"`, `name="totp"`, champ caché `username` = `admin_dan` ; chaque code part seul au 6ᵉ chiffre ; code faux → « Code incorrect » ; code collé avec l'espace → `/carte`, groupe Administration avec pastilles | `auth.mfa.screen`, `auth.mfa.code`, `auth.mfa.username`, `auth.error`, `sidebar.group.admin` |
 | 3 | (test) Lire cookies et stockage du navigateur | `sb_refresh` `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth` ; aucun jeton dans `localStorage` ni `sessionStorage` ; aucune clé `sb.u.*` contenant une coordonnée | — |
 | 4 | Recharger la page | Toujours connecté, même vue | `topbar.account` |
+| 4b | (test) Pendant qu'un rafraîchissement automatique part, le serveur le traite (jeton tourné) mais la réponse est perdue ; recharger la page tout de suite | Toujours connecté (le rechargement présente l'ancien cookie, accepté pendant la courte tolérance) ; aucun `refresh_reused` dans `server.log` | `topbar.account` |
 | 5 | Ouvrir un second onglet sur `/nids` ; (test) pendant 30 s (`ACCESS_TOKEN_TTL_S=5`) les deux onglets font des requêtes | Les deux restent connectés ; (test) aucun `refresh_reused` dans `server.log`, une seule famille | `ws.table` |
 | 6 | Onglet 1 : menu du compte > « Se déconnecter » | Onglet 2 affiche la connexion en moins de 2 s | `topbar.account`, `account.logout`, `auth.login.screen` |
-| 7 | (test) `/auth/refresh` avec l'ancien cookie ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
+| 7 | (test) `/auth/refresh` avec l'ancien cookie (accepté pendant 10 s après la rotation, puis 401) ; avec un cookie valide sans `X-Requested-With` ; avec une `Origin` absente de `CORS_ORIGINS` | 401 ; refusé ; refusé | — |
 | 8 | Se connecter `obs_ancien` | Écran bloquant « Nouvelle politique de confidentialité », aucune navigation ; « J'accepte » → `/carte` | `gate.consent`, `gate.consent.accept`, `ws.map` |
 | 9 | Se connecter `obs_regles` | Écran des nouvelles règles ; « J'accepte » → `/carte` | `gate.terms`, `gate.terms.accept` |
 | 10 | Se connecter `obs_suspendu` (puis `obs_refuse`, étape 10b) | « Compte suspendu » ; pour `obs_refuse` : « Compte refusé : Compte de test refusé » (le seed est généré à la date du jour par `qa/run.sh`, la rétention ne le supprime pas) | `auth.error` |
@@ -631,6 +632,9 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | 14 | Se déconnecter ; se connecter `obs_alice` sans cocher « Rester connecté » ; (test) lire le cookie | `sb_refresh` expire dans 24 h ; aucune coupure après 2 h d'inactivité | `auth.login.remember` |
 | 15 | Se déconnecter ; se connecter `obs_alice` en cochant « Rester connecté » ; (test) lire le cookie, puis rafraîchir | `sb_refresh` expire dans 30 jours, repoussé de 30 jours à chaque rafraîchissement | `auth.login.remember` |
 | 16 | `admin_dan` (session 2FA) : palette, « Actualiser les données » ; puis `obs_alice` : palette, taper « actualiser » | Toast « Actualisation des données lancée. » ; pour `obs_alice`, l'action n'existe pas | `palette.action.refresh_snapshot`, `toast` |
+| 17 | (test) `obs_extra_1` crée par l'API une observation hors reproduction (indice 0) ; `admin_sans2fa` : `/observations`, cocher cette ligne, survoler « Mettre à la corbeille » | Indice affiché « – » (hors reproduction) ; bouton désactivé, infobulle « Double authentification requise pour modifier ou mettre à la corbeille le contenu des autres membres » ; lien « Activer la double authentification » vers `/compte/securite` ; fiche de l'observation, « Plus d'actions » : « Modifier ou mettre à la corbeille : activer la double authentification » à la place de « Mettre à la corbeille » ; (test) l'observation reste visible de son auteur | `grid.check.<id>`, `grid.cell.<id>.breeding_index`, `ws.actions.trash`, `ws.actions.enable_mfa`, `panel.more`, `panel.trash` (absent), `panel.trash_mfa` |
+| 18 | `admin_dan` (session 2FA) : double-clic sur l'effectif de cette observation de `obs_extra_1`, taper `5`, `Entrée` | Cellule à 5, aucun « Modification non autorisée. » ; (test) l'auteur lit `count = 5`, auteur toujours `obs_extra_1` ; (test serveur) `updated_by` = l'admin et un `admin_events` `content_updated` | `grid.cell.<id>.count`, `grid.editor` |
+| 19 | `admin_dan` : cocher la même ligne, « Mettre à la corbeille », confirmer ; puis « Corbeille » : « Supprimer définitivement » | Ligne retirée, toast « … mis à la corbeille », aucun « Modification non autorisée. » ; (test) `GET /observations/<id>` par l'auteur → 404 ; ligne retirée de la corbeille | `ws.actions.trash`, `confirm.ok`, `toast`, `admin.trash.purge.<type>.<id>`, `admin.confirm.typed`, `admin.confirm` |
 
 ### P37 Espace carte : carte et tableau synchronisés — web
 
@@ -941,7 +945,7 @@ Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 27.
 | 6 | Jeton de session rejeté (expiré côté serveur) puis ouvrir l'analyse | Une réponse 401 `unauthorized`, renouvellement du jeton, reprise avec un nouveau jeton, tuiles affichées sans action de l'utilisateur | `analysis.screen` |
 | 7 | Se déconnecter ; `Précédent` ; `Suivant` ; se reconnecter | Le worker DuckDB est arrêté ; ni retour arrière ni avance n'affichent de données (connexion) ; la reconnexion refait les requêtes | `topbar.account`, `account.logout`, `auth.login.screen`, `analysis.screen` (absent) |
 | 8 | Deux onglets connectés ; déconnexion dans l'un | L'autre onglet passe à la connexion, sans donnée, worker DuckDB arrêté | `auth.login.screen` |
-| 9 | Session morte (refus du renouvellement) puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
+| 9 | Session morte (refus du renouvellement), posée une fois terminées les requêtes de fond de `/compte` (`/me/trash`, `/me/views`), puis « Tableau de bord » | Redirection vers `/connexion?suite=%2Fanalyse` ; après reconnexion, retour sur `/analyse` avec les tuiles | `auth.login.screen`, `analysis.screen` |
 | 10 | Compte suspendu pendant la session, puis ouvrir l'analyse | « Accès aux données non autorisé » (403 `account_suspended`), lien vers le compte, aucune donnée | `app.error`, `app.error.account` |
 | 11 | Requêtes snapshot coupées (hors ligne), ouvrir l'analyse ; rétablir et « Réessayer » | « Connexion impossible… » puis tuiles | `app.error`, `analysis.screen` |
 | 20 | `obs_alice` : Compte > Sécurité, section « Jetons d'accès » | Texte « lecture seule » ; état vide ; « Créer un jeton » actif | `account.tokens`, `account.tokens.empty`, `account.tokens.create` |
@@ -1303,7 +1307,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Masquage : effets, discrétion, autres appareils, hors ligne, levée | P33 |
 | Modération : file, compteurs, sans suite, corbeille, suspension, journal, restauration admin, téléphone | P33, P34 |
 | Web : accueil public, navigation, barre latérale, fil d'Ariane, palette, raccourcis | P35 |
-| Web : session à cookie de tous les rôles, 2FA, rechargement, plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données | P36 |
+| Web : session à cookie de tous les rôles, 2FA, rechargement (dont pendant un rafraîchissement), plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données, modification et corbeille du contenu d'autrui par un admin (2FA exigée) | P36 |
 | Web : carte et tableau synchronisés, sélection multiple, rectangle, filtres, fonds et couches, lien de vue | P37 |
 | Web : tableaux denses, tri multiple, colonnes, densité, vues enregistrées, export CSV, clavier, virtualisation | P38 |
 | Web : saisie au bureau, formats de coordonnées, enregistrer et nouvelle, édition en ligne, annulation, conflit 412, modification en lot, saisie en série | P39 |
@@ -1337,7 +1341,7 @@ Chaque case renvoie à l'étape qui la vérifie. Toute position est exacte pour 
 | Nid d'autrui : position et champs | — | exacts, sans contact (P40.9) | exacts + contact (P40.1) | exacts, sans contact (P45.5) | exacts, sans contact | exacts + contact |
 | Observation sensible d'autrui | — | exacte, avec notes (P44.12) | exacte | exacte | exacte | exacte |
 | Recherche par champ localisant | — | tous les nids (P45.3) | tous les nids (P45.4) | tous les nids | oui | oui |
-| Modifier, supprimer | — | ses éléments (P39.11) | ses éléments + transitions du secteur (P40.8) | ses éléments | tout | tout |
+| Modifier, supprimer | — | ses éléments (P39.11) | ses éléments + transitions du secteur (P40.8) | ses éléments | ses éléments ; contenu d'autrui : activation 2FA demandée (P36.17) | tout, observations d'autrui comprises : modifier (P36.18), corbeille (P36.19) |
 | Bordereau exact | — | oui, journalisé | oui, journalisé (P40.7) | oui (P45.5) | oui | oui |
 | Export CSV d'un tableau | — | sans contact | sans contact (P45.6) | sans contact | sans contact | sans contact |
 | Administration | non → connexion (P45.1) | refusé (P45.2) | refusé | refusé | activation 2FA requise (P45.7) | oui (P32.2) |

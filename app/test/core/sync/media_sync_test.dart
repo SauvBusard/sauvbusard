@@ -55,6 +55,26 @@ Map<String, Object?> _emptyPull() => {
   'has_more': false,
 };
 
+class _HookAdapter implements HttpClientAdapter {
+  _HookAdapter(this.inner, this.before);
+
+  final HttpClientAdapter inner;
+  final Future<void> Function(RequestOptions options) before;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    await before(options);
+    return inner.fetch(options, requestStream, cancelFuture);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 class _Harness {
   _Harness({this.chunkBytes = videoChunkBytes, AppDatabase? database}) {
     db = database ?? memoryDatabase();
@@ -87,9 +107,14 @@ class _Harness {
   Map<String, Object?>? pullBody;
   bool online = true;
   bool Function(RequestOptions options)? failWhen;
+  Future<void> Function(RequestOptions options)? beforeFetch;
 
   SyncService newService() {
-    final dio = buildDio('http://test/api/v1')..httpClientAdapter = adapter;
+    final dio = buildDio('http://test/api/v1')
+      ..httpClientAdapter = _HookAdapter(
+        adapter,
+        (options) async => beforeFetch?.call(options),
+      );
     final tokens = TokenManager(
       store: MemoryTokenStore(),
       refreshDio: buildDio('http://test/api/v1'),
@@ -226,6 +251,51 @@ void main() {
     expect(h.server.ready, isTrue);
     expect(file.existsSync(), isFalse);
     expect((await h.video()).readyAt, isNotNull);
+  });
+
+  test(
+    'a video deleted during its upload stops and is removed from the server',
+    () async {
+      final h = _Harness(chunkBytes: 4);
+      addTearDown(h.dispose);
+      final file = await h.addVideo(_bytes(10));
+      h.server.override = (options) =>
+          options.method == 'DELETE' ? reply(204, null) : null;
+      h.beforeFetch = (options) async {
+        if (options.method == 'PUT' && h.server.chunks == 1) {
+          await (h.db.delete(h.db.videosLocal)).go();
+        }
+      };
+
+      await h.service.syncNow();
+
+      expect(h.server.ranges, ['bytes 0-3/10', 'bytes 4-7/10']);
+      expect(h.requests('DELETE', '/videos/$_videoId'), hasLength(1));
+      expect(await h.db.select(h.db.videosLocal).get(), isEmpty);
+      expect(h.progress.last, (_videoId, null));
+      expect(h.phases.last, SyncPhase.upToDate);
+      expect(file.existsSync(), isTrue);
+    },
+  );
+
+  test('a video deleted while its local file disappears mid-upload is abandoned without error', () async {
+    final h = _Harness(chunkBytes: 4);
+    addTearDown(h.dispose);
+    final file = await h.addVideo(_bytes(10));
+    h.server.override = (options) =>
+        options.method == 'DELETE' ? reply(204, null) : null;
+    h.beforeFetch = (options) async {
+      if (options.method == 'PUT' && h.server.chunks == 0) {
+        await (h.db.update(h.db.videosLocal))
+            .write(VideosLocalCompanion(deletedAt: Value(_t0)));
+        file.deleteSync();
+      }
+    };
+
+    await h.service.syncNow();
+
+    expect(h.requests('DELETE', '/videos/$_videoId'), hasLength(1));
+    expect(h.phases.last, SyncPhase.upToDate);
   });
 
   test('a finalisation that failed after the last byte is retried by resending the last chunk', () async {
@@ -511,6 +581,33 @@ void main() {
     expect(await h.db.select(h.db.videosLocal).get(), isEmpty);
   });
 
+  test('a video restored while its server deletion is in flight is kept and restored on the server', () async {
+    final h = _Harness();
+    addTearDown(h.dispose);
+    await h.addVideo(_bytes(10));
+    await (h.db.update(
+      h.db.videosLocal,
+    )).write(VideosLocalCompanion(readyAt: Value(_t0), deletedAt: Value(_t0)));
+    h.server.override = (options) =>
+        options.method == 'DELETE' || options.uri.path.endsWith('/restore')
+        ? reply(204, null)
+        : null;
+    h.beforeFetch = (options) async {
+      if (options.method == 'DELETE') {
+        await (h.db.update(h.db.videosLocal))
+            .write(const VideosLocalCompanion(deletedAt: Value(null)));
+      }
+    };
+
+    await h.service.syncNow();
+
+    expect(h.requests('DELETE', '/videos/$_videoId'), hasLength(1));
+    expect(h.requests('POST', '/trash/video/$_videoId/restore'), hasLength(1));
+    final kept = await h.video();
+    expect(kept.deletedAt, isNull);
+    expect(kept.readyAt, isNotNull);
+  });
+
   group('photos', () {
     Future<void> addPhoto(_Harness h, {Uint8List? thumb}) async {
       await h.db.observationsDao.saveLocal(
@@ -582,6 +679,35 @@ void main() {
         expect(row.thumb, isNull);
       },
     );
+
+    test('a photo restored while its server deletion is in flight is kept and restored on the server', () async {
+      final h = _Harness();
+      addTearDown(h.dispose);
+      await addPhoto(h);
+      await (h.db.update(h.db.photosLocal)).write(
+        PhotosLocalCompanion(uploadedAt: Value(_t0), deletedAt: Value(_t0)),
+      );
+      h.server.override = (options) =>
+          options.method == 'DELETE' || options.uri.path.endsWith('/restore')
+          ? reply(204, null)
+          : null;
+      h.beforeFetch = (options) async {
+        if (options.method == 'DELETE') {
+          await (h.db.update(h.db.photosLocal))
+              .write(const PhotosLocalCompanion(deletedAt: Value(null)));
+        }
+      };
+
+      await h.service.syncNow();
+
+      expect(h.requests('DELETE', '/photos/$_photoId'), hasLength(1));
+      expect(
+        h.requests('POST', '/trash/photo/$_photoId/restore'),
+        hasLength(1),
+      );
+      final kept = (await h.db.observationsDao.photos(_obsId)).single;
+      expect(kept.deletedAt, isNull);
+    });
 
     test('a refused photo is removed and announced', () async {
       final h = _Harness();

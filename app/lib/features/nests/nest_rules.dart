@@ -1,9 +1,10 @@
 import '../../core/api/models.dart';
 import '../../core/reference/codes.dart' as codes;
+import '../content_rules.dart';
 import 'nest_record.dart';
 
 bool hasSectorAuthority(Me me, NestRecord nest) {
-  if (me.isAdmin) return true;
+  if (canEditAnyContent(me)) return true;
   final sector = nest.sectorId;
   return me.role == 'coordinator' &&
       sector != null &&
