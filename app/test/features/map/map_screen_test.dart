@@ -119,7 +119,8 @@ void main() {
     await tapKey(tester, MapKeys.layerNestStatus('protected'));
     expect(_countText(tester), 'Observations : 2 · Nids : 1');
 
-    await tapKey(tester, MapKeys.legendToggle);
+    await tapKey(tester, MapKeys.legendClose);
+    expect(qa(MapKeys.legendPanel), findsNothing);
     expect(find.text('SECTOR_NORD'), findsNothing);
     await tapKey(tester, MapKeys.layers);
     await tapKey(tester, MapKeys.layerSectors);

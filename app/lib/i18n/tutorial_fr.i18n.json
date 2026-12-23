@@ -134,7 +134,7 @@
       },
       "legend_close": {
         "title": "Revenir à la carte",
-        "body": "Touchez à nouveau pour fermer la légende. Vos filtres restent actifs."
+        "body": "Touchez la croix, faites glisser la légende vers le bas ou touchez la carte pour la fermer. Vos filtres restent actifs."
       },
       "position": {
         "title": "Ma position",

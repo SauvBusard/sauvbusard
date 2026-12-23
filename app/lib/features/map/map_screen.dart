@@ -125,6 +125,16 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     });
   }
 
+  void _openLegend() {
+    setState(() {
+      _legendOpen = true;
+      _selected = null;
+    });
+    ref.read(onboardingProvider.notifier).markTask(FirstStepTask.legend);
+  }
+
+  void _closeLegend() => setState(() => _legendOpen = false);
+
   Future<void> _openStack(
     MapGroup group,
     Set<String> pending,
@@ -250,6 +260,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 backgroundColor: c.surfaceSunken,
                 onTap: (_, _) {
                   if (_selected != null) _select(null);
+                  if (_legendOpen) _closeLegend();
                 },
                 onPositionChanged: (_, hasGesture) {
                   if (hasGesture) _stopFollowing();
@@ -386,8 +397,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               ),
             ),
           ),
-        if (_legendOpen)
-          Positioned.fill(child: MapLegendPanel(blurGridM: gridM)),
         Positioned(
           top: 8,
           left: 0,
@@ -431,6 +440,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             ],
           ),
         ),
+        if (_legendOpen)
+          Positioned.fill(
+            child: MapLegendPanel(
+              blurGridM: gridM,
+              countText: countText,
+              onClose: _closeLegend,
+            ),
+          ),
         if (remote.hasError && !remote.hasValue)
           Positioned(
             left: 8,
@@ -441,7 +458,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 : SbErrorState(
                     title: t.map.load_error,
                     retryLabel: t.common.retry,
-                    onRetry: () => ref.read(remoteMapProvider.notifier).refresh(),
+                    onRetry: () =>
+                        ref.read(remoteMapProvider.notifier).refresh(),
                   ),
           ),
         Positioned(
@@ -454,29 +472,20 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Flexible(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: MapFilterPill(
-                          open: _legendOpen,
-                          active: filters.hasLayerFilters,
-                          countText: countText,
-                          onTap: () {
-                            setState(() {
-                              _legendOpen = !_legendOpen;
-                              if (_legendOpen) _selected = null;
-                            });
-                            if (_legendOpen) {
-                              ref.read(onboardingProvider.notifier).markTask(FirstStepTask.legend);
-                            }
-                          },
+                if (!_legendOpen)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Flexible(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: MapFilterPill(
+                            active: filters.hasLayerFilters,
+                            countText: countText,
+                            onTap: _openLegend,
+                          ),
                         ),
                       ),
-                    ),
-                    if (!_legendOpen) ...[
                       const SizedBox(width: 12),
                       Column(
                         mainAxisSize: MainAxisSize.min,
@@ -487,8 +496,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         ],
                       ),
                     ],
-                  ],
-                ),
+                  ),
                 if (selected != null) ...[
                   const SizedBox(height: 8),
                   MapPopup(

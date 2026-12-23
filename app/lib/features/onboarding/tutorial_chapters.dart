@@ -222,7 +222,7 @@ final List<ChapterDef> tutorialChapters = [
       ),
       TourStep(
         id: 'legend_close',
-        targets: const [MapKeys.legendToggle],
+        targets: const [MapKeys.legendClose],
         title: () => t.tutorial.steps.map.legend_close.title,
         body: () => t.tutorial.steps.map.legend_close.body,
         action: StepAction.tap,

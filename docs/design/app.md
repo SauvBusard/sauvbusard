@@ -569,7 +569,7 @@ Composants :
 - **Commande de fond** (colonne droite, haut) : segment vertical 2 × 48 px « Plan » / « Photo », vignette 24 px du fond au-dessus du libellé.
 - **Position** (colonne droite, bas, 56 × 56, à 16 px au-dessus de la barre) : appui = centrer ; second appui = suivre le cap (icône change), troisième = libre. Point bleu = `#1D5E86` 14 px, anneau blanc 3 px, halo de précision `#1D5E86` à 12 %.
 - **Bouton Filtres + compteur** (bas gauche) : pilule `surface` 48 px « ▤ Filtres · Observations : 203 · Nids : 12 » (la sous-chaîne `Observations : 203` est conservée pour `map.count`, P08 en lit le motif). Un point `accent` sur l'icône signale des filtres actifs hors période.
-- **Panneau Filtres et légende** (`map.legend.panel`, `SbPanel` non modal, 55 % de la hauteur, extensible à 90 %) : la carte reste visible et manipulable au-dessus ; le bouton Filtres devient « ✕ Fermer » à la même place (`map.legend.toggle`, même clé, bascule).
+- **Panneau Filtres et légende** (`map.legend.panel`, feuille glissante non modale façon Google Maps, 55 % de la hauteur, extensible à 92 %) : poignée `map.legend.handle` (glisser vers le haut pour agrandir, vers le bas pour fermer ; actions lecteur d'écran « Agrandir » / « Fermer la légende »), en-tête titre + compteur `map.count` + petite croix `map.legend.close` (icône 24 px, cible 48 px, en haut à droite, hors du contenu) ; le contenu défile dans la feuille ; toucher la carte au-dessus ou le retour Android ferment la légende ; le bouton « Filtres » (`map.legend.toggle`) est masqué tant qu'elle est ouverte.
 
 ```
 │ ───── (poignée)                                 │
@@ -1073,7 +1073,7 @@ Principe : **toutes les clés existantes sont conservées** (liste de `app/lib/f
 | `deletion.erase_now.dialog.confirm`, `.cancel` | dialogue de confirmation sans clé | boutons « Effacer » et « Annuler » du dialogue ouvert par `deletion.erase_now` | P31.10 |
 | `capture.species`, `capture.sex`, `capture.behaviour`, `capture.tag_status` | champ qui ouvre une feuille | en-tête inerte « Libellé · Valeur » | `chooseOption` n'appuie sur le champ que si l'option n'est pas visible ; `expectTextIn` inchangé |
 | `capture.species.option.macrourus`, `.maillardi` | dans la feuille | derrière « + Pâle, Maillard » (`capture.species.more`) | `chooseOption` : si l'option est absente, appuyer `capture.species.more` |
-| `map.legend.toggle` / `map.legend.panel` | bouton + panneau de liste | bouton « Filtres » + panneau non modal | aucun : la bascule reste au même endroit, le panneau ne bloque pas la carte |
+| `map.legend.toggle` / `map.legend.panel` | bouton + panneau de liste | bouton « Filtres » + feuille glissante non modale | aucun : fermeture par geste, croix, appui sur la carte ou retour ; le panneau ne bloque pas la carte |
 | `map.count` | texte dans la carte de filtres | texte dans la pilule « Filtres » | le motif `Observations : \d{3}` est conservé |
 | `map.popup` / `.open` / `.close` | bulle flottante | carte d'aperçu en bas | texte contient espèce, date, auteur, « Score » |
 | `nests.new` | bouton flottant « + + Nid » | bouton étendu « Nouveau nid » | aucun |
