@@ -212,6 +212,7 @@ jobs:
       BUILD_NUMBER: ${{ inputs.build_number }}
       API_BASE_URL: ${{ vars.API_BASE_URL || 'https://api-bird.bb-bbb.com' }}
       BUNDLE_GEMFILE: ${{ github.workspace }}/app/ios/fastlane/Gemfile
+      IOS_DIR: ${{ github.workspace }}/app/ios
     steps:
       - name: Validate inputs
         run: |

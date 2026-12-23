@@ -4,7 +4,7 @@ platform :ios do
   lane :prepare_signing do
     update_code_signing_settings(
       use_automatic_signing: false,
-      path: "../Runner.xcodeproj",
+      path: File.join(ENV.fetch("IOS_DIR"), "Runner.xcodeproj"),
       team_id: ENV.fetch("APPLE_TEAM_ID"),
       targets: ["Runner"],
       build_configurations: ["Release"],
@@ -13,7 +13,7 @@ platform :ios do
       bundle_identifier: "org.sauvbusard.app"
     )
 
-    plist = File.expand_path("../ExportOptions.plist", Dir.pwd)
+    plist = File.join(ENV.fetch("IOS_DIR"), "ExportOptions.plist")
     buddy = "/usr/libexec/PlistBuddy"
     ["teamID", "signingStyle", "signingCertificate", "provisioningProfiles"].each do |key|
       sh(buddy, "-c", "Delete :#{key}", plist, error_callback: ->(_) {})
@@ -49,7 +49,7 @@ platform :ios do
     )
     deliver(
       api_key: api_key,
-      metadata_path: File.expand_path("../../../store/ios", Dir.pwd),
+      metadata_path: File.expand_path("../../store/ios", ENV.fetch("IOS_DIR")),
       app_review_information: { email_address: ENV.fetch("PRIVACY_CONTACT_EMAIL") },
       skip_binary_upload: true,
       skip_screenshots: true,
