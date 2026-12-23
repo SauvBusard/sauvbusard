@@ -165,6 +165,7 @@ pub async fn revoke_all_families(
     .execute(&mut *conn)
     .await?;
     super::pat::revoke_all(conn, user_id, at).await?;
+    crate::push::remove_all(conn, user_id).await?;
     Ok(())
 }
 

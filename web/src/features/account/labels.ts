@@ -17,7 +17,9 @@ export type SecurityEventKind =
   | 'deletion_cancelled'
   | 'content_moderated'
   | 'token_created'
-  | 'token_revoked';
+  | 'token_revoked'
+  | 'push_device_registered'
+  | 'push_device_removed';
 
 export type ReportReason = 'inappropriate' | 'harassment' | 'personal_data' | 'false_data' | 'spam' | 'other';
 
@@ -50,6 +52,8 @@ export const EVENT_LABELS: Record<SecurityEventKind, string> = {
   content_moderated: 'Contenu modéré',
   token_created: 'Jeton d’accès créé',
   token_revoked: 'Jeton d’accès révoqué',
+  push_device_registered: 'Appareil de notification ajouté',
+  push_device_removed: 'Appareil de notification retiré',
 };
 
 export const REASON_LABELS: Record<ReportReason, string> = {
