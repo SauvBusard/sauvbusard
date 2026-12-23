@@ -196,20 +196,40 @@ test('P56 Tutoriel d’accueil et visites guidées @web-mock', async ({ page, mo
     await page.keyboard.press('Escape')
   })
 
-  await step('P56.09', 'Un vrai nid enregistré coche « Enregistrer une observation ou un nid »', async () => {
+  const fillNest = async () => {
     await page.goto('/nids/nouveau')
     await input(page, 'entry.nest.position').fill('48.7, 5.9')
     await input(page, 'entry.nest.species').click()
     await input(page, 'entry.nest.species').pressSequentially('cend')
     await page.keyboard.press('Enter')
+  }
+
+  await step('P56.09', 'Un vrai nid enregistré coche « Enregistrer une observation ou un nid » sans voler le focus de la barre latérale', async () => {
+    await fillNest()
+    const release = mock.hold(/^POST \/nests$/)
     await T(page, 'entry.nest.save').click()
+    await expect.poll(() => mock.callsTo('POST', '/nests').length).toBe(1)
+    await T(page, 'onboarding.checklist').click()
+    const hide = T(page, 'onboarding.checklist.hide')
+    await hide.focus()
+    await expect(hide).toBeFocused()
+    release()
     await expect.poll(() => mock.state.nests.length).toBe(nestsBefore + 1)
     await expect(page).toHaveURL(/\/nids\/[0-9a-f-]{36}$/)
-    await expect(page.locator('[data-testid="nest.screen"] h1')).toBeFocused()
-    await T(page, 'onboarding.checklist').click()
+    await expect(page.locator('[data-testid="nest.screen"] h1')).toBeVisible()
+    await expect(T(page, 'onboarding.checklist.panel')).toBeVisible()
+    await expect(hide).toBeFocused()
+    await expect(page.locator('[data-testid="nest.screen"] h1')).not.toBeFocused()
     await expect(T(page, 'onboarding.checklist.task.record')).toHaveAttribute('data-done', 'true')
     await expect(T(page, 'onboarding.checklist')).toContainText('3 sur 6')
     await page.keyboard.press('Escape')
+  })
+
+  await step('P56.09b', 'Sans focus dans la barre latérale, la fiche du nid enregistré reçoit le focus sur son titre', async () => {
+    await fillNest()
+    await T(page, 'entry.nest.save').click()
+    await expect(page).toHaveURL(/\/nids\/[0-9a-f-]{36}$/)
+    await expect(page.locator('[data-testid="nest.screen"] h1')).toBeFocused()
   })
 
   await step('P56.10', 'Rejouer depuis la palette « Tutoriel : La carte », Échap rend le focus', async () => {

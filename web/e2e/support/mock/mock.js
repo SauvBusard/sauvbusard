@@ -404,6 +404,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     }
   }
 
+  const holds = [];
+
   async function handleRoute(route) {
     const req = route.request();
     const url = new URL(req.url());
@@ -435,6 +437,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (rule.delay) await new Promise((r) => setTimeout(r, rule.delay));
       if (rule.status) return problem(rule.status, rule.code ?? 'internal', rule.detail);
     }
+
+    for (const hold of holds) if (hold.match.test(key)) await hold.released;
 
     let body = null;
     const ct = headers['content-type'] ?? '';
@@ -1483,6 +1487,16 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     },
     setUser(key) {
       current = key ? state.users.find((u) => u.key === key || u.pseudonym === key) : null;
+    },
+    hold(match) {
+      let release = () => {};
+      const released = new Promise((resolve) => (release = resolve));
+      const hold = { match, released };
+      holds.push(hold);
+      return () => {
+        holds.splice(holds.indexOf(hold), 1);
+        release();
+      };
     },
     callsTo(method, pathPattern) {
       return calls.filter((c) => c.method === method && (pathPattern instanceof RegExp ? pathPattern.test(c.path) : c.path === pathPattern));
