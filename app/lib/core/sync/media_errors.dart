@@ -1,3 +1,5 @@
+import '../api/api_client.dart';
+import '../api/models.dart';
 import '../api/problem.dart';
 
 const termsRequiredDetail = 'terms_required';
@@ -17,3 +19,15 @@ bool isTransientMediaError(ApiException e, {bool storageFullIsFinal = false}) =>
     e.status == 429 ||
     isAccountWait(e) ||
     isTermsRefusal(e);
+
+Future<void> restoreUndoneRemoval(
+  ApiClient api,
+  TrashType type,
+  String id,
+) async {
+  try {
+    await api.restoreFromTrash(type, id);
+  } on ApiException catch (e) {
+    if (isTransientMediaError(e)) rethrow;
+  }
+}

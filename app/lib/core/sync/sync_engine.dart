@@ -93,7 +93,10 @@ final syncCoordinatorProvider = Provider<void>((ref) {
   });
   ref.listen(currentUserProvider, (previous, next) {
     bool waits(Me? user) =>
-        user == null || user.isPending || user.deletionPending || user.termsRequired;
+        user == null ||
+        user.isPending ||
+        user.deletionPending ||
+        user.termsRequired;
     final wasWaiting = previous == null || waits(previous);
     final waiting = waits(next);
     if (wasWaiting && !waiting) engine.syncNow();
