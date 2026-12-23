@@ -2,8 +2,8 @@ use super::util::*;
 use crate::app::AppState;
 use crate::auth::extract::{ApiJson, AuthUser};
 use crate::domain::spec::valid_id;
-use crate::domain::time;
 use crate::error::{ApiError, ApiResult};
+use crate::history::labels::paris_bound;
 use crate::history::{self, BulkRequest, FeedFilter};
 use crate::trash::Kind;
 use axum::Json;
@@ -110,6 +110,15 @@ fn reason_of(body: &Bytes) -> ApiResult<Option<String>> {
     }
 }
 
+fn day_bound(p: &Params, key: &str, upper: bool) -> ApiResult<Option<String>> {
+    p.get(key)
+        .map(|s| {
+            paris_bound(s, upper)
+                .ok_or_else(|| ApiError::invalid(key, "expected a date or an RFC 3339 timestamp"))
+        })
+        .transpose()
+}
+
 async fn feed(
     State(state): State<AppState>,
     AuthUser(actor): AuthUser,
@@ -124,8 +133,8 @@ async fn feed(
     let filter = FeedFilter {
         actor_id: uuid_param(&p, "actor_id")?,
         kind,
-        from: time_bound(&p, "from", false)?,
-        to: time_bound(&p, "to", true)?,
+        from: day_bound(&p, "from", false)?,
+        to: day_bound(&p, "to", true)?,
         cursor: pair_cursor(&p)?,
         limit: limit(&p, 50, 200)?,
     };
@@ -151,11 +160,11 @@ async fn bulk(
     if !valid_id(&body.actor_id) {
         return Err(ApiError::invalid("actor_id", "must be a lowercase UUID"));
     }
-    let since = time::bound(&body.since, false)
+    let since = paris_bound(&body.since, false)
         .ok_or_else(|| ApiError::invalid("since", "expected a date or an RFC 3339 timestamp"))?;
     let until = match &body.until {
         None => None,
-        Some(u) => Some(time::bound(u, true).ok_or_else(|| {
+        Some(u) => Some(paris_bound(u, true).ok_or_else(|| {
             ApiError::invalid("until", "expected a date or an RFC 3339 timestamp")
         })?),
     };
