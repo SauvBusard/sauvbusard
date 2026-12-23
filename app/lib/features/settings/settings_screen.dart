@@ -168,11 +168,21 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
-          if ((user?.isAdmin ?? false) &&
-              ref.watch(pushControllerProvider.select((p) => p.available)))
+          if (user?.isAdmin ?? false)
             SettingsGroup(
               title: s.section_admin,
-              children: const [PushSettingsRow()],
+              children: [
+                SbListRow(
+                  qaKey: SettingsKeys.adminEntry,
+                  leading: const Icon(Icons.admin_panel_settings_outlined),
+                  title: t.admin.title,
+                  subtitle: t.admin.entry_hint,
+                  chevron: true,
+                  onTap: () => context.push('/admin'),
+                ),
+                if (ref.watch(pushControllerProvider.select((p) => p.available)))
+                  const PushSettingsRow(),
+              ],
             ),
           SettingsGroup(
             title: s.section_help,

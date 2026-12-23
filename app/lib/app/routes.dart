@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/admin/admin_routes.dart';
 import '../features/auth/auth_routes.dart';
 import '../features/capture/capture_routes.dart';
 import '../features/community/community_routes.dart';
@@ -30,6 +31,7 @@ List<RouteBase> buildRoutes({bool gallery = false}) => [
           ...statsRoutes(),
           ...communityRoutes(),
           ...settingsRoutes(),
+          ...adminRoutes(),
         ],
       ),
     ];

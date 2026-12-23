@@ -96,4 +96,16 @@ void main() {
     expect(redirectFor(s, '/rules'), isNull);
     expect(redirectFor(s, '/pending'), isNull);
   });
+
+  test('admin routes are reserved to administrators', () {
+    final observer = signedIn();
+    for (final path in ['/admin', '/admin/validations', '/admin/users', '/admin/users/abc', '/admin/users/abc/card']) {
+      expect(redirectFor(observer, path), '/map', reason: path);
+    }
+    final admin = SessionSignedIn(Me.fromJson({...userFrom().toJson(), 'role': 'admin'}));
+    for (final path in ['/admin', '/admin/validations', '/admin/users/abc']) {
+      expect(redirectFor(admin, path), isNull, reason: path);
+    }
+    expect(redirectFor(const SessionSignedOut(), '/admin/validations'), '/login');
+  });
 }

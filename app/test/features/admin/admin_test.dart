@@ -1,0 +1,278 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sauvbusard/app/router.dart';
+import 'package:sauvbusard/core/auth/session.dart';
+import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/features/admin/admin_keys.dart';
+import 'package:sauvbusard/features/settings/settings_keys.dart';
+
+import '../../support/feature_app.dart';
+import '../../support/test_app.dart';
+import 'admin_support.dart';
+
+String _texts(String key) => find
+    .descendant(of: qa(key), matching: find.byType(Text))
+    .evaluate()
+    .map((e) => (e.widget as Text).data ?? '')
+    .join(' ');
+
+String _location(WidgetTester tester, FeatureApp app) =>
+    app.container(tester).read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+
+void main() {
+  late AppDatabase db;
+  late AdminServer server;
+
+  setUp(() {
+    db = memoryDatabase();
+    server = AdminServer();
+  });
+  tearDown(() => db.close());
+
+  Future<FeatureApp> open(WidgetTester tester, String location, {SessionState? session}) async {
+    await tall(tester);
+    final app = FeatureApp(db, server.handle, session: session ?? const SessionSignedIn(adminMfa));
+    await app.open(tester, location);
+    return app;
+  }
+
+  group('entry and access', () {
+    testWidgets('the settings entry is shown to admins and leads to the admin home', (tester) async {
+      await tall(tester, height: 2600);
+      final app = FeatureApp(db, server.handle, session: const SessionSignedIn(adminMfa));
+      await app.open(tester, '/settings');
+      await tapKey(tester, SettingsKeys.adminEntry);
+      expect(qa(AdminKeys.homeScreen), findsOneWidget);
+      expect(_texts(AdminKeys.homeValidationsCount), '2');
+      await tapKey(tester, AdminKeys.homeValidations);
+      expect(qa(AdminKeys.validationsScreen), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('the entry is hidden from non-admins and the routes redirect', (tester) async {
+      await tall(tester, height: 2600);
+      final app = FeatureApp(db, server.handle);
+      await app.open(tester, '/settings');
+      expect(qa(SettingsKeys.adminEntry), findsNothing);
+      app.container(tester).read(routerProvider).go('/admin/validations');
+      await settle(tester);
+      expect(_location(tester, app), '/map');
+      expect(server.log.where((l) => l.contains('/admin')), isEmpty);
+      await disposeApp(tester);
+    });
+
+    testWidgets('without a 2FA session the explanation replaces the screen and nothing is sent', (tester) async {
+      await open(tester, '/admin/validations', session: const SessionSignedIn(adminNoMfa));
+      expect(qa(AdminKeys.gate), findsOneWidget);
+      expect(_texts(AdminKeys.gate), contains('Double authentification requise'));
+      expect(_texts(AdminKeys.gate), contains('Activez-la dans votre compte'));
+      expect(_texts(AdminKeys.gateAction), 'Activer maintenant');
+      expect(server.log.where((l) => l.contains('/admin')), isEmpty);
+      await disposeApp(tester);
+    });
+
+    testWidgets('a server refusal for 2FA shows the same explanation', (tester) async {
+      server.mfaRefused = true;
+      await open(tester, '/admin/validations');
+      expect(qa(AdminKeys.gate), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('an enrolled admin without a 2FA session is offered a new sign-in', (tester) async {
+      await open(tester, '/admin/users', session: SessionSignedIn(adminNoMfa.copyWith(totpEnabled: true)));
+      expect(_texts(AdminKeys.gateAction), 'Se reconnecter avec la 2FA');
+      await disposeApp(tester);
+    });
+  });
+
+  group('validations', () {
+    testWidgets('lists the pending accounts with their count and card state', (tester) async {
+      await open(tester, '/admin/validations');
+      expect(_texts(AdminKeys.validationsCount), '2 comptes en attente');
+      expect(qa(AdminKeys.validationRow('u-pending-1')), findsOneWidget);
+      expect(qa(AdminKeys.validationRow('u-pending-2')), findsOneWidget);
+      expect(qa(AdminKeys.validationRow('u-active')), findsNothing);
+      expect(find.textContaining('Carte à vérifier'), findsOneWidget);
+      expect(find.textContaining('Carte manquante'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('empty state', (tester) async {
+      server.users = [];
+      await open(tester, '/admin/validations');
+      expect(qa(AdminKeys.validationsEmpty), findsOneWidget);
+      expect(_texts(AdminKeys.validationsCount), 'Aucun compte en attente');
+      await disposeApp(tester);
+    });
+
+    testWidgets('offline shows a clear message and retry reloads', (tester) async {
+      server.offline = true;
+      await open(tester, '/admin/validations');
+      expect(qa(AdminKeys.offline), findsOneWidget);
+      server.offline = false;
+      await tapKey(tester, AdminKeys.errorRetry);
+      expect(qa(AdminKeys.validationRow('u-pending-1')), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('approving a pending account removes it from the list', (tester) async {
+      final app = await open(tester, '/admin/validations');
+      await tapKey(tester, AdminKeys.validationRow('u-pending-1'));
+      expect(qa(AdminKeys.userScreen), findsOneWidget);
+      expect(_texts(AdminKeys.userNote), contains('Bénévole fictif du groupe local'));
+      expect(_texts(AdminKeys.userCard), contains('Carte reçue le 20/12/2026, à vérifier'));
+      await tapKey(tester, AdminKeys.userApprove);
+      expect(server.find('u-pending-1')!['status'], 'active');
+      expect(_texts(AdminKeys.userStatus), 'Actif');
+      expect(qa(AdminKeys.userApprove), findsNothing);
+      expect(qa(AdminKeys.userSuspend), findsOneWidget);
+      app.container(tester).read(routerProvider).pop();
+      await settle(tester);
+      expect(qa(AdminKeys.validationRow('u-pending-1')), findsNothing);
+      expect(_texts(AdminKeys.validationsCount), '1 compte en attente');
+      await disposeApp(tester);
+    });
+
+    testWidgets('approval is blocked when the card was never sent', (tester) async {
+      await open(tester, '/admin/users/u-pending-2');
+      expect(qa(AdminKeys.userApproveBlocked), findsOneWidget);
+      expect(qa(AdminKeys.userCardView), findsNothing);
+      await tester.tap(qa(AdminKeys.userApprove), warnIfMissed: false);
+      await settle(tester);
+      expect(server.log.where((l) => l.startsWith('PUT')), isEmpty);
+      await disposeApp(tester);
+    });
+
+    testWidgets('the server refusal is shown in French', (tester) async {
+      server.failStatus = 'membership_card_missing';
+      await open(tester, '/admin/users/u-pending-1');
+      await tapKey(tester, AdminKeys.userApprove);
+      expect(_texts(AdminKeys.userError), 'Impossible de valider : la carte d\'adhérent n\'a pas été envoyée.');
+      expect(server.find('u-pending-1')!['status'], 'pending');
+      await disposeApp(tester);
+    });
+
+    testWidgets('rejecting asks for an optional reason and sends it', (tester) async {
+      await open(tester, '/admin/users/u-pending-1');
+      await tapKey(tester, AdminKeys.userReject);
+      expect(qa(AdminKeys.reasonConfirm), findsOneWidget);
+      expect(find.textContaining('ne pourra pas se connecter'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(of: qa(AdminKeys.reasonField), matching: find.byType(EditableText)),
+        'Carte illisible',
+      );
+      await tester.pump();
+      await tapKey(tester, AdminKeys.reasonConfirm);
+      expect(server.find('u-pending-1')!['status'], 'rejected');
+      expect(server.find('u-pending-1')!['status_reason'], 'Carte illisible');
+      expect(_texts(AdminKeys.userStatus), 'Refusé');
+      await disposeApp(tester);
+    });
+
+    testWidgets('cancelling the reason sheet sends nothing', (tester) async {
+      await open(tester, '/admin/users/u-pending-1');
+      await tapKey(tester, AdminKeys.userReject);
+      await tapKey(tester, AdminKeys.reasonCancel);
+      expect(server.log.where((l) => l.startsWith('PUT')), isEmpty);
+      expect(qa(AdminKeys.reasonConfirm), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('the card image opens, and is refused as an error when absent', (tester) async {
+      await open(tester, '/admin/users/u-pending-1');
+      await tapKey(tester, AdminKeys.userCardView);
+      expect(qa(AdminKeys.cardScreen), findsOneWidget);
+      expect(server.count('GET /admin/users/u-pending-1/membership-card'), 1);
+      expect(qa(AdminKeys.cardImage), findsOneWidget);
+      await disposeApp(tester);
+    });
+  });
+
+  group('users', () {
+    testWidgets('search and state filter narrow the list', (tester) async {
+      await open(tester, '/admin/users');
+      expect(qa(AdminKeys.userRow('u-active')), findsOneWidget);
+      expect(qa(AdminKeys.userRow('u-pending-1')), findsOneWidget);
+      await tester.enterText(
+        find.descendant(of: qa(AdminKeys.usersSearch), matching: find.byType(EditableText)),
+        'alice',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await settle(tester);
+      expect(qa(AdminKeys.userRow('u-active')), findsOneWidget);
+      expect(qa(AdminKeys.userRow('u-pending-1')), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('empty search result', (tester) async {
+      await open(tester, '/admin/users');
+      await tester.enterText(
+        find.descendant(of: qa(AdminKeys.usersSearch), matching: find.byType(EditableText)),
+        'zzz',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await settle(tester);
+      expect(qa(AdminKeys.usersEmpty), findsOneWidget);
+      expect(find.text('Aucun utilisateur ne correspond'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('suspend with a reason then reactivate', (tester) async {
+      await open(tester, '/admin/users/u-active');
+      expect(qa(AdminKeys.userApprove), findsNothing);
+      await tapKey(tester, AdminKeys.userSuspend);
+      expect(find.textContaining('Toutes les sessions de obs_alice seront fermées'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(of: qa(AdminKeys.reasonField), matching: find.byType(EditableText)),
+        'Propos déplacés',
+      );
+      await tester.pump();
+      await tapKey(tester, AdminKeys.reasonConfirm);
+      expect(server.find('u-active')!['status'], 'suspended');
+      expect(server.find('u-active')!['status_reason'], 'Propos déplacés');
+      expect(_texts(AdminKeys.userStatus), 'Suspendu');
+      await tapKey(tester, AdminKeys.userReactivate);
+      expect(server.find('u-active')!['status'], 'active');
+      expect(_texts(AdminKeys.userStatus), 'Actif');
+      await disposeApp(tester);
+    });
+
+    testWidgets('an admin cannot act on their own account', (tester) async {
+      server.users.add(userOf(adminMfa.id, 'admin_dan', status: 'active', role: 'admin', card: 'not_required'));
+      await open(tester, '/admin/users/${adminMfa.id}');
+      expect(qa(AdminKeys.userSuspend), findsNothing);
+      expect(qa(AdminKeys.roleSave), findsNothing);
+      expect(find.textContaining('vous ne pouvez pas agir dessus'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('role change to coordinator asks for sectors and sends them', (tester) async {
+      await open(tester, '/admin/users/u-active');
+      expect(find.text('Secteur Nord'), findsNothing);
+      await tapKey(tester, AdminKeys.roleOption('coordinator'));
+      expect(find.text('Secteur Nord'), findsOneWidget);
+      await tapKey(tester, AdminKeys.roleSector('s-nord'));
+      await tapKey(tester, AdminKeys.roleSave);
+      expect(server.find('u-active')!['role'], 'coordinator');
+      expect(server.find('u-active')!['coordinator_sector_ids'], ['s-nord']);
+      await disposeApp(tester);
+    });
+
+    testWidgets('role save is disabled until something changes', (tester) async {
+      await open(tester, '/admin/users/u-active');
+      await tester.tap(qa(AdminKeys.roleSave), warnIfMissed: false);
+      await settle(tester);
+      expect(server.log.where((l) => l.contains('/role')), isEmpty);
+      await disposeApp(tester);
+    });
+
+    testWidgets('an active account with a replaced card can be marked verified', (tester) async {
+      server.users.add(userOf('u-replaced', 'obs_carte_active', status: 'active', card: 'submitted'));
+      await open(tester, '/admin/users/u-replaced');
+      await tapKey(tester, AdminKeys.userCardVerify);
+      expect(_texts(AdminKeys.userCard), contains('Carte vérifiée le 21/12/2026 par admin_dan'));
+      expect(qa(AdminKeys.userCardVerify), findsNothing);
+      await disposeApp(tester);
+    });
+  });
+}

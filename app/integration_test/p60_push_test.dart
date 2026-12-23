@@ -46,13 +46,19 @@ void main() {
       expect(push.permissionRequests, 1);
     });
 
-    await qaStep(tester, 'P60.03', 'Toucher la notification ouvre les comptes à valider', () async {
+    await qaStep(tester, 'P60.03', 'Toucher la notification ouvre les validations dans l\'app', () async {
       final navigator = externalNavigator(tester);
       final before = navigator.opened.length;
-      push.emit(const PushTapped('/admin/accounts?status=pending'));
       push.emit(const PushTapped('/inconnu'));
       await settle(tester);
-      expect(navigator.opened.skip(before).map((u) => u.path), ['/admin/validations']);
+      await expectAbsent(tester, 'admin.validations.screen');
+      push.emit(const PushTapped('/admin/accounts?status=pending'));
+      await waitFor(tester, byQa('admin.validations.screen'));
+      await waitFor(tester, byQa('admin.validations.total'));
+      expect(navigator.opened.length, before);
+      await goBack(tester);
+      await goBack(tester);
+      await revealQa(tester, 'settings.push');
     });
 
     await qaStep(tester, 'P60.04', 'Nouveau jeton : l\'appareil est remplacé', () async {
