@@ -24,6 +24,7 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 - Clés transverses du web (coquille, toutes les pages ; tenues hors du §2, dont les clés sont vérifiées dans `app/lib`) : `sidebar`, `sidebar.rail`, `sidebar.toggle`, `sidebar.group.<field|analysis|admin>`, `sidebar.item.<map|observations|nests|media|trash|analysis|phenology|reproduction|effort|compare|tags|quality|sql|data|rules|admin>`, `sidebar.view.<id>`, `sidebar.count.<approvals|reports>`, `sidebar.login`, `sidebar.help`, `topbar.breadcrumbs`, `topbar.tour`, `topbar.search`, `topbar.account`, `topbar.skip_link`, `palette.dialog`, `palette.input`, `palette.item.<i>`, `palette.result.<i>`, `palette.action.<nom>`, `palette.empty`, `shortcuts.dialog`, `toast`, `toast.undo`, `confirm.dialog`, `confirm.ok`, `confirm.cancel`, `conflict.dialog`, `conflict.take_theirs`, `conflict.keep_mine`, `banner.mobile_apps`, `banner.offline`, `account.logout`, `legal.footer.contact`.
 - Clés paramétrées : `<code>` = code de `reference.md` (ex. `capture.species.option.pygargus`), `<id>` = id d'entité, `<i>` = index à partir de 0.
 - Les clés sont déclarées dans `app/lib/features/<feature>/<feature>_keys.dart` (constantes, fonctions pour les clés paramétrées) et `web/src/features/<feature>/testids.ts`. Une clé de ce livre absente du code est un bug. « (absent) » signifie que l'étape vérifie que le widget n'existe pas.
+- « Badge d'envoi à 0 » (assistant `expectPending(tester, 0)` de l'app) exige trois conditions ensemble : `shell.sync_badge` absent, file d'envoi locale vide et synchro terminée (photos et vidéos comprises). Le badge seul peut lire 0 juste après un enregistrement, avant que la saisie ne parte. Avec n > 0 : badge et file valent n.
 
 ### Jeu de données (`qa/seed/dataset.json`, entièrement fictif)
 
@@ -438,7 +439,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Photo de l'appareil validée puis enregistrée | Étape réussie | `capture.fab`, `capture.screen`, `capture.photo.add`, `capture.photo.source.camera`, `photo_editor.screen`, `photo_editor.done_bar`, `capture.photo.thumb.0`, `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.item.<id>` |
+| 1 | Photo de l'appareil validée puis enregistrée | Badge d'envoi à 0 : saisie et photo envoyées | `capture.fab`, `capture.screen`, `capture.photo.add`, `capture.photo.source.camera`, `photo_editor.screen`, `photo_editor.done_bar`, `capture.photo.thumb.0`, `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.item.<id>` |
 | 2 | Fichiers stockés : JFIF seul, taille, progressif | Étape réussie | — |
 | 3 | API : EXIF GPS retiré, données entropiques identiques | Étape réussie | — |
 | 4 | API : formats et dimensions refusés | Étape réussie | — |
