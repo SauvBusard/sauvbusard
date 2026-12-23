@@ -13,6 +13,7 @@
   import { formatBytes, formatDateTime, formatInt, formatRelative } from '../../lib/ui/format';
   import RadioGroup from '../../lib/ui/RadioGroup.svelte';
   import Select from '../../lib/ui/Select.svelte';
+  import Switch from '../../lib/ui/Switch.svelte';
   import SidePanel from '../../lib/ui/SidePanel.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
@@ -35,6 +36,7 @@
     type ResetCode,
     type SectorFeature,
   } from './api';
+  import { setUserStaff } from '../fielddays/api';
   import CardRequestDialog from './CardRequestDialog.svelte';
   import CardViewer from './CardViewer.svelte';
   import { adminCardLine, APPROVE_BLOCKED, approvalBlocked, cardActions } from './cards';
@@ -203,6 +205,19 @@
     sectorIds = sectorIds.includes(sid) ? sectorIds.filter((s) => s !== sid) : [...sectorIds, sid];
   }
 
+  async function toggleStaff(next: boolean) {
+    if (!user || busy) return;
+    const done = await run(() => setUserStaff(id, next));
+    const fresh = done === undefined && error ? null : await getUser(id).catch(() => null);
+    if (fresh) {
+      adopt(fresh);
+      onchange(fresh);
+      toast(next ? 'Compte marqué salarié(e).' : 'Compte marqué bénévole.', { tone: 'success' });
+    } else if (user) {
+      user = { ...user };
+    }
+  }
+
   async function issueCode() {
     const next = await run(() => issueResetCode(id));
     if (!next) {
@@ -308,6 +323,18 @@
           </div>
         {/if}
         {#if self && user.coordinator_sector_ids.length}<p class="muted">{user.coordinator_sector_ids.map(sectorName).join(', ')}</p>{/if}
+      </section>
+
+      <section>
+        <h3>Statut pour le bilan de terrain</h3>
+        <Switch
+          checked={user.staff ?? false}
+          label="Salarié(e) de l’association"
+          help="Compte les journées de terrain créées ensuite comme journées de salariés ; les journées déjà saisies gardent leur statut."
+          disabled={busy}
+          onclick={() => void toggleStaff(!(user?.staff ?? false))}
+          testid={TID.user.staffToggle}
+        />
       </section>
 
       <section>

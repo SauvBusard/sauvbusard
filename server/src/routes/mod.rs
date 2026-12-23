@@ -5,6 +5,7 @@ pub mod admin_users;
 pub mod batch;
 pub mod community;
 pub mod drain;
+pub mod field_days;
 pub mod me;
 pub mod media;
 pub mod media_common;
@@ -116,6 +117,7 @@ pub fn api(state: &AppState) -> Router<AppState> {
             post(membership_card::admin_request),
         )
         .route("/admin/users/{id}/status", put(admin_users::set_status))
+        .route("/admin/users/{id}/staff", put(admin_users::set_staff))
         .route(
             "/admin/users/{id}/reset-code",
             post(admin_users::reset_code),
@@ -207,6 +209,17 @@ pub fn api(state: &AppState) -> Router<AppState> {
             put(nests::put_chick)
                 .route_layer(gate.clone())
                 .delete(nests::delete_chick),
+        )
+        .route(
+            "/field-days",
+            get(field_days::list).merge(post(field_days::create).route_layer(gate.clone())),
+        )
+        .route("/field-days/points", get(field_days::points))
+        .route(
+            "/field-days/{id}",
+            get(field_days::get)
+                .merge(put(field_days::put).route_layer(gate.clone()))
+                .delete(field_days::delete),
         )
         .route("/sync/pull", get(crate::sync::pull))
         .route(

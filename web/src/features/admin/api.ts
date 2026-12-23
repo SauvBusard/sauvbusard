@@ -4,7 +4,7 @@ import type { MembershipCard, MembershipCardReason, MembershipCardState, Role } 
 export type AccountStatus = 'pending' | 'active' | 'rejected' | 'suspended';
 export type DeadKind = 'inactive' | 'pending_stale' | 'never_synced';
 export type UserSort = 'created_at' | 'last_seen_at' | 'media_bytes' | 'pseudonym';
-export type TrashType = 'observation' | 'nest' | 'nest_visit' | 'nest_chick' | 'photo' | 'video';
+export type TrashType = 'observation' | 'nest' | 'nest_visit' | 'nest_chick' | 'photo' | 'video' | 'field_day';
 export type BulkAction = 'approve' | 'reject' | 'suspend' | 'reactivate' | 'delete_anonymise' | 'delete';
 
 export interface AdminMembershipCard extends MembershipCard {
@@ -50,6 +50,7 @@ export interface AdminUser {
   coordinator_sector_ids: string[];
   deletion_due_at: string | null;
   membership_card: AdminMembershipCard;
+  staff?: boolean;
 }
 
 export interface BulkResponse {
@@ -196,6 +197,7 @@ export const TYPE_LABEL: Record<TrashType, string> = {
   nest_chick: 'Poussin',
   photo: 'Photo',
   video: 'Vidéo',
+  field_day: 'Journée de terrain',
 };
 
 export function ageDays(iso: string, now: number = Date.now()): number {

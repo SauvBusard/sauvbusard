@@ -44,12 +44,25 @@
       Pour vérifier votre adhésion, une photo de votre carte d’adhérent LPO est demandée à l’inscription ; seuls vous et les administrateurs la voient, elle
       est conservée tant que votre compte existe et effacée avec lui.
     </li>
+    <li>
+      Les journées de terrain (date, kilomètres, temps passé, moyen de déplacement, secteur, motif) sont saisies à la main : aucune trace GPS, aucune position
+      enregistrée. L’estimation des kilomètres est calculée dans votre navigateur ou dans l’app et n’est jamais enregistrée.
+    </li>
     <li>Les contacts des agriculteurs ne sont jamais publiés ni exportés depuis les tableaux.</li>
     <li>
       Vous pouvez exporter toutes vos données et supprimer votre compte depuis Compte &gt; Mes données{#if ref?.account_deletion_grace_days}
         (délai d’annulation de {ref.account_deletion_grace_days}&nbsp;jours){/if}.
     </li>
   </ul>
+  <h2>Effort de terrain et valorisation du bénévolat</h2>
+  <p>
+    Pour établir le bilan de l’effort de protection (« Mission rapaces ») et valoriser le bénévolat, chaque membre peut déclarer ses journées de terrain :
+    date, kilomètres, temps passé, moyen de déplacement, secteur et motif, avec le statut salarié ou bénévole du compte (fixé par un administrateur) et,
+    facultativement, une commune de départ. La commune de départ est enregistrée au niveau de la commune (code INSEE, nom, centre de la commune), jamais
+    une adresse, et ne sert qu’à estimer les kilomètres. Vos journées sont visibles de vous, des coordinateurs du secteur concerné et des administrateurs.
+    Elles suivent la durée de vie des autres contenus : corbeille de 90&nbsp;jours, puis effacement ; à la suppression du compte, elles sont effacées ou
+    anonymisées (sans auteur ni motif) selon votre choix. Elles ne figurent jamais dans les données d’analyse ni dans les exports publics.
+  </p>
   <h2>Hébergement et tiers</h2>
   <p>
     L’application est servie par un serveur de l’association. Les seuls services tiers contactés par votre navigateur sont les tuiles de carte

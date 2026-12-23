@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../db/database.dart';
 import '../db/db_provider.dart';
 
-enum PendingKind { observation, nest, visit, chick, photo, video }
+enum PendingKind { observation, nest, visit, chick, fieldDay, photo, video }
 
 @immutable
 class PendingItem {
@@ -50,6 +50,16 @@ Future<List<PendingItem>> loadPendingItems(AppDatabase db) async {
         items.add(PendingItem(kind: PendingKind.visit, id: entry.entityId));
       case 'nest_chick':
         items.add(PendingItem(kind: PendingKind.chick, id: entry.entityId));
+      case 'field_day':
+        final row = await db.fieldDaysDao.byId(entry.entityId);
+        items.add(
+          PendingItem(
+            kind: PendingKind.fieldDay,
+            id: entry.entityId,
+            detail: row?.day,
+            error: row?.syncError,
+          ),
+        );
     }
   }
   final photos = await (db.select(

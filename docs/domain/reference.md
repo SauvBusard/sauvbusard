@@ -446,9 +446,9 @@ Administration (site seulement ; l'app n'a pas d'écran d'administration) :
 
 | Règle | Valeur |
 |---|---|
-| Contenu concerné | observations, nids, visites, poussins, photos, vidéos supprimés par un utilisateur, un coordinateur ou un admin |
+| Contenu concerné | observations, nids, visites, poussins, photos, vidéos, journées de terrain supprimés par un utilisateur, un coordinateur ou un admin |
 | Durée | 90 jours, puis effacement définitif (purge quotidienne) |
-| Restauration | par qui pouvait supprimer (auteur ; coordinateur pour les nids, visites et poussins de son secteur ; admin) |
+| Restauration | par qui pouvait supprimer (auteur ; coordinateur pour les nids, visites, poussins et journées de terrain de son secteur ; admin) |
 | Pendant ces 90 jours | invisible de tous les autres utilisateurs, des exports, du snapshot et des statistiques ; visible dans la corbeille de son auteur et dans celle des admins |
 | Enfants | supprimer une observation ou un nid masque ses médias, visites et poussins ; restaurer le parent les rend visibles |
 | Effacement immédiat | « Supprimer définitivement » ou « Vider la corbeille » par l'auteur, ou par un admin (demande d'effacement) |
@@ -509,7 +509,78 @@ L'acceptation est versionnée séparément de la politique de confidentialité (
 
 Par espèce (BC, BSM, BDR) : couples observés, nids localisés ou suivis, nids avec intervention, nids en échec, nids avec succès, jeunes à l'envol, dont jeunes à l'envol grâce à la protection. Effort : nombre de bénévoles et de salariés, journées, kilomètres.
 
-Ces indicateurs sont la base des tableaux de bord régionaux.
+Ces indicateurs sont la base des tableaux de bord régionaux. L'effort vient des « Journées de terrain » ci-dessous.
+
+## Journées de terrain (effort et kilomètres)
+
+Demande du propriétaire du 2026-12-23 : chaque membre peut dire combien de kilomètres il a faits dans une journée de prospection. Saisie manuelle, avec une estimation proposée ; **aucun suivi GPS**, aucune position enregistrée en arrière-plan, aucune trace. Sert au bilan « Mission rapaces » (bénévoles, salariés, journées, kilomètres) et aux feuilles « km » (FICHE ACTION : date, motif, temps passé en heures, kilomètres parcourus) et « Synthèse_action » (bénévolat valorisé) du classeur national.
+
+### Journée (`field_day`)
+
+Une journée par membre et par date (unicité sur l'auteur et la date, parmi les journées hors corbeille).
+
+| Champ | Valeurs | Défaut |
+|---|---|---|
+| Date (`day`) | date locale `AAAA-MM-JJ`, au plus le lendemain de la date du serveur | aujourd'hui |
+| Kilomètres (`km`) | entier de 0 à 2000, lu au compteur par le membre | 0 |
+| Temps passé (`duration_min`) | entier de 0 à 1440 minutes, facultatif ; affiché et exporté en heures (feuille « km ») ; une journée du bilan vaut 8 h | vide |
+| Moyen (`mode`) | `car` (voiture), `bike` (vélo), `foot` (à pied), `carpool_passenger` (covoiturage, passager) | `car` |
+| Secteur (`sector_id`) | secteur existant, facultatif ; vide : le serveur prend le secteur de la première saisie de l'auteur ce jour-là (observation, ou nid de la visite), en heure de Paris | vide |
+| Motif (`notes`) | texte libre, 500 caractères au plus (colonne « Motif » de la feuille « km ») | vide |
+| Statut (`staff`) | calculé par le serveur : statut salarié ou bénévole du compte (`users.staff`) au moment de la création ; jamais modifié ensuite | — |
+
+Les kilomètres d'un passager de covoiturage ne comptent pas dans les totaux (le conducteur les déclare) : `counted_km = 0` si `mode = carpool_passenger`, sinon `counted_km = km`.
+
+### Statut salarié ou bénévole et commune de départ (profil)
+
+- `Me.staff` : vrai pour un salarié de l'association, faux (défaut) pour un bénévole. Fixé par un administrateur (`PUT /admin/users/{id}/staff`), affiché au membre sans pouvoir le changer.
+- `Me.home_commune` : commune de départ facultative choisie par le membre dans la liste des communes embarquées (`docs/geodata.md`), **au niveau de la commune seulement, jamais une adresse** : code INSEE, nom, centroïde (lat/lon à 3 décimales). Sert uniquement à l'estimation ; modifiable et effaçable par le membre (`PATCH /me`).
+
+### Estimation (suggestion, jamais enregistrée)
+
+Calculée sur l'appareil (app) ou dans le navigateur (site) quand le membre ouvre ou crée une journée, jamais stockée :
+
+1. Points du jour : observations du membre (`observed_at`) et visites de nid du membre (`visited_at`, position du nid), hors corbeille, dont la date locale est celle de la journée, triés par heure.
+2. Distance = somme des distances orthodromiques entre points successifs ; avec une commune de départ : plus la distance du centroïde au premier point et du dernier point au centroïde.
+3. Estimation = distance × 1,3 (facteur routier), arrondie au kilomètre.
+4. Sans point : pas d'estimation. Sans commune de départ : « estimation partielle (sans trajet aller-retour) ».
+
+Texte : « Estimation : 47 km — Corrigez avec votre compteur » ; bouton « Utiliser l'estimation ». Le site obtient les points du jour par `GET /field-days/points?day=` (positions exactes de ses propres saisies).
+
+### Droits
+
+| Rôle | Voir | Créer | Modifier, mettre en corbeille, restaurer |
+|---|---|---|---|
+| Membre | ses journées | les siennes | les siennes |
+| Coordinateur | ses journées et celles de ses secteurs | les siennes | les siennes et celles de ses secteurs (règle des nids) |
+| Admin (session 2FA pour les journées d'autrui) | toutes | les siennes | toutes |
+
+Une modification par un autre que l'auteur garde l'auteur et enregistre le dernier éditeur (`updated_by`). Synchro hors ligne comme les observations (outbox, dernière écriture gagnante, `If-Match` sur le site), corbeille de 90 jours (type `field_day`). Jamais dans le snapshot ni l'export public ; présentes dans l'export RGPD du membre (`field_days`, avec `staff` et `home_commune`). À la suppression du compte : effacées avec le choix `delete` ; avec `anonymise` (et à la purge d'un compte inactif), conservées avec `author_id`, `updated_by` à null et `notes` vide, pour les totaux des saisons passées.
+
+### Totaux (`GET /stats/field-days`)
+
+Par saison (année de `day`) et secteur : journées, kilomètres comptés, heures, bénévoles et salariés distincts, journées de bénévoles et de salariés, journées de 8 h (`hours / 8`). Réservés aux coordinateurs (leurs secteurs) et aux admins ; le membre voit ses propres totaux par saison dans « Mes journées ». Export CSV `GET /exports/field-days.csv` (journées visibles de l'appelant).
+
+### Textes des clients (app et site)
+
+| Élément | Texte |
+|---|---|
+| Rubrique | Mes journées de terrain |
+| Carte d'accueil (app, après la première saisie du jour, sans journée ce jour-là, masquable jusqu'au lendemain, jamais de notification) | Journée de terrain du {jj/mm} : {n} saisie(s) · estimation {km} km · « Renseigner » |
+| Totaux de saison | {saison} : {n} journée(s) · {km} km · {heures} h |
+| Champs | Date · Kilomètres parcourus · Temps passé (heures) · Moyen de déplacement · Secteur · Motif |
+| Moyens | Voiture · Vélo · À pied · Covoiturage (passager) |
+| Aide du passager | Les kilomètres d'un passager ne comptent pas dans les totaux : le conducteur les déclare. |
+| Estimation | Estimation : {km} km — Corrigez avec votre compteur · « Utiliser l'estimation » ; sans commune de départ : « estimation partielle (sans trajet aller-retour) » |
+| Commune de départ | Commune de départ (facultative) · aide « Seule la commune est enregistrée, jamais votre adresse. Elle sert à estimer vos kilomètres. » · « Effacer » |
+| Doublon | Vous avez déjà une journée le {date}. |
+| Vide | Aucune journée de terrain. |
+
+### Codes d'erreur
+
+| Code | HTTP | Cas |
+|---|---|---|
+| `field_day_exists` | 409 | une autre journée hors corbeille du même auteur existe déjà à cette date (`Problem.server_record` = cette journée) |
 
 ## Export national
 

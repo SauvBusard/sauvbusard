@@ -183,6 +183,13 @@ pub const ADULT_IDENTITIES: Codes = &[
     ("unknown", "Inconnu"),
 ];
 
+pub const FIELD_DAY_MODES: Codes = &[
+    ("car", "Voiture"),
+    ("bike", "Vélo"),
+    ("foot", "À pied"),
+    ("carpool_passenger", "Covoiturage (passager)"),
+];
+
 pub const CHICK_SEXES: Codes = &[
     ("?", "Indéterminé"),
     ("female", "Femelle"),

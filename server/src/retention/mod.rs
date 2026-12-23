@@ -22,6 +22,7 @@ pub struct Report {
     pub nests: u64,
     pub visits: u64,
     pub chicks: u64,
+    pub field_days: u64,
     pub photos: u64,
     pub videos: u64,
     pub refresh_tokens: u64,
@@ -54,7 +55,13 @@ pub async fn purge_at(
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(e)?;
 
     let mut max_seq: Option<i64> = None;
-    for table in ["observations", "nests", "nest_visits", "nest_chicks"] {
+    for table in [
+        "observations",
+        "nests",
+        "nest_visits",
+        "nest_chicks",
+        "field_days",
+    ] {
         let seq: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT MAX(seq) FROM {table} WHERE deleted_at IS NOT NULL AND deleted_at < ?"
         )))
@@ -107,6 +114,11 @@ pub async fn purge_at(
         .await
         .map_err(e)?
         .rows_affected();
+    report.field_days = delete_soft("field_days")
+        .execute(&mut *tx)
+        .await
+        .map_err(e)?
+        .rows_affected();
     report.photos = files.photos.len() as u64;
     report.videos = files.videos.len() as u64;
     if let Some(seq) = max_seq {
@@ -124,6 +136,24 @@ pub async fn purge_at(
          (SELECT n.id FROM nests n JOIN users u ON u.id = n.author_id WHERE u.last_seen_at < ?)",
     )
     .bind(before(INACTIVE_ACCOUNT_DAYS))
+    .execute(&mut *tx)
+    .await
+    .map_err(e)?;
+
+    let inactive = before(INACTIVE_ACCOUNT_DAYS);
+    sqlx::query(
+        "UPDATE field_days SET notes = '', updated_by = NULL
+         WHERE author_id IN (SELECT id FROM users WHERE last_seen_at < ?)",
+    )
+    .bind(&inactive)
+    .execute(&mut *tx)
+    .await
+    .map_err(e)?;
+    sqlx::query(
+        "UPDATE field_days SET updated_by = NULL
+         WHERE updated_by IN (SELECT id FROM users WHERE last_seen_at < ?)",
+    )
+    .bind(&inactive)
     .execute(&mut *tx)
     .await
     .map_err(e)?;
