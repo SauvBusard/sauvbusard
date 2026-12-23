@@ -19,7 +19,7 @@ info="$app/Info.plist"
 [ "$(plist "$info" CFBundleShortVersionString)" = "$version" ] || fail "CFBundleShortVersionString"
 [ "$(plist "$info" CFBundleVersion)" = "$build" ] || fail "CFBundleVersion"
 [ "$(plist "$info" ITSAppUsesNonExemptEncryption)" = "false" ] || fail "ITSAppUsesNonExemptEncryption must be false"
-for key in NSCameraUsageDescription NSMicrophoneUsageDescription NSPhotoLibraryUsageDescription NSLocationWhenInUseUsageDescription; do
+for key in NSCameraUsageDescription NSMicrophoneUsageDescription NSPhotoLibraryUsageDescription NSLocationWhenInUseUsageDescription NSLocationAlwaysAndWhenInUseUsageDescription; do
   [ -n "$(plist "$info" "$key")" ] || fail "$key missing or empty"
 done
 
