@@ -204,6 +204,8 @@ test('P56 Tutoriel d’accueil et visites guidées @web-mock', async ({ page, mo
     await page.keyboard.press('Enter')
     await T(page, 'entry.nest.save').click()
     await expect.poll(() => mock.state.nests.length).toBe(nestsBefore + 1)
+    await expect(page).toHaveURL(/\/nids\/[0-9a-f-]{36}$/)
+    await expect(page.locator('[data-testid="nest.screen"] h1')).toBeFocused()
     await T(page, 'onboarding.checklist').click()
     await expect(T(page, 'onboarding.checklist.task.record')).toHaveAttribute('data-done', 'true')
     await expect(T(page, 'onboarding.checklist')).toContainText('3 sur 6')
