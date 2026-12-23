@@ -51,6 +51,7 @@ void main() {
     await qaStep(tester, 'P08.01', 'Onglet Carte : marqueurs et regroupement', () async {
       await tapQa(tester, 'shell.nav.map');
       await waitFor(tester, byQa('map.view'));
+      await waitFor(tester, byQa('app.partner_logo'));
       await waitFor(tester, byQa('map.count'));
       await expectTextIn(tester, 'map.count', matches(RegExp(r'Observations : \d{3}')));
       initial = counts(tester);
