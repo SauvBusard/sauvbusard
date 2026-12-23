@@ -21,7 +21,7 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
   4. Suffixes réservés : `.screen` (page ou écran), `.dialog`, `.row.<id>`, `.cell.<id>.<key>`, `.option.<code>`, `.toggle`, `.export_csv`, `.export_png`, `.error`, `.empty`, `.count`.
   5. Déclaration : constantes dans `web/src/features/<feature>/testids.ts` (ou `web/src/app/testids.ts` pour la coquille). Une clé de ce livre absente de `web/src` est un bug (contrôle `qa/coverage.mjs`).
 - La carte WebGL n'a pas d'éléments DOM par entité : le conteneur `ws.map` (et `analysis.map`, `home.map`) porte `data-feature-count`, `data-selected-ids`, `data-hover-id`, `data-basemap` ; en build QA, `window.__sbQa.map.project(id)` renvoie les coordonnées écran d'une entité pour que le test clique à la souris au bon endroit.
-- Clés transverses du web (coquille, toutes les pages ; tenues hors du §2, dont les clés sont vérifiées dans `app/lib`) : `sidebar`, `sidebar.rail`, `sidebar.toggle`, `sidebar.group.<field|analysis|admin>`, `sidebar.item.<map|observations|nests|media|trash|analysis|phenology|reproduction|effort|compare|tags|quality|sql|data|rules|admin>`, `sidebar.view.<id>`, `sidebar.count.<approvals|reports>`, `sidebar.login`, `sidebar.help`, `topbar.breadcrumbs`, `topbar.tour`, `topbar.search`, `topbar.account`, `topbar.skip_link`, `palette.dialog`, `palette.input`, `palette.item.<i>`, `palette.result.<i>`, `palette.action.<nom>`, `palette.empty`, `shortcuts.dialog`, `toast`, `toast.undo`, `confirm.dialog`, `confirm.ok`, `confirm.cancel`, `conflict.dialog`, `conflict.take_theirs`, `conflict.keep_mine`, `banner.mobile_apps`, `banner.offline`, `account.logout`, `legal.footer.contact`.
+- Clés transverses du web (coquille, toutes les pages ; tenues hors du §2, dont les clés sont vérifiées dans `app/lib`) : `sidebar`, `sidebar.rail`, `sidebar.toggle`, `sidebar.group.<field|analysis|admin>`, `sidebar.item.<map|observations|nests|media|trash|analysis|phenology|reproduction|effort|compare|tags|quality|sql|data|rules|admin|field_days|field_effort>`, `sidebar.view.<id>`, `sidebar.count.<approvals|reports>`, `sidebar.login`, `sidebar.help`, `topbar.breadcrumbs`, `topbar.tour`, `topbar.search`, `topbar.account`, `topbar.skip_link`, `palette.dialog`, `palette.input`, `palette.item.<i>`, `palette.result.<i>`, `palette.action.<nom>`, `palette.empty`, `shortcuts.dialog`, `toast`, `toast.undo`, `confirm.dialog`, `confirm.ok`, `confirm.cancel`, `conflict.dialog`, `conflict.take_theirs`, `conflict.keep_mine`, `banner.mobile_apps`, `banner.offline`, `account.logout`, `legal.footer.contact`.
 - Clés paramétrées : `<code>` = code de `reference.md` (ex. `capture.species.option.pygargus`), `<id>` = id d'entité, `<i>` = index à partir de 0.
 - Les clés sont déclarées dans `app/lib/features/<feature>/<feature>_keys.dart` (constantes, fonctions pour les clés paramétrées) et `web/src/features/<feature>/testids.ts`. Une clé de ce livre absente du code est un bug. « (absent) » signifie que l'étape vérifie que le widget n'existe pas.
 - « Badge d'envoi à 0 » (assistant `expectPending(tester, 0)` de l'app) exige trois conditions ensemble : `shell.sync_badge` absent, file d'envoi locale vide et synchro terminée (photos et vidéos comprises). Le badge seul peut lire 0 juste après un enregistrement, avant que la saisie ne parte. Avec n > 0 : badge et file valent n.
@@ -33,7 +33,7 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 | `obs_alice` | alice@example.test | observer | compte de 60 jours, 6 observations dont `OBS_ALICE_1`, éligible au vote |
 | `obs_bruno` | bruno@example.test | observer | auteur de `OBS_BRUNO_PUBLIC` (indice 1), `OBS_BRUNO_SENSIBLE` (indice 6), du nid `NEST_BRUNO` (protégé, dans `SECTOR_NORD`, contact agriculteur « Agriculteur Fictif 00 00 00 00 00 ») |
 | `coord_chloe` | chloe@example.test | coordinator | coordinatrice de `SECTOR_NORD` |
-| `admin_dan` | dan@example.test | admin | |
+| `admin_dan` | dan@example.test | admin | salarié (`staff`), journée de terrain `FIELD_DAY_DAN_1` sans secteur (P69) |
 | `obs_novice` | novice@example.test | observer | créé le jour même, 0 observation (vote non compté) |
 | `obs_ancien` | ancien@example.test | observer | a accepté la politique `2025-01-01` seulement |
 | `obs_partant`, `obs_partant2` | partant@example.test, partant2@example.test | observer | suppressions de compte ; `obs_partant` a des observations anciennes |
@@ -1115,6 +1115,53 @@ Notifications natives des administrateurs à chaque nouvelle demande d'inscripti
 
 Couvert par les tests widget (`app/test/core/push/`, `app/test/features/settings/push_settings_test.dart`) et non par ce scénario : réenregistrement au démarrage, permission retirée entre deux lancements, version sans Firebase au démarrage, perte du rôle d'administrateur, 409 `device_limit_reached`, 422 `validation`, erreur serveur et « Réessayer » (`settings.push.retry`), démarrage à froid par une notification, plateforme sans notifications (ligne masquée). Non vérifiable sans appareil : réception réelle APNs (iOS) et FCM (Android), affichage système, permission Android 13, ouverture de l'app par la notification.
 
+### P68 Journées de terrain et kilomètres — app
+
+Demande du propriétaire du 2026-12-23 (`reference.md` « Journées de terrain »). `obs_alice`, horloge factice du 2026-06-15, GPS factice `48.68000, 5.89000`, serveur QA réel sans journée d'`obs_alice`. Aucune position n'est enregistrée hors des saisies ; l'estimation est calculée sur l'appareil.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | Réglages › Commune de départ, taper « Toul », choisir Toul (54528) | Sous-titre « Aucune » puis « Toul » ; `GET /me` : `home_commune.insee = 54528` (centroïde 48.687, 5.895) | `settings.home_commune`, `fieldday.commune.screen`, `fieldday.commune.input`, `fieldday.commune.option.<insee>` |
+| 2 | Saisie rapide d'une observation, retour à la carte | Petite carte « Journée de terrain du 15/06 : {n} saisie(s) · estimation {km} km », « Renseigner » et masquer ; aucune notification | `fieldday.card`, `fieldday.card.open`, `fieldday.card.dismiss` |
+| 3 | « Renseigner », « Utiliser l'estimation », puis 52 km, 4,5 h, motif, Enregistrer | « Estimation : {km} km — Corrigez avec votre compteur » ; le champ km reçoit l'estimation ; carte disparue ; serveur : `km = 52`, `duration_min = 270`, `mode = car`, `counted_km = 52` | `fieldday.form.screen`, `fieldday.form.estimate`, `fieldday.form.use_estimate`, `fieldday.form.km`, `fieldday.form.duration`, `fieldday.form.notes`, `fieldday.form.save` |
+| 4 | Réglages › Mes journées de terrain | Ligne du 15/06 « 52 km », « 4,5 h » ; « 2026 : 1 journée · 52 km · 4,5 h » ; « Statut : bénévole » | `settings.field_days`, `fieldday.list.screen`, `fieldday.row.<day>`, `fieldday.season.<year>`, `fieldday.status` |
+| 5 | Hors ligne, km 60, Enregistrer, puis réseau rétabli | Totaux à 60 km, badge d'envoi à 1 puis 0 ; serveur : `km = 60` | `fieldday.row.<day>`, `fieldday.form.km` |
+| 6 | « + » le même jour | « Vous avez déjà une journée le 15/06/2026. », enregistrement impossible | `fieldday.add`, `fieldday.form.error` |
+| 7 | Nouvelle journée le 14/06, Covoiturage (passager), 30 km | Aide « Les kilomètres d'un passager ne comptent pas… » ; « 2026 : 2 journées · 60 km · 4,5 h » ; serveur : `counted_km = 0` | `fieldday.form.day`, `fieldday.form.mode.option.<code>`, `fieldday.form.passenger_help` |
+| 8 | Supprimer la journée du 14/06 (confirmation), Réglages › Corbeille, restaurer | Ligne retirée, totaux à 1 journée ; élément « Journée de terrain du 14/06/2026 » dans la corbeille ; restauré, la ligne revient | `fieldday.form.delete`, `fieldday.form.delete.confirm`, `trash.item.<id>` |
+| 9 | Effacer la commune de départ, rouvrir la journée du 15/06 | Sous-titre « Aucune », `home_commune = null` ; « estimation partielle (sans trajet aller-retour) » | `fieldday.commune.clear`, `fieldday.form.estimate` |
+| 10 | Avancer l'horloge d'un jour, nouvelle saisie, carte, masquer, changer d'onglet et revenir | Carte « Journée de terrain du 16/06 » ; masquée, elle ne revient pas ce jour-là | `fieldday.card`, `fieldday.card.dismiss` |
+
+Autres clés de l'app : `fieldday.commune.current`, `fieldday.commune.error`, `fieldday.empty`, `fieldday.form.sector`, `fieldday.form.sector.option.<id>`. Couvert par les tests widget et unitaires (`app/test/features/field_days/`, `app/test/core/sync/sync_service_test.dart`) et non par ce scénario : calcul de l'estimation avec et sans commune de départ, sans point, bornes du jour local, centroïdes (Toul 48.687, 5.895 ; Nancy 48.690, 6.175), heures en minutes, carte absente sans saisie du jour ou quand la journée existe, refus `field_day_exists` à la synchro (ligne gardée en erreur), pull des journées.
+
+### P69 Journées de terrain, effort de terrain et statut salarié — web
+
+Seed : journées fictives d'`obs_bruno` (`FIELD_DAY_BRUNO_1` le 2026-06-10, voiture, 80 km, 6 h, `SECTOR_NORD` ; `FIELD_DAY_BRUNO_2` le 2026-06-11, covoiturage passager, 40 km, 4 h, `SECTOR_NORD`), de `coord_chloe` (`FIELD_DAY_CHLOE_1` le 2026-06-12, vélo, 15 km, 2 h, `SECTOR_NORD`) et d'`admin_dan` (`FIELD_DAY_DAN_1` le 2026-05-20, voiture, 120 km, 8 h, sans secteur ; `admin_dan` salarié). Étapes 1 à 9 jouées aussi sur `web-mock` avec l'étape 20.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | `obs_alice`, Compte › Profil : commune de départ « Toul » | Commune affichée, statut « bénévole » en lecture seule | `fieldday.commune.input`, `fieldday.commune.option.<insee>`, `fieldday.commune.current` |
+| 2 | Barre latérale « Mes journées » | « Aucune journée de terrain. » ; pas d'entrée « Effort de terrain » | `sidebar.item.field_days`, `fieldday.list.screen`, `fieldday.empty`, `sidebar.item.field_effort` (absent) |
+| 3 | « Nouvelle journée » le 07/06/2026 (jour avec saisies du seed), puis le 15/06/2026 | Estimation affichée et « Utiliser l'estimation » ; aucune estimation un jour sans saisie | `fieldday.add`, `fieldday.form.day`, `fieldday.form.estimate`, `fieldday.form.use_estimate` |
+| 4 | 15/06 : 52 km, 4,5 h, motif, Enregistrer | Ligne « 52 km » ; « 2026 : 1 journée · 52 km · 4,5 h » | `fieldday.form.km`, `fieldday.form.duration`, `fieldday.form.mode.option.<code>`, `fieldday.form.notes`, `fieldday.form.save`, `fieldday.row.<day>`, `fieldday.season.<year>` |
+| 5 | Modifier : 60 km | Totaux « 60 km » (`If-Match`) | `fieldday.row.<day>` |
+| 6 | Nouvelle journée le même jour | 409 : « Vous avez déjà une journée le 15/06/2026. » | `fieldday.form.error` |
+| 7 | « Exporter en CSV » | `sauvbusard_journees-terrain_mes-journees_<date>.csv`, en-tête `day,pseudonym,status,sector,mode,km,counted_km,hours,notes` et sa ligne | `fieldday.export_csv` |
+| 8 | Supprimer, Ma corbeille, restaurer | Liste vide ; « Journée de terrain » dans la corbeille ; restaurée, la ligne revient | `fieldday.form.delete`, `trash.row.<id>`, `trash.restore.<id>` |
+| 9 | Effacer la commune de départ, la remettre | « aucune », bouton désactivé ; Toul de nouveau | `fieldday.commune.clear`, `fieldday.commune.current` |
+| 10 | `obs_alice` : API `GET /field-days?author_id=<bruno>`, `GET /stats/field-days`, page `/effort` | Liste vide ; 403 ; « Accès réservé » | — |
+| 11 | `coord_chloe` : « Effort de terrain » | Ligne 2026 Nord : 3 journées, 95 km (40 km du passager non comptés), 12 h, 1,5 journée de 8 h, 2 bénévoles, 0 salarié ; journées de Bruno listées, pas celle d'`admin_dan` | `fieldday.effort.screen`, `fieldday.effort.row.<year>.<sector_id>`, `fieldday.effort.totals`, `fieldday.row.<id>` |
+| 12 | Corriger la journée du 10/06 de Bruno à 85 km | Ligne Nord à 100 km ; serveur : auteur `obs_bruno`, `updated_by` = `coord_chloe` ; pas d'estimation sur la journée d'autrui | `fieldday.row.<id>`, `fieldday.form.km`, `fieldday.form.save` |
+| 13 | `admin_dan` (2FA) : « Effort de terrain », choisir 2026 | Ligne « sans secteur » : 2 journées dont 1 de salarié ; ligne Nord ; journée d'`admin_dan` « Salarié(e) » | `fieldday.effort.row.<year>.none`, `fieldday.effort.year` |
+| 14 | Fiche utilisateur d'`obs_bruno` : « Salarié(e) de l'association » activé puis désactivé | `PUT /admin/users/{id}/staff` ; `staff = true` puis `false` | `admin.user.staff.toggle` |
+| 15 | « Exporter en CSV » de l'effort | `sauvbusard_journees-terrain_toutes-saisons_<date>.csv` ; `admin_dan,salarie` ; Bruno à 85 km ; ligne passager `carpool_passenger,40,0` | `fieldday.effort.export_csv` |
+| 16 | Page Confidentialité | Section « Effort de terrain et valorisation du bénévolat », « jamais une adresse » | — |
+| 20 | (`web-mock`) Modifier une journée changée entre-temps | 412 : boîte de conflit, « Garder ma version » enregistre | `conflict.dialog`, `conflict.keep_mine` |
+| 21 | (`web-mock`) `coord_chloe` : effort | 3 journées, 95 km, 2 bénévoles, pas de ligne sans secteur | `fieldday.effort.row.<year>.<sector_id>` |
+| 22 | (`web-mock`) `admin_dan` : ligne sans secteur, bascule du statut | 1 salarié ; bascule enregistrée | `fieldday.effort.row.<year>.none`, `admin.user.staff.toggle` |
+
+Autres clés du site : `fieldday.commune.section`, `fieldday.commune.staff`, `fieldday.list.error`, `fieldday.effort.empty`, `fieldday.effort.error`, `fieldday.form.sector`, `fieldday.form.passenger_help`. Serveur (`server/tests/field_days.rs`) : création, unicité par date (POST, PUT, push), droits membre, coordinateur dans et hors secteur, admin avec et sans 2FA, auteur gardé et dernier éditeur, totaux sans les km des passagers, ETag et 412, synchro, corbeille, points du jour, commune de départ, statut salarié, suppression du compte.
+
 ### Automatisation web (T70)
 
 Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`), `web-mock` (site statique et API simulée par `web/e2e/support/mock/`, étiquette `@web-mock`), `web-chrome` (Google Chrome, étiquette `@web-chrome`). `qa/run.sh --only web` lance les trois (Chrome ignoré s'il est absent) ; `qa/run.sh --only web-mock` ne demande ni serveur ni seed.
@@ -1144,6 +1191,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P53 | `server/tests/members_only.rs`, `token_scopes.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
 | P59 | `server/tests/push_devices.rs` | `cargo test` (serveur) | automatisé ; faux APNs HTTP/2, faux FCM et faux point de jetons OAuth sur `127.0.0.1` |
 | P63 | `p63_national_export.spec.ts` | `web-mock` (étapes 1 à 8), `web` (étapes 10 à 12) | automatisé ; le serveur réel exige le modèle fictif importé par le seed |
+| P69 | `p69_field_days.spec.ts` | `web` (étapes 1 à 16), `web-mock` (étapes 1 à 9, 20 à 22) | automatisé |
 | P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; `mock.hold` retient une réponse jusqu'à sa libération (étape 9) ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
 
 Étape optionnelle de `qa/run.sh --only web` : la vérification de la politique de sécurité de contenu (`web/scripts/csp-check.sh`, `web/scripts/csp.spec.ts`) construit le site avec une API fictive, le sert avec `deploy/web/Caddyfile` dans l'image `caddy:2-alpine` et joue carte, analyse, atelier SQL, export PNG, encodage de photo, compte et administration dans Chromium en collectant toute violation. Elle ne tourne que si Docker répond (`docker info`) ; sinon un message l'indique et l'étape est ignorée. `QA_SKIP_CSP=1` la désactive ; la sortie est dans `artifacts/<run>/web/csp.log` et un échec fait échouer la cible.
@@ -1361,6 +1409,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Serveur MCP local : jeton personnel, schéma, coordonnées exactes, requête SQL en lecture seule, modification de ses données avec aperçu, confirmation et `etag`, refus d'un jeton en lecture seule, corbeille et restauration, révocation et purge du cache (manuel) | P58 |
 | Carte d'adhérent LPO : envoi à l'inscription et après, retouche, états, visionneuse administrateur, validation refusée sans carte, demande de nouvelle carte, remplacement, vérification, bandeau, confidentialité, effacement avec le compte | P01, P28, P36, P51, P52 |
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
+| Journées de terrain : commune de départ, carte du jour, estimation des km (avec et sans commune), saisie, hors ligne, doublon, covoiturage passager non compté, corbeille, totaux de saison, effort par secteur (coordinateur, admin), statut salarié, export CSV, confidentialité | P68, P69 |
 | Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |
 | Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, sans modèle, aucun nid), import versionné du modèle par un administrateur, N° d'intervenant national (compte et administration) | P63 |
 | App : export au format national (Excel) réservé aux manageurs de données (Nids › menu, secteur ou tous, saison, partage du fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |
@@ -1384,3 +1433,4 @@ Chaque case renvoie à l'étape qui la vérifie. Toute position est exacte pour 
 | Export au format national (Excel) | — | non, expliqué (P63.1, P63.10) | oui (P63.2, P63.11) | oui | non, 2FA demandée | oui ; import du modèle (P63.5 à P63.7) |
 | Administration | non → connexion (P45.1) | refusé (P45.2) | refusé | refusé | activation 2FA requise (P45.7) | oui (P32.2) |
 | Journal des téléchargements | — | non | non | non | non | oui (P45.8) |
+| Journées de terrain d'autrui, effort par secteur | — | non (P69.10) | voir, modifier (P69.11, P69.12) | non | non | toutes (P69.13) |

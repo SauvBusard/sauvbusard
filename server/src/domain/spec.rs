@@ -322,6 +322,15 @@ pub static CHICK_FIELDS: &[Field] = &[
     opt("ringed_on", Ty::Date),
 ];
 
+pub static FIELD_DAY_FIELDS: &[Field] = &[
+    req("day", Ty::Date),
+    req("km", Ty::Int(0, 2000)),
+    opt("duration_min", Ty::Int(0, 1440)),
+    req("mode", Ty::Enum(FIELD_DAY_MODES)),
+    opt("sector_id", Ty::Id),
+    req("notes", Ty::Str(500)),
+];
+
 pub struct Spec {
     pub table: &'static str,
     pub fields: Vec<&'static Field>,
@@ -367,6 +376,11 @@ pub fn nest() -> &'static Spec {
 pub fn visit() -> &'static Spec {
     static S: std::sync::OnceLock<Spec> = std::sync::OnceLock::new();
     S.get_or_init(|| build("nest_visits", VISIT_FIELDS, &["author_id"]))
+}
+
+pub fn field_day() -> &'static Spec {
+    static S: std::sync::OnceLock<Spec> = std::sync::OnceLock::new();
+    S.get_or_init(|| build("field_days", FIELD_DAY_FIELDS, &["author_id", "staff"]))
 }
 
 pub fn chick() -> &'static Spec {

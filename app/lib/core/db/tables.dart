@@ -188,6 +188,28 @@ class NestChicks extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class FieldDays extends Table {
+  TextColumn get id => text()();
+  TextColumn get authorId => text().nullable()();
+  TextColumn get authorPseudonym => text().nullable()();
+  TextColumn get day => text()();
+  IntColumn get km => integer()();
+  IntColumn get durationMin => integer().nullable()();
+  TextColumn get mode => text().withDefault(const Constant('car'))();
+  TextColumn get sectorId => text().nullable()();
+  TextColumn get notes => text().withDefault(const Constant(''))();
+  BoolColumn get staff => boolean().withDefault(const Constant(false))();
+  IntColumn get countedKm => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  TextColumn get updatedBy => text().nullable()();
+  TextColumn get syncError => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class Outbox extends Table {
   IntColumn get seq => integer().autoIncrement()();
   TextColumn get entity => text()();
