@@ -266,3 +266,44 @@ NestChicksCompanion nestChickFromServer(
       birthOn: _v(json['birth_on'] as String?),
       syncError: _v(syncError),
     );
+
+Map<String, dynamic> fieldDayToPushJson(FieldDay d) => {
+      'id': d.id,
+      'created_at': _iso(d.createdAt),
+      'updated_at': _iso(d.updatedAt),
+      'deleted_at': d.deletedAt == null ? null : _iso(d.deletedAt!),
+      'day': d.day,
+      'km': d.km,
+      'duration_min': d.durationMin,
+      'mode': d.mode,
+      'sector_id': d.sectorId,
+      'notes': d.notes,
+    };
+
+FieldDaysCompanion fieldDayFromServer(
+  Map<String, dynamic> json, {
+  String? syncError,
+}) {
+  final mode = json['mode'] as String? ?? 'car';
+  final km = _int(json['km']) ?? 0;
+  return FieldDaysCompanion(
+    id: _v(json['id'] as String),
+    authorId: _v(json['author_id'] as String?),
+    authorPseudonym: _v(json['author_pseudonym'] as String?),
+    day: _v(json['day'] as String),
+    km: _v(km),
+    durationMin: _v(_int(json['duration_min'])),
+    mode: _v(mode),
+    sectorId: _v(json['sector_id'] as String?),
+    notes: _v(json['notes'] as String? ?? ''),
+    staff: _v(json['staff'] as bool? ?? false),
+    countedKm: _v(
+      _int(json['counted_km']) ?? (mode == 'carpool_passenger' ? 0 : km),
+    ),
+    createdAt: _v(_dt(json['created_at'])),
+    updatedAt: _v(_dt(json['updated_at'])),
+    deletedAt: _v(_dtn(json['deleted_at'])),
+    updatedBy: _v(json['updated_by'] as String?),
+    syncError: _v(syncError),
+  );
+}

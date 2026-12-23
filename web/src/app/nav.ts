@@ -39,6 +39,7 @@ export function canSee(def: RouteDef, ctx: NavContext): boolean {
   if (!ctx.me) return false;
   if (ctx.blocked && !def.allowWhenBlocked) return false;
   if (def.access === 'admin') return ctx.me.role === 'admin';
+  if (def.roles && !def.roles.includes(ctx.me.role)) return false;
   return true;
 }
 

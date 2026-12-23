@@ -8,6 +8,7 @@
   import { formatLongDate } from '../../lib/ui/format';
   import { toast } from '../../lib/ui/toasts.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import CommuneCard from '../fielddays/CommuneCard.svelte';
   import CardSection from './CardSection.svelte';
   import AccountLayout from './AccountLayout.svelte';
   import FormError from './FormError.svelte';
@@ -93,6 +94,8 @@
     </form>
 
     <CardSection />
+
+    <CommuneCard />
 
     <Section title="Rôle et appartenance">
       <dl>

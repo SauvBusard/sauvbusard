@@ -30,3 +30,5 @@ final observationsDaoProvider =
     Provider((ref) => ref.watch(appDatabaseProvider).observationsDao);
 final nestsDaoProvider = Provider((ref) => ref.watch(appDatabaseProvider).nestsDao);
 final kvDaoProvider = Provider((ref) => ref.watch(appDatabaseProvider).kvDao);
+final fieldDaysDaoProvider =
+    Provider((ref) => ref.watch(appDatabaseProvider).fieldDaysDao);

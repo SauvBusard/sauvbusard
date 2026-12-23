@@ -46,19 +46,19 @@ Go compile plus vite à froid et sa courbe d'apprentissage est plus douce. Rust 
 
 Modèle : chaque appareil possède une copie locale (drift) de **ses propres** entités et un cache en lecture des données publiques déjà consultées.
 
-Entités synchronisées : `observations`, `nests`, `nest_visits`, `nest_chicks`. Les photos et les vidéos suivent un canal séparé (fichiers, §9).
+Entités synchronisées : `observations`, `nests`, `nest_visits`, `nest_chicks`, `field_days` (journées de terrain, `reference.md`). Les photos et les vidéos suivent un canal séparé (fichiers, §9).
 
 Côté client :
 1. Toute écriture locale met à jour la ligne (`updated_at = now()` horloge client) et ajoute l'id dans la table `outbox` (entité, id). Suppression = `deleted_at` renseigné (soft delete).
 2. Le moteur de synchro tourne : au démarrage, au retour du réseau, après chaque écriture (anti-rebond 5 s), sur « tirer pour rafraîchir ». Jamais en tâche périodique de fond (batterie).
-3. **Push** : `POST /api/v1/sync/push` par lots de 200 max, ordre : nids, puis observations, visites, poussins (les enfants après leurs parents). Chaque résultat `applied` retire l'élément de l'outbox ; `stale` remplace la ligne locale par `server_record` ; `forbidden`/`invalid` marque la ligne en erreur (visible dans l'UI, l'utilisateur corrige ou abandonne).
+3. **Push** : `POST /api/v1/sync/push` par lots de 200 max, ordre : nids, puis observations, visites, poussins (les enfants après leurs parents), puis journées de terrain. Chaque résultat `applied` retire l'élément de l'outbox ; `stale` remplace la ligne locale par `server_record` ; `forbidden`/`invalid` marque la ligne en erreur (visible dans l'UI, l'utilisateur corrige ou abandonne).
 4. **Médias** : après un push `applied` de l'entité parente, chaque photo locale non envoyée part via `POST /api/v1/photos` (multipart image + vignette, id client, idempotent), puis chaque vidéo via l'envoi reprenable de §9.3. Tout l'encodage est fait sur l'appareil au moment de l'ajout (§9.1, §9.2) ; l'envoi ne fait que transmettre des octets déjà conformes.
 5. **Pull** : `GET /api/v1/sync/pull?cursor=…` jusqu'à `has_more = false`, puis mémorise `next_cursor`. Le pull renvoie toutes les entités dont l'utilisateur est auteur (y compris supprimées) modifiées depuis le curseur.
 
 Côté serveur :
 - Chaque table synchronisée a une colonne `seq` ; toute écriture prend `seq = (UPDATE seq_counter SET value = value + 1 RETURNING value)` dans la même transaction. Le curseur est la valeur `seq` encodée en texte opaque.
 - Upsert dernière écriture gagnante : appliqué si la ligne n'existe pas, ou si `incoming.updated_at > stored.updated_at`. Sinon `stale` avec la version serveur. Égalité : `stale`.
-- Contrôle de propriété : seul l'auteur modifie ses entités ; coordinateur du secteur peut modifier nids, visites et poussins de son secteur, un admin en session 2FA tout contenu d'autrui, observations comprises (`author_id` inchangé, `updated_by` = l'admin, événement `content_updated`) ; sans session 2FA un admin reçoit 403 `mfa_enrolment_required` sur le contenu d'autrui. Une ligne existante avec un autre auteur et sans droit renvoie `forbidden`. Un id inconnu crée la ligne avec `author_id = utilisateur courant`.
+- Contrôle de propriété : seul l'auteur modifie ses entités ; coordinateur du secteur peut modifier nids, visites, poussins et journées de terrain de son secteur, un admin en session 2FA tout contenu d'autrui, observations comprises (`author_id` inchangé, `updated_by` = l'admin, événement `content_updated`) ; sans session 2FA un admin reçoit 403 `mfa_enrolment_required` sur le contenu d'autrui. Une ligne existante avec un autre auteur et sans droit renvoie `forbidden`. Un id inconnu crée la ligne avec `author_id = utilisateur courant`.
 - `updated_at` dans le futur de plus de 5 min par rapport à l'horloge serveur : ramené à l'heure serveur.
 - Les lignes supprimées sont purgées définitivement après 90 jours. Un curseur plus ancien que la dernière purge reçoit `410 cursor_expired` : le client efface son curseur et refait un pull complet (`cursor` absent), sans perdre son outbox.
 - Signalements et masquages : hors entités synchronisées, ils passent par une seconde file locale `pending_actions` (id, type `report` | `block` | `unblock`, charge JSON, créée le) vidée après le push des entités et avant les médias, dans l'ordre de création, avec les mêmes déclencheurs (§17.4).
@@ -67,7 +67,7 @@ Côté serveur :
 ### 4.1 Corbeille (90 jours)
 
 Règles : `reference.md` « Corbeille ».
-- Supprimer = `deleted_at` (et `updated_at`) renseignés, nouveau `seq`, pour les quatre entités synchronisées comme pour `photos` et `videos` (qui passent du effacement immédiat au soft delete, migration `0003`). Les enfants ne sont pas modifiés : ils sont masqués tant que leur parent est en corbeille.
+- Supprimer = `deleted_at` (et `updated_at`) renseignés, nouveau `seq`, pour les entités synchronisées comme pour `photos` et `videos` (qui passent du effacement immédiat au soft delete, migration `0003`). Les enfants ne sont pas modifiés : ils sont masqués tant que leur parent est en corbeille.
 - Pendant 90 jours, l'élément n'existe pour personne d'autre que son auteur et les admins : listes, détails (404), carte, stats, exports, snapshot et pull des autres l'excluent ; le pull de l'auteur renvoie la ligne avec `deleted_at` (pierre tombale), ce qui la retire de ses autres appareils.
 - Restaurer = `deleted_at = null`, `updated_at = now`, nouveau `seq` : par `POST /trash/{type}/{id}/restore` (écran Corbeille de l'app, tableau de bord) ou, hors ligne, par un push de la ligne avec `deleted_at = null` et un `updated_at` plus récent (dernière écriture gagnante). Le pull propage la restauration aux autres appareils de l'auteur. L'écran Corbeille de l'app (`GET /me/trash`) fonctionne en ligne seulement.
 - Purge quotidienne : lignes dont `deleted_at` a plus de 90 jours, enfants et fichiers compris ; met à jour `sync_purge`. « Supprimer définitivement » (`DELETE /trash/{type}/{id}`, `DELETE /me/trash`) applique la même purge tout de suite.
@@ -104,6 +104,7 @@ Filtres spatiaux : `bbox` porte sur les coordonnées réelles.
 | Modifier nids, visites, poussins d'autrui | non | non | dans son secteur | oui (session 2FA ; `author_id` inchangé, `updated_by` = l'admin, événement `content_updated`) |
 | Modifier une observation d'autrui | non | non | non | oui (session 2FA ; `author_id` inchangé, `updated_by` = l'admin, événement `content_updated`) |
 | Mettre à la corbeille une observation, un nid, une visite, un poussin d'autrui | non | non | nids, visites, poussins de son secteur | oui (session 2FA, événement `content_deleted`) |
+| Journées de terrain d'autrui : voir, modifier, mettre en corbeille, restaurer ; totaux `GET /stats/field-days` | non | non | dans ses secteurs | toutes (session 2FA) |
 | Transition de statut de nid hors graphe | non | non | dans son secteur | oui |
 | Voter sur une observation d'autrui, recommander un utilisateur | non | oui (si éligible, §7) | oui | oui |
 | Export bordereau exact (`?exact=true`, journalisé) | non | oui | oui | oui |
@@ -112,7 +113,7 @@ Filtres spatiaux : `bbox` porte sur les coordonnées réelles.
 | Traiter les signalements (§17) | non | non | non | oui (session 2FA) |
 | Valider, refuser, suspendre, réactiver des comptes ; codes de réinitialisation ; réinitialiser une 2FA | non | non | non | oui (session 2FA) |
 | Voir la carte d'adhérent LPO d'un compte ; la marquer comme vérifiée ; demander une nouvelle carte (§9.7) | non | la sienne (voir, remplacer) | la sienne | toutes (session 2FA, chaque consultation journalisée) |
-| Restaurer depuis la corbeille | non | le sien | le sien + nids, visites, poussins de son secteur | tout |
+| Restaurer depuis la corbeille | non | le sien | le sien + nids, visites, poussins, journées de terrain de son secteur | tout |
 | Gérer secteurs, rôles, lire le journal des téléchargements | non | non | non | oui (session 2FA) |
 
 Un coordinateur est un utilisateur de rôle `coordinator` lié à un ou plusieurs secteurs (`sector_coordinators`). Hors de ses secteurs il a les droits d'un observateur. Les colonnes « Observateur », « Coordinateur », « Admin » supposent un compte `active` ; un compte `pending`, en délai de suppression, refusé ou suspendu n'a que les droits d'un anonyme plus ses routes `/me` (§8.1, §8.6).
@@ -381,7 +382,8 @@ Features : `auth`, `capture`, `observations`, `map`, `nests`, `community`, `stat
 
 - **IA embarquée** : interface `PhotoAssistant` dans `core/device/` avec une implémentation v1 purement règles (`RuleBasedAssistant` : flou par variance du laplacien sur l'image réduite à 512 px, seuil configurable ; indice de doublon fourni par le serveur). Un futur pack (OCR de marques, suggestion `Circus sp.`) implémentera la même interface, téléchargé à la demande, jamais pré-remplissage silencieux. Voir `docs/research/offline-ai.md`.
 - **Doublons** : `GET /observations/{id}` renvoie `possible_duplicate_ids` (même espèce, < 500 m, ± 2 h, autre auteur ou même auteur), pour tout compte actif.
-- **Commune automatique** (géocodage inverse), **effort de prospection** (sessions GPS), **Parquet** dans le snapshot, **export Darwin Core** vers GBIF : voir « Plus tard » dans `docs/plan/tasks.md`.
+- **Effort de prospection** : journées de terrain déclarées avec estimation des kilomètres sur l'appareil (`reference.md` « Journées de terrain ») ; jamais de session GPS ni de trace.
+- **Commune automatique** (géocodage inverse), **Parquet** dans le snapshot, **export Darwin Core** vers GBIF : voir « Plus tard » dans `docs/plan/tasks.md`.
 - Nouvelles espèces ou cultures : ajout dans `reference.md`, puis les enums de l'OpenAPI, les `CHECK` SQL (nouvelle migration), `core/reference/` et `web/`.
 
 ## 15. CI/CD et publication
@@ -406,6 +408,7 @@ Produit, écrans et maquettes : `docs/design/web-product.md` ; système de desig
 | Photothèque | `GET /media` (photos et vidéos visibles avec un résumé du parent) |
 | Vues enregistrées | `GET /me/views`, `PUT` et `DELETE /me/views/{id}` (table `saved_views`, migration `0007_saved_views.sql`, 200 par utilisateur, dans `GET /me/export`, effacées avec le compte) |
 | Rafraîchir le snapshot | `POST /admin/snapshot/refresh` (admin avec 2FA, audité `snapshot_refreshed`, une fois toutes les 10 minutes, 429 sinon) ; la génération quotidienne reste automatique |
+| Journées de terrain | `GET`/`POST /field-days`, `GET`/`PUT`/`DELETE /field-days/{id}` (ETag, `If-Match`), `GET /field-days/points` (points du jour de l'appelant pour l'estimation), `GET /stats/field-days` (coordinateurs et admins), `GET /exports/field-days.csv` (audité), `PUT /admin/users/{id}/staff` |
 | Session de tous les rôles | `session: web` pour tous, 24 h ou « Rester connecté » 30 jours glissants (§8.5) |
 
 Les exports CSV d'un tableau sont produits dans le navigateur à partir des lignes reçues (positions exactes) et n'incluent jamais `farmer_contact` ni média. L'export bordereau exact reste `GET /exports/nests.csv?exact=true` (journalisé).

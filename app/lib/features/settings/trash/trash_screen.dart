@@ -215,6 +215,7 @@ IconData _iconFor(TrashType type) => switch (type) {
   TrashType.nestChick => Icons.child_care_outlined,
   TrashType.photo => Icons.image_outlined,
   TrashType.video => Icons.videocam_outlined,
+  TrashType.fieldDay => Icons.directions_car_outlined,
 };
 
 String trashTypeLabel(TrashType type) => switch (type) {
@@ -224,6 +225,7 @@ String trashTypeLabel(TrashType type) => switch (type) {
   TrashType.nestChick => t.trash.type.nest_chick,
   TrashType.photo => t.trash.type.photo,
   TrashType.video => t.trash.type.video,
+  TrashType.fieldDay => t.trash.type.field_day,
 };
 
 String trashDaysLeftLabel(int days) {

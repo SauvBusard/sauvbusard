@@ -2,6 +2,7 @@ use crate::app::AppState;
 use crate::auth::extract::{ApiJson, AuthUser};
 use crate::db;
 use crate::domain::actor::Actor;
+use crate::domain::field_days;
 use crate::domain::nests::{self, Child};
 use crate::domain::observations::{self, Outcome};
 use crate::error::{ApiError, ApiResult};
@@ -98,6 +99,9 @@ pub async fn pull(
             all.push((r.get("seq"), key, v));
         }
     }
+    for (seq, v) in crate::routes::field_days::pulled(&mut tx, &actor.id, after, lim + 1).await? {
+        all.push((seq, "field_days", v));
+    }
     all.sort_by_key(|(seq, _, _)| *seq);
     let has_more = all.len() as i64 > lim;
     all.truncate(lim as usize);
@@ -106,7 +110,7 @@ pub async fn pull(
     } else {
         counter.max(after)
     };
-    let mut out = json!({ "observations": [], "nests": [], "nest_visits": [], "nest_chicks": [] });
+    let mut out = json!({ "observations": [], "nests": [], "nest_visits": [], "nest_chicks": [], "field_days": [] });
     for (_, key, v) in all {
         out[key].as_array_mut().expect("array").push(v);
     }
@@ -128,6 +132,7 @@ async fn record_view(state: &AppState, actor: &Actor, entity: &str, id: &str) ->
         "observation" => observations::load(state, actor, id, false, true).await?,
         "nest" => nests::load_any(state, actor, id).await?,
         "nest_visit" => nests::load_child(state, Child::Visit, id, true).await?,
+        "field_day" => field_days::view_for(state, actor, id, true).await.ok(),
         _ => nests::load_child(state, Child::Chick, id, true).await?,
     };
     found.ok_or_else(ApiError::not_found)
@@ -146,6 +151,7 @@ pub async fn push(
         ("observation", records(&body, "observations")?),
         ("nest_visit", records(&body, "nest_visits")?),
         ("nest_chick", records(&body, "nest_chicks")?),
+        ("field_day", records(&body, "field_days")?),
     ];
     if groups.iter().map(|(_, g)| g.len()).sum::<usize>() > MAX_PUSH {
         return Err(ApiError::too_large());
@@ -162,6 +168,7 @@ pub async fn push(
                 "nest" => nests::write(&state, &actor, raw, None).await,
                 "observation" => observations::write(&state, &actor, raw).await,
                 "nest_visit" => nests::write_child(&state, &actor, Child::Visit, raw).await,
+                "field_day" => field_days::write(&state, &actor, raw).await,
                 _ => nests::write_child(&state, &actor, Child::Chick, raw).await,
             };
             match written {
