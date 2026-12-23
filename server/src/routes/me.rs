@@ -269,10 +269,11 @@ pub async fn delete(
     .await?;
     revoke_all_families(&mut tx, &actor.id, &at).await?;
     if req.observations == "delete" {
+        crate::history::begin_as(&mut tx, &actor, &at).await?;
         trash_content(&mut tx, &actor.id, &at).await?;
     }
     event(&mut tx, &actor.id, "deletion_requested", None, &at).await?;
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     Ok((
         StatusCode::ACCEPTED,
         Json(json!({ "deletion_due_at": due, "mode": req.observations })),
@@ -477,6 +478,25 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
             .iter()
             .map(crate::routes::views::view_json)
             .collect();
+    let changes: Vec<Value> = sqlx::query(
+        "SELECT entity_type, entity_id, version, kind, via, reason, created_at FROM content_versions WHERE actor_id = ? ORDER BY created_at, id",
+    )
+    .bind(&actor.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .iter()
+    .map(|r| {
+        json!({
+            "entity_type": r.get::<String, _>("entity_type"),
+            "entity_id": r.get::<String, _>("entity_id"),
+            "version": r.get::<i64, _>("version"),
+            "kind": r.get::<String, _>("kind"),
+            "via": r.get::<String, _>("via"),
+            "reason": r.get::<Option<String>, _>("reason"),
+            "created_at": r.get::<String, _>("created_at"),
+        })
+    })
+    .collect();
     let feedback: Vec<Value> = sqlx::query(
         "SELECT id, issue_number, category, surface, created_at FROM feedback_reports WHERE account_id = ? ORDER BY created_at",
     )
@@ -525,6 +545,7 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
         "votes": votes,
         "endorsements_given": given,
         "endorsements_received_count": received,
+        "content_changes": changes,
     });
     let mut res = Json(body).into_response();
     res.headers_mut().insert(

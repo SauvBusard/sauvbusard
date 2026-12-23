@@ -7,6 +7,7 @@ pub mod community;
 pub mod drain;
 pub mod feedback;
 pub mod field_days;
+pub mod history;
 pub mod me;
 pub mod media;
 pub mod media_common;
@@ -275,6 +276,7 @@ pub fn api(state: &AppState) -> Router<AppState> {
         )
         .merge(crate::stats::router())
         .merge(crate::exports::router())
+        .merge(history::routes())
 }
 
 pub fn app(state: AppState) -> Router {

@@ -151,6 +151,9 @@ pub async fn purge_at(
     .execute(&mut *tx)
     .await
     .map_err(e)?;
+    crate::history::forget_field_day_notes(&mut tx, &inactive)
+        .await
+        .map_err(e)?;
     sqlx::query(
         "UPDATE field_days SET updated_by = NULL
          WHERE updated_by IN (SELECT id FROM users WHERE last_seen_at < ?)",

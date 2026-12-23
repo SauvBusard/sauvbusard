@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart' show rootNavigatorKey;
 import '../../core/ui/offline_strip.dart';
+import '../history/history_models.dart';
+import '../history/history_screen.dart';
 import 'chick_form_screen.dart';
 import 'nest_detail_screen.dart';
 import 'nest_form_screen.dart';
@@ -23,6 +25,13 @@ List<RouteBase> nestsRoutes() => [
         builder: (_, state) =>
             NestDetailScreen(id: state.pathParameters['id']!),
         routes: [
+          GoRoute(
+            path: 'history',
+            builder: (_, state) => HistoryScreen(
+              entity: HistoryEntity.nest,
+              id: state.pathParameters['id']!,
+            ),
+          ),
           GoRoute(
             path: 'edit',
             parentNavigatorKey: rootNavigatorKey,

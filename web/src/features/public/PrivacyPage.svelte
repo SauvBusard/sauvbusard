@@ -58,6 +58,17 @@
         (délai d’annulation de {ref.account_deletion_grace_days}&nbsp;jours){/if}.
     </li>
   </ul>
+  <h2>Historique des modifications</h2>
+  <p>
+    Pour protéger les données de recensement contre l’écrasement, l’erreur ou la malveillance (intégrité et correction des données), chaque création,
+    modification, mise en corbeille, restauration ou retour arrière d’une observation, d’un nid, d’une visite, d’un poussin, d’une journée de terrain, d’une photo ou d’une vidéo
+    ajoute une version : on met à jour, on n’écrase pas, et un administrateur peut revenir en arrière.
+  </p>
+  <ul>
+    <li>Enregistré : qui a changé quoi et quand, c’est-à-dire l’id et le pseudonyme du compte, son rôle, le canal (app, site, jeton, administration), la date et le contenu de chaque version. Le contact d’un agriculteur n’y figure jamais.</li>
+    <li>Lisible par l’auteur, le coordinateur du secteur et les administrateurs ; le retour à une version est réservé aux administrateurs.</li>
+    <li>Conservé aussi longtemps que le contenu, et supprimé avec lui à la fin des 90&nbsp;jours de corbeille ; rendu anonyme quand le compte est effacé.</li>
+  </ul>
   <h2>Effort de terrain et valorisation du bénévolat</h2>
   <p>
     Pour établir le bilan de l’effort de protection (« Mission rapaces ») et valoriser le bénévolat, chaque membre peut déclarer ses journées de terrain :

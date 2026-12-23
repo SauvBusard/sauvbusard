@@ -9,7 +9,7 @@
     panel,
     testid,
   }: {
-    tabs: { value: string; label: string; count?: number }[];
+    tabs: { value: string; label: string; count?: number; testid?: string }[];
     value?: string;
     label?: string;
     panel?: Snippet<[string]>;
@@ -51,7 +51,7 @@
         aria-controls="{id}-panel-{tab.value}"
         tabindex={tab.value === current ? 0 : -1}
         class={['tab', { selected: tab.value === current }]}
-        data-testid={testid ? `${testid}.${tab.value}` : undefined}
+        data-testid={tab.testid ?? (testid ? `${testid}.${tab.value}` : undefined)}
         onclick={() => (value = tab.value)}
       >
         {tab.label}

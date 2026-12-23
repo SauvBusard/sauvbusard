@@ -17,6 +17,7 @@ import '../capture/video_trim_screen.dart';
 import '../community/moderation.dart';
 import '../content_rules.dart';
 import '../community/report_sheet.dart';
+import '../history/history_screen.dart';
 import 'nest_detail_sections.dart';
 import 'nest_lifecycle.dart';
 import 'nest_record.dart';
@@ -313,6 +314,11 @@ class NestBody extends ConsumerWidget {
         ref.watch(nestMediaProvider(nest.id)).value ?? const NestMedia();
     final showContact = canSeeFarmerContact(me, nest);
     final actions = ref.read(nestActionsProvider);
+    final showHistory =
+        (!data.local ||
+            ref.watch(pendingNestIdsProvider).value?.contains(nest.id) ==
+                false) &&
+        canOpenHistory(me, nest.authorId);
 
     final sections = <Widget>[
       NestHeader(data: data, now: now),
@@ -388,6 +394,7 @@ class NestBody extends ConsumerWidget {
         ),
       ),
       InfoGroups(nest: nest),
+      if (showHistory) HistoryOpenRow(path: '$base/history'),
       if (data.history.isNotEmpty)
         SbCard(
           padding: EdgeInsets.zero,
