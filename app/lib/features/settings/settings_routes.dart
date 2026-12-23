@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 
-import '../glossary/glossary_screen.dart';
 import '../field_days/field_days_routes.dart';
+import '../glossary/glossary_screen.dart';
 import '../onboarding/tutorial_screen.dart';
 import 'about_screen.dart';
 import 'blocked_screen.dart';
