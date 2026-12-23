@@ -57,6 +57,8 @@
 		<string>SauvBusard accède à votre photothèque pour joindre des photos existantes à vos observations.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>SauvBusard utilise votre position pendant l'utilisation pour localiser vos observations et vos nids.</string>
+		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+		<string>SauvBusard n'utilise votre position que pendant l'utilisation de l'app, pour localiser vos observations et vos nids ; elle ne la suit jamais en arrière-plan.</string>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
 		<key>UILaunchStoryboardName</key>
