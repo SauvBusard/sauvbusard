@@ -2,6 +2,7 @@
 !web
 !brand/partners
 !deploy/web/Caddyfile
+!deploy/web/well-known.sh
 !docs/api/openapi.yaml
 !docs/ai/sql-guide.md
 !mcp/clients.json
