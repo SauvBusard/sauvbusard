@@ -236,6 +236,7 @@ pub async fn write_with(
     }
 
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::history::begin_as(&mut tx, actor, &state.clock.stamp()).await?;
     if let Some(nest_id) = vals.get("nest_id").and_then(Value::as_str) {
         let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM nests WHERE id = ?")
             .bind(nest_id)
@@ -324,7 +325,7 @@ pub async fn write_with(
         )
         .await?;
     }
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     Ok((id, Outcome::Applied))
 }
 
@@ -357,6 +358,7 @@ pub async fn keep_moderated_trash(
 
 pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult<()> {
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::history::begin_as(&mut tx, actor, &state.clock.stamp()).await?;
     let row = sqlx::query("SELECT author_id, deleted_at FROM observations WHERE id = ?")
         .bind(id)
         .fetch_optional(&mut *tx)
@@ -394,7 +396,7 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
     .bind(&actor.id)
         .execute(&mut *tx)
         .await?;
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     crate::stats::clear_cache();
     Ok(())
 }

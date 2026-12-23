@@ -20,7 +20,7 @@
   import { invalidate, mutate, useQuery } from '../../lib/data';
   import { lightboxItems, openLightbox } from '../../lib/media';
   import { problemMessage, session } from '../../lib/session/index.svelte';
-  import { needsAdminMfa, viewerOf } from '../../lib/table/access';
+  import { coordinatesSector, isAdminViewer, isAuthor, needsAdminMfa, viewerOf } from '../../lib/table/access';
   import { breedingLabel, fullReference, labelOf, loadFullReference, speciesLabel } from '../../lib/table/reference.svelte';
   import Badge from '../../lib/ui/Badge.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -43,6 +43,7 @@
   import { coordinatesText, directionsUrl, geoUri } from './geo';
   import LazyMiniMap from './LazyMiniMap.svelte';
   import { observationView } from './privacy';
+  import { TID as HISTORY_TID } from '../history/testids';
   import { TID } from './testids';
   import Thumb from './Thumb.svelte';
   import type { VoteSummary } from './types';
@@ -58,6 +59,7 @@
   const viewer = $derived(viewerOf(session.me));
   const detail = $derived(query.data);
   const view = $derived(detail ? observationView(detail, viewer) : null);
+  const canHistory = $derived(!!detail && !!viewer && (isAuthor(viewer, detail) || isAdminViewer(viewer) || coordinatesSector(viewer, detail)));
   const notFound = $derived(query.error instanceof ApiError && query.error.status === 404);
 
   let tab = $state('details');
@@ -311,6 +313,12 @@
       <Button {size} icon={CopyIcon} onclick={() => copy(coordinatesText(detail), 'Coordonnées copiées')} testid={TID.copyCoordinates}>Copier les coordonnées</Button>
     {/snippet}
 
+    {#snippet history()}
+      {#await import('../history/HistoryPanel.svelte') then { default: HistoryPanel }}
+        <HistoryPanel type="observation" {id} />
+      {/await}
+    {/snippet}
+
     {#snippet details()}
       <dl class="facts">
         {#if layout === 'panel'}
@@ -384,13 +392,14 @@
         tabs={[
           { value: 'details', label: 'Détails' },
           { value: 'media', label: 'Médias', count: view.showMedia ? mediaCount : 0 },
+          ...(canHistory ? [{ value: 'history', label: 'Historique', testid: HISTORY_TID.tab }] : []),
         ]}
         bind:value={tab}
         label="Sections de l’observation"
         testid={TID.tabs}
       >
         {#snippet panel(current)}
-          {#if current === 'media'}{@render media()}{:else}{@render details()}{/if}
+          {#if current === 'media'}{@render media()}{:else if current === 'history'}{@render history()}{:else}{@render details()}{/if}
         {/snippet}
       </Tabs>
     {:else}

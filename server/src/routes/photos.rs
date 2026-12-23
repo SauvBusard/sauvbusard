@@ -51,6 +51,7 @@ pub async fn upload(
             .map_err(ApiError::internal)??;
 
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::history::begin_as(&mut tx, &actor, &state.clock.stamp()).await?;
     let max = if target.nest_id.is_some() {
         PHOTO_MAX_PER_NEST
     } else {
@@ -94,7 +95,7 @@ pub async fn upload(
         .bind(&id)
         .fetch_one(&mut *tx)
         .await?;
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     Ok((StatusCode::CREATED, Json(photo_json(&row))).into_response())
 }
 
