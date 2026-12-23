@@ -4,6 +4,7 @@ import { routes as analysis } from '../features/analysis/routes';
 import { routes as auth } from '../features/auth/routes';
 import { routes as data } from '../features/data/routes';
 import { routes as entry } from '../features/entry/routes';
+import { routes as glossary } from '../features/glossary/routes';
 import { routes as media } from '../features/media/routes';
 import { routes as moderation } from '../features/moderation/routes';
 import { routes as nests } from '../features/nests/routes';
@@ -31,6 +32,7 @@ export const ROUTES: RouteDef[] = [
   ...admin,
   ...moderation,
   ...account,
+  ...glossary,
   ...trash,
   ...dev,
 ];

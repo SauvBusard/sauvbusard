@@ -110,7 +110,7 @@ export const CHAPTERS: ChapterDef[] = [
         id: 'help',
         target: 'sidebar.help',
         title: 'L’aide reste à portée',
-        body: 'Ce tutoriel et les suivants se rejouent ici, ou avec la touche h.',
+        body: 'Ce tutoriel et les suivants se rejouent ici, ou avec la touche h. Le glossaire explique chaque mot des fiches.',
         prefer: ['right', 'top'],
       },
     ],
@@ -147,7 +147,7 @@ export const CHAPTERS: ChapterDef[] = [
         id: 'behaviour',
         target: 'entry.obs.behaviour',
         title: 'Comportement et sensibilité',
-        body: 'Un indice de nidification rend l’observation sensible : sa position est alors floutée pour les autres membres, pour protéger le nid.',
+        body: 'Chaque comportement est décrit dans la liste, sans ouvrir d’aide. À partir de « Cris d’alarme », l’observation est sensible : on protège le nid.',
         prefer: ['bottom', 'right'],
       },
       {
@@ -173,7 +173,7 @@ export const CHAPTERS: ChapterDef[] = [
         screen: 'entry.nest.screen',
         target: 'entry.nest.status',
         title: 'Un nid',
-        body: 'Même formulaire pour un nid : espèce, statut, culture, protection. Le statut le suit toute la saison.',
+        body: 'Même formulaire pour un nid : espèce, type de nid, statut, type de culture, protection. Le bouton d’aide à côté de chaque champ explique les mots.',
         prefer: ['bottom', 'right'],
       },
       {
@@ -264,7 +264,7 @@ export const CHAPTERS: ChapterDef[] = [
         screen: 'panel.nest',
         target: ['panel.status', 'panel.nest'],
         title: 'Statut et prochaine étape',
-        body: 'Supposé, localisé, jalonné, protégé, envol : le statut indique l’action conseillée.',
+        body: 'Supposé, localisé, jalonné (piquets posés), protégé (enclos), envol : le statut indique l’action conseillée.',
         prefer: ['left', 'bottom'],
       },
       {

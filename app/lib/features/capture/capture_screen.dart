@@ -11,7 +11,9 @@ import '../../i18n/strings.g.dart';
 import '../map/map_providers.dart' show newMarkerProvider;
 import '../onboarding/onboarding_controller.dart';
 import '../onboarding/onboarding_keys.dart';
+import '../glossary/glossary_data.dart';
 import 'behaviour_help_sheet.dart';
+import 'breeding_picker.dart';
 import 'capture_controller.dart';
 import 'capture_keys.dart';
 import 'capture_media_section.dart';
@@ -379,13 +381,10 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             onHelp: _help,
           ),
           const SizedBox(height: 6),
-          SbIndexPicker(
+          BreedingPicker(
             qaKey: CaptureKeys.behaviour,
             value: state.breedingIndex,
             onChanged: _setBreeding,
-            sensitiveFrom: codes.sensitiveBreedingIndex,
-            semanticLabelFor: behaviourSemantic,
-            description: breedingLabel(state.breedingIndex),
           ),
           _Reveal(
             child: state.sensitive
@@ -543,8 +542,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     );
   }
 
-  String _behaviourValue(int index) =>
-      '${index == 0 ? '\u2013' : index} ${breedingShortLabel(index)}';
+  String _behaviourValue(int index) => breedingLine(index);
 }
 
 class _DateChip extends StatelessWidget {

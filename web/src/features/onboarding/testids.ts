@@ -23,6 +23,7 @@ export const TOUR = {
   chapterState: (id: string) => `onboarding.chapter.${id}.state`,
   chapterPlay: (id: string) => `onboarding.chapter.${id}.play`,
   replayAll: 'onboarding.replay_all',
+  glossary: 'onboarding.glossary',
   reset: 'onboarding.reset',
   resetConfirm: 'onboarding.reset_confirm',
 } as const;

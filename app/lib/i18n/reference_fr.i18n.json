@@ -16,28 +16,28 @@
     "unknown": "Indéterminé"
   },
   "breeding(map)": {
-    "0": "Hors reproduction",
-    "1": "Observation pendant la période de reproduction dans un milieu favorable",
-    "2": "Comportement territorial (parade)",
-    "3": "Cris d'alarme ou autre comportement agité suggérant la présence d'un nid",
-    "4": "Transport de matériel, construction de nid",
+    "0": "Hors période de nidification",
+    "1": "Vu en période de nidification",
+    "2": "Parade ou défense du territoire",
+    "3": "Cris d'alarme, oiseau agité",
+    "4": "Construction du nid",
     "5": "Passage de proie",
-    "6": "Adulte gagnant un nid",
-    "7": "Nid avec œuf(s)",
-    "8": "Nid avec poussin(s)",
-    "9": "Juvénile volant (pour nid non visité)"
+    "6": "Adulte se posant sur un nid",
+    "7": "Nid avec œufs",
+    "8": "Nid avec poussins",
+    "9": "Jeune volant"
   },
   "breeding_short(map)": {
-    "0": "Hors reproduction",
-    "1": "Milieu favorable",
-    "2": "Parade",
-    "3": "Cris d'alarme",
-    "4": "Construction de nid",
+    "0": "Hors période de nidification",
+    "1": "Vu en période de nidification",
+    "2": "Parade ou défense du territoire",
+    "3": "Cris d'alarme, oiseau agité",
+    "4": "Construction du nid",
     "5": "Passage de proie",
-    "6": "Adulte gagnant un nid",
-    "7": "Nid avec œuf(s)",
-    "8": "Nid avec poussin(s)",
-    "9": "Juvénile volant"
+    "6": "Adulte se posant sur un nid",
+    "7": "Nid avec œufs",
+    "8": "Nid avec poussins",
+    "9": "Jeune volant"
   },
   "tag_statuses(map)": {
     "no": "Non",
@@ -74,14 +74,14 @@
     "export_ready": "Fiche prête à exporter"
   },
   "sheet_types(map)": {
-    "NID": "NID (œufs ou jeunes présents)",
-    "CPL": "CPL (couple sans œufs ni jeunes)"
+    "NID": "Nid avec œufs ou poussins",
+    "CPL": "Couple cantonné (sans œufs ni poussins)"
   },
   "nest_types(map)": {
-    "birth": "Naissance",
-    "host": "Accueil",
-    "care_center": "CDS",
-    "hack": "Taquet",
+    "birth": "Nid naturel",
+    "host": "Nid d'accueil",
+    "care_center": "Centre de soins",
+    "hack": "Élevage au taquet",
     "release_site": "Site de lâcher"
   },
   "habitats(map)": {
@@ -89,7 +89,7 @@
     "BAB": "Bande-abri",
     "BLE": "Blé (non barbu)",
     "BLB": "Blé barbu",
-    "CIV": "CIVE",
+    "CIV": "CIVE (culture intermédiaire à vocation énergétique)",
     "COL": "Colza",
     "CF": "Coupe forestière",
     "DAC": "Dactyle",
@@ -112,28 +112,28 @@
     "AUT": "Autre (préciser dans les remarques)"
   },
   "protection_methods(map)": {
-    "NON": "Pas d'intervention",
+    "NON": "Aucune protection",
     "CGT": "Cage-traîneau",
-    "CAG": "Cage sans fond",
+    "CAG": "Cage sans fond ou carré grillagé (avant moisson)",
     "SA": "Système anti-verse",
-    "DEG": "Déplacement + grillage",
-    "DEP": "Déplacement",
-    "JAL": "Jalons",
+    "DEG": "Nid déplacé et grillagé",
+    "DEP": "Nid déplacé",
+    "JAL": "Jalons seuls",
     "BOT": "Bottes de paille",
     "CEL": "Clôture électrique",
-    "INJ": "Injection dans un autre nid",
-    "NTM": "Nid trouvé à la moisson",
-    "CDS": "Centre de soins",
+    "INJ": "Poussins placés dans un autre nid",
+    "NTM": "Nid trouvé pendant la moisson",
+    "CDS": "Poussins confiés à un centre de soins",
     "CANM": "Carré non moissonné",
-    "AUT": "Autre"
+    "AUT": "Autre (préciser dans les remarques)"
   },
   "adult_identities(map)": {
-    "ringed": "Bagué",
-    "not_ringed": "Non bagué",
-    "tagged_read": "Marque lue",
-    "tagged_unread": "Marque non lue",
-    "not_tagged": "Sans marque",
-    "unknown": "Inconnu"
+    "ringed": "Bague à la patte",
+    "not_ringed": "Pas de bague",
+    "tagged_read": "Marque alaire lue",
+    "tagged_unread": "Marque alaire vue, non lue",
+    "not_tagged": "Pas de marque alaire",
+    "unknown": "Je ne sais pas"
   },
   "chick_sexes(map)": {
     "?": "Indéterminé",
@@ -148,9 +148,9 @@
     "pending": "En attente"
   },
   "date_precisions(map)": {
-    "exact": "Exacte",
-    "before": "Avant",
-    "after": "Après"
+    "exact": "Date exacte",
+    "before": "Moisson avant cette date",
+    "after": "Moisson après cette date"
   },
   "roles(map)": {
     "observer": "Observateur",

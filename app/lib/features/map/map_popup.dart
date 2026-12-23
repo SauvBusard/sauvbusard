@@ -5,6 +5,7 @@ import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../glossary/glossary_data.dart';
 import 'map_keys.dart';
 import 'map_markers.dart';
 
@@ -27,7 +28,7 @@ class MapPopup extends StatelessWidget {
     if (o != null) {
       return [
         if (o.sex != null) sexLabel(o.sex!),
-        t.map.popup.index(index: o.breedingIndex),
+        breedingLine(o.breedingIndex),
         SbFormat.dateTime(o.observedAt.toLocal()),
       ].join(' · ');
     }

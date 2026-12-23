@@ -1,7 +1,9 @@
 <script lang="ts">
+  import BookOpenIcon from '@lucide/svelte/icons/book-open';
   import CheckIcon from '@lucide/svelte/icons/check';
   import PlayIcon from '@lucide/svelte/icons/play';
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
+  import { navigate } from '../../app/router.svelte';
   import { session } from '../../lib/session/index.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import ConfirmDialog from '../../lib/ui/ConfirmDialog.svelte';
@@ -91,6 +93,14 @@
   {#snippet footer()}
     <Button variant="quiet" onclick={() => (confirmReset = true)} testid={TOUR.reset}>Réinitialiser</Button>
     <span class="grow"></span>
+    <Button
+      icon={BookOpenIcon}
+      onclick={() => {
+        open = false;
+        navigate('/glossaire');
+      }}
+      testid={TOUR.glossary}>Glossaire</Button
+    >
     <Button
       onclick={() => {
         open = false;

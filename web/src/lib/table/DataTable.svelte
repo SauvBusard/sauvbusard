@@ -11,6 +11,7 @@
   import DensityMenu from './DensityMenu.svelte';
   import { fitColumns, orderedColumns, rangeIds } from './model';
   import { GRID } from './testids';
+  import HelpTip from '../glossary/LazyHelpTip.svelte';
   import { DENSITY_METRICS, type CellCommit, type CellEditor, type ColumnDef, type Density, type OpenRequest, type SortKey } from './types';
   import { cycleSort } from './urlstate.svelte';
   import { scrollTopToReveal, windowFor } from './virtual';
@@ -492,6 +493,7 @@
                   {#if sort.length > 1}<span class="rank" aria-hidden="true">{sort.findIndex((x) => x.key === c.key) + 1}</span>{/if}
                 {/if}
               </button>
+              {#if c.tip}<HelpTip field={c.tip} />{/if}
               <!-- svelte-ignore a11y_no_static_element_interactions -->
               <span
                 class="grip"

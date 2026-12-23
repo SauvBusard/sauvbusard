@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fieldLabel } from '../../lib/glossary';
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { problemMessage } from '../../lib/session/problem';
   import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
@@ -7,6 +8,7 @@
   import { api, ApiError } from '../../lib/api';
   import { invalidate, reportStale } from '../../lib/data';
   import { installLeaveGuard, MediaQueue, MediaDropzone, remainingFor } from '../../lib/media';
+  import BreedingPicker from './BreedingPicker.svelte';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Checkbox from '../../lib/ui/Checkbox.svelte';
@@ -318,7 +320,6 @@
   }
 
   const speciesOptions = $derived((ref?.species ?? []).map((s) => ({ value: s.code, label: s.label_fr, hint: s.map_abbr })));
-  const breedingOptions = $derived((ref?.breeding_indices ?? []).map((b) => ({ value: String(b.code), label: b.code === 0 ? b.label_fr : `${b.code} – ${b.label_fr}` })));
   const title = $derived(editing ? 'Modifier l’observation' : 'Nouvelle observation');
 </script>
 
@@ -357,7 +358,7 @@
           </div>
           <Combobox label="Espèce" bind:value={draft.species} options={speciesOptions} required error={errors.species} testid={TID.obs.species} help="Tapez les premières lettres, puis Entrée." />
           <RadioGroup label="Sexe / âge" bind:value={draft.sex} options={toOptions(ref.sexes)} required size="sm" error={errors.sex} testid={TID.obs.sex} />
-          <Combobox label="Comportement" bind:value={draft.breeding} options={breedingOptions} required error={errors.breeding} testid={TID.obs.behaviour} />
+          <BreedingPicker label="Comportement" bind:value={draft.breeding} required error={errors.breeding} testid={TID.obs.behaviour} />
           {#if sensitive}
             <p class="hint" role="status" data-testid={TID.obs.sensitiveHint}>Observation sensible : position floutée pour les autres</p>
           {/if}
@@ -372,7 +373,7 @@
           {/if}
           <div class="two align">
             <NumberField label="Effectif" bind:value={draft.count} min={1} max={999} step={1} required error={errors.count} testid={TID.obs.count} />
-            <Checkbox bind:checked={draft.melanistic} label="Mélanique" testid={TID.obs.melanistic} />
+            <Checkbox bind:checked={draft.melanistic} label={fieldLabel('melanistic')} tip="melanistic" testid={TID.obs.melanistic} />
           </div>
           <TextArea label="Notes" bind:value={draft.notes} maxlength={2000} rows={3} error={errors.notes} testid={TID.obs.notes} />
         {/key}

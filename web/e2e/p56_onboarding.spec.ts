@@ -34,7 +34,7 @@ async function apart(page: Page) {
 const writes = (calls: { method: string; path: string }[]) => calls.filter((c) => c.method !== 'GET' && c.method !== 'HEAD' && !c.path.startsWith('/auth/'))
 
 test('P56 Tutoriel d’accueil et visites guidées @web-mock', async ({ page, mock, step }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(240_000)
   await step('P56.01', 'Premier login : la carte d’accueil apparaît sans voler le focus', async () => {
     await signIn(page, 'obs_alice')
     const welcome = T(page, 'onboarding.welcome')
@@ -340,5 +340,28 @@ test('P56 Tutoriel d’accueil et visites guidées @web-mock', async ({ page, mo
     await page.keyboard.press('h')
     await expect(T(page, 'onboarding.chapter.admin.state')).toHaveAttribute('data-state', 'progress')
     await page.keyboard.press('Escape')
+  })
+
+  await step('P56.16', 'Glossaire depuis l’aide et la palette, recherche « taquet »', async () => {
+    await page.keyboard.press('h')
+    await expect(T(page, 'onboarding.dialog')).toBeVisible()
+    await T(page, 'onboarding.glossary').click()
+    await expect(page).toHaveURL(/\/glossaire$/)
+    await expect(T(page, 'glossary.screen')).toBeVisible()
+    await expect(T(page, 'glossary.entry.nest_type.hack')).toContainText('Élevage au taquet')
+    await T(page, 'glossary.search').fill('TAQUET')
+    await expect(T(page, 'glossary.entry.nest_type.hack')).toContainText('Élevage au taquet')
+    await expect(T(page, 'glossary.entry.sheet_type.CPL')).toHaveCount(0)
+    await T(page, 'glossary.search').fill('elevage')
+    await expect(T(page, 'glossary.entry.nest_type.hack')).toBeVisible()
+    await T(page, 'glossary.search').fill('cpl')
+    await expect(T(page, 'glossary.entry.sheet_type.CPL')).toContainText('Couple cantonné (sans œufs ni poussins)')
+    await T(page, 'glossary.search').fill('zzzzzz')
+    await expect(T(page, 'glossary.empty')).toBeVisible()
+    await page.goto('/carte')
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('Glossaire')
+    await T(page, 'palette.action.glossary').click()
+    await expect(T(page, 'glossary.screen')).toBeVisible()
   })
 })

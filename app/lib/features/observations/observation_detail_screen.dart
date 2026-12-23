@@ -14,6 +14,7 @@ import '../../core/ui/map_tiles.dart';
 import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../glossary/glossary_data.dart';
 import '../community/block_dialog.dart';
 import '../community/moderation.dart';
 import '../community/report_sheet.dart';
@@ -682,7 +683,7 @@ class _BehaviourGroup extends StatelessWidget {
             ],
             Expanded(
               child: Text(
-                breedingOptionLabel(view.breedingIndex),
+                breedingLine(view.breedingIndex),
                 style: sb.text.body,
               ),
             ),

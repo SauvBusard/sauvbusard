@@ -63,4 +63,8 @@ describe('transition undo', () => {
     ];
     expect(undoTransition(rows, results)).toEqual([{ op: 'transition', type: 'nest', id: '1', to_status: 'located', note: null }]);
   });
+  it('names the editable nest and observation fields in plain French', () => {
+    expect(BATCH_FIELDS.nests.map((f) => f.label)).toEqual(['Type de culture', 'Méthode de protection', 'Accord de l’agriculteur', 'Jalons posés']);
+    expect(BATCH_FIELDS.observations.find((f) => f.key === 'melanistic')?.label).toBe('Plumage sombre (mélanique)');
+  });
 });

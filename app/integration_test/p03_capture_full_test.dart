@@ -76,8 +76,15 @@ void main() {
     });
 
     await qaStep(tester, 'P03.04', 'Comportement : 5 – Passage de proie', () async {
+      await revealQa(tester, 'capture.behaviour.option.5');
+      await expectTextIn(
+        tester,
+        'capture.behaviour.option.5',
+        allOf(contains('Passage de proie'), contains('Le mâle apporte une proie')),
+      );
+      await expectTextIn(tester, 'capture.behaviour.option.8', contains('Nid avec poussins'));
       await chooseOption(tester, 'capture.behaviour', '5');
-      await expectTextIn(tester, 'capture.behaviour', contains('Passage de proie'));
+      await expectTextIn(tester, 'capture.behaviour', contains('Passage de proie · 5'));
       await waitFor(tester, byQa('capture.sensitive_hint'));
       await expectTextIn(
         tester,
@@ -192,6 +199,8 @@ void main() {
       await waitFor(tester, byQa('obs_detail.screen'));
       await waitFor(tester, byQa('obs_detail.photo.0'));
       await expectTextIn(tester, 'obs_detail.precision', contains('exacte'));
+      await revealQa(tester, 'obs_detail.precision');
+      expect(find.text('Passage de proie · 5', findRichText: true), findsOneWidget);
       expect(find.textContaining('R12'), findsWidgets);
     });
 

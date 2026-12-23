@@ -96,6 +96,20 @@ void main() {
       await waitGone(tester, byQa('tutorial.overlay'));
     });
 
+    await qaStep(tester, 'P57.06b', 'Glossaire depuis les réglages', () async {
+      await tapQa(tester, 'shell.nav.settings');
+      await tapQa(tester, 'settings.glossary');
+      await waitFor(tester, byQa('glossary.screen'));
+      await enterQa(tester, 'glossary.search', 'taquet');
+      await waitFor(tester, byQa('glossary.entry.nest_type.hack'));
+      await expectTextIn(tester, 'glossary.entry.nest_type.hack', allOf(contains('Élevage au taquet'), contains('Taquet')));
+      expect(byQa('glossary.entry.sheet_type.CPL'), findsNothing);
+      await enterQa(tester, 'glossary.search', 'zzzzqq');
+      await waitFor(tester, byQa('glossary.empty'));
+      await goBack(tester);
+      await goBack(tester);
+    });
+
     await qaStep(tester, 'P57.07', 'Réinitialiser les astuces : la bienvenue revient', () async {
       await tapQa(tester, 'shell.nav.settings');
       await tapQa(tester, 'settings.tutorial');

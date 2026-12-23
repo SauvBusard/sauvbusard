@@ -8,6 +8,7 @@ import '../../core/reference/labels.dart';
 import '../../core/ui/map_tiles.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../glossary/glossary_data.dart';
 import '../observations/media_sync.dart';
 import 'nest_lifecycle.dart';
 import 'nest_record.dart';
@@ -750,6 +751,7 @@ class ProtectionGroup extends StatelessWidget {
     final method = nest.str('protection_method') ?? 'NON';
     final installed = isoDateShort(nest.str('protection_installed_on'));
     final removed = isoDateShort(nest.str('protection_removed_on'));
+    final code = method == 'NON' ? null : glossaryOptionCode('protection_method', method);
     final moves = nest.moves;
     final total = nest.integer('protection_moves_total_m') ?? moves.fold<int>(0, (a, b) => a + b);
     final lines = [
@@ -766,11 +768,22 @@ class ProtectionGroup extends StatelessWidget {
             SbIcon(SbIcons.stakeFence, size: 24, color: c.primary),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                [
-                  method == 'NON' ? d.protection_none : protectionMethodLabel(method),
-                  ...lines,
-                ].join(' · '),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: method == 'NON'
+                          ? d.protection_none
+                          : protectionMethodLabel(method),
+                    ),
+                    if (code != null)
+                      TextSpan(
+                        text: '  $code',
+                        style: sb.text.caption.copyWith(color: c.inkMuted),
+                      ),
+                    if (lines.isNotEmpty) TextSpan(text: ' · ${lines.join(' · ')}'),
+                  ],
+                ),
                 style: sb.text.body,
               ),
             ),
@@ -862,42 +875,62 @@ class InfoGroups extends StatelessWidget {
     final blurred = nest.blurred;
     String? date(String key) => isoDateShort(nest.str(key));
     final harvest = date('harvest_on');
-    final rows = <(String, String?, bool)>[
-      (f.season_year, '${nest.seasonYear}', false),
-      (f.sheet_type, sheetTypeLabel(nest.str('sheet_type') ?? 'NID'), false),
-      (f.nest_type, nestTypeLabel(nest.str('nest_type') ?? 'birth'), false),
-      if (!blurred) (f.commune_insee, nest.str('commune_insee'), true),
+    final sheetType = nest.str('sheet_type') ?? 'NID';
+    final nestType = nest.str('nest_type') ?? 'birth';
+    final insee = nest.str('commune_insee');
+    final rows = <(String, String?, String?)>[
+      (f.season_year, '${nest.seasonYear}', null),
+      (
+        f.sheet_type,
+        sheetTypeLabel(sheetType),
+        glossaryOptionCode('sheet_type', sheetType),
+      ),
+      (
+        f.nest_type,
+        nestTypeLabel(nestType),
+        glossaryOptionCode('nest_type', nestType),
+      ),
+      if (!blurred)
+        (
+          f.lieu_dit,
+          nest.str('lieu_dit'),
+          insee == null || insee.isEmpty ? null : t.nests.detail.insee(code: insee),
+        ),
       (
         f.habitat,
         nest.str('habitat') == null ? null : habitatLabel(nest.str('habitat')!),
-        false,
+        null,
       ),
-      (f.pair_found_on, date('pair_found_on'), false),
-      (f.nest_found_on, date('nest_found_on'), false),
-      (f.first_visit_on, date('first_visit_on'), false),
-      (f.laying_estimated_on, date('laying_estimated_on'), false),
-      (f.fledging_on, date('fledging_on'), false),
+      (f.pair_found_on, date('pair_found_on'), null),
+      (f.nest_found_on, date('nest_found_on'), null),
+      (f.first_visit_on, date('first_visit_on'), null),
+      (f.laying_estimated_on, date('laying_estimated_on'), null),
+      (f.fledging_on, date('fledging_on'), null),
       (
         f.harvest_on,
         harvest == null
             ? null
             : '$harvest (${datePrecisionLabel(nest.str('harvest_precision') ?? 'exact')})',
-        false,
+        null,
       ),
-      (f.brood_stage, nest.str('brood_stage_first_visit'), false),
+      (f.brood_stage, nest.str('brood_stage_first_visit'), null),
       (
         f.drone_used,
         nest.flag('drone_used') ? '${nest.integer('drone_flights') ?? 0}' : null,
-        false,
+        null,
       ),
-      (f.failure_cause, nest.str('failure_cause'), false),
-      (f.male, _adult('male'), false),
-      (f.female, _adult('female'), false),
+      (f.failure_cause, nest.str('failure_cause'), null),
+      (f.male, _adult('male'), null),
+      (f.female, _adult('female'), null),
     ];
     final facts = [
       for (final r in rows)
         if (r.$2 != null && r.$2!.isNotEmpty)
-          SbFact(label: r.$1, value: r.$2, mono: r.$3),
+          SbFact(
+            label: r.$1,
+            value: r.$2,
+            valueWidget: r.$3 == null ? null : _withCode(context, r.$2!, r.$3!),
+          ),
     ];
     final remarks = blurred ? null : nest.str('remarks');
     return Column(
@@ -919,6 +952,21 @@ class InfoGroups extends StatelessWidget {
       ],
     );
   }
+}
+
+Widget _withCode(BuildContext context, String value, String code) {
+  final sb = context.sb;
+  return Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(text: value, style: sb.text.body),
+        TextSpan(
+          text: '  $code',
+          style: sb.text.caption.copyWith(color: sb.colors.inkMuted),
+        ),
+      ],
+    ),
+  );
 }
 
 class _PhotoImage extends ConsumerWidget {

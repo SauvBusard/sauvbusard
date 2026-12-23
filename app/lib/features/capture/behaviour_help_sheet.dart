@@ -4,6 +4,7 @@ import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../glossary/glossary_data.dart';
 import 'capture_keys.dart';
 
 Future<int?> showBehaviourHelp(BuildContext context, {required int selected}) {
@@ -51,23 +52,13 @@ Future<int?> showBehaviourHelp(BuildContext context, {required int selected}) {
                         color: c.ink,
                       ),
                       const SizedBox(width: 12),
-                      SizedBox(
-                        width: 20,
-                        child: Text(
-                          index == 0 ? '\u2013' : '$index',
-                          style: sb.text.label.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(breedingShortLabel(index), style: sb.text.label),
+                            Text(breedingLabel(index), style: sb.text.label),
                             Text(
-                              breedingLabel(index),
+                              breedingHelp(index),
                               style: sb.text.bodySmall.copyWith(color: c.inkMuted),
                             ),
                           ],
@@ -78,6 +69,10 @@ Future<int?> showBehaviourHelp(BuildContext context, {required int selected}) {
                           padding: const EdgeInsets.only(left: 8),
                           child: Icon(Icons.shield_outlined, size: 18, color: c.inkMuted),
                         ),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text('$index', style: sb.text.caption.copyWith(color: c.inkMuted)),
+                      ),
                     ],
                   ),
                 ),

@@ -1,3 +1,4 @@
+import { fieldLabel } from '../../lib/glossary';
 import { authorLabel, canEditObservation, type Viewer } from '../../lib/table/access';
 import { breedingLabel, fullReference, labelOf, speciesLabel } from '../../lib/table/reference.svelte';
 import { sectorName } from '../../lib/table/sectors.svelte';
@@ -138,14 +139,13 @@ export function buildObservationColumns(getViewer: () => Viewer | null): ColumnD
     },
     {
       key: 'breeding_index',
-      label: 'Indice',
-      width: 72,
-      align: 'end',
+      label: 'Comportement',
+      width: 300,
       defaultVisible: true,
       priority: 2,
       serverSort: 'breeding_index',
       value: (r) => r.breeding_index,
-      text: (r) => String(r.breeding_index),
+      text: (r) => breedingLabel(r.breeding_index),
       editor: {
         kind: 'select',
         field: 'breeding_index',
@@ -202,8 +202,8 @@ export function buildObservationColumns(getViewer: () => Viewer | null): ColumnD
     },
     {
       key: 'melanistic',
-      label: 'Mélanique',
-      width: 88,
+      label: fieldLabel('melanistic'),
+      width: 150,
       defaultVisible: false,
       priority: 1,
       value: (r) => (r.melanistic ? 1 : 0),

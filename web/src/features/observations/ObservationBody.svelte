@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fieldLabel } from '../../lib/glossary';
   import { sectorName } from '../../lib/table/sectors.svelte';
   import CopyIcon from '@lucide/svelte/icons/copy';
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
@@ -335,7 +336,7 @@
         <dd>{breedingLabel(detail.breeding_index)}</dd>
         <dt>Marquage</dt>
         <dd>{tagText || '–'}</dd>
-        <dt>Mélanique</dt>
+        <dt>{fieldLabel('melanistic')}</dt>
         <dd>{detail.melanistic ? 'Oui' : 'Non'}</dd>
         {#if view.showNotes}
           <dt>Notes</dt>

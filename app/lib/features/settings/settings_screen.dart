@@ -167,6 +167,14 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => context.push('/settings/tutorial'),
               ),
               SbListRow(
+                qaKey: SettingsKeys.glossary,
+                leading: const Icon(Icons.menu_book_outlined),
+                title: t.glossary.title,
+                subtitle: t.glossary.entry_hint,
+                chevron: true,
+                onTap: () => context.push('/settings/glossary'),
+              ),
+              SbListRow(
                 qaKey: SettingsKeys.privacyPolicy,
                 leading: const Icon(Icons.privacy_tip_outlined),
                 title: s.privacy_policy,

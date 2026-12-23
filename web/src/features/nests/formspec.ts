@@ -1,3 +1,10 @@
+import { fieldLabel, GLOSSARY } from '../../lib/glossary';
+
+const adult = (who: string, id: Parameters<typeof fieldLabel>[0]) => {
+  const label = fieldLabel(id);
+  return `${who} : ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+};
+
 export type FieldKind = 'text' | 'int' | 'num' | 'date' | 'bool' | 'select' | 'textarea' | 'moves';
 
 export interface FieldSpec {
@@ -25,9 +32,9 @@ export const SECTIONS: { key: string; label: string }[] = [
 export const FIELDS: FieldSpec[] = [
   { key: 'species', label: 'Espèce', kind: 'select', section: 'location', list: 'species' },
   { key: 'season_year', label: 'Saison', kind: 'int', section: 'location' },
-  { key: 'sheet_type', label: 'Type de fiche', kind: 'select', section: 'location', list: 'sheet_types' },
-  { key: 'nest_type', label: 'Type de nid', kind: 'select', section: 'location', list: 'nest_types' },
-  { key: 'local_code', label: 'Code local', kind: 'text', section: 'location', max: 32, nullable: true },
+  { key: 'sheet_type', label: fieldLabel('sheet_type'), kind: 'select', section: 'location', list: 'sheet_types' },
+  { key: 'nest_type', label: fieldLabel('nest_type'), kind: 'select', section: 'location', list: 'nest_types' },
+  { key: 'local_code', label: fieldLabel('local_code'), kind: 'text', section: 'location', max: 32, nullable: true },
   { key: 'commune_insee', label: 'Commune (INSEE)', kind: 'text', section: 'location', max: 5, nullable: true },
   { key: 'lieu_dit', label: 'Lieu-dit', kind: 'text', section: 'location', max: 128, nullable: true },
   { key: 'lat', label: 'Latitude', kind: 'num', section: 'location' },
@@ -37,53 +44,48 @@ export const FIELDS: FieldSpec[] = [
   { key: 'first_visit_on', label: 'Première visite le', kind: 'date', section: 'dates', nullable: true },
   { key: 'laying_estimated_on', label: 'Ponte estimée le', kind: 'date', section: 'dates', nullable: true },
   { key: 'fledging_on', label: 'Envol le', kind: 'date', section: 'dates', nullable: true },
-  { key: 'harvest_on', label: 'Moisson le', kind: 'date', section: 'dates', nullable: true },
-  { key: 'harvest_precision', label: 'Précision de la moisson', kind: 'select', section: 'dates', list: 'harvest_precision' },
-  { key: 'brood_stage_first_visit', label: 'Stade de la nichée à la première visite', kind: 'text', section: 'dates', max: 128, nullable: true },
+  { key: 'harvest_on', label: fieldLabel('harvest_on'), kind: 'date', section: 'dates', nullable: true },
+  { key: 'harvest_precision', label: fieldLabel('harvest_precision'), kind: 'select', section: 'dates', list: 'harvest_precision' },
+  { key: 'brood_stage_first_visit', label: fieldLabel('brood_stage'), kind: 'text', section: 'dates', max: 128, nullable: true },
   { key: 'eggs_count', label: 'Œufs', kind: 'int', section: 'laying', nullable: true },
-  { key: 'laying_code', label: 'Code ponte', kind: 'select', section: 'laying', list: 'laying_code', nullable: true },
-  { key: 'eggs_unhatched', label: 'Œufs non éclos', kind: 'int', section: 'laying', nullable: true },
-  { key: 'drone_used', label: 'Drone utilisé', kind: 'bool', section: 'laying' },
-  { key: 'drone_flights', label: 'Survols de drone', kind: 'int', section: 'laying' },
+  { key: 'laying_code', label: fieldLabel('laying_code'), kind: 'select', section: 'laying', list: 'laying_code', nullable: true },
+  { key: 'eggs_unhatched', label: fieldLabel('eggs_unhatched'), kind: 'int', section: 'laying', nullable: true },
+  { key: 'drone_used', label: fieldLabel('drone_used'), kind: 'bool', section: 'laying' },
+  { key: 'drone_flights', label: fieldLabel('drone_flights'), kind: 'int', section: 'laying' },
   { key: 'chicks_max', label: 'Poussins (max)', kind: 'int', section: 'young', nullable: true },
   { key: 'chicks_dead_in_nest', label: 'Morts au nid', kind: 'int', section: 'young', nullable: true },
   { key: 'chicks_missing', label: 'Disparus', kind: 'int', section: 'young', nullable: true },
-  { key: 'chicks_ringed', label: 'Bagués', kind: 'int', section: 'young', nullable: true },
-  { key: 'fledged_before_harvest', label: 'Envolés avant la moisson', kind: 'int', section: 'young', nullable: true },
-  { key: 'fledged_after_harvest', label: 'Envolés après la moisson', kind: 'int', section: 'young', nullable: true },
-  { key: 'fledged_ringed', label: 'Envolés bagués', kind: 'int', section: 'young', nullable: true },
+  { key: 'chicks_ringed', label: fieldLabel('chicks_ringed'), kind: 'int', section: 'young', nullable: true },
+  { key: 'fledged_before_harvest', label: fieldLabel('fledged_before_harvest'), kind: 'int', section: 'young', nullable: true },
+  { key: 'fledged_after_harvest', label: fieldLabel('fledged_after_harvest'), kind: 'int', section: 'young', nullable: true },
+  { key: 'fledged_ringed', label: fieldLabel('fledged_ringed'), kind: 'int', section: 'young', nullable: true },
   { key: 'dead_after_fledging', label: 'Morts après l’envol', kind: 'int', section: 'young', nullable: true },
-  { key: 'failure_cause', label: 'Cause de l’échec', kind: 'text', section: 'young', max: 256, nullable: true },
-  { key: 'habitat', label: 'Culture', kind: 'select', section: 'protection', list: 'habitats', nullable: true },
-  { key: 'protection_method', label: 'Méthode de protection', kind: 'select', section: 'protection', list: 'protection_methods' },
-  { key: 'stakes', label: 'Jalonné', kind: 'bool', section: 'protection' },
-  { key: 'protection_installed_on', label: 'Protection posée le', kind: 'date', section: 'protection', nullable: true },
-  { key: 'protection_removed_on', label: 'Protection retirée le', kind: 'date', section: 'protection', nullable: true },
+  { key: 'failure_cause', label: fieldLabel('failure_cause'), kind: 'text', section: 'young', max: 256, nullable: true },
+  { key: 'habitat', label: fieldLabel('habitat'), kind: 'select', section: 'protection', list: 'habitats', nullable: true },
+  { key: 'protection_method', label: fieldLabel('protection_method'), kind: 'select', section: 'protection', list: 'protection_methods' },
+  { key: 'stakes', label: fieldLabel('stakes'), kind: 'bool', section: 'protection' },
+  { key: 'protection_installed_on', label: fieldLabel('protection_installed_on'), kind: 'date', section: 'protection', nullable: true },
+  { key: 'protection_removed_on', label: fieldLabel('protection_removed_on'), kind: 'date', section: 'protection', nullable: true },
   { key: 'protection_moves', label: 'Déplacements (m, séparés par des virgules)', kind: 'moves', section: 'protection' },
-  { key: 'male_identity', label: 'Mâle : identité', kind: 'select', section: 'adults', list: 'adult_identities' },
-  { key: 'male_tag_code', label: 'Mâle : marque alaire', kind: 'text', section: 'adults', max: 16, nullable: true },
+  { key: 'male_identity', label: adult('Mâle', 'adult_identity'), kind: 'select', section: 'adults', list: 'adult_identities' },
+  { key: 'male_tag_code', label: adult('Mâle', 'tag_code'), kind: 'text', section: 'adults', max: 16, nullable: true },
   { key: 'male_ring', label: 'Mâle : bague', kind: 'text', section: 'adults', max: 32, nullable: true },
-  { key: 'male_melanistic', label: 'Mâle mélanique', kind: 'bool', section: 'adults' },
-  { key: 'female_identity', label: 'Femelle : identité', kind: 'select', section: 'adults', list: 'adult_identities' },
-  { key: 'female_tag_code', label: 'Femelle : marque alaire', kind: 'text', section: 'adults', max: 16, nullable: true },
+  { key: 'male_melanistic', label: adult('Mâle', 'melanistic'), kind: 'bool', section: 'adults' },
+  { key: 'female_identity', label: adult('Femelle', 'adult_identity'), kind: 'select', section: 'adults', list: 'adult_identities' },
+  { key: 'female_tag_code', label: adult('Femelle', 'tag_code'), kind: 'text', section: 'adults', max: 16, nullable: true },
   { key: 'female_ring', label: 'Femelle : bague', kind: 'text', section: 'adults', max: 32, nullable: true },
-  { key: 'female_melanistic', label: 'Femelle mélanique', kind: 'bool', section: 'adults' },
+  { key: 'female_melanistic', label: adult('Femelle', 'melanistic'), kind: 'bool', section: 'adults' },
   { key: 'farmer_agreement', label: 'Accord de l’agriculteur', kind: 'select', section: 'agreement', list: 'farmer_agreements' },
   { key: 'farmer_contacted_on', label: 'Agriculteur contacté le', kind: 'date', section: 'agreement', nullable: true },
   { key: 'farmer_contact', label: 'Contact de l’agriculteur (donnée personnelle)', kind: 'text', section: 'agreement', max: 512, nullable: true, contact: true },
   { key: 'remarks', label: 'Remarques', kind: 'textarea', section: 'remarks', max: 2000, nullable: true },
 ];
 
-export const HARVEST_PRECISIONS = [
-  { code: 'exact', label_fr: 'Exacte' },
-  { code: 'before', label_fr: 'Avant' },
-  { code: 'after', label_fr: 'Après' },
-];
+const fromGlossary = (list: Record<string, { label: string }>) => Object.entries(list).map(([code, entry]) => ({ code, label_fr: entry.label }));
 
-export const LAYING_CODES = [
-  { code: 'OBS', label_fr: 'Observée' },
-  { code: 'DED', label_fr: 'Déduite' },
-];
+export const HARVEST_PRECISIONS = fromGlossary(GLOSSARY.lists.date_precision);
+
+export const LAYING_CODES = fromGlossary(GLOSSARY.lists.laying_code);
 
 export type Raw = string | number | boolean | number[] | null | undefined;
 

@@ -2,7 +2,7 @@
 
 Source : classeur national « fiche de nid » (version 2026_V0), écrans de l'application existante et demande initiale. Aucune donnée personnelle du classeur (intervenants, agriculteurs) n'est reprise ici ni ailleurs dans le dépôt. Les comptes, la sécurité et la corbeille sont décrits en fin de document.
 
-Les codes ci-dessous sont les valeurs stockées en base et échangées par l'API. Les libellés sont traduits côté client.
+Les codes ci-dessous sont les valeurs stockées en base et échangées par l'API. Les libellés sont traduits côté client. Les libellés affichés aux bénévoles (langage courant, code national en petit) et les textes d'aide sont dans [`glossaire.md`](glossaire.md) ; les exports gardent les codes.
 
 ## Espèces
 
@@ -82,7 +82,7 @@ Tous les champs à liste sont obligatoires et ont une valeur par défaut.
 - Remarques : texte libre.
 - Médias : photos 0..12, vidéos 0..2 (règles : « Médias »).
 
-### Milieu de nidification / culture d'accueil
+### Type de culture (milieu de nidification)
 
 | Code | Libellé |
 |---|---|

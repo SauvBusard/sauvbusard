@@ -8,6 +8,7 @@
     value = $bindable(''),
     required = false,
     help,
+    tip,
     error,
     hideLabel = false,
     mono = false,
@@ -21,6 +22,7 @@
     value?: string;
     required?: boolean;
     help?: string;
+    tip?: string;
     error?: string | null;
     hideLabel?: boolean;
     mono?: boolean;
@@ -33,7 +35,7 @@
   const Icon = $derived(icon);
 </script>
 
-<Field {id} {label} {required} {help} {error} {hideLabel} {testid}>
+<Field {id} {label} {tip} {required} {help} {error} {hideLabel} {testid}>
   {#snippet children({ describedby, invalid })}
     <div class={["control", { "with-icon": !!icon }]}>
       {#if Icon}<span class="icon"><Icon size={16} strokeWidth={1.75} aria-hidden="true" /></span>{/if}

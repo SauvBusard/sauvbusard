@@ -8,6 +8,7 @@
     value = $bindable(''),
     required = false,
     help,
+    tip,
     error,
     hideLabel = false,
     testid,
@@ -20,6 +21,7 @@
     value?: string;
     required?: boolean;
     help?: string;
+    tip?: string;
     error?: string | null;
     hideLabel?: boolean;
     testid?: string;
@@ -30,7 +32,7 @@
   const counter = $derived(maxlength ? `${formatInt(value.length)} / ${formatInt(maxlength)}` : undefined);
 </script>
 
-<Field {id} {label} {required} {help} {error} {hideLabel} {counter} {testid}>
+<Field {id} {label} {tip} {required} {help} {error} {hideLabel} {counter} {testid}>
   {#snippet children({ describedby, invalid })}
     <textarea
       {id}

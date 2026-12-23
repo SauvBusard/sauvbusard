@@ -9,6 +9,7 @@
     trigger,
     children,
     width,
+    fixed = false,
     testid,
   }: {
     open?: boolean;
@@ -18,6 +19,7 @@
     trigger: Snippet<[{ toggle: () => void; expanded: boolean; controls: string }]>;
     children: Snippet<[{ close: () => void }]>;
     width?: number;
+    fixed?: boolean;
     testid?: string;
   } = $props();
 
@@ -28,7 +30,16 @@
     open = false;
     if (restore) root?.querySelector<HTMLElement>('[aria-controls]')?.focus();
   }
+  let place = $state('');
+
   function toggle() {
+    if (!open && fixed && root) {
+      const rect = root.getBoundingClientRect();
+      const span = Math.min(width ?? 340, window.innerWidth - 16);
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - span - 8));
+      const below = window.innerHeight - rect.bottom;
+      place = below < 260 && rect.top > below ? `left:${left}px;bottom:${window.innerHeight - rect.top + 4}px;` : `left:${left}px;top:${rect.bottom + 4}px;`;
+    }
     open = !open;
   }
 
@@ -37,8 +48,21 @@
     const onDown = (e: PointerEvent) => {
       if (root && !root.contains(e.target as Node)) close(false);
     };
+    const openedAt = performance.now();
+    const onMove = (e: Event) => {
+      if (performance.now() - openedAt < 300) return;
+      if (!(e.target instanceof Node && root?.contains(e.target))) close(false);
+    };
     document.addEventListener('pointerdown', onDown, true);
-    return () => document.removeEventListener('pointerdown', onDown, true);
+    if (fixed) {
+      window.addEventListener('scroll', onMove, true);
+      window.addEventListener('resize', onMove);
+    }
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('scroll', onMove, true);
+      window.removeEventListener('resize', onMove);
+    };
   });
 </script>
 
@@ -58,7 +82,7 @@
 >
   {@render trigger({ toggle, expanded: open, controls: id })}
   {#if open}
-    <div class={['popover', align, side]} {id} role="dialog" aria-label={label} style:width={width ? `${width}px` : undefined} data-testid={testid}>
+    <div class={['popover', align, side, { fixed }]} {id} role="dialog" aria-label={label} style={fixed ? place : undefined} style:width={width ? `${width}px` : undefined} data-testid={testid}>
       {@render children({ close: () => close() })}
     </div>
   {/if}
@@ -79,6 +103,10 @@
     background: var(--surface-raised);
     box-shadow: var(--shadow-2);
     animation: pop var(--dur-panel) var(--ease);
+  }
+  .popover.fixed {
+    position: fixed;
+    inset: auto;
   }
   .bottom {
     top: calc(100% + 4px);

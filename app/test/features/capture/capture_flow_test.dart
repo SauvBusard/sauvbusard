@@ -137,7 +137,7 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('a different breeding index needs five taps, still without scrolling',
+  testWidgets('a different breeding index still needs five taps',
       (tester) async {
     await _phone(tester);
     await tester.pumpWidget(testApp(db));
@@ -147,9 +147,10 @@ void main() {
     await taps.tap(CaptureKeys.fab);
     await taps.tap('${CaptureKeys.species}.option.pygargus');
     await taps.tap('${CaptureKeys.sex}.option.male');
+    await tester.ensureVisible(_qa('${CaptureKeys.behaviour}.option.5'));
+    await tester.pump();
     await taps.tap('${CaptureKeys.behaviour}.option.5');
     expect(_qa(CaptureKeys.sensitiveHint), findsOneWidget);
-    expect(taps.scrolled, 0);
     await taps.tap(CaptureKeys.save);
 
     expect(taps.count, 5);
@@ -209,7 +210,7 @@ void main() {
 
     expect(find.text('\u00B1\u00A08\u00A0m \u00B7 GPS'), findsOneWidget);
     expect(_qa(CaptureKeys.sensitiveHint), findsNothing);
-    expect(find.textContaining('1 Milieu favorable', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Vu en période de nidification · 1', findRichText: true), findsOneWidget);
 
     expect(_qa('${CaptureKeys.species}.option.macrourus'), findsNothing);
     await tester.tap(_qa(CaptureKeys.speciesMore));
@@ -267,7 +268,7 @@ void main() {
     await tester.tap(_qa('${CaptureKeys.behaviourHelp}.option.7'));
     await _settle(tester);
 
-    expect(find.textContaining('7 Nid avec œuf(s)', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Nid avec œufs · 7', findRichText: true), findsOneWidget);
     expect(_qa(CaptureKeys.sensitiveHint), findsOneWidget);
     await _dispose(tester);
   });

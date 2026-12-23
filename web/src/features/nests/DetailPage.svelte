@@ -16,6 +16,8 @@
   import { auditLink } from '../../lib/url/auditTarget';
   import { EXACT_SHEET_CONFIRM, exactSheetError, exactSheetUrl } from './exactSheet';
   import { useQuery } from '../../lib/data';
+  import { fieldLabel } from '../../lib/glossary';
+  import ListValue from '../../lib/glossary/ListValue.svelte';
   import { lightboxItems, openLightbox } from '../../lib/media';
   import { downloadBlob } from '../../lib/export/download';
   import { authorizedFetch, session } from '../../lib/session/index.svelte';
@@ -206,11 +208,11 @@
         </div>
         <p class="meta">
           <SpeciesDot code={nest.species} />
-          <span>· {labelOf(ref?.nest_types, nest.nest_type)}{nest.local_code ? ` · local ${nest.local_code}` : ''}</span>
+          <span>· <ListValue list="nest_type" code={nest.nest_type} />{#if nest.sheet_type === 'CPL'} · <ListValue list="sheet_type" code={nest.sheet_type} />{/if}{nest.local_code ? ` · ${fieldLabel('local_code').toLowerCase()} ${nest.local_code}` : ''}</span>
         </p>
         <p class="meta muted">
           {#if can.exact}
-            {nest.lieu_dit ?? 'Lieu-dit inconnu'}{nest.commune_insee ? ` (${nest.commune_insee})` : ''} ·
+            {nest.lieu_dit ?? 'Lieu-dit inconnu'}{#if nest.commune_insee} <small class="insee">INSEE {nest.commune_insee}</small>{/if} ·
           {/if}
           Dép. {nest.departement_code ?? '–'}{nest.sector_id ? ` · ${sectorName(nest.sector_id)}` : ''} · Saison {nest.season_year} · auteur {nestAuthor(nest)}
         </p>
@@ -254,8 +256,8 @@
               <ChicksTable nestId={id} species={nest.species} chicks={nest.chicks} canEdit={can.addChildren} onchanged={refresh} />
             {:else if value === 'protection'}
               <dl class="facts" data-testid={TID.protection}>
-                <dt>Méthode</dt><dd>{labelOf(ref?.protection_methods, nest.protection_method)}</dd>
-                <dt>Jalonné</dt><dd>{nest.stakes ? 'Oui' : 'Non'}</dd>
+                <dt>{fieldLabel('protection_method')}</dt><dd><ListValue list="protection_method" code={nest.protection_method} /></dd>
+                <dt>{fieldLabel('stakes')}</dt><dd>{nest.stakes ? 'Oui' : 'Non'}</dd>
                 <dt>Posée le</dt><dd class="tnum">{formatDate(nest.protection_installed_on)}</dd>
                 <dt>Retirée le</dt><dd class="tnum">{formatDate(nest.protection_removed_on)}</dd>
                 <dt>Déplacements</dt><dd class="tnum">{nest.protection_moves.length ? `${nest.protection_moves.join(', ')} m (total ${formatInt(nest.protection_moves_total_m)} m)` : 'Aucun'}</dd>
@@ -315,7 +317,7 @@
           <dl class="facts">
             <dt>Accord agriculteur</dt>
             <dd>{labelOf(ref?.farmer_agreements, nest.farmer_agreement)}{nest.farmer_contacted_on ? ` · contacté le ${formatDate(nest.farmer_contacted_on)}` : ''}</dd>
-            <dt>Culture</dt><dd>{nest.habitat ? labelOf(ref?.habitats, nest.habitat) : '–'}</dd>
+            <dt>{fieldLabel('habitat')}</dt><dd><ListValue list="habitat" code={nest.habitat} /></dd>
             <dt>Ponte</dt><dd class="tnum">{fact(nest.eggs_count)} œuf(s) · non éclos {fact(nest.eggs_unhatched)}</dd>
             <dt>Jeunes</dt><dd class="tnum">max {fact(nest.chicks_max)} · envol {fact(nest.fledged_total)}</dd>
             {#if nest.fledged_before_harvest !== null || nest.fledged_after_harvest !== null}
@@ -362,6 +364,9 @@
   }
   h1 {
     font: var(--title-md);
+  }
+  .insee {
+    font: var(--text-xs);
   }
   .meta {
     display: flex;
