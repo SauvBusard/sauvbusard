@@ -103,54 +103,58 @@ class _MfaScreenState extends ConsumerState<MfaScreen> {
     final sb = context.sb;
     return QaId(
       AuthKeys.mfaScreen,
-      child: AuthLayout(
-        showBack: true,
-        headline: t.auth.mfa.title,
-        intro: _recovery ? t.auth.mfa.body_recovery : t.auth.mfa.body,
-        primary: SbButton(
-          label: t.auth.mfa.submit,
-          expanded: true,
-          loading: _busy,
-          onPressed: _submit,
-          qaKey: AuthKeys.mfaSubmit,
-        ),
-        children: [
-          AuthCodeField(
-            key: ValueKey(_recovery),
-            controller: _code,
-            label: _recovery ? t.auth.mfa.code_recovery : t.auth.mfa.code,
-            qaKey: AuthKeys.mfaCode,
-            autofocus: true,
-            keyboardType: _recovery ? TextInputType.text : TextInputType.number,
-            formatters: _recovery
-                ? null
-                : [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(6),
-                  ],
-            fontSize: _recovery ? 20 : 28,
-            letterSpacing: _recovery ? 1 : 8,
-            autofillHints: _recovery
-                ? null
-                : const [AutofillHints.oneTimeCode],
-            onChanged: _onChanged,
-            onSubmitted: (_) => _submit(),
+      child: AutofillGroup(
+        child: AuthLayout(
+          showBack: true,
+          headline: t.auth.mfa.title,
+          intro: _recovery ? t.auth.mfa.body_recovery : t.auth.mfa.body,
+          primary: SbButton(
+            label: t.auth.mfa.submit,
+            expanded: true,
+            loading: _busy,
+            onPressed: _submit,
+            qaKey: AuthKeys.mfaSubmit,
           ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            AuthErrorBox(message: _error!),
-          ],
-          const SizedBox(height: 16),
-          Center(
-            child: SbButton(
-              label: _recovery ? t.auth.mfa.use_app : t.auth.mfa.use_recovery,
-              kind: SbButtonKind.text,
-              onPressed: _toggle,
-              qaKey: AuthKeys.mfaUseRecovery,
+          children: [
+            AuthCodeField(
+              key: ValueKey(_recovery),
+              controller: _code,
+              label: _recovery ? t.auth.mfa.code_recovery : t.auth.mfa.code,
+              qaKey: AuthKeys.mfaCode,
+              autofocus: true,
+              keyboardType: _recovery
+                  ? TextInputType.text
+                  : TextInputType.number,
+              formatters: _recovery
+                  ? null
+                  : [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ],
+              fontSize: _recovery ? 20 : 28,
+              letterSpacing: _recovery ? 1 : 8,
+              autofillHints: _recovery
+                  ? null
+                  : const [AutofillHints.oneTimeCode],
+              onChanged: _onChanged,
+              onSubmitted: (_) => _submit(),
             ),
-          ),
-          SizedBox(height: sb.margin),
-        ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              AuthErrorBox(message: _error!),
+            ],
+            const SizedBox(height: 16),
+            Center(
+              child: SbButton(
+                label: _recovery ? t.auth.mfa.use_app : t.auth.mfa.use_recovery,
+                kind: SbButtonKind.text,
+                onPressed: _toggle,
+                qaKey: AuthKeys.mfaUseRecovery,
+              ),
+            ),
+            SizedBox(height: sb.margin),
+          ],
+        ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
@@ -15,6 +16,8 @@ void main() {
     });
 
     await qaStep(tester, 'P02.02', 'Bon mot de passe', () async {
+      expectAutofill(tester, 'auth.login.email', [AutofillHints.username]);
+      expectAutofill(tester, 'auth.login.password', [AutofillHints.password]);
       await enterQa(tester, 'auth.login.password', qaPassword);
       expect(fieldValue(tester, 'auth.login.password'), qaPassword);
       expect(fieldValue(tester, 'auth.login.email'), 'obs_alice');

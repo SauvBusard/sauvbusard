@@ -1,5 +1,5 @@
 import { test, expect, T, TOTP, PASSWORD, signIn } from './support/mock'
-import { download, readText } from './support/web'
+import { download, expectAccountHint, expectOneTimeCodeInput, OTPAUTH, paste, readText } from './support/web'
 
 async function logout(page: import('@playwright/test').Page) {
   await T(page, 'topbar.account').click()
@@ -26,15 +26,24 @@ test('P43 Compte et corbeille dans le navigateur @web-mock', async ({ page, mock
   await step('P43.02', 'Activer la double authentification : mot de passe, QR, clé', async () => {
     await page.goto('/compte/securite')
     await T(page, 'account.mfa.enable').click()
+    await expectAccountHint(page, 'account.mfa.username', 'obs_alice')
+    await expect(T(page, 'account.mfa.password')).toHaveAttribute('autocomplete', 'current-password')
     await T(page, 'account.mfa.password').fill(PASSWORD)
     await T(page, 'account.mfa.start').click()
     await expect(T(page, 'account.mfa.qr')).toBeVisible()
-    await expect(T(page, 'account.mfa.secret')).not.toBeEmpty()
+    const href = (await T(page, 'account.mfa.add_to_manager').getAttribute('href')) ?? ''
+    const [, label, secret] = OTPAUTH.exec(href) ?? []
+    expect(label, href).toBe('obs_alice')
+    await expect(T(page, 'account.mfa.secret')).toHaveText(/^([A-Z2-7]{4} )*[A-Z2-7]{1,4}$/)
+    expect((await T(page, 'account.mfa.secret').textContent())!.replace(/\s/g, '')).toBe(secret)
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await T(page, 'account.mfa.copy_secret').click()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(secret)
+    await expectOneTimeCodeInput(page, 'account.mfa.code')
   })
 
   await step('P43.03', 'Code valide : codes de secours et statut actif', async () => {
-    await T(page, 'account.mfa.code').fill(TOTP)
-    await T(page, 'account.mfa.confirm').click()
+    await paste(T(page, 'account.mfa.code'), `${TOTP.slice(0, 3)} ${TOTP.slice(3)}`)
     await expect(T(page, 'auth.recovery_codes.list')).toBeVisible()
     await expect(T(page, 'auth.recovery_codes.list').locator('li')).toHaveCount(10)
     await expect(T(page, 'auth.recovery_codes.download')).toBeVisible()
@@ -45,7 +54,23 @@ test('P43 Compte et corbeille dans le navigateur @web-mock', async ({ page, mock
 
   await step('P43.04', 'Déconnexion puis reconnexion avec le code', async () => {
     await logout(page)
-    await signIn(page, 'obs_alice', { code: TOTP })
+    await expect(T(page, 'auth.login.login')).toHaveAttribute('autocomplete', 'username')
+    await expect(T(page, 'auth.login.login')).toHaveAttribute('name', 'username')
+    await expect(T(page, 'auth.login.login')).toHaveAttribute('id', 'username')
+    await expect(T(page, 'auth.login.password')).toHaveAttribute('autocomplete', 'current-password')
+    await expect(T(page, 'auth.login.password')).toHaveAttribute('name', 'password')
+    await expect(T(page, 'auth.login.submit')).toHaveAttribute('type', 'submit')
+    await T(page, 'auth.login.login').fill('obs_alice')
+    await T(page, 'auth.login.password').fill(PASSWORD)
+    await T(page, 'auth.login.submit').click()
+    await expectOneTimeCodeInput(page, 'auth.mfa.code')
+    await expectAccountHint(page, 'auth.mfa.username', 'obs_alice')
+    await T(page, 'auth.mfa.use_recovery').click()
+    await expect(T(page, 'auth.mfa.code')).toHaveAttribute('autocomplete', 'off')
+    await expect(T(page, 'auth.mfa.code')).toHaveAttribute('name', 'recovery')
+    await T(page, 'auth.mfa.use_recovery').click()
+    await T(page, 'auth.mfa.code').fill(TOTP)
+    await expect(T(page, 'topbar.account')).toBeVisible()
   })
 
   await step('P43.05', 'Régénérer les codes de secours, journal de sécurité', async () => {
@@ -53,7 +78,6 @@ test('P43 Compte et corbeille dans le navigateur @web-mock', async ({ page, mock
     await T(page, 'account.recovery.regenerate').click()
     await T(page, 'account.recovery.password').fill(PASSWORD)
     await T(page, 'account.recovery.code').fill(TOTP)
-    await T(page, 'account.recovery.submit').click()
     await expect(T(page, 'auth.recovery_codes.list').locator('li')).toHaveCount(10)
     await T(page, 'auth.recovery_codes.confirm').check()
     await T(page, 'auth.recovery_codes.continue').click()
@@ -128,5 +152,17 @@ test('P43 Compte et corbeille dans le navigateur @web-mock', async ({ page, mock
     await T(page, 'gate.deletion.cancel').click()
     await expect(T(page, 'gate.deletion')).toHaveCount(0)
     await expect(T(page, 'account.delete')).toBeVisible()
+  })
+
+  await step('P43.12', 'Changement de mot de passe lisible par les gestionnaires', async () => {
+    await page.goto('/compte/securite')
+    await expectAccountHint(page, 'account.password.username', 'obs_jetable')
+    await expect(T(page, 'account.password.current')).toHaveAttribute('autocomplete', 'current-password')
+    for (const id of ['account.password.new', 'account.password.confirm']) {
+      await expect(T(page, id)).toHaveAttribute('autocomplete', 'new-password')
+      await expect(T(page, id)).toHaveAttribute('passwordrules', 'minlength: 10; maxlength: 128;')
+    }
+    await expect(T(page, 'account.password.submit')).toHaveAttribute('type', 'submit')
+    expect(await T(page, 'account.password.new').evaluate((el) => !!el.closest('form'))).toBe(true)
   })
 })

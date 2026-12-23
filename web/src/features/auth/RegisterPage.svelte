@@ -6,6 +6,7 @@
   import Button from '../../lib/ui/Button.svelte';
   import Checkbox from '../../lib/ui/Checkbox.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
+  import { PASSWORD_RULES } from '../../lib/ui/autofill';
   import TextField from '../../lib/ui/TextField.svelte';
   import AuthCard from './AuthCard.svelte';
   import ErrorLine from './ErrorLine.svelte';
@@ -113,6 +114,7 @@
         <TextField
           label="Pseudonyme"
           bind:value={pseudonym}
+          name="username"
           autocomplete="username"
           autocapitalize="none"
           spellcheck="false"
@@ -128,7 +130,9 @@
         label="Mot de passe"
         type="password"
         bind:value={password}
+        name="new-password"
         autocomplete="new-password"
+        passwordrules={PASSWORD_RULES}
         required
         help="10 caractères minimum ; une phrase de passe est idéale."
         error={passwordError}

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/harness.dart';
@@ -28,11 +29,13 @@ void main() {
       await waitFor(tester, byQa('security.mfa.secret'));
       secret = textIn(tester, 'security.mfa.secret').replaceAll(RegExp('[^A-Z2-7]'), '');
       expect(secret, hasLength(32));
+      expect(find.text('Ajouter à mon gestionnaire de mots de passe'), findsOneWidget);
     });
 
     await qaStep(tester, 'P30.02', 'Premier code : codes de secours, 2FA active', () async {
-      await enterQa(tester, 'security.mfa.code', await nextTotp(tester, secret));
-      await tapQa(tester, 'security.mfa.confirm');
+      expectAutofill(tester, 'security.mfa.code', [AutofillHints.oneTimeCode], keyboard: TextInputType.number);
+      final code = await nextTotp(tester, secret);
+      await enterQa(tester, 'security.mfa.code', '${code.substring(0, 3)} ${code.substring(3)}');
       await waitFor(tester, byQa('auth.recovery_codes.list'));
       codes = listedRecoveryCodes(tester);
       expect(codes, hasLength(10));
@@ -45,7 +48,10 @@ void main() {
     await qaStep(tester, 'P30.03', 'Reconnexion avec le code de l\'application', () async {
       await goBack(tester);
       await logoutViaSettings(tester);
-      await mfaLogin(tester, 'obs_alice', secret);
+      await loginFromLoginScreen(tester, 'obs_alice');
+      await waitFor(tester, byQa('auth.mfa.screen'));
+      expectAutofill(tester, 'auth.mfa.code', [AutofillHints.oneTimeCode], keyboard: TextInputType.number);
+      await enterQa(tester, 'auth.mfa.code', await nextTotp(tester, secret));
       await waitFor(tester, byQa('shell.nav.map'));
     });
 

@@ -33,7 +33,6 @@ export async function signIn(page: Page, pseudonym: string, opts: { code?: strin
   await T(page, 'auth.login.submit').click()
   if (opts.code) {
     await T(page, 'auth.mfa.code').fill(opts.code)
-    await T(page, 'auth.mfa.submit').click()
   }
   await expect(T(page, 'topbar.account')).toBeVisible()
   if (opts.next) {

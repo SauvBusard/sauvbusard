@@ -76,52 +76,54 @@ class _CredentialSheetState<T> extends State<CredentialSheet<T>> {
     final sb = context.sb;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(widget.hint, style: sb.text.body.copyWith(color: sb.colors.inkMuted)),
-          const SizedBox(height: 16),
-          SbTextField(
-            qaKey: widget.passwordKey,
-            controller: _password,
-            label: s.password,
-            obscure: true,
-            showLabel: t.ui.field.show_password,
-            hideLabel: t.ui.field.hide_password,
-            textInputAction: _needsCode ? TextInputAction.next : TextInputAction.done,
-            autofillHints: const [AutofillHints.password],
-            onChanged: (_) => setState(() {}),
-            onSubmitted: _needsCode ? null : (_) => _submit(),
-          ),
-          if (_needsCode) ...[
-            const SizedBox(height: 12),
+      child: AutofillGroup(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.hint, style: sb.text.body.copyWith(color: sb.colors.inkMuted)),
+            const SizedBox(height: 16),
             SbTextField(
-              qaKey: widget.codeKey,
-              controller: _code,
-              label: s.code_or_recovery,
-              mono: true,
-              keyboardType: TextInputType.visiblePassword,
-              textInputAction: TextInputAction.done,
-              autofillHints: const [AutofillHints.oneTimeCode],
+              qaKey: widget.passwordKey,
+              controller: _password,
+              label: s.password,
+              obscure: true,
+              showLabel: t.ui.field.show_password,
+              hideLabel: t.ui.field.hide_password,
+              textInputAction: _needsCode ? TextInputAction.next : TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
               onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _submit(),
+              onSubmitted: _needsCode ? null : (_) => _submit(),
+            ),
+            if (_needsCode) ...[
+              const SizedBox(height: 12),
+              SbTextField(
+                qaKey: widget.codeKey,
+                controller: _code,
+                label: s.code_or_recovery,
+                mono: true,
+                keyboardType: TextInputType.visiblePassword,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _submit(),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              InlineError(message: _error!, qaKey: widget.errorKey),
+            ],
+            const SizedBox(height: 20),
+            SbButton(
+              qaKey: widget.submitKey,
+              label: widget.submitLabel,
+              kind: widget.dangerous ? SbButtonKind.danger : SbButtonKind.filled,
+              expanded: true,
+              loading: _busy,
+              onPressed: _ready ? _submit : null,
             ),
           ],
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            InlineError(message: _error!, qaKey: widget.errorKey),
-          ],
-          const SizedBox(height: 20),
-          SbButton(
-            qaKey: widget.submitKey,
-            label: widget.submitLabel,
-            kind: widget.dangerous ? SbButtonKind.danger : SbButtonKind.filled,
-            expanded: true,
-            loading: _busy,
-            onPressed: _ready ? _submit : null,
-          ),
-        ],
+        ),
       ),
     );
   }

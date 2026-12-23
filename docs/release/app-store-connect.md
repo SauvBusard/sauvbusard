@@ -8,9 +8,9 @@ Fichiers sources : `store/ios/` (textes), `store/ios/listing.md` (réponses aux 
 
 1. `https://developer.apple.com/account/resources/identifiers/list` > « + » > « App IDs » > « Continuer » > type « App » > « Continuer ».
 2. Description : `SauvBusard`. « Bundle ID » : « Explicit », valeur `org.sauvbusard.app`.
-3. Capacités : cocher seulement « Push Notifications » (notifications d'inscription des administrateurs, APNs sans Firebase ; la localisation, la caméra et la photothèque passent par les permissions de l'app, pas par des capacités). « Continuer » > « Register ».
+3. Capacités : cocher « Push Notifications » (notifications d'inscription des administrateurs, APNs sans Firebase) et « Associated Domains » (partage des mots de passe entre le site et l'app, entitlement `webcredentials:bird.bb-bbb.com`, `docs/autofill.md`). La localisation, la caméra et la photothèque passent par les permissions de l'app, pas par des capacités. « Continuer » > « Register ».
 
-Vérifier : `org.sauvbusard.app` apparaît dans la liste. App ID déjà créé sans cette capacité : l'ouvrir, cocher « Push Notifications » (pas de certificat SSL à créer : le serveur utilise une clé `.p8`, §4 bis), « Save », puis régénérer le profil (§3) : un profil créé avant l'ajout ne contient pas `aps-environment` et la signature échoue (`app/ios/Runner/Runner.entitlements` le demande, `.github/scripts/verify-ipa.sh` le vérifie).
+Vérifier : `org.sauvbusard.app` apparaît dans la liste. App ID déjà créé sans cette capacité : l'ouvrir, cocher « Push Notifications » (pas de certificat SSL à créer : le serveur utilise une clé `.p8`, §4 bis), et « Associated Domains », « Save », puis régénérer le profil (§3 : « Edit » > « Save » > « Download ») et mettre à jour le secret `IOS_PROVISIONING_PROFILE_BASE64` : un profil créé avant l'ajout ne contient ni `aps-environment` ni `com.apple.developer.associated-domains` et la signature échoue (`app/ios/Runner/Runner.entitlements` les demande, `.github/scripts/verify-ipa.sh` les vérifie).
 
 ## 2. Certificat de distribution (existant)
 

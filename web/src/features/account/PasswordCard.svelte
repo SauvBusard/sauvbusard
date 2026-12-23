@@ -1,7 +1,9 @@
 <script lang="ts">
   import { api } from '../../lib/api';
   import { invalidate } from '../../lib/data/index.svelte';
-  import { manager, problemMessage } from '../../lib/session/index.svelte';
+  import { manager, problemMessage, session } from '../../lib/session/index.svelte';
+  import AccountHint from '../../lib/ui/AccountHint.svelte';
+  import { PASSWORD_RULES } from '../../lib/ui/autofill';
   import Button from '../../lib/ui/Button.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
@@ -43,10 +45,11 @@
 <form onsubmit={(e) => { e.preventDefault(); void submit(); }}>
   <Section title="Mot de passe" description="Changer le mot de passe ferme toutes vos autres sessions.">
     <FormError message={error} />
-    <TextField label="Mot de passe actuel" type="password" bind:value={current} autocomplete="current-password" testid={TID.password.current} required />
+    <AccountHint value={session.me?.pseudonym ?? ''} testid={TID.password.username} />
+    <TextField label="Mot de passe actuel" type="password" name="current-password" bind:value={current} autocomplete="current-password" testid={TID.password.current} required />
     <div class="pair">
-      <TextField label="Nouveau mot de passe" type="password" bind:value={next} autocomplete="new-password" help="10 caractères au moins." error={mismatch && next.length < 10 ? mismatch : null} testid={TID.password.next} required />
-      <TextField label="Confirmer" type="password" bind:value={confirm} autocomplete="new-password" error={mismatch && next.length >= 10 ? mismatch : null} testid={TID.password.confirm} required />
+      <TextField label="Nouveau mot de passe" type="password" name="new-password" bind:value={next} autocomplete="new-password" passwordrules={PASSWORD_RULES} help="10 caractères au moins." error={mismatch && next.length < 10 ? mismatch : null} testid={TID.password.next} required />
+      <TextField label="Confirmer" type="password" name="confirm-password" bind:value={confirm} autocomplete="new-password" passwordrules={PASSWORD_RULES} error={mismatch && next.length >= 10 ? mismatch : null} testid={TID.password.confirm} required />
     </div>
     <div class="actions">
       <Button type="submit" variant="primary" loading={busy} disabled={!current || !next} testid={TID.password.submit}>Changer le mot de passe</Button>

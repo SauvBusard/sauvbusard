@@ -162,6 +162,17 @@ String fieldValue(WidgetTester tester, String key) {
   return tester.widget<EditableText>(editable.first).controller.text;
 }
 
+EditableText editableOf(WidgetTester tester, String key) => tester.widget<EditableText>(
+  find.descendant(of: byQa(key), matching: find.byType(EditableText)).first,
+);
+
+void expectAutofill(WidgetTester tester, String key, List<String> hints, {TextInputType? keyboard}) {
+  final editable = editableOf(tester, key);
+  expect(editable.autofillHints, hints, reason: key);
+  if (keyboard != null) expect(editable.keyboardType, keyboard, reason: key);
+  expect(find.ancestor(of: byQa(key), matching: find.byType(AutofillGroup)), findsWidgets, reason: key);
+}
+
 Future<bool> enabled(WidgetTester tester, String key) async {
   await revealQa(tester, key);
   return isEnabled(tester, key);

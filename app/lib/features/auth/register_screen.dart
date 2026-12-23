@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -102,6 +102,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         ref.invalidate(referenceProvider);
         await _register();
       }
+      TextInput.finishAutofillContext();
       if (card != null) unawaited(uploader.send(card));
     } catch (e) {
       if (!mounted) return;
@@ -123,130 +124,132 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final gap = const SizedBox(height: 12);
     return QaId(
       AuthKeys.registerScreen,
-      child: AuthLayout(
-        title: t.auth.register.title,
-        showBack: true,
-        reason: ready
-            ? null
-            : cardMissing
-            ? t.auth.register.submit_reason_card
-            : t.auth.register.submit_reason,
-        primary: SbButton(
-          label: t.auth.register.submit,
-          expanded: true,
-          loading: _busy,
-          onPressed: ready && !closed ? _submit : null,
-          qaKey: AuthKeys.registerSubmit,
-        ),
-        children: [
-          if (closed) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(SbRadius.s),
-              child: SbNotice(
-                message: t.auth.register.closed,
-                kind: SbNoticeKind.warning,
+      child: AutofillGroup(
+        child: AuthLayout(
+          title: t.auth.register.title,
+          showBack: true,
+          reason: ready
+              ? null
+              : cardMissing
+              ? t.auth.register.submit_reason_card
+              : t.auth.register.submit_reason,
+          primary: SbButton(
+            label: t.auth.register.submit,
+            expanded: true,
+            loading: _busy,
+            onPressed: ready && !closed ? _submit : null,
+            qaKey: AuthKeys.registerSubmit,
+          ),
+          children: [
+            if (closed) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(SbRadius.s),
+                child: SbNotice(
+                  message: t.auth.register.closed,
+                  kind: SbNoticeKind.warning,
+                ),
               ),
+              const SizedBox(height: 16),
+            ],
+            _group(sb, t.auth.register.group_identity),
+            SbTextField(
+              controller: _pseudonym,
+              label: t.auth.register.pseudonym,
+              hint: t.auth.register.pseudonym_placeholder,
+              helper: t.auth.register.pseudonym_hint,
+              errorText: _pseudonymError,
+              qaKey: AuthKeys.registerPseudonym,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.newUsername],
+              onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 16),
-          ],
-          _group(sb, t.auth.register.group_identity),
-          SbTextField(
-            controller: _pseudonym,
-            label: t.auth.register.pseudonym,
-            hint: t.auth.register.pseudonym_placeholder,
-            helper: t.auth.register.pseudonym_hint,
-            errorText: _pseudonymError,
-            qaKey: AuthKeys.registerPseudonym,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.newUsername],
-            onChanged: (_) => setState(() {}),
-          ),
-          gap,
-          SbTextField(
-            controller: _displayName,
-            label: t.auth.register.display_name,
-            qaKey: AuthKeys.registerDisplayName,
-            maxLength: 64,
-            textInputAction: TextInputAction.next,
-          ),
-          gap,
-          SbTextField(
-            controller: _password,
-            label: t.auth.register.password,
-            qaKey: AuthKeys.registerPassword,
-            obscure: true,
-            showLabel: t.auth.login.show_password,
-            hideLabel: t.auth.login.hide_password,
-            errorText: _passwordError,
-            autofillHints: const [AutofillHints.newPassword],
-            textInputAction: TextInputAction.next,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 8),
-          PasswordGauge(
-            length: _password.text.length,
-            hint: t.auth.register.password_hint,
-            okLabel: t.auth.register.password_ok,
-          ),
-          const SizedBox(height: 24),
-          _group(sb, t.auth.register.group_admin),
-          SbTextField(
-            controller: _note,
-            label: t.auth.register.note,
-            hint: t.auth.register.note_placeholder,
-            qaKey: AuthKeys.registerNote,
-            minLines: 3,
-            maxLines: 5,
-            maxLength: 280,
-            counter: true,
-          ),
-          const SizedBox(height: 24),
-          if (cardRequired) ...[
-            _group(sb, t.auth.register.group_card),
-            RegisterCardGroup(
-              enabled: !_busy,
-              onChanged: (jpeg) => setState(() => _card = jpeg),
+            gap,
+            SbTextField(
+              controller: _displayName,
+              label: t.auth.register.display_name,
+              qaKey: AuthKeys.registerDisplayName,
+              maxLength: 64,
+              textInputAction: TextInputAction.next,
+            ),
+            gap,
+            SbTextField(
+              controller: _password,
+              label: t.auth.register.password,
+              qaKey: AuthKeys.registerPassword,
+              obscure: true,
+              showLabel: t.auth.login.show_password,
+              hideLabel: t.auth.login.hide_password,
+              errorText: _passwordError,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 8),
+            PasswordGauge(
+              length: _password.text.length,
+              hint: t.auth.register.password_hint,
+              okLabel: t.auth.register.password_ok,
             ),
             const SizedBox(height: 24),
+            _group(sb, t.auth.register.group_admin),
+            SbTextField(
+              controller: _note,
+              label: t.auth.register.note,
+              hint: t.auth.register.note_placeholder,
+              qaKey: AuthKeys.registerNote,
+              minLines: 3,
+              maxLines: 5,
+              maxLength: 280,
+              counter: true,
+            ),
+            const SizedBox(height: 24),
+            if (cardRequired) ...[
+              _group(sb, t.auth.register.group_card),
+              RegisterCardGroup(
+                enabled: !_busy,
+                onChanged: (jpeg) => setState(() => _card = jpeg),
+              ),
+              const SizedBox(height: 24),
+            ],
+            _group(sb, t.auth.register.group_commitments),
+            AuthCheckRow(
+              value: _policy,
+              onChanged: (v) => setState(() => _policy = v),
+              label: t.auth.register.consent,
+              qaKey: AuthKeys.registerConsent,
+              link: AuthLink(
+                label: t.auth.register.policy_link,
+                qaKey: AuthKeys.registerPolicyLink,
+                onTap: () => context.push('/privacy'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            AuthCheckRow(
+              value: _rules,
+              onChanged: (v) => setState(() => _rules = v),
+              label: t.auth.register.rules,
+              qaKey: AuthKeys.registerRules,
+              link: AuthLink(
+                label: t.auth.register.rules_link,
+                qaKey: AuthKeys.registerRulesLink,
+                onTap: () => context.push('/rules'),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              AuthErrorBox(message: _error!),
+            ],
+            const SizedBox(height: 8),
+            Center(
+              child: SbButton(
+                label: t.auth.register.to_login,
+                kind: SbButtonKind.text,
+                onPressed: () => context.pop(),
+                qaKey: AuthKeys.registerToLogin,
+              ),
+            ),
           ],
-          _group(sb, t.auth.register.group_commitments),
-          AuthCheckRow(
-            value: _policy,
-            onChanged: (v) => setState(() => _policy = v),
-            label: t.auth.register.consent,
-            qaKey: AuthKeys.registerConsent,
-            link: AuthLink(
-              label: t.auth.register.policy_link,
-              qaKey: AuthKeys.registerPolicyLink,
-              onTap: () => context.push('/privacy'),
-            ),
-          ),
-          const SizedBox(height: 4),
-          AuthCheckRow(
-            value: _rules,
-            onChanged: (v) => setState(() => _rules = v),
-            label: t.auth.register.rules,
-            qaKey: AuthKeys.registerRules,
-            link: AuthLink(
-              label: t.auth.register.rules_link,
-              qaKey: AuthKeys.registerRulesLink,
-              onTap: () => context.push('/rules'),
-            ),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            AuthErrorBox(message: _error!),
-          ],
-          const SizedBox(height: 8),
-          Center(
-            child: SbButton(
-              label: t.auth.register.to_login,
-              kind: SbButtonKind.text,
-              onPressed: () => context.pop(),
-              qaKey: AuthKeys.registerToLogin,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -50,7 +50,6 @@ async function signIn(page: Page, pseudonym: string, next: string, code?: string
   await T(page, 'auth.login.submit').click();
   if (code) {
     await T(page, 'auth.mfa.code').fill(code);
-    await T(page, 'auth.mfa.submit').click();
   }
   await expect(T(page, 'topbar.account')).toBeVisible();
 }

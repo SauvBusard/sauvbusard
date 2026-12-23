@@ -300,7 +300,10 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                       busy: _busy,
                       error: _error,
                       onPasswordChanged: () => setState(() {}),
-                      onCodeChanged: () => setState(() {}),
+                      onCodeChanged: () {
+                        setState(() {});
+                        if (_code.text.length == 6) _enable();
+                      },
                       onSubmitPassword: _startSetup,
                       onSubmitCode: _enable,
                       onCopy: _copySecret,
@@ -501,166 +504,169 @@ class MfaEnrolmentSteps extends StatelessWidget {
     final s = t.settings.security_screen;
     final setup = this.setup;
     final step1Done = setup != null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _StepCard(
-          number: 1,
-          title: step1Done ? s.step1_done : s.step1_title,
-          state: step1Done ? _StepState.done : _StepState.active,
-          child: step1Done
-              ? null
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SbTextField(
-                      qaKey: SettingsKeys.mfaPassword,
-                      controller: password,
-                      label: s.password,
-                      obscure: true,
-                      showLabel: t.ui.field.show_password,
-                      hideLabel: t.ui.field.hide_password,
-                      textInputAction: TextInputAction.done,
-                      autofillHints: const [AutofillHints.password],
-                      onChanged: (_) => onPasswordChanged(),
-                      onSubmitted: (_) => onSubmitPassword(),
-                    ),
-                    const SizedBox(height: 12),
-                    SbButton(
-                      qaKey: SettingsKeys.mfaPasswordSubmit,
-                      label: s.password_next,
-                      expanded: true,
-                      loading: busy,
-                      onPressed: password.text.isEmpty ? null : onSubmitPassword,
-                    ),
-                  ],
-                ),
-        ),
-        const SizedBox(height: 12),
-        _StepCard(
-          number: 2,
-          title: s.step2_title,
-          state: setup == null ? _StepState.locked : _StepState.active,
-          child: setup == null
-              ? null
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      s.step2_hint,
-                      style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted),
-                    ),
-                    const SizedBox(height: 16),
-                    Center(
-                      child: QaId(
-                        SettingsKeys.mfaQr,
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFFFFF),
-                            borderRadius: BorderRadius.circular(SbRadius.s),
-                            border: Border.all(
-                              color: sb.isSun ? sb.colors.lineStrong : sb.colors.line,
-                              width: sb.borderWidth,
+    return AutofillGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _StepCard(
+            number: 1,
+            title: step1Done ? s.step1_done : s.step1_title,
+            state: step1Done ? _StepState.done : _StepState.active,
+            child: step1Done
+                ? null
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SbTextField(
+                        qaKey: SettingsKeys.mfaPassword,
+                        controller: password,
+                        label: s.password,
+                        obscure: true,
+                        showLabel: t.ui.field.show_password,
+                        hideLabel: t.ui.field.hide_password,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.password],
+                        onChanged: (_) => onPasswordChanged(),
+                        onSubmitted: (_) => onSubmitPassword(),
+                      ),
+                      const SizedBox(height: 12),
+                      SbButton(
+                        qaKey: SettingsKeys.mfaPasswordSubmit,
+                        label: s.password_next,
+                        expanded: true,
+                        loading: busy,
+                        onPressed: password.text.isEmpty ? null : onSubmitPassword,
+                      ),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 12),
+          _StepCard(
+            number: 2,
+            title: s.step2_title,
+            state: setup == null ? _StepState.locked : _StepState.active,
+            child: setup == null
+                ? null
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        s.step2_hint,
+                        style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted),
+                      ),
+                      const SizedBox(height: 16),
+                      Center(
+                        child: QaId(
+                          SettingsKeys.mfaQr,
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFFFFF),
+                              borderRadius: BorderRadius.circular(SbRadius.s),
+                              border: Border.all(
+                                color: sb.isSun ? sb.colors.lineStrong : sb.colors.line,
+                                width: sb.borderWidth,
+                              ),
                             ),
-                          ),
-                          child: QrView(
-                            data: setup.otpauthUri,
-                            semanticLabel: s.qr_label,
+                            child: QrView(
+                              data: setup.otpauthUri,
+                              semanticLabel: s.qr_label,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(s.secret_label, style: sb.text.labelSmall),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: QaId(
-                            SettingsKeys.mfaSecret,
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: sb.colors.surfaceSunken,
-                                borderRadius: BorderRadius.circular(SbRadius.s),
+                      const SizedBox(height: 16),
+                      Text(s.secret_label, style: sb.text.labelSmall),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: QaId(
+                              SettingsKeys.mfaSecret,
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: sb.colors.surfaceSunken,
+                                  borderRadius: BorderRadius.circular(SbRadius.s),
+                                ),
+                                child: Text(groupSecret(setup.secret), style: sb.text.mono),
                               ),
-                              child: Text(groupSecret(setup.secret), style: sb.text.mono),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        QaId(
-                          SettingsKeys.mfaCopy,
-                          child: SbPressable(
-                            onTap: () => onCopy(setup.secret),
-                            radius: 24,
-                            semanticLabel: s.copy,
-                            excludeChildSemantics: true,
-                            child: SizedBox(
-                              width: sb.target,
-                              height: sb.target,
-                              child: Icon(Icons.content_copy_rounded, color: sb.colors.ink),
+                          const SizedBox(width: 8),
+                          QaId(
+                            SettingsKeys.mfaCopy,
+                            child: SbPressable(
+                              onTap: () => onCopy(setup.secret),
+                              radius: 24,
+                              semanticLabel: s.copy,
+                              excludeChildSemantics: true,
+                              child: SizedBox(
+                                width: sb.target,
+                                height: sb.target,
+                                child: Icon(Icons.content_copy_rounded, color: sb.colors.ink),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    SbButton(
-                      qaKey: SettingsKeys.mfaOpenApp,
-                      label: s.open_app,
-                      kind: SbButtonKind.outline,
-                      expanded: true,
-                      leading: const Icon(Icons.open_in_new_rounded),
-                      onPressed: () => onOpenApp(setup),
-                    ),
-                  ],
-                ),
-        ),
-        const SizedBox(height: 12),
-        _StepCard(
-          number: 3,
-          title: s.step3_title,
-          state: setup == null ? _StepState.locked : _StepState.active,
-          child: setup == null
-              ? null
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      s.step3_hint,
-                      style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted),
-                    ),
-                    const SizedBox(height: 12),
-                    SbTextField(
-                      qaKey: SettingsKeys.mfaCode,
-                      controller: code,
-                      label: s.code,
-                      mono: true,
-                      maxLength: 6,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.done,
-                      autofillHints: const [AutofillHints.oneTimeCode],
-                      onChanged: (_) => onCodeChanged(),
-                      onSubmitted: (_) => onSubmitCode(),
-                    ),
-                    const SizedBox(height: 12),
-                    SbButton(
-                      qaKey: SettingsKeys.mfaConfirm,
-                      label: s.confirm,
-                      expanded: true,
-                      loading: busy,
-                      onPressed: code.text.trim().length < 6 ? null : onSubmitCode,
-                    ),
-                  ],
-                ),
-        ),
-        if (error != null) ...[
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SbButton(
+                        qaKey: SettingsKeys.mfaOpenApp,
+                        label: s.open_app,
+                        kind: SbButtonKind.outline,
+                        expanded: true,
+                        leading: const Icon(Icons.open_in_new_rounded),
+                        onPressed: () => onOpenApp(setup),
+                      ),
+                    ],
+                  ),
+          ),
           const SizedBox(height: 12),
-          InlineError(message: error!, qaKey: SettingsKeys.mfaError),
+          _StepCard(
+            number: 3,
+            title: s.step3_title,
+            state: setup == null ? _StepState.locked : _StepState.active,
+            child: setup == null
+                ? null
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        s.step3_hint,
+                        style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted),
+                      ),
+                      const SizedBox(height: 12),
+                      SbTextField(
+                        qaKey: SettingsKeys.mfaCode,
+                        controller: code,
+                        label: s.code,
+                        mono: true,
+                        maxLength: 6,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.oneTimeCode],
+                        onChanged: (_) => onCodeChanged(),
+                        onSubmitted: (_) => onSubmitCode(),
+                      ),
+                      const SizedBox(height: 12),
+                      SbButton(
+                        qaKey: SettingsKeys.mfaConfirm,
+                        label: s.confirm,
+                        expanded: true,
+                        loading: busy,
+                        onPressed: code.text.trim().length < 6 ? null : onSubmitCode,
+                      ),
+                    ],
+                  ),
+          ),
+          if (error != null) ...[
+            const SizedBox(height: 12),
+            InlineError(message: error!, qaKey: SettingsKeys.mfaError),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

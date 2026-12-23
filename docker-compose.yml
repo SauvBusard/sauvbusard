@@ -144,6 +144,8 @@ services:
       API_UPSTREAM: server:8787
       PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}
       PUBLIC_SNAPSHOT_URL: ${PUBLIC_SNAPSHOT_URL:-${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      ANDROID_PLAY_SIGNING_SHA256: ${ANDROID_PLAY_SIGNING_SHA256:-}
 
 volumes:
   s3-data:

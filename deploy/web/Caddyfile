@@ -24,6 +24,12 @@
 	header @ai Cache-Control "public, max-age=3600"
 	header ?Cache-Control "no-cache"
 
+	handle /.well-known/* {
+		header Content-Type application/json
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+
 	handle /healthz {
 		respond 200
 	}

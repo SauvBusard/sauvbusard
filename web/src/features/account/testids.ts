@@ -10,6 +10,7 @@ export const TID = {
     next: 'account.password.new',
     confirm: 'account.password.confirm',
     submit: 'account.password.submit',
+    username: 'account.password.username',
   },
   mfa: {
     status: 'account.mfa.status',
@@ -18,6 +19,9 @@ export const TID = {
     start: 'account.mfa.start',
     qr: 'account.mfa.qr',
     secret: 'account.mfa.secret',
+    addToManager: 'account.mfa.add_to_manager',
+    copySecret: 'account.mfa.copy_secret',
+    username: 'account.mfa.username',
     code: 'account.mfa.code',
     confirm: 'account.mfa.confirm',
     cancel: 'account.mfa.cancel',

@@ -44,7 +44,6 @@ export async function login(page: Page, pseudonym: string, opts: { pass?: string
   await page.getByTestId('auth.login.password').press('Enter')
   if (opts.code) {
     await page.getByTestId('auth.mfa.code').fill(opts.code)
-    await page.getByTestId('auth.mfa.submit').click()
   }
 }
 

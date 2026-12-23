@@ -1,5 +1,5 @@
 import { test, expect } from './support/step'
-import { tid } from './support/web'
+import { expectAccountHint, expectOneTimeCodeInput, paste, tid } from './support/web'
 import { apiUrl, dataset } from './support/seed'
 import { freshTotp, login, logout, serverLog } from './support/real'
 import { cardFile } from './support/card'
@@ -16,14 +16,15 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await expect(tid(page, 'auth.login.password')).toBeFocused()
   })
 
-  await step('P36.02', 'Administrateur : code faux puis juste', async () => {
+  await step('P36.02', 'Administrateur : code faux puis juste, collé avec une espace et envoyé seul', async () => {
     await login(page, 'admin_dan')
     await expect(tid(page, 'auth.mfa.screen')).toBeVisible()
+    await expectOneTimeCodeInput(page, 'auth.mfa.code')
+    await expectAccountHint(page, 'auth.mfa.username', 'admin_dan')
     await tid(page, 'auth.mfa.code').fill('000000')
-    await tid(page, 'auth.mfa.submit').click()
     await expect(tid(page, 'auth.error')).toContainText('Code incorrect')
-    await tid(page, 'auth.mfa.code').fill(await freshTotp())
-    await tid(page, 'auth.mfa.submit').click()
+    const code = await freshTotp()
+    await paste(tid(page, 'auth.mfa.code'), `${code.slice(0, 3)} ${code.slice(3)}`)
     await expect(page).toHaveURL(/\/carte/)
     await expect(tid(page, 'sidebar.group.admin')).toBeVisible()
   })
@@ -124,6 +125,9 @@ test('P36 Session web, double authentification, états du compte @web', async ({
   await step('P36.11', 'Inscription : mot de passe court, consentements', async () => {
     await page.goto('/connexion')
     await tid(page, 'auth.login.to_register').click()
+    await expect(tid(page, 'auth.register.pseudonym')).toHaveAttribute('autocomplete', 'username')
+    await expect(tid(page, 'auth.register.password')).toHaveAttribute('autocomplete', 'new-password')
+    await expect(tid(page, 'auth.register.password')).toHaveAttribute('passwordrules', 'minlength: 10; maxlength: 128;')
     await tid(page, 'auth.register.pseudonym').fill(pseudo)
     await tid(page, 'auth.register.password').fill('court')
     await tid(page, 'auth.register.note').fill('Bénévole fictif')
@@ -156,6 +160,10 @@ test('P36 Session web, double authentification, états du compte @web', async ({
   await step('P36.13', 'Mot de passe oublié avec un code de secours', async () => {
     await logout(page)
     await tid(page, 'auth.login.forgot').click()
+    await expect(tid(page, 'auth.recover.login')).toHaveAttribute('autocomplete', 'username')
+    await expect(tid(page, 'auth.recover.code')).toHaveAttribute('autocomplete', 'off')
+    await expect(tid(page, 'auth.recover.new_password')).toHaveAttribute('autocomplete', 'new-password')
+    await expect(tid(page, 'auth.recover.new_password')).toHaveAttribute('passwordrules', 'minlength: 10; maxlength: 128;')
     await tid(page, 'auth.recover.login').fill('obs_bruno')
     const code = (dataset.users.find((u: { pseudonym: string }) => u.pseudonym === 'obs_bruno').recovery_codes as string[])[0]
     await tid(page, 'auth.recover.code').fill(code)
