@@ -130,10 +130,34 @@ test('P56 Tutoriel d’accueil et visites guidées @web-mock', async ({ page, mo
   })
 
   await step('P56.07', 'Recharger au milieu de l’exercice : reprise à zéro, formulaire vide, rien d’envoyé', async () => {
+    mock.state.tokenTtl = 2
     await page.reload()
     await shown(page, 'entry', 'position')
     await expect(T(page, 'onboarding.practice_banner')).toBeVisible()
     await expect(input(page, 'entry.obs.position')).toHaveValue('')
+    expect(writes(mock.calls.slice(mark))).toEqual([])
+  })
+
+  await step('P56.07b', 'Pendant l’exercice : la session se renouvelle et le snapshot se lit, seules les écritures sont retenues', async () => {
+    const alice = mock.state.users.find((u: { key: string }) => u.key === 'alice')
+    const refreshed = () => mock.callsTo('POST', '/auth/refresh').filter((c: { status: number }) => c.status === 200).length
+    const before = refreshed()
+    await expect.poll(refreshed, { timeout: 10_000 }).toBeGreaterThan(before + 1)
+    await expect(T(page, 'onboarding.practice_banner')).toBeVisible()
+    await shown(page, 'entry', 'position')
+    mock.state.tokenTtl = 900
+    const snapshotWith = (token: string) =>
+      page.evaluate(async (t) => (await fetch('/snapshot/manifest.json', { headers: { Authorization: `Bearer ${t}` } })).status, token)
+    mock.expireAccess()
+    const gen = mock.state.accessGen as number
+    expect(await snapshotWith(`t-${alice.id}.${gen - 1}`)).toBe(401)
+    expect(await snapshotWith(`t-${alice.id}.${gen}`)).toBe(200)
+    const blocked = await page.evaluate(async () => {
+      const api = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/api/v1/'))!
+      const r = await fetch(`${api.slice(0, api.indexOf('/api/v1/'))}/api/v1/observations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      return { status: r.status, code: (await r.json()).code }
+    })
+    expect(blocked).toEqual({ status: 409, code: 'practice_mode' })
     expect(writes(mock.calls.slice(mark))).toEqual([])
   })
 
@@ -216,9 +240,33 @@ test('P56 Tutoriel d’accueil et visites guidées @web-mock', async ({ page, mo
     await shown(page, 'account', 'mfa')
     await page.keyboard.press('ArrowRight')
     await shown(page, 'account', 'sessions')
+    await page.keyboard.press('ArrowRight')
+    await shown(page, 'account', 'tokens')
+    await expect(T(page, 'onboarding.popover')).toContainText('Les jetons d’accès')
+    await apart(page)
     await page.keyboard.press('Escape')
     await expect(tour(page)).toHaveCount(0)
     await expect(T(page, 'topbar.tour')).toBeFocused()
+  })
+
+  await step('P56.11b', 'Chapitre « Analyse » : l’aide IA de l’atelier puis la page Aide IA', async () => {
+    await page.goto('/analyse')
+    await expect(T(page, 'analysis.screen')).toBeVisible()
+    await T(page, 'topbar.tour').click()
+    await shown(page, 'analysis', 'filters')
+    for (const id of ['tiles', 'charts', 'sql', 'saved', 'exports', 'ai']) {
+      await T(page, 'onboarding.next').click()
+      await shown(page, 'analysis', id)
+    }
+    await expect(page).toHaveURL(/\/sql/)
+    await apart(page)
+    await T(page, 'onboarding.next').click()
+    await shown(page, 'analysis', 'ai_guide')
+    await expect(page).toHaveURL(/\/analyse\/aide-ia/)
+    await expect(T(page, 'onboarding.popover')).toContainText('jeton personnel')
+    await apart(page)
+    await page.keyboard.press('Escape')
+    await expect(tour(page)).toHaveCount(0)
   })
 
   await step('P56.12', 'Rendu 1100 et 1440 px, clair et sombre, mouvement réduit', async () => {
@@ -264,6 +312,8 @@ test('P56 Tutoriel d’accueil et visites guidées @web-mock', async ({ page, mo
     const welcome = T(page, 'onboarding.welcome')
     await expect(welcome).toHaveAttribute('data-variant', 'pending')
     await expect(welcome).toContainText('carte d’adhérent')
+    await expect(welcome).toContainText('l’analyse et les exports s’ouvrent à la validation')
+    await expect(welcome).not.toContainText(/données ouvertes|publiques/i)
     await T(page, 'onboarding.welcome.later').click()
     await expect(welcome).toHaveCount(0)
     await page.keyboard.press('h')

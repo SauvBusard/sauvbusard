@@ -74,7 +74,7 @@
     <ol class="next">
       <li class="done"><span class="mark"><CheckIcon size={12} strokeWidth={2.5} aria-hidden="true" /></span><span><strong>Compte créé</strong></span></li>
       <li class="now"><span class="mark">2</span><span><strong>Vérification par un administrateur</strong>Il contrôle votre carte d’adhérent LPO et votre présentation.</span></li>
-      <li><span class="mark">3</span><span><strong>Accès aux données</strong>La carte et les nids s’ouvrent à la validation : ils sont réservés aux membres, car un nid repéré peut être détruit.</span></li>
+      <li><span class="mark">3</span><span><strong>Accès aux données</strong>La carte, les nids, l’analyse et les exports s’ouvrent à la validation : ils sont réservés aux membres, car un nid repéré peut être détruit.</span></li>
     </ol>
   {:else}
     <h2 id="{id}-title">De nouveaux tutoriels</h2>

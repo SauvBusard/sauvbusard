@@ -296,7 +296,7 @@ export const CHAPTERS: ChapterDef[] = [
   },
   {
     ...meta('analysis'),
-    summary: 'Tableau de bord, graphes, atelier SQL, requêtes enregistrées et exports.',
+    summary: 'Tableau de bord, graphes, atelier SQL, exports et aide IA.',
     icon: ChartLineIcon,
     steps: [
       {
@@ -342,24 +342,33 @@ export const CHAPTERS: ChapterDef[] = [
         prefer: ['bottom', 'left'],
       },
       {
-        id: 'ai',
-        target: 'sql.ai_help',
-        title: 'L’aide IA',
-        body: 'Décrivez ce que vous cherchez : l’assistant propose une requête que vous relisez avant de l’exécuter.',
-        prefer: ['bottom', 'left'],
-      },
-      {
         id: 'exports',
         target: ['sql.export_csv', 'sql.run'],
         title: 'Les exports',
         body: 'CSV, Parquet ou PNG. Ces données sont réservées aux membres validés : ne les diffusez pas, un nid repéré peut être détruit.',
         prefer: ['bottom', 'left'],
       },
+      {
+        id: 'ai',
+        target: 'sql.ai_help',
+        title: 'L’aide IA',
+        body: 'Votre assistant IA écrit la requête avec le guide des tables et des règles ; relisez-la toujours avant de l’exécuter.',
+        prefer: ['bottom', 'left'],
+      },
+      {
+        id: 'ai_guide',
+        route: '/analyse/aide-ia',
+        screen: 'ai.screen',
+        target: ['ai.copy_guide', 'ai.screen'],
+        title: 'Le guide pour votre assistant',
+        body: 'Copiez-le au début de la conversation, sans jamais y coller la position d’un nid. Plus bas, le serveur MCP branche l’assistant avec un jeton personnel.',
+        prefer: ['bottom', 'right'],
+      },
     ],
   },
   {
     ...meta('account'),
-    summary: 'Double authentification, codes de secours, carte d’adhérent, sessions et corbeille.',
+    summary: 'Double authentification, codes de secours, sessions, jetons d’accès, carte d’adhérent et corbeille.',
     icon: ShieldCheckIcon,
     steps: [
       {
@@ -389,7 +398,7 @@ export const CHAPTERS: ChapterDef[] = [
         id: 'tokens',
         target: ['account.tokens', '[data-testid^="account.tokens."]'],
         title: 'Les jetons d’accès',
-        body: 'Pour un outil d’analyse qui lit vos données : un jeton par usage, révocable à tout moment.',
+        body: 'Pour un outil qui lit les données en votre nom, comme le serveur MCP de l’aide IA : lecture seule, un jeton par usage, révocable à tout moment.',
         prefer: ['top', 'bottom'],
       },
       {
