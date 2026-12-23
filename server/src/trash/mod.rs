@@ -247,6 +247,7 @@ pub async fn soft_delete_media(
     id: &str,
 ) -> ApiResult<()> {
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::history::begin_as(&mut tx, actor, &state.clock.stamp()).await?;
     let loc = locate(&mut tx, kind, id)
         .await?
         .ok_or_else(ApiError::not_found)?;
@@ -280,13 +281,14 @@ pub async fn soft_delete_media(
         )
         .await?;
     }
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     crate::stats::clear_cache();
     Ok(())
 }
 
 pub async fn restore(state: &AppState, actor: &Actor, kind: Kind, id: &str) -> ApiResult<()> {
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::history::begin_as(&mut tx, actor, &state.clock.stamp()).await?;
     let loc = locate(&mut tx, kind, id)
         .await?
         .ok_or_else(ApiError::not_found)?;
@@ -337,7 +339,7 @@ pub async fn restore(state: &AppState, actor: &Actor, kind: Kind, id: &str) -> A
         )
         .await?;
     }
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     crate::stats::clear_cache();
     Ok(())
 }

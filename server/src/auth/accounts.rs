@@ -671,6 +671,7 @@ pub async fn erase_user(
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
+    crate::history::anonymise(&mut tx, user_id).await?;
     tx.commit().await?;
     remove_files(store, &files).await;
     if let Some(key) = card_key {

@@ -56,9 +56,10 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<(Actor, Gate), 
     let totp = row.get::<i64, _>("totp") == 1;
     actor.mfa = totp && claims.mfa;
     actor.sid = claims.sid.clone();
+    actor.via = "app";
     if !claims.sid.is_empty() {
-        let (live, mfa_live): (i64, i64) = sqlx::query_as(
-            "SELECT COUNT(*), COALESCE(MAX(mfa), 0) FROM refresh_tokens WHERE family_id = ? AND user_id = ? AND revoked_at IS NULL",
+        let (live, mfa_live, web): (i64, i64, i64) = sqlx::query_as(
+            "SELECT COUNT(*), COALESCE(MAX(mfa), 0), COALESCE(MAX(web), 0) FROM refresh_tokens WHERE family_id = ? AND user_id = ? AND revoked_at IS NULL",
         )
         .bind(&claims.sid)
         .bind(&actor.id)
@@ -68,6 +69,9 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<(Actor, Gate), 
             return Err(ApiError::unauthorized("unauthorized"));
         }
         actor.mfa = actor.mfa || (totp && mfa_live > 0);
+        if web > 0 {
+            actor.via = "web";
+        }
     }
     let gate = if row.get::<Option<String>, _>("deletion_due_at").is_some() {
         Gate::Deletion

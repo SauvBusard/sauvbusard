@@ -74,6 +74,20 @@ Règles : `reference.md` « Corbeille ».
 - Quotas : un média en corbeille compte dans le quota vidéo et le plafond global jusqu'à sa purge ; l'utilisateur libère son quota en vidant sa corbeille.
 - Champs calculés (département, région, secteur, code national, totaux, âge des poussins, score) : ignorés en entrée, renvoyés en sortie.
 
+### 4.2 Historique des versions
+
+Règles : `reference.md` « Historique et retour arrière ». Migration `0022_content_history.sql`.
+- Table `content_versions` (append-only) : `entity_type`, `entity_id`, `version` (unique par élément), `kind`, `snapshot` (JSON de la ligne après le changement, sans `seq`, `updated_by` ni `received_bytes`), `actor_id`, `actor_role`, `via`, `reason`, `reverted_to`, `batch_id`, `created_at`. Pas de clé étrangère vers `users` : l'effacement d'un compte met `actor_id` à null et retire l'id du compte des `author_id` des instantanés (`history::anonymise`, même transaction que l'effacement).
+- Écrites par des déclencheurs SQLite `AFTER INSERT` et `AFTER UPDATE` sur `observations`, `nests`, `nest_visits`, `nest_chicks`, `field_days`, `photos`, `videos` (vidéos seulement une fois `ready`) : la version est écrite dans la transaction du changement quel que soit le chemin de code (routes, synchro, lots, modération, corbeille, suppression de compte, retour arrière, futures routes), donc l'historique ne peut pas manquer une écriture. Le déclencheur `UPDATE` ne compare que les champs saisis : `seq`, `updated_at` seul, `author_id` (mis à null par l'effacement du compte), floutage, département, région et secteur recalculés ne font pas de version. Un déclencheur `AFTER DELETE` efface les versions d'un élément effacé définitivement (purge des 90 jours, « Supprimer définitivement », effacement d'un compte avec ses observations, cascades de clés étrangères).
+- Contexte du changement : `history::begin` (compte, rôle, canal `actor.via` ou `admin`, horloge du serveur) écrit la ligne unique `change_context` au début de la transaction ; les déclencheurs la lisent ; `history::commit` l'efface puis valide (une transaction annulée l'annule aussi). `history::target` y ajoute l'élément visé, la nature `revert`, la version restaurée, le motif et le lot. Sans contexte (seed, commandes, outil SQL), la version est attribuée à `updated_by` ou `author_id` avec le canal `system`. En compilation de débogage, `begin` vérifie qu'aucun contexte n'est resté ouvert.
+- Canal : `app` (session mobile), `web` (famille de session `web`), `token` (jeton personnel), `admin` (retour arrière, annulation en masse, décision de modération), `system`.
+- Garde-fous en base : un déclencheur refuse toute modification d'une version autre que l'anonymisation (instantané, `actor_id` mis à null) ; un autre refuse d'effacer les versions d'un élément qui existe encore.
+- Ajouter une table de contenu : ajouter ses trois déclencheurs (même modèle) et son type à `trash::Kind` ; le test `every_versioned_table_snapshots_all_its_columns` échoue si une colonne ajoutée à une table historisée manque à l'instantané.
+- Routes : `GET /{collection}/{id}/versions`, `GET …/versions/{n}?compare_to=`, `POST …/versions/{n}/restore` (`If-Match: "<version courante>"`), `GET /admin/versions`, `POST /admin/versions/bulk-revert` (aperçu `dry_run`, confirmation avec `expected_count`). Différences calculées par le serveur avec les libellés français (`history::labels`).
+- Retour arrière : réécrit les champs saisis et `deleted_at` de la version choisie (une remise en corbeille prend l'heure courante, pour ne pas déclencher la purge d'une date ancienne), recalcule le placement, garde l'auteur et le code national, écrit un événement de statut pour un nid dont le statut change, un nouveau `seq` (la synchro propage le retour aux appareils de l'auteur).
+- Médias : seules les métadonnées sont historisées ; un fichier n'est jamais remplacé (identifiant client, insertion idempotente), il n'y a donc pas d'ancien fichier à garder ; un média effacé définitivement perd fichier et versions ensemble.
+- Snapshot, exports et statistiques lisent les tables courantes seulement.
+
 ## 5. Visibilité des positions
 
 Décision du propriétaire du 2026-12-23 : plus de floutage, l'accès aux données est sécurisé par la carte d'adhérent LPO, vérifiée par un administrateur avant l'activation de chaque compte (§9.7). Le serveur ne floute plus rien.
@@ -114,6 +128,8 @@ Filtres spatiaux : `bbox` porte sur les coordonnées réelles.
 | Valider, refuser, suspendre, réactiver des comptes ; codes de réinitialisation ; réinitialiser une 2FA | non | non | non | oui (session 2FA) |
 | Voir la carte d'adhérent LPO d'un compte ; la marquer comme vérifiée ; demander une nouvelle carte (§9.7) | non | la sienne (voir, remplacer) | la sienne | toutes (session 2FA, chaque consultation journalisée) |
 | Restaurer depuis la corbeille | non | le sien | le sien + nids, visites, poussins, journées de terrain de son secteur | tout |
+| Lire l'historique d'un élément (§4.2) | non | le sien | le sien + éléments de son secteur | tout (session 2FA) |
+| Revenir à une version, annuler les modifications d'un membre (§4.2) | non | non | non | oui (session 2FA) |
 | Gérer secteurs, rôles, lire le journal des téléchargements | non | non | non | oui (session 2FA) |
 
 Un coordinateur est un utilisateur de rôle `coordinator` lié à un ou plusieurs secteurs (`sector_coordinators`). Hors de ses secteurs il a les droits d'un observateur. Les colonnes « Observateur », « Coordinateur », « Admin » supposent un compte `active` ; un compte `pending`, en délai de suppression, refusé ou suspendu n'a que les droits d'un anonyme plus ses routes `/me` (§8.1, §8.6).

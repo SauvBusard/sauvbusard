@@ -1,0 +1,21 @@
+{
+  "open": "Historique",
+  "open_hint": "Qui a modifié cet élément, et quand",
+  "title": "Historique",
+  "intro": "Les modifications de cet élément, de la plus récente à la plus ancienne.",
+  "offline": "Historique disponible en ligne seulement.",
+  "offline_hint": "Connectez-vous à internet pour consulter l'historique.",
+  "forbidden": "Vous n'avez pas accès à l'historique de cet élément.",
+  "error": "Impossible de charger l'historique",
+  "empty": "Aucune version enregistrée",
+  "unknown_actor": "un membre",
+  "reason": "Motif : $reason",
+  "by_line": "$actor · $via · $date",
+  "via": {
+    "app": "via l'app",
+    "web": "via le site",
+    "token": "via un jeton",
+    "admin": "par l'administration",
+    "system": "automatique"
+  }
+}

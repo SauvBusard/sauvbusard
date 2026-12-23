@@ -280,6 +280,13 @@ pub async fn resolve(
         ));
     }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::history::begin(
+        &mut tx,
+        &actor,
+        crate::history::VIA_ADMIN,
+        &state.clock.stamp(),
+    )
+    .await?;
     let authors: Vec<Option<String>> = sqlx::query_scalar(
         "SELECT target_author_id FROM reports WHERE target_type = ? AND target_id = ? AND status = 'open'",
     )
@@ -382,7 +389,7 @@ pub async fn resolve(
     )
     .await?;
     let group = group_json(&mut tx, target, &req.target_id, status, Some(&at)).await?;
-    tx.commit().await?;
+    crate::history::commit(tx).await?;
     if trashed {
         crate::stats::clear_cache();
     }
