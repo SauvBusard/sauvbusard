@@ -1,9 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:latlong2/latlong.dart';
 
 const _earthRadiusM = 6371008.8;
-const _metersPerDegree = 111320.0;
 
 double _rad(double deg) => deg * math.pi / 180;
 double _deg(double rad) => rad * 180 / math.pi;
@@ -39,17 +37,3 @@ String formatDistance(double meters) {
   return '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
 }
 
-List<LatLng> blurCellCorners(double centerLat, double centerLon, int gridM) {
-  final dLat = gridM / _metersPerDegree;
-  final dLon = dLat / math.cos(_rad(centerLat));
-  final south = centerLat - dLat / 2;
-  final north = centerLat + dLat / 2;
-  final west = centerLon - dLon / 2;
-  final east = centerLon + dLon / 2;
-  return [
-    LatLng(south, west),
-    LatLng(south, east),
-    LatLng(north, east),
-    LatLng(north, west),
-  ];
-}

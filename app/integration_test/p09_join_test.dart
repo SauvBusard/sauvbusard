@@ -53,13 +53,13 @@ void main() {
       expect(uri, contains('5.90500'));
     });
 
-    await qaStep(tester, 'P09.04', 'OBS_BRUNO_SENSIBLE : position floutée', () async {
+    await qaStep(tester, 'P09.04', 'OBS_BRUNO_SENSIBLE : position exacte, itinéraire et notes visibles', () async {
       if (byQa('map.popup.close').evaluate().isNotEmpty) await tapQa(tester, 'map.popup.close');
-      final blurred = await pointOnServer(tester, 'obs_alice', '/api/v1/observations/${ids['OBS_BRUNO_SENSIBLE']}');
-      await openObservationFromMap(tester, ids['OBS_BRUNO_SENSIBLE']!, blurred, zoom: 18);
-      await expectTextIn(tester, 'obs_detail.precision', contains('Position floutée (~5 km)'));
-      await expectAbsent(tester, 'obs_detail.join');
-      await expectAbsent(tester, 'obs_detail.notes');
+      final sensitive = await pointOnServer(tester, 'obs_alice', '/api/v1/observations/${ids['OBS_BRUNO_SENSIBLE']}');
+      await openObservationFromMap(tester, ids['OBS_BRUNO_SENSIBLE']!, sensitive, zoom: 18);
+      await expectTextIn(tester, 'obs_detail.precision', contains('Position exacte'));
+      await revealQa(tester, 'obs_detail.join');
+      await expectTextIn(tester, 'obs_detail.notes', contains('secteur sensible'));
     });
     qaFinish();
   });

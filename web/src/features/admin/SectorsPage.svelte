@@ -367,7 +367,7 @@
   onconfirm={confirmRemove}
 />
 
-<Dialog bind:open={coordOpen} title="Coordinateurs de {liveFor?.properties.name ?? ''}" description="Un coordinateur voit les positions exactes des nids de ses secteurs." width={520} busy={coordBusy}>
+<Dialog bind:open={coordOpen} title="Coordinateurs de {liveFor?.properties.name ?? ''}" description="Un coordinateur suit et modifie les nids de ses secteurs et voit les contacts des agriculteurs." width={520} busy={coordBusy}>
   <div class="coord" data-testid="{TID.sectors.coordinators(liveFor?.id ?? '')}.dialog">
     <div class="add">
       <Combobox label="Ajouter un coordinateur" bind:value={candidate} {options} placeholder="Pseudonyme d’un compte actif" testid={TID.sectors.coordinatorAdd(liveFor?.id ?? '')} />

@@ -1,7 +1,6 @@
 use crate::app::AppState;
 use crate::auth::extract::SnapshotUser;
 use crate::config::Config;
-use crate::domain::actor::Actor;
 use crate::domain::reference::{
     ADULT_IDENTITIES, BREEDING_INDICES, CHICK_SEXES, Codes, FARMER_AGREEMENTS, HABITATS,
     NEST_STATUSES, NEST_TYPES, PROTECTION_METHODS, SEXES, SHEET_TYPES, SPECIES, SPECIES_META,
@@ -180,21 +179,13 @@ pub async fn generate(pool: &SqlitePool, config: &Config, out: &Path) -> Result<
         .as_deref()
         .filter(|s| !s.is_empty())
         .ok_or("SNAPSHOT_SALT must be set to generate the snapshot")?;
-    let grid = f64::from(config.blur_grid_m);
     let db = |e: sqlx::Error| e.to_string();
-    let observations = public::observations(pool, grid, salt, &ObsFilter::default())
+    let observations = public::observations(pool, salt, &ObsFilter::default())
         .await
         .map_err(db)?;
-    let nests = public::nests(
-        pool,
-        &Actor::anonymous(),
-        grid,
-        salt,
-        &NestFilter::default(),
-        false,
-    )
-    .await
-    .map_err(db)?;
+    let nests = public::nests(pool, salt, &NestFilter::default(), false)
+        .await
+        .map_err(db)?;
     let visits = public::visits(pool).await.map_err(db)?;
     let chicks = public::chicks(pool).await.map_err(db)?;
     let departements = departements_rows();
@@ -265,7 +256,6 @@ pub async fn generate(pool: &SqlitePool, config: &Config, out: &Path) -> Result<
         "schema_version": 1,
         "access": "members",
         "attribution": ATTRIBUTION,
-        "blur_grid_m": config.blur_grid_m,
         "files": files,
     });
     let mut body = serde_json::to_vec_pretty(&manifest).expect("serialize json");

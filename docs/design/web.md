@@ -105,7 +105,6 @@ Source de vérité : `docs/design/app.md` § 2.5 et `brand/tokens.json` (`nestSt
 
 Les variantes sombres, contrastes et étapes de la frise sont dans `docs/design/app.md` § 2.5.
 
-Entité floutée : maille carrée de la grille `BLUR_GRID_M`, hachures à 45° de la couleur de l'espèce ou du statut, opacité 0,35, contour 1 px ; jamais de point.
 
 ### 4.4 Échelles des graphes et cartes
 
@@ -161,7 +160,7 @@ Chaque composant interactif expose `testid` (prop) posé en `data-testid`. Pas d
 
 ## 7. Iconographie
 
-**Lucide** (licence ISC), paquet `@lucide/svelte` 1.94.0 (compatible Svelte 5), import icône par icône (seules les icônes utilisées entrent dans le build). Trait 1,75 px, 16 px dans les tableaux et boutons, 20 px dans la navigation. Une icône accompagne un libellé ; une icône seule est un `IconButton` avec `aria-label`. Symboles métier dessinés dans le dépôt (SVG en ligne) : losange de nid et ses variantes de statut, disque d'observation, maille floutée, logo SauvBusard de `brand/`. Logo partenaire `brand/partners/lpo-54-55-88.png` utilisé tel quel (pied de page, À propos), jamais modifié.
+**Lucide** (licence ISC), paquet `@lucide/svelte` 1.94.0 (compatible Svelte 5), import icône par icône (seules les icônes utilisées entrent dans le build). Trait 1,75 px, 16 px dans les tableaux et boutons, 20 px dans la navigation. Une icône accompagne un libellé ; une icône seule est un `IconButton` avec `aria-label`. Symboles métier dessinés dans le dépôt (SVG en ligne) : losange de nid et ses variantes de statut, disque d'observation, logo SauvBusard de `brand/`. Logo partenaire `brand/partners/lpo-54-55-88.png` utilisé tel quel (pied de page, À propos), jamais modifié.
 
 ## 8. Mouvement
 
@@ -192,7 +191,7 @@ web/src/
   lib/url/        état d'URL canonique (sérialisation, push/replace coalescés)                  T61
   lib/export/     CSV, PNG, téléchargement (reprend csv.ts, download.ts, share.ts)              T61
   lib/table/      DataTable virtualisée, colonnes, filtres, vues enregistrées                   T63
-  lib/map/        MapLibre, couches, mailles floutées, légende, styles                           T62
+  lib/map/        MapLibre, couches, légende, styles                           T62
   lib/media/      worker jpegli, pipeline photo, transcodage vidéo, envois, visionneuse          T64
   lib/opendata/   worker DuckDB, snapshot, schéma, dictionnaire, statistiques et intervalles     T65
   features/auth/        connexion, inscription, récupération, 2FA, attente, consentement, règles, suppression programmée   T60

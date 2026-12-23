@@ -147,7 +147,7 @@ export const CHAPTERS: ChapterDef[] = [
         id: 'behaviour',
         target: 'entry.obs.behaviour',
         title: 'Comportement et sensibilité',
-        body: 'Un indice de nidification rend l’observation sensible : sa position est alors floutée pour les autres membres, pour protéger le nid.',
+        body: 'Un indice de nidification rend l’observation sensible : sa localisation exacte est réservée aux membres vérifiés, ne la diffusez jamais.',
         prefer: ['bottom', 'right'],
       },
       {
@@ -192,7 +192,7 @@ export const CHAPTERS: ChapterDef[] = [
   },
   {
     ...meta('map'),
-    summary: 'Carte et tableau liés, légende, couches, filtres et positions floutées.',
+    summary: 'Carte et tableau liés, légende, couches, filtres et accès réservé aux membres vérifiés.',
     icon: MapIcon,
     steps: [
       {
@@ -215,7 +215,7 @@ export const CHAPTERS: ChapterDef[] = [
         id: 'layers',
         target: 'ws.layers',
         title: 'Couches et fonds',
-        body: 'Secteurs, densité, mailles ; fond plan ou photo aérienne (Ortho).',
+        body: 'Secteurs, densité ; fond plan ou photo aérienne (Ortho).',
         prefer: ['bottom'],
       },
       {
@@ -226,10 +226,10 @@ export const CHAPTERS: ChapterDef[] = [
         prefer: ['bottom'],
       },
       {
-        id: 'blur',
+        id: 'exact',
         target: 'ws.map',
-        title: 'Positions floutées',
-        body: 'Une position hachurée est ramenée au centre d’une maille. Seuls l’auteur, les coordinateurs du secteur et les administrateurs voient le point exact d’un nid sensible : un nid repéré peut être détruit.',
+        title: 'Positions exactes, accès réservé',
+        body: 'Accès réservé aux membres vérifiés : chaque compte est validé avec sa carte d’adhérent LPO. Ne partagez pas ces positions : un nid repéré peut être détruit.',
         prefer: ['right', 'bottom'],
       },
       {

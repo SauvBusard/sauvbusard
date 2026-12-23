@@ -15,7 +15,7 @@ async function logout(page: Page) {
   await expect(T(page, 'auth.login.screen')).toBeVisible()
 }
 
-test('P48 Sessions actives, conflit, corbeille, journal, fiche exacte, quota @web-mock', async ({ page, mock, step }) => {
+test('P48 Sessions actives, conflit, corbeille, journal des téléchargements, fiche exacte, quota @web-mock', async ({ page, mock, step }) => {
   const byKey = (key: string) => mock.state.users.find((u: { key: string }) => u.key === key)
   const alice = byKey('alice')
   const bruno = byKey('bruno')
@@ -107,39 +107,43 @@ test('P48 Sessions actives, conflit, corbeille, journal, fiche exacte, quota @we
     await expect(page.getByRole('columnheader', { name: /Nids de la saison 2026/ })).toBeVisible()
   })
 
-  await step('P48.09', 'Journal : filtre par type de cible et identifiant', async () => {
+  await step('P48.09', 'Journal : onglet Téléchargements, uniquement des exports', async () => {
     await page.goto('/admin/journal')
-    await T(page, 'admin.audit.tab.access').click()
-    const nestRow = mock.state.audit.find((e: { entity_type: string }) => e.entity_type === 'nest')
-    await T(page, 'admin.audit.filter.target_type').selectOption('nest')
-    await expect.poll(() => mock.callsTo('GET', '/admin/audit').at(-1)?.query.entity_type).toBe('nest')
-    await expect(T(page, 'admin.audit.row.0')).toContainText('Nid')
-    await T(page, 'admin.audit.filter.target_id').fill(nestRow.entity_id)
-    await expect.poll(() => mock.callsTo('GET', '/admin/audit').at(-1)?.query.entity_id).toBe(nestRow.entity_id)
-    await expect(page).toHaveURL(/journal=acces/)
-    await expect(page).toHaveURL(/cible=nest/)
-    await expect(page).toHaveURL(new RegExp(`cibleid=${nestRow.entity_id}`))
+    await T(page, 'admin.audit.tab.downloads').click()
+    await expect(page).toHaveURL(/journal=telechargements/)
+    await expect(T(page, 'admin.audit.row.0')).toBeVisible()
+    const rows = page.locator('[data-testid^="admin.audit.row."]')
+    const exports = mock.state.audit.filter((e: { entity_type: string }) => e.entity_type === 'export')
+    expect(exports.length).toBeGreaterThan(0)
+    await expect(rows).toHaveCount(exports.length)
+    await expect(rows.filter({ hasText: /\.csv/ }).first()).toBeVisible()
+    await expect(T(page, 'admin.audit.filter.target_type')).toHaveCount(0)
+    await expect(T(page, 'admin.audit.filter.target_id')).toHaveCount(0)
+    expect(mock.callsTo('GET', '/admin/audit').at(-1)?.query.entity_type ?? null).toBeNull()
   })
 
-  await step('P48.10', 'Fiche de nid et d’observation : lien vers le journal de l’élément', async () => {
+  await step('P48.10', 'Fiches de nid et d’observation : plus de lien vers un journal de l’élément', async () => {
     await page.goto(`/nids/${ids.nestBruno}`)
     await page.getByRole('button', { name: 'Plus d’actions' }).click()
-    await T(page, 'nest.audit_link').click()
-    await expect(page).toHaveURL(new RegExp(`/admin/journal\\?.*cible=nest.*cibleid=${ids.nestBruno}`))
-    await expect(T(page, 'admin.audit.tab.access')).toHaveAttribute('aria-selected', 'true')
-    await expect(T(page, 'admin.audit.filter.target_id')).toHaveValue(ids.nestBruno)
+    await expect(T(page, 'nest.more')).toBeVisible()
+    await expect(T(page, 'nest.audit_link')).toHaveCount(0)
+    await expect(page.getByRole('menuitem', { name: /journal de cet élément/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
     const obs = mock.state.observations.find((o: { deleted_at: string | null }) => !o.deleted_at)
     await page.goto(`/observations/${obs.id}`)
     await page.getByRole('button', { name: 'Plus d’actions' }).click()
-    await T(page, 'obs.audit_link').click()
-    await expect(page).toHaveURL(new RegExp(`cible=observation.*cibleid=${obs.id}`))
+    await expect(T(page, 'obs.audit_link')).toHaveCount(0)
+    await expect(page.getByRole('menuitem', { name: /journal de cet élément/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
   })
 
-  await step('P48.11', 'Fiche exacte d’un nid : confirmation mentionnant l’audit, fichier, journal', async () => {
+  await step('P48.11', 'Fiche exacte d’un nid : confirmation sans audit, fichier, seul le téléchargement est journalisé', async () => {
     await page.goto(`/nids/${ids.nestBruno}`)
     await page.getByRole('button', { name: 'Plus d’actions' }).click()
     await T(page, 'nest.export_sheet').click()
-    await expect(T(page, 'nest.export_sheet.confirm.dialog')).toContainText('journal d’audit')
+    const dialog = T(page, 'nest.export_sheet.confirm.dialog')
+    await expect(dialog).toContainText('membres vérifiés')
+    await expect(dialog).not.toContainText(/audit|journal|votre nom/)
     const before = mock.state.audit.length
     const file = await download(page, () => T(page, 'nest.export_sheet.confirm.ok').click())
     expect(file.name).toMatch(/^sauvbusard_fiche-exacte_.+_\d{4}-\d{2}-\d{2}\.csv$/)
@@ -148,21 +152,25 @@ test('P48 Sessions actives, conflit, corbeille, journal, fiche exacte, quota @we
     const call = mock.callsTo('GET', '/exports/nests.csv').at(-1)!
     expect(call.query.exact).toBe('true')
     expect(call.query.nest_id).toBe(ids.nestBruno)
-    expect(mock.state.audit.length).toBeGreaterThan(before)
+    expect(mock.state.audit.length).toBe(before + 1)
+    expect(mock.state.audit.at(-1).entity_type).toBe('export')
+    await expect(page.getByText(/enregistré dans le journal/)).toHaveCount(0)
   })
 
-  await step('P48.12', 'Fiche exacte absente sur un nid flouté', async () => {
+  await step('P48.12', 'Fiche exacte proposée à une observatrice sur le nid d’autrui, sans contact', async () => {
     await logout(page)
     await signIn(page, 'obs_alice')
-    const blurred = mock.state.nests.find((n: { author_id: string; sector_id: string | null; deleted_at: string | null }) => !n.deleted_at && n.author_id !== alice.id)
-    await page.goto(`/nids/${blurred.id}`)
+    const foreign = mock.state.nests.find((n: { author_id: string; sector_id: string | null; deleted_at: string | null }) => !n.deleted_at && n.author_id !== alice.id)
+    await page.goto(`/nids/${foreign.id}`)
     await expect(T(page, 'nest.screen')).toBeVisible()
-    const more = page.getByRole('button', { name: 'Plus d’actions' })
-    if (await more.count()) {
-      await more.click()
-      await expect(T(page, 'nest.more')).toBeVisible()
-    }
-    await expect(T(page, 'nest.export_sheet')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Plus d’actions' }).click()
+    await expect(T(page, 'nest.export_sheet')).toBeVisible()
+    const file = await download(page, async () => {
+      await T(page, 'nest.export_sheet').click()
+      await T(page, 'nest.export_sheet.confirm.ok').click()
+    })
+    expect(file.name).toMatch(/^sauvbusard_fiche-exacte_/)
+    for (const contact of fixtures.farmerContacts) expect(readText(file.path)).not.toContain(contact)
   })
 
   await step('P48.13', 'Espace de stockage : quota de photos et jauge vidéo', async () => {

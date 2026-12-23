@@ -1,6 +1,6 @@
 # Données d'analyse (réservées aux membres)
 
-Décision du propriétaire du 2026-12-22 : les données ne sont pas ouvertes. La localisation des nids, même floutée, pourrait servir à les détruire ; le snapshot, les statistiques et les exports sont donc réservés aux comptes validés et actifs de l'association. Aucune licence n'est accordée sur les données : « données réservées aux membres validés de l'association ». Le code reste sous licence MIT.
+Décision du propriétaire du 2026-12-22 : les données ne sont pas ouvertes. La localisation des nids pourrait servir à les détruire ; le snapshot, les statistiques et les exports sont donc réservés aux comptes validés et actifs de l'association. Aucune licence n'est accordée sur les données : « données réservées aux membres validés de l'association ». Le code reste sous licence MIT.
 
 Les pages d'analyse du site `web/` (analyse `/analyse/*`, atelier `/sql`, téléchargements `/donnees`) chargent le snapshot dans DuckDB-WASM avec le jeton d'accès de la session ; l'espace de travail du même site lit l'API (`docs/design/web-product.md`). Le snapshot est produit par le serveur (`sauvbusard-server snapshot --out <dir>`, ou automatiquement dans `SNAPSHOT_DIR`, servi sous `/snapshot/`).
 
@@ -18,11 +18,11 @@ Les pages d'analyse du site `web/` (analyse `/analyse/*`, atelier `/sql`, télé
 - Les fichiers de référence (`departements.*`, `species.csv`, `codes.csv`) suivent la même règle : rien ne dépend de leur publicité et `GET /reference` donne déjà ces listes sans compte.
 - Le répertoire du snapshot ne doit jamais être publié ailleurs (GitHub Releases, Pages, partage de fichiers).
 
-## 1. Règles de contenu (floutage et pseudonymisation)
+## 1. Règles de contenu (pseudonymisation)
 
 - Aucune donnée personnelle : ni email, ni pseudonyme, ni nom affiché, ni contact agriculteur, ni notes libres, ni remarques, ni lieu-dit, ni commune, ni code national (il contient l'INSEE de la commune).
 - `observer_pid` : `hex(HMAC-SHA256(SNAPSHOT_SALT, user_id))[0..12]`, stable d'un snapshot à l'autre, non relié à l'id applicatif. Vide pour les données anonymisées (compte supprimé).
-- Coordonnées : entité sensible (nid, observation `breeding_index >= 3`) → centre de maille `BLUR_GRID_M` (architecture.md §5), `location_precision = blurred` ; observation non sensible → arrondie à 2 décimales (~1 km), `location_precision = rounded`.
+- Coordonnées exactes pour toutes les lignes (décision du propriétaire du 2026-12-23 : plus de floutage, l'accès est sécurisé par la carte d'adhérent LPO vérifiée à la validation du compte). `location_precision` est conservé pour compatibilité des requêtes existantes et vaut toujours `exact`.
 - Dates seulement, pas d'heure (`observed_on`, date locale Europe/Paris), pour empêcher de reconstituer les déplacements d'un observateur.
 - Lignes supprimées (`deleted_at`) exclues.
 - Aucun média : ni photo, ni vidéo, ni affiche, ni URL de média. Seul le nombre de photos (`photo_count`) est publié ; le nombre de vidéos ne l'est pas (schema_version 1 inchangé).
@@ -49,9 +49,9 @@ Les pages d'analyse du site `web/` (analyse `/analyse/*`, atelier `/sql`, télé
 | ring_number | VARCHAR | si `read` |
 | melanistic | BOOLEAN | |
 | count | INTEGER | |
-| lat | DOUBLE | flouté ou arrondi |
+| lat | DOUBLE | exacte |
 | lon | DOUBLE | |
-| location_precision | VARCHAR | `blurred` ou `rounded` |
+| location_precision | VARCHAR | toujours `exact` (conservé pour compatibilité) |
 | region_code | VARCHAR | |
 | departement_code | VARCHAR | |
 | sector_id | VARCHAR | |
@@ -62,11 +62,11 @@ Les pages d'analyse du site `web/` (analyse `/analyse/*`, atelier `/sql`, télé
 | score | DOUBLE | Wilson |
 | photo_count | INTEGER | |
 
-### nests.csv (bordereau flouté)
+### nests.csv (bordereau)
 
-Colonnes dans cet ordre : `nest_id` VARCHAR, `season_year` INTEGER, `species` VARCHAR, `sheet_type` VARCHAR, `nest_type` VARCHAR, `status` VARCHAR, `lat` DOUBLE, `lon` DOUBLE (toujours floutés), `region_code` VARCHAR, `departement_code` VARCHAR, `sector_id` VARCHAR, `pair_found_on` DATE, `nest_found_on` DATE, `first_visit_on` DATE, `laying_estimated_on` DATE, `fledging_on` DATE, `harvest_on` DATE, `harvest_precision` VARCHAR, `brood_stage_first_visit` VARCHAR, `drone_used` BOOLEAN, `drone_flights` INTEGER, `eggs_count` INTEGER, `laying_code` VARCHAR, `eggs_unhatched` INTEGER, `chicks_max` INTEGER, `chicks_dead_in_nest` INTEGER, `chicks_missing` INTEGER, `chicks_ringed` INTEGER, `fledged_before_harvest` INTEGER, `fledged_after_harvest` INTEGER, `fledged_total` INTEGER, `fledged_ringed` INTEGER, `dead_after_fledging` INTEGER, `habitat` VARCHAR, `protection_method` VARCHAR, `stakes` BOOLEAN, `protection_installed_on` DATE, `protection_removed_on` DATE, `protection_moves_count` INTEGER, `protection_moves_total_m` INTEGER, `male_identity` VARCHAR, `male_tag_code` VARCHAR, `male_ring` VARCHAR, `male_melanistic` BOOLEAN, `female_identity` VARCHAR, `female_tag_code` VARCHAR, `female_ring` VARCHAR, `female_melanistic` BOOLEAN, `farmer_agreement` VARCHAR, `observer_pid` VARCHAR.
+Colonnes dans cet ordre : `nest_id` VARCHAR, `season_year` INTEGER, `species` VARCHAR, `sheet_type` VARCHAR, `nest_type` VARCHAR, `status` VARCHAR, `lat` DOUBLE, `lon` DOUBLE (exactes), `region_code` VARCHAR, `departement_code` VARCHAR, `sector_id` VARCHAR, `pair_found_on` DATE, `nest_found_on` DATE, `first_visit_on` DATE, `laying_estimated_on` DATE, `fledging_on` DATE, `harvest_on` DATE, `harvest_precision` VARCHAR, `brood_stage_first_visit` VARCHAR, `drone_used` BOOLEAN, `drone_flights` INTEGER, `eggs_count` INTEGER, `laying_code` VARCHAR, `eggs_unhatched` INTEGER, `chicks_max` INTEGER, `chicks_dead_in_nest` INTEGER, `chicks_missing` INTEGER, `chicks_ringed` INTEGER, `fledged_before_harvest` INTEGER, `fledged_after_harvest` INTEGER, `fledged_total` INTEGER, `fledged_ringed` INTEGER, `dead_after_fledging` INTEGER, `habitat` VARCHAR, `protection_method` VARCHAR, `stakes` BOOLEAN, `protection_installed_on` DATE, `protection_removed_on` DATE, `protection_moves_count` INTEGER, `protection_moves_total_m` INTEGER, `male_identity` VARCHAR, `male_tag_code` VARCHAR, `male_ring` VARCHAR, `male_melanistic` BOOLEAN, `female_identity` VARCHAR, `female_tag_code` VARCHAR, `female_ring` VARCHAR, `female_melanistic` BOOLEAN, `farmer_agreement` VARCHAR, `observer_pid` VARCHAR.
 
-L'export coordinateur `exact=true` (API) insère après `nest_id` : `national_code`, `local_code`, `commune_insee`, `lieu_dit`, ajoute en fin `failure_cause`, `remarks`, et donne les coordonnées exactes.
+L'export `exact=true` (API, ouvert à tout compte actif) insère après `nest_id` : `national_code`, `local_code`, `commune_insee`, `lieu_dit`, et ajoute en fin `failure_cause`, `remarks`.
 
 ### nest_visits.csv
 

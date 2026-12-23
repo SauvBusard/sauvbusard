@@ -19,7 +19,6 @@ export interface Manifest {
   schema_version: number;
   access?: string;
   attribution: string;
-  blur_grid_m: number;
   files: ManifestFile[];
 }
 

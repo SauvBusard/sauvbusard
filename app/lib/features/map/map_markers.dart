@@ -26,7 +26,6 @@ class MapItem {
   double get lat => observation?.lat ?? nest!.lat;
   double get lon => observation?.lon ?? nest!.lon;
   String get species => observation?.species ?? nest!.species;
-  bool get blurred => observation?.blurred ?? nest!.blurred;
   String? get author => observation?.authorPseudonym ?? nest?.authorPseudonym;
 }
 
@@ -49,21 +48,12 @@ class MapGroup {
   }
 }
 
-class MapGroups {
-  const MapGroups({required this.exact, required this.blurred});
-
-  final List<MapGroup> exact;
-  final List<MapGroup> blurred;
-}
-
-MapGroups groupMapItems(VisibleMap visible) {
-  final exact = <String, List<MapItem>>{};
-  final blurred = <String, List<MapItem>>{};
+List<MapGroup> groupMapItems(VisibleMap visible) {
+  final groups = <String, List<MapItem>>{};
   void add(MapItem item) {
-    final digits = item.blurred ? 4 : 5;
     final key =
-        '${item.lat.toStringAsFixed(digits)},${item.lon.toStringAsFixed(digits)}';
-    (item.blurred ? blurred : exact).putIfAbsent(key, () => []).add(item);
+        '${item.lat.toStringAsFixed(5)},${item.lon.toStringAsFixed(5)}';
+    groups.putIfAbsent(key, () => []).add(item);
   }
 
   final observations = [...visible.observations]
@@ -74,11 +64,10 @@ MapGroups groupMapItems(VisibleMap visible) {
   for (final n in visible.nests) {
     add(MapItem.nest(n));
   }
-  List<MapGroup> build(Map<String, List<MapItem>> source) => [
-    for (final items in source.values)
+  return [
+    for (final items in groups.values)
       MapGroup(items.first.lat, items.first.lon, items),
   ];
-  return MapGroups(exact: build(exact), blurred: build(blurred));
 }
 
 class MapMarkerKey extends ValueKey<String> {
@@ -186,37 +175,6 @@ Marker exactMarker(
                 unsynced: o != null && pending.contains(o.id),
               ),
             ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-Marker blurMarker(
-  MapGroup group, {
-  required MapItemTap onItem,
-  required MapGroupTap onStack,
-}) {
-  final single = group.items.length == 1;
-  final id = single ? group.items.single.id : 'cell.${group.items.first.id}';
-  return Marker(
-    point: group.point,
-    width: markerBox,
-    height: markerBox,
-    child: QaId(
-      MapKeys.marker(id),
-      child: Semantics(
-        button: true,
-        label: single
-            ? itemSemanticLabel(group.items.single)
-            : t.map.marker.cell(count: group.items.length),
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => single ? onItem(group.items.single) : onStack(group),
-          child: Center(
-            child: SbBlurCell(pill: true, count: group.items.length),
           ),
         ),
       ),

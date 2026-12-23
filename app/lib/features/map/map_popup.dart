@@ -12,13 +12,11 @@ class MapPopup extends StatelessWidget {
   const MapPopup({
     super.key,
     required this.item,
-    required this.blurGridM,
     required this.onClose,
     this.own = false,
   });
 
   final MapItem item;
-  final int blurGridM;
   final VoidCallback onClose;
   final bool own;
 
@@ -44,7 +42,6 @@ class MapPopup extends StatelessWidget {
     final title = o == null
         ? '${t.map.popup.nest} · ${speciesLabel(item.species)}'
         : speciesLabel(item.species);
-    final km = (blurGridM / 1000).toStringAsFixed(0);
     return SbCard(
       floating: true,
       qaKey: MapKeys.popup,
@@ -115,16 +112,10 @@ class MapPopup extends StatelessWidget {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                item.blurred
-                    ? SbStatusPill(
-                        tone: SbTone.info,
-                        sbIcon: SbIcons.blurCell,
-                        label: t.map.popup.blurred(km: km),
-                      )
-                    : SbStatusPill(
-                        icon: Icons.place_outlined,
-                        label: t.map.popup.exact,
-                      ),
+                SbStatusPill(
+                  icon: Icons.place_outlined,
+                  label: t.map.popup.exact,
+                ),
                 SbButton(
                   qaKey: MapKeys.popupOpen,
                   label: t.map.popup.open,

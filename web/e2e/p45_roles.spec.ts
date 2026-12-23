@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { test, expect, T, TOTP, fixtures, signIn } from './support/mock'
 import { download, readText } from './support/web'
-import { leaks, parseCsv, type Hidden } from './support/csv'
+import { leaks, parseCsv } from './support/csv'
 
 const ids = fixtures.ids
 
@@ -13,14 +13,14 @@ async function logout(page: Page) {
   await expect(T(page, 'auth.login.screen')).toBeVisible()
 }
 
-test('P45 Rôles, floutage et accès au bureau @web-mock', async ({ page, mock, step }) => {
+test('P45 Rôles, accès réservé aux membres vérifiés et accès au bureau @web-mock', async ({ page, mock, step }) => {
   const chloe = mock.state.users.find((u: { key: string }) => u.key === 'chloe')
   const scripts: string[] = []
   page.on('request', (r) => {
     if (r.resourceType() === 'script') scripts.push(r.url())
   })
-  const blurredFor = (kind: 'nests' | 'observations'): Hidden[] =>
-    (mock.state[kind] as Rec[]).filter((r) => !r.deleted_at && (kind === 'nests' || r.sensitive) && r.author_id !== chloe.id && !(kind === 'nests' && chloe.coordinator_sector_ids.includes(r.sector_id)) && !(kind === 'observations' && chloe.coordinator_sector_ids.includes(r.sector_id))).map((r) => ({ id: r.id, lat: r.lat, lon: r.lon }))
+  const foreignFor = (kind: 'nests' | 'observations'): Rec[] =>
+    (mock.state[kind] as Rec[]).filter((r) => !r.deleted_at && (kind === 'nests' || r.sensitive) && r.author_id !== chloe.id && !chloe.coordinator_sector_ids.includes(r.sector_id))
 
   await step('P45.01', 'Anonyme : pages publiques, aucune page de données', async () => {
     for (const path of ['/analyse', '/analyse/phenologie', '/sql', '/donnees', '/donnees/dictionnaire']) {
@@ -52,12 +52,11 @@ test('P45 Rôles, floutage et accès au bureau @web-mock', async ({ page, mock, 
   })
 
   const nest = mock.state.nests.find((n: { id: string }) => n.id === ids.nestBruno)
-  await step('P45.03', 'Observateur : le lieu-dit d’un nid ne donne rien', async () => {
+  await step('P45.03', 'Observateur : le lieu-dit d’un nid trouve le nid', async () => {
     await page.goto('/carte')
     await page.keyboard.press('Control+k')
     await T(page, 'palette.input').pressSequentially(nest.lieu_dit)
-    await expect(T(page, 'palette.empty')).toBeVisible()
-    await expect(page.locator('[data-testid^="palette.result."]')).toHaveCount(0)
+    await expect(T(page, 'palette.result.0')).toContainText('Nid')
     await page.keyboard.press('Escape')
     await logout(page)
   })
@@ -70,15 +69,18 @@ test('P45 Rôles, floutage et accès au bureau @web-mock', async ({ page, mock, 
     await page.keyboard.press('Escape')
   })
 
-  await step('P45.05', 'Coordinatrice : nid hors secteur flouté', async () => {
-    const outside = mock.state.nests.find((n: Rec) => !n.deleted_at && !chloe.coordinator_sector_ids.includes(n.sector_id) && n.author_id !== chloe.id)
+  await step('P45.05', 'Coordinatrice : nid hors secteur exact, sans contact', async () => {
+    const outside = foreignFor('nests')[0] as Rec & { national_code: string }
     await page.goto(`/nids/${outside.id}`)
-    await expect(T(page, 'nest.precision')).toContainText(/floutée/)
-    await expect(T(page, 'nest.export_exact')).toHaveCount(0)
+    await expect(T(page, 'nest.screen')).toContainText(outside.national_code)
+    await expect(T(page, 'nest.screen')).toContainText(outside.lieu_dit!)
+    await expect(T(page, 'minimap')).toHaveAttribute('aria-label', 'Position exacte du nid')
+    await expect(T(page, 'nest.export_exact')).toBeVisible()
     await expect(T(page, 'nest.farmer_contact')).toHaveCount(0)
+    await expect(T(page, 'nest.edit')).toHaveCount(0)
   })
 
-  await step('P45.06', 'Export CSV des tableaux : ni contact, ni coordonnées exactes floutées', async () => {
+  await step('P45.06', 'Export CSV des tableaux : aucun contact', async () => {
     for (const [path, kind] of [['/nids', 'nests'], ['/observations', 'observations']] as const) {
       await page.goto(path)
       await expect(T(page, 'grid')).toBeVisible()
@@ -87,9 +89,8 @@ test('P45 Rôles, floutage et accès au bureau @web-mock', async ({ page, mock, 
       expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/)
       const text = readText(file.path)
       expect(parseCsv(text).length).toBeGreaterThan(1)
-      const hidden = blurredFor(kind)
-      expect(hidden.length).toBeGreaterThan(0)
-      expect(leaks(text, fixtures.farmerContacts, hidden), `${path}.csv`).toEqual([])
+      expect(foreignFor(kind).length).toBeGreaterThan(0)
+      expect(leaks(text, fixtures.farmerContacts), `${path}.csv`).toEqual([])
       const header = parseCsv(text)[0]!
       expect(header.some((h) => /remarque|notes?/i.test(h)) && kind === 'nests').toBe(false)
     }
@@ -101,14 +102,14 @@ test('P45 Rôles, floutage et accès au bureau @web-mock', async ({ page, mock, 
     await T(page, 'grid.select_all').check()
     const file = await download(page, () => T(page, 'ws.actions.export_csv').click())
     expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/)
-    expect(leaks(readText(file.path), fixtures.farmerContacts, blurredFor('nests'))).toEqual([])
+    expect(leaks(readText(file.path), fixtures.farmerContacts)).toEqual([])
   })
 
-  await step('P45.08', 'Admin avec 2FA : journal des accès exacts', async () => {
+  await step('P45.08', 'Admin avec 2FA : journal des téléchargements', async () => {
     await logout(page)
     await signIn(page, 'admin_dan', { code: TOTP })
     await page.goto('/admin/journal')
-    await T(page, 'admin.audit.tab.access').click()
+    await T(page, 'admin.audit.tab.downloads').click()
     await expect(T(page, 'admin.audit.row.0')).toBeVisible()
     await expect(page.locator('[data-testid^="admin.audit.row."]').filter({ hasText: 'coord_chloe' }).first()).toBeVisible()
   })

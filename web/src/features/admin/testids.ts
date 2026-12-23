@@ -158,11 +158,9 @@ export const TID = {
   audit: {
     screen: 'admin.audit.screen',
     tabEvents: 'admin.audit.tab.events',
-    tabAccess: 'admin.audit.tab.access',
+    tabDownloads: 'admin.audit.tab.downloads',
     actor: 'admin.audit.filter.actor',
     target: 'admin.audit.filter.target',
-    targetType: 'admin.audit.filter.target_type',
-    targetId: 'admin.audit.filter.target_id',
     from: 'admin.audit.filter.from',
     to: 'admin.audit.filter.to',
     exportCsv: 'admin.audit.export_csv',

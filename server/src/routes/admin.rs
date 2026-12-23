@@ -400,7 +400,7 @@ pub async fn list_audit(
             return Err(ApiError::invalid("entity_type", "required with entity_id"));
         }
         (Some(t), id) => {
-            if !["observation", "nest", "export"].contains(&t.as_str()) {
+            if t != "export" {
                 return Err(ApiError::invalid("entity_type", "unknown entity type"));
             }
             qb.push(" AND entity_type = ").push_bind(t.clone());

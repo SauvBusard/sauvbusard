@@ -9,7 +9,6 @@ export interface NestRow {
   status: string;
   lat: number;
   lon: number;
-  location_precision: 'exact' | 'blurred';
   national_code: string | null;
   local_code: string | null;
   commune_insee: string | null;
@@ -130,7 +129,6 @@ export interface NestRecord extends SyncMeta {
   author_pseudonym: string | null;
   author_hidden: boolean;
   under_review: boolean;
-  location_precision: 'exact' | 'blurred';
   national_code: string | null;
   region_code: string | null;
   departement_code: string | null;

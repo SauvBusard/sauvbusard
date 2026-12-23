@@ -111,7 +111,7 @@ Map<String, dynamic> nestJson(
   required double lon,
   String species = 'pygargus',
   String status = 'protected',
-  String precision = 'blurred',
+  String precision = 'exact',
   int year = 2026,
 }) => {
   'id': id,

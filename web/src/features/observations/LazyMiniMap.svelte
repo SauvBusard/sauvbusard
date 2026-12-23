@@ -4,10 +4,8 @@
   type Props = {
     lat: number;
     lon: number;
-    precision?: 'exact' | 'blurred';
     kind?: 'nest' | 'observation';
     code?: string;
-    gridM?: number;
     label?: string;
     height?: number;
   };

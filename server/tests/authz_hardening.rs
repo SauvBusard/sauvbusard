@@ -121,21 +121,22 @@ async fn public_profile_hides_accounts_that_are_not_active() {
 }
 
 #[tokio::test]
-async fn admin_without_a_2fa_session_gets_no_exact_access() {
+async fn admin_without_a_2fa_session_sees_positions_but_no_farmer_contact() {
     let app = TestApp::seeded().await;
     let t = app.token_without_mfa(ADMIN);
     let (s, _, v) = app
         .bearer(Method::GET, &format!("/nests/{NEST}"), &t, None)
         .await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(v["location_precision"], "blurred");
-    assert_eq!(v["farmer_contact"], Value::Null);
-    let (s, _, _) = app
-        .bearer(Method::GET, "/exports/nests.csv?exact=true", &t, None)
-        .await;
-    assert_eq!(s, StatusCode::FORBIDDEN);
-    let (_, v) = app.get(&format!("/nests/{NEST}"), ADMIN).await;
     assert_eq!(v["location_precision"], "exact");
+    assert_eq!(v["lat"], 48.69012);
+    assert_eq!(v["lieu_dit"], "Lieu-dit fictif");
+    assert_eq!(v["farmer_contact"], Value::Null);
+    let (_, v) = app.get(&format!("/nests/{NEST}"), ADMIN).await;
+    assert_eq!(
+        v["farmer_contact"],
+        "agriculteur-fictif@example.test 00 00 00 00 00"
+    );
 }
 
 #[tokio::test]

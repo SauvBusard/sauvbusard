@@ -11,11 +11,11 @@
     },
     {
       "title": "Ce qui est visible des autres",
-      "body": "Les observations sensibles (indice de reproduction 3 ou plus) et les nids sont affichés floutés (maille d'environ 5 km) pour les autres observateurs. Seuls vous, les coordinateurs de secteur et les administrateurs voient la position exacte, et ces accès sont journalisés. Les coordonnées d'un agriculteur ne sont jamais publiées."
+      "body": "Les observations et les nids, avec leur position exacte, ne sont visibles que des membres dont le compte a été validé par un administrateur avec la carte d'adhérent LPO. Les coordonnées d'un agriculteur restent privées : seuls l'auteur du nid, les coordinateurs du secteur et les administrateurs y ont accès, et elles ne sont jamais exportées."
     },
     {
       "title": "Données réservées aux membres",
-      "body": "Les statistiques, les exports et le jeu de données pseudonymisé et flouté ne sont accessibles qu'aux membres de l'association dont le compte est validé, car ils concernent des sites de nidification sensibles. Ils ne sont ni publiés ni placés sous licence ouverte : ils servent à la conservation des busards et ne doivent pas être rediffusés."
+      "body": "Les statistiques, les exports et le jeu de données pseudonymisé ne sont accessibles qu'aux membres de l'association dont le compte est validé, car ils concernent des sites de nidification sensibles. Ils ne sont ni publiés ni placés sous licence ouverte : ils servent à la conservation des busards et ne doivent pas être rediffusés."
     },
     {
       "title": "Photos",

@@ -107,10 +107,9 @@ void main() {
     ctrl.next();
     ctrl.next();
     ctrl.next();
-    ctrl.next();
     ctrl.stop();
     await ctrl.flush();
-    expect(c.read(onboardingProvider).data.progress(Chapters.map), const ChapterProgress(ChapterStatus.inProgress, 4));
+    expect(c.read(onboardingProvider).data.progress(Chapters.map), const ChapterProgress(ChapterStatus.inProgress, 3));
 
     final other = make(user: _otherUser);
     await loaded(other);

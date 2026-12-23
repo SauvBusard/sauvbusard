@@ -4,7 +4,6 @@ import {
   authorLabel,
   canEditNest,
   canExportExactSheet,
-  canNavigateTo,
   canSeeFarmerContact,
   canTrashNest,
   canTrashObservation,
@@ -18,10 +17,10 @@ import {
 const alice: Viewer = { id: 'a', role: 'observer', sectorIds: [] };
 const chloe: Viewer = { id: 'c', role: 'coordinator', sectorIds: ['nord'] };
 const dan: Viewer = { id: 'd', role: 'admin', sectorIds: [] };
-const nest = (over: Partial<Owned> = {}): Owned => ({ author_id: 'b', sector_id: 'nord', location_precision: 'exact', ...over });
+const nest = (over: Partial<Owned> = {}): Owned => ({ author_id: 'b', sector_id: 'nord', ...over });
 
 describe('farmer contact', () => {
-  it('is visible to author, sector coordinator and admin on exact records only', () => {
+  it('is visible to author, sector coordinator and admin', () => {
     expect(canSeeFarmerContact({ ...alice, id: 'b' }, nest())).toBe(true);
     expect(canSeeFarmerContact(chloe, nest())).toBe(true);
     expect(canSeeFarmerContact(dan, nest())).toBe(true);
@@ -31,45 +30,32 @@ describe('farmer contact', () => {
     expect(canSeeFarmerContact({ ...chloe, sectorIds: ['sud'] }, nest())).toBe(false);
     expect(canSeeFarmerContact(null, nest())).toBe(false);
   });
-  it('is hidden whenever the position is blurred, even for the author', () => {
-    expect(canSeeFarmerContact({ ...alice, id: 'b' }, nest({ location_precision: 'blurred' }))).toBe(false);
-    expect(canSeeFarmerContact(dan, nest({ location_precision: 'blurred' }))).toBe(false);
-  });
 });
 
-describe('blurred records', () => {
-  it('strips locating fields and contact from a blurred nest', () => {
-    const out = stripSensitiveNest(
-      { location_precision: 'blurred', lieu_dit: 'Le Grand Champ', commune_insee: '54528', local_code: 'A-01', national_code: '26CP54528A', remarks: 'x', failure_cause: 'y', farmer_contact: 'Agriculteur Fictif', sector_id: 'nord', author_id: 'b' },
-      dan,
-    );
-    expect(out).toMatchObject({ lieu_dit: null, commune_insee: null, local_code: null, national_code: null, remarks: null, failure_cause: null });
+describe('records seen by an approved member', () => {
+  const rec = { lieu_dit: 'Le Grand Champ', commune_insee: '54528', local_code: 'A-01', national_code: '26CP54528A', remarks: 'x', failure_cause: 'y', farmer_contact: 'Agriculteur Fictif', sector_id: 'nord', author_id: 'b' };
+  it('keeps the localising fields of a nest and drops only the contact for a plain observer', () => {
+    const out = stripSensitiveNest(rec, alice);
+    expect(out).toMatchObject({ lieu_dit: 'Le Grand Champ', commune_insee: '54528', local_code: 'A-01', national_code: '26CP54528A', remarks: 'x', failure_cause: 'y' });
     expect('farmer_contact' in out).toBe(false);
   });
-  it('keeps the contact of an exact nest for its sector coordinator only', () => {
-    const rec = { location_precision: 'exact', farmer_contact: 'Agriculteur Fictif', sector_id: 'nord', author_id: 'b' };
+  it('keeps the contact of a nest for its author, its sector coordinator and an admin only', () => {
     expect(stripSensitiveNest(rec, chloe).farmer_contact).toBe('Agriculteur Fictif');
-    expect('farmer_contact' in stripSensitiveNest(rec, alice)).toBe(false);
+    expect(stripSensitiveNest(rec, dan).farmer_contact).toBe('Agriculteur Fictif');
+    expect(stripSensitiveNest(rec, { ...alice, id: 'b' }).farmer_contact).toBe('Agriculteur Fictif');
+    expect('farmer_contact' in stripSensitiveNest(rec, { ...chloe, sectorIds: ['sud'] })).toBe(false);
   });
-  it('empties notes of a blurred sensitive observation and of a hidden author', () => {
-    expect(stripSensitiveObservation({ location_precision: 'blurred', sensitive: true, notes: 'secret', author_hidden: false }).notes).toBe('');
-    const hidden = stripSensitiveObservation({ location_precision: 'exact', sensitive: false, notes: 'n', author_hidden: true, photos: [1], videos: [2] });
+  it('keeps the notes of a sensitive observation and empties those of a hidden author', () => {
+    expect(stripSensitiveObservation({ sensitive: true, notes: 'ok', author_hidden: false }).notes).toBe('ok');
+    const hidden = stripSensitiveObservation({ sensitive: false, notes: 'n', author_hidden: true, photos: [1], videos: [2] });
     expect(hidden).toMatchObject({ notes: '', photos: [], videos: [] });
-    expect(stripSensitiveObservation({ location_precision: 'exact', sensitive: true, notes: 'ok', author_hidden: false }).notes).toBe('ok');
-  });
-  it('offers directions only for exact or non sensitive observations', () => {
-    expect(canNavigateTo({ location_precision: 'exact', sensitive: true })).toBe(true);
-    expect(canNavigateTo({ location_precision: 'blurred', sensitive: false })).toBe(true);
-    expect(canNavigateTo({ location_precision: 'blurred', sensitive: true })).toBe(false);
   });
 });
 
 describe('permissions', () => {
-  it('limits the exact sheet export to sector coordinator and admin', () => {
-    expect(canExportExactSheet(chloe, { sector_id: 'nord' })).toBe(true);
-    expect(canExportExactSheet(chloe, { sector_id: 'sud' })).toBe(false);
-    expect(canExportExactSheet(alice, { sector_id: 'nord' })).toBe(false);
-    expect(canExportExactSheet(dan, { sector_id: 'sud' })).toBe(true);
+  it('opens the exact sheet export to every approved member', () => {
+    for (const v of [alice, chloe, dan]) expect(canExportExactSheet(v)).toBe(true);
+    expect(canExportExactSheet(null)).toBe(false);
   });
   it('limits transitions to the graph for authors and opens them to coordinators', () => {
     const graph = { protected: ['fledged', 'failed_protected'], located: ['marked'] };
@@ -96,13 +82,13 @@ describe('permissions', () => {
   });
 });
 
-describe('blurred nests are read-only', () => {
-  it('refuses edit, trash and transitions on a blurred nest whoever looks', () => {
-    const blurred = { ...nest({ author_id: 'a' }), location_precision: 'blurred' as const, status: 'protected' };
-    for (const v of [alice, chloe, dan]) {
-      expect(canEditNest(v, blurred)).toBe(false);
-      expect(canTrashNest(v, blurred)).toBe(false);
-      expect(allowedTransitions(v, blurred, { protected: ['fledged'] }, ['fledged'])).toEqual([]);
-    }
+describe('nest editing is unchanged', () => {
+  it('lets the author, a sector coordinator and an admin edit, and nobody else', () => {
+    const mine = { ...nest({ author_id: 'a' }), status: 'protected' };
+    expect(canEditNest(alice, mine)).toBe(true);
+    expect(canEditNest(chloe, mine)).toBe(true);
+    expect(canEditNest(dan, mine)).toBe(true);
+    expect(canEditNest({ ...alice, id: 'z' }, mine)).toBe(false);
+    expect(canTrashNest({ ...chloe, sectorIds: ['sud'] }, mine)).toBe(false);
   });
 });

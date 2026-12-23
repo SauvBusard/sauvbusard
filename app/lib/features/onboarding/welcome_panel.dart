@@ -62,7 +62,7 @@ class _WelcomePanelState extends State<WelcomePanel> with SingleTickerProviderSt
           ]
         : [
             (Icons.add_location_alt_outlined, w.capture_title, w.capture),
-            (Icons.blur_on_rounded, w.protect_title, w.protect),
+            (Icons.shield_outlined, w.protect_title, w.protect),
             (Icons.verified_user_outlined, w.trust_title, w.trust),
           ];
     final media = MediaQuery.of(context);

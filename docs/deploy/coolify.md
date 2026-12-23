@@ -66,7 +66,7 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `PUBLIC_API_URL` | optionnelle, **build** et exécution | Défaut `https://api-bird.bb-bbb.com` ; compilée dans le site et reprise par l'en-tête `Content-Security-Policy` du conteneur web (`connect-src`, `media-src`). Un changement impose un nouveau build. |
 | `PUBLIC_SNAPSHOT_URL` | optionnelle, **build** et exécution | Défaut `<PUBLIC_API_URL>/snapshot/` ; ajoutée au `connect-src` de la CSP. |
 | `TRUSTED_PROXIES`, `CLIENT_IP_HEADER` | optionnelles, **à renseigner** | Adresse cliente des limites de débit. Vides par défaut : voir section 4 bis. |
-| `BLUR_GRID_M`, `SNAPSHOT_INTERVAL_H`, `AUTH_RATE_LIMIT_PER_MIN`, `RUST_LOG` | optionnelles | Défauts : 5000, 24, 10, `info`. |
+| `SNAPSHOT_INTERVAL_H`, `AUTH_RATE_LIMIT_PER_MIN`, `RUST_LOG` | optionnelles | Défauts : 24, 10, `info`. |
 | `WEB_SESSION_TTL_H`, `WEB_SESSION_REMEMBER_DAYS` | optionnelles | Durée absolue d'une session web sans « Rester connecté » (24 h) et durée glissante avec (30 jours). |
 | `MEDIA_UPLOAD_TTL_H`, `MEDIA_URL_TTL_S` | optionnelles | Délai avant abandon d'un envoi de vidéo en cours (24 h) ; validité des URL signées de lecture (3600 s). |
 | `VIDEO_QUOTA_BYTES_PER_USER`, `PHOTO_QUOTA_BYTES_PER_USER`, `MEDIA_STORAGE_MAX_BYTES` | optionnelles | Quota vidéo par compte (512 Mio), quota photo par compte (2 Gio, 409 `photo_quota_exceeded`) ; plafond du stockage des médias (20 Gio, 0 = sans plafond). |

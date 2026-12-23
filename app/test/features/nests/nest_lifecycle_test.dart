@@ -17,13 +17,11 @@ Me _me({String role = 'observer', List<String> sectors = const []}) => Me(
 
 NestRecord _nest({
   String author = 'me',
-  String precision = 'exact',
   String? contact = 'Agriculteur Fictif',
   String? sector,
 }) => NestRecord({
   'id': 'n1',
   'author_id': author,
-  'location_precision': precision,
   'farmer_contact': contact,
   'sector_id': sector,
   'lat': 48.0,
@@ -132,10 +130,6 @@ void main() {
       final nest = _nest(author: 'other', sector: 's1');
       expect(canSeeFarmerContact(_me(role: 'coordinator', sectors: ['s1']), nest), isTrue);
       expect(canSeeFarmerContact(_me(role: 'coordinator', sectors: ['s2']), nest), isFalse);
-    });
-
-    test('a blurred nest never exposes it, even to its author', () {
-      expect(canSeeFarmerContact(_me(), _nest(precision: 'blurred')), isFalse);
     });
 
     test('no contact, no visibility; signed out sees nothing', () {

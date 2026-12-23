@@ -49,7 +49,6 @@ pub async fn pull(
     }
     let after = cursor.unwrap_or(0);
     let counter = db::current_seq(&mut tx).await?;
-    let grid = state.blur_grid();
     let mut all: Vec<(i64, &'static str, Value)> = Vec::new();
 
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -61,7 +60,7 @@ pub async fn pull(
     .bind(lim + 1)
     .fetch_all(&mut *tx)
     .await?;
-    let views = observations::view_rows(&mut tx, &rows, &actor, grid, false, &state.signer).await?;
+    let views = observations::view_rows(&mut tx, &rows, &actor, false, &state.signer).await?;
     for (r, v) in rows.iter().zip(views) {
         all.push((r.get("seq"), "observations", v));
     }
@@ -74,7 +73,7 @@ pub async fn pull(
     .bind(lim + 1)
     .fetch_all(&mut *tx)
     .await?;
-    let views = nests::view_rows(&mut tx, &rows, &actor, grid, &state.signer).await?;
+    let views = nests::view_rows(&mut tx, &rows, &actor, &state.signer).await?;
     for (r, v) in rows.iter().zip(views) {
         all.push((r.get("seq"), "nests", v));
     }
@@ -94,7 +93,7 @@ pub async fn pull(
             let v = if chick {
                 nests::chick_json(r)
             } else {
-                nests::visit_json(r, true)
+                nests::visit_json(r)
             };
             all.push((r.get("seq"), key, v));
         }
@@ -128,8 +127,8 @@ async fn record_view(state: &AppState, actor: &Actor, entity: &str, id: &str) ->
     let found = match entity {
         "observation" => observations::load(state, actor, id, false, true).await?,
         "nest" => nests::load_any(state, actor, id).await?,
-        "nest_visit" => nests::load_child(state, actor, Child::Visit, id, true).await?,
-        _ => nests::load_child(state, actor, Child::Chick, id, true).await?,
+        "nest_visit" => nests::load_child(state, Child::Visit, id, true).await?,
+        _ => nests::load_child(state, Child::Chick, id, true).await?,
     };
     found.ok_or_else(ApiError::not_found)
 }

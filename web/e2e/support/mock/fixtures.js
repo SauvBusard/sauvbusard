@@ -6,7 +6,6 @@ export const TABLES = JSON.parse(readFileSync(join(__dirname, 'reference-tables.
 export const PASSWORD = 'motdepasse-fictif';
 export const TOTP = '123456';
 export const BASE_NOW = Date.UTC(2026, 11, 21, 10, 0, 0);
-export const BLUR_GRID_M = 5000;
 
 export const uid = (kind, n) => `019b${kind.toString(16).padStart(4, '0')}-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const K = { user: 1, obs: 2, nest: 3, visit: 4, chick: 5, photo: 6, report: 7, event: 8, sector: 9, view: 10 };
@@ -14,14 +13,6 @@ const K = { user: 1, obs: 2, nest: 3, visit: 4, chick: 5, photo: 6, report: 7, e
 export function rng(seed) {
   let s = seed;
   return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
-}
-
-export function blur(lat, lon, grid = BLUR_GRID_M) {
-  const dlat = grid / 111320;
-  const clat = (Math.floor(lat / dlat) + 0.5) * dlat;
-  const dlon = dlat / Math.cos((clat * Math.PI) / 180);
-  const clon = (Math.floor(lon / dlon) + 0.5) * dlon;
-  return [Number(clat.toFixed(5)), Number(clon.toFixed(5))];
 }
 
 const iso = (ms) => new Date(ms).toISOString();
@@ -520,9 +511,9 @@ export function buildAudit(users, data) {
   const byKey = Object.fromEntries(users.map((u) => [u.key, u]));
   const out = [];
   const add = (actor, entity_type, entity_id, d) => out.push({ actor_id: actor.id, actor_pseudonym: actor.pseudonym, entity_type, entity_id, day: day(BASE_NOW - d * DAY), first_at: iso(BASE_NOW - d * DAY + 3600000 * 8) });
-  data.nests.slice(0, 6).forEach((n, i) => add(i % 2 ? byKey.chloe : byKey.dan, 'nest', n.id, i + 1));
-  data.observations.slice(0, 4).forEach((o, i) => add(byKey.dan, 'observation', o.id, i + 2));
   add(byKey.chloe, 'export', 'nests.csv:2026:SECTOR_NORD', 3);
   add(byKey.dan, 'export', 'observations.csv:2026', 5);
+  add(byKey.alice, 'export', 'snapshot:observations.csv', 2);
+  add(byKey.alice, 'export', 'snapshot:nests.csv', 2);
   return out;
 }

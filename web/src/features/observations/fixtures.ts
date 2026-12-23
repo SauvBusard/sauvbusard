@@ -14,7 +14,6 @@ export function obsRow(over: Partial<ObsRow> = {}): ObsRow {
     count: 3,
     lat: 48.68,
     lon: 5.89,
-    location_precision: 'exact',
     sensitive: true,
     departement_code: '54',
     sector_id: null,

@@ -17,7 +17,6 @@ const row = (over: Partial<NestRow> = {}): NestRow =>
     author_pseudonym: 'obs_bruno',
     author_hidden: false,
     sector_id: 'nord',
-    location_precision: 'exact',
     updated_at: '2026-06-12T10:00:00Z',
     visit_count: 2,
     ...over,
@@ -33,17 +32,16 @@ describe('nest columns', () => {
   it('declares the default columns of the wireframe', () => {
     expect(cols.filter((c) => c.defaultVisible).map((c) => c.key)).toEqual(NEST_DEFAULT_COLUMNS);
   });
-  it('never invents a code for a blurred nest', () => {
-    expect(by('national_code').text(row({ national_code: null, location_precision: 'blurred' }))).toBe('–');
+  it('never invents a code when the nest has none', () => {
+    expect(by('national_code').text(row({ national_code: null }))).toBe('–');
     expect(by('national_code').text(row())).toBe('26CP54528A');
   });
   it('only maps API sort keys of the nest enum', () => {
     const allowed = ['updated_at', 'national_code', 'species', 'status', 'nest_found_on', 'fledging_on', 'fledged_total', 'departement'];
     for (const c of cols) if (c.serverSort) expect(allowed).toContain(c.serverSort);
   });
-  it('allows inline edits for a sector coordinator on an exact nest only', () => {
+  it('allows inline edits for a sector coordinator only', () => {
     expect(by('habitat').editor!.canEdit(row())).toBe(true);
-    expect(by('habitat').editor!.canEdit(row({ location_precision: 'blurred' }))).toBe(false);
     expect(by('habitat').editor!.canEdit(row({ sector_id: 'sud' }))).toBe(false);
     expect(nestColumns(() => alice).find((c) => c.key === 'eggs_count')!.editor!.canEdit(row())).toBe(false);
   });

@@ -18,12 +18,12 @@ Revue du serveur Rust (`server/`) après les vagues comptes et 2FA, corbeille et
 | Famille de routes | Extracteur | États acceptés | CGU | Propriété / portée |
 |---|---|---|---|---|
 | `/health`, `/reference`, `/auth/*` | aucun | tous (anonyme) | non | aucune donnée d'observation (vocabulaires, version de politique, contact) |
-| `GET /sectors`, `/stats/*`, `/exports/*` | `AuthUser` | actif seulement | non | floutés et pseudonymisés ; exports journalisés (`access_audit`) |
-| `GET`/`HEAD /snapshot/*` | `SnapshotUser` (JWT de session ou jeton personnel `sbp_`) | actif seulement, revérifié à chaque requête | non | floutés et pseudonymisés ; 300 requêtes/min/compte ; téléchargements journalisés |
+| `GET /sectors`, `/stats/*`, `/exports/*` | `AuthUser` | actif seulement | non | positions exactes, pseudonymisés ; exports journalisés (`access_audit`) |
+| `GET`/`HEAD /snapshot/*` | `SnapshotUser` (JWT de session ou jeton personnel `sbp_`) | actif seulement, revérifié à chaque requête | non | positions exactes, pseudonymisés ; 300 requêtes/min/compte ; téléchargements journalisés |
 | `/me/tokens` | `MeUser` (liste, révocation), `AuthUser` + réauthentification (création) | actif pour créer | non | soi |
 | `GET /me`, `/me/deletion/*` | `GraceUser` | actif, en attente, suppression en cours | non | soi |
 | autres `/me/*`, `/me/terms` | `MeUser` | actif, en attente | non | soi |
-| lectures (observations, nids, recherche, médias, synchro, vues, profils) | `AuthUser` | actif seulement (rôle et état relus à chaque requête) | non | floutage §5 ; synchro limitée à l'auteur |
+| lectures (observations, nids, recherche, médias, synchro, vues, profils) | `AuthUser` | actif seulement (rôle et état relus à chaque requête) | non | positions exactes pour tout compte actif (§5) ; synchro limitée à l'auteur |
 | écritures (POST/PUT observations, nids, visites, poussins, médias, `/sync/push`, `/batch`, `/reports`) | `AuthUser` + `terms_gate` | actif | oui | observation : auteur ; nid, visite, poussin : auteur, coordinateur du secteur, admin avec session 2FA |
 | suppressions | `AuthUser` | actif | non | auteur ; admin avec session 2FA pour le contenu d'autrui |
 | `/admin/*`, `PUT /admin/users/{id}/role`, écritures de secteurs, `GET /admin/audit` | `AuthUser` + `require_admin_session` | actif | non | admin avec session 2FA |
@@ -46,11 +46,11 @@ Gravité : critique, haute, moyenne, basse, info. Statut : corrigé, accepté (a
 
 | # | Où | Constat | Statut |
 |---|---|---|---|
-| H1 | `domain/listing.rs` (`bbox` sur `/observations` et `/nests`) | Le filtre portait sur la position exacte stockée. Par dichotomie sur `bbox`, un observateur retrouvait la position exacte d'un nid ou d'une observation sensible floutés. Le compte avec `include_total` fuyait de la même façon. | Corrigé : colonnes `blur_lat`/`blur_lon` (migration `0008`), calculées à l'écriture et recalculées au démarrage si `BLUR_GRID_M` change (`geo::sync_blur`). Pour une ligne vue floutée, le prédicat SQL porte sur la maille, avec la même règle d'accès exact que la projection (`push_obs_exact`, `push_nest_exact`). Tests `bbox_bisection_yields_only_the_blur_cell` et `bbox_around_the_exact_point_misses_a_blurred_item_and_its_total`. |
-| H2 | `domain/observations.rs` (`possible_duplicate_ids`) | Le détail d'une observation listait les observations à moins de 500 m, même sensibles et floutées pour l'appelant. En créant des observations sondes (même espèce, ± 2 h), on localisait une observation sensible à 500 m près. Le test existant validait cette fuite. | Corrigé : liste vide si l'appelant voit l'observation floutée ; les candidats sont filtrés sur l'accès exact. Test `duplicates_never_reveal_a_blurred_neighbour` ; `tests/sync.rs` corrigé. |
+| H1 | `domain/listing.rs` (`bbox` sur `/observations` et `/nests`) | Le filtre portait sur la position exacte stockée. Par dichotomie sur `bbox`, un observateur retrouvait la position exacte d'un nid ou d'une observation sensible floutés. Le compte avec `include_total` fuyait de la même façon. | Corrigé à l'époque ; sans objet depuis la décision du 2026-12-23 (plus de floutage, colonnes `blur_lat`/`blur_lon` supprimées par la migration `0016`). Historique : colonnes `blur_lat`/`blur_lon` (migration `0008`), calculées à l'écriture et recalculées au démarrage si `BLUR_GRID_M` change (`geo::sync_blur`). Pour une ligne vue floutée, le prédicat SQL porte sur la maille, avec la même règle d'accès exact que la projection (`push_obs_exact`, `push_nest_exact`). Tests `bbox_bisection_yields_only_the_blur_cell` et `bbox_around_the_exact_point_misses_a_blurred_item_and_its_total`. |
+| H2 | `domain/observations.rs` (`possible_duplicate_ids`) | Le détail d'une observation listait les observations à moins de 500 m, même sensibles et floutées pour l'appelant. En créant des observations sondes (même espèce, ± 2 h), on localisait une observation sensible à 500 m près. Le test existant validait cette fuite. | Corrigé à l'époque ; sans objet depuis le 2026-12-23 (les doublons sont visibles de tout compte actif). Historique : liste vide si l'appelant voit l'observation floutée ; les candidats sont filtrés sur l'accès exact. Test `duplicates_never_reveal_a_blurred_neighbour` ; `tests/sync.rs` corrigé. |
 | H3 | `media/mp4.rs` (`clean`) | Récursion non bornée sur des boîtes `trak`/`mdia`/`minf`/`stbl` imbriquées sans fin, qui passent l'analyse. Un dépassement de pile tue tout le processus serveur. | Corrigé : chaque conteneur n'est accepté que sous son parent attendu (`nested_in`), donc profondeur 4 au plus. Test `deeply_nested_mp4_boxes_are_rejected_without_recursing` (pile de 256 Kio) ; sans la correction, le test fait avorter le processus. |
 | H4 | `domain/spec.rs` + upsert (PUT, `/sync/push`, `create` du lot) | Un auteur annulait la mise à la corbeille décidée par la modération : il envoyait une mise à jour sans `deleted_at`, et `validate` y mettait `null`. | Corrigé : `keep_moderated_trash` garde `deleted_at` d'une observation ou d'un nid mis à la corbeille par la modération (sauf admin). Visites et poussins restent à la corbeille tant que le nid y est. Tests `moderated_trash_cannot_be_undone_by_an_update` et `moderated_nest_and_its_children_stay_trashed_after_an_update`. |
-| H5 | `domain/actor.rs` (`privileged_on`) | Un admin sans session 2FA voyait toutes les positions exactes et les contacts agriculteurs, modifiait les nids d'autrui et obtenait l'export exact. Un mot de passe admin volé suffisait donc à tout exfiltrer. | Corrigé : l'accès exact et l'édition du contenu d'autrui exigent `admin_session()` (rôle admin et session 2FA) ; l'export exact passe par `require_admin_session`. Test `admin_without_a_2fa_session_gets_no_exact_access`. Contrat mis à jour (OpenAPI, architecture.md). |
+| H5 | `domain/actor.rs` (`privileged_on`) | Un admin sans session 2FA voyait toutes les positions exactes et les contacts agriculteurs, modifiait les nids d'autrui et obtenait l'export exact. Un mot de passe admin volé suffisait donc à tout exfiltrer. | Corrigé : le contact agriculteur et l'édition du contenu d'autrui exigent `admin_session()` (rôle admin et session 2FA). Depuis le 2026-12-23, positions et bordereau exact sont ouverts à tout compte actif. Test `admin_without_a_2fa_session_sees_positions_but_no_farmer_contact`. Contrat mis à jour (OpenAPI, architecture.md). |
 
 ### Moyennes
 
@@ -76,7 +76,7 @@ Gravité : critique, haute, moyenne, basse, info. Statut : corrigé, accepté (a
 | L1 | `domain/listing.rs` | Le filtre `author_id` retrouvait les contenus d'un auteur que l'appelant a bloqué, alors que ces contenus sont montrés sans auteur. | Corrigé. Test `author_filter_skips_blocked_authors`. |
 | L2 | `routes/videos.rs` | `Content-Range: bytes 0-18446744073709551615/…` débordait (panique en debug). | Corrigé : étendue limitée à la taille d'un morceau. Test unitaire `range_spans_are_bounded_by_the_chunk_size`. |
 | L3 | `routes/mod.rs` | Aucun en-tête de sécurité sur l'API. | Corrigé : `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, CSP `default-src 'none'; sandbox`, `Cache-Control: no-store` par défaut sur `/api/v1`. HSTS reste au proxy. Test `api_responses_carry_security_headers`. |
-| L4 | `domain/listing.rs` | Les accès exacts servis dans les listes étaient audités ligne à ligne, et l'audit dépendait d'un appel par ligne. | Corrigé (lot unique). Test `list_reads_of_exact_positions_are_audited`. |
+| L4 | `domain/listing.rs` | Les accès exacts servis dans les listes étaient audités ligne à ligne, et l'audit dépendait d'un appel par ligne. | Corrigé (lot unique) ; sans objet depuis le 2026-12-23 (les lectures de positions ne sont plus journalisées). Test `list_reads_of_positions_are_not_audited`. |
 | L5 | `auth/accounts.rs` | 2FA : verrou fixe de 15 min après 10 codes faux, soit environ 960 essais par jour et des mois d'attente en moyenne avec un mot de passe connu. | Corrigé : chaque verrou successif dure 4 fois plus longtemps (15 min, 1 h, 4 h, 16 h, plafond 24 h) ; un code juste ou une réinitialisation par un admin remet le compteur à zéro. Test `repeated_lockouts_lock_for_longer_until_a_good_code_resets_them`. |
 | L6 | `auth/mod.rs` (`recover`) | `recovery_locked` révèle qu'un compte existe et bloque sa récupération pendant 1 h. | Accepté : comportement prévu au contrat ; le pseudonyme est public dans l'application. |
 | L7 | `auth/mod.rs` (`register`) | 409 `pseudonym_taken` permet d'énumérer les pseudonymes. | Accepté : les pseudonymes sont publics (profils, recherche). |
@@ -91,21 +91,21 @@ Gravité : critique, haute, moyenne, basse, info. Statut : corrigé, accepté (a
 - `TRUSTED_PROXIES` et `CLIENT_IP_HEADER` (vides par défaut) : seuls les sauts déclarés de confiance sont crus ; un pair hors liste ne peut pas changer son adresse par des en-têtes. Le port de l'application ne doit tout de même pas être joignable sans Traefik si sa plage est déclarée de confiance.
 - Tout le SQL dynamique passe par des listes blanches (tris de `listing.rs` et `admin_users.rs`, noms de tables tirés d'énumérations) ou par des paramètres liés.
 - Corps d'erreur : `ApiError::internal` journalise et renvoie `internal` sans détail.
-- Votes, `departement_code`, `region_code` et `sector_id` restent visibles et filtrables sur les lignes floutées : ils figurent dans le snapshot des membres ; un secteur plus petit qu'une maille affinerait la position (les secteurs sont créés par les admins, à garder plus grands que `BLUR_GRID_M`).
+- Votes, `departement_code`, `region_code` et `sector_id` restent visibles et filtrables : ils figurent dans le snapshot des membres.
 
 ## Contrôles de fuite par inférence
 
 | Vecteur | Résultat |
 |---|---|
 | `bbox` (observations, nids), `include_total` | corrigé (H1) |
-| tri `national_code`, tri `author` | déjà masqués pour les lignes floutées ou bloquées |
+| tri `national_code`, tri `author` | masqués pour les lignes d'auteurs bloqués |
 | `q` (nids), recherche `/search` sur codes, lieu-dit, commune | limités aux nids vus en exact |
 | filtres `tag`, `sex`, `breeding_*`, `from`/`to` (API connectée) | portent sur des champs visibles de l'appelant |
 | `author_id` sur un auteur bloqué | corrigé (L1) |
 | curseurs | encodent la clé de tri masquée et l'id ; un curseur forgé est comparé à l'expression masquée |
 | ETag | `updated_at`, visible de toute façon |
 | doublons | corrigé (H2) |
-| exports CSV/GeoJSON, snapshot | réservés aux comptes actifs ; floutés et pseudonymisés ; bornes de dates corrigées (M1) |
+| exports CSV/GeoJSON, snapshot | réservés aux comptes actifs ; positions exactes, pseudonymisés ; bornes de dates corrigées (M1) |
 | `/stats` | agrégats par région, département, secteur, réservés aux comptes actifs |
 | `/media` | aucun filtre spatial ; date réduite au jour |
 | synchro (pull) | seulement les données de l'auteur |
@@ -121,7 +121,7 @@ Tests attendus (`server/tests/membership_card.rs`) : refus d'un envoi anonyme, d
 
 ## Menace : données utilisées pour détruire des nids
 
-Décision du propriétaire du 2026-12-22 : un tiers hostile (agriculteur pressé de moissonner, braconnier, collectionneur d'œufs) qui lirait les données, même floutées à 5 km et sans heure, réduirait sa recherche d'un nid à quelques parcelles de céréales. Les données ne sont donc plus publiques.
+Décision du propriétaire du 2026-12-22 : un tiers hostile (agriculteur pressé de moissonner, braconnier, collectionneur d'œufs) qui lirait les données, même floutées à 5 km et sans heure (position alors en vigueur), réduirait sa recherche d'un nid à quelques parcelles de céréales. Les données ne sont donc plus publiques.
 
 | Vecteur | Mesure |
 |---|---|
@@ -134,11 +134,11 @@ Décision du propriétaire du 2026-12-22 : un tiers hostile (agriculteur pressé
 | Fuite d'un jeton personnel en base | seule l'empreinte SHA-256 est stockée ; recherche par empreinte ; inconnu, révoqué et expiré indistinguables (401) ; jamais journalisé |
 | Fichiers du snapshot publiés ailleurs | plus aucune publication GitHub Releases/Pages ; `web/public/sample-snapshot/` reste factice |
 
-Risques restants : un membre validé peut copier les données ; le journal permet seulement de savoir qui les a téléchargées. Les positions restent floutées dans le snapshot pour limiter l'effet d'une fuite.
+Risques restants : un membre validé peut copier les données ; le journal permet seulement de savoir qui les a téléchargées. Depuis la décision du 2026-12-23 les positions ne sont plus floutées : la barrière est la validation de chaque compte avec la carte d'adhérent LPO, et le journal des téléchargements.
 
 ## Risques résiduels
 
-- Un média de paysage peut localiser un nid flouté (choix du propriétaire, `docs/privacy.md`).
+- Un média de paysage peut localiser un nid (choix du propriétaire, `docs/privacy.md`).
 - Métadonnées éventuelles dans `stsd` ou les SEI (M11).
 - Verrou de connexion par pseudonyme : un tiers peut bloquer un compte 15 min (M4).
 - Le tri `score` reste calculé en mémoire sur toutes les lignes filtrées (paires score/id seulement, quelques Mo pour 100 000 lignes), car le score de Wilson demande une racine carrée qu'offre SQLite seulement avec les fonctions mathématiques, absentes de la compilation embarquée.

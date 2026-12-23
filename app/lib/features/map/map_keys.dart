@@ -10,7 +10,6 @@ abstract final class MapKeys {
   static const legendPanel = 'map.legend.panel';
   static const layerNests = 'map.layer.nests';
   static const layerSectors = 'map.layer.sectors';
-  static const layerBlurCells = 'map.layer.blur_cells';
   static const periodAll = 'map.filter.period.all';
   static const period30d = 'map.filter.period.30d';
   static const periodSeason = 'map.filter.period.season';

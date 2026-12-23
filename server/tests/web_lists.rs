@@ -122,9 +122,12 @@ async fn observation_summary_has_the_contract_fields_and_the_detail_projection()
         .iter()
         .find(|i| i["id"] == OBS_SENSITIVE)
         .unwrap();
-    assert_eq!(sensitive["location_precision"], "blurred");
-    assert_ne!(sensitive["lat"], 48.69012);
-    assert!(!v.to_string().contains("Note fictive"));
+    assert_eq!(sensitive["location_precision"], "exact");
+    assert_eq!(sensitive["lat"], 48.69012);
+    assert!(
+        !v.to_string().contains("Note fictive"),
+        "summaries never carry notes"
+    );
     let mine = ok(&app, "/observations?view=summary", ALICE).await;
     let exact = mine["items"]
         .as_array()
@@ -139,7 +142,7 @@ async fn observation_summary_has_the_contract_fields_and_the_detail_projection()
 }
 
 #[tokio::test]
-async fn nest_summary_never_carries_contact_remarks_or_locating_fields_to_strangers() {
+async fn nest_summary_never_carries_contact_or_remarks_and_is_exact_for_members() {
     let app = TestApp::seeded().await;
     let (s, _) = app
         .put(&format!("/nests/{NEST}"), ALICE, {
@@ -172,15 +175,11 @@ async fn nest_summary_never_carries_contact_remarks_or_locating_fields_to_strang
         assert!(!v.to_string().contains("Remarque fictive"));
         assert_eq!(item["visit_count"], 1);
         assert!(item["last_visit_at"].is_string());
-        let exact = user != BOB;
-        assert_eq!(
-            item["location_precision"],
-            if exact { "exact" } else { "blurred" }
-        );
+        assert_eq!(item["location_precision"], "exact");
         for k in ["lieu_dit", "commune_insee", "local_code", "national_code"] {
-            assert_eq!(item[k].is_null(), !exact, "{user} {k} {item}");
+            assert!(!item[k].is_null(), "{user} {k} {item}");
         }
-        assert_eq!(exact, item["lat"] == 48.69012);
+        assert_eq!(item["lat"], 48.69012, "{user}");
         assert_eq!(item["fledged_total"], Value::Null);
     }
 }
@@ -682,7 +681,7 @@ async fn nest_filters_each_select_the_expected_rows() {
 }
 
 #[tokio::test]
-async fn text_search_on_nests_only_matches_nests_seen_exactly() {
+async fn text_search_on_nests_matches_locating_fields_for_every_member() {
     let app = TestApp::seeded().await;
     let a = nest_as(
         &app,
@@ -702,7 +701,7 @@ async fn text_search_on_nests_only_matches_nests_seen_exactly() {
         &national,
         &national[2..9],
     ] {
-        for (user, expected) in [(ALICE, 1), (COORD, 1), (ADMIN, 1), (BOB, 0)] {
+        for (user, expected) in [(ALICE, 1), (COORD, 1), (ADMIN, 1), (BOB, 1)] {
             let v = ok(
                 &app,
                 &format!("/nests?q={q}&view=summary&include_total=true"),
@@ -713,10 +712,10 @@ async fn text_search_on_nests_only_matches_nests_seen_exactly() {
             assert_eq!(ids(&v).len(), expected as usize, "{user} {q}");
         }
     }
-    let outsider = ok(&app, "/nests?q=Lieu-dit&include_total=true", BOB).await;
-    assert_eq!(outsider["total"], 0);
-    let author = ok(&app, "/nests?q=Lieu-dit", ALICE).await;
-    assert_eq!(ids(&author), vec![NEST.to_string()]);
+    for user in [ALICE, BOB] {
+        let found = ok(&app, "/nests?q=Lieu-dit", user).await;
+        assert_eq!(ids(&found), vec![NEST.to_string()], "{user}");
+    }
     assert_eq!(
         ok(&app, "/nests?q=100%25", ALICE).await["items"]
             .as_array()
@@ -727,7 +726,7 @@ async fn text_search_on_nests_only_matches_nests_seen_exactly() {
 }
 
 #[tokio::test]
-async fn nest_sorts_page_consistently_and_hide_the_order_of_locating_codes() {
+async fn nest_sorts_page_consistently_and_order_by_national_code_for_every_member() {
     let app = TestApp::seeded().await;
     let mut created = vec![NEST.to_string()];
     for n in 1..=3u32 {
@@ -768,23 +767,25 @@ async fn nest_sorts_page_consistently_and_hide_the_order_of_locating_codes() {
             );
         }
     }
-    let by_code = ids_of(&app, "/nests?sort=national_code", ALICE).await;
     let mut coded = Vec::new();
     for id in &created {
         let (_, d) = app.get(&format!("/nests/{id}"), ALICE).await;
         coded.push((d["national_code"].as_str().unwrap().to_string(), id.clone()));
     }
     coded.sort();
+    let mut by_code: Vec<String> = coded.iter().map(|(_, id)| id.clone()).collect();
+    for user in [ALICE, BOB] {
+        assert_eq!(
+            ids_of(&app, "/nests?sort=national_code", user).await,
+            by_code,
+            "{user}"
+        );
+    }
+    by_code.reverse();
     assert_eq!(
-        by_code,
-        coded.iter().map(|(_, id)| id.clone()).collect::<Vec<_>>()
+        ids_of(&app, "/nests?sort=-national_code", BOB).await,
+        by_code
     );
-
-    let mut by_id = created.clone();
-    by_id.sort();
-    assert_eq!(ids_of(&app, "/nests?sort=national_code", BOB).await, by_id);
-    by_id.reverse();
-    assert_eq!(ids_of(&app, "/nests?sort=-national_code", BOB).await, by_id);
     let fledged = ids_of(&app, "/nests?sort=-fledged_total", ALICE).await;
     assert_eq!(
         fledged[..3],

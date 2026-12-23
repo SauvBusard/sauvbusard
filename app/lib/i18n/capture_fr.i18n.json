@@ -59,7 +59,7 @@
   "count_dec": "Diminuer l'effectif",
   "notes": "Notes",
   "notes_hint": "Comportement, milieu, remarques…",
-  "sensitive_hint": "Observation sensible : position floutée pour les autres",
+  "sensitive_hint": "Observation sensible : visible des seuls membres vérifiés",
   "photos": "Photos et vidéo",
   "photo_add": "Photo",
   "photo_camera": "Appareil photo",

@@ -1,3 +1,4 @@
+import 'package:flutter_map/flutter_map.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,7 +193,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('community nest is read only and shows the blurred badge',
+  testWidgets('community nest is read only and shows its exact position',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(420, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -213,7 +214,8 @@ void main() {
     GoRouter.of(context).push('/nests/NEST_BRUNO');
     await settle(tester);
     expect(qa(NestsKeys.detailPrecision), findsOneWidget);
-    expect(find.textContaining('Position floutée'), findsWidgets);
+    expect(find.text('Position exacte'), findsOneWidget);
+    expect(find.byType(FlutterMap), findsOneWidget);
     expect(qa(NestsKeys.detailEdit), findsNothing);
     expect(qa(NestsKeys.transition('failed')), findsNothing);
     expect(qa(NestsKeys.detailFarmerContact), findsNothing);

@@ -72,8 +72,6 @@ class NestListEntry {
   final DateTime? lastVisit;
   final bool todo;
   final bool pending;
-
-  bool get blurred => nest.locationPrecision == 'blurred';
 }
 
 List<NestListEntry> buildNestEntries({

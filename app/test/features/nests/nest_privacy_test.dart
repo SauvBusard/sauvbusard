@@ -25,11 +25,10 @@ Future<({int status, Object? body})> _serve(Map<String, dynamic> nest, dynamic o
 }
 
 Map<String, dynamic> _nest({
-  String precision = 'exact',
   String? author,
   String? sector,
 }) => {
-  ...nestJson(_id, lat: _lat, lon: _lon, precision: precision),
+  ...nestJson(_id, lat: _lat, lon: _lon),
   'author_id': author,
   'sector_id': sector,
   'local_code': 'A-01',
@@ -72,31 +71,19 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('blurred nest is drawn as an area, never as a point or coordinates', (tester) async {
-    await open(tester, _nest(precision: 'blurred', author: 'other'));
+  testWidgets('another observer sees the exact position and localising fields of a nest', (tester) async {
+    await open(tester, _nest(author: 'other'));
 
     expect(qa(NestsKeys.detailMap), findsOneWidget);
-    expect(find.byType(SbBlurCell), findsOneWidget);
-    expect(find.byType(FlutterMap), findsNothing);
-    expect(find.textContaining('48,69'), findsNothing);
-    expect(find.textContaining('6,18'), findsNothing);
-    expect(find.textContaining('48.69'), findsNothing);
-    expect(find.textContaining('Nid flouté · maille de ~5 km'), findsOneWidget);
-    expect(find.textContaining('Zone d'), findsOneWidget);
-    expect(find.text('A-01 · Le Grand Champ'), findsNothing);
-    expect(find.textContaining('Le Grand Champ'), findsNothing);
-    expect(find.text('Remarque fictive'), findsNothing);
-    await disposeApp(tester);
-  });
-
-  testWidgets('blurred nest hides the farmer group even from its author', (tester) async {
-    await open(tester, _nest(precision: 'blurred', author: testUser.id));
-
+    expect(find.byType(FlutterMap), findsOneWidget);
+    expect(find.text(SbFormat.coordinates(_lat, _lon)), findsOneWidget);
+    expect(find.text('A-01 · Le Grand Champ'), findsOneWidget);
+    expect(find.text('Remarque fictive'), findsOneWidget);
+    expect(find.text('Position exacte'), findsOneWidget);
     expect(qa(NestsKeys.detailFarmerContact), findsNothing);
     expect(find.textContaining('Agriculteur Fictif'), findsNothing);
     expect(find.text('AGRICULTEUR'), findsNothing);
     expect(qa(NestsKeys.detailEdit), findsNothing);
-    expect(qa(NestsKeys.detailMore), findsNothing);
     await disposeApp(tester);
   });
 
@@ -105,7 +92,6 @@ void main() {
 
     expect(find.byType(FlutterMap), findsOneWidget);
     expect(find.text(SbFormat.coordinates(_lat, _lon)), findsOneWidget);
-    expect(find.byType(SbBlurCell), findsNothing);
     expect(qa(NestsKeys.detailFarmerContact), findsOneWidget);
     expect(find.textContaining('Agriculteur Fictif'), findsOneWidget);
     expect(find.textContaining('Jamais exporté'), findsOneWidget);

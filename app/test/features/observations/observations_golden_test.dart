@@ -296,13 +296,13 @@ final _states = <_State>[
     prepare: _toBottom,
   ),
   _State(
-    'detail_blurred',
+    'detail_sensitive',
     (m, s, db) => _detail(
       m,
       s,
       db,
       'BLU',
-      remoteObservation('BLU', precision: 'blurred', breeding: 6),
+      remoteObservation('BLU', breeding: 6),
     ),
   ),
   _State(

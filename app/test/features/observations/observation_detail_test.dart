@@ -15,7 +15,7 @@ import 'obs_test_support.dart';
 
 const _otherId = '018f2222-0000-7000-8000-000000000001';
 const _ownId = '018f2222-0000-7000-8000-000000000002';
-const _blurredId = '018f2222-0000-7000-8000-000000000003';
+const _sensitiveId = '018f2222-0000-7000-8000-000000000003';
 
 Future<void> _tall(WidgetTester tester) async {
   tester.view.physicalSize = const Size(420, 1800);
@@ -144,23 +144,23 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('blurred sensitive observation hides join, notes and coordinates', (
+  testWidgets('sensitive observation shows its exact position, join and notes', (
     tester,
   ) async {
     await _tall(tester);
     final app = FeatureApp(db, (options) async {
       return (
         status: 200,
-        body: remoteObservation(_blurredId, precision: 'blurred', breeding: 6),
+        body: remoteObservation(_sensitiveId, breeding: 6),
       );
     });
-    await app.open(tester, '/observations/$_blurredId');
+    await app.open(tester, '/observations/$_sensitiveId');
 
-    expect(find.text('Position floutée (~5 km)'), findsOneWidget);
-    expect(qa(ObservationsKeys.detailJoin), findsNothing);
-    expect(qa(ObservationsKeys.detailNotes), findsNothing);
-    expect(find.textContaining('48,68'), findsNothing);
-    expect(find.text('Observation sensible, floutée pour les autres'), findsOneWidget);
+    expect(find.text('Position exacte (± 8 m)'), findsOneWidget);
+    expect(qa(ObservationsKeys.detailJoin), findsOneWidget);
+    expect(qa(ObservationsKeys.detailNotes), findsOneWidget);
+    expect(find.textContaining('48,68'), findsOneWidget);
+    expect(find.text('Observation sensible : visible des seuls membres vérifiés'), findsOneWidget);
     await disposeApp(tester);
   });
 

@@ -7,9 +7,8 @@
 
   let {
     layers,
-    gridKm = 5,
     testid,
-  }: { layers: ReadonlySet<MapLayerId>; gridKm?: number; testid?: string } = $props();
+  }: { layers: ReadonlySet<MapLayerId>; testid?: string } = $props();
 
   const theme = $derived(resolvedTheme());
   const species = ['pygargus', 'cyaneus', 'aeruginosus', 'macrourus', 'maillardi', 'unknown'];
@@ -44,20 +43,10 @@
       </ul>
     </section>
   {/if}
+  {#if layers.has('secteurs') || layers.has('densite')}
   <section aria-labelledby="lg-other">
     <h3 id="lg-other">Autres</h3>
     <ul>
-      <li>
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          <defs>
-            <pattern id="lg-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="5" stroke="var(--text-muted)" stroke-width="1.4" />
-            </pattern>
-          </defs>
-          <rect x="1.5" y="1.5" width="13" height="13" fill="url(#lg-hatch)" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="3 2" />
-        </svg>
-        Position floutée (maille de {gridKm} km, nombre d’éléments)
-      </li>
       {#if layers.has('secteurs')}
         <li>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -74,6 +63,7 @@
       {/if}
     </ul>
   </section>
+  {/if}
 </div>
 
 <style>

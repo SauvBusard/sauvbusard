@@ -28,50 +28,45 @@ const call = (path: string, bearer: string, init: RequestInit = {}) =>
 test('P50 Fiche exacte d’un nid sur le serveur réel @web', async ({ page, step }) => {
   const nest = ids.NEST_BRUNO
 
-  await step('P50.01', 'Coordinateur du secteur : confirmation, fichier nommé, une ligne de données', async () => {
-    await login(page, 'coord_chloe')
+  await step('P50.01', 'Membre actif (observatrice) : confirmation sans mention d’audit, fichier nommé, une ligne de données', async () => {
+    await login(page, 'obs_alice')
     await expect(tid(page, 'topbar.account')).toBeVisible()
     await page.goto(`/nids/${nest}`)
     await page.getByRole('button', { name: 'Plus d’actions' }).click()
     await tid(page, 'nest.export_sheet').click()
-    await expect(tid(page, 'nest.export_sheet.confirm.dialog')).toContainText('journal d’audit')
+    const dialog = tid(page, 'nest.export_sheet.confirm.dialog')
+    await expect(dialog).toContainText('membres vérifiés')
+    await expect(dialog).not.toContainText(/audit|journal|votre nom/)
     const file = await download(page, () => tid(page, 'nest.export_sheet.confirm.ok').click())
     expect(file.name).toMatch(/^sauvbusard_fiche-exacte_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.csv$/)
-    const lines = readText(file.path).replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean)
+    const text = readText(file.path).replace(/^\uFEFF/, '')
+    const lines = text.split(/\r?\n/).filter(Boolean)
     expect(lines).toHaveLength(2)
     expect(lines[1]).toContain(nest)
+    expect(lines[0]).toMatch(/lieu_dit/)
+    expect(lines[0].split(',')).not.toContain('farmer_contact')
+    expect(text).not.toMatch(/agriculteur|@example\.test/i)
   })
 
-  await step('P50.02', 'Le journal d’audit contient l’accès à ce nid, au nom du coordinateur', async () => {
+  await step('P50.02', 'Le journal ne garde que le téléchargement, plus la consultation du nid', async () => {
     const admin = await token('admin_dan', true)
-    const nestRows = await items(`/admin/audit?entity_type=nest&entity_id=${nest}`, admin)
-    expect(nestRows.some((e) => e.actor_pseudonym === 'coord_chloe' && e.entity_id === nest)).toBe(true)
     const exportRows = await items('/admin/audit?entity_type=export', admin)
-    expect(exportRows.some((e) => e.actor_pseudonym === 'coord_chloe' && e.entity_id.includes(nest))).toBe(true)
-    const lonely = await call(`/admin/audit?entity_id=${nest}`, admin)
-    expect(lonely.status).toBe(422)
+    expect(exportRows.some((e) => e.actor_pseudonym === 'obs_alice' && e.entity_id.includes(nest))).toBe(true)
+    expect((await call(`/admin/audit?entity_type=nest&entity_id=${nest}`, admin)).status).toBe(422)
+    expect((await call(`/admin/audit?entity_type=observation`, admin)).status).toBe(422)
+    const all = await items('/admin/audit', admin)
+    expect(all.every((e) => (e as { entity_type?: string }).entity_type === 'export')).toBe(true)
   })
 
-  await step('P50.03', 'Coordinateur d’un autre secteur et observateur : refusés, nid absent : 404', async () => {
-    const admin = await token('admin_dan', true)
-    const alice = ids.USER_ALICE
-    const created = await call('/sectors', admin, {
-      method: 'POST',
-      body: JSON.stringify({ name: 'Secteur Sud (test P50)', geometry: { type: 'Polygon', coordinates: [[[7.4, 47.9], [7.6, 47.9], [7.6, 48.1], [7.4, 48.1], [7.4, 47.9]]] } }),
-    })
-    expect(created.status).toBe(201)
-    const sector = (await created.json()).id as string
-    try {
-      const promoted = await call(`/admin/users/${alice}/role`, admin, { method: 'PUT', body: JSON.stringify({ role: 'coordinator', sector_ids: [sector] }) })
-      expect(promoted.status).toBe(200)
-      const other = await token('obs_alice')
-      expect((await call(`/exports/nests.csv?exact=true&nest_id=${nest}`, other)).status).toBe(403)
-      expect((await call(`/exports/nests.csv?exact=true&nest_id=019b0000-ffff-7000-8000-000000000000`, other)).status).toBe(404)
-    } finally {
-      await call(`/admin/users/${alice}/role`, admin, { method: 'PUT', body: JSON.stringify({ role: 'observer' }) })
-      await call(`/sectors/${sector}`, admin, { method: 'DELETE' })
-    }
-    const plain = await token('obs_alice')
-    expect((await call(`/exports/nests.csv?exact=true&nest_id=${nest}`, plain)).status).toBe(403)
+  await step('P50.03', 'Même fichier pour un coordinateur et un autre membre ; nid absent : 404 ; anonyme : 401', async () => {
+    const chloe = await token('coord_chloe')
+    const alice = await token('obs_alice')
+    const asChloe = await call(`/exports/nests.csv?exact=true&nest_id=${nest}`, chloe)
+    const asAlice = await call(`/exports/nests.csv?exact=true&nest_id=${nest}`, alice)
+    expect(asChloe.status).toBe(200)
+    expect(asAlice.status).toBe(200)
+    expect(await asAlice.text()).toBe(await asChloe.text())
+    expect((await call(`/exports/nests.csv?exact=true&nest_id=019b0000-ffff-7000-8000-000000000000`, alice)).status).toBe(404)
+    expect((await fetch(`${api}/exports/nests.csv?exact=true&nest_id=${nest}`)).status).toBe(401)
   })
 })

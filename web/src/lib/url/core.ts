@@ -52,9 +52,7 @@ export const PARAMS: Record<string, ParamSpec> = {
   type: { kind: 'enum', values: ['photo', 'video'] },
   role: { kind: 'enum', values: ['observer', 'coordinator', 'admin'] },
   carte: { kind: 'enum', values: ['not_required', 'missing', 'submitted', 'verified', 'requested'] },
-  journal: { kind: 'enum', values: ['actions', 'acces'], default: 'actions' },
-  cible: { kind: 'enum', values: ['observation', 'nest', 'export'] },
-  cibleid: { kind: 'text', max: 300 },
+  journal: { kind: 'enum', values: ['actions', 'telechargements'], default: 'actions' },
 };
 
 const registered: Record<string, ParamSpec> = {};

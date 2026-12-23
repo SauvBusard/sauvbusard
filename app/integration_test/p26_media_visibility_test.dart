@@ -56,12 +56,12 @@ void main() {
       await revealMedia(tester, 'obs_detail.video.0.play');
     });
 
-    await qaStep(tester, 'P26.02', 'Alice : OBS_BRUNO_SENSIBLE floutée, médias visibles', () async {
+    await qaStep(tester, 'P26.02', 'Alice : OBS_BRUNO_SENSIBLE exacte, médias visibles', () async {
       await goBack(tester);
-      final blurred = await pointOnServer(tester, 'obs_alice', '/api/v1/observations/${ids['OBS_BRUNO_SENSIBLE']}');
-      await openObservationFromMap(tester, ids['OBS_BRUNO_SENSIBLE']!, blurred, zoom: 18);
+      final sensitive = await pointOnServer(tester, 'obs_alice', '/api/v1/observations/${ids['OBS_BRUNO_SENSIBLE']}');
+      await openObservationFromMap(tester, ids['OBS_BRUNO_SENSIBLE']!, sensitive, zoom: 18);
       await waitFor(tester, byQa('obs_detail.screen'));
-      await expectTextIn(tester, 'obs_detail.precision', contains('floutée'));
+      await expectTextIn(tester, 'obs_detail.precision', contains('exacte'));
       await revealMedia(tester, 'obs_detail.photo.0');
       await revealMedia(tester, 'obs_detail.video.0');
     });

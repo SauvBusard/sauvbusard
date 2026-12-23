@@ -14,7 +14,6 @@
   import FileDrop from '../../lib/ui/FileDrop.svelte';
   import Meter from '../../lib/ui/Meter.svelte';
   import NumberField from '../../lib/ui/NumberField.svelte';
-  import PrecisionBadge from '../../lib/ui/PrecisionBadge.svelte';
   import ProgressBar from '../../lib/ui/ProgressBar.svelte';
   import QrCode from '../../lib/ui/QrCode.svelte';
   import RadioGroup from '../../lib/ui/RadioGroup.svelte';
@@ -129,7 +128,7 @@
   <section class="card">
     <h2>Switch</h2>
     <div class="grid">
-      <Switch label="Position floutée" bind:checked={on} />
+      <Switch label="Notifications" bind:checked={on} />
       <Switch label="Alertes par courriel" bind:checked={off} help="Une fois par jour au maximum" />
       <Switch label="Obligatoire" checked={false} required />
       <Switch label="Option en erreur" checked={false} error="Doit être activée" />
@@ -227,15 +226,6 @@
     <h2>StatusPill</h2>
     <div class="stack">
       {#each statuses as code (code)}<StatusPill {code} />{/each}
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>PrecisionBadge</h2>
-    <div class="row">
-      <PrecisionBadge precision="exact" />
-      <PrecisionBadge precision="blurred" />
-      <PrecisionBadge precision="blurred" gridKm={10} />
     </div>
   </section>
 

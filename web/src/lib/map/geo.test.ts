@@ -1,46 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundsOfPoints, cellBounds, cellRing, formatView, groupBlurred, parseView, shouldCluster } from './geo';
-import type { MapEntity } from './types';
-
-const e = (key: string, lat: number, lon: number, blurred: boolean, code = 'pygargus', kind: 'observation' | 'nest' = 'observation'): MapEntity => ({
-  key,
-  id: key,
-  kind,
-  lat,
-  lon,
-  blurred,
-  code,
-});
-
-describe('cells', () => {
-  it('builds a square of 5 km around the centre', () => {
-    const [w, s, ee, n] = cellBounds(48.68, 5.89);
-    expect(((n - s) * 111320).toFixed(0)).toBe('5000');
-    expect(((ee - w) * 111320 * Math.cos((48.68 * Math.PI) / 180)).toFixed(0)).toBe('5000');
-    expect((w + ee) / 2).toBeCloseTo(5.89, 6);
-  });
-
-  it('closes the ring', () => {
-    const ring = cellRing(48.68, 5.89);
-    expect(ring).toHaveLength(5);
-    expect(ring[0]).toEqual(ring[4]);
-  });
-
-  it('groups blurred entities by cell and kind, with the dominant code', () => {
-    const cells = groupBlurred([
-      e('o:1', 48.1, 5.1, true, 'pygargus'),
-      e('o:2', 48.1, 5.1, true, 'cyaneus'),
-      e('o:3', 48.1, 5.1, true, 'cyaneus'),
-      e('o:4', 48.2, 5.1, true),
-      e('o:5', 48.3, 5.1, false),
-      e('n:1', 48.1, 5.1, true, 'protected', 'nest'),
-    ]);
-    expect(cells).toHaveLength(3);
-    const first = cells.find((c) => c.keys.includes('o:1'))!;
-    expect(first.keys).toEqual(['o:1', 'o:2', 'o:3']);
-    expect(first.code).toBe('cyaneus');
-  });
-});
+import { boundsOfPoints, formatView, parseView, shouldCluster } from './geo';
 
 describe('view', () => {
   it('round-trips', () => {

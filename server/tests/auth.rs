@@ -437,7 +437,7 @@ async fn reference_and_health_are_public() {
         "LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO)"
     );
     assert_eq!(r["privacy_policy_version"], "2026-12-24");
-    assert_eq!(r["blur_grid_m"], 5000);
+    assert!(r.get("blur_grid_m").is_none());
     assert_eq!(r["wing_age_table"].as_array().unwrap().len(), 25);
     assert_eq!(
         r["nest_status_transitions"]["protected"],

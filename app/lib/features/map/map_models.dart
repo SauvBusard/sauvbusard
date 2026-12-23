@@ -30,7 +30,6 @@ class MapObservation {
     this.authorPseudonym,
     this.sex,
     this.score = 0,
-    this.blurred = false,
   });
 
   factory MapObservation.fromJson(Map<String, dynamic> json) => MapObservation(
@@ -44,7 +43,6 @@ class MapObservation {
     authorPseudonym: json['author_pseudonym'] as String?,
     sex: json['sex'] as String?,
     score: (json['score'] as num?)?.toDouble() ?? 0,
-    blurred: json['location_precision'] == 'blurred',
   );
 
   factory MapObservation.fromRow(Observation o) => MapObservation(
@@ -58,7 +56,6 @@ class MapObservation {
     authorPseudonym: o.authorPseudonym,
     sex: o.sex,
     score: o.score,
-    blurred: o.locationPrecision == 'blurred',
   );
 
   final String id;
@@ -71,7 +68,6 @@ class MapObservation {
   final String? authorPseudonym;
   final String? sex;
   final double score;
-  final bool blurred;
 }
 
 @immutable
@@ -84,7 +80,6 @@ class MapNest {
     required this.status,
     required this.seasonYear,
     this.authorPseudonym,
-    this.blurred = false,
   });
 
   factory MapNest.fromJson(Map<String, dynamic> json) => MapNest(
@@ -95,7 +90,6 @@ class MapNest {
     status: json['status'] as String? ?? 'suspected',
     seasonYear: (json['season_year'] as num?)?.toInt() ?? 0,
     authorPseudonym: json['author_pseudonym'] as String?,
-    blurred: json['location_precision'] == 'blurred',
   );
 
   factory MapNest.fromRow(Nest n) => MapNest(
@@ -106,7 +100,6 @@ class MapNest {
     status: n.status,
     seasonYear: n.seasonYear,
     authorPseudonym: n.authorPseudonym,
-    blurred: n.locationPrecision == 'blurred',
   );
 
   final String id;
@@ -116,7 +109,6 @@ class MapNest {
   final String status;
   final int seasonYear;
   final String? authorPseudonym;
-  final bool blurred;
 }
 
 @immutable
@@ -177,7 +169,6 @@ class MapData {
     this.sectors = const [],
     this.fetchedAt,
     this.fromCache = false,
-    this.blurGridM = 5000,
   });
 
   final List<MapObservation> observations;
@@ -185,7 +176,6 @@ class MapData {
   final List<MapSector> sectors;
   final DateTime? fetchedAt;
   final bool fromCache;
-  final int blurGridM;
 }
 
 enum MapPeriod { all, d30, season, range }
@@ -196,7 +186,6 @@ class MapFilters {
     this.hiddenSpecies = const {},
     this.nestStatuses = const {...codes.nestStatuses},
     this.sectors = false,
-    this.blurCells = true,
     this.period = MapPeriod.all,
     this.from,
     this.to,
@@ -206,7 +195,6 @@ class MapFilters {
   final Set<String> hiddenSpecies;
   final Set<String> nestStatuses;
   final bool sectors;
-  final bool blurCells;
   final MapPeriod period;
   final DateTime? from;
   final DateTime? to;
@@ -216,7 +204,6 @@ class MapFilters {
     Set<String>? hiddenSpecies,
     Set<String>? nestStatuses,
     bool? sectors,
-    bool? blurCells,
     MapPeriod? period,
     Object? from = _keep,
     Object? to = _keep,
@@ -226,7 +213,6 @@ class MapFilters {
       hiddenSpecies: hiddenSpecies ?? this.hiddenSpecies,
       nestStatuses: nestStatuses ?? this.nestStatuses,
       sectors: sectors ?? this.sectors,
-      blurCells: blurCells ?? this.blurCells,
       period: period ?? this.period,
       from: identical(from, _keep) ? this.from : from as DateTime?,
       to: identical(to, _keep) ? this.to : to as DateTime?,

@@ -2,7 +2,7 @@ use super::util::*;
 use crate::app::AppState;
 use crate::auth::extract::AuthUser;
 use crate::domain::actor::Actor;
-use crate::domain::listing::{contains, prefix, push_nest_exact};
+use crate::domain::listing::{contains, prefix};
 use crate::domain::reference::SPECIES;
 use crate::error::{ApiError, ApiResult};
 use crate::moderation::HIDDEN_PSEUDONYM;
@@ -47,12 +47,7 @@ fn starts(value: &Option<String>, q: &str) -> bool {
         .is_some_and(|v| v.to_lowercase().starts_with(&q.to_lowercase()))
 }
 
-async fn observations(
-    conn: &mut SqliteConnection,
-    viewer: &Actor,
-    q: &str,
-    limit: i64,
-) -> ApiResult<Vec<Value>> {
+async fn observations(conn: &mut SqliteConnection, q: &str, limit: i64) -> ApiResult<Vec<Value>> {
     let mut qb = QueryBuilder::<Sqlite>::new(
         "SELECT o.id, o.species, o.observed_at, o.departement_code, o.breeding_index, o.author_id, o.sector_id, o.wing_tag_code, o.ring_number FROM observations o WHERE o.deleted_at IS NULL AND (o.wing_tag_code LIKE ",
     );
@@ -83,11 +78,6 @@ async fn observations(
                 None
             }
             .unwrap_or_else(|| id.chars().take(8).collect());
-            let author: Option<String> = r.get("author_id");
-            let sector: Option<String> = r.get("sector_id");
-            let exact = r.get::<i64, _>("breeding_index") < 3
-                || viewer.is_author(author.as_deref())
-                || viewer.privileged_on(sector.as_deref());
             json!({
                 "kind": "observation",
                 "id": id,
@@ -96,18 +86,13 @@ async fn observations(
                     Some(french_date(&r.get::<String, _>("observed_at"))),
                     r.get("departement_code"),
                 ),
-                "location_precision": if exact { "exact" } else { "blurred" },
+                "location_precision": "exact",
             })
         })
         .collect())
 }
 
-async fn nests(
-    conn: &mut SqliteConnection,
-    viewer: &Actor,
-    q: &str,
-    limit: i64,
-) -> ApiResult<Vec<Value>> {
+async fn nests(conn: &mut SqliteConnection, q: &str, limit: i64) -> ApiResult<Vec<Value>> {
     let mut qb = QueryBuilder::<Sqlite>::new(
         "SELECT n.id, n.species, n.season_year, n.nest_found_on, n.departement_code, n.author_id, n.sector_id, n.national_code, n.local_code, n.lieu_dit, n.male_tag_code, n.male_ring, n.female_tag_code, n.female_ring FROM nests n WHERE n.deleted_at IS NULL AND (",
     );
@@ -134,8 +119,6 @@ async fn nests(
             .push(" ESCAPE '\\'");
     }
     qb.push(" OR (");
-    push_nest_exact(&mut qb, viewer);
-    qb.push(" AND (");
     let c = contains(q);
     for (i, col) in ["national_code", "local_code", "lieu_dit", "commune_insee"]
         .iter()
@@ -148,39 +131,19 @@ async fn nests(
             .push_bind(c.clone())
             .push(" ESCAPE '\\'");
     }
-    qb.push("))) ORDER BY n.updated_at DESC, n.id DESC LIMIT ")
+    qb.push(")) ORDER BY n.updated_at DESC, n.id DESC LIMIT ")
         .push_bind(limit);
     let rows = qb.build().fetch_all(&mut *conn).await?;
     Ok(rows
         .iter()
         .map(|r| {
-            let author: Option<String> = r.get("author_id");
-            let sector: Option<String> = r.get("sector_id");
-            let exact =
-                viewer.is_author(author.as_deref()) || viewer.privileged_on(sector.as_deref());
             let species = species_label(&r.get::<String, _>("species"));
-            let tags: Vec<Option<String>> = [
-                "male_tag_code",
-                "male_ring",
-                "female_tag_code",
-                "female_ring",
-            ]
-            .iter()
-            .map(|c| r.get::<Option<String>, _>(*c))
-            .collect();
-            let tag = tags.iter().find(|t| starts(t, q)).cloned().flatten();
-            let label = if exact {
-                r.get::<Option<String>, _>("national_code")
-                    .or_else(|| r.get("local_code"))
-                    .or_else(|| r.get("lieu_dit"))
-                    .map(|c| format!("{species} · {c}"))
-                    .unwrap_or_else(|| species.to_string())
-            } else {
-                tag.map_or_else(
-                    || format!("Nid · {species}"),
-                    |t| format!("{species} · {t}"),
-                )
-            };
+            let label = r
+                .get::<Option<String>, _>("national_code")
+                .or_else(|| r.get("local_code"))
+                .or_else(|| r.get("lieu_dit"))
+                .map(|c| format!("{species} · {c}"))
+                .unwrap_or_else(|| species.to_string());
             let date = r
                 .get::<Option<String>, _>("nest_found_on")
                 .map(|d| french_date(&d))
@@ -190,7 +153,7 @@ async fn nests(
                 "id": r.get::<String, _>("id"),
                 "label": label,
                 "sublabel": sublabel(Some(date), r.get("departement_code")),
-                "location_precision": if exact { "exact" } else { "blurred" },
+                "location_precision": "exact",
             })
         })
         .collect())
@@ -281,8 +244,8 @@ pub async fn search(
     };
     let mut conn = state.pool.acquire().await?;
     let mut hits = Vec::new();
-    hits.extend(nests(&mut conn, &actor, &q, limit).await?);
-    hits.extend(observations(&mut conn, &actor, &q, limit).await?);
+    hits.extend(nests(&mut conn, &q, limit).await?);
+    hits.extend(observations(&mut conn, &q, limit).await?);
     hits.extend(users(&mut conn, &actor, &q, limit).await?);
     hits.extend(sectors(&mut conn, &q, limit).await?);
     hits.sort_by_key(|h| rank(h, &q));

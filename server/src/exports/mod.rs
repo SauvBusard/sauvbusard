@@ -2,7 +2,7 @@ pub mod public;
 
 use crate::app::AppState;
 use crate::auth::extract::AuthUser;
-use crate::domain::actor::{Actor, Role};
+use crate::domain::actor::Actor;
 use crate::domain::store;
 use crate::error::{ApiError, ApiResult};
 use crate::routes::util::{Params, flag, int, species};
@@ -75,7 +75,7 @@ async fn observations_csv(
 ) -> ApiResult<Response> {
     let filter = obs_filter(&p)?;
     let salt = salt(&state)?;
-    let rows = public::observations(&state.pool, state.blur_grid(), salt, &filter).await?;
+    let rows = public::observations(&state.pool, salt, &filter).await?;
     record(&state, &actor, "observations.csv", raw).await?;
     Ok(attachment(
         "text/csv; charset=utf-8",
@@ -92,7 +92,7 @@ async fn observations_geojson(
 ) -> ApiResult<Response> {
     let filter = obs_filter(&p)?;
     let salt = salt(&state)?;
-    let rows = public::observations(&state.pool, state.blur_grid(), salt, &filter).await?;
+    let rows = public::observations(&state.pool, salt, &filter).await?;
     record(&state, &actor, "observations.geojson", raw).await?;
     Ok(attachment(
         "application/geo+json",
@@ -114,51 +114,19 @@ async fn nests_csv(
         region: p.get("region").cloned(),
         departement: p.get("departement").cloned(),
         sector_id: p.get("sector_id").cloned(),
-        sectors: None,
         nest_id: None,
     };
-    let viewer = if exact {
-        match actor.role {
-            Role::Observer => return Err(ApiError::forbidden("forbidden")),
-            Role::Coordinator => filter.sectors = Some(actor.sectors.clone()),
-            Role::Admin => actor.require_admin_session()?,
-        }
-        if let Some(id) = p.get("nest_id") {
-            let sector: Option<Option<String>> = sqlx::query_scalar(
-                "SELECT sector_id FROM nests WHERE id = ? AND deleted_at IS NULL",
-            )
-            .bind(id)
-            .fetch_optional(&state.pool)
-            .await?;
-            let sector = sector.ok_or_else(ApiError::not_found)?;
-            if !actor.privileged_on(sector.as_deref()) {
-                return Err(ApiError::forbidden("forbidden"));
-            }
-            filter.nest_id = Some(id.clone());
-        }
-        actor.clone()
-    } else {
-        Actor::anonymous()
-    };
-    let salt = salt(&state)?;
-    let rows = public::nests(
-        &state.pool,
-        &viewer,
-        state.blur_grid(),
-        salt,
-        &filter,
-        exact,
-    )
-    .await?;
-    if exact {
-        let mut conn = state.pool.acquire().await?;
-        store::audit(&mut conn, &viewer, "export", &raw.unwrap_or_default()).await?;
-        if let Some(id) = &filter.nest_id {
-            store::audit(&mut conn, &viewer, "nest", id).await?;
-        }
-    } else {
-        record(&state, &actor, "nests.csv", raw).await?;
+    if let Some(id) = p.get("nest_id").filter(|_| exact) {
+        let found: Option<String> =
+            sqlx::query_scalar("SELECT id FROM nests WHERE id = ? AND deleted_at IS NULL")
+                .bind(id)
+                .fetch_optional(&state.pool)
+                .await?;
+        filter.nest_id = Some(found.ok_or_else(ApiError::not_found)?);
     }
+    let salt = salt(&state)?;
+    let rows = public::nests(&state.pool, salt, &filter, exact).await?;
+    record(&state, &actor, "nests.csv", raw).await?;
     Ok(attachment(
         "text/csv; charset=utf-8",
         "nests.csv",

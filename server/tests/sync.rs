@@ -317,10 +317,14 @@ async fn possible_duplicates_on_detail() {
     o["observed_at"] = json!("2026-05-14T10:00:00+02:00");
     let (s, _) = app.post("/observations", BOB, o).await;
     assert_eq!(s, StatusCode::CREATED);
-    let (_, v) = app.get(&format!("/observations/{id}"), BOB).await;
-    assert_eq!(v["possible_duplicate_ids"], json!([]));
-    let (_, v) = app.get(&format!("/observations/{id}"), ADMIN).await;
-    assert_eq!(v["possible_duplicate_ids"], json!([OBS_SENSITIVE]));
+    for user in [BOB, ADMIN] {
+        let (_, v) = app.get(&format!("/observations/{id}"), user).await;
+        assert_eq!(
+            v["possible_duplicate_ids"],
+            json!([OBS_SENSITIVE]),
+            "{user}"
+        );
+    }
     let (_, list) = app.get("/observations?limit=1", BOB).await;
     assert!(list["items"][0].get("possible_duplicate_ids").is_none());
 }

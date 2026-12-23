@@ -91,7 +91,7 @@
         <h2>Contenu des fichiers</h2>
         <ul>
           <li>Aucune donnée personnelle : ni pseudonyme, ni nom, ni contact, ni note libre.</li>
-          <li>Positions sensibles floutées au centre d’une maille de {formatInt((manifest?.blur_grid_m ?? 5000) / 1000)} km, les autres arrondies à environ 1 km.</li>
+          <li>Positions exactes, réservées aux membres vérifiés.</li>
           <li>Dates seulement, sans heure.</li>
           <li>Aucun média, seulement le nombre de photos.</li>
         </ul>

@@ -37,8 +37,8 @@ async fn record_of(
     match kind {
         Kind::Observation => obs::load(state, actor, id, false, true).await,
         Kind::Nest => nests::load_any(state, actor, id).await,
-        Kind::Visit => nests::load_child(state, actor, Child::Visit, id, true).await,
-        Kind::Chick => nests::load_child(state, actor, Child::Chick, id, true).await,
+        Kind::Visit => nests::load_child(state, Child::Visit, id, true).await,
+        Kind::Chick => nests::load_child(state, Child::Chick, id, true).await,
         Kind::Photo | Kind::Video => {
             let row = sqlx::query(sqlx::AssertSqlSafe(format!(
                 "SELECT * FROM {} WHERE id = ?",

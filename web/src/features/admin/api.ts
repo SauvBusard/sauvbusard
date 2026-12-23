@@ -116,7 +116,7 @@ export interface AdminEvent {
 export interface AuditEntry {
   actor_id: string;
   actor_pseudonym: string;
-  entity_type: 'observation' | 'nest' | 'export';
+  entity_type: 'export';
   entity_id: string;
   day: string;
   first_at: string;
@@ -242,4 +242,3 @@ export const EVENT_SHORT: Record<string, string> = {
   report_actioned: 'Signalement traité',
 };
 export const TARGET_LABEL: Record<string, string> = { user: 'Compte', sector: 'Secteur', ...TYPE_LABEL };
-export const ENTITY_LABEL: Record<string, string> = { observation: 'Observation', nest: 'Nid (position exacte)', export: 'Export' };

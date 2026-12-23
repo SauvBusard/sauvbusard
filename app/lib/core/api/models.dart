@@ -373,7 +373,6 @@ class Reference {
     required this.dataController,
     required this.privacyContactEmail,
     this.supportContact = '',
-    required this.blurGridM,
     required this.nestStatusTransitions,
     required this.departements,
     required this.raw,
@@ -397,7 +396,6 @@ class Reference {
       dataController: json['data_controller'] as String? ?? '',
       privacyContactEmail: json['privacy_contact_email'] as String? ?? '',
       supportContact: json['support_contact'] as String? ?? '',
-      blurGridM: (json['blur_grid_m'] as num?)?.toInt() ?? 5000,
       nestStatusTransitions: transitions,
       departements: [
         for (final d in (json['departements'] as List<dynamic>? ?? const []))
@@ -418,7 +416,6 @@ class Reference {
   final String dataController;
   final String privacyContactEmail;
   final String supportContact;
-  final int blurGridM;
   final Map<String, List<String>> nestStatusTransitions;
   final List<Departement> departements;
   final Map<String, dynamic> raw;

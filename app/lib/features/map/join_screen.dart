@@ -25,14 +25,12 @@ class JoinTarget {
     required this.lat,
     required this.lon,
     required this.species,
-    required this.joinable,
     required this.observedAt,
   });
 
   final double lat;
   final double lon;
   final String species;
-  final bool joinable;
   final DateTime observedAt;
 }
 
@@ -60,7 +58,6 @@ JoinTarget _fromRow(Observation o) => JoinTarget(
   lat: o.lat,
   lon: o.lon,
   species: o.species,
-  joinable: !(o.sensitive && o.locationPrecision == 'blurred'),
   observedAt: o.observedAt,
 );
 
@@ -68,9 +65,6 @@ JoinTarget _fromJson(Map<String, dynamic> json) => JoinTarget(
   lat: (json['lat'] as num).toDouble(),
   lon: (json['lon'] as num).toDouble(),
   species: json['species'] as String? ?? 'unknown',
-  joinable:
-      !((json['sensitive'] as bool? ?? false) &&
-          json['location_precision'] == 'blurred'),
   observedAt: DateTime.parse(json['observed_at'] as String),
 );
 
@@ -154,7 +148,7 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
   Widget build(BuildContext context) {
     final target = ref.watch(joinTargetProvider(widget.id));
     final data = target.value;
-    final ready = data != null && data.joinable;
+    final ready = data != null;
     return QaId(
       MapKeys.joinScreen,
       child: Column(
@@ -185,12 +179,6 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                   return SbEmptyState(
                     icon: Icons.search_off_rounded,
                     title: t.map.join.not_found,
-                  );
-                }
-                if (!data.joinable) {
-                  return SbEmptyState(
-                    icon: Icons.blur_on_rounded,
-                    title: t.map.join.blurred,
                   );
                 }
                 return _Compass(
