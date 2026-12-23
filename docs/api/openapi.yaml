@@ -808,6 +808,72 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /me/push-devices:
+    get:
+      tags: [me]
+      operationId: listPushDevices
+      description: |
+        The caller's push devices, newest first, never the token or endpoint. Admin accounts only (active, approved): 403 `forbidden` for any other role.
+      responses:
+        '200':
+          description: Devices
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PushDevice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [me]
+      operationId: registerPushDevice
+      description: |
+        Registers the device of an admin for the native notification "new registration awaiting validation" (owner decision 2026-12-23,
+        docs/architecture.md §8.9). Admin accounts only (active, approved; no 2FA session required): 403 `forbidden` for any other role.
+        `apns`: the APNs device token, 64 to 200 hexadecimal characters (stored lowercase). `fcm`: the Firebase Cloud Messaging registration token,
+        100 to 4096 characters among `A-Z a-z 0-9 _ : -`. Anything else: 422 `validation`, field `token`.
+        Upsert on (`platform`, `token`): the caller's own token again returns 200 with the same device, `app_version` and `last_used_at` refreshed;
+        a token held by another account is moved to the caller as a new device (201, new id; security event `push_device_removed` on the former holder).
+        At most 10 devices per account: 409 `device_limit_reached`. Security event `push_device_registered` (target `push_device`).
+        Devices are deleted with every session (password change or recovery, admin 2FA reset, suspension, rejection, deletion request),
+        when the role stops being admin, when the account is erased, and when the push service answers that the token is gone
+        (APNs 410 or 400 `BadDeviceToken` / `DeviceTokenNotForTopic`; FCM 404 `UNREGISTERED` or 400 `INVALID_ARGUMENT` on `message.token`).
+        Event: each registration (POST /auth/register, which always creates a `pending` account) sends asynchronously, after the response, one
+        notification to every device of every active admin, at most one per device per 60 seconds (see webhooks `registrationPendingApns` and
+        `registrationPendingFcm`). The content carries no personal data, only the number of pending accounts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushDeviceInput' }
+      responses:
+        '200':
+          description: Already registered by the caller; refreshed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushDevice' }
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushDevice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /me/push-devices/{id}:
+    delete:
+      tags: [me]
+      operationId: removePushDevice
+      description: Removes one of the caller's devices (security event `push_device_removed`); the app calls it before logging out. 404 for an unknown or foreign device.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /me/trash:
     get:
       tags: [me]
@@ -2632,6 +2698,45 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+webhooks:
+  registrationPendingApns:
+    post:
+      operationId: registrationPendingApns
+      description: |
+        Sent by the server to Apple APNs (`POST https://api.push.apple.com/3/device/{token}`, `api.sandbox.push.apple.com` when `APNS_ENV=sandbox`)
+        over HTTP/2 with `authorization: bearer <ES256 JWT>` (header `alg` ES256 and `kid` = `APNS_KEY_ID`; claims `iss` = `APNS_TEAM_ID`, `iat`;
+        renewed every 50 minutes), `apns-topic` = `APNS_TOPIC`, `apns-push-type: alert`, `apns-priority: 10`, `apns-collapse-id: registrations`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrationPendingApns' }
+      responses:
+        '200': { description: Accepted by APNs }
+        '400': { description: '`BadDeviceToken` or `DeviceTokenNotForTopic`: the device is deleted' }
+        '410': { description: '`Unregistered`: the device is deleted' }
+  registrationPendingFcm:
+    post:
+      operationId: registrationPendingFcm
+      description: |
+        Sent by the server to Firebase Cloud Messaging HTTP v1 (`POST https://fcm.googleapis.com/v1/projects/{project_id}/messages:send`,
+        `project_id` from `FCM_SERVICE_ACCOUNT_JSON`) with `authorization: Bearer <OAuth 2.0 access token>`. The access token comes from the
+        service account: JWT bearer grant (RS256, `kid` = `private_key_id`; claims `iss` = `client_email`, `scope`
+        `https://www.googleapis.com/auth/firebase.messaging`, `aud` = `token_uri`, `iat`, `exp` = `iat` + 3600) posted to
+        `https://oauth2.googleapis.com/token`, cached until 5 minutes before it expires, dropped on 401. No redirect is followed.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrationPendingFcm' }
+      responses:
+        '200': { description: Accepted by FCM }
+        '400': { description: '`INVALID_ARGUMENT` with a field violation on `message.token`: the device is deleted; other 400 keep it' }
+        '404': { description: '`UNREGISTERED`: the device is deleted' }
+        '429': { description: 'Quota exceeded: the device is kept' }
+
 components:
   securitySchemes:
     bearer:
@@ -2746,7 +2851,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Uniqueness (`pseudonym_taken`), last-write-wins (`stale`, with `server_record`), membership card (`membership_card_missing`, `membership_card_not_expected`)
+      description: Uniqueness (`pseudonym_taken`), last-write-wins (`stale`, with `server_record`), membership card (`membership_card_missing`, `membership_card_not_expected`), limits (`token_limit_reached`, `device_limit_reached`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2812,7 +2917,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, feedback_unavailable]
+          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, device_limit_reached, feedback_unavailable]
         detail: { type: string }
         errors:
           type: array
@@ -2932,15 +3037,84 @@ components:
         token: { type: string, pattern: '^sbp_[A-Za-z0-9_-]{43}$', description: 'Shown once, never stored in clear' }
         created_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
+    PushDevice:
+      type: object
+      required: [id, platform, created_at, last_used_at]
+      properties:
+        id: { type: string, format: uuid }
+        platform: { type: string, enum: [apns, fcm] }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, description: 'Last registration by the app or last notification accepted by the push service' }
+    PushDeviceInput:
+      type: object
+      required: [platform, token]
+      properties:
+        platform: { type: string, enum: [apns, fcm] }
+        token: { type: string, maxLength: 4096, description: 'apns: 64 to 200 hexadecimal characters; fcm: FCM registration token, 100 to 4096 characters among A-Z a-z 0-9 _ : -' }
+        app_version: { type: string, maxLength: 32 }
+    RegistrationPendingApns:
+      type: object
+      required: [aps, route, type, pending]
+      properties:
+        aps:
+          type: object
+          required: [alert, sound, thread-id]
+          properties:
+            alert:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string, const: SauvBusard }
+                body: { type: string, description: "`Nouvelle demande d'inscription : N en attente`" }
+            sound: { type: string, const: default }
+            thread-id: { type: string, const: registrations }
+        route: { type: string, const: '/admin/accounts?status=pending' }
+        type: { type: string, const: registration_pending }
+        pending: { type: integer, minimum: 0, description: Number of accounts with status pending }
+    RegistrationPendingFcm:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: object
+          required: [token, notification, data, android]
+          properties:
+            token: { type: string, description: The device FCM registration token }
+            notification:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string, const: SauvBusard }
+                body: { type: string, description: "`Nouvelle demande d'inscription : N en attente`" }
+            data:
+              type: object
+              description: FCM data values are strings
+              required: [route, type, pending]
+              properties:
+                route: { type: string, const: '/admin/accounts?status=pending' }
+                type: { type: string, const: registration_pending }
+                pending: { type: string, pattern: '^[0-9]+$', description: Number of pending accounts as a decimal string }
+            android:
+              type: object
+              required: [priority, collapse_key, notification]
+              properties:
+                priority: { type: string, const: high }
+                collapse_key: { type: string, const: registrations }
+                notification:
+                  type: object
+                  required: [tag, channel_id]
+                  properties:
+                    tag: { type: string, const: registrations }
+                    channel_id: { type: string, const: admin_registrations }
     SecurityEvent:
       type: object
       required: [kind, at, by_admin]
       properties:
-        kind: { type: string, enum: [registered, approved, rejected, suspended, reactivated, password_changed, password_recovered, password_reset_by_admin, reset_code_issued, recovery_codes_regenerated, mfa_enabled, mfa_disabled, mfa_reset_by_admin, role_changed, deletion_requested, deletion_cancelled, content_moderated, membership_card_requested, token_created, token_revoked] }
+        kind: { type: string, enum: [registered, approved, rejected, suspended, reactivated, password_changed, password_recovered, password_reset_by_admin, reset_code_issued, recovery_codes_regenerated, mfa_enabled, mfa_disabled, mfa_reset_by_admin, role_changed, deletion_requested, deletion_cancelled, content_moderated, membership_card_requested, token_created, token_revoked, push_device_registered, push_device_removed] }
         at: { type: string, format: date-time }
         by_admin: { type: boolean, description: 'The admin is not named to the user' }
         reason: { oneOf: [{ $ref: '#/components/schemas/ReportReason' }, { type: 'null' }], description: 'For content_moderated and suspended by moderation: statement of reason' }
-        target_type: { type: [string, 'null'], description: 'For content_moderated; `personal_token` for token_created and token_revoked (target_id = token id)' }
+        target_type: { type: [string, 'null'], description: 'For content_moderated; `personal_token` for token_created and token_revoked (target_id = token id); `push_device` for push_device_registered and push_device_removed (target_id = device id)' }
         target_id: { type: [string, 'null'] }
         membership_card_reason: { oneOf: [{ $ref: '#/components/schemas/MembershipCardReason' }, { type: 'null' }], description: 'For membership_card_requested' }
     AccountDeletion:
@@ -3334,6 +3508,7 @@ components:
         deletion_due_at: { type: [string, 'null'], format: date-time, description: 'Set during the account deletion grace period' }
         pending_approvals: { type: [integer, 'null'], description: 'Admins only: number of pending accounts (in-app banner); null otherwise' }
         open_reports: { type: [integer, 'null'], description: 'Admins only: number of targets with open reports (in-app banner); null otherwise' }
+        pending_feedback_media: { type: [integer, 'null'], description: 'Admins only: feedback attachments awaiting moderation (sidebar badge of « Retours »); null otherwise' }
         accepted_terms_version: { type: [string, 'null'] }
         terms_required: { type: boolean, description: 'True when the current community rules are not accepted; the app blocks until POST /me/terms' }
         membership_card: { $ref: '#/components/schemas/MembershipCard' }

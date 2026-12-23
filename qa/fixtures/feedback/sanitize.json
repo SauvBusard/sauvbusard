@@ -308,6 +308,21 @@
       "input": "Le nid de Zoé Exemple à 48.69214, 6.18432 n'apparaît plus\nÉtape 2 : ouvrir 26CP10175A",
       "expected": "Le nid de <pseudo> à <coord> n'apparaît plus\nÉtape 2 : ouvrir <code>",
       "mode": "text"
+    },
+    {
+      "name": "lignes répétées regroupées (nombres et couleurs ignorés)",
+      "input": "12:00:01.000 W console Style property fill-color #ff0000 unsupported\n12:00:02.500 W console Style property fill-color #00ff00 unsupported\n12:00:03.000 W console Style property fill-color rgb(1, 2, 3) unsupported\n12:00:04.000 I GET /api/v1/nests 200 12 ms\n12:00:05.000 E GET /api/v1/nests 503 15 ms",
+      "expected": "12:00:01.000 W console Style property fill-color #ff0000 unsupported (×3)\n12:00:04.000 I GET /api/v1/nests 200 12 ms\n12:00:05.000 E GET /api/v1/nests 503 15 ms"
+    },
+    {
+      "name": "compteur déjà présent additionné",
+      "input": "12:00:01.000 W console tuile manquante 14/8/5 (×4)\n12:00:09.000 W console tuile manquante 14/8/6",
+      "expected": "12:00:01.000 W console tuile manquante 14/8/5 (×5)"
+    },
+    {
+      "name": "répétitions non consécutives conservées",
+      "input": "12:00:01.000 W console avertissement 1\n12:00:02.000 I démarrage\n12:00:03.000 W console avertissement 2",
+      "expected": "12:00:01.000 W console avertissement 1\n12:00:02.000 I démarrage\n12:00:03.000 W console avertissement 2"
     }
   ]
 }

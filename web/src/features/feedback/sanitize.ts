@@ -79,10 +79,31 @@ export function sanitizeText(raw: string, names: readonly string[] = []): string
     .join('\n');
 }
 
+const REPEAT = / \(×(\d+)\)$/;
+
+export function similarityKey(line: string): string {
+  return line.replace(/#[0-9A-Fa-f]{3,8}\b|(?:rgba?|hsla?|RGBA?|HSLA?)\([^)]*\)/g, '#').replace(/[0-9]+/g, '0');
+}
+
+export function collapseRepeats(lines: readonly string[]): string[] {
+  const out: { text: string; key: string; count: number }[] = [];
+  for (const l of lines) {
+    const m = REPEAT.exec(l);
+    const text = m ? l.slice(0, m.index) : l;
+    const count = m ? Number(m[1]) || 1 : 1;
+    const key = similarityKey(text);
+    const last = out[out.length - 1];
+    if (last && last.key === key) last.count += count;
+    else out.push({ text, key, count });
+  }
+  return out.map((e) => (e.count > 1 ? `${e.text} (×${e.count})` : e.text));
+}
+
 export function sanitizeLogs(raw: string, names: readonly string[] = []): string {
   const byName = nameRules(names);
-  return splitLines(raw)
-    .slice(-MAX_LINES)
-    .map((l) => line(l, byName))
-    .join('\n');
+  return collapseRepeats(
+    splitLines(raw)
+      .slice(-MAX_LINES)
+      .map((l) => line(l, byName)),
+  ).join('\n');
 }

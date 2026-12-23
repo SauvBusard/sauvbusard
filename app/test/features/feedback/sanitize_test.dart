@@ -8,7 +8,9 @@ void main() {
   final fixture = jsonDecode(
     File('../qa/fixtures/feedback/sanitize.json').readAsStringSync(),
   ) as Map<String, dynamic>;
-  final names = [for (final n in fixture['names'] as List<dynamic>) n as String];
+  final names = [
+    for (final n in fixture['names'] as List<dynamic>) n as String,
+  ];
 
   group('jeu partagé', () {
     for (final c in fixture['cases'] as List<dynamic>) {
@@ -25,11 +27,14 @@ void main() {
   });
 
   test('garde les 300 dernières lignes', () {
-    final raw = [for (var i = 0; i < 400; i++) 'ligne $i\n'].join();
+    final raw = [
+      for (var i = 0; i < 400; i++)
+        'ligne $i ${i.isOdd ? 'impaire' : 'paire'}\n',
+    ].join();
     final lines = sanitizeLogs(raw).split('\n');
     expect(lines, hasLength(feedbackMaxLines));
-    expect(lines.first, 'ligne 100');
-    expect(lines.last, 'ligne 399');
+    expect(lines.first, 'ligne 100 paire');
+    expect(lines.last, 'ligne 399 impaire');
   });
 
   test('tronque les lignes longues', () {

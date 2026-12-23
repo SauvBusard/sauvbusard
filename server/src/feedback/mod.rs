@@ -285,10 +285,12 @@ mod tests {
     #[test]
     fn logs_keep_the_tail_within_the_issue_budget() {
         let filler = "ab ".repeat(130);
-        let raw: String = (0..300).map(|i| format!("{i:03} {filler}\n")).collect();
+        let raw: String = (0..300)
+            .map(|i| format!("{i:03}{} {filler}\n", if i % 2 == 0 { "p" } else { "i" }))
+            .collect();
         let out = clean_logs(&raw, &[]);
         assert!(out.chars().count() <= LOGS_MAX_ISSUE_CHARS);
-        assert!(out.ends_with(&format!("299 {filler}")));
+        assert!(out.ends_with(&format!("299i {filler}")));
         assert!(out.starts_with(|c: char| c.is_ascii_digit()));
     }
 

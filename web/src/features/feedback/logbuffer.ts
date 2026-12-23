@@ -1,3 +1,5 @@
+import { similarityKey } from './sanitize';
+
 export const LOG_CAPACITY = 300;
 
 const lines: string[] = [];
@@ -7,8 +9,21 @@ function stamp(at: Date): string {
   return `${p(at.getHours())}:${p(at.getMinutes())}:${p(at.getSeconds())}.${p(at.getMilliseconds(), 3)}`;
 }
 
+let lastKey = '';
+let repeats = 1;
+
 export function log(level: 'I' | 'W' | 'E', message: string, at = new Date()): void {
-  lines.push(`${stamp(at)} ${level} ${message.replace(/[\r\n]+/g, ' ')}`);
+  const body = `${level} ${message.replace(/[\r\n]+/g, ' ')}`;
+  const key = similarityKey(body);
+  const previous = lines[lines.length - 1];
+  if (previous !== undefined && key === lastKey) {
+    repeats += 1;
+    lines[lines.length - 1] = `${previous.replace(/ \(×\d+\)$/, '')} (×${repeats})`;
+    return;
+  }
+  lastKey = key;
+  repeats = 1;
+  lines.push(`${stamp(at)} ${body}`);
   if (lines.length > LOG_CAPACITY) lines.splice(0, lines.length - LOG_CAPACITY);
 }
 
@@ -18,6 +33,8 @@ export function logText(): string {
 
 export function clearLog(): void {
   lines.length = 0;
+  lastKey = '';
+  repeats = 1;
 }
 
 function routeOf(input: string): string {

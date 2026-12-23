@@ -116,6 +116,8 @@ final apiClientProvider = Provider<ApiClient>(
 
 const _ownerKey = 'owner_id';
 
+final logoutHooksProvider = Provider<List<Future<void> Function()>>((ref) => []);
+
 class SessionController extends Notifier<SessionState> {
   StreamSubscription<void>? _lostSub;
 
@@ -272,6 +274,9 @@ class SessionController extends Notifier<SessionState> {
   }
 
   Future<void> logout() async {
+    for (final hook in [...ref.read(logoutHooksProvider)]) {
+      await hook();
+    }
     final store = ref.read(tokenStoreProvider);
     final refreshToken = await store.readRefreshToken();
     if (refreshToken != null) {

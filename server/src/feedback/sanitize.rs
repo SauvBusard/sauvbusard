@@ -163,15 +163,50 @@ pub fn sanitize_text(raw: &str, names: &[&str]) -> String {
         .join("\n")
 }
 
+static REPEAT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r" \(×([0-9]+)\)$").expect("repeat"));
+static COLOUR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"#[0-9A-Fa-f]{3,8}(?-u:\b)|(?i:rgba?|hsla?)\([^)]*\)").expect("colour")
+});
+static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[0-9]+").expect("number"));
+
+fn similarity_key(line: &str) -> String {
+    NUMBER
+        .replace_all(&COLOUR.replace_all(line, "#"), "0")
+        .into_owned()
+}
+
+pub fn collapse_repeats(lines: Vec<String>) -> Vec<String> {
+    let mut out: Vec<(String, String, u64)> = Vec::new();
+    for l in lines {
+        let (text, count) = match REPEAT.captures(&l) {
+            Some(c) => (
+                l[..c.get(0).expect("match").start()].to_string(),
+                c[1].parse().unwrap_or(1),
+            ),
+            None => (l.clone(), 1),
+        };
+        let key = similarity_key(&text);
+        match out.last_mut() {
+            Some(last) if last.1 == key => last.2 += count,
+            _ => out.push((text, key, count)),
+        }
+    }
+    out.into_iter()
+        .map(|(text, _, n)| {
+            if n > 1 {
+                format!("{text} (×{n})")
+            } else {
+                text
+            }
+        })
+        .collect()
+}
+
 pub fn sanitize_logs(raw: &str, names: &[&str]) -> String {
     let rules = name_rules(names);
     let lines: Vec<&str> = raw.lines().collect();
     let start = lines.len().saturating_sub(MAX_LINES);
-    lines[start..]
-        .iter()
-        .map(|l| line(l, &rules))
-        .collect::<Vec<_>>()
-        .join("\n")
+    collapse_repeats(lines[start..].iter().map(|l| line(l, &rules)).collect()).join("\n")
 }
 
 #[cfg(test)]
@@ -207,12 +242,19 @@ mod tests {
 
     #[test]
     fn keeps_the_last_lines_only() {
-        let raw: String = (0..400).map(|i| format!("ligne {i}\n")).collect();
+        let raw: String = (0..400)
+            .map(|i| {
+                format!(
+                    "ligne {i} {}\n",
+                    if i % 2 == 0 { "paire" } else { "impaire" }
+                )
+            })
+            .collect();
         let out = sanitize_logs(&raw, &[]);
         let lines: Vec<&str> = out.lines().collect();
         assert_eq!(lines.len(), MAX_LINES);
-        assert_eq!(lines[0], "ligne 100");
-        assert_eq!(lines[MAX_LINES - 1], "ligne 399");
+        assert_eq!(lines[0], "ligne 100 paire");
+        assert_eq!(lines[MAX_LINES - 1], "ligne 399 impaire");
     }
 
     #[test]

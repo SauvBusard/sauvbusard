@@ -52,6 +52,12 @@ pub enum PhotoStoreKind {
     S3,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ApnsEnv {
+    Production,
+    Sandbox,
+}
+
 #[derive(Args, Debug, Clone)]
 pub struct Config {
     #[arg(long, env = "BIND_ADDR", default_value = "0.0.0.0:8787")]
@@ -158,6 +164,24 @@ pub struct Config {
         default_value = "https://api.github.com"
     )]
     pub feedback_github_api: String,
+    #[arg(long, env = "APNS_KEY_P8", hide_env_values = true)]
+    pub apns_key_p8: Option<String>,
+    #[arg(long, env = "APNS_KEY_ID")]
+    pub apns_key_id: Option<String>,
+    #[arg(long, env = "APNS_TEAM_ID")]
+    pub apns_team_id: Option<String>,
+    #[arg(long, env = "APNS_TOPIC", default_value = "org.sauvbusard.app")]
+    pub apns_topic: String,
+    #[arg(long, env = "APNS_ENV", value_enum, default_value = "production")]
+    pub apns_env: ApnsEnv,
+    #[arg(long, env = "APNS_BASE_URL")]
+    pub apns_base_url: Option<String>,
+    #[arg(long, env = "FCM_SERVICE_ACCOUNT_JSON", hide_env_values = true)]
+    pub fcm_service_account_json: Option<String>,
+    #[arg(long, env = "FCM_BASE_URL")]
+    pub fcm_base_url: Option<String>,
+    #[arg(long, env = "FCM_TOKEN_URL")]
+    pub fcm_token_url: Option<String>,
 }
 
 impl Config {

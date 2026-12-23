@@ -12,6 +12,7 @@ pub mod geo;
 pub mod media;
 pub mod moderation;
 pub mod photos;
+pub mod push;
 pub mod retention;
 pub mod routes;
 pub mod seed;

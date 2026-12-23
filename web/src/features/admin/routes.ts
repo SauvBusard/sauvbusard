@@ -91,7 +91,7 @@ export const routes: RouteDef[] = [
     crumbs: [{ label: 'Administration', path: '/admin' }, { label: 'Retours' }],
     access: 'admin',
     narrowOk: true,
-    nav: { group: 'admin', icon: MessageSquareTextIcon, order: 95, label: 'Retours', testid: TID.nav.feedback },
+    nav: { group: 'admin', icon: MessageSquareTextIcon, order: 95, label: 'Retours', testid: TID.nav.feedback, count: 'feedback' },
   },
   {
     path: '/admin/journal',

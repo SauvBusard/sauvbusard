@@ -19,6 +19,7 @@
     rejectFeedbackMedia,
     type FeedbackMedia,
   } from './api';
+  import { manager } from '../../lib/session/index.svelte';
   import { TID } from './testids';
   import './admin.css';
 
@@ -62,6 +63,7 @@
         shown = null;
       }
       await media.refresh();
+      void manager.reloadMe();
     } catch (e) {
       error = adminMessage(e);
     } finally {

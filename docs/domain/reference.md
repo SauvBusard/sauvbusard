@@ -291,6 +291,22 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 | `registration_closed` | 503 | inscriptions fermées par configuration |
 | `membership_card_missing` | 409 | validation d'un compte `pending` sans carte d'adhérent acceptable (état `missing` ou `requested`) alors que `REGISTRATION_REQUIRES_MEMBERSHIP_CARD` est actif |
 | `membership_card_not_expected` | 409 | envoi d'une carte par un compte qui n'en attend pas (état `not_required`, compte ni `pending` ni `active`) |
+| `device_limit_reached` | 409 | enregistrement d'un 11e appareil de notification push par un administrateur |
+
+### Notifications push des administrateurs
+
+Décision du propriétaire du 2026-12-23 : chaque nouvelle inscription (compte `pending`) prévient les administrateurs par une notification native sur leur téléphone. Mise en œuvre : `docs/architecture.md` §8.9.
+
+| Règle | Valeur |
+|---|---|
+| Qui | comptes `admin` `active` seulement (403 `forbidden` sinon) ; l'administrateur active les notifications depuis l'app mobile |
+| Plateformes | `apns` (iOS, Apple Push Notification service) ; `fcm` (Android, Firebase Cloud Messaging) ; tous deux appelés directement par le serveur |
+| Jeton | `apns` : 64 à 200 caractères hexadécimaux ; `fcm` : jeton d'enregistrement FCM, 100 à 4096 caractères parmi `A-Z a-z 0-9 _ : -` ; sinon 422 `validation` (champ `token`) |
+| Nombre | 10 appareils par compte au plus (409 `device_limit_reached`) ; un même jeton n'appartient qu'à un compte (le dernier qui l'enregistre) |
+| Contenu | titre « SauvBusard », texte « Nouvelle demande d'inscription : N en attente » (N = comptes en attente), lien `/admin/accounts?status=pending` ; aucune donnée personnelle (ni pseudonyme ni carte) |
+| Fréquence | au plus une notification par appareil et par 60 s ; une rafale d'inscriptions n'en envoie qu'une |
+| Effacement | à la déconnexion (l'app supprime l'appareil), à la perte du rôle admin, à la suspension, au refus, à la demande de suppression, au changement ou à la récupération du mot de passe, quand le service de notification déclare le jeton invalide, et avec le compte |
+| Journal de sécurité | `push_device_registered`, `push_device_removed` (cible `push_device`) |
 
 ### Carte d'adhérent LPO
 
@@ -513,12 +529,13 @@ Tout compte connecté (actif ou en attente de validation, pour pouvoir signaler 
 | Réponse | 201 `{reference, url}` (numéro et lien du ticket public) |
 | Après envoi | « Merci ! Retour n° {reference} envoyé. » et lien « Voir le ticket » |
 | Hors ligne (app) | le retour et ses médias sont gardés dans la file locale et envoyés aux déclencheurs de synchronisation habituels (retour du réseau, ouverture, bouton) ; « Retour enregistré : il sera envoyé dès le retour du réseau. » |
+| Tableau de bord | pastille sur « Retours » dans la barre latérale du site : nombre de pièces jointes en attente (`Me.pending_feedback_media`, administrateurs seulement) |
 | Suivi par l'association | tables serveur `feedback_reports` (identifiant, compte, numéro, lien, corps publié sans médias, catégorie, origine, date) et `feedback_media` (état `pending`, `approved`, `rejected`, `expired`) visibles des seuls administrateurs (« Retours » du tableau de bord, seul endroit où l'empreinte `r-…` est reliée à un pseudonyme) ; effacées avec le compte ; lignes de plus de 12 mois purgées |
 | Effacement | la suppression du compte efface nos lignes et les pièces jointes en attente ; le ticket public est déjà anonyme et reste ; un fichier publié est retiré sur demande (procédure dans `docs/deploy/coolify.md`) |
 
 ### Désensibilisation (journal, contexte, description, étapes)
 
-Appliquée ligne par ligne, dans cet ordre, à l'identique par l'app (`app/lib/features/feedback/sanitize.dart`), le site (`web/src/features/feedback/sanitize.ts`) et le serveur (`server/src/feedback/sanitize.rs`), contrôlée par le jeu partagé `qa/fixtures/feedback/sanitize.json`. Fins de ligne `\r\n` ramenées à `\n` ; seules les 300 dernières lignes sont gardées, chacune tronquée à 500 points de code avant les règles. Le journal ne contient de toute façon jamais de corps de requête ou de réponse : une requête y est notée par sa méthode, son modèle de route, son statut et sa durée.
+Appliquée ligne par ligne, dans cet ordre, à l'identique par l'app (`app/lib/features/feedback/sanitize.dart`), le site (`web/src/features/feedback/sanitize.ts`) et le serveur (`server/src/feedback/sanitize.rs`), contrôlée par le jeu partagé `qa/fixtures/feedback/sanitize.json`. Fins de ligne `\r\n` ramenées à `\n` ; seules les 300 dernières lignes sont gardées, chacune tronquée à 500 points de code avant les règles. Après les règles, les lignes consécutives semblables (identiques une fois les nombres remplacés par `0` et les couleurs `#rgb…`, `rgb()`, `rgba()`, `hsl()`, `hsla()` par `#`) sont regroupées en une seule, la première, suivie de ` (×N)` ; un compteur ` (×N)` déjà présent en fin de ligne est additionné. Les tampons de l'app et du site regroupent de même à l'écriture, pour que des avertissements répétés (cartographie) ne remplissent pas les 300 lignes. Le journal ne contient de toute façon jamais de corps de requête ou de réponse : une requête y est notée par sa méthode, son modèle de route, son statut et sa durée.
 
 | # | Motif (expression régulière, `i` = insensible à la casse) | Remplacement |
 |---|---|---|

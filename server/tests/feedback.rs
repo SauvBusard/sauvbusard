@@ -443,6 +443,11 @@ async fn admin_approves_or_rejects_pending_attachments() {
     let (app, fake) = app_with_fake().await;
     full_report(&app).await;
     let before = fake.requests().len();
+    assert_eq!(app.get("/me", ADMIN).await.1["pending_feedback_media"], 2);
+    assert_eq!(
+        app.get("/me", ALICE).await.1["pending_feedback_media"],
+        Value::Null
+    );
 
     assert_eq!(
         app.get("/admin/feedback/media", ALICE).await.0,
@@ -552,6 +557,7 @@ async fn admin_approves_or_rejects_pending_attachments() {
         app.get("/admin/feedback/media", ADMIN).await.1["items"],
         json!([])
     );
+    assert_eq!(app.get("/me", ADMIN).await.1["pending_feedback_media"], 0);
     assert_no_leak(&fake);
 }
 
@@ -913,4 +919,51 @@ async fn reports_follow_the_account_and_expire_after_a_year() {
         .unwrap();
     assert_eq!(report.feedback_reports, 1);
     assert_eq!(app.count("SELECT COUNT(*) FROM feedback_reports").await, 0);
+}
+
+#[tokio::test]
+async fn migration_0017_chains_from_the_previous_migration() {
+    let migrator = sqlx::migrate!("./migrations");
+    let previous = migrator
+        .iter()
+        .map(|m| m.version)
+        .filter(|v| *v < 17)
+        .max()
+        .expect("a migration before 0017");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let pool = sauvbusard_server::db::connect(&format!("sqlite://{}/old.db", dir.path().display()))
+        .await
+        .expect("db");
+    migrator
+        .run_to(previous, &pool)
+        .await
+        .expect("migrate to previous");
+    sqlx::query("INSERT INTO users (id, pseudonym, password_hash, role, status, created_at, updated_at, last_seen_at) VALUES ('u-old', 'ancien', 'x', 'observer', 'active', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')")
+        .execute(&pool)
+        .await
+        .expect("user");
+    sauvbusard_server::db::migrate(&pool)
+        .await
+        .expect("migrate to latest");
+    sqlx::query("INSERT INTO feedback_reports (id, account_id, issue_number, issue_url, issue_body, category, surface, created_at) VALUES ('f1', 'u-old', 1, 'u', 'b', 'bug', 'app', '2026-03-01T00:00:00.000Z')")
+        .execute(&pool)
+        .await
+        .expect("report");
+    sqlx::query("INSERT INTO feedback_media (id, feedback_id, position, kind, status, storage_key, bytes, created_at) VALUES ('m1', 'f1', 1, 'photo', 'pending', 'k', 1, '2026-03-01T00:00:00.000Z')")
+        .execute(&pool)
+        .await
+        .expect("media");
+    let bad = sqlx::query("INSERT INTO feedback_media (id, feedback_id, position, kind, status, bytes, created_at) VALUES ('m2', 'f1', 2, 'photo', 'published', 1, '2026-03-01T00:00:00.000Z')")
+        .execute(&pool)
+        .await;
+    assert!(bad.is_err());
+    sqlx::query("DELETE FROM users WHERE id = 'u-old'")
+        .execute(&pool)
+        .await
+        .expect("delete");
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM feedback_media")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
 }

@@ -82,6 +82,7 @@ fn title(code: &str) -> &'static str {
         "upload_checksum_mismatch" => "Upload checksum mismatch",
         "token_limit_reached" => "Personal access token limit reached",
         "feedback_unavailable" => "Feedback unavailable",
+        "device_limit_reached" => "Push device limit reached",
         _ => "Internal error",
     }
 }

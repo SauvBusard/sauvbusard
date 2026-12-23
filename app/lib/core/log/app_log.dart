@@ -3,9 +3,17 @@ import 'dart:collection';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+final _colour = RegExp(
+  r'#[0-9A-Fa-f]{3,8}\b|(?:rgba?|hsla?|RGBA?|HSLA?)\([^)]*\)',
+);
+final _number = RegExp(r'[0-9]+');
+
+String similarityKey(String line) =>
+    line.replaceAll(_colour, '#').replaceAll(_number, '0');
+
 class AppLog {
   AppLog({this.capacity = 300, DateTime Function()? now})
-      : _now = now ?? DateTime.now;
+    : _now = now ?? DateTime.now;
 
   static final instance = AppLog();
 
@@ -24,14 +32,32 @@ class AppLog {
         '${two(t.hour)}:${two(t.minute)}:${two(t.second)}.${t.millisecond.toString().padLeft(3, '0')}';
     for (final part in message.split('\n')) {
       if (part.trim().isEmpty) continue;
-      _lines.addLast('$stamp $level $part');
+      final body = '$level $part';
+      final key = similarityKey(body);
+      if (_lines.isNotEmpty && key == _lastKey) {
+        _repeats += 1;
+        final previous = _lines.removeLast().replaceFirst(_counter, '');
+        _lines.addLast('$previous (×$_repeats)');
+        continue;
+      }
+      _lastKey = key;
+      _repeats = 1;
+      _lines.addLast('$stamp $body');
       while (_lines.length > capacity) {
         _lines.removeFirst();
       }
     }
   }
 
-  void clear() => _lines.clear();
+  static final _counter = RegExp(r' \(×\d+\)$');
+  String _lastKey = '';
+  int _repeats = 1;
+
+  void clear() {
+    _lines.clear();
+    _lastKey = '';
+    _repeats = 1;
+  }
 }
 
 bool _installed = false;
@@ -62,9 +88,8 @@ final _uuidSegment = RegExp(
 );
 final _numberSegment = RegExp(r'/\d+(?=/|$)');
 
-String routeTemplate(String path) => path
-    .replaceAll(_uuidSegment, '/{id}')
-    .replaceAll(_numberSegment, '/{id}');
+String routeTemplate(String path) =>
+    path.replaceAll(_uuidSegment, '/{id}').replaceAll(_numberSegment, '/{id}');
 
 class AppLogInterceptor extends Interceptor {
   AppLogInterceptor([AppLog? log]) : _log = log ?? AppLog.instance;
@@ -80,7 +105,9 @@ class AppLogInterceptor extends Interceptor {
 
   void _record(RequestOptions options, int? status) {
     final start = options.extra[_startKey] as int?;
-    final ms = start == null ? 0 : DateTime.now().millisecondsSinceEpoch - start;
+    final ms = start == null
+        ? 0
+        : DateTime.now().millisecondsSinceEpoch - start;
     final level = status == null || status >= 500
         ? 'E'
         : status >= 400
@@ -93,7 +120,10 @@ class AppLogInterceptor extends Interceptor {
   }
 
   @override
-  void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
+  void onResponse(
+    Response<dynamic> response,
+    ResponseInterceptorHandler handler,
+  ) {
     _record(response.requestOptions, response.statusCode);
     handler.next(response);
   }

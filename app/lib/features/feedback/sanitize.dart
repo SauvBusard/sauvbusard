@@ -1,11 +1,13 @@
 import 'dart:convert';
 
+import '../../core/log/app_log.dart' show similarityKey;
+
 const feedbackMaxLines = 300;
 const feedbackMaxLineChars = 500;
 
 class _Rule {
   _Rule(String pattern, this.replacement, {bool insensitive = false})
-      : re = RegExp(pattern, caseSensitive: !insensitive);
+    : re = RegExp(pattern, caseSensitive: !insensitive);
 
   final RegExp re;
   final String replacement;
@@ -27,7 +29,11 @@ final List<_Rule> _rules = [
     r'$1: <secret>',
     insensitive: true,
   ),
-  _Rule(r'\bbearer\s+[A-Za-z0-9._~+/=-]+', 'Bearer <secret>', insensitive: true),
+  _Rule(
+    r'\bbearer\s+[A-Za-z0-9._~+/=-]+',
+    'Bearer <secret>',
+    insensitive: true,
+  ),
   _Rule(r'\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?', '<secret>'),
   _Rule(r'\bsbp_[A-Za-z0-9_-]+', '<secret>'),
   _Rule(
@@ -67,7 +73,10 @@ final List<_Rule> _rules = [
   _Rule(r'\+\d{1,3}([\s.-]?\d){7,14}\b', '<phone>'),
   _Rule(r'\b\d{1,3}(\.\d{1,3}){3}\b', '<ip>'),
   _Rule(r'\b([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b', '<ip>'),
-  _Rule(r'\b([0-9A-Fa-f]{1,4}:)+:([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4})*)?', '<ip>'),
+  _Rule(
+    r'\b([0-9A-Fa-f]{1,4}:)+:([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4})*)?',
+    '<ip>',
+  ),
   _Rule(
     r'''\d{1,3}\s*°\s*\d{1,2}\s*['′’]\s*(\d{1,2}([.,]\d+)?\s*("|″|”|''))?\s*[NSEOW]?''',
     '<coord>',
@@ -138,11 +147,38 @@ List<String> _splitLines(String raw) {
 String sanitizeLine(String raw, {Iterable<String> names = const []}) =>
     _line(raw, _nameRules(names));
 
+final _repeat = RegExp(r' \(×(\d+)\)$');
+List<String> collapseRepeats(Iterable<String> lines) {
+  final texts = <String>[];
+  final keys = <String>[];
+  final counts = <int>[];
+  for (final l in lines) {
+    final m = _repeat.firstMatch(l);
+    final text = m == null ? l : l.substring(0, m.start);
+    final count = m == null ? 1 : int.tryParse(m.group(1)!) ?? 1;
+    final key = similarityKey(text);
+    if (keys.isNotEmpty && keys.last == key) {
+      counts[counts.length - 1] += count;
+    } else {
+      texts.add(text);
+      keys.add(key);
+      counts.add(count);
+    }
+  }
+  return [
+    for (var i = 0; i < texts.length; i++)
+      counts[i] > 1 ? '${texts[i]} (×${counts[i]})' : texts[i],
+  ];
+}
+
 String sanitizeLogs(String raw, {Iterable<String> names = const []}) {
   final rules = _nameRules(names);
   final lines = _splitLines(raw);
-  final start = lines.length > feedbackMaxLines ? lines.length - feedbackMaxLines : 0;
-  return [for (final l in lines.skip(start)) _line(l, rules)].join('\n');
+  final start = lines.length > feedbackMaxLines
+      ? lines.length - feedbackMaxLines
+      : 0;
+  return collapseRepeats([for (final l in lines.skip(start)) _line(l, rules)])
+      .join('\n');
 }
 
 String sanitizeText(String raw, {Iterable<String> names = const []}) {

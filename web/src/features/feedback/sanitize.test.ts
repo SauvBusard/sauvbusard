@@ -16,11 +16,11 @@ describe('sanitizeLogs (jeu partagé)', () => {
 
 describe('sanitizeLogs', () => {
   it('keeps the last 300 lines', () => {
-    const raw = Array.from({ length: 400 }, (_, i) => `ligne ${i}\n`).join('');
+    const raw = Array.from({ length: 400 }, (_, i) => `ligne ${i} ${i % 2 ? 'impaire' : 'paire'}\n`).join('');
     const lines = sanitizeLogs(raw).split('\n');
     expect(lines).toHaveLength(MAX_LINES);
-    expect(lines[0]).toBe('ligne 100');
-    expect(lines.at(-1)).toBe('ligne 399');
+    expect(lines[0]).toBe('ligne 100 paire');
+    expect(lines.at(-1)).toBe('ligne 399 impaire');
   });
 
   it('truncates long lines by code point', () => {
