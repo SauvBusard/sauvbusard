@@ -372,7 +372,7 @@ jobs:
         if: matrix.name == 'web'
         run: |
           docker run -d --name web -p 18080:8080 -e APPLE_TEAM_ID=ABCDE12345 -e ANDROID_PLAY_SIGNING_SHA256=AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99 sauvbusard-web:ci
-          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:18080/healthz
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:18080/healthz || { docker logs web; exit 1; }
           fetch() { curl -fsS -o "$2" -w '%{content_type}' "http://127.0.0.1:18080/.well-known/$1"; }
           [ "$(fetch apple-app-site-association aasa.json)" = "application/json" ]
           jq -e '.webcredentials.apps == ["ABCDE12345.org.sauvbusard.app"]' aasa.json
