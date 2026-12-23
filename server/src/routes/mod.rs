@@ -269,6 +269,7 @@ pub fn app(state: AppState) -> Router {
         .nest(
             "/api/v1",
             api(&state)
+                .layer(from_fn_with_state(state.clone(), crate::auth::pat::gate))
                 .layer(axum::middleware::from_fn(drain::drain_unread_body))
                 .layer(axum::middleware::map_response(security_headers)),
         )

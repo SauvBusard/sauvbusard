@@ -1,16 +1,16 @@
 # sauvbusard-mcp
 
-Serveur MCP local (stdio) qui aide un assistant IA (Claude, Codex, Mistral Vibe) à écrire et exécuter des requêtes SQL DuckDB sur les données de suivi SauvBusard.
+Serveur MCP local (stdio) qui aide un assistant IA (Claude, Codex, Mistral Vibe) à écrire et exécuter des requêtes SQL DuckDB sur les données de suivi SauvBusard et, avec un jeton autorisé à modifier, à gérer vos observations et vos nids avec exactement vos droits dans l'application.
 
-L'accès aux données est réservé aux membres inscrits et validés par un administrateur. Il faut un jeton d'accès personnel en lecture seule : site SauvBusard, Compte > Sécurité > Jetons d'accès (valable 90 jours par défaut, révocable).
+L'accès aux données est réservé aux membres inscrits et validés par un administrateur. Il faut un jeton d'accès personnel : site SauvBusard, Compte > Sécurité > Jetons d'accès (valable 90 jours par défaut, révocable). En lecture seule par défaut ; cochez « Autoriser la modification de mes données (MCP) » pour les outils d'écriture.
 
-Le serveur tourne sur votre machine : il télécharge les fichiers du snapshot avec votre jeton, les garde en cache local et exécute les requêtes localement. Rien n'est envoyé ailleurs qu'au serveur SauvBusard (téléchargement) et au site (lecture du guide). Les résultats que l'assistant lit sont en revanche transmis au fournisseur d'IA que vous avez choisi : ne demandez que des agrégats.
+Le serveur tourne sur votre machine : il télécharge les fichiers du snapshot avec votre jeton, les garde en cache local et exécute les requêtes localement. Les lectures en direct et les modifications passent par l'API REST du serveur SauvBusard, jamais par le snapshot. Rien n'est envoyé ailleurs qu'au serveur SauvBusard et au site (lecture du guide). Les résultats que l'assistant lit, positions exactes comprises, sont en revanche transmis au fournisseur d'IA que vous avez choisi, sous votre responsabilité : n'en demandez pas plus que nécessaire.
 
 ## Installer
 
 Prérequis : Node.js 20 ou plus.
 
-- Version publiée : `npx -y https://github.com/SauvBusard/sauvbusard/releases/download/mcp-v0.1.0/sauvbusard-mcp-0.1.0.tgz` (remplacez la version par la dernière release `mcp-v*`).
+- Version publiée : `npx -y https://github.com/SauvBusard/sauvbusard/releases/download/mcp-v0.2.0/sauvbusard-mcp-0.2.0.tgz` (remplacez la version par la dernière release `mcp-v*`).
 - Depuis un clone : `pnpm --dir mcp install --frozen-lockfile && pnpm --dir mcp build`, puis `node mcp/dist/index.js`.
 
 Installation d'environ 116 Mo (le moteur DuckDB en représente 93).
@@ -22,7 +22,7 @@ Le jeton passe par la variable d'environnement `SAUVBUSARD_TOKEN` (ou `--token-f
 Claude Code :
 
 ```bash
-claude mcp add --env SAUVBUSARD_TOKEN=sbp_COLLEZ_ICI_VOTRE_JETON --transport stdio sauvbusard -- npx -y https://github.com/SauvBusard/sauvbusard/releases/download/mcp-v0.1.0/sauvbusard-mcp-0.1.0.tgz
+claude mcp add --env SAUVBUSARD_TOKEN=sbp_COLLEZ_ICI_VOTRE_JETON --transport stdio sauvbusard -- npx -y https://github.com/SauvBusard/sauvbusard/releases/download/mcp-v0.2.0/sauvbusard-mcp-0.2.0.tgz
 ```
 
 Claude Desktop, Codex CLI et Mistral Vibe : voir [`docs/mcp.md`](../docs/mcp.md) (fichiers de configuration, variantes sans jeton en clair, vérification). Les extraits sont aussi dans [`clients.json`](clients.json).
@@ -38,14 +38,19 @@ Claude Desktop, Codex CLI et Mistral Vibe : voir [`docs/mcp.md`](../docs/mcp.md)
 | `explain_query` | validation et plan sans exécution | syntaxe seulement |
 | `snapshot_info`, `refresh_snapshot` | date, source, cache ; retéléchargement des seuls fichiers modifiés (SHA-256 du manifest) | non |
 | `purge_cache` | supprime les données en cache | oui |
+| `get_observation`, `get_nest`, `list_my_observations`, `find_nests` | lecture en direct par l'API, version courante (`etag`), coordonnées exactes | non (jeton `read`) |
+| `create_observation`, `update_observation`, `trash_observation`, `restore_observation` | gestion de vos observations | non (jeton `write`) |
+| `create_nest`, `update_nest`, `trash_nest`, `restore_nest` | fiches de nid (statut compris) | non (jeton `write`) |
+| `add_nest_visit`, `update_nest_visit`, `add_chick`, `update_chick` | visites et poussins d'un nid | non (jeton `write`) |
 
 Ressources : `sauvbusard://guide`, `sauvbusard://schema`. Prompt : `ecrire_requete_sql`.
 
 ## Garde-fous
 
 - Lecture seule garantie par le moteur : base en mémoire, `enable_external_access=false`, `lock_configuration=true`, pas d'extension. Une instruction à la fois, de type SELECT, WITH, DESCRIBE, SUMMARIZE, SHOW ou EXPLAIN. Écriture, `COPY`, `ATTACH`, `INSTALL`, `SET`, lecture de fichier ou d'URL sont refusés. Chaque requête s'exécute dans une transaction annulée ensuite.
-- Coordonnées : les colonnes `lat` et `lon` de `nests` et `observations` sont arrondies à 0,1 degré (environ 10 km) dès le chargement ; les valeurs précises n'existent pas dans le moteur. `--allow-coordinates` expose les valeurs telles que publiées dans le snapshot (positions exactes).
-- Les descriptions des outils et les instructions du serveur rappellent à l'assistant de ne pas localiser de nid, ne pas ré-identifier de personne et ne pas republier les données.
+- Coordonnées : `lat` et `lon` sont exactes, telles que publiées dans le snapshot ou renvoyées par l'API (aucun arrondi ; `--allow-coordinates` est accepté sans effet).
+- Écritures : `update_*` et `trash_*` renvoient d'abord un aperçu « avant → après » sans rien écrire ; l'écriture demande `confirm: true` et l'`etag` de la version lue (412 si la fiche a changé). Annotations MCP (`readOnlyHint`, `destructiveHint`, `idempotentHint`) pour que le client demande l'approbation. Un jeton sans portée `write` reçoit un message expliquant comment en créer un. Le serveur applique les mêmes droits et validations que l'application, limite les écritures par jeton et les inscrit dans le journal de sécurité du membre.
+- Les descriptions des outils et les instructions du serveur rappellent à l'assistant de ne pas déranger de nid, ne pas ré-identifier de personne, ne pas republier les données ni diffuser la position d'un nid.
 
 ## Cache
 
@@ -55,7 +60,7 @@ Les données ne sont utilisables que si elles ont été validées avec un jeton 
 
 ## Options
 
-`--snapshot-url` (`SAUVBUSARD_SNAPSHOT_URL`), `--site-url` (`SAUVBUSARD_SITE_URL`), `--cache-dir`, `--offline` (cache valide et jeton requis), `--memory-limit`, `--timeout-ms`, `--max-cache-age-days`, `--allow-coordinates`, `--token-file`, `--purge`. Les journaux vont sur stderr ; le jeton y est masqué.
+`--snapshot-url` (`SAUVBUSARD_SNAPSHOT_URL`), `--api-url` (`SAUVBUSARD_API_URL`, défaut : `/api/v1` à côté du snapshot), `--site-url` (`SAUVBUSARD_SITE_URL`), `--cache-dir`, `--offline` (cache valide et jeton requis ; sans effet sur les lectures en direct et les modifications), `--memory-limit`, `--timeout-ms`, `--max-cache-age-days`, `--token-file`, `--purge`. Les journaux vont sur stderr ; le jeton y est masqué.
 
 ## Développer
 
@@ -63,4 +68,4 @@ Les données ne sont utilisables que si elles ont été validées avec un jeton 
 pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build
 ```
 
-Les tests utilisent un serveur local qui imite l'authentification par jeton ; aucun accès à la production.
+Les tests utilisent un serveur local qui imite l'authentification par jeton et l'API (portées, etag) ; aucun accès à la production.
