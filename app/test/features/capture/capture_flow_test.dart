@@ -137,7 +137,7 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('a different breeding index still needs five taps',
+  testWidgets('a different breeding index needs five taps and less than a screen and a half of scrolling',
       (tester) async {
     await _phone(tester);
     await tester.pumpWidget(testApp(db));
@@ -151,6 +151,7 @@ void main() {
     await tester.pump();
     await taps.tap('${CaptureKeys.behaviour}.option.5');
     expect(_qa(CaptureKeys.sensitiveHint), findsOneWidget);
+    expect(taps.scrolled, lessThan(892 * 1.5));
     await taps.tap(CaptureKeys.save);
 
     expect(taps.count, 5);
