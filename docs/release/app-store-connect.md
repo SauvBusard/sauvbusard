@@ -8,9 +8,9 @@ Fichiers sources : `store/ios/` (textes), `store/ios/listing.md` (réponses aux 
 
 1. `https://developer.apple.com/account/resources/identifiers/list` > « + » > « App IDs » > « Continuer » > type « App » > « Continuer ».
 2. Description : `SauvBusard`. « Bundle ID » : « Explicit », valeur `org.sauvbusard.app`.
-3. Aucune capacité à cocher (la localisation, la caméra et la photothèque passent par les permissions de l'app, pas par des capacités). « Continuer » > « Register ».
+3. Capacités : cocher seulement « Push Notifications » (notifications d'inscription des administrateurs, APNs sans Firebase ; la localisation, la caméra et la photothèque passent par les permissions de l'app, pas par des capacités). « Continuer » > « Register ».
 
-Vérifier : `org.sauvbusard.app` apparaît dans la liste.
+Vérifier : `org.sauvbusard.app` apparaît dans la liste. App ID déjà créé sans cette capacité : l'ouvrir, cocher « Push Notifications » (pas de certificat SSL à créer : le serveur utilise une clé `.p8`, §4 bis), « Save », puis régénérer le profil (§3) : un profil créé avant l'ajout ne contient pas `aps-environment` et la signature échoue (`app/ios/Runner/Runner.entitlements` le demande, `.github/scripts/verify-ipa.sh` le vérifie).
 
 ## 2. Certificat de distribution (existant)
 
@@ -28,7 +28,7 @@ Le propriétaire dispose déjà d'un certificat « Apple Distribution ». Sur so
 2. Type « Distribution » > « App Store Connect » > « Continuer ».
 3. App ID : `org.sauvbusard.app` > « Continuer » > cocher le certificat « Apple Distribution » (celui de l'étape 2) > « Continuer ».
 4. Nom du profil : `SauvBusard AppStore` > « Generate » > « Download » (`SauvBusard_AppStore.mobileprovision`).
-5. Secret `IOS_PROVISIONING_PROFILE_BASE64` (commande de `github.md` §7). Le profil expire au bout d'un an : prévoir son renouvellement avant la date indiquée dans la colonne « Expires ».
+5. Contrôler que le profil liste « Push Notifications » dans « Enabled Capabilities », puis secret `IOS_PROVISIONING_PROFILE_BASE64` (commande de `github.md` §7). Le profil expire au bout d'un an : prévoir son renouvellement avant la date indiquée dans la colonne « Expires ».
 6. Secret `APPLE_TEAM_ID` : identifiant d'équipe à 10 caractères (page « Membership details » de `https://developer.apple.com/account`).
 
 ## 4. Clé API App Store Connect
@@ -39,6 +39,12 @@ Le propriétaire possède déjà une clé API ; il peut la réutiliser, ou en cr
 2. Nom : `sauvbusard-ci`. Accès : « App Manager » (suffit pour TestFlight et les métadonnées). « Générer ».
 3. Relever l'« Issuer ID » (en haut de la page) et l'identifiant de la clé (colonne « ID de la clé »). Télécharger le fichier `AuthKey_<ID>.p8` : le téléchargement n'est possible qu'une fois ; le propriétaire le conserve hors dépôt.
 4. Secrets : `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_API_KEY_P8_BASE64` (`github.md` §7).
+
+## 4 bis. Clé APNs du serveur
+
+1. `https://developer.apple.com/account/resources/authkeys/list` > « + ». Nom : `sauvbusard-apns`. Cocher « Apple Push Notifications service (APNs) » > « Configure » : environnement « Production », restriction « Team Scoped (All Topics) » ou au sujet `org.sauvbusard.app` > « Save » > « Continue » > « Register ».
+2. Télécharger `AuthKey_<KEY_ID>.p8` (une seule fois possible) ; relever le « Key ID » (10 caractères) et l'identifiant d'équipe (`APPLE_TEAM_ID`).
+3. Fournir au serveur la clé, son identifiant, l'équipe et le sujet `org.sauvbusard.app` selon les variables du serveur (`docs/architecture.md`) ; sauvegarder la clé dans Infisical (`/sauvbusard`), jamais dans le dépôt.
 
 ## 5. Créer l'app
 
