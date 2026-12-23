@@ -17,7 +17,8 @@
       <p>
         Données réservées aux membres inscrits et validés · code source sous licence <a href={config.codeUrl} rel="noreferrer">MIT</a> · fond de carte
         <a href="https://openfreemap.org" rel="noreferrer">OpenFreeMap</a>, © contributeurs
-        <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap</a>.
+        <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap</a> · communes et lieux-dits IGN Admin Express, BD TOPO et
+        La Poste, Licence Ouverte Etalab 2.0.
       </p>
       <p data-testid={TID.legal.footerContact}>
         {#if ref}

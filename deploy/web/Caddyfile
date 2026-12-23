@@ -14,7 +14,7 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
 		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' {$PUBLIC_API_URL:https://api-bird.bb-bbb.com} {$PUBLIC_SNAPSHOT_URL:https://api-bird.bb-bbb.com} https://tiles.openfreemap.org https://data.geopf.fr; img-src 'self' data: blob:; media-src 'self' blob: {$PUBLIC_API_URL:https://api-bird.bb-bbb.com}; font-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' {$PUBLIC_API_URL:https://api-bird.bb-bbb.com} {$PUBLIC_SNAPSHOT_URL:https://api-bird.bb-bbb.com} https://tiles.openfreemap.org https://data.geopf.fr https://geo.api.gouv.fr; img-src 'self' data: blob:; media-src 'self' blob: {$PUBLIC_API_URL:https://api-bird.bb-bbb.com}; font-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 	}
 
 	@hashed path /assets/*

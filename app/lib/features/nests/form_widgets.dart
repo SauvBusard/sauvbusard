@@ -21,7 +21,7 @@ String formatIsoDate(String? value) {
   return parsed == null ? t.nests.fields.not_set : displayDate.format(parsed);
 }
 
-class FormText extends StatelessWidget {
+class FormText extends StatefulWidget {
   const FormText({
     super.key,
     required this.qaKey,
@@ -46,21 +46,52 @@ class FormText extends StatelessWidget {
   final String? errorText;
 
   @override
+  State<FormText> createState() => _FormTextState();
+}
+
+class _FormTextState extends State<FormText> {
+  late final _controller = TextEditingController(text: widget.value);
+  var _typed = false;
+
+  @override
+  void didUpdateWidget(FormText old) {
+    super.didUpdateWidget(old);
+    final typed = _typed;
+    _typed = false;
+    final v = widget.value;
+    if (typed || v == old.value || v == _controller.text) return;
+    _controller.value = TextEditingValue(
+      text: v,
+      selection: TextSelection.collapsed(offset: v.length),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final w = widget;
     return SbTextField(
-      qaKey: qaKey,
-      label: label,
-      initialValue: value,
-      helper: helper,
-      errorText: errorText,
-      mono: mono,
-      minLines: maxLines > 1 ? 3 : 1,
-      maxLines: maxLines > 1 ? null : 1,
-      keyboardType: number
+      qaKey: w.qaKey,
+      label: w.label,
+      controller: _controller,
+      helper: w.helper,
+      errorText: w.errorText,
+      mono: w.mono,
+      minLines: w.maxLines > 1 ? 3 : 1,
+      maxLines: w.maxLines > 1 ? null : 1,
+      keyboardType: w.number
           ? TextInputType.number
-          : (maxLines > 1 ? TextInputType.multiline : TextInputType.text),
-      inputFormatters: number ? [FilteringTextInputFormatter.digitsOnly] : null,
-      onChanged: onChanged,
+          : (w.maxLines > 1 ? TextInputType.multiline : TextInputType.text),
+      inputFormatters: w.number ? [FilteringTextInputFormatter.digitsOnly] : null,
+      onChanged: (v) {
+        _typed = true;
+        w.onChanged(v);
+      },
     );
   }
 }

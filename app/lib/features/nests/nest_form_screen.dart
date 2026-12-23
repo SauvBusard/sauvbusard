@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -21,8 +22,11 @@ import 'form_widgets.dart';
 import 'nest_draft.dart';
 import 'nest_jump_bar.dart';
 import 'nest_record.dart';
-import 'nest_rules.dart';
 import 'nests_keys.dart';
+import 'place_autofill.dart';
+import 'commune_field.dart';
+import 'place_block.dart';
+import 'places.dart';
 
 List<SbChoice<String>> _choices(
   Iterable<String> values,
@@ -74,11 +78,19 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
   final _sectionKeys = {for (final s in nestFormSections) s: GlobalKey()};
   var _active = nestFormSections.first;
   var _jumping = false;
+  final _places = PlaceAutofill();
+  var _pendingFill = false;
+  var _searching = false;
+  String? _onlineError;
+  List<({String? code, int year})> _mine = const [];
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_trackSection);
+    ref.listenManual(gazetteerProvider, (_, next) {
+      if (next.hasValue && mounted) setState(_runAutofill);
+    });
     _clearToasts();
     unawaited(_init());
   }
@@ -143,15 +155,77 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         _moveIds
           ..clear()
           ..addAll([for (final _ in draft.moves) _nextMoveId++]);
+        _runAutofill();
       });
       return;
     }
     final now = ref.read(clockProvider).now();
+    final me = ref.read(currentUserProvider);
+    if (me != null) {
+      final db = ref.read(appDatabaseProvider);
+      final rows = await (db.select(db.nests)
+            ..where((n) => n.authorId.equals(me.id) & n.deletedAt.isNull()))
+          .get();
+      _mine = [for (final r in rows) (code: r.localCode, year: r.seasonYear)];
+    }
+    if (!mounted) return;
     setState(() {
       _draft = NestDraft(id: const Uuid().v7(), seasonYear: now.year);
       _createdAt = now;
     });
     await _locate();
+  }
+
+  void _runAutofill({bool force = false}) {
+    final draft = _draft;
+    final g = ref.read(gazetteerProvider).value;
+    if (draft == null || !draft.hasLocation || g == null) return;
+    final found = g.lookup(draft.lat!, draft.lon!);
+    if (_pendingFill || force) {
+      _places.apply(draft, found, force: force, localCode: _localCode(draft));
+    } else {
+      _places.observe(found);
+    }
+    _pendingFill = false;
+    _onlineError = null;
+  }
+
+  String Function(String)? _localCode(NestDraft draft) => widget.editId == null
+      ? (name) => suggestLocalCode(
+            communeName: name,
+            seasonYear: draft.seasonYear,
+            mine: _mine,
+          )
+      : null;
+
+  void _positionChanged() {
+    _pendingFill = true;
+    _runAutofill();
+  }
+
+  Future<void> _online(NestDraft draft) async {
+    setState(() {
+      _searching = true;
+      _onlineError = null;
+    });
+    Place? found;
+    String? error;
+    try {
+      found = await ref
+          .read(onlinePlaceLookupProvider)
+          .lookup(draft.lat!, draft.lon!);
+      if (found == null) error = t.places.online_none;
+    } on Object {
+      error = t.places.online_error;
+    }
+    if (!mounted) return;
+    setState(() {
+      _searching = false;
+      _onlineError = error;
+      if (found != null) {
+        _places.apply(draft, found, force: true, localCode: _localCode(draft));
+      }
+    });
   }
 
   Future<void> _locate() async {
@@ -170,6 +244,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         draft
           ..lat = double.parse(fix.lat.toStringAsFixed(5))
           ..lon = double.parse(fix.lon.toStringAsFixed(5));
+        _positionChanged();
       }
     });
   }
@@ -185,6 +260,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
       draft
         ..lat = double.parse(picked.latitude.toStringAsFixed(5))
         ..lon = double.parse(picked.longitude.toStringAsFixed(5));
+      _positionChanged();
     });
   }
 
@@ -265,6 +341,12 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
     };
     void update(VoidCallback change) => setState(change);
     final canSave = errors.isEmpty && !_saving;
+    final gazetteer = ref.watch(gazetteerProvider).value;
+    final found = _places.place;
+    final insee = draft.communeInsee.trim().toUpperCase();
+    final commune = gazetteer?.byInsee(insee) ??
+        (found?.commune.insee == insee ? found?.commune : null);
+    final lieuDitDistance = found?.lieuDit?.distanceM;
 
     Widget moveRow(int i) => Row(
           key: ValueKey('move-row-${_moveIds[i]}'),
@@ -388,6 +470,15 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           onPick: () => _pick(draft),
           onGps: _locate,
         ),
+        PlaceBlock(
+          draft: draft,
+          autofill: _places,
+          ready: gazetteer != null,
+          searching: _searching,
+          onlineError: _onlineError,
+          onFill: () => update(() => _runAutofill(force: true)),
+          onOnline: () => _online(draft),
+        ),
         FormChoice<String>(
           qaKey: NestsKeys.formSheetType,
           label: f.sheet_type,
@@ -421,23 +512,29 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           label: f.local_code,
           value: draft.localCode,
           mono: true,
+          helper: _places.isAuto(PlaceField.localCode, draft.localCode)
+              ? t.places.local_code_auto
+              : null,
           onChanged: (v) => update(() => draft.localCode = v),
         ),
-        FormText(
-          qaKey: NestsKeys.formCommuneInsee,
-          label: f.commune_insee,
-          value: draft.communeInsee,
-          mono: true,
-          errorText: draft.communeInsee.trim().isNotEmpty &&
-                  !inseePattern.hasMatch(draft.communeInsee.trim().toUpperCase())
-              ? t.nests.validation.commune
-              : null,
-          onChanged: (v) => update(() => draft.communeInsee = v),
+        CommuneField(
+          gazetteer: gazetteer,
+          insee: draft.communeInsee,
+          commune: commune,
+          auto: _places.isAuto(PlaceField.commune, draft.communeInsee),
+          onPick: (v) => update(() {
+            draft.communeInsee = v;
+            _places.markEdited(PlaceField.commune);
+          }),
         ),
         FormText(
           qaKey: NestsKeys.formLieuDit,
           label: f.lieu_dit,
           value: draft.lieuDit,
+          helper: lieuDitDistance != null &&
+                  _places.isAuto(PlaceField.lieuDit, draft.lieuDit)
+              ? t.places.lieu_dit_auto(distance: distanceLabel(lieuDitDistance))
+              : null,
           onChanged: (v) => update(() => draft.lieuDit = v),
         ),
         FormPick<String>(

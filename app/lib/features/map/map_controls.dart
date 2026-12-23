@@ -186,13 +186,11 @@ class MapPeriodBar extends ConsumerWidget {
 class MapFilterPill extends StatelessWidget {
   const MapFilterPill({
     super.key,
-    required this.open,
     required this.active,
     required this.countText,
     required this.onTap,
   });
 
-  final bool open;
   final bool active;
   final String countText;
   final VoidCallback onTap;
@@ -201,7 +199,7 @@ class MapFilterPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final sb = context.sb;
     final c = sb.colors;
-    final label = open ? t.map.legend.close : t.map.legend.open;
+    final label = t.map.legend.open;
     final large = MediaQuery.textScalerOf(context).scale(16) > 22;
     final count = QaId(
       MapKeys.count,
@@ -222,8 +220,8 @@ class MapFilterPill extends StatelessWidget {
         color: c.surface,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: open ? c.primary : (sb.isSun ? c.lineStrong : c.line),
-          width: open ? 2 : sb.borderWidth,
+          color: sb.isSun ? c.lineStrong : c.line,
+          width: sb.borderWidth,
         ),
         boxShadow: sb.floatShadow,
       ),
@@ -233,12 +231,8 @@ class MapFilterPill extends StatelessWidget {
           Stack(
             clipBehavior: Clip.none,
             children: [
-              Icon(
-                open ? Icons.close_rounded : Icons.tune_rounded,
-                size: 22,
-                color: c.ink,
-              ),
-              if (active && !open)
+              Icon(Icons.tune_rounded, size: 22, color: c.ink),
+              if (active)
                 Positioned(
                   right: -3,
                   top: -3,
@@ -279,8 +273,7 @@ class MapFilterPill extends StatelessWidget {
       child: SbPressable(
         onTap: onTap,
         radius: 24,
-        toggled: open,
-        semanticLabel: active && !open
+        semanticLabel: active
             ? '$label, ${t.map.filter.active}. $countText'
             : '$label. $countText',
         excludeChildSemantics: true,

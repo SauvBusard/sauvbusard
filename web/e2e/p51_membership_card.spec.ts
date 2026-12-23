@@ -627,8 +627,7 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
     await tid(admin, 'admin.confirm.typed').fill(pseudo)
     await tid(admin, 'admin.confirm').click()
     await expect.poll(async () => (await call(`/admin/users/${qaId}`, await adminToken())).status).toBe(404)
-    const after = storedCards()!
-    expect(after).toHaveLength(before.length - 1)
+    await expect.poll(() => storedCards()!.length, { message: 'fichier de carte supprimé après la suppression du compte' }).toBe(before.length - 1)
     expect((await call(`/admin/users/${qaId}/membership-card`, await adminToken())).status).toBe(404)
   })
 
