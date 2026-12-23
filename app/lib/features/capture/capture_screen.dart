@@ -9,6 +9,8 @@ import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../map/map_providers.dart' show newMarkerProvider;
+import '../onboarding/onboarding_controller.dart';
+import '../onboarding/onboarding_keys.dart';
 import 'behaviour_help_sheet.dart';
 import 'capture_controller.dart';
 import 'capture_keys.dart';
@@ -38,9 +40,20 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     null: GlobalKey(),
   };
   bool _repeatApplied = false;
+  late final bool _practice =
+      widget.editId == null && ref.read(practiceCaptureProvider);
 
   CaptureFormController get _controller =>
       ref.read(captureFormProvider(widget.editId).notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_practice) {
+      final id = ref.read(captureFormProvider(null)).id;
+      ref.read(onboardingProvider.notifier).notePracticeDraft(id);
+    }
+  }
 
   @override
   void dispose() {
@@ -106,6 +119,23 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
   Future<void> _save() async {
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    if (_practice) {
+      HapticFeedback.mediumImpact();
+      announce(context, t.tutorial.practice.done);
+      messenger.showSnackBar(
+        SnackBar(
+          content: sbQa(OnboardingKeys.practiceDone, Text(t.tutorial.practice.done)),
+          persist: false,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        ),
+      );
+      if (router.canPop()) {
+        router.pop();
+      } else {
+        router.go('/map');
+      }
+      return;
+    }
     final id = await _controller.save();
     if (id == null || !mounted) return;
     HapticFeedback.mediumImpact();
@@ -174,7 +204,11 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       appBar: SbAppBar.preferred(
         context,
         SbAppBar(
-          title: state.isEdit ? t.capture.title_edit : t.capture.title,
+          title: _practice
+              ? t.tutorial.practice.title
+              : state.isEdit
+              ? t.capture.title_edit
+              : t.capture.title,
           leading: SbLeading.close,
           leadingLabel: t.capture.close,
           leadingQaKey: CaptureKeys.close,
@@ -260,6 +294,15 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         padded([
+          if (_practice) ...[
+            SbNotice(
+              message: t.tutorial.practice.banner,
+              kind: SbNoticeKind.success,
+              icon: Icons.school_outlined,
+              qaKey: OnboardingKeys.practiceBanner,
+            ),
+            const SizedBox(height: 12),
+          ],
           if (repeatLabel != null) ...[
             RepeatLastButton(
               qaKey: CaptureKeys.repeatLast,
@@ -344,10 +387,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             semanticLabelFor: behaviourSemantic,
             description: breedingLabel(state.breedingIndex),
           ),
-          AnimatedSize(
-            duration: sbDuration(context, 200),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
+          _Reveal(
             child: state.sensitive
                 ? Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -417,10 +457,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
                 ),
             ],
           ),
-          AnimatedSize(
-            duration: sbDuration(context, 200),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
+          _Reveal(
             child: state.tagStatus == 'read'
                 ? Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -558,6 +595,25 @@ class _DateChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Reveal extends StatelessWidget {
+  const _Reveal({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = sbDuration(context, 200);
+    // AnimatedSize with a zero duration re-dirties itself during layout and asserts.
+    if (duration == Duration.zero) return child;
+    return AnimatedSize(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: child,
     );
   }
 }

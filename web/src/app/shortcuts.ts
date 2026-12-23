@@ -9,6 +9,7 @@ export const SHORTCUTS: { group: string; rows: ShortcutRow[] }[] = [
     rows: [
       { keys: 'Mod+K', label: 'Palette de commandes' },
       { keys: '?', label: 'Aide des raccourcis' },
+      { keys: 'h', label: 'Aide et tutoriels' },
       { keys: '[', label: 'Replier ou déplier la barre latérale' },
       { keys: 'g c', label: 'Aller à la carte' },
       { keys: 'g o', label: 'Aller aux observations' },
@@ -16,6 +17,7 @@ export const SHORTCUTS: { group: string; rows: ShortcutRow[] }[] = [
       { keys: 'g m', label: 'Aller à la photothèque' },
       { keys: 'g a', label: 'Aller à l’analyse' },
       { keys: 'g s', label: 'Aller à l’atelier SQL' },
+      { keys: 'g i', label: 'Aller à l’aide IA pour le SQL' },
       { keys: 'g d', label: 'Aller aux jeux de données' },
       { keys: 'g v', label: 'Aller aux validations (admin)' },
       { keys: 'g r', label: 'Aller aux signalements (admin)' },

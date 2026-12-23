@@ -5,8 +5,10 @@ import FootprintsIcon from '@lucide/svelte/icons/footprints';
 import GitCompareIcon from '@lucide/svelte/icons/git-compare';
 import TagIcon from '@lucide/svelte/icons/tag';
 import ListChecksIcon from '@lucide/svelte/icons/list-checks';
+import SparklesIcon from '@lucide/svelte/icons/sparkles';
 import type { RouteDef } from '../../app/types';
 import { registerParam } from '../../lib/url/core';
+import { TID as AI_TID } from './ai/testids';
 import { TID } from './testids';
 
 registerParam('x', { kind: 'text', max: 120 });
@@ -75,6 +77,15 @@ export const routes: RouteDef[] = [
     access: 'user',
     snapshot: true,
     nav: { group: 'analysis', icon: ListChecksIcon, order: 70, testid: TID.nav.quality },
+  },
+  {
+    path: '/analyse/aide-ia',
+    load: () => import('./ai/AiGuidePage.svelte'),
+    title: 'Aide IA',
+    crumbs: [{ label: 'Analyse', path: '/analyse' }, { label: 'Aide IA' }],
+    access: 'user',
+    snapshot: true,
+    nav: { group: 'analysis', icon: SparklesIcon, order: 85, testid: AI_TID.nav, goKey: 'i' },
   },
   { path: '/phenologie', load: () => import('./DashboardPage.svelte'), title: '', crumbs: [], access: 'public', redirect: '/analyse/phenologie' },
   { path: '/marques', load: () => import('./DashboardPage.svelte'), title: '', crumbs: [], access: 'public', redirect: '/analyse/marques' },

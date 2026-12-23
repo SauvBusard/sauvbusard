@@ -21,6 +21,29 @@ function withoutSampleData(): Plugin {
   };
 }
 
+const AI_FILES: Record<string, string> = {
+  '/llms.txt': 'text/plain; charset=utf-8',
+  '/llms-full.txt': 'text/plain; charset=utf-8',
+  '/ai/schema.json': 'application/json',
+};
+
+function aiFilesHeaders(base: string): Plugin {
+  const middleware = (req: { url?: string }, res: { setHeader(k: string, v: string): void }, next: () => void) => {
+    const path = (req.url ?? '').split('?')[0]!;
+    const type = AI_FILES[base === '/' ? path : path.replace(base.replace(/\/$/, ''), '')];
+    if (type) {
+      res.setHeader('Content-Type', type);
+      res.setHeader('Access-Control-Allow-Origin', '*');
+    }
+    next();
+  };
+  return {
+    name: 'ai-files-headers',
+    configureServer: (server) => void server.middlewares.use(middleware),
+    configurePreviewServer: (server) => void server.middlewares.use(middleware),
+  };
+}
+
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   if (command === 'build' && !env.VITE_SNAPSHOT_URL) throw new Error('VITE_SNAPSHOT_URL est obligatoire pour construire le site : le snapshot n’est servi qu’aux membres par l’API.');
@@ -28,7 +51,7 @@ export default defineConfig(({ mode, command }) => {
   const base = raw.endsWith('/') ? raw : `${raw}/`;
   return {
     base,
-    plugins: [svelte(), withoutSampleData()],
+    plugins: [svelte(), withoutSampleData(), aiFilesHeaders(base)],
     optimizeDeps: { exclude: ['@duckdb/duckdb-wasm'] },
     build: {
       manifest: true,

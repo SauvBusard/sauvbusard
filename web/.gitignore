@@ -5,3 +5,7 @@ public/legal.json
 public/jpegli/
 
 src/lib/api/schema.gen.ts
+public/llms.txt
+public/llms-full.txt
+public/ai/
+src/features/analysis/ai/mcp.gen.ts

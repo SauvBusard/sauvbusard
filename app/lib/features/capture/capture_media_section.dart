@@ -9,6 +9,7 @@ import '../../core/sync/video_progress.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../observations/media_sync.dart';
+import '../onboarding/onboarding_controller.dart';
 import '../observations/photo_image.dart';
 import 'capture_controller.dart';
 import 'capture_keys.dart';
@@ -103,6 +104,10 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
   }
 
   Future<void> _addVideo() async {
+    if (ref.read(practiceCaptureProvider)) {
+      SbToast.show(context, message: t.tutorial.practice.no_video);
+      return;
+    }
     final origin = await _chooseSource<VideoOrigin>(
       cameraLabel: t.capture.video_camera,
       galleryLabel: t.capture.video_gallery,

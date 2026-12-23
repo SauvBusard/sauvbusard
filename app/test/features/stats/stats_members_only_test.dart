@@ -2,6 +2,9 @@ import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/features/map/map_keys.dart';
+import 'package:sauvbusard/features/onboarding/onboarding_controller.dart';
+import 'package:sauvbusard/features/onboarding/onboarding_keys.dart';
+import 'package:sauvbusard/features/onboarding/tutorial_model.dart';
 import 'package:sauvbusard/features/stats/stats_keys.dart';
 
 import '../auth/auth_support.dart' show problem, ok, userJson;
@@ -35,6 +38,7 @@ void main() {
     expect(find.text('Réservé aux membres validés'), findsOneWidget);
     expect(qa(StatsKeys.loadError), findsNothing);
     expect(qa(StatsKeys.cacheNotice), findsNothing);
+    expect(qa(OnboardingKeys.help), findsNothing);
     await disposeApp(tester);
   });
 
@@ -68,6 +72,20 @@ void main() {
     expect(await db.select(db.publicNestsCache).get(), isEmpty);
     expect(await db.kvDao.referenceCacheEntry(sectorsCacheKey), isNull);
     expect(qa(MapKeys.cacheNotice), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('no tutorial entry point over the members-only notice of the map', (tester) async {
+    await db.kvDao.setPref(
+      tutorialPrefKey(testUser.id),
+      const TutorialData(version: tutorialVersion, welcome: {WelcomeKind.full, WelcomeKind.pending}).encode(),
+    );
+    await tester.pumpWidget(appWith(db, (o) => denied(o), onboardingPrompts: true));
+    await settle(tester);
+
+    expect(qa(MapKeys.membersOnly), findsOneWidget);
+    expect(qa(OnboardingKeys.help), findsNothing);
+    expect(qa(OnboardingKeys.firstSteps), findsNothing);
     await disposeApp(tester);
   });
 }

@@ -7,6 +7,7 @@ if (!dirArg || !portArg) {
   console.error('usage: node static-server.mjs <dir> <port>')
   process.exit(2)
 }
+const AI_FILES = new Set(['/llms.txt', '/llms-full.txt', '/ai/schema.json'])
 const root = resolve(dirArg)
 const port = Number(portArg)
 const types = {
@@ -15,6 +16,7 @@ const types = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
   '.geojson': 'application/geo+json',
   '.csv': 'text/csv; charset=utf-8',
   '.wasm': 'application/wasm',
@@ -44,6 +46,8 @@ createServer((req, res) => {
     res.end('not found')
     return
   }
-  res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' })
+  const headers = { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }
+  if (AI_FILES.has((req.url ?? '').split('?')[0])) headers['access-control-allow-origin'] = '*'
+  res.writeHead(200, headers)
   createReadStream(file).pipe(res)
 }).listen(port, '127.0.0.1', () => console.log(`serving ${root} on http://127.0.0.1:${port}`))

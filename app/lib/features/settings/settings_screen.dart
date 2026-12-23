@@ -13,6 +13,7 @@ import '../../core/reference/labels.dart';
 import '../../core/ui/share_feedback.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../onboarding/onboarding_keys.dart';
 import 'membership_card_screen.dart';
 import 'settings_keys.dart';
 import 'settings_page.dart';
@@ -157,6 +158,14 @@ class SettingsScreen extends ConsumerWidget {
           SettingsGroup(
             title: s.section_help,
             children: [
+              SbListRow(
+                qaKey: OnboardingKeys.settingsEntry,
+                leading: const Icon(Icons.school_outlined),
+                title: t.tutorial.title,
+                subtitle: t.tutorial.entry_hint,
+                chevron: true,
+                onTap: () => context.push('/settings/tutorial'),
+              ),
               SbListRow(
                 qaKey: SettingsKeys.privacyPolicy,
                 leading: const Icon(Icons.privacy_tip_outlined),
