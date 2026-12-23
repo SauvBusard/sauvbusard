@@ -178,16 +178,18 @@ Connecté `obs_alice`.
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Onglet Carte : marqueurs et regroupement | Étape réussie | `shell.nav.map`, `map.view`, `map.count`, `map.cluster` |
-| 2 | Ouvrir la légende | « Secteurs » ; « Mailles floutées » | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.sectors`, `map.layer.blur_cells`, `map.layer.species.pygargus` |
+| 2 | Ouvrir la légende | « Mailles floutées » ; « Secteurs » absent de la légende (déplacé dans Calques) | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.blur_cells`, `map.layer.species.pygargus` |
 | 3 | Décocher Busard cendré | Étape réussie | `map.layer.species.pygargus` |
 | 4 | Décocher les nids puis cocher Protégé | Étape réussie | `map.layer.nests`, `map.layer.nest_status.protected` |
-| 5 | Activer Secteurs | Étape réussie | `map.layer.sectors`, `map.legend.toggle`, `map.legend.panel` |
+| 5 | Fermer la légende, « Calques » › « Détails de la carte » : activer Secteurs, « OK » | Feuille « Type de carte » ; « Détails de la carte » ; polygone et nom « Secteur Nord (test) » sur la carte | `map.legend.toggle`, `map.layers`, `map.layers.sheet`, `map.layer.sectors`, `map.layers.close` |
 | 6 | Filtres de période | Étape réussie | `map.filter.period.30d`, `map.filter.period.season`, `map.filter.date_from`, `map.filter.date_to` |
-| 7 | Fonds Orthophoto puis Plan | Étape réussie | `map.basemap.ortho`, `map.basemap.plan`, `map.view` |
+| 7 | Changer de fond en au plus deux appuis : la vignette « Photo » bascule en un appui, puis « Calques » › « Plan » | La vignette annonce « Passer au fond Photo aérienne » puis « … Plan » ; dans la feuille, l'option du fond affiché est sélectionnée (bordure, coche, état annoncé) et l'autre non ; le fond suit chaque choix | `map.layers.quick`, `map.layers`, `map.layers.sheet`, `map.layers.option.ortho`, `map.layers.option.plan`, `map.layers.close`, `map.view` |
 | 8 | Appuyer OBS_BRUNO_PUBLIC | « Busard cendré » ; « 01/06/2026 » ; « obs_bruno » ; « Score » | `map.legend.toggle`, `map.layer.species.pygargus`, `map.filter.period.all`, `map.popup` |
 | 9 | Voir | Étape réussie | `map.popup.open`, `obs_detail.screen`, `map.view` |
 | 10 | Ma position | Étape réussie | `map.my_location` |
 | 11 | API : secteurs refusés sans compte (décision du propriétaire du 2026-12-22 : données réservées aux membres validés) | 401 `unauthorized` | — |
+
+Test widget `map_screen_test.dart` : sur 360 × 640, la vignette bascule le fond en un appui, la feuille « Calques » l'affiche sélectionné (sémantique « sélectionné ») et le choix survit à un redémarrage de l'app ; goldens `map_layers_sheet_*` (clair, sombre, plein soleil, texte 200 %).
 
 Les secteurs, les observations et les nids de la carte sont demandés avec la session ; test widget `stats_members_only_test.dart` : un 403 `account_*` affiche l'explication « Réservé aux membres validés » (`map.members_only`) et vide les caches de la carte et des secteurs.
 
@@ -1033,7 +1035,7 @@ Les autres scénarios coupent les invites automatiques (bienvenue, « Premiers p
 | 6 | Réglages › Tutoriel : états des chapitres, rejouer « La carte », passer | « Terminé », « Pas commencé » ; la visite s'ouvre sur la carte puis se ferme | `shell.nav.settings`, `settings.tutorial`, `tutorial.screen`, `tutorial.chapter.<id>.state`, `tutorial.chapter.<id>.play`, `tutorial.skip` |
 | 7 | Réinitialiser les astuces puis revenir à la carte | Chapitres « Pas commencé » ; la bienvenue revient | `tutorial.reset`, `tutorial.reset.confirm`, `tutorial.welcome` |
 
-Couvert par les tests widget (`app/test/features/onboarding/`) et non par ce scénario : découpe et rayon du projecteur, défilement jusqu'à la cible, cible absente sautée, 360 × 640 à 200 %, sémantique du repère, retour Android, bouton « ? », bienvenue réduite d'un compte en attente, isolement de l'exercice après un arrêt forcé.
+Couvert par les tests widget (`app/test/features/onboarding/`) et non par ce scénario : chapitre « La carte » de bout en bout dans la feuille « Calques » (vignette `map.layers.quick`, appui sur `map.layers`, étape « Détails de la carte » sur `map.layer.sectors`, fermeture par `map.layers.close`), découpe et rayon du projecteur, défilement jusqu'à la cible, cible absente sautée, 360 × 640 à 200 %, sémantique du repère, retour Android, bouton « ? », bienvenue réduite d'un compte en attente, isolement de l'exercice après un arrêt forcé.
 
 ### Automatisation web (T70)
 
@@ -1145,7 +1147,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Hors ligne et synchronisation | P06, P21, P22 |
 | Conflit dernière écriture gagnante | P22 |
 | Modifier / supprimer ses observations | P06, P07 |
-| Carte : légende, couches, filtres, fonds, position | P08 |
+| Carte : légende, couches, filtres, fonds (vignette en un appui, feuille « Calques » en deux, choix mémorisé), position | P08 |
 | Rejoindre une observation | P09 |
 | Floutage | P09, P15, P20 |
 | Votes et score, éligibilité | P10 |

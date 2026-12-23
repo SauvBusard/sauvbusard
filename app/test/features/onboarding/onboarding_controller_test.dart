@@ -212,7 +212,7 @@ void main() {
     final ctrl = c.read(onboardingProvider.notifier);
     ctrl.startChapter(Chapters.map);
     ctrl.skipMissing();
-    expect(c.read(onboardingProvider).run?.current.id, 'basemap');
+    expect(c.read(onboardingProvider).run?.current.id, 'layers_quick');
     expect(c.read(onboardingProvider).run!.canGoBack, isFalse);
     ctrl.next();
     expect(c.read(onboardingProvider).run!.canGoBack, isTrue);

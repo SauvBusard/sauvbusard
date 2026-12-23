@@ -47,7 +47,18 @@
   },
   "basemap": {
     "plan": "Plan",
-    "ortho": "Photo"
+    "ortho": "Photo aérienne",
+    "plan_short": "Plan",
+    "ortho_short": "Photo"
+  },
+  "layers": {
+    "button": "Calques",
+    "button_label": "Calques : type de carte et détails",
+    "title": "Type de carte",
+    "details": "Détails de la carte",
+    "close": "OK",
+    "quick": "Passer au fond $name",
+    "credit": "Aperçus © IGN – Géoplateforme"
   },
   "marker": {
     "observation": "$species, observation du $date",
