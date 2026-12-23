@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/api/models.dart' show Reference;
 import '../../core/reference/reference_repository.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
@@ -23,7 +24,13 @@ List<Widget> feedbackSettingsRow(BuildContext context, WidgetRef ref) {
 }
 
 Future<void> openFeedbackOrExplain(BuildContext context, WidgetRef ref) async {
-  final reference = ref.read(referenceProvider).value;
+  Reference? reference;
+  try {
+    reference = await ref.read(referenceProvider.future);
+  } on Object {
+    reference = null;
+  }
+  if (!context.mounted) return;
   if (!feedbackEnabled(reference?.raw)) {
     SbToast.show(context, message: t.feedback.disabled, qaKey: FeedbackKeys.disabled);
     return;
