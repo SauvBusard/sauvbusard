@@ -64,6 +64,8 @@ jobs:
               - 'web/**'
               - 'docs/api/openapi.yaml'
               - 'docs/ai/**'
+              - 'mcp/clients.json'
+              - 'mcp/package.json'
               - 'deploy/web/Dockerfile'
               - '.github/actions/jpegli-wasm/**'
               - '.github/workflows/ci.yml'
@@ -91,6 +93,8 @@ jobs:
               - 'docs/api/openapi.yaml'
               - 'brand/partners/**'
               - 'docs/ai/**'
+              - 'mcp/clients.json'
+              - 'mcp/package.json'
               - '.github/workflows/ci.yml'
             openapi:
               - 'docs/api/**'
@@ -98,7 +102,9 @@ jobs:
               - '.github/workflows/ci.yml'
             mcp:
               - 'mcp/**'
-              - 'docs/analytics.md'
+              - 'docs/ai/**'
+              - 'web/scripts/guide.mjs'
+              - 'web/scripts/gen-ai.mjs'
               - 'web/public/sample-snapshot/**'
               - '.github/workflows/ci.yml'
 

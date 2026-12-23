@@ -1,41 +1,32 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildFiles } from '../../web/scripts/gen-ai.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const source = join(root, '..', 'docs', 'analytics.md');
 const out = join(root, 'src', 'generated', 'fallback.ts');
+const files = buildFiles();
 
-const slug = (text) =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-
-const markdown = await readFile(source, 'utf8');
-
-const examples = [];
-for (const match of markdown.matchAll(/```sql\n([\s\S]*?)```/g)) {
-  const sql = match[1].trim();
-  const title = /^--\s*(.+)$/m.exec(sql)?.[1]?.trim();
-  if (!title) continue;
-  const id = slug(title);
-  const body = sql.replace(/^--.*\n/, '').trim();
-  examples.push({ id, title, description: title, sql: body });
+if (process.argv.includes('--fixtures')) {
+  const fixtures = join(root, 'test', 'fixtures');
+  await writeFile(join(fixtures, 'llms-full.txt'), files['llms-full.txt']);
+  await writeFile(join(fixtures, 'schema.json'), files['ai/schema.json']);
 }
 
-const guide = `# Guide SQL SauvBusard (version embarquée)
+const examples = JSON.parse(files['ai/schema.json']).examples.map((e) => ({
+  id: e.id,
+  title: e.title,
+  description: e.question,
+  sql: e.sql.trim(),
+  reading: e.reading,
+}));
 
-Ce texte est la version embarquée, générée depuis \`docs/analytics.md\`. Le guide complet est publié sur le site (\`/llms-full.txt\`) ; appelez \`get_schema\` pour le schéma réel (colonnes, types, effectifs) du snapshot chargé.
+const guide = `> Version embarquée dans sauvbusard-mcp, générée depuis \`docs/ai/sql-guide.md\` : elle sert quand le site est injoignable. Appelez \`get_schema\` pour le schéma réel (colonnes, types, effectifs) du snapshot chargé ; les coordonnées lat/lon des tables nests et observations y sont arrondies à 0,1 degré.
 
-Les données sont réservées aux membres inscrits et validés (jeton d'accès personnel) ; cette version embarquée ne contient aucune donnée. Moteur : DuckDB. Les coordonnées lat/lon des tables nests et observations sont arrondies à 0,1 degré par ce serveur. Tables : observations, nests, nest_visits, chicks, departements, species, codes. Les codes (espèces, statuts, cultures...) se décodent avec la table codes (list, code, label_fr).
-
-${markdown.slice(markdown.indexOf('\n## 1.') + 1, markdown.indexOf('\n## 5.'))}`;
+${files['llms-full.txt']}`;
 
 await mkdir(dirname(out), { recursive: true });
 await writeFile(
   out,
-  `export const FALLBACK_GUIDE: string = ${JSON.stringify(guide)};\nexport const FALLBACK_EXAMPLES: { id: string; title: string; description: string; sql: string }[] = ${JSON.stringify(examples, null, 2)};\n`,
+  `export const FALLBACK_GUIDE: string = ${JSON.stringify(guide)};\nexport const FALLBACK_EXAMPLES: { id: string; title: string; description: string; sql: string; reading?: string }[] = ${JSON.stringify(examples, null, 2)};\n`,
 );

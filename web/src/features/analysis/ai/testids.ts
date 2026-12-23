@@ -15,6 +15,8 @@ export const TID = {
   exampleOpen: (id: string) => `ai.example.${id}.open`,
   link: (file: string) => `ai.link.${file}`,
   mcp: 'ai.mcp',
+  mcpPending: 'ai.mcp.pending',
+  mcpToken: 'ai.mcp.token',
   mcpSetup: (i: number) => `ai.mcp.setup.${i}`,
   mcpCopy: (i: number) => `ai.mcp.setup.${i}.copy`,
   error: 'ai.error',

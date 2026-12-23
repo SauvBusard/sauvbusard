@@ -84,7 +84,7 @@ Hypothèse : BUZ'obs est proche de l'appli terrain de busards.com ; certaines id
 4. Visibilité à trois niveaux par observation (privé / équipe / public généralisé), coordonnées exactes réservées aux rôles autorisés, généralisation à la maille ou à la commune dans les exports publics.
 5. Rôles et équipes : bénévole, coordinateur départemental/régional, administrateur ; journal d'audit.
 6. Export standard : CSV, GeoJSON, Darwin Core, et profil SINP ; cd_nom TAXREF dans toutes les données.
-7. Application installable multi-plateformes avec PWA pour le web, et licence libre (AGPL ou GPL) du code, licence ouverte des données non sensibles (ex. ODbL ou CC BY).
+7. Application installable multi-plateformes avec PWA pour le web, et licence libre (AGPL ou GPL) du code, données réservées aux membres validés (décision du propriétaire du 2026-12-22 : aucune licence de réutilisation, voir `docs/analytics.md`).
 
 ### Priorité 2
 

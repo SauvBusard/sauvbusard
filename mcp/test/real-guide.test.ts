@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { buildFiles } from '../../web/scripts/gen-ai.mjs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { extractSection, listSections, parseSchemaDoc } from '../src/knowledge.js';
@@ -24,6 +25,12 @@ afterAll(async () => {
 });
 
 describe('real generated documentation (copy of the site build output)', () => {
+  it('fixtures match the site generator output (refresh with pnpm fixtures)', async () => {
+    const files = buildFiles();
+    expect(await fixture('llms-full.txt')).toBe(files['llms-full.txt']);
+    expect(await fixture('schema.json')).toBe(files['ai/schema.json']);
+  });
+
   it('parses the schema document strictly: 7 tables, E01 to E27, column details kept', async () => {
     const doc = parseSchemaDoc(JSON.parse(await fixture('schema.json')));
     expect([...doc.tables.keys()]).toEqual(['observations', 'nests', 'nest_visits', 'chicks', 'departements', 'species', 'codes']);

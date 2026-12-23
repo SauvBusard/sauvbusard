@@ -1,4 +1,7 @@
-import { test, expect, T } from './support/mock'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test, expect, T, signIn } from './support/mock'
+import { SNAPSHOT_DIR } from './support/mock/snapshot.js'
 import { dataset } from './support/seed'
 
 const nestGroups = new Set(
@@ -7,13 +10,17 @@ const nestGroups = new Set(
 
 const readClipboard = (page: import('@playwright/test').Page) => page.evaluate(() => navigator.clipboard.readText())
 
-test('P55 Aide IA pour le SQL @web-mock', async ({ page, context, mock: _mock, step }) => {
+test('P55 Aide IA pour le SQL @web-mock', async ({ page, context, mock, step }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   let guide = ''
   let generatedAt = ''
 
-  await step('P55.01', 'Page accessible depuis l’analyse', async () => {
-    await page.goto('/analyse')
+  await step('P55.01', 'Page réservée aux membres, accessible depuis l’analyse', async () => {
+    await page.goto('/analyse/aide-ia')
+    await expect(page).toHaveURL(/\/connexion\?suite=%2Fanalyse%2Faide-ia/)
+    await expect(T(page, 'ai.screen')).toHaveCount(0)
+    expect(mock.snapshotCalls).toEqual([])
+    await signIn(page, 'obs_alice', { next: '/analyse' })
     await expect(T(page, 'sidebar.item.ai_help')).toBeVisible({ timeout: 30_000 })
     await T(page, 'sidebar.item.ai_help').click()
     await expect(page).toHaveURL(/\/analyse\/aide-ia/)
@@ -21,7 +28,8 @@ test('P55 Aide IA pour le SQL @web-mock', async ({ page, context, mock: _mock, s
     await expect(T(page, 'ai.snapshot_date')).toContainText(/données du \d{2}\/\d{2}\/\d{4}/i)
     await expect(T(page, 'ai.privacy_notice')).toContainText('localisation de nid')
     await expect(T(page, 'topbar.breadcrumbs')).toContainText('Aide IA')
-    await expect(T(page, 'ai.mcp')).toHaveCount(0)
+    await expect(T(page, 'ai.screen')).toContainText('Réservé aux membres')
+    await expect(T(page, 'ai.screen')).not.toContainText(/ODbL|données ouvertes|licence/i)
   })
 
   await step('P55.02', 'Copier le guide', async () => {
@@ -37,7 +45,7 @@ test('P55 Aide IA pour le SQL @web-mock', async ({ page, context, mock: _mock, s
   })
 
   await step('P55.03', 'Copier le contexte et ma question', async () => {
-    const manifest = (await (await page.request.get('/sample-snapshot/manifest.json')).json()) as { generated_at: string }
+    const manifest = JSON.parse(readFileSync(join(SNAPSHOT_DIR, 'manifest.json'), 'utf8')) as { generated_at: string }
     generatedAt = manifest.generated_at
     await T(page, 'ai.question').fill('Quel est le taux de succès par culture en 2025 ?')
     await T(page, 'ai.copy_context').click()
@@ -121,7 +129,39 @@ test('P55 Aide IA pour le SQL @web-mock', async ({ page, context, mock: _mock, s
     const index = await (await page.request.get('/llms.txt')).text()
     expect(index).toMatch(/^# .+/)
     expect(index).toContain('https://bird.bb-bbb.com/llms-full.txt')
-    const other = await page.request.get('/sample-snapshot/manifest.json')
+    const other = await page.request.get('/robots.txt')
+    expect(other.status()).toBe(200)
     expect(other.headers()['access-control-allow-origin']).toBeUndefined()
+    expect((await page.request.get('/sample-snapshot/manifest.json')).headers()['content-type']).not.toContain('json')
+  })
+
+  await step('P55.10', 'Serveur MCP : quatre configurations, jeton personnel, publication annoncée honnêtement', async () => {
+    await page.goto('/analyse/aide-ia')
+    const section = T(page, 'ai.mcp')
+    await expect(section).toBeVisible()
+    await expect(section.locator('[data-client]')).toHaveCount(4)
+    for (const name of ['Claude Code', 'Claude Desktop', 'OpenAI Codex CLI', 'Mistral Vibe']) await expect(section).toContainText(name)
+    await expect(T(page, 'ai.mcp.pending')).toContainText('Disponible à la première publication')
+    await expect(T(page, 'ai.mcp.pending')).toContainText('mcp-v0.1.0')
+    await expect(section).toContainText('Compte > Sécurité > Jetons d’accès')
+    await T(page, 'ai.mcp.setup.2.copy').click()
+    const codex = await readClipboard(page)
+    expect(codex).toContain('[mcp_servers.sauvbusard]')
+    expect(codex).toContain('env_vars = ["SAUVBUSARD_TOKEN"]')
+    expect(codex).not.toMatch(/sbp_[A-Za-z0-9_-]{43}/)
+    await T(page, 'ai.mcp.token').click()
+    await expect(page).toHaveURL(/\/compte\/securite/)
+    await expect(T(page, 'account.tokens')).toBeVisible()
+  })
+
+  await step('P55.11', 'Compte en attente : pas d’aide IA, écran d’attente', async () => {
+    await T(page, 'topbar.account').click()
+    await T(page, 'account.logout').click()
+    await expect(T(page, 'auth.login.screen')).toBeVisible()
+    await signIn(page, 'obs_attente')
+    await page.goto('/analyse/aide-ia')
+    await expect(T(page, 'gate.pending')).toBeVisible()
+    await expect(T(page, 'ai.screen')).toHaveCount(0)
+    await expect(T(page, 'sidebar.item.ai_help')).toHaveCount(0)
   })
 })

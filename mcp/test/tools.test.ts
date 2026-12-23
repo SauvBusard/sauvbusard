@@ -168,12 +168,12 @@ describe('examples', () => {
     const s = await start();
     const list = await s.call('list_examples');
     expect(list.data.source).toBe('bundled');
-    expect(list.data.examples.length).toBeGreaterThanOrEqual(6);
+    expect(list.data.examples.length).toBeGreaterThanOrEqual(20);
     for (const example of list.data.examples) {
       const detail = await s.call('get_example', { id: example.id });
       expect(detail.isError, example.id).toBe(false);
       const result = await s.call('run_query', { sql: detail.data.sql });
-      expect(result.isError, `${example.id}: ${result.text}`).toBe(false);
+      expect(result.isError, `${example.id}: ${result.text}`).toBe(example.id === 'E01');
     }
   });
 

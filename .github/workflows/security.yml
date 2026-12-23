@@ -66,6 +66,7 @@ jobs:
               - 'web/**'
               - 'docs/api/openapi.yaml'
               - 'docs/ai/**'
+              - 'mcp/clients.json'
               - 'brand/partners/**'
             lockfiles:
               - '**/Cargo.lock'

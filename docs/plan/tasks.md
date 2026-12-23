@@ -101,7 +101,7 @@ Concurrence lourde : vague 1 = T01 + T02 ; vague 2 = T09 + T10 + T11 ; vague 3 =
 | 8 | T62 | Carte et espace de travail | `web/src/lib/map/**`, `web/src/features/workspace/**` | T60 (souches) ; T72 pour `view=summary` | sonnet | non |
 | 8 | T63 | Tableaux, panneaux, fiches, profils | `web/src/lib/table/**`, `web/src/features/{observations,nests,users}/**` | T60 (souches) ; T72 pour l'édition | sonnet | non |
 | 8 | T64 | Saisie, médias, photothèque | `web/src/lib/media/**`, `web/src/features/{entry,media}/**` | T60 (souches) ; T29 ; T72 pour `/media` et la série | sonnet | non |
-| 8 | T65 | Analyse et données ouvertes | `web/src/lib/opendata/**`, `web/src/features/{analysis,data}/**` | T60 (souches) | sonnet | non |
+| 8 | T65 | Analyse et jeux de données | `web/src/lib/opendata/**`, `web/src/features/{analysis,data}/**` | T60 (souches) | sonnet | non |
 | 8 | T66 | Atelier SQL | `web/src/features/sql/**` | T60 (souches), T65 (worker DuckDB) | sonnet | non |
 | 8 | T67 | Administration (absorbe T33) | `web/src/features/admin/**` sauf `admin/reports/` | T60, T30 | sonnet | non |
 | 8 | T68 | Modération (absorbe T37) | `web/src/features/moderation/**` | T60, T35 | sonnet | non |
@@ -208,7 +208,7 @@ cd app && rtk ./tool/gen.sh && rtk flutter analyze && rtk flutter test && rtk fl
 
 Lire : analytics.md (tout), parcours.md P16-P17, architecture.md §12 (logo partenaire).
 
-Livrables : Vite + Svelte 5 + TypeScript strict, pnpm ; dépendances `@duckdb/duckdb-wasm`, `@observablehq/plot`, `maplibre-gl` ; dev vitest, svelte-check, typescript. Pages et comportements d'analytics.md §5, testids de P16-P17 dans `src/lib/testids.ts`. DuckDB dans un Web Worker, fichiers chargés depuis `VITE_SNAPSHOT_URL`. Export PNG des graphes (SVG → canvas) et de la carte (`preserveDrawingBuffer`), export CSV. `public/sample-snapshot/` écrit à la main au format exact (≥ 50 observations, 15 nids, 2 années) en attendant T15. Fond OpenFreeMap avec attribution ; couleurs d'espèces identiques à l'app (T02). Pied de page : licence ODbL, lien du code, logo partenaire `public/partners/lpo-54-55-88.png` s'il existe (sinon rien), responsable et contact lus dans un fichier `public/legal.json` généré par la release web à partir de `/reference` (absent en dev : section masquée). Interface en français. `base` configurable (racine du site Pages).
+Livrables : Vite + Svelte 5 + TypeScript strict, pnpm ; dépendances `@duckdb/duckdb-wasm`, `@observablehq/plot`, `maplibre-gl` ; dev vitest, svelte-check, typescript. Pages et comportements d'analytics.md §5, testids de P16-P17 dans `src/lib/testids.ts`. DuckDB dans un Web Worker, fichiers chargés depuis `VITE_SNAPSHOT_URL`. Export PNG des graphes (SVG → canvas) et de la carte (`preserveDrawingBuffer`), export CSV. `public/sample-snapshot/` écrit à la main au format exact (≥ 50 observations, 15 nids, 2 années) en attendant T15. Fond OpenFreeMap avec attribution ; couleurs d'espèces identiques à l'app (T02). Pied de page : mention des données réservées aux membres, lien du code, logo partenaire `public/partners/lpo-54-55-88.png` s'il existe (sinon rien), responsable et contact lus dans un fichier `public/legal.json` généré par la release web à partir de `/reference` (absent en dev : section masquée). Interface en français. `base` configurable (racine du site Pages).
 
 Vérifications :
 ```bash
@@ -242,7 +242,7 @@ Vérifications : `rtk actionlint && rtk yamllint -d relaxed .github` ; `rg -n 'u
 
 ### T06 Documentation du dépôt — vague 1, sonnet
 
-Livrables (français) : `README.md` (présentation, partenaire LPO Meurthe-et-Moselle, Meuse, Vosges avec son logo `brand/partners/lpo-54-55-88.png`, captures `store/screenshots/` quand elles existeront, installation stores / Obtainium `docs/install/obtainium.md` / SideStore `docs/install/sidestore.md` / web, démarrage dev des trois composants, licences MIT/ODbL/CC BY, liens docs) ; `CLAUDE.md` (carte du dépôt, commandes de vérification par composant, règles §2, emplacement du contrat, interdits) ; `CONTRIBUTING.md` (Conventional Branch, commits conventionnels, vérifications locales, parcours QA) ; `SECURITY.md` (signalement privé via GitHub Security Advisories) ; `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1 en français) ; `docs/repo-organisation.md` (arborescence, propriétaires, flux de travail, rôle de chaque document, versionnement, release résumée).
+Livrables (français) : `README.md` (présentation, partenaire LPO Meurthe-et-Moselle, Meuse, Vosges avec son logo `brand/partners/lpo-54-55-88.png`, captures `store/screenshots/` quand elles existeront, installation stores / Obtainium `docs/install/obtainium.md` / SideStore `docs/install/sidestore.md` / web, démarrage dev des trois composants, licences MIT (code) et CC BY (documentation), données réservées aux membres, liens docs) ; `CLAUDE.md` (carte du dépôt, commandes de vérification par composant, règles §2, emplacement du contrat, interdits) ; `CONTRIBUTING.md` (Conventional Branch, commits conventionnels, vérifications locales, parcours QA) ; `SECURITY.md` (signalement privé via GitHub Security Advisories) ; `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1 en français) ; `docs/repo-organisation.md` (arborescence, propriétaires, flux de travail, rôle de chaque document, versionnement, release résumée).
 
 Vérifications : chaque lien relatif pointe vers un fichier existant ou listé dans l'arborescence §1 ; aucun texte d'attribution.
 
@@ -588,7 +588,7 @@ Livrables : formulaires d'observation et de nid W7 (formats de coordonnées, car
 
 Démarre maintenant (jpegli en repli tant que T29 n'est pas livré). Scénarios : P39 étapes 1 à 6, 13, 14 ; P41.
 
-### T65 Analyse et données ouvertes — vague 8, sonnet
+### T65 Analyse et jeux de données — vague 8, sonnet
 
 Chemins : `web/src/lib/opendata/**`, `web/src/features/{analysis,data}/**`.
 

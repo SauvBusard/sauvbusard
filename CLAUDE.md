@@ -7,6 +7,7 @@ App terrain hors-ligne + API + site d'analyse pour la protection des busards, av
 - `app/` Flutter (package `sauvbusard`, id `org.sauvbusard.app`) : `lib/{app,core,features,i18n}`, `integration_test/`
 - `server/` Rust (crate `sauvbusard-server`) : axum, sqlx SQLite, `migrations/`, `.sqlx/`
 - `web/` Vite + Svelte 5 + TS (pnpm) : site d'analyse DuckDB-WASM
+- `mcp/` serveur MCP local (Node, `sauvbusard-mcp`) : DuckDB en lecture seule sur le snapshot, jeton personnel requis
 - `qa/` harnais QA (`run.sh`, Playwright), `qa/BUGS.md`
 - `brand/` logo, icônes ; `brand/partners/lpo-54-55-88.png` intouchable
 - `store/` fiches stores, SideStore ; `.github/` CI et releases
@@ -22,6 +23,7 @@ Priorité en cas de conflit : `docs/domain/reference.md` > `docs/api/openapi.yam
 cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check
 cd app && ./tool/gen.sh && flutter analyze && flutter test && flutter build web
 cd web && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build
+cd mcp && pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build
 cd qa && pnpm install --frozen-lockfile && node --test
 qa/run.sh [--only app|web|web-mock] [--scenario Pxx]
 npx @redocly/cli lint docs/api/openapi.yaml

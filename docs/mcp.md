@@ -111,6 +111,12 @@ La documentation de Vibe ne prévoit pas de transmission de variable depuis le s
 | Cache des données trop ancien | relancer en ligne avec un jeton valide |
 | Le client affiche un délai dépassé au démarrage | premier `npx` plus long que le délai du client : augmenter `startup_timeout_sec` |
 
+## Publier une version
+
+Workflow manuel « Release — MCP server » (`release-mcp.yml`), en essai à blanc par défaut ; la version saisie doit égaler celle de `mcp/package.json`. Le guide embarqué (`src/generated/fallback.ts`) est généré depuis `docs/ai/sql-guide.md` par le même générateur que le site ; `pnpm fixtures` rafraîchit les copies de `test/fixtures/` quand le guide change (un test échoue sinon).
+
+La page « Aide IA » du site affiche les configurations de `mcp/clients.json` avec le bandeau « Disponible à la première publication » tant que `MCP_RELEASED` vaut `false` dans `web/src/features/analysis/ai/mcp.ts` : une fois la release `mcp-vX.Y.Z` publiée et l'URL des extraits vérifiée, passer ce drapeau à `true` (et mettre à jour l'étape 10 de P55).
+
 ## Sources de la documentation des clients
 
 - Claude Code : <https://code.claude.com/docs/en/mcp>

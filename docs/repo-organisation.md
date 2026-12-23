@@ -11,7 +11,7 @@ Dépôt `SauvBusard/sauvbusard`, projet mené avec LPO Meurthe-et-Moselle, Meuse
 ├── app/          Flutter : lib/{app,core,features,i18n}, test/, integration_test/, android/ ios/ linux/
 ├── server/       Rust : src/, migrations/, assets/, tests/, .sqlx/, Dockerfile, deny.toml
 ├── web/          Vite + Svelte 5 : application de bureau (navigateur), e2e/
-├── mcp/          serveur MCP local (Node, DuckDB) pour assistants IA : src/, test/, clients.json
+├── mcp/          serveur MCP local (Node, `sauvbusard-mcp`) : DuckDB en lecture seule sur le snapshot, jeton personnel requis ; src/, test/, clients.json
 ├── qa/           run.sh, report.mjs, seed/, playwright.config.ts, BUGS.md
 ├── brand/        logo, icônes, render.mjs, partners/ (logo partenaire fourni)
 ├── store/        fiches Android et iOS, sidestore/apps.json, screenshots/
@@ -52,6 +52,8 @@ Dépôt `SauvBusard/sauvbusard`, projet mené avec LPO Meurthe-et-Moselle, Meuse
 | [`domain/reference.md`](domain/reference.md) | Codes et règles métier (source de vérité) |
 | [`api/openapi.yaml`](api/openapi.yaml) | Contrat d'API |
 | [`analytics.md`](analytics.md) | Format du snapshot (réservé aux membres), site d'analyse |
+| [`ai/sql-guide.md`](ai/sql-guide.md) | Guide SQL pour assistants IA (source de `/llms.txt`, `/llms-full.txt`, `/ai/schema.json` et du guide embarqué du serveur MCP) |
+| [`mcp.md`](mcp.md) | Serveur MCP local : jeton, configuration des clients, sécurité, publication |
 | [`privacy.md`](privacy.md) | Note de conception RGPD |
 | [`qa/parcours.md`](qa/parcours.md) | Livre de scénarios QA |
 | [`qa/agent-runbook.md`](qa/agent-runbook.md) | Boucle de correction QA |

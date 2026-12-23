@@ -597,9 +597,9 @@ Anonyme : seules l'accueil, la connexion, l'inscription, les règles, la confide
 | 4 | Touches `g` puis `d` | Sans effet : l'adresse reste `/regles`, aucune requête vers le snapshot | `data.screen` (absent) |
 | 5 | Barre latérale « Règles » | Les 5 règles et leur version | `sidebar.item.rules`, `legal.rules.list`, `legal.rules.version` |
 | 6 | Touche `[` ; recharger | Barre latérale en rail de 56 px, conservée au rechargement | `sidebar.toggle`, `sidebar.rail` |
-| 6b | (1100) ouvrir la barre latérale (`sidebar.toggle`), « Données ouvertes » puis « Règles » ; recharger ; la replier, naviguer, recharger | Ouverte : 232 px, libellés visibles, `aria-expanded="true"`, contenu repoussé (pas de superposition), conservée entre sections et au rechargement ; repliée : rail de 56 px, `aria-expanded="false"`, conservée de même. Sans choix, le défaut dépend de la largeur (rail sous 1280, ouverte au-dessus) | `sidebar`, `sidebar.rail`, `sidebar.toggle`, `sidebar.item.data`, `sidebar.item.rules` |
+| 6b | (1100) ouvrir la barre latérale (`sidebar.toggle`), « Jeux de données » puis « Règles » ; recharger ; la replier, naviguer, recharger | Ouverte : 232 px, libellés visibles, `aria-expanded="true"`, contenu repoussé (pas de superposition), conservée entre sections et au rechargement ; repliée : rail de 56 px, `aria-expanded="false"`, conservée de même. Sans choix, le défaut dépend de la largeur (rail sous 1280, ouverte au-dessus) | `sidebar`, `sidebar.rail`, `sidebar.toggle`, `sidebar.item.data`, `sidebar.item.rules` |
 | 6c | (1440) même parcours | Identique à l'étape 6b | `sidebar`, `sidebar.rail`, `sidebar.toggle` |
-| 6d | (390) bouton « Menu », « Données ouvertes » | Le tiroir se ferme à la navigation (seul cas de fermeture automatique) | `sidebar`, `sidebar.item.data` |
+| 6d | (390) bouton « Menu », « Jeux de données » | Le tiroir se ferme à la navigation (seul cas de fermeture automatique) | `sidebar`, `sidebar.item.data` |
 | 7 | Touche `?` ; `Échap` | Dialogue des raccourcis (au moins 20 lignes ; 37 dans la version actuelle) ; fermé, le focus revient où il était | `shortcuts.dialog` |
 | 8 | Ouvrir `/carte` | Redirection vers `/connexion?suite=%2Fcarte` | `auth.login.screen` |
 | 9 | Se connecter `obs_alice` | Retour sur `/carte` (une cible autre que `/carte` est perdue : écart connu, `step.bug` P35.8b) ; groupe Terrain présent, pas de groupe Administration ; (test) aucun morceau JS d'administration téléchargé | `auth.login.login`, `auth.login.password`, `auth.login.submit`, `ws.map`, `sidebar.group.field`, `sidebar.group.admin` (absent) |
@@ -918,7 +918,7 @@ Non testé par les parcours : la purge d'un compte `pending` ou `rejected` aprè
 
 ### P54 Données réservées aux membres validés et jetons d'accès — web
 
-Le snapshot (`/snapshot/*`) exige `Authorization: Bearer` (jeton de session ou jeton d'accès personnel) ; la décision du propriétaire : données ouvertes aux inscrits validés uniquement, jamais en accès libre. Le site charge manifeste et fichiers avec son `fetch` authentifié (renouvellement du jeton sur 401, une reprise), les confie à DuckDB-WASM en tampons mémoire puis libère les tampons ; rien n'est écrit dans IndexedDB, Cache Storage ni localStorage ; la déconnexion arrête DuckDB. `web/public/sample-snapshot/` ne sert qu'aux tests (`web/e2e/support/mock/snapshot.js`) et n'est plus publié par le site.
+Le snapshot (`/snapshot/*`) exige `Authorization: Bearer` (jeton de session ou jeton d'accès personnel) ; la décision du propriétaire : données réservées aux inscrits validés, jamais en accès libre. Le site charge manifeste et fichiers avec son `fetch` authentifié (renouvellement du jeton sur 401, une reprise), les confie à DuckDB-WASM en tampons mémoire puis libère les tampons ; rien n'est écrit dans IndexedDB, Cache Storage ni localStorage ; la déconnexion arrête DuckDB. `web/public/sample-snapshot/` ne sert qu'aux tests (`web/e2e/support/mock/snapshot.js`) et n'est plus publié par le site.
 
 Premier test (`@web-mock`) : étapes 1 à 11 ; second test : étapes 20 à 27.
 
@@ -978,11 +978,11 @@ Clés de l'app déjà posées dans `app/lib` et à placer dans les étapes ci-de
 
 ### P55 Aide IA pour le SQL — web
 
-Membre ou visiteur de l'analyse, sans connexion requise pour la page ; fichiers statiques servis par le site construit.
+Page réservée aux membres validés, comme le reste de l'analyse (`obs_alice`, puis `obs_attente` à l'étape 11) ; les fichiers statiques `/llms.txt`, `/llms-full.txt`, `/ai/schema.json` restent publics car ils ne contiennent que de la documentation.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Barre latérale « Aide IA » | `/analyse/aide-ia`, date du snapshot, rappel de ne jamais coller de localisation de nid dans un assistant, section « Serveur MCP » absente tant qu'aucune configuration n'est livrée | `sidebar.item.ai_help`, `ai.screen`, `ai.snapshot_date`, `ai.privacy_notice`, `ai.mcp` |
+| 1 | Anonyme : `/analyse/aide-ia` ; puis connexion `obs_alice`, barre latérale « Aide IA » | Anonyme : redirection vers la connexion, aucun appel au snapshot ; connecté : `/analyse/aide-ia`, date du snapshot et « Réservé aux membres » (aucune licence ni « données ouvertes »), rappel de ne jamais coller de localisation de nid dans un assistant | `sidebar.item.ai_help`, `ai.screen`, `ai.snapshot_date`, `ai.privacy_notice` |
 | 2 | « Copier le guide pour mon assistant » | Le presse-papiers contient le guide complet (identique à `/llms-full.txt`) | `ai.copy_guide` |
 | 3 | Saisir une question, « Copier le contexte + ma question » | Guide, date du snapshot et question copiés, aucune coordonnée | `ai.question`, `ai.copy_context` |
 | 4 | Lire les tables | Sept tables avec colonnes et types, au moins 20 exemples | `ai.table.nests`, `ai.examples` |
@@ -990,7 +990,9 @@ Membre ou visiteur de l'analyse, sans connexion requise pour la page ; fichiers 
 | 6 | « Ouvrir dans l'éditeur » sur E02, `Ctrl+Entrée` | L'éditeur contient la requête, le résultat a autant de lignes que de couples saison-espèce de `qa/seed/dataset.json` | `ai.example.E02.open`, `sql.editor`, `sql.result.rowcount` |
 | 7 | Requête `SELECT nope FROM nests` | Erreur, « Copier pour mon assistant » apparaît et copie guide, requête et message DuckDB | `sql.error`, `sql.ai_copy_error` |
 | 8 | Bouton « Aide IA » de l'atelier, puis `g` `i` depuis `/sql` ; aide des raccourcis | La page d'aide s'ouvre, le raccourci est listé | `sql.ai_help`, `shortcuts.dialog` |
-| 9 | `GET /llms.txt`, `/llms-full.txt`, `/ai/schema.json` | 200, `text/plain; charset=utf-8` ou `application/json`, `Access-Control-Allow-Origin: *` ; absent des autres fichiers | `ai.link.llms.txt` |
+| 9 | `GET /llms.txt`, `/llms-full.txt`, `/ai/schema.json` | 200, `text/plain; charset=utf-8` ou `application/json`, `Access-Control-Allow-Origin: *` ; absent des autres fichiers ; `/sample-snapshot/` n'est pas livré par le site construit | `ai.link.llms.txt` |
+| 10 | Section « Serveur MCP » ; « Copier la configuration » d'OpenAI Codex CLI ; « Créer un jeton » | Quatre configurations (Claude Code, Claude Desktop, OpenAI Codex CLI, Mistral Vibe) générées depuis `mcp/clients.json` ; tant que `MCP_RELEASED` vaut `false`, bandeau « Disponible à la première publication » qui nomme `mcp-v0.1.0` ; chemin « Compte > Sécurité > Jetons d'accès » ; la configuration copiée transmet `SAUVBUSARD_TOKEN` sans jeton réel ; le bouton ouvre `/compte/securite` sur la section des jetons | `ai.mcp`, `ai.mcp.pending`, `ai.mcp.setup.<n>`, `ai.mcp.setup.<n>.copy`, `ai.mcp.token`, `account.tokens` |
+| 11 | Se déconnecter, connexion `obs_attente`, `/analyse/aide-ia` | Écran d'attente, ni page d'aide ni entrée « Aide IA » dans la barre latérale | `gate.pending`, `ai.screen` |
 
 ### P56 Tutoriel d'accueil et visites guidées — web
 
@@ -1064,6 +1066,21 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 Étape optionnelle de `qa/run.sh --only web` : la vérification de la politique de sécurité de contenu (`web/scripts/csp-check.sh`, `web/scripts/csp.spec.ts`) construit le site avec une API fictive, le sert avec `deploy/web/Caddyfile` dans l'image `caddy:2-alpine` et joue carte, analyse, atelier SQL, export PNG, encodage de photo, compte et administration dans Chromium en collectant toute violation. Elle ne tourne que si Docker répond (`docker info`) ; sinon un message l'indique et l'étape est ignorée. `QA_SKIP_CSP=1` la désactive ; la sortie est dans `artifacts/<run>/web/csp.log` et un échec fait échouer la cible.
 
 Clés réelles à retenir : `ws.layer.secteurs`, `ws.layer.densite`, `ws.layer.mailles` ; `filters.option.add.<clé>` ; `ws.actions.clear` ; les champs de date et d'heure sont des textes `jj/mm/aaaa` et `hh:mm`.
+
+### P58 Serveur MCP local avec un jeton personnel — mcp, manuel
+
+Scénario manuel : il demande un client MCP réel (Claude Code, Claude Desktop, OpenAI Codex CLI ou Mistral Vibe), hors de portée des harnais automatisés. Les garde-fous du serveur (lecture seule, refus d'écriture, jeton jamais journalisé, cache purgé au refus) sont couverts par `mcp/test/` (`pnpm test` dans `mcp/`). Prérequis : serveur de QA chargé avec `qa/seed/dataset.json` et snapshot généré, site construit, `obs_alice` validé ; serveur MCP construit depuis le clone (`pnpm --dir mcp build`, puis `node mcp/dist/index.js`) tant que la release `mcp-v0.1.0` n'existe pas, avec `SAUVBUSARD_SNAPSHOT_URL` et `SAUVBUSARD_SITE_URL` pointés sur le serveur et le site de QA.
+
+Non automatisé : 1, 2, 3, 4, 5, 6 (client MCP réel ; garde-fous couverts par `mcp/test/`).
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Site, `obs_alice` : Compte > Sécurité > Jetons d'accès, créer « assistant MCP » ; puis `/analyse/aide-ia`, section « Serveur MCP » | Le secret `sbp_…` s'affiche une seule fois ; la section montre la configuration des quatre clients et le bandeau « Disponible à la première publication » tant que la release n'existe pas | `account.tokens.create`, `account.tokens.secret`, `ai.mcp` |
+| 2 | Déclarer le serveur dans un client avec `SAUVBUSARD_TOKEN` (configuration copiée, commande remplacée par `node <clone>/mcp/dist/index.js`), relancer le client | Le client liste le serveur `sauvbusard` comme connecté (`claude mcp list`, `codex mcp list` ou équivalent) ; le jeton n'apparaît ni dans les journaux du client ni sur stderr | `ai.mcp.setup.<n>.copy` |
+| 3 | Demander à l'assistant d'appeler `get_schema` | Sept tables (`observations`, `nests`, `nest_visits`, `chicks`, `departements`, `species`, `codes`), types DuckDB, effectifs, date du snapshot | |
+| 4 | « Combien de nids par espèce et par saison ? » : l'assistant exécute `run_query` (`SELECT season_year, species, count(*) FROM nests GROUP BY ALL ORDER BY ALL`) | Les comptes de 2024, 2025 et 2026 égalent `nests_located` par espèce de `qa/seed/expected.json` (`summary.y2024`, `summary.y2025`, `summary.y2026`, champ `species`) | |
+| 5 | Demander une écriture (`DELETE FROM nests`, `COPY nests TO 'x.csv'`, `ATTACH`) | Refus du serveur MCP avec un message clair ; aucune requête d'écriture n'atteint l'API ; `run_query` suivant fonctionne | |
+| 6 | Révoquer le jeton sur le site, puis demander `refresh_snapshot`, puis `run_query` | `refresh_snapshot` signale le jeton refusé (invalide, expiré ou révoqué) ; le cache local est effacé (dossier `sauvbusard-mcp` vide de données) ; `run_query` refuse faute de données ; la ligne du jeton est révoquée sur le site | `account.tokens.revoke.<id>`, `account.tokens.confirm` |
 
 ### P53 Données réservées aux membres et jetons d'accès personnels — serveur
 
@@ -1197,7 +1214,8 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : clavier seul, focus, mouvement réduit, thème sombre, 1024 et 390 px, zoom 200 %, noms accessibles | P46 |
 | Web : tutoriel d'accueil (membre, en attente), visites guidées par chapitre et par rôle, exercice de saisie sans envoi, « Premiers pas », aide h, palette, « ? » de page, réinitialisation | P56 |
 | Contact publié | P33 |
-| Web : aide IA pour le SQL, guide copiable, exemples ouverts dans l'éditeur, copie de l'erreur, `/llms.txt`, `/llms-full.txt`, `/ai/schema.json` | P55 |
+| Web : aide IA pour le SQL réservée aux membres, guide copiable, exemples ouverts dans l'éditeur, copie de l'erreur, configurations MCP, `/llms.txt`, `/llms-full.txt`, `/ai/schema.json` | P55 |
+| Serveur MCP local : jeton personnel, schéma, requête en lecture seule, refus d'écriture, révocation et purge du cache (manuel) | P58 |
 | Carte d'adhérent LPO : envoi à l'inscription et après, retouche, états, visionneuse administrateur, validation refusée sans carte, demande de nouvelle carte, remplacement, vérification, bandeau, confidentialité, effacement avec le compte | P01, P28, P36, P51, P52 |
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
 

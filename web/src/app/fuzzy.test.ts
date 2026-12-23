@@ -12,6 +12,6 @@ describe('fuzzy search', () => {
 
   it('ignores accents and ranks better matches first', () => {
     expect(fuzzyFilter('pheno', ['Carte', 'Phénologie'], (s) => s)).toEqual(['Phénologie']);
-    expect(fuzzyFilter('sql', ['Données ouvertes', 'Atelier SQL'], (s) => s)[0]).toBe('Atelier SQL');
+    expect(fuzzyFilter('sql', ['Jeux de données', 'Atelier SQL'], (s) => s)[0]).toBe('Atelier SQL');
   });
 });
