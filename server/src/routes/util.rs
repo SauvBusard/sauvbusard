@@ -165,29 +165,24 @@ pub async fn stale_with_editor(
         .get("updated_at")
         .and_then(serde_json::Value::as_str)
         .map(str::to_string);
-    let visible = record
-        .get("location_precision")
-        .is_none_or(|p| p == "exact");
     let mut e = stale_for(pre, record);
     if let Some(at) = at {
         let mut pseudonym = None;
-        if visible {
-            let mut conn = state.pool.acquire().await?;
-            let editor: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-                "SELECT updated_by FROM {table} WHERE id = ?"
-            )))
-            .bind(id)
-            .fetch_optional(&mut *conn)
-            .await?
-            .flatten();
-            if let Some(editor) = editor
-                && !crate::moderation::is_blocked(&mut conn, &actor.id, Some(&editor)).await?
-            {
-                pseudonym = sqlx::query_scalar("SELECT pseudonym FROM users WHERE id = ?")
-                    .bind(&editor)
-                    .fetch_optional(&mut *conn)
-                    .await?;
-            }
+        let mut conn = state.pool.acquire().await?;
+        let editor: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT updated_by FROM {table} WHERE id = ?"
+        )))
+        .bind(id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .flatten();
+        if let Some(editor) = editor
+            && !crate::moderation::is_blocked(&mut conn, &actor.id, Some(&editor)).await?
+        {
+            pseudonym = sqlx::query_scalar("SELECT pseudonym FROM users WHERE id = ?")
+                .bind(&editor)
+                .fetch_optional(&mut *conn)
+                .await?;
         }
         e.last_edit = Some(Box::new((at, pseudonym)));
     }

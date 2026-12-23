@@ -42,7 +42,6 @@ export interface PublicReference {
   support_contact: string | null;
   registration_open: boolean;
   account_deletion_grace_days: number | null;
-  blur_grid_m: number | null;
   membership_card: MembershipCardPolicy;
   feedback_enabled: boolean;
 }
@@ -67,7 +66,6 @@ function normalize(raw: Record<string, unknown>): PublicReference | null {
     support_contact: s('support_contact') ?? email,
     registration_open: raw.registration_open !== false,
     account_deletion_grace_days: typeof raw.account_deletion_grace_days === 'number' ? raw.account_deletion_grace_days : null,
-    blur_grid_m: typeof raw.blur_grid_m === 'number' ? raw.blur_grid_m : null,
     membership_card: normalizeCardPolicy(raw.membership_card),
     feedback_enabled: raw.feedback_enabled === true,
   };

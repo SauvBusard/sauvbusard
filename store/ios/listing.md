@@ -36,7 +36,7 @@ Questionnaire : répondre Non à toutes les rubriques de contenu (violence, sexe
 - Contenu généré par les utilisateurs : **Oui** (observations, photos, courtes vidéos, notes), modéré (signalement, masquage, retrait).
 - Messagerie ou discussion entre utilisateurs : **Non** (aucune).
 - Réseaux sociaux : **Non** (pas de fil social, pas de messages ; votes et recommandations ne font pas un réseau social). Si la console juge que oui, le noter et revoir avec le propriétaire.
-- Partage de la position avec d'autres utilisateurs : oui (positions floutées).
+- Partage de la position avec d'autres utilisateurs : oui (comptes validés avec la carte d'adhérent LPO).
 
 Les questions de la console évoluent : relever le résultat obtenu (attendu : 4+, ou 12+ si la console l'impose pour le contenu généré par les utilisateurs) dans le journal de la console.
 

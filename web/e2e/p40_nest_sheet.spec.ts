@@ -104,13 +104,14 @@ test('P40 Fiche de nid au bureau @web-mock', async ({ page, mock, step, context 
     for (const n of protectedNests) expect(mock.state.nests.find((x: { id: string }) => x.id === n.id).status).toBe('fledged')
   })
 
-  await step('P40.09', 'obs_alice voit un nid flouté', async () => {
+  await step('P40.09', 'obs_alice voit un nid d’autrui : position et champs exacts, sans contact', async () => {
     const other = await context.newPage()
     await installMock(other, { state: mock.state, as: 'alice' })
     await other.goto(`/nids/${ids.nestBruno}`)
     await expect(T(other, 'nest.screen')).toBeVisible()
-    await expect(T(other, 'nest.precision')).toContainText(/floutée/)
-    await expect(T(other, 'nest.precision')).toContainText('5 km')
+    await expect(T(other, 'nest.screen')).toContainText(nest().national_code)
+    await expect(T(other, 'nest.screen')).toContainText(nest().lieu_dit)
+    await expect(T(other, 'minimap')).toHaveAttribute('aria-label', 'Position exacte du nid')
     await expect(T(other, 'nest.farmer_contact')).toHaveCount(0)
     await expect(T(other, 'nest.transition')).toHaveCount(0)
     const text = await other.locator('main, body').first().innerText()

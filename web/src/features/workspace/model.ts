@@ -17,11 +17,11 @@ export function parseKey(key: string): { kind: Kind; id: string } | null {
 }
 
 export function observationEntity(row: ObsRow): MapEntity {
-  return { key: rowKey('observation', row.id), id: row.id, kind: 'observation', lat: row.lat, lon: row.lon, blurred: row.location_precision === 'blurred', code: row.species };
+  return { key: rowKey('observation', row.id), id: row.id, kind: 'observation', lat: row.lat, lon: row.lon, code: row.species };
 }
 
 export function nestEntity(row: NestRow): MapEntity {
-  return { key: rowKey('nest', row.id), id: row.id, kind: 'nest', lat: row.lat, lon: row.lon, blurred: row.location_precision === 'blurred', code: row.status };
+  return { key: rowKey('nest', row.id), id: row.id, kind: 'nest', lat: row.lat, lon: row.lon, code: row.status };
 }
 
 export function observationLabel(row: ObsRow): string {

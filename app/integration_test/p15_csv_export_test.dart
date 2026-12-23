@@ -55,13 +55,11 @@ void main() {
       final idx = {for (var i = 0; i < observationsHeader.length; i++) observationsHeader[i]: i};
       for (final row in body) {
         expect(row[idx['observed_on']!], matches(date));
-        final sensitive = int.parse(row[idx['breeding_index']!]) >= 3;
-        if (sensitive) expect(row[idx['location_precision']!], 'blurred');
+        expect(row[idx['location_precision']!], 'exact');
       }
       final sensible = body.firstWhere((r) => r[0] == ids['OBS_BRUNO_SENSIBLE']);
-      expect(sensible[idx['location_precision']!], 'blurred');
-      expect(double.parse(sensible[idx['lat']!]), isNot(48.7122));
-      expect(double.parse(sensible[idx['lon']!]), isNot(5.9433));
+      expect(double.parse(sensible[idx['lat']!]), closeTo(48.7122, 1e-6));
+      expect(double.parse(sensible[idx['lon']!]), closeTo(5.9433, 1e-6));
     });
 
     await qaStep(tester, 'P15.03', 'Bordereau des nids (CSV)', () async {

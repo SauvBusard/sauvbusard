@@ -174,10 +174,6 @@ fn get(m: &Obj, k: &str) -> Value {
     m.get(k).cloned().unwrap_or(Value::Null)
 }
 
-fn round2(v: f64) -> f64 {
-    (v * 100.0).round() / 100.0
-}
-
 #[derive(Default, Clone)]
 pub struct ObsFilter {
     pub species: Vec<String>,
@@ -194,7 +190,6 @@ pub struct NestFilter {
     pub region: Option<String>,
     pub departement: Option<String>,
     pub sector_id: Option<String>,
-    pub sectors: Option<Vec<String>>,
     pub nest_id: Option<String>,
 }
 
@@ -227,7 +222,6 @@ async fn counted_votes(pool: &SqlitePool) -> Result<HashMap<String, (i64, i64)>,
 
 pub async fn observations(
     pool: &SqlitePool,
-    grid_m: f64,
     salt: &str,
     f: &ObsFilter,
 ) -> Result<Vec<Cells>, sqlx::Error> {
@@ -256,18 +250,10 @@ pub async fn observations(
     let rows = qb.build().fetch_all(pool).await?;
     let votes = counted_votes(pool).await?;
     let sp = spec::observation();
-    let viewer = Actor::anonymous();
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
         let mut m = row_json(row, &sp.fields, sp.server_cols);
-        project::observation(&mut m, &viewer, grid_m);
-        if m.get("location_precision").and_then(Value::as_str) == Some("exact") {
-            for k in ["lat", "lon"] {
-                let v = m.get(k).and_then(Value::as_f64).unwrap_or(0.0);
-                m.insert(k.into(), Value::from(round2(v)));
-            }
-            m.insert("location_precision".into(), Value::from("rounded"));
-        }
+        project::observation(&mut m);
         let id = get(&m, "id").as_str().unwrap_or_default().to_string();
         let (up, down) = votes.get(&id).copied().unwrap_or((0, 0));
         let date = m
@@ -315,8 +301,6 @@ fn nest_cell(m: &Obj, column: &str, salt: &str) -> Value {
 
 pub async fn nests(
     pool: &SqlitePool,
-    viewer: &Actor,
-    grid_m: f64,
     salt: &str,
     f: &NestFilter,
     exact: bool,
@@ -340,13 +324,6 @@ pub async fn nests(
     if let Some(v) = &f.nest_id {
         qb.push(" AND n.id = ").push_bind(v.clone());
     }
-    if let Some(sectors) = &f.sectors {
-        if sectors.is_empty() {
-            qb.push(" AND 0");
-        } else {
-            push_in(&mut qb, "n.sector_id", sectors);
-        }
-    }
     qb.push(" ORDER BY n.season_year, n.id");
     let rows = qb.build().fetch_all(pool).await?;
     let sp = spec::nest();
@@ -354,7 +331,7 @@ pub async fn nests(
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
         let mut m = row_json(row, &sp.fields, sp.server_cols);
-        project::nest(&mut m, viewer, grid_m);
+        project::nest(&mut m, &Actor::anonymous());
         out.push(columns.iter().map(|c| nest_cell(&m, c, salt)).collect());
     }
     Ok(out)

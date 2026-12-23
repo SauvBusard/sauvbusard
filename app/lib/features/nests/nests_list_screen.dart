@@ -205,7 +205,6 @@ class _NestCard extends StatelessWidget {
 
   String _title() {
     final n = entry.nest;
-    if (entry.blurred) return t.nests.list.blurred_title;
     final place = [
       if (n.localCode != null && n.localCode!.isNotEmpty)
         PrivacyCapture.text(n.localCode!),

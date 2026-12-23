@@ -9,18 +9,14 @@ import 'map_keys.dart';
 import 'map_providers.dart';
 
 class MapLegendPanel extends ConsumerWidget {
-  const MapLegendPanel({super.key, required this.blurGridM});
-
-  final int blurGridM;
+  const MapLegendPanel({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filters = ref.watch(mapFiltersProvider);
     final notifier = ref.read(mapFiltersProvider.notifier);
     final sb = context.sb;
-    final c = sb.colors;
     final noNests = filters.nestStatuses.isEmpty;
-    final km = (blurGridM / 1000).toStringAsFixed(0);
     final large = MediaQuery.textScalerOf(context).scale(16) > 22;
     final reset = SbButton(
       qaKey: MapKeys.filterReset,
@@ -77,16 +73,6 @@ class MapLegendPanel extends ConsumerWidget {
                   onTap: () => notifier.toggleNestStatus(status),
                 ),
             ]),
-            const SizedBox(height: 8),
-            _SectionTitle(t.map.legend.layers),
-            SbListRow(
-              qaKey: MapKeys.layerBlurCells,
-              title: t.map.legend.blur_cells(km: km),
-              subtitle: t.map.legend.blur_hint(km: km),
-              leading: SbIcon(SbIcons.blurCell, color: c.info),
-              switchValue: filters.blurCells,
-              onSwitch: notifier.setBlurCells,
-            ),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,

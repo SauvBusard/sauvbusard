@@ -44,7 +44,7 @@ describe('observation columns', () => {
 
   it('has no coordinate column and never prints lat or lon', () => {
     expect(columns.some((c) => /lat|lon|coord/.test(c.key))).toBe(false);
-    const row = obsRow({ location_precision: 'blurred', lat: 48.70123, lon: 5.91456 });
+    const row = obsRow({ lat: 48.70123, lon: 5.91456 });
     for (const c of columns) {
       expect(c.text(row)).not.toContain('48.70');
       expect(c.text(row)).not.toContain('5.91');
@@ -63,10 +63,10 @@ describe('projection', () => {
     expect(cols.find((c) => c.key === 'media')!.text(row)).toBe('–');
   });
 
-  it('drops notes of a blurred sensitive observation', () => {
-    const row = normalizeObservation({ ...obsRow(), location_precision: 'blurred', sensitive: true, notes: 'Le Grand Champ' });
-    expect(row.notes).toBe('');
-    expect(buildObservationColumns(() => alice).find((c) => c.key === 'notes')!.csv!(row)).toBe('');
+  it('keeps the notes of a sensitive observation', () => {
+    const row = normalizeObservation({ ...obsRow(), sensitive: true, notes: 'Le Grand Champ' });
+    expect(row.notes).toBe('Le Grand Champ');
+    expect(buildObservationColumns(() => alice).find((c) => c.key === 'notes')!.csv!(row)).toBe('Le Grand Champ');
   });
 
   it('counts media from a full record', () => {

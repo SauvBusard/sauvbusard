@@ -27,7 +27,7 @@ async fn with_codes() -> (TestApp, String) {
 }
 
 #[tokio::test]
-async fn locating_fields_are_only_searched_on_nests_seen_exactly() {
+async fn locating_fields_are_searched_for_every_member() {
     let (app, national) = with_codes().await;
     for q in [
         "lieu-dit",
@@ -37,14 +37,11 @@ async fn locating_fields_are_only_searched_on_nests_seen_exactly() {
         &national,
         &national[..6],
     ] {
-        for user in [ALICE, COORD, ADMIN] {
+        for user in [ALICE, BOB, COORD, ADMIN] {
             let hits = search(&app, q, user).await;
             assert_eq!(kinds(&hits, "nest"), 1, "{user} {q}");
             assert_eq!(hits[0]["location_precision"], "exact");
         }
-        let hits = search(&app, q, BOB).await;
-        assert_eq!(kinds(&hits, "nest"), 0, "BOB {q}: {hits:?}");
-        assert!(!Value::Array(hits).to_string().contains("Lieu-dit"));
     }
     let exact = search(&app, "lieu-dit", ALICE).await;
     assert_eq!(exact[0]["id"], NEST);
@@ -52,32 +49,21 @@ async fn locating_fields_are_only_searched_on_nests_seen_exactly() {
 }
 
 #[tokio::test]
-async fn a_blurred_nest_found_by_tag_exposes_no_locating_label() {
+async fn a_nest_found_by_tag_is_labelled_with_its_code_for_every_member() {
     let (app, national) = with_codes().await;
     let hits = search(&app, "t9x", BOB).await;
     assert_eq!(kinds(&hits, "nest"), 1);
     let hit = &hits[0];
     assert_eq!(hit["id"], NEST);
-    assert_eq!(hit["location_precision"], "blurred");
-    assert_eq!(hit["label"], "Busard cendré · T9X");
-    let text = Value::Array(hits).to_string();
-    for leak in [
-        "Lieu-dit",
-        "54395",
-        "LOC-77",
-        national.as_str(),
-        "48.69",
-        "6.18",
-    ] {
-        assert!(!text.contains(leak), "{leak} in {text}");
-    }
+    assert_eq!(hit["location_precision"], "exact");
+    assert_eq!(hit["label"], format!("Busard cendré · {national}"));
     let prefix = search(&app, "t9", BOB).await;
     assert_eq!(prefix[0]["id"], NEST);
     let by_id = search(&app, &NEST[..13], BOB).await;
     assert_eq!(kinds(&by_id, "nest"), 1);
     assert_eq!(
         by_id.iter().find(|h| h["kind"] == "nest").unwrap()["label"],
-        "Nid · Busard cendré"
+        format!("Busard cendré · {national}")
     );
     let owner = search(&app, "t9x", ALICE).await;
     assert_eq!(owner[0]["location_precision"], "exact");
@@ -100,7 +86,7 @@ async fn observations_are_found_by_tag_ring_and_id() {
             Some("observation"),
             Some("Busard cendré · A12"),
             Some("14/05/2026 · 54"),
-            Some("blurred")
+            Some("exact")
         )
     );
     let own = search(&app, "a12", ALICE).await;

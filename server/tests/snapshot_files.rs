@@ -88,7 +88,7 @@ async fn snapshot_lists_every_file_with_matching_hashes_and_columns() {
     assert_eq!(manifest["access"], "members");
     assert!(manifest.get("licence").is_none());
     assert_eq!(manifest["attribution"], "Contributeurs SauvBusard");
-    assert_eq!(manifest["blur_grid_m"], 5000);
+    assert!(manifest.get("blur_grid_m").is_none());
     let on_disk: Value =
         serde_json::from_slice(&std::fs::read(out.join("manifest.json")).expect("manifest"))
             .expect("json");
@@ -214,7 +214,7 @@ async fn snapshot_lists_every_file_with_matching_hashes_and_columns() {
 }
 
 #[tokio::test]
-async fn snapshot_contains_no_personal_data_and_no_exact_nest_location() {
+async fn snapshot_contains_no_personal_data_and_exact_positions() {
     let app = qa_app(SALT).await;
     let out = app.dir.path().join("snap");
     generate(&app, &out).await;
@@ -239,15 +239,18 @@ async fn snapshot_contains_no_personal_data_and_no_exact_nest_location() {
         &mut personal,
     );
     assert!(personal.len() > 20);
-    let mut exact: Vec<String> = Vec::new();
+    let read = |name: &str| std::fs::read_to_string(out.join(name)).expect("snapshot file");
+    let (nests_csv, obs_csv) = (read("nests.csv"), read("observations.csv"));
     for n in doc["nests"].as_array().expect("nests") {
-        exact.push(n["lat"].to_string());
-        exact.push(n["lon"].to_string());
+        for k in ["lat", "lon"] {
+            let v = n[k].to_string();
+            assert!(nests_csv.contains(&v), "nests.csv lacks exact {k} {v}");
+        }
     }
     for o in doc["observations"].as_array().expect("obs") {
-        if o["breeding_index"].as_i64().unwrap_or(0) >= 3 {
-            exact.push(o["lat"].to_string());
-            exact.push(o["lon"].to_string());
+        for k in ["lat", "lon"] {
+            let v = o[k].to_string();
+            assert!(obs_csv.contains(&v), "observations.csv lacks exact {k} {v}");
         }
     }
     let users: Vec<String> = doc["users"]
@@ -268,9 +271,7 @@ async fn snapshot_contains_no_personal_data_and_no_exact_nest_location() {
         if name == "manifest.json" {
             continue;
         }
-        let static_geometry = ["departements.geojson", "sectors.geojson"].contains(&name.as_str());
-        let coordinates = if static_geometry { &[][..] } else { &exact[..] };
-        for needle in personal.iter().chain(coordinates).chain(&users) {
+        for needle in personal.iter().chain(&users) {
             assert!(!text.contains(needle.as_str()), "{name} leaks {needle}");
         }
         assert!(
@@ -301,7 +302,7 @@ async fn snapshot_contains_no_personal_data_and_no_exact_nest_location() {
     for line in observations.lines().skip(1) {
         let cells: Vec<&str> = line.split(',').collect();
         assert!(cells[pid].len() == 12 && cells[pid].chars().all(|c| c.is_ascii_hexdigit()));
-        assert!(["blurred", "rounded"].contains(&cells[prec]));
+        assert_eq!(cells[prec], "exact");
     }
 }
 

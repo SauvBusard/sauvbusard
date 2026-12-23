@@ -7,7 +7,6 @@ export interface BulkRow {
   updated_at: string;
   author_id: string | null;
   sector_id: string | null;
-  location_precision: 'exact' | 'blurred';
   status?: string;
   [field: string]: unknown;
 }

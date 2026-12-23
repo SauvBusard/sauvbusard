@@ -15,8 +15,6 @@ function count(raw: unknown, list: unknown): number {
 export function normalizeObservation(raw: Record<string, unknown>): ObsRow {
   const r = raw as Partial<ObsRow> & Record<string, unknown>;
   const hidden = r.author_hidden === true;
-  const blurred = r.location_precision === 'blurred';
-  const restricted = blurred && r.sensitive === true;
   return {
     id: String(r.id),
     observed_at: String(r.observed_at),
@@ -30,7 +28,6 @@ export function normalizeObservation(raw: Record<string, unknown>): ObsRow {
     count: Number(r.count ?? 1),
     lat: Number(r.lat ?? 0),
     lon: Number(r.lon ?? 0),
-    location_precision: blurred ? 'blurred' : 'exact',
     sensitive: r.sensitive === true,
     departement_code: r.departement_code ?? null,
     sector_id: r.sector_id ?? null,
@@ -46,7 +43,7 @@ export function normalizeObservation(raw: Record<string, unknown>): ObsRow {
     score: Number(r.score ?? 0),
     created_at: typeof r.created_at === 'string' ? r.created_at : null,
     updated_at: String(r.updated_at),
-    notes: hidden || restricted || typeof r.notes !== 'string' ? '' : r.notes,
+    notes: hidden || typeof r.notes !== 'string' ? '' : r.notes,
   };
 }
 
@@ -67,10 +64,6 @@ export function mediaText(row: Pick<ObsRow, 'photo_count' | 'video_count'>): str
   return parts.length ? parts.join(' ') : '–';
 }
 
-export function precisionText(row: Pick<ObsRow, 'location_precision'>): string {
-  return row.location_precision === 'exact' ? 'Exacte' : 'Floutée';
-}
-
 function options(list: { code: string; label_fr: string }[] | undefined) {
   return () => (list ?? []).map((c) => ({ value: c.code, label: c.label_fr }));
 }
@@ -89,7 +82,6 @@ export const OBSERVATION_COLUMN_KEYS = [
   'author',
   'score',
   'votes',
-  'precision',
   'media',
   'notes',
   'created_at',
@@ -264,16 +256,6 @@ export function buildObservationColumns(getViewer: () => Viewer | null): ColumnD
       value: (r) => r.votes_up - r.votes_down,
       text: (r) => `▲ ${r.votes_up} ▼ ${r.votes_down}`,
       csv: (r) => `${r.votes_up}/${r.votes_down}`,
-    },
-    {
-      key: 'precision',
-      label: 'Précision',
-      width: 96,
-      defaultVisible: false,
-      priority: 1,
-      rich: true,
-      value: (r) => precisionText(r),
-      text: (r) => precisionText(r),
     },
     {
       key: 'media',

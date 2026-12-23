@@ -4,26 +4,21 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { onMount } from 'svelte';
   import { resolvedTheme } from '../../app/prefs.svelte';
-  import { boundsOfPoints, cellBounds, cellRing, DEFAULT_GRID_M } from './geo';
-  import { INK, nestPaint, speciesPaint } from './palette';
+  import { nestPaint, speciesPaint } from './palette';
   import { basemapStyle } from './style';
 
   let {
     lat,
     lon,
-    precision = 'exact',
     kind = 'nest',
     code = 'suspected',
-    gridM = DEFAULT_GRID_M,
     label,
     height = 180,
   }: {
     lat: number;
     lon: number;
-    precision?: 'exact' | 'blurred';
     kind?: 'nest' | 'observation';
     code?: string;
-    gridM?: number;
     label?: string;
     height?: number;
   } = $props();
@@ -36,8 +31,7 @@
   let ready = $state(false);
 
   const theme = $derived(resolvedTheme());
-  const exact = $derived(precision === 'exact');
-  const description = $derived(label ?? (exact ? 'Position exacte' : `Zone d’environ ${Math.round(gridM / 1000)} km, position exacte masquée`));
+  const description = $derived(label ?? 'Position exacte');
 
   function markElement(): HTMLElement {
     const el = document.createElement('div');
@@ -55,32 +49,12 @@
     return el;
   }
 
-  function cellFeature(): GeoJSON.Feature<GeoJSON.Polygon> {
-    return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [cellRing(lat, lon, gridM)] } };
-  }
-
   function draw() {
     const m = map;
     if (!m) return;
     marker?.remove();
-    marker = undefined;
-    for (const id of ['cell-fill', 'cell-line']) if (m.getLayer(id)) m.removeLayer(id);
-    if (m.getSource('cell')) m.removeSource('cell');
-    if (exact) {
-      marker = new maplibregl.Marker({ element: markElement(), anchor: 'center' }).setLngLat([lon, lat]).addTo(m);
-      m.jumpTo({ center: [lon, lat], zoom: 14 });
-    } else {
-      const color = INK;
-      m.addSource('cell', { type: 'geojson', data: cellFeature() });
-      m.addLayer({ id: 'cell-fill', type: 'fill', source: 'cell', paint: { 'fill-color': color, 'fill-opacity': 0.1 } });
-      m.addLayer({ id: 'cell-line', type: 'line', source: 'cell', paint: { 'line-color': color, 'line-width': 2, 'line-dasharray': [3, 2] } });
-      const [w, s, e, n] = cellBounds(lat, lon, gridM);
-      const box = boundsOfPoints([
-        { lat: s, lon: w },
-        { lat: n, lon: e },
-      ]);
-      if (box) m.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: 28, duration: 0, maxZoom: 13 });
-    }
+    marker = new maplibregl.Marker({ element: markElement(), anchor: 'center' }).setLngLat([lon, lat]).addTo(m);
+    m.jumpTo({ center: [lon, lat], zoom: 14 });
   }
 
   onMount(() => {
@@ -112,18 +86,15 @@
   $effect(() => {
     void lat;
     void lon;
-    void precision;
     void kind;
     void code;
-    void gridM;
     void theme;
     if (ready) draw();
   });
 </script>
 
-<div class="mini" style:height="{height}px" role="img" aria-label={description} data-testid="minimap" data-precision={precision} data-ready={ready}>
+<div class="mini" style:height="{height}px" role="img" aria-label={description} data-testid="minimap" data-ready={ready}>
   <div class="host" bind:this={host}></div>
-  {#if !exact}<span class="note">Position floutée</span>{/if}
 </div>
 
 <style>
@@ -137,18 +108,6 @@
   .host {
     position: absolute;
     inset: 0;
-  }
-  .note {
-    position: absolute;
-    left: var(--space-2);
-    top: var(--space-2);
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-pill);
-    background: var(--surface);
-    color: var(--text);
-    font: var(--text-xs);
-    line-height: 20px;
-    box-shadow: inset 0 0 0 1px var(--border);
   }
   .host :global(.maplibregl-ctrl-attrib) {
     font-size: 10px;

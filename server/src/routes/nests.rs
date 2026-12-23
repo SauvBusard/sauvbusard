@@ -139,11 +139,11 @@ pub async fn transition(
     Ok(Json(current(&state, &actor, &id).await?))
 }
 
-async fn require_nest(state: &AppState, actor: &Actor, id: &str) -> ApiResult<bool> {
-    let nest = nests::load(state, actor, id, false)
+async fn require_nest(state: &AppState, actor: &Actor, id: &str) -> ApiResult<()> {
+    nests::load(state, actor, id, false)
         .await?
         .ok_or_else(ApiError::not_found)?;
-    Ok(nest["location_precision"] == "exact")
+    Ok(())
 }
 
 pub async fn list_visits(
@@ -151,11 +151,9 @@ pub async fn list_visits(
     AuthUser(actor): AuthUser,
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
-    let exact = require_nest(&state, &actor, &id).await?;
+    require_nest(&state, &actor, &id).await?;
     let mut conn = state.pool.acquire().await?;
-    Ok(Json(Value::Array(
-        nests::visits_of(&mut conn, &id, exact).await?,
-    )))
+    Ok(Json(Value::Array(nests::visits_of(&mut conn, &id).await?)))
 }
 
 pub async fn list_chicks(
@@ -179,7 +177,7 @@ async fn child_create(
         return Err(ApiError::invalid("nest_id", "must equal the path id"));
     }
     let (id, outcome) = nests::write_child(&state, &actor, kind, &body).await?;
-    let record = nests::load_child(&state, &actor, kind, &id, true)
+    let record = nests::load_child(&state, kind, &id, true)
         .await?
         .ok_or_else(ApiError::not_found)?;
     let status = if matches!(outcome, Outcome::Applied) {
@@ -201,11 +199,11 @@ async fn child_put(
     if body.get("id").and_then(Value::as_str) != Some(id.as_str()) {
         return Err(ApiError::invalid("id", "must equal the path id"));
     }
-    nests::load_child(&state, &actor, kind, &id, true)
+    nests::load_child(&state, kind, &id, true)
         .await?
         .ok_or_else(ApiError::not_found)?;
     let (_, outcome) = nests::write_child_with(&state, &actor, kind, &body, pre.as_ref()).await?;
-    let record = nests::load_child(&state, &actor, kind, &id, true)
+    let record = nests::load_child(&state, kind, &id, true)
         .await?
         .ok_or_else(ApiError::not_found)?;
     match outcome {

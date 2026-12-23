@@ -41,7 +41,7 @@
     },
     "map": {
       "title": "La carte",
-      "summary": "Filtres, fonds, légende et positions floutées."
+      "summary": "Filtres, fonds de carte et légende."
     },
     "nest": {
       "title": "Suivre un nid",
@@ -61,7 +61,7 @@
     },
     "admin": {
       "title": "Administration",
-      "summary": "Journal d'accès et validations des comptes."
+      "summary": "Validations des comptes et signalements."
     }
   },
   "steps": {
@@ -88,7 +88,7 @@
       },
       "behaviour": {
         "title": "L'indice de nidification",
-        "body": "Plus il est haut, plus un nid est probable. Dès 3, la position est floutée pour les autres : un nid repéré peut être détruit."
+        "body": "Plus il est haut, plus un nid est probable. Dès 3, l'observation est signalée comme sensible : un nid repéré peut être détruit."
       },
       "media": {
         "title": "Photo ou vidéo",
@@ -119,10 +119,6 @@
       "legend_open": {
         "title": "Filtres et légende",
         "body": "Le compteur indique ce qui est affiché. Touchez pour ouvrir la légende."
-      },
-      "blur": {
-        "title": "Positions floutées",
-        "body": "Une maille en pointillés, c'est une position connue à quelques kilomètres près. Elle protège les nids : seuls les comptes habilités voient le point exact."
       },
       "details": {
         "title": "Détails de la carte",
@@ -234,10 +230,6 @@
       }
     },
     "admin": {
-      "audit": {
-        "title": "Journal d'accès",
-        "body": "Chaque consultation d'une position exacte y est tracée."
-      },
       "web": {
         "title": "Validations et signalements",
         "body": "Ils se traitent sur le site. Un bandeau sur la carte vous prévient quand il y en a."
@@ -251,9 +243,9 @@
     "capture_title": "Saisir en quelques gestes",
     "capture": "Espèce, comportement, position : la saisie part dès que le réseau revient.",
     "protect_title": "Protéger avant tout",
-    "protect": "Les positions sensibles sont floutées pour les autres : un nid repéré peut être détruit.",
+    "protect": "Accès réservé aux membres vérifiés : chaque compte est validé avec sa carte d'adhérent LPO.",
     "trust_title": "Un réseau de confiance",
-    "trust": "Chaque compte est validé par l'association, pour que les nids restent entre de bonnes mains.",
+    "trust": "Un nid repéré peut être détruit : les positions exactes restent entre les mains des bénévoles de l'association.",
     "start": "Faire la visite (2 min)",
     "later": "Plus tard",
     "later_hint": "Le tutoriel reste dans Réglages, rubrique Aide.",
@@ -295,7 +287,7 @@
       "practice": "Deux minutes, sans rien envoyer.",
       "observation": "Elle part dès que le réseau le permet.",
       "sync": "Automatique dès que le réseau revient.",
-      "legend": "Pour comprendre les mailles floutées.",
+      "legend": "Pour comprendre les filtres et les symboles de la carte.",
       "rules": "Ce qui protège les oiseaux et les personnes.",
       "two_factor": "Votre compte voit des positions sensibles."
     }

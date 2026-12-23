@@ -230,7 +230,10 @@ async fn role_is_reread_from_the_database() {
     let (_, _, before) = app
         .bearer(Method::GET, &format!("/nests/{NEST}"), &t, None)
         .await;
-    assert_eq!(before["location_precision"], "exact");
+    assert_eq!(
+        before["farmer_contact"],
+        "agriculteur-fictif@example.test 00 00 00 00 00"
+    );
     sqlx::query("UPDATE users SET role = 'observer' WHERE id = ?")
         .bind(COORD)
         .execute(&app.state.pool)
@@ -239,7 +242,8 @@ async fn role_is_reread_from_the_database() {
     let (_, _, nest) = app
         .bearer(Method::GET, &format!("/nests/{NEST}"), &t, None)
         .await;
-    assert_eq!(nest["location_precision"], "blurred");
+    assert_eq!(nest["farmer_contact"], Value::Null);
+    assert_eq!(nest["location_precision"], "exact");
 }
 
 #[tokio::test]
