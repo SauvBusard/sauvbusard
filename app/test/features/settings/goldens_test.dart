@@ -8,6 +8,7 @@ import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/api/problem.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/app_prefs.dart';
+import 'package:sauvbusard/core/push/push_controller.dart';
 import 'package:sauvbusard/core/sync/sync_engine.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/auth/recovery_codes_view.dart';
@@ -15,6 +16,7 @@ import 'package:sauvbusard/features/settings/about_screen.dart';
 import 'package:sauvbusard/features/settings/blocked_screen.dart';
 import 'package:sauvbusard/features/settings/delete_account_screen.dart';
 import 'package:sauvbusard/features/settings/edit_profile_screen.dart';
+import 'package:sauvbusard/features/settings/push_settings_row.dart';
 import 'package:sauvbusard/features/settings/security_journal_screen.dart';
 import 'package:sauvbusard/features/settings/security_screen.dart';
 import 'package:sauvbusard/features/settings/settings_keys.dart';
@@ -84,6 +86,7 @@ class _Case {
     this.modes = SbMode.values,
     this.height = 892,
     this.only2 = false,
+    this.push,
   });
 
   final String name;
@@ -95,7 +98,22 @@ class _Case {
   final List<SbMode> modes;
   final double height;
   final bool only2;
+  final PushState? push;
 }
+
+class _FixedPush extends PushController {
+  _FixedPush(this.fixed);
+
+  final PushState fixed;
+
+  @override
+  PushState build() => fixed;
+}
+
+Widget _pushRow() => _page(
+  t.settings.title,
+  SettingsGroup(title: t.settings.section_admin, children: const [PushSettingsRow()]),
+);
 
 class _FixedPrefs extends AppPrefs {
   _FixedPrefs(this.fixed);
@@ -352,6 +370,26 @@ final _cases = <_Case>[
     scale2: true,
   ),
   _Case('about', () => const AboutScreen()),
+  _Case(
+    'push_active',
+    _pushRow,
+    user: adminUser,
+    push: const PushState(available: true, enabled: true, status: PushStatus.active),
+  ),
+  _Case(
+    'push_unavailable',
+    _pushRow,
+    user: adminUser,
+    push: const PushState(available: true, status: PushStatus.unavailable),
+    scale2: true,
+  ),
+  _Case(
+    'push_permission_denied',
+    _pushRow,
+    user: adminUser,
+    push: const PushState(available: true, enabled: true, status: PushStatus.permissionDenied),
+    modes: [SbMode.light],
+  ),
 ];
 
 void main() {
@@ -378,6 +416,7 @@ void main() {
                   dioProvider.overrideWithValue(dio),
                   syncStatusProvider.overrideWith((ref) => Stream.value(0)),
                   if (c.prefs != null) appPrefsProvider.overrideWith(() => _FixedPrefs(c.prefs!)),
+                  if (c.push != null) pushControllerProvider.overrideWith(() => _FixedPush(c.push!)),
                 ],
                 child: RepaintBoundary(
                   key: key,
