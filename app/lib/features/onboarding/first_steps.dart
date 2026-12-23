@@ -9,6 +9,7 @@ import '../../core/qa/qa_id.dart';
 import '../../core/sync/sync_engine.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../feedback/feedback_entry.dart';
 import '../map/map_providers.dart';
 import '../stats/stats_repository.dart';
 import 'onboarding_controller.dart';
@@ -403,6 +404,7 @@ class TutorialHelpButton extends ConsumerWidget {
                 .startChapter(chapter, fromStart: true);
           }
         },
+        onLongPress: () => openFeedbackOrExplain(context, ref),
         radius: 24,
         semanticLabel: t.tutorial.help,
         excludeChildSemantics: true,
