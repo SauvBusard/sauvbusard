@@ -14,32 +14,39 @@
   import FormError from './FormError.svelte';
   import Section from './Section.svelte';
   import { TID } from './testids';
+  import { VOLUNTEER_ID_HELP, VOLUNTEER_ID_LABEL, volunteerIdError } from './volunteer';
 
   const me = $derived(session.me);
   let pseudonym = $state(session.me?.pseudonym ?? '');
   let displayName = $state(session.me?.display_name ?? '');
+  let volunteerId = $state(session.me?.national_volunteer_id ?? '');
   let busy = $state(false);
   let error = $state<string | null>(null);
   let fieldErrors = $state<Record<string, string>>({});
 
   const PSEUDONYM = /^[A-Za-z0-9_.-]{3,32}$/;
   const pseudonymError = $derived(pseudonym && !PSEUDONYM.test(pseudonym) ? '3 à 32 caractères : lettres, chiffres, point, tiret, tiret bas.' : null);
-  const dirty = $derived(pseudonym !== (me?.pseudonym ?? '') || displayName.trim() !== (me?.display_name ?? ''));
+  const volunteerError = $derived(volunteerIdError(volunteerId));
+  const dirty = $derived(
+    pseudonym !== (me?.pseudonym ?? '') || displayName.trim() !== (me?.display_name ?? '') || volunteerId.trim() !== (me?.national_volunteer_id ?? ''),
+  );
   trackUnsaved(() => dirty, () => busy);
   const ROLES = { observer: 'Observateur', coordinator: 'Coordinateur', admin: 'Administrateur' } as const;
 
   async function save() {
-    if (busy || pseudonymError || !dirty) return;
+    if (busy || pseudonymError || volunteerError || !dirty) return;
     busy = true;
     error = null;
     fieldErrors = {};
     try {
       const body: Record<string, unknown> = { display_name: displayName.trim() || null };
       if (pseudonym !== me?.pseudonym) body.pseudonym = pseudonym;
+      if (volunteerId.trim() !== (me?.national_volunteer_id ?? '')) body.national_volunteer_id = volunteerId.trim() || null;
       const next = await api<Me>('/me', { method: 'PATCH', body });
       manager.setMe(next);
       pseudonym = next.pseudonym;
       displayName = next.display_name ?? '';
+      volunteerId = next.national_volunteer_id ?? '';
       toast('Profil enregistré.', { tone: 'success' });
     } catch (e) {
       if (e instanceof ApiError && e.problem?.errors?.length) {
@@ -71,8 +78,17 @@
           required
         />
         <TextField label="Nom affiché" bind:value={displayName} maxlength={64} autocomplete="name" error={fieldErrors.display_name} help="Facultatif. Affiché à la place du pseudonyme dans le menu du compte." testid={TID.displayName} />
+        <TextField
+          label={VOLUNTEER_ID_LABEL}
+          bind:value={volunteerId}
+          inputmode="numeric"
+          maxlength={10}
+          error={volunteerError ?? fieldErrors.national_volunteer_id}
+          help={VOLUNTEER_ID_HELP}
+          testid={TID.volunteerId}
+        />
         <div class="actions">
-          <Button type="submit" variant="primary" loading={busy} disabled={!dirty || !!pseudonymError} testid={TID.save}>Enregistrer</Button>
+          <Button type="submit" variant="primary" loading={busy} disabled={!dirty || !!pseudonymError || !!volunteerError} testid={TID.save}>Enregistrer</Button>
         </div>
       </Section>
     </form>

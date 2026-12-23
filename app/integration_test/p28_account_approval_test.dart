@@ -91,6 +91,7 @@ void main() {
       await logoutViaSettings(tester);
       await loginFromLoginScreen(tester, 'obs_refuse');
       await waitFor(tester, byQa('account.blocked.screen'));
+      expect(byQa('auth.error'), findsOneWidget, reason: 'l\'écran de connexion qui sort ne répète pas le refus');
       await expectTextIn(tester, 'auth.error', contains('Compte refusé : Compte de test refusé'));
       await tapQa(tester, 'account.blocked.logout');
       await waitFor(tester, byQa('auth.login.screen'));

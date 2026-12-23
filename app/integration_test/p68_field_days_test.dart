@@ -39,13 +39,13 @@ Future<void> _openTrash(WidgetTester tester) async {
 void main() {
   initBinding();
 
-  testWidgets('P64 Journées de terrain', (tester) async {
+  testWidgets('P68 Journées de terrain', (tester) async {
     await launchApp(tester);
     await loginAs(tester, 'obs_alice');
     final alice = QaApi();
     await alice.login(tester, 'obs_alice');
 
-    await qaStep(tester, 'P64.01', 'Commune de départ : Toul', () async {
+    await qaStep(tester, 'P68.01', 'Commune de départ : Toul', () async {
       await tapQa(tester, 'shell.nav.settings');
       await expectTextIn(tester, 'settings.home_commune', contains('Aucune'));
       await tapQa(tester, 'settings.home_commune');
@@ -60,7 +60,7 @@ void main() {
     });
 
     late String estimateKm;
-    await qaStep(tester, 'P64.02', 'Saisie du jour : la carte propose la journée', () async {
+    await qaStep(tester, 'P68.02', 'Saisie du jour : la carte propose la journée', () async {
       await tapQa(tester, 'shell.nav.map');
       await quickCapture(tester);
       await expectPending(tester, 0, timeout: const Duration(seconds: 30));
@@ -76,7 +76,7 @@ void main() {
       await waitFor(tester, byQa('fieldday.card.dismiss'));
     });
 
-    await qaStep(tester, 'P64.03', 'Renseigner : utiliser l\'estimation puis corriger', () async {
+    await qaStep(tester, 'P68.03', 'Renseigner : utiliser l\'estimation puis corriger', () async {
       await tapQa(tester, 'fieldday.card.open');
       await waitFor(tester, byQa('fieldday.form.screen'));
       await expectTextIn(
@@ -102,7 +102,7 @@ void main() {
       expect(day['notes'], 'Prospection busards plaine');
     });
 
-    await qaStep(tester, 'P64.04', 'Mes journées : ligne et totaux de saison', () async {
+    await qaStep(tester, 'P68.04', 'Mes journées : ligne et totaux de saison', () async {
       await _openFieldDays(tester);
       await waitFor(tester, byQa('fieldday.row.$_today'));
       await expectTextIn(tester, 'fieldday.row.$_today', contains('52 km'));
@@ -111,7 +111,7 @@ void main() {
       await expectTextIn(tester, 'fieldday.status', equals('Statut : bénévole'));
     });
 
-    await qaStep(tester, 'P64.05', 'Modifier hors ligne puis resynchroniser', () async {
+    await qaStep(tester, 'P68.05', 'Modifier hors ligne puis resynchroniser', () async {
       await setOnline(tester, false);
       await tapQa(tester, 'fieldday.row.$_today');
       await waitFor(tester, byQa('fieldday.form.screen'));
@@ -125,7 +125,7 @@ void main() {
       expect(_dayOn(await _serverDays(tester, alice), _today)!['km'], 60);
     });
 
-    await qaStep(tester, 'P64.06', 'Date déjà prise : erreur', () async {
+    await qaStep(tester, 'P68.06', 'Date déjà prise : erreur', () async {
       await tapQa(tester, 'fieldday.add');
       await waitFor(tester, byQa('fieldday.form.screen'));
       await expectTextIn(
@@ -137,7 +137,7 @@ void main() {
       await waitFor(tester, byQa('fieldday.list.screen'));
     });
 
-    await qaStep(tester, 'P64.07', 'Covoiturage (passager) : km non comptés', () async {
+    await qaStep(tester, 'P68.07', 'Covoiturage (passager) : km non comptés', () async {
       await tapQa(tester, 'fieldday.add');
       await waitFor(tester, byQa('fieldday.form.screen'));
       await pickDate(tester, 'fieldday.form.day', '14/06/2026');
@@ -158,7 +158,7 @@ void main() {
     });
 
     late String deletedId;
-    await qaStep(tester, 'P64.08', 'Supprimer : corbeille puis restauration', () async {
+    await qaStep(tester, 'P68.08', 'Supprimer : corbeille puis restauration', () async {
       await tapQa(tester, 'fieldday.row.$_passengerDay');
       await waitFor(tester, byQa('fieldday.form.screen'));
       await tapQa(tester, 'fieldday.form.delete');
@@ -180,7 +180,7 @@ void main() {
       await expectTextIn(tester, 'fieldday.season.2026', equals('2026 : 2 journées · 60 km · 4,5 h'));
     });
 
-    await qaStep(tester, 'P64.09', 'Sans commune de départ : estimation partielle', () async {
+    await qaStep(tester, 'P68.09', 'Sans commune de départ : estimation partielle', () async {
       await goBack(tester);
       await _openSettings(tester);
       await tapQa(tester, 'settings.home_commune');
@@ -202,7 +202,7 @@ void main() {
       await goBack(tester);
     });
 
-    await qaStep(tester, 'P64.10', 'Nouveau jour : la carte revient et se masque', () async {
+    await qaStep(tester, 'P68.10', 'Nouveau jour : la carte revient et se masque', () async {
       fixedClock(tester).advance(const Duration(days: 1));
       await tapQa(tester, 'shell.nav.map');
       await quickCapture(tester);

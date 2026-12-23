@@ -42,7 +42,7 @@ async function openForm(page: Page) {
 }
 
 async function aliceFlow(page: Page, step: Step, opts: { commune: string; dayId: () => Promise<string> }) {
-  await step('P65.01', 'Compte › Profil : commune de départ « Toul », statut bénévole en lecture seule', async () => {
+  await step('P69.01', 'Compte › Profil : commune de départ « Toul », statut bénévole en lecture seule', async () => {
     await page.goto('/compte')
     await expect(tid(page, 'fieldday.commune.current')).toContainText('aucune')
     await tid(page, 'fieldday.commune.input').click()
@@ -54,7 +54,7 @@ async function aliceFlow(page: Page, step: Step, opts: { commune: string; dayId:
     await expect(tid(page, 'fieldday.commune.clear')).toBeEnabled()
   })
 
-  await step('P65.02', 'Mes journées : liste vide, pas d’accès à l’effort de terrain', async () => {
+  await step('P69.02', 'Mes journées : liste vide, pas d’accès à l’effort de terrain', async () => {
     await tid(page, 'sidebar.item.field_days').click()
     await expect(tid(page, 'fieldday.list.screen')).toBeVisible()
     await expect(tid(page, 'fieldday.empty')).toBeVisible()
@@ -62,7 +62,7 @@ async function aliceFlow(page: Page, step: Step, opts: { commune: string; dayId:
     await expect(tid(page, 'fieldday.export_csv')).toBeDisabled()
   })
 
-  await step('P65.03', 'Nouvelle journée : estimation d’un jour avec saisies, aucune estimation un jour sans saisie', async () => {
+  await step('P69.03', 'Nouvelle journée : estimation d’un jour avec saisies, aucune estimation un jour sans saisie', async () => {
     await openForm(page)
     await typeInto(tid(page, 'fieldday.form.day'), ESTIMATE_DAY_FR)
     await expect(tid(page, 'fieldday.form.estimate')).toHaveText(/^Estimation : \d+ km — Corrigez avec votre compteur$/)
@@ -75,7 +75,7 @@ async function aliceFlow(page: Page, step: Step, opts: { commune: string; dayId:
     await expect(tid(page, 'fieldday.form.use_estimate')).toHaveCount(0)
   })
 
-  await step('P65.04', 'Enregistrer 52 km, 4,5 h, covoiturage puis voiture, motif : ligne et totaux de saison', async () => {
+  await step('P69.04', 'Enregistrer 52 km, 4,5 h, covoiturage puis voiture, motif : ligne et totaux de saison', async () => {
     await typeInto(tid(page, 'fieldday.form.km'), '52')
     await typeInto(tid(page, 'fieldday.form.duration'), '4,5')
     await pickMode(page, 'carpool_passenger')
@@ -91,7 +91,7 @@ async function aliceFlow(page: Page, step: Step, opts: { commune: string; dayId:
     await expect(tid(page, 'fieldday.season.2026')).toHaveText('2026 : 1 journée · 52 km · 4,5 h')
   })
 
-  await step('P65.05', 'Modifier : 60 km, totaux mis à jour', async () => {
+  await step('P69.05', 'Modifier : 60 km, totaux mis à jour', async () => {
     await tid(page, `fieldday.row.${DAY}`).getByRole('button').click()
     await expect(tid(page, 'fieldday.form.km')).toHaveValue('52')
     await typeInto(tid(page, 'fieldday.form.km'), '60')
@@ -100,7 +100,7 @@ async function aliceFlow(page: Page, step: Step, opts: { commune: string; dayId:
     await expect(tid(page, 'fieldday.season.2026')).toHaveText('2026 : 1 journée · 60 km · 4,5 h')
   })
 
-  await step('P65.06', 'Même date : « Vous avez déjà une journée le 15/06/2026. »', async () => {
+  await step('P69.06', 'Même date : « Vous avez déjà une journée le 15/06/2026. »', async () => {
     await openForm(page)
     await typeInto(tid(page, 'fieldday.form.day'), DAY_FR)
     await typeInto(tid(page, 'fieldday.form.km'), '10')
@@ -110,7 +110,7 @@ async function aliceFlow(page: Page, step: Step, opts: { commune: string; dayId:
     await expect(tid(page, 'fieldday.form.screen')).toBeHidden()
   })
 
-  await step('P65.07', 'Export CSV : fichier avec en-tête et ma ligne', async () => {
+  await step('P69.07', 'Export CSV : fichier avec en-tête et ma ligne', async () => {
     const file = await download(page, () => tid(page, 'fieldday.export_csv').click())
     expect(file.name).toMatch(/^sauvbusard_journees-terrain_mes-journees_\d{4}-\d{2}-\d{2}\.csv$/)
     const lines = readText(file.path).replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean)
@@ -120,7 +120,7 @@ async function aliceFlow(page: Page, step: Step, opts: { commune: string; dayId:
     expect(lines[1]).toContain(',car,60,60,')
   })
 
-  await step('P65.08', 'Supprimer : liste vide, corbeille, restauration', async () => {
+  await step('P69.08', 'Supprimer : liste vide, corbeille, restauration', async () => {
     const id = await opts.dayId()
     await tid(page, `fieldday.row.${DAY}`).getByRole('button').click()
     await tid(page, 'fieldday.form.delete').click()
@@ -134,7 +134,7 @@ async function aliceFlow(page: Page, step: Step, opts: { commune: string; dayId:
     await expect(tid(page, `fieldday.row.${DAY}`)).toContainText('60 km')
   })
 
-  await step('P65.09', 'Effacer la commune de départ', async () => {
+  await step('P69.09', 'Effacer la commune de départ', async () => {
     await page.goto('/compte')
     await tid(page, 'fieldday.commune.clear').click()
     await expect(tid(page, 'fieldday.commune.current')).toContainText('aucune')
@@ -146,7 +146,7 @@ async function aliceFlow(page: Page, step: Step, opts: { commune: string; dayId:
   })
 }
 
-realTest('P65 Journées de terrain sur le serveur réel @web', async ({ page, browser, step }) => {
+realTest('P69 Journées de terrain sur le serveur réel @web', async ({ page, browser, step }) => {
   realTest.setTimeout(300_000)
   await login(page, 'obs_alice')
   await expect(tid(page, 'topbar.account')).toBeVisible()
@@ -159,7 +159,7 @@ realTest('P65 Journées de terrain sur le serveur réel @web', async ({ page, br
     }
   })
 
-  await step('P65.10', 'Observateur : les journées d’autrui restent invisibles', async () => {
+  await step('P69.10', 'Observateur : les journées d’autrui restent invisibles', async () => {
     const aliceToken = await token('obs_alice')
     const res = await call(`/field-days?author_id=${ids.USER_BRUNO}`, aliceToken)
     expect(res.status).toBe(200)
@@ -171,7 +171,7 @@ realTest('P65 Journées de terrain sur le serveur réel @web', async ({ page, br
   })
 
   const chloe = await (await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1440, height: 900 }, acceptDownloads: true })).newPage()
-  await step('P65.11', 'Coordinatrice : effort du secteur Nord, 2026 : 3 journées, 95 km, 12 h, 2 bénévoles', async () => {
+  await step('P69.11', 'Coordinatrice : effort du secteur Nord, 2026 : 3 journées, 95 km, 12 h, 2 bénévoles', async () => {
     await login(chloe, 'coord_chloe')
     await expect(tid(chloe, 'topbar.account')).toBeVisible()
     await tid(chloe, 'sidebar.item.field_effort').click()
@@ -191,7 +191,7 @@ realTest('P65 Journées de terrain sur le serveur réel @web', async ({ page, br
     await expect(tid(chloe, `fieldday.row.${ids.FIELD_DAY_DAN_1}`)).toHaveCount(0)
   })
 
-  await step('P65.12', 'Coordinatrice : corriger les kilomètres d’un bénévole de son secteur (85)', async () => {
+  await step('P69.12', 'Coordinatrice : corriger les kilomètres d’un bénévole de son secteur (85)', async () => {
     await tid(chloe, `fieldday.row.${ids.FIELD_DAY_BRUNO_1}`).getByRole('button').click()
     await expect(tid(chloe, 'fieldday.form.estimate')).toHaveCount(0)
     await typeInto(tid(chloe, 'fieldday.form.km'), '85')
@@ -204,7 +204,7 @@ realTest('P65 Journées de terrain sur le serveur réel @web', async ({ page, br
   })
 
   const admin = await (await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1440, height: 900 }, acceptDownloads: true })).newPage()
-  await step('P65.13', 'Administrateur (2FA) : toutes les journées, ligne « sans secteur » avec 1 salarié', async () => {
+  await step('P69.13', 'Administrateur (2FA) : toutes les journées, ligne « sans secteur » avec 1 salarié', async () => {
     await login(admin, 'admin_dan', { code: await freshTotp() })
     await expect(tid(admin, 'topbar.account')).toBeVisible()
     await admin.goto('/effort')
@@ -219,7 +219,7 @@ realTest('P65 Journées de terrain sur le serveur réel @web', async ({ page, br
     await expect(tid(admin, 'fieldday.effort.totals')).toBeVisible()
   })
 
-  await step('P65.14', 'Administrateur : bascule « Salarié(e) de l’association » dans la fiche d’obs_bruno', async () => {
+  await step('P69.14', 'Administrateur : bascule « Salarié(e) de l’association » dans la fiche d’obs_bruno', async () => {
     await admin.goto(`/admin/utilisateurs/${ids.USER_BRUNO}`)
     const toggle = tid(admin, 'admin.user.staff.toggle')
     await expect(toggle).toHaveAttribute('aria-checked', 'false')
@@ -231,7 +231,7 @@ realTest('P65 Journées de terrain sur le serveur réel @web', async ({ page, br
     await expect(toggle).toHaveAttribute('aria-checked', 'false')
   })
 
-  await step('P65.15', 'Administrateur : export CSV de l’effort', async () => {
+  await step('P69.15', 'Administrateur : export CSV de l’effort', async () => {
     await admin.goto('/effort')
     await expect(tid(admin, 'fieldday.effort.screen')).toBeVisible()
     const file = await download(admin, () => tid(admin, 'fieldday.effort.export_csv').click())
@@ -243,14 +243,14 @@ realTest('P65 Journées de terrain sur le serveur réel @web', async ({ page, br
     expect(lines.some((l) => l.includes('carpool_passenger,40,0,'))).toBe(true)
   })
 
-  await step('P65.16', 'Confidentialité : le traitement des journées de terrain est décrit', async () => {
+  await step('P69.16', 'Confidentialité : le traitement des journées de terrain est décrit', async () => {
     await page.goto('/confidentialite')
     await expect(page.getByRole('heading', { name: 'Effort de terrain et valorisation du bénévolat' })).toBeVisible()
     await expect(page.getByText('jamais une adresse').first()).toBeVisible()
   })
 })
 
-mockTest('P65 Journées de terrain dans le navigateur @web-mock', async ({ page, mock, step }) => {
+mockTest('P69 Journées de terrain dans le navigateur @web-mock', async ({ page, mock, step }) => {
   mockTest.setTimeout(240_000)
   const alice = mock.state.users.find((u: { key: string }) => u.key === 'alice')
   const sample = mock.state.observations.find((o: { author_id: string }) => o.author_id === alice.id)
@@ -261,7 +261,7 @@ mockTest('P65 Journées de terrain dans le navigateur @web-mock', async ({ page,
     dayId: async () => mock.state.fieldDays.find((d: { day: string }) => d.day === DAY).id
   })
 
-  await step('P65.20', 'Un 412 ouvre la boîte de conflit, « Garder ma version » enregistre', async () => {
+  await step('P69.20', 'Un 412 ouvre la boîte de conflit, « Garder ma version » enregistre', async () => {
     await page.goto('/journees')
     await tid(page, `fieldday.row.${DAY}`).getByRole('button').click()
     await expect(tid(page, 'fieldday.form.screen')).toBeVisible()
@@ -276,7 +276,7 @@ mockTest('P65 Journées de terrain dans le navigateur @web-mock', async ({ page,
   })
 })
 
-mockTest('P65 Effort de terrain et statut salarié dans le navigateur @web-mock', async ({ page, mock, step }) => {
+mockTest('P69 Effort de terrain et statut salarié dans le navigateur @web-mock', async ({ page, mock, step }) => {
   const user = (key: string) => mock.state.users.find((u: { key: string }) => u.key === key)
   const sector = user('chloe').coordinator_sector_ids[0]
   const row = (id: string, author: string, day: string, mode: string, km: number, minutes: number, sectorId: string | null, staff = false) => ({
@@ -290,7 +290,7 @@ mockTest('P65 Effort de terrain et statut salarié dans le navigateur @web-mock'
     row('019b0000-6401-7000-8000-000000000004', 'dan', '2026-05-20', 'car', 120, 480, null, true)
   ]
 
-  await step('P65.21', 'Coordinatrice : 3 journées, 95 km, 2 bénévoles, pas la journée sans secteur', async () => {
+  await step('P69.21', 'Coordinatrice : 3 journées, 95 km, 2 bénévoles, pas la journée sans secteur', async () => {
     await signIn(page, 'coord_chloe')
     await tid(page, 'sidebar.item.field_effort').click()
     const cells = tid(page, `fieldday.effort.row.2026.${sector}`).locator('td')
@@ -305,7 +305,7 @@ mockTest('P65 Effort de terrain et statut salarié dans le navigateur @web-mock'
     await expect(cells.nth(2)).toHaveText('100')
   })
 
-  await step('P65.22', 'Administrateur : ligne sans secteur avec 1 salarié, bascule du statut dans la fiche', async () => {
+  await step('P69.22', 'Administrateur : ligne sans secteur avec 1 salarié, bascule du statut dans la fiche', async () => {
     await tid(page, 'topbar.account').click()
     await tid(page, 'account.logout').click()
     await signIn(page, 'admin_dan', { code: TOTP })

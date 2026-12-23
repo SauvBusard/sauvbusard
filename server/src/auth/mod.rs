@@ -52,7 +52,7 @@ pub async fn me_json(
                 totp_enabled_at IS NOT NULL AS totp_enabled, deletion_due_at,
                 membership_card_state, membership_card_submitted_at, membership_card_resubmit_reason,
                 membership_card_requested_at, membership_card_verified_at,
-                staff, home_commune_insee, home_commune_name, home_commune_lat, home_commune_lon
+                staff, home_commune_insee, home_commune_name, home_commune_lat, home_commune_lon, national_volunteer_id
          FROM users WHERE id = ?",
     )
     .bind(id)
@@ -152,6 +152,7 @@ pub async fn me_json(
             "lat": u.get::<Option<f64>, _>("home_commune_lat"),
             "lon": u.get::<Option<f64>, _>("home_commune_lon"),
         })),
+        "national_volunteer_id": u.get::<Option<String>, _>("national_volunteer_id"),
     }))
 }
 

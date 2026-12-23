@@ -34,6 +34,7 @@ class Me {
     this.membershipCard = const MembershipCard.notRequired(),
     this.staff = false,
     this.homeCommune,
+    this.nationalVolunteerId,
   });
 
   factory Me.fromJson(Map<String, dynamic> json) => Me(
@@ -66,6 +67,7 @@ class Me {
         ),
         staff: json['staff'] as bool? ?? false,
         homeCommune: HomeCommune.tryParse(json['home_commune']),
+        nationalVolunteerId: json['national_volunteer_id'] as String?,
       );
 
   final String id;
@@ -90,6 +92,7 @@ class Me {
   final MembershipCard membershipCard;
   final bool staff;
   final HomeCommune? homeCommune;
+  final String? nationalVolunteerId;
 
   bool get isCoordinator => role == 'coordinator' || role == 'admin';
   bool get isAdmin => role == 'admin';
@@ -134,6 +137,7 @@ class Me {
         membershipCard: membershipCard ?? this.membershipCard,
         staff: staff,
         homeCommune: clearHomeCommune ? null : (homeCommune ?? this.homeCommune),
+        nationalVolunteerId: nationalVolunteerId,
       );
 
   Map<String, dynamic> toJson() => {
@@ -159,6 +163,7 @@ class Me {
         'membership_card': membershipCard.toJson(),
         'staff': staff,
         'home_commune': homeCommune?.toJson(),
+        'national_volunteer_id': nationalVolunteerId,
       };
 }
 

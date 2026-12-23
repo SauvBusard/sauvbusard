@@ -73,9 +73,9 @@ const users = []
 function user(key, pseudonym, role, extra = {}) {
   users.push({ id: id(key), pseudonym, password: PASSWORD, role, status: 'active', ...extra })
 }
-user('USER_ALICE', 'obs_alice', 'observer', { created_at: '2026-04-16T08:00:00Z', recovery_codes: recoveryCodes('obs_alice') })
+user('USER_ALICE', 'obs_alice', 'observer', { created_at: '2026-04-16T08:00:00Z', recovery_codes: recoveryCodes('obs_alice'), national_volunteer_id: '9001' })
 user('USER_BRUNO', 'obs_bruno', 'observer', { created_at: '2026-01-10T08:00:00Z', recovery_codes: recoveryCodes('obs_bruno') })
-user('USER_CHLOE', 'coord_chloe', 'coordinator', { created_at: '2026-01-05T08:00:00Z' })
+user('USER_CHLOE', 'coord_chloe', 'coordinator', { created_at: '2026-01-05T08:00:00Z', national_volunteer_id: '9002' })
 user('USER_DAN', 'admin_dan', 'admin', { created_at: '2026-01-05T08:00:00Z', totp_secret: TOTP_SECRET_DAN, staff: true })
 user('USER_NOVICE', 'obs_novice', 'observer')
 user('USER_ANCIEN', 'obs_ancien', 'observer', { created_at: '2025-02-01T08:00:00Z', consent_version: '2025-01-01' })
@@ -538,7 +538,8 @@ fieldDay('FIELD_DAY_BRUNO_2', 'USER_BRUNO', '2026-06-11', 'carpool_passenger', 4
 fieldDay('FIELD_DAY_CHLOE_1', 'USER_CHLOE', '2026-06-12', 'bike', 15, 120, 'SECTOR_NORD', '', '2026-06-12T18:00:00Z')
 fieldDay('FIELD_DAY_DAN_1', 'USER_DAN', '2026-05-20', 'car', 120, 480, null, '', '2026-05-20T18:00:00Z')
 
-const dataset = { users, sectors, observations, nests, nest_visits: nestVisits, nest_chicks: nestChicks, votes, endorsements, photos, reports, field_days: fieldDays }
+const dataset = { users, sectors, observations, nests, nest_visits: nestVisits, nest_chicks: nestChicks, votes, endorsements, photos, reports, field_days: fieldDays, national_template: 'fixture' }
+
 mkdirSync(outDir, { recursive: true })
 writeFileSync(join(outDir, 'dataset.json'), JSON.stringify(dataset, null, 2) + '\n')
 writeFileSync(join(outDir, 'ids.json'), JSON.stringify(Object.fromEntries(registry), null, 2) + '\n')

@@ -18,6 +18,7 @@ use sqlx::{Row, SqliteConnection};
 pub const COOKIE_NAME: &str = "sb_refresh";
 pub const COOKIE_PATH: &str = "/api/v1/auth";
 const REFRESH_DAYS: i64 = 30;
+const REFRESH_GRACE_S: i64 = 10;
 const REQUESTED_WITH: &str = "sauvbusard";
 
 pub struct FamilySpec {
@@ -277,7 +278,23 @@ pub async fn refresh(
     let family_id: String = row.get("family_id");
     let now = state.clock.now();
     let at = time::fmt(now);
-    if row.get::<Option<String>, _>("revoked_at").is_some() {
+    let revoked_at: Option<String> = row.get("revoked_at");
+    let mut within_grace = false;
+    if let Some(revoked_at) = &revoked_at {
+        let recent =
+            time::parse(revoked_at).is_some_and(|t| now - t <= Duration::seconds(REFRESH_GRACE_S));
+        if recent {
+            within_grace = sqlx::query_scalar::<_, i64>(
+                "SELECT EXISTS(SELECT 1 FROM refresh_tokens WHERE family_id = ? AND revoked_at IS NULL AND issued_at >= ?)",
+            )
+            .bind(&family_id)
+            .bind(revoked_at)
+            .fetch_one(&mut *tx)
+            .await?
+                == 1;
+        }
+    }
+    if revoked_at.is_some() && !within_grace {
         sqlx::query(
             "UPDATE refresh_tokens SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL",
         )
@@ -304,11 +321,13 @@ pub async fn refresh(
         tx.commit().await?;
         return Err(err);
     }
-    sqlx::query("UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ?")
-        .bind(&at)
-        .bind(&hash)
-        .execute(&mut *tx)
-        .await?;
+    if !within_grace {
+        sqlx::query("UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ?")
+            .bind(&at)
+            .bind(&hash)
+            .execute(&mut *tx)
+            .await?;
+    }
     sqlx::query("UPDATE users SET last_seen_at = ? WHERE id = ?")
         .bind(&at)
         .bind(&user_id)

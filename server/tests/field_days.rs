@@ -333,6 +333,10 @@ async fn visibility_and_edit_rights_follow_author_sector_and_admin_session() {
     assert_eq!(v["author_id"], ALICE);
     assert_eq!(v["updated_by"], ADMIN);
     assert_eq!(
+        app.count("SELECT COUNT(*) FROM admin_events WHERE action = 'content_updated' AND target_type = 'field_day'").await,
+        1
+    );
+    assert_eq!(
         app.count("SELECT COUNT(*) FROM admin_events WHERE action = 'content_deleted'")
             .await,
         0

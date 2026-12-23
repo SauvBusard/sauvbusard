@@ -238,10 +238,11 @@ pub async fn write_with(
     .fetch_optional(&mut *tx)
     .await?;
     let mut author: Option<String> = Some(actor.id.clone());
+    let mut foreign_admin = false;
     if let Some(row) = &existing {
         author = row.get("author_id");
         let sector: Option<String> = row.get("sector_id");
-        actor.guard_foreign_admin(author.as_deref())?;
+        foreign_admin = actor.guard_any_content(author.as_deref())?;
         if !actor.can_edit(author.as_deref(), sector.as_deref()) {
             return Err(ApiError::forbidden("forbidden"));
         }
@@ -320,6 +321,17 @@ pub async fn write_with(
         &["id", "created_at", "author_id", "staff"],
     )
     .await?;
+    if foreign_admin {
+        super::nests::content_event(
+            &mut tx,
+            actor,
+            "content_updated",
+            ("field_day", &id),
+            vals["author_id"].as_str(),
+            &state.clock.stamp(),
+        )
+        .await?;
+    }
     tx.commit().await?;
     Ok((id, Outcome::Applied))
 }
@@ -340,7 +352,7 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
         return Ok(());
     }
     let now = state.clock.stamp();
-    if actor.is_admin() && !actor.is_author(author.as_deref()) {
+    if actor.guard_any_content(author.as_deref())? {
         super::nests::content_deleted(&mut tx, actor, "field_day", id, author.as_deref(), &now)
             .await?;
     }

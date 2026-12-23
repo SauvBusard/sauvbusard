@@ -38,7 +38,7 @@ describe('built server over stdio', () => {
     expect(client.getServerVersion()?.name).toBe('sauvbusard');
     expect(client.getInstructions()).toContain('membres validés');
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(9);
+    expect(tools).toHaveLength(25);
     const result = (await client.callTool({ name: 'run_query', arguments: { sql: 'SELECT count(*) AS n FROM nests' } })) as { structuredContent: { rows: number[][] } };
     expect(result.structuredContent.rows).toEqual([[43]]);
     const refused = (await client.callTool({ name: 'run_query', arguments: { sql: "COPY (SELECT 1) TO '/tmp/x.csv'" } })) as { isError?: boolean };
