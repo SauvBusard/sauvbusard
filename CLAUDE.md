@@ -31,7 +31,7 @@ npx @redocly/cli lint docs/api/openapi.yaml
 
 ## iOS
 
-Pas de Xcode en local. Pour vérifier iOS, lancer le workflow manuel `iOS check` (`gh workflow run ios-check.yml`, runner macOS, build sans signature). Les runners macOS sont rares : un seul run à la fois, seulement quand un changement touche `app/ios/**`, les plugins natifs ou avant une release ; regrouper les vérifications plutôt que relancer.
+Pas de Xcode en local. Les runners macOS sont en pénurie : ils servent uniquement au build iOS du workflow de release (`release-apps.yml`, job « iOS »), jamais à la QA ni à la CI. Vérifier iOS = essai à blanc de release (`dry_run=true`, `platforms=ios`), un seul à la fois, seulement avant une release ou si `app/ios/**` ou un plugin natif change ; regrouper plutôt que relancer.
 
 ## Règles
 

@@ -101,4 +101,4 @@ iOS (`ios/busard_media/Sources`, Swift Package et podspec) :
 cd app/packages/busard_media && flutter analyze && flutter test
 ```
 
-Les tests encodent de vraies images par jpegli sur Linux (marqueurs SOI/EOI, JFIF seul, SOF2/SOF0, 8 bits, 4:4:4, dimensions, décodage, absence d'EXIF, plafonds, ordre des canaux) et couvrent la partie Dart de la vidéo (cadre, fenêtre, cadence, contrôles, second passage, conversion des erreurs natives). iOS : vérification groupée par le workflow `iOS check` une fois l'app branchée (T25).
+Les tests encodent de vraies images par jpegli sur Linux (marqueurs SOI/EOI, JFIF seul, SOF2/SOF0, 8 bits, 4:4:4, dimensions, décodage, absence d'EXIF, plafonds, ordre des canaux) et couvrent la partie Dart de la vidéo (cadre, fenêtre, cadence, contrôles, second passage, conversion des erreurs natives). iOS : vérifié par le build iOS du workflow de release (essai à blanc `platforms=ios`).
