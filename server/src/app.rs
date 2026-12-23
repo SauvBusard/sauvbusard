@@ -6,6 +6,7 @@ use crate::clock::Clock;
 use crate::config::Config;
 use crate::media::sign::UrlSigner;
 use crate::photos::PhotoStore;
+use crate::push::Push;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::SqlitePool;
@@ -40,6 +41,7 @@ pub struct AppState {
     pub signer: Arc<UrlSigner>,
     pub video_slots: Arc<Semaphore>,
     pub finalize_gates: Arc<FinalizeGates>,
+    pub push: Arc<Push>,
 }
 
 impl AppState {
@@ -60,6 +62,7 @@ impl AppState {
             config.media_url_ttl_s,
             clock.clone(),
         ));
+        let push = Arc::new(Push::from_config(&config));
         Self {
             pool,
             config: Arc::new(config),
@@ -75,6 +78,7 @@ impl AppState {
             signer,
             video_slots: Arc::new(Semaphore::new(2)),
             finalize_gates: Arc::new(Mutex::new(HashMap::new())),
+            push,
         }
     }
 

@@ -98,6 +98,12 @@ services:
       ACCOUNT_DELETION_GRACE_DAYS: ${ACCOUNT_DELETION_GRACE_DAYS:-28}
       SUPPORT_CONTACT: ${SUPPORT_CONTACT:-}
       LITESTREAM_METRICS_URL: http://backup:9090/metrics
+      APNS_KEY_P8: ${APNS_KEY_P8:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_TOPIC: ${APNS_TOPIC:-org.sauvbusard.app}
+      APNS_ENV: ${APNS_ENV:-production}
+      FCM_SERVICE_ACCOUNT_JSON: ${FCM_SERVICE_ACCOUNT_JSON:-}
       RUST_LOG: ${RUST_LOG:-info}
     volumes:
       - data:/data

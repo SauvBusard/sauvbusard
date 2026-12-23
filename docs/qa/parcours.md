@@ -53,7 +53,7 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 
 Fichiers ajoutés pour le web : `qa/fixtures/serie.tsv` (5 lignes de saisie en série, dont une espèce « BSM » et une heure vide), `qa/fixtures/local.csv` (3 lignes fictives), `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid d'`obs_alice`), `qa/images/blurry.jpg`, `qa/media/harrier.heic`.
 
-Cartes d'adhérent du seed : images fictives générées par `qa/seed/images.mjs` (`membership_card.jpg` et `membership_card_2.jpg`, 1600 × 1000, « Camille Exemple », `EX-0000-0001` et `EX-0000-0002`, aucun logo ni oiseau ni mot « LPO » ; `membership_card_tiny.jpg`, 40 × 30, refusée par le serveur). Les autres comptes du seed restent `not_required`. Le serveur QA garde le défaut `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true`. Le seed enregistre le consentement à la version courante de la politique (`2026-12-23`), sauf `obs_ancien`.
+Cartes d'adhérent du seed : images fictives générées par `qa/seed/images.mjs` (`membership_card.jpg` et `membership_card_2.jpg`, 1600 × 1000, « Camille Exemple », `EX-0000-0001` et `EX-0000-0002`, aucun logo ni oiseau ni mot « LPO » ; `membership_card_tiny.jpg`, 40 × 30, refusée par le serveur). Les autres comptes du seed restent `not_required`. Le serveur QA garde le défaut `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true`. Le seed enregistre le consentement à la version courante de la politique (`2026-12-24`), sauf `obs_ancien`.
 
 Mot de passe commun : `Busard-QA-2026!`. Ids fixes dans `qa/seed/ids.json`. En plus : ~200 observations et ~40 nids sur 2023-2026 dans les départements 54, 55, 88 pour les stats. Les valeurs attendues des stats sont calculées une fois et stockées dans `qa/seed/expected.json`.
 
@@ -1037,6 +1037,24 @@ Les autres scénarios coupent les invites automatiques (bienvenue, « Premiers p
 
 Couvert par les tests widget (`app/test/features/onboarding/`) et non par ce scénario : chapitre « La carte » de bout en bout dans la feuille « Calques » (vignette `map.layers.quick`, appui sur `map.layers`, étape « Détails de la carte » sur `map.layer.sectors`, fermeture par `map.layers.close`), découpe et rayon du projecteur, défilement jusqu'à la cible, cible absente sautée, 360 × 640 à 200 %, sémantique du repère, retour Android, bouton « ? », bienvenue réduite d'un compte en attente, isolement de l'exercice après un arrêt forcé.
 
+### P60 Notifications d'inscription (app) — app
+
+Notifications natives des administrateurs à chaque nouvelle demande d'inscription (APNs sur iOS, Firebase Cloud Messaging sur Android). Sur Linux, le canal natif n'existe pas : le scénario injecte `FakePushPlatform` (`pushPlatformProvider`), qui accorde ou refuse la permission, simule une version avec ou sans Firebase (`google-services.json` absent des builds de debug et de QA), émet un jeton factice et un appui sur une notification ; les appels `/me/push-devices` vont au serveur QA réel. Aucune demande d'inscription n'est créée pendant qu'un appareil est enregistré, et l'appareil est supprimé en fin de scénario.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | `admin_dan` se connecte, Réglages › Administration | Ligne « Notifications d'inscription », interrupteur coupé, « Désactivées » | `settings.push`, `settings.push.status` |
+| 2 | Activer | Permission demandée une fois ; « Activées : vous êtes prévenu… » ; `GET /me/push-devices` liste un appareil `fcm` sans jeton | `settings.push.toggle` |
+| 3 | Appui sur une notification `/admin/accounts?status=pending`, puis sur une route inconnue | La page web `/admin/validations` s'ouvre une seule fois ; la route inconnue est ignorée | — |
+| 4 | Firebase fournit un nouveau jeton | L'ancien appareil est supprimé, un seul appareil enregistré, d'id différent | — |
+| 5 | Désactiver | « Désactivées » ; liste vide ; jeton supprimé sur l'appareil | `settings.push.toggle` |
+| 6 | Activer avec la permission refusée | « Les notifications sont refusées… » ; « Ouvrir les réglages » ouvre les réglages du système ; rien d'enregistré | `settings.push.open_settings` |
+| 7 | Activer dans une version sans Firebase, puis dans une version qui l'a | « Notifications indisponibles dans cette version de l'app. », interrupteur resté coupé, rien d'enregistré ; ensuite « Activées », un appareil | `settings.push.toggle`, `settings.push.status` |
+| 8 | Se déconnecter | L'appareil est supprimé avant la déconnexion | `settings.logout` |
+| 9 | `obs_alice` : Réglages ; API `POST /me/push-devices` | Pas de ligne de notifications ; 403 `forbidden` ; l'app n'a jamais enregistré d'appareil pour elle | `settings.push` (absent) |
+
+Couvert par les tests widget (`app/test/core/push/`, `app/test/features/settings/push_settings_test.dart`) et non par ce scénario : réenregistrement au démarrage, permission retirée entre deux lancements, version sans Firebase au démarrage, perte du rôle d'administrateur, 409 `device_limit_reached`, 422 `validation`, erreur serveur et « Réessayer » (`settings.push.retry`), démarrage à froid par une notification, plateforme sans notifications (ligne masquée). Non vérifiable sans appareil : réception réelle APNs (iOS) et FCM (Android), affichage système, permission Android 13, ouverture de l'app par la notification.
+
 ### Automatisation web (T70)
 
 Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`), `web-mock` (site statique et API simulée par `web/e2e/support/mock/`, étiquette `@web-mock`), `web-chrome` (Google Chrome, étiquette `@web-chrome`). `qa/run.sh --only web` lance les trois (Chrome ignoré s'il est absent) ; `qa/run.sh --only web-mock` ne demande ni serveur ni seed.
@@ -1064,6 +1082,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P55 | `p55_ai_guide.spec.ts` | `web-mock` | automatisé ; le guide `docs/ai/sql-guide.md` est vérifié à part par `pnpm run test:duckdb` (colonnes et exemples exécutés sur le snapshot) |
 | P51 | `p51_membership_card.spec.ts` | `web` (étapes 1 à 27, dont 8b), `web-mock` (étapes 28 à 31) | automatisé ; nécessite `QA_PHOTO_DIR` (posé par `qa/run.sh`) |
 | P53 | `server/tests/members_only.rs`, `retention_purge.rs`, `accounts_flow.rs`, `snapshot_cache.rs` | `cargo test` (serveur) | automatisé |
+| P59 | `server/tests/push_devices.rs` | `cargo test` (serveur) | automatisé ; faux APNs HTTP/2, faux FCM et faux point de jetons OAuth sur `127.0.0.1` |
 | P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; `mock.hold` retient une réponse jusqu'à sa libération (étape 9) ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
 
 Étape optionnelle de `qa/run.sh --only web` : la vérification de la politique de sécurité de contenu (`web/scripts/csp-check.sh`, `web/scripts/csp.spec.ts`) construit le site avec une API fictive, le sert avec `deploy/web/Caddyfile` dans l'image `caddy:2-alpine` et joue carte, analyse, atelier SQL, export PNG, encodage de photo, compte et administration dans Chromium en collectant toute violation. Elle ne tourne que si Docker répond (`docker info`) ; sinon un message l'indique et l'étape est ignorée. `QA_SKIP_CSP=1` la désactive ; la sortie est dans `artifacts/<run>/web/csp.log` et un échec fait échouer la cible.
@@ -1114,9 +1133,34 @@ Décision du propriétaire du 2026-12-22 (`docs/analytics.md` §0, `docs/archite
 | 21 | Base en migration `0013` avec un compte et son journal, migration `0014` | Compte et événements conservés (motifs, cibles, motif de carte) ; `token_created` accepté ; nom de jeton vide ou de 61 caractères refusé ; aucune violation de clé étrangère ; jetons effacés avec le compte | `migration_0014_keeps_accounts_and_their_history` |
 | 22 | `purge` avec des jetons expirés ou révoqués depuis 31 et 2 jours | Seuls ceux de plus de 30 jours effacés | `retention_purge.rs` |
 | 23 | Compte actif observateur : `GET /snapshot/observations.csv` et `nests.csv`, `GET /exports/observations.csv` et `nests.csv?exact=true` | Coordonnées identiques à celles de la base (aucun arrondi), `location_precision` = `exact` partout, `manifest.json` sans `blur_grid_m` ; le bordereau exact est servi (200, pas 403) sans `farmer_contact` | `exports_and_snapshot_carry_exact_positions` |
-| 24 | Base en migration `0014` avec des lignes `access_audit` de type `observation`, `nest` et `export`, migration `0015` | Lignes `observation` et `nest` supprimées, `export` conservées ; colonnes `blur_lat`, `blur_lon` et table `blur_state` absentes ; `GET /admin/audit?entity_type=nest` : 422 | `migration_0015_drops_blur_and_position_audit` |
+| 24 | Base en migration `0015` avec des lignes `access_audit` de type `observation`, `nest` et `export`, migration `0016` | Lignes `observation` et `nest` supprimées, `export` conservées ; colonnes `blur_lat`, `blur_lon` et table `blur_state` absentes ; `GET /admin/audit?entity_type=nest` : 422 | `migration_0016_drops_blur_and_position_audit` |
 
 Page « Jetons d'accès » du compte sur le site (scénario web P54, écrit avec la branche du site) : clés `account.tokens.list`, `account.tokens.create`, `account.tokens.name`, `account.tokens.expiry`, `account.tokens.secret`, `account.tokens.copy`, `account.tokens.revoke.<id>`. Le secret n'est affiché qu'une fois, après la confirmation du mot de passe (et du code 2FA si active) ; la liste montre nom, création, expiration, dernier usage ; la révocation passe par `confirm.dialog` ; au-delà de 5 jetons, message d'erreur pour `token_limit_reached`.
+
+### P59 Appareils de notification push et notification d'inscription — serveur
+
+Décision du propriétaire du 2026-12-23 (`docs/architecture.md` §8.9). Tests de `server/tests/push_devices.rs` ; seed minimal ; un faux serveur sur `127.0.0.1` joue APNs (HTTP/2 en clair, `APNS_BASE_URL`), FCM (`FCM_BASE_URL`) et le point de jetons OAuth (`FCM_TOKEN_URL`) ; clé APNs `server/tests/fixtures/apns_test_key.pem` et compte de service `server/tests/fixtures/fcm_test_service_account.json` fictifs. Aucun accès réseau.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Admin : `POST /me/push-devices` `apns` avec un jeton hexadécimal en majuscules | 201 `{id, platform, created_at, last_used_at}` sans jeton ; jeton stocké en minuscules ; `created_at` = `last_used_at` | `admins_register_list_refresh_and_remove_push_devices` |
+| 2 | Même jeton à nouveau ; puis un jeton `fcm` | 200, même `id`, `last_used_at` avancé ; 201 | `admins_register_list_refresh_and_remove_push_devices` |
+| 3 | `GET /me/push-devices` ; `DELETE` par un autre admin, par le titulaire, puis à nouveau | Deux appareils, quatre champs exactement, jamais le jeton ; 404 (rien d'effacé) ; 204 ; 404 | `admins_register_list_refresh_and_remove_push_devices` |
+| 4 | `GET /me/security-events` | `push_device_registered` puis `push_device_removed`, cible `push_device` et id de l'appareil, sans jeton | `admins_register_list_refresh_and_remove_push_devices` |
+| 5 | Observateur, coordinateur, anonyme, compte en attente | 403 `forbidden`, 403 `forbidden`, 401 `unauthorized`, 403 `account_pending` ; aucune ligne | `only_active_admins_may_register_devices` |
+| 6 | Jetons APNs non hexadécimaux, de 62 ou 201 caractères, vides ; jetons FCM de 99 ou 4097 caractères, avec `/`, espace ou URL ; plateforme `unifiedpush` ; `app_version` de 33 caractères ; jeton absent | 422 `validation` avec `errors` ; aucune ligne ; jeton APNs de 200 caractères et jetons FCM de 100 et 4096 caractères acceptés | `device_validation_refuses_bad_tokens` |
+| 7 | Onze appareils ; puis réenregistrement d'un des dix | 11e : 409 `device_limit_reached` ; réenregistrement 200 | `at_most_ten_devices_per_admin` |
+| 8 | Un autre admin enregistre le même jeton | 201, nouvel id ; le premier admin n'a plus d'appareil | `a_token_registered_again_by_another_admin_moves_to_it` |
+| 9 | Deux admins (deux appareils APNs, un FCM), un appareil orphelin d'un observateur ; nouvelle inscription | 201 ; exactement trois requêtes : APNs en HTTP/2 sur `/3/device/<jeton>`, `apns-topic` `org.sauvbusard.app`, `apns-push-type` `alert`, `apns-priority` `10`, `apns-collapse-id` `registrations`, corps exact avec N comptes en attente ; FCM `POST /v1/projects/sauvbusard-test/messages:send`, `Bearer` du jeton d'accès, corps exact (`data.pending` en chaîne, `android.collapse_key`, `tag`, `channel_id` `admin_registrations`) ; ni pseudonyme ni l'appareil de l'observateur ; `last_used_at` avancé | `a_new_registration_notifies_every_admin_device_once_without_personal_data` |
+| 10 | Jetons du fournisseur APNs et assertion OAuth de FCM reçus par le faux serveur | APNs : JWT ES256, `kid` = `APNS_KEY_ID`, `iss` = `APNS_TEAM_ID`, signature vérifiée ; FCM : un seul `POST` de jetons en `application/x-www-form-urlencoded`, `grant_type` jwt-bearer, assertion RS256 (`kid` = `private_key_id`, `iss` = `client_email`, `scope` firebase.messaging, `aud` = `token_uri`, `exp` = `iat` + 3600) vérifiée avec la clé publique de test | `a_new_registration_notifies_every_admin_device_once_without_personal_data` |
+| 11 | Deux inscriptions de suite ; une troisième 59 s plus tard ; une quatrième 61 s après la première (horloge injectée) | Trois requêtes (une par appareil) ; aucune ; trois avec le N courant ; un seul jeton d'accès FCM demandé | `notifications_are_coalesced_for_sixty_seconds` |
+| 12 | Trois envois FCM successifs | Trois messages, un seul jeton d'accès demandé (cache) | `fcm_access_token_is_cached_between_sends` |
+| 13 | Réponses APNs 410 `Unregistered`, 400 `BadDeviceToken`, 400 `DeviceTokenNotForTopic`, 400 `PayloadTooLarge`, 200 ; FCM 404 `UNREGISTERED`, 400 `INVALID_ARGUMENT` sur `message.token`, 400 sur un autre champ, 429, 503, 200 | Appareils effacés pour APNs 410, `BadDeviceToken`, `DeviceTokenNotForTopic`, FCM 404 et 400 sur `message.token` ; gardés sinon | `push_service_rejections_remove_devices` |
+| 14 | Rôle passé à observateur, suspension, changement de mot de passe, demande de suppression, récupération par code admin | Plus aucun appareil du compte dans chaque cas | `devices_die_with_role_loss_suspension_password_change_and_deletion_request` |
+| 15 | Sans clé APNs ni compte de service : jetons iOS et Android enregistrés puis inscription ; puis FCM seul configuré | 201, 201, 201 ; aucune requête ; FCM seul : seule la requête FCM part | `push_is_off_without_apns_and_fcm_configuration`, `each_platform_works_without_the_other` |
+| 16 | JWT APNs signé à `iat` fixe ; clé en PEM, en base64 du PEM, avec `\n` échappés ; signature falsifiée | En-tête `{"alg":"ES256","kid":…}` exact, revendications `{"iss","iat"}` exactes, signature de 64 octets vérifiée ; clé lue sous les trois formes ; falsification refusée | `apns_provider_token_known_answer` |
+| 17 | Compte de service en JSON et en base64 ; assertion RS256 à `iat` fixe ; signature falsifiée ; DER tronqué | Projet lu ; en-tête `{"alg":"RS256","typ":"JWT","kid":…}` et revendications exactes, signature de 256 octets vérifiée ; falsification refusée ; DER refusé | `fcm_service_account_and_assertion_known_answer` |
+| 18 | Base en migration `0014` avec un journal, migration `0015` | Événements conservés ; `push_device_registered` accepté ; doublon (`platform`, `token`) et plateforme inconnue refusés ; aucune violation de clé étrangère ; appareils effacés avec le compte | `migration_0015_keeps_the_security_journal` |
 
 ## 2. Clés transverses
 
@@ -1166,6 +1210,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Cache hors ligne carte et stats | P06, P14 |
 | Analyse : tableau de bord, filtres, carte, exports (membres validés) | P16, P42 |
 | Données réservées aux comptes actifs : snapshot, statistiques, exports, secteurs ; en-têtes privés, CORS, journal des téléchargements, limite de débit | P53 |
+| Notifications push des administrateurs : enregistrement des appareils APNs et FCM (admins seulement, validation, limite de 10), notification sans donnée personnelle à chaque inscription, regroupement sur 60 s, effacement automatique | P59 |
 | Jetons d'accès personnels : création avec réauthentification, liste, usage, expiration, révocation, limite de 5, portée limitée au snapshot | P53 |
 | Données réservées aux membres validés : aucune donnée anonyme, compte en attente, jeton Bearer sur chaque fichier, session expirée, compte suspendu, hors ligne, effacement à la déconnexion, jetons d'accès | P54 |
 | Atelier SQL : complétion, schéma, graphe, exports, partage, limites, historique, requêtes enregistrées, fichier local | P17 |
@@ -1223,6 +1268,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Serveur MCP local : jeton personnel, schéma, requête en lecture seule, refus d'écriture, révocation et purge du cache (manuel) | P58 |
 | Carte d'adhérent LPO : envoi à l'inscription et après, retouche, états, visionneuse administrateur, validation refusée sans carte, demande de nouvelle carte, remplacement, vérification, bandeau, confidentialité, effacement avec le compte | P01, P28, P36, P51, P52 |
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
+| Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.
 

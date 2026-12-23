@@ -19,6 +19,11 @@ abstract final class SettingsKeys {
   static const editProfileError = 'settings.edit_profile.error';
   static const editProfileScreen = 'settings.edit_profile.screen';
   static const security = 'settings.security';
+  static const push = 'settings.push';
+  static const pushToggle = 'settings.push.toggle';
+  static const pushStatus = 'settings.push.status';
+  static const pushRetry = 'settings.push.retry';
+  static const pushOpenSettings = 'settings.push.open_settings';
   static const membershipCard = 'settings.membership_card';
   static const cardScreen = 'membership_card.screen';
   static const cardStatus = 'membership_card.status';

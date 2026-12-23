@@ -28,6 +28,7 @@
   "section_security": "Sécurité",
   "section_community": "Communauté",
   "section_data": "Mes données",
+  "section_admin": "Administration",
   "section_help": "Aide",
   "public_profile": "Voir mon profil public",
   "public_profile_label": "Voir mon profil public",
@@ -242,5 +243,19 @@
     "viewer_loading": "Chargement de la carte…",
     "viewer_not_found": "Aucune carte n'est enregistrée pour votre compte.",
     "viewer_failed": "Impossible d'afficher la carte."
+  },
+  "push": {
+    "title": "Notifications d'inscription",
+    "hint": "Une alerte sur ce téléphone à chaque nouvelle demande de compte",
+    "status_off": "Désactivées",
+    "status_registering": "Activation en cours…",
+    "status_active": "Activées : vous êtes prévenu à chaque nouvelle demande d'inscription.",
+    "status_permission_denied": "Les notifications sont refusées pour SauvBusard. Autorisez-les dans les réglages du téléphone.",
+    "status_unavailable": "Notifications indisponibles dans cette version de l'app.",
+    "status_limit_reached": "Dix appareils reçoivent déjà ces notifications. Désactivez-les sur un ancien appareil, puis réessayez.",
+    "status_forbidden": "Réservé aux administrateurs actifs.",
+    "status_failed": "Le serveur n'a pas pu enregistrer ce téléphone. Vérifiez la connexion, puis réessayez.",
+    "open_settings": "Ouvrir les réglages",
+    "retry": "Réessayer"
   }
 }

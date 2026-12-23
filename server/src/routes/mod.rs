@@ -12,6 +12,7 @@ pub mod membership_card;
 pub mod nests;
 pub mod observations;
 pub mod photos;
+pub mod push_devices;
 pub mod reports;
 pub mod search;
 pub mod security;
@@ -69,6 +70,14 @@ pub fn api(state: &AppState) -> Router<AppState> {
         .route("/me/sessions", get(crate::auth::session::list))
         .route("/me/tokens", get(tokens::list).post(tokens::create))
         .route("/me/tokens/{id}", axum::routing::delete(tokens::revoke))
+        .route(
+            "/me/push-devices",
+            get(push_devices::list).post(push_devices::register),
+        )
+        .route(
+            "/me/push-devices/{id}",
+            axum::routing::delete(push_devices::remove),
+        )
         .route(
             "/me/sessions/{id}",
             axum::routing::delete(crate::auth::session::revoke),

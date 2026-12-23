@@ -173,6 +173,7 @@ async fn serve(config: Config) -> BoxResult {
     let addr = config.bind_addr.clone();
     let state = AppState::new(pool, config, store);
     tracing::info!(policy = %state.client_ip_policy.describe(), "client address policy");
+    state.push.log_status();
     snapshot::spawn_scheduler(state.clone());
     retention::spawn_daily(state.clone());
     let app = routes::app(state);

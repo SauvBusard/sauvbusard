@@ -150,15 +150,15 @@ async fn migrations_apply_twice_without_effect() {
 }
 
 #[tokio::test]
-async fn migration_0015_drops_blur_and_position_audit() {
+async fn migration_0016_drops_blur_and_position_audit() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let pool = db::connect(&format!("sqlite://{}/v14.db", dir.path().display()))
+    let pool = db::connect(&format!("sqlite://{}/v15.db", dir.path().display()))
         .await
         .expect("db");
     sqlx::migrate!("./migrations")
-        .run_to(14, &pool)
+        .run_to(15, &pool)
         .await
-        .expect("migrate to 0014");
+        .expect("migrate to 0015");
     sqlx::query("INSERT INTO observations (id, author_id, seq, observed_at, lat, lon, blur_lat, blur_lon, created_at, updated_at) VALUES ('o1', NULL, 1, '2026-05-14T09:00:00.000Z', 48.69012, 6.18234, 48.7, 6.2, '2026-05-14T09:00:00.000Z', '2026-05-14T09:00:00.000Z')")
         .execute(&pool)
         .await
