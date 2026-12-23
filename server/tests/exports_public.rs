@@ -3,7 +3,6 @@ mod common;
 use axum::http::{Method, StatusCode, header};
 use common::{ADMIN, ALICE, BOB, COORD, TestApp, nest, uid};
 use sauvbusard_server::exports::public::{self, OBS_COLUMNS, nest_columns, paris_date};
-use sauvbusard_server::geo::blur;
 use serde_json::Value;
 
 const SALT: &str = "test-salt-test-salt";
@@ -85,10 +84,6 @@ async fn observation_csv_has_exact_columns_and_no_personal_data() {
         "example.test",
         "Note fictive",
         "Autre note",
-        "48.69012",
-        "6.18234",
-        "48.68123",
-        "6.15456",
         "T09:",
         "T07:",
         "09:32",
@@ -97,6 +92,9 @@ async fn observation_csv_has_exact_columns_and_no_personal_data() {
         "notes",
     ] {
         assert!(!text.contains(forbidden), "leaked {forbidden}");
+    }
+    for exact in ["48.69012", "6.18234", "48.68123", "6.15456"] {
+        assert!(text.contains(exact), "missing exact coordinate {exact}");
     }
     let pid = col(&header, "observer_pid");
     let alice = public::pid(SALT, Some(ALICE));
@@ -111,38 +109,45 @@ async fn observation_csv_has_exact_columns_and_no_personal_data() {
 }
 
 #[tokio::test]
-async fn coordinates_are_blurred_when_sensitive_and_rounded_otherwise() {
+async fn exports_and_snapshot_carry_exact_positions() {
     let app = app().await;
     let (header, rows, _) = csv_of(&app, "/exports/observations.csv", None).await;
-    let (id, lat, lon, prec, idx, date) = (
+    let (id, lat, lon, prec, date) = (
         col(&header, "obs_id"),
         col(&header, "lat"),
         col(&header, "lon"),
         col(&header, "location_precision"),
-        col(&header, "breeding_index"),
         col(&header, "observed_on"),
     );
     let sensitive = rows
         .iter()
         .find(|r| r[id].ends_with("201"))
         .expect("sensitive");
-    let (blat, blon) = blur(48.69012, 6.18234, 5000.0);
-    assert_eq!(sensitive[prec], "blurred");
-    assert_eq!(sensitive[lat].parse::<f64>().expect("lat"), blat);
-    assert_eq!(sensitive[lon].parse::<f64>().expect("lon"), blon);
+    assert_eq!(sensitive[prec], "exact");
+    assert_eq!(sensitive[lat], "48.69012");
+    assert_eq!(sensitive[lon], "6.18234");
     assert_eq!(sensitive[date], "2026-05-14");
     let plain = rows.iter().find(|r| r[id].ends_with("202")).expect("plain");
-    assert_eq!(plain[prec], "rounded");
-    assert_eq!(plain[lat], "48.7");
-    assert_eq!(plain[lon], "6.2");
-    for r in &rows {
-        let sensitive = r[idx].parse::<i64>().expect("index") >= 3;
-        assert_eq!(r[prec], if sensitive { "blurred" } else { "rounded" });
-        if !sensitive {
-            let decimals = |s: &str| s.split('.').nth(1).map_or(0, str::len);
-            assert!(decimals(&r[lat]) <= 2 && decimals(&r[lon]) <= 2);
-        }
-    }
+    assert_eq!(plain[prec], "exact");
+    assert_eq!(plain[lat], "48.70123");
+    assert!(rows.iter().all(|r| r[prec] == "exact"));
+
+    let out = app.dir.path().join("snapshot-exact");
+    sauvbusard_server::snapshot::generate(&app.state.pool, &app.state.config, &out)
+        .await
+        .expect("snapshot");
+    let csv = std::fs::read(out.join("observations.csv")).expect("observations.csv");
+    let (h, snap) = parse_csv(&csv);
+    let s = snap
+        .iter()
+        .find(|r| r[col(&h, "obs_id")].ends_with("201"))
+        .expect("sensitive in snapshot");
+    assert_eq!(s[col(&h, "lat")], "48.69012");
+    assert_eq!(s[col(&h, "location_precision")], "exact");
+    let nests = std::fs::read(out.join("nests.csv")).expect("nests.csv");
+    let (h, snap) = parse_csv(&nests);
+    assert_eq!(snap[0][col(&h, "lat")], "48.69012");
+    assert_eq!(snap[0][col(&h, "lon")], "6.18234");
     let tagged = rows
         .iter()
         .find(|r| r[id].ends_with("203"))
@@ -270,7 +275,7 @@ async fn geojson_matches_the_csv_rows() {
 }
 
 #[tokio::test]
-async fn public_nest_csv_is_blurred_and_never_personal() {
+async fn public_nest_csv_is_exact_and_never_personal() {
     let app = app().await;
     let (header, rows, text) = csv_of(&app, "/exports/nests.csv", None).await;
     assert_eq!(header, nest_columns(false));
@@ -279,29 +284,12 @@ async fn public_nest_csv_is_blurred_and_never_personal() {
         "example.test",
         "agriculteur",
         "00 00 00 00",
-        "Lieu-dit fictif",
-        "54395",
-        "Remarque fictive",
-        "48.69012",
-        "6.18234",
-        "national_code",
-        "lieu_dit",
-        "commune",
-        "remarks",
-        "failure_cause",
         "farmer_contact",
     ] {
         assert!(!text.contains(forbidden), "leaked {forbidden}");
     }
-    let (blat, blon) = blur(48.69012, 6.18234, 5000.0);
-    assert_eq!(
-        rows[0][col(&header, "lat")].parse::<f64>().expect("lat"),
-        blat
-    );
-    assert_eq!(
-        rows[0][col(&header, "lon")].parse::<f64>().expect("lon"),
-        blon
-    );
+    assert_eq!(rows[0][col(&header, "lat")], "48.69012");
+    assert_eq!(rows[0][col(&header, "lon")], "6.18234");
     assert_eq!(
         rows[0][col(&header, "observer_pid")],
         public::pid(SALT, Some(ALICE)).as_str().unwrap()
@@ -311,16 +299,11 @@ async fn public_nest_csv_is_blurred_and_never_personal() {
 }
 
 #[tokio::test]
-async fn exact_nest_export_requires_a_coordinator_or_admin_and_is_audited() {
+async fn exact_nest_export_is_open_to_every_member_and_audited_as_export() {
     let app = app().await;
     let path = "/api/v1/exports/nests.csv?exact=true";
     let (status, _, _) = app.send(Method::GET, path, None, None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
-    for user in [ALICE, BOB] {
-        let t = app.token(user);
-        let (status, _, _) = app.send(Method::GET, path, Some(&t), None).await;
-        assert_eq!(status, StatusCode::FORBIDDEN);
-    }
 
     let outside = {
         let mut n = nest(&uid(950), "2026-06-01T00:00:00.000Z");
@@ -333,68 +316,59 @@ async fn exact_nest_export_requires_a_coordinator_or_admin_and_is_audited() {
     let (status, _) = app.post("/nests", ALICE, outside).await;
     assert_eq!(status, StatusCode::CREATED);
 
-    let t = app.token(COORD);
-    let (status, headers, bytes) = app.send_raw(Method::GET, path, Some(&t), None).await;
-    assert_eq!(status, StatusCode::OK);
-    assert!(
-        headers[header::CONTENT_DISPOSITION]
-            .to_str()
-            .expect("cd")
-            .contains("nests")
-    );
-    let text = String::from_utf8(bytes).expect("utf8");
-    let (header, rows) = parse_csv(text.as_bytes());
-    assert_eq!(header, nest_columns(true));
-    assert_eq!(
-        &header[..5],
-        [
-            "nest_id",
-            "national_code",
-            "local_code",
-            "commune_insee",
-            "lieu_dit"
-        ]
-    );
-    assert_eq!(&header[header.len() - 2..], ["failure_cause", "remarks"]);
-    assert_eq!(rows.len(), 1, "coordinator only sees nests of own sectors");
-    assert_eq!(rows[0][col(&header, "lat")], "48.69012");
-    assert_eq!(rows[0][col(&header, "lieu_dit")], "Lieu-dit fictif");
-    assert_eq!(rows[0][col(&header, "commune_insee")], "54395");
-    assert_eq!(rows[0][col(&header, "remarks")], "Remarque fictive");
-    assert!(!text.contains("example.test") && !text.contains("00 00 00 00"));
-
-    let t = app.token(ADMIN);
-    let (status, _, bytes) = app.send_raw(Method::GET, path, Some(&t), None).await;
-    assert_eq!(status, StatusCode::OK);
-    let (header, rows) = parse_csv(&bytes);
-    assert_eq!(rows.len(), 2);
-    assert!(
-        rows.iter()
-            .any(|r| r[col(&header, "lieu_dit")] == "Lieu-dit hors secteur")
-    );
-    assert!(!String::from_utf8_lossy(&bytes).contains("hors-secteur@example.test"));
+    for user in [BOB, COORD, ADMIN] {
+        let t = app.token(user);
+        let (status, headers, bytes) = app.send_raw(Method::GET, path, Some(&t), None).await;
+        assert_eq!(status, StatusCode::OK, "{user}");
+        assert!(
+            headers[header::CONTENT_DISPOSITION]
+                .to_str()
+                .expect("cd")
+                .contains("nests")
+        );
+        let text = String::from_utf8(bytes).expect("utf8");
+        let (header, rows) = parse_csv(text.as_bytes());
+        assert_eq!(header, nest_columns(true));
+        assert_eq!(
+            &header[..5],
+            [
+                "nest_id",
+                "national_code",
+                "local_code",
+                "commune_insee",
+                "lieu_dit"
+            ]
+        );
+        assert_eq!(&header[header.len() - 2..], ["failure_cause", "remarks"]);
+        assert_eq!(rows.len(), 2, "every nest, whatever the sector");
+        let mine = rows
+            .iter()
+            .find(|r| r[col(&header, "lieu_dit")] == "Lieu-dit fictif")
+            .expect("seeded nest");
+        assert_eq!(mine[col(&header, "lat")], "48.69012");
+        assert_eq!(mine[col(&header, "commune_insee")], "54395");
+        assert_eq!(mine[col(&header, "remarks")], "Remarque fictive");
+        assert!(
+            rows.iter()
+                .any(|r| r[col(&header, "lieu_dit")] == "Lieu-dit hors secteur")
+        );
+        assert!(!text.contains("example.test") && !text.contains("00 00 00 00"));
+    }
 
     let audit: Vec<(String, String, String)> = sqlx::query_as(
-        "SELECT actor_id, entity_type, entity_id FROM access_audit WHERE entity_type = 'export' ORDER BY actor_id",
+        "SELECT actor_id, entity_type, entity_id FROM access_audit ORDER BY actor_id",
     )
     .fetch_all(&app.state.pool)
     .await
     .expect("audit");
-    assert_eq!(
-        audit,
-        vec![
-            (
-                ADMIN.to_string(),
-                "export".to_string(),
-                "exact=true".to_string()
-            ),
-            (
-                COORD.to_string(),
-                "export".to_string(),
-                "exact=true".to_string()
-            ),
-        ]
-    );
+    let entry = |who: &str| {
+        (
+            who.to_string(),
+            "export".to_string(),
+            "exports/nests.csv?exact=true".to_string(),
+        )
+    };
+    assert_eq!(audit, vec![entry(ADMIN), entry(COORD), entry(BOB)]);
 }
 
 #[tokio::test]
@@ -410,7 +384,7 @@ async fn exports_need_the_snapshot_salt() {
 }
 
 #[tokio::test]
-async fn exact_nest_export_can_target_one_nest_the_caller_may_see() {
+async fn exact_nest_export_can_target_one_nest() {
     let app = app().await;
     let mut outside = nest(&uid(950), "2026-06-01T00:00:00.000Z");
     outside["lat"] = Value::from(48.17234);
@@ -427,60 +401,38 @@ async fn exact_nest_export_can_target_one_nest_the_caller_may_see() {
     .expect("nest in the coordinator sector");
     let outside_id = uid(950);
 
-    let coord = app.token(COORD);
     let path = |id: &str| format!("/api/v1/exports/nests.csv?exact=true&nest_id={id}");
-    let (status, _, bytes) = app
-        .send_raw(Method::GET, &path(&outside_id), Some(&coord), None)
-        .await;
-    assert_eq!(
-        status,
-        StatusCode::FORBIDDEN,
-        "{}",
-        String::from_utf8_lossy(&bytes)
-    );
+    let observer = app.token(BOB);
     let (status, _, _) = app
-        .send_raw(Method::GET, &path(&uid(951)), Some(&coord), None)
+        .send_raw(Method::GET, &path(&uid(951)), Some(&observer), None)
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    let observer = app.token(ALICE);
-    let (status, _, _) = app
-        .send_raw(Method::GET, &path(&inside), Some(&observer), None)
-        .await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
 
-    let (status, _, bytes) = app
-        .send_raw(Method::GET, &path(&inside), Some(&coord), None)
-        .await;
-    assert_eq!(status, StatusCode::OK);
-    let (header, rows) = parse_csv(&bytes);
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0][col(&header, "nest_id")], inside);
-    assert_eq!(rows[0][col(&header, "lieu_dit")], "Lieu-dit fictif");
+    for (id, lieu) in [
+        (&inside, "Lieu-dit fictif"),
+        (&outside_id, "Lieu-dit hors secteur"),
+    ] {
+        let (status, _, bytes) = app
+            .send_raw(Method::GET, &path(id), Some(&observer), None)
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "{}",
+            String::from_utf8_lossy(&bytes)
+        );
+        let (header, rows) = parse_csv(&bytes);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(&rows[0][col(&header, "nest_id")], id);
+        assert_eq!(rows[0][col(&header, "lieu_dit")], lieu);
+    }
 
-    let admin = app.token(ADMIN);
-    let (status, _, bytes) = app
-        .send_raw(Method::GET, &path(&outside_id), Some(&admin), None)
-        .await;
-    assert_eq!(status, StatusCode::OK);
-    let (header, rows) = parse_csv(&bytes);
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0][col(&header, "lieu_dit")], "Lieu-dit hors secteur");
-
-    let audited: Vec<(String, String)> = sqlx::query_as(
-        "SELECT actor_id, entity_id FROM access_audit WHERE entity_type = 'nest' AND entity_id IN (?, ?) ORDER BY actor_id",
-    )
-    .bind(&inside)
-    .bind(&outside_id)
-    .fetch_all(&app.state.pool)
-    .await
-    .expect("audit");
-    assert_eq!(
-        audited,
-        vec![
-            (ADMIN.to_string(), outside_id.clone()),
-            (COORD.to_string(), inside.clone())
-        ]
-    );
+    let per_nest: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM access_audit WHERE entity_type = 'nest'")
+            .fetch_one(&app.state.pool)
+            .await
+            .expect("audit");
+    assert_eq!(per_nest, 0);
 
     let (header, rows, _) = csv_of(
         &app,
@@ -489,6 +441,6 @@ async fn exact_nest_export_can_target_one_nest_the_caller_may_see() {
     )
     .await;
     assert_eq!(header, nest_columns(false));
-    assert!(rows.len() >= 2, "the public export ignores nest_id");
+    assert!(rows.len() >= 2, "the default export ignores nest_id");
     assert!(!header.contains(&"lieu_dit".to_string()));
 }

@@ -354,7 +354,10 @@ async fn admin_sets_roles_and_sectors() {
     let (_, me) = app.get("/me", BOB).await;
     assert_eq!(me["coordinator_sector_ids"], json!([SECTOR]));
     let (_, nest_view) = app.get(&format!("/nests/{NEST}"), BOB).await;
-    assert_eq!(nest_view["location_precision"], "exact");
+    assert_eq!(
+        nest_view["farmer_contact"],
+        "agriculteur-fictif@example.test 00 00 00 00 00"
+    );
     let (s, _) = app
         .put(
             &format!("/admin/users/{BOB}/role"),
@@ -364,7 +367,8 @@ async fn admin_sets_roles_and_sectors() {
         .await;
     assert_eq!(s, StatusCode::OK);
     let (_, nest_view) = app.get(&format!("/nests/{NEST}"), BOB).await;
-    assert_eq!(nest_view["location_precision"], "blurred");
+    assert_eq!(nest_view["farmer_contact"], Value::Null);
+    assert_eq!(nest_view["location_precision"], "exact");
     let (s, _) = app
         .put(
             &format!("/admin/users/{BOB}/role"),

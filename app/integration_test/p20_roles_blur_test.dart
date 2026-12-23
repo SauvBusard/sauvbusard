@@ -10,7 +10,7 @@ import 'support/qa_step.dart';
 void main() {
   initBinding();
 
-  testWidgets('P20 Rôles et floutage', (tester) async {
+  testWidgets('P20 Rôles et positions exactes', (tester) async {
     final ids = loadIds();
     final dataset = jsonDecode(File('${Directory.current.path}/../qa/seed/dataset.json').readAsStringSync()) as Map<String, dynamic>;
     final nests = (dataset['nests'] as List).cast<Map<String, dynamic>>();
@@ -24,16 +24,16 @@ void main() {
     await loginAs(tester, 'obs_alice');
 
     await qaStep(tester, 'P20.01', 'Alice : NEST_BRUNO sur la carte', () async {
-      final seen = await pointOnServer(tester, 'obs_alice', '/api/v1/nests/${ids['NEST_BRUNO']}');
-      await selectMarkerOnMap(tester, ids['NEST_BRUNO']!, seen, zoom: 16);
-      await expectTextIn(tester, 'map.popup', contains('floutée'));
+      await selectMarkerOnMap(tester, ids['NEST_BRUNO']!, brunoPoint, zoom: 16);
+      await expectTextIn(tester, 'map.popup', contains('exacte'));
     });
 
     await qaStep(tester, 'P20.02', 'Alice : la fiche', () async {
       await tapQa(tester, 'map.popup.open');
       await waitFor(tester, byQa('nest_detail.screen'));
-      await expectTextIn(tester, 'nest_detail.precision', contains('floutée'));
-      await expectAbsent(tester, 'nest_detail.national_code');
+      await expectTextIn(tester, 'nest_detail.precision', contains('exacte'));
+      expect(find.text('B-01 · Lieu fictif Bruno'), findsOneWidget);
+      await expectTextIn(tester, 'nest_detail.info', contains('54395'));
       await expectAbsent(tester, 'nest_detail.farmer_contact');
       await expectAbsent(tester, 'nest_detail.edit');
       await expectAbsent(tester, 'nest_detail.transition.failed');
@@ -58,30 +58,18 @@ void main() {
       await selectMarkerOnMap(tester, outside['id'] as String, seen, zoom: 16);
       await tapQa(tester, 'map.popup.open');
       await waitFor(tester, byQa('nest_detail.screen'));
-      await expectTextIn(tester, 'nest_detail.precision', contains('floutée'));
+      await expectTextIn(tester, 'nest_detail.precision', contains('exacte'));
+      await expectAbsent(tester, 'nest_detail.farmer_contact');
     });
 
-    await qaStep(tester, 'P20.05', 'admin_dan : journal d\'accès', () async {
-      await goBack(tester);
-      await logoutViaSettings(tester);
-      await loginAs(tester, 'admin_dan');
-      await tapQa(tester, 'shell.nav.settings');
-      await tapQa(tester, 'settings.audit');
-      await waitFor(tester, byQa('audit.item.0'));
-      final api = await adminApi(tester);
-      final page = await api.get(tester, '/api/v1/admin/audit?entity_type=nest&entity_id=${ids['NEST_BRUNO']}&limit=100') as Map<String, dynamic>;
-      expect(page['items'].toString(), contains('coord_chloe'));
-    });
-
-    await qaStep(tester, 'P20.06', 'Alice : export exact refusé', () async {
+    await qaStep(tester, 'P20.05', 'Alice : bordereau exact accordé, sans contact agriculteur', () async {
       final api = QaApi();
       await api.login(tester, 'obs_alice');
-      try {
-        await api.get(tester, '/api/v1/exports/nests.csv?exact=true');
-        fail('export exact accordé à un observateur');
-      } on TestFailure catch (e) {
-        expect(e.message, contains('403'));
-      }
+      final response = await api.send(tester, 'GET', '/api/v1/exports/nests.csv?exact=true');
+      expect(response.status, 200);
+      final text = utf8.decode(response.bytes);
+      expect(text, contains('Lieu fictif Bruno'));
+      expect(text, isNot(contains('Agriculteur Fictif')));
     });
     qaFinish();
   });

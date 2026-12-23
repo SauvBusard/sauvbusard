@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import zlib from 'node:zlib';
 import {
-  BASE_NOW, BLUR_GRID_M, DEPARTEMENTS, FAKE_FARMER_CONTACTS, PASSWORD, SECTORS, TABLES, TOTP,
-  blur, depOf, buildAudit, buildData, buildEvents, buildReports, buildUsers, buildViews, chickAgeDays, nationalCode, sectorOf, uid,
+  BASE_NOW, DEPARTEMENTS, FAKE_FARMER_CONTACTS, PASSWORD, SECTORS, TABLES, TOTP,
+  depOf, buildAudit, buildData, buildEvents, buildReports, buildUsers, buildViews, chickAgeDays, nationalCode, sectorOf, uid,
 } from './fixtures.js';
 import { accessTokenOf, isSnapshotUrl, snapshotHandler, tokenRoutes } from './snapshot.js';
 import { adminCard, approvalError, cardFilter, cardsBytes, cardsToReview, membershipCardRoutes, meCard, onApproved, referenceCard, registeredCard, seedMembershipCards } from './membershipCard.js';
@@ -57,8 +57,7 @@ export const fixtures = {
   farmerContacts: [...new Set(fixtureState.nests.map((n) => n.farmer_contact).filter(Boolean))],
   password: PASSWORD,
   totp: TOTP,
-  blurGridM: BLUR_GRID_M,
-  blurredObservationIds: fixtureState.observations.filter((o) => o.sensitive).map((o) => o.id),
+  sensitiveObservationIds: fixtureState.observations.filter((o) => o.sensitive).map((o) => o.id),
   reference: TABLES,
 };
 
@@ -203,8 +202,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
   };
   const isAdmin = (v) => v?.role === 'admin';
   const coordinates = (v, rec) => v?.role === 'coordinator' && rec.sector_id && v.coordinator_sector_ids.includes(rec.sector_id);
-  const canSeeExact = (v, rec) => !!v && (isAdmin(v) || rec.author_id === v.id || coordinates(v, rec));
-  const canEdit = canSeeExact;
+  const canEdit = (v, rec) => !!v && (isAdmin(v) || rec.author_id === v.id || coordinates(v, rec));
+  const canSeeContact = canEdit;
   const photosOf = (type, id) => state.photos.filter((p) => !p.deleted_at && (type === 'observation' ? p.observation_id === id : p.nest_id === id));
   const photoJson = (p) => ({
     id: p.id, observation_id: p.observation_id, nest_id: p.nest_id, author_id: p.author_id, width: p.width, height: p.height, bytes: p.bytes, created_at: p.created_at,
@@ -250,45 +249,40 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
   if (!mfa) state.users.find((u) => u.role === 'admin').totp_enabled = false;
 
   const obsProject = (o, view = 'full') => {
-    const exact = !o.sensitive || canSeeExact(current, o);
-    const [blat, blon] = exact ? [o.lat, o.lon] : blur(o.lat, o.lon);
     const photos = photosOf('observation', o.id);
     const base = {
       id: o.id, observed_at: o.observed_at, species: o.species, sex: o.sex, breeding_index: o.breeding_index, tag_status: o.tag_status, wing_tag_code: o.wing_tag_code,
-      ring_number: o.ring_number, melanistic: o.melanistic, count: o.count, lat: blat, lon: blon, location_precision: exact ? 'exact' : 'blurred', sensitive: o.sensitive,
+      ring_number: o.ring_number, melanistic: o.melanistic, count: o.count, lat: o.lat, lon: o.lon, location_precision: 'exact', sensitive: o.sensitive,
       departement_code: o.departement_code, sector_id: o.sector_id, nest_id: o.nest_id, author_id: o.author_id, ...authorName(current, o.author_id), under_review: o.under_review,
       votes_up: o.votes_up, votes_down: o.votes_down, score: o.score, updated_at: o.updated_at,
     };
     if (view === 'summary') return { ...base, photo_count: photos.length, video_count: videosOf('observation', o.id).length };
     return {
-      ...base, created_at: o.created_at, deleted_at: null, location_source: o.location_source, gps_accuracy_m: exact ? o.gps_accuracy_m : null, notes: exact ? o.notes : '',
+      ...base, created_at: o.created_at, deleted_at: null, location_source: o.location_source, gps_accuracy_m: o.gps_accuracy_m, notes: o.notes,
       region_code: o.region_code, photos: photos.map(photoJson), videos: videosOf('observation', o.id).map(videoJson), my_vote: current ? (state.votes[`${current.id}:${o.id}`] ?? null) : null,
       possible_duplicate_ids: o.possible_duplicate_ids ?? [],
     };
   };
 
   const nestProject = (n, view = 'full') => {
-    const exact = canSeeExact(current, n);
-    const [blat, blon] = exact ? [n.lat, n.lon] : blur(n.lat, n.lon);
     const photos = photosOf('nest', n.id);
     const visitList = state.visits.filter((v) => v.nest_id === n.id && !v.deleted_at);
-    const hide = (v) => (exact ? v : null);
+    const hide = (v) => (canSeeContact(current, n) ? v : null);
     if (view === 'summary') {
       return {
-        id: n.id, species: n.species, season_year: n.season_year, sheet_type: n.sheet_type, nest_type: n.nest_type, status: n.status, lat: blat, lon: blon,
-        location_precision: exact ? 'exact' : 'blurred', national_code: hide(n.national_code), local_code: hide(n.local_code), commune_insee: hide(n.commune_insee), lieu_dit: hide(n.lieu_dit),
+        id: n.id, species: n.species, season_year: n.season_year, sheet_type: n.sheet_type, nest_type: n.nest_type, status: n.status, lat: n.lat, lon: n.lon,
+        location_precision: 'exact', national_code: n.national_code, local_code: n.local_code, commune_insee: n.commune_insee, lieu_dit: n.lieu_dit,
         departement_code: n.departement_code, sector_id: n.sector_id, habitat: n.habitat, protection_method: n.protection_method, farmer_agreement: n.farmer_agreement,
         eggs_count: n.eggs_count, chicks_max: n.chicks_max, fledged_total: n.fledged_total, nest_found_on: n.nest_found_on, fledging_on: n.fledging_on, harvest_on: n.harvest_on,
-        visit_count: exact ? visitList.length : 0, last_visit_at: exact ? visitList.map((v) => v.visited_at).sort().at(-1) ?? null : null, author_id: n.author_id,
+        visit_count: visitList.length, last_visit_at: visitList.map((v) => v.visited_at).sort().at(-1) ?? null, author_id: n.author_id,
         ...authorName(current, n.author_id), under_review: n.under_review, photo_count: photos.length, video_count: videosOf('nest', n.id).length, updated_at: n.updated_at,
       };
     }
     const rec = strip(n);
     delete rec.deleted_at;
     return {
-      ...rec, deleted_at: null, lat: blat, lon: blon, location_precision: exact ? 'exact' : 'blurred', ...authorName(current, n.author_id),
-      national_code: hide(n.national_code), local_code: hide(n.local_code), commune_insee: hide(n.commune_insee), lieu_dit: hide(n.lieu_dit), remarks: hide(n.remarks),
-      failure_cause: hide(n.failure_cause), farmer_contact: hide(n.farmer_contact), farmer_contacted_on: hide(n.farmer_contacted_on),
+      ...rec, deleted_at: null, location_precision: 'exact', ...authorName(current, n.author_id),
+      farmer_contact: hide(n.farmer_contact), farmer_contacted_on: hide(n.farmer_contacted_on),
     };
   };
 
@@ -300,12 +294,11 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     return { ...strip(c), age_days: age, birth_on: birth };
   };
   const nestDetail = (n) => {
-    const exact = canSeeExact(current, n);
     return {
       ...nestProject(n),
-      status_history: exact ? n._history : [],
-      visits: exact ? state.visits.filter((v) => v.nest_id === n.id && !v.deleted_at).map(visitJson) : [],
-      chicks: exact ? state.chicks.filter((c) => c.nest_id === n.id && !c.deleted_at).map(chickJson) : [],
+      status_history: n._history,
+      visits: state.visits.filter((v) => v.nest_id === n.id && !v.deleted_at).map(visitJson),
+      chicks: state.chicks.filter((c) => c.nest_id === n.id && !c.deleted_at).map(chickJson),
       photos: photosOf('nest', n.id).map(photoJson),
       videos: videosOf('nest', n.id).map(videoJson),
     };
@@ -674,14 +667,13 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       const limit = Number(q.get('limit') ?? 8);
       const items = [];
       for (const n of state.nests.filter((x) => !x.deleted_at)) {
-        const exact = canSeeExact(current, n);
-        const hay = exact ? `${n.national_code} ${n.local_code} ${n.lieu_dit} ${n._place}`.toLowerCase() : '';
+        const hay = `${n.national_code} ${n.local_code} ${n.lieu_dit} ${n._place}`.toLowerCase();
         if (hay.includes(term)) items.push({ kind: 'nest', id: n.id, label: n.national_code ?? 'Nid', sublabel: `${n._place} · ${n.lieu_dit}`, location_precision: 'exact' });
       }
       for (const o of state.observations.filter((x) => !x.deleted_at)) {
         const label = TABLES.species.find((s) => s.code === o.species).label_fr;
         const hay = `${label} ${o.wing_tag_code ?? ''} ${o._commune}`.toLowerCase();
-        if (hay.includes(term)) items.push({ kind: 'observation', id: o.id, label: `${label}${o.wing_tag_code ? ` · ${o.wing_tag_code}` : ''}`, sublabel: `${o.observed_at.slice(0, 10)} · ${o._commune}`, location_precision: o.sensitive && !canSeeExact(current, o) ? 'blurred' : 'exact' });
+        if (hay.includes(term)) items.push({ kind: 'observation', id: o.id, label: `${label}${o.wing_tag_code ? ` · ${o.wing_tag_code}` : ''}`, sublabel: `${o.observed_at.slice(0, 10)} · ${o._commune}`, location_precision: 'exact' });
       }
       for (const u of state.users.filter((x) => x.status === 'active')) if (u.pseudonym.includes(term)) items.push({ kind: 'user', id: u.id, label: u.pseudonym, sublabel: { observer: 'Observateur', coordinator: 'Coordinateur', admin: 'Administrateur' }[u.role] });
       for (const s of SECTORS) if (s.name.toLowerCase().includes(term)) items.push({ kind: 'sector', id: s.id, label: s.name, sublabel: 'Secteur' });
@@ -776,7 +768,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       const n = state.nests.find((x) => x.id === m[1] && !x.deleted_at);
       if (!n) return problem(404, 'not_found');
       const isVisit = m[2] === 'visits';
-      if (method === 'GET') return json(200, canSeeExact(current, n) ? (isVisit ? state.visits.filter((v) => v.nest_id === n.id && !v.deleted_at).map(visitJson) : state.chicks.filter((c) => c.nest_id === n.id && !c.deleted_at).map(chickJson)) : []);
+      if (method === 'GET') return json(200, isVisit ? state.visits.filter((v) => v.nest_id === n.id && !v.deleted_at).map(visitJson) : state.chicks.filter((c) => c.nest_id === n.id && !c.deleted_at).map(chickJson));
       if (!canEdit(current, n)) return problem(403, 'forbidden');
       const rec = createChild(isVisit ? 'nest_visit' : 'nest_chick', { ...body, nest_id: n.id });
       return json(201, isVisit ? visitJson(rec) : chickJson(rec), { ETag: `"${rec.updated_at}"` });
@@ -942,10 +934,9 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
         if (q.get('mine') === 'true' && ph.author_id !== current.id) continue;
         if (q.get('author_id') && ph.author_id !== q.get('author_id')) continue;
         const label = TABLES.species.find((s) => s.code === parent.species).label_fr;
-        const exact = ph.nest_id ? canSeeExact(current, parent) : true;
         items.push({
           kind: 'photo', photo: photoJson(ph), video: null, parent_type: ph.observation_id ? 'observation' : 'nest', parent_id: parent.id,
-          parent_label: ph.observation_id ? `${label} · ${date}` : `Nid ${exact ? parent.national_code ?? '' : '(position floutée)'}`, species: parent.species, date,
+          parent_label: ph.observation_id ? `${label} · ${date}` : `Nid ${parent.national_code ?? ''}`, species: parent.species, date,
           ...authorName(current, ph.author_id),
         });
       }
@@ -1128,8 +1119,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (q.get('actor_id')) items = items.filter((e) => e.actor_id === q.get('actor_id'));
       if (q.get('from')) items = items.filter((e) => e.day >= q.get('from'));
       if (q.get('to')) items = items.filter((e) => e.day <= q.get('to'));
-      if (q.get('entity_id') && !q.get('entity_type')) return problem(422, 'validation');
-      if (q.get('entity_type')) items = items.filter((e) => e.entity_type === q.get('entity_type') && (!q.get('entity_id') || e.entity_id === q.get('entity_id')));
+      if (q.get('entity_type') && q.get('entity_type') !== 'export') return problem(422, 'validation');
+      items = items.filter((e) => e.entity_type === 'export');
       return json(200, page(items, 50));
     }
     if (p === '/admin/snapshot/refresh' && method === 'POST') return admin() ? json(202, { status: 'queued' }) : undefined;
@@ -1179,13 +1170,11 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (q.get('nest_id') && q.get('exact') === 'true') {
         const one = state.nests.find((n) => n.id === q.get('nest_id'));
         if (!one || one.deleted_at) return problem(404, 'not_found');
-        if (!canSeeExact(current, one)) return problem(403, 'forbidden');
         const at = now();
-        state.audit.push({ actor_id: current.id, actor_pseudonym: current.pseudonym, entity_type: 'nest', entity_id: one.id, day: at.slice(0, 10), first_at: at, last_at: at, count: 1 });
         state.audit.push({ actor_id: current.id, actor_pseudonym: current.pseudonym, entity_type: 'export', entity_id: `nests.csv:nest_id=${one.id}`, day: at.slice(0, 10), first_at: at, last_at: at, count: 1 });
         return csv('nids.csv', ['id', 'code_national', 'espece', 'annee', 'statut', 'lat', 'lon', 'commune_insee', 'lieu_dit', 'oeufs', 'poussins_max', 'envolés'], [[one.id, one.national_code, one.species, one.season_year, one.status, one.lat, one.lon, one.commune_insee, one.lieu_dit, one.eggs_count, one.chicks_max, one.fledged_total]]);
       }
-      let items = state.nests.filter((n) => !n.deleted_at && canSeeExact(current, n));
+      let items = state.nests.filter((n) => !n.deleted_at);
       if (q.get('year')) items = items.filter((n) => n.season_year === Number(q.get('year')));
       if (q.get('sector_id')) items = items.filter((n) => n.sector_id === q.get('sector_id'));
       return csv('nids.csv', ['id', 'code_national', 'espece', 'annee', 'statut', 'lat', 'lon', 'commune_insee', 'lieu_dit', 'oeufs', 'poussins_max', 'envolés'], items.map((n) => [n.id, n.national_code, n.species, n.season_year, n.status, n.lat, n.lon, n.commune_insee, n.lieu_dit, n.eggs_count, n.chicks_max, n.fledged_total]));
@@ -1193,7 +1182,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     if (p === '/exports/observations.csv') {
       let items = state.observations.filter((o) => !o.deleted_at);
       if (q.get('species')) items = items.filter((o) => q.get('species').split(',').includes(o.species));
-      return csv('observations.csv', ['id', 'observed_at', 'species', 'sex', 'breeding_index', 'count', 'lat', 'lon', 'precision'], items.map((o) => { const e = obsProject(o, 'summary'); return [o.id, o.observed_at, o.species, o.sex, o.breeding_index, o.count, e.location_precision === 'exact' ? e.lat : '', e.location_precision === 'exact' ? e.lon : '', e.location_precision]; }));
+      return csv('observations.csv', ['id', 'observed_at', 'species', 'sex', 'breeding_index', 'count', 'lat', 'lon', 'precision'], items.map((o) => [o.id, o.observed_at, o.species, o.sex, o.breeding_index, o.count, o.lat, o.lon, 'exact']));
     }
 
     unhandled.add(key);
@@ -1242,7 +1231,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (list('habitat').length) items = items.filter((n) => list('habitat').includes(n.habitat));
       if (list('protection_method').length) items = items.filter((n) => list('protection_method').includes(n.protection_method));
       if (list('farmer_agreement').length) items = items.filter((n) => list('farmer_agreement').includes(n.farmer_agreement));
-      if (q.get('q')) items = items.filter((n) => canSeeExact(current, n) && `${n.national_code} ${n.local_code} ${n.lieu_dit}`.toLowerCase().includes(q.get('q').toLowerCase()));
+      if (q.get('q')) items = items.filter((n) => `${n.national_code} ${n.local_code} ${n.lieu_dit}`.toLowerCase().includes(q.get('q').toLowerCase()));
       if (q.get('bbox')) {
         const [w, s, e, n2] = q.get('bbox').split(',').map(Number);
         items = items.filter((n) => n.lon >= w && n.lon <= e && n.lat >= s && n.lat <= n2);
@@ -1267,7 +1256,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
   }
   function referenceBody() {
     return {
-      privacy_policy_version: '2026-12-01', data_controller: 'Association fictive de démonstration', privacy_contact_email: 'privacy@example.test', blur_grid_m: BLUR_GRID_M,
+      privacy_policy_version: '2026-12-01', data_controller: 'Association fictive de démonstration', privacy_contact_email: 'privacy@example.test',
       media_limits: {
         photo_max_long_side: 2048, photo_min_short_side: 64, photo_max_bytes: 1572864, thumb_max_long_side: 400, thumb_max_bytes: 102400, photo_max_per_observation: 6, photo_max_per_nest: 12,
         video_max_long_side: 1920, video_max_short_side: 1080, video_max_fps: 30, video_min_duration_ms: 1000, video_max_duration_ms: 30000, video_target_bitrate_bps: 3000000,

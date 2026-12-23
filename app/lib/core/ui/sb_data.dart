@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'sb_badges.dart';
 import 'sb_base.dart';
 import 'sb_controls.dart';
 import 'sb_surfaces.dart';
@@ -783,7 +782,7 @@ class _SbMediaHeroState extends State<SbMediaHero> {
   }
 }
 
-enum SbMiniMapKind { position, blurred, coordinates, loading, unavailable }
+enum SbMiniMapKind { position, coordinates, loading, unavailable }
 
 class _ReticlePainter extends CustomPainter {
   const _ReticlePainter({required this.ink, required this.info, this.radius});
@@ -866,11 +865,6 @@ class SbMiniMap extends StatelessWidget {
               painter: _ReticlePainter(ink: c.ink, info: c.info, radius: accuracyRadius),
             ),
           ],
-        );
-      case SbMiniMapKind.blurred:
-        inner = ColoredBox(
-          color: c.surfaceSunken,
-          child: Center(child: SbBlurCell(size: height - 24, hatched: true)),
         );
       case SbMiniMapKind.coordinates:
         inner = ColoredBox(

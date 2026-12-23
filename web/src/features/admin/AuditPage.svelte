@@ -17,10 +17,10 @@
   import Tabs from '../../lib/ui/Tabs.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { formatDate, formatDateTime } from '../../lib/ui/format';
-  import { adminMessage, ENTITY_LABEL, getAudit, getEvents, getSectors, getUsers, TARGET_LABEL, type AdminEvent, type AuditEntry } from './api';
+  import { adminMessage, getAudit, getEvents, getSectors, getUsers, TARGET_LABEL, type AdminEvent, type AuditEntry } from './api';
   import { auditDetail, detailSummary } from './auditDetail';
   import { journalAction } from './cards';
-  import { AUDIT_TARGET_TYPES, tabFromParams, targetFromParams, targetQuery, targetScope, targetToParams, type AuditTargetType } from '../../lib/url/auditTarget';
+  import { tabFromParams } from '../../lib/url/auditTarget';
   import { readParams, setParams } from '../../lib/url';
   import { fullReference, loadFullReference } from '../../lib/table/reference.svelte';
   import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
@@ -29,15 +29,13 @@
   import './admin.css';
 
   const initial = readParams();
-  let tab = $state(tabFromParams(initial) === 'acces' ? 'access' : 'events');
-  let targetType = $state<AuditTargetType | ''>(targetFromParams(initial).type);
-  let targetId = $state(targetFromParams(initial).id);
+  let tab = $state(tabFromParams(initial) === 'telechargements' ? 'downloads' : 'events');
   let actor = $state('');
   let target = $state('');
   let from = $state('');
   let to = $state('');
   let events = $state<AdminEvent[]>([]);
-  let access = $state<AuditEntry[]>([]);
+  let downloads = $state<AuditEntry[]>([]);
   let cursor = $state<string | null>(null);
   let loading = $state(false);
   let error = $state<string | null>(null);
@@ -55,7 +53,7 @@
 
   const admins = useQuery(() => 'admin/users-admins', (s) => getUsers({ role: 'admin', limit: 100 }, s));
   const actorOptions = $derived((admins.data?.items ?? []).map((u) => ({ value: u.id, label: u.pseudonym })));
-  const rows = $derived(tab === 'events' ? events : access);
+  const rows = $derived(tab === 'events' ? events : downloads);
   const sectorsQuery = useQuery(() => 'admin/sectors', (s) => getSectors(s));
   const sectorNames = $derived(Object.fromEntries((sectorsQuery.data?.features ?? []).map((f) => [f.id, f.properties.name])));
   void loadFullReference();
@@ -70,16 +68,15 @@
     col('target', 'Cible', 190, (e) => `${TARGET_LABEL[e.target_type] ?? e.target_type} ${e.target_id.slice(-8)}`, { rich: true }),
     col('detail', 'Détail', 460, (e) => detailSummary(linesOf(e)), { text: (e) => detailSummary(linesOf(e)) || '–' }),
   ];
-  const accessColumns: ColumnDef<AuditEntry>[] = [
+  const downloadColumns: ColumnDef<AuditEntry>[] = [
     col('day', 'Jour', 110, (a) => a.day, { text: (a) => formatDate(a.day) }),
-    col('first_at', 'Premier accès', 150, (a) => a.first_at, { text: (a) => formatDateTime(a.first_at) }),
-    col('actor', 'Acteur', 150, (a) => a.actor_pseudonym),
-    col('type', 'Type', 180, (a) => ENTITY_LABEL[a.entity_type] ?? a.entity_type),
-    col('entity', 'Entité', 300, (a) => a.entity_id, { mono: true }),
+    col('first_at', 'Premier téléchargement', 180, (a) => a.first_at, { text: (a) => formatDateTime(a.first_at) }),
+    col('actor', 'Membre', 150, (a) => a.actor_pseudonym),
+    col('entity', 'Fichier', 300, (a) => a.entity_id, { mono: true }),
   ];
   const eventGrid = createGrid(() => eventColumns);
-  const accessGrid = createGrid(() => accessColumns);
-  const accessKey = (a: AuditEntry) => `${a.actor_id}|${a.entity_type}|${a.entity_id}|${a.day}`;
+  const downloadGrid = createGrid(() => downloadColumns);
+  const downloadKey = (a: AuditEntry) => `${a.actor_id}|${a.entity_type}|${a.entity_id}|${a.day}`;
 
   function openEvent(req: OpenRequest) {
     const found = events.find((e) => e.id === req.id);
@@ -91,7 +88,6 @@
   function query(after: string | null): Record<string, string | number | null> {
     const q: Record<string, string | number | null> = { limit: 50, actor_id: actor || null, from: from || null, to: to || null, cursor: after };
     if (tab === 'events') q.target_id = target.trim() || null;
-    else Object.assign(q, targetQuery({ type: targetType, id: targetId }));
     return q;
   }
 
@@ -108,7 +104,7 @@
       } else {
         const page = await getAudit(query(more ? cursor : null));
         if (mine !== seq) return;
-        access = more ? [...access, ...page.items] : page.items;
+        downloads = more ? [...downloads, ...page.items] : page.items;
         cursor = page.next_cursor;
       }
     } catch (e) {
@@ -119,19 +115,13 @@
   }
 
   $effect(() => {
-    void [tab, actor, from, to, targetType];
+    void [tab, actor, from, to];
     void load(false);
   });
 
   $effect(() => {
-    setParams({ journal: tab === 'access' ? 'acces' : null, ...targetToParams({ type: targetType, id: targetId }) }, 'replace');
+    setParams({ journal: tab === 'downloads' ? 'telechargements' : null }, 'replace');
   });
-
-  let idTimer: ReturnType<typeof setTimeout> | undefined;
-  function onTargetId() {
-    clearTimeout(idTimer);
-    idTimer = setTimeout(() => load(false), 300);
-  }
 
   let targetTimer: ReturnType<typeof setTimeout> | undefined;
   function onTarget() {
@@ -140,8 +130,7 @@
   }
 
   function auditScope(): string[] {
-    const entity = tab === 'access' ? targetScope({ type: targetType, id: targetId }) : null;
-    return [actor && `acteur ${actor}`, target && `cible ${target}`, entity && `cible ${entity}`, from && `du ${from}`, to && `au ${to}`].filter((x): x is string => !!x);
+    return [actor && `acteur ${actor}`, target && `cible ${target}`, from && `du ${from}`, to && `au ${to}`].filter((x): x is string => !!x);
   }
 
   function exportCsv() {
@@ -150,9 +139,9 @@
       const body = events.map((e) => [e.at, e.actor_pseudonym, journalAction(e), TARGET_LABEL[e.target_type] ?? e.target_type, e.target_id, detailSummary(linesOf(e))]);
       downloadText(toCsv(header, body), exportFileName('journal-actions', auditScope(), 'csv'));
     } else {
-      const header = ['jour', 'premier_acces', 'acteur', 'type', 'entite'];
-      const body = access.map((a) => [a.day, a.first_at, a.actor_pseudonym, ENTITY_LABEL[a.entity_type] ?? a.entity_type, a.entity_id]);
-      downloadText(toCsv(header, body), exportFileName('journal-acces', auditScope(), 'csv'));
+      const header = ['jour', 'premier_telechargement', 'membre', 'fichier'];
+      const body = downloads.map((a) => [a.day, a.first_at, a.actor_pseudonym, a.entity_id]);
+      downloadText(toCsv(header, body), exportFileName('journal-telechargements', auditScope(), 'csv'));
     }
   }
 
@@ -161,15 +150,12 @@
     target = '';
     from = '';
     to = '';
-    targetType = '';
-    targetId = '';
   }
 
-  const typeOptions = AUDIT_TARGET_TYPES.map((value) => ({ value, label: ENTITY_LABEL[value] ?? value }));
 </script>
 
 <section class="adm-page" data-testid={TID.audit.screen}>
-  <PageHead title="Journal" lead="Actions d’administration (conservées 1 an) et accès aux positions exactes.">
+  <PageHead title="Journal" lead="Actions d’administration et téléchargements de données (conservés 1 an).">
     {#snippet actions()}
       <Button icon={DownloadIcon} disabled={!rows.length} onclick={exportCsv} testid={TID.audit.exportCsv}>Exporter CSV</Button>
     {/snippet}
@@ -180,7 +166,7 @@
     bind:value={tab}
     tabs={[
       { value: 'events', label: 'Actions d’administration' },
-      { value: 'access', label: 'Accès exacts' },
+      { value: 'downloads', label: 'Téléchargements' },
     ]}
     testid="admin.audit.tab"
   />
@@ -189,13 +175,10 @@
     <div class="sel"><Select label="Acteur" bind:value={actor} options={actorOptions} placeholder="Tous" testid={TID.audit.actor} /></div>
     {#if tab === 'events'}
       <div class="grow"><TextField label="Cible (identifiant)" bind:value={target} oninput={onTarget} autocomplete="off" mono testid={TID.audit.target} /></div>
-    {:else}
-      <div class="sel"><Select label="Type de cible" bind:value={targetType} options={typeOptions} placeholder="Tous" testid={TID.audit.targetType} /></div>
-      <div class="grow"><TextField label="Identifiant de la cible" bind:value={targetId} oninput={onTargetId} disabled={!targetType} autocomplete="off" mono testid={TID.audit.targetId} /></div>
     {/if}
     <DateField label="Du" bind:value={from} testid={TID.audit.from} />
     <DateField label="Au" bind:value={to} testid={TID.audit.to} />
-    {#if actor || target || from || to || targetType}<Button variant="quiet" onclick={reset}>Effacer les filtres</Button>{/if}
+    {#if actor || target || from || to}<Button variant="quiet" onclick={reset}>Effacer les filtres</Button>{/if}
   </div>
 
   {#if error && !rows.length}
@@ -234,20 +217,20 @@
       </DataTable>
     {:else}
       <DataTable
-        rows={accessGrid.sorted(access)}
-        columns={accessColumns}
-        visible={accessGrid.visible}
-        rowId={accessKey}
-        density={accessGrid.density}
-        sort={accessGrid.sort}
-        onsort={accessGrid.setSort}
-        ondensity={accessGrid.setDensity}
-        onvisible={accessGrid.setVisible}
-        defaultVisible={accessGrid.defaults}
-        label="Accès aux positions exactes"
-        noun={['accès', 'accès']}
-        height={gridHeight(access.length, accessGrid.density, 14)}
-        rowLabel={(a) => `${a.actor_pseudonym} : ${ENTITY_LABEL[a.entity_type] ?? a.entity_type}`}
+        rows={downloadGrid.sorted(downloads)}
+        columns={downloadColumns}
+        visible={downloadGrid.visible}
+        rowId={downloadKey}
+        density={downloadGrid.density}
+        sort={downloadGrid.sort}
+        onsort={downloadGrid.setSort}
+        ondensity={downloadGrid.setDensity}
+        onvisible={downloadGrid.setVisible}
+        defaultVisible={downloadGrid.defaults}
+        label="Téléchargements de données"
+        noun={['téléchargement', 'téléchargements']}
+        height={gridHeight(downloads.length, downloadGrid.density, 14)}
+        rowLabel={(a) => `${a.actor_pseudonym} : ${a.entity_id}`}
         testids={{ row: (_id, i) => TID.audit.row(i) }}
       />
     {/if}

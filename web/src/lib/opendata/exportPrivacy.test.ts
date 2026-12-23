@@ -23,13 +23,16 @@ describe('export privacy', () => {
     }
   });
 
-  it('the public snapshot has no contact column and no exact position', () => {
+  it('the member snapshot has no contact column and carries exact positions', () => {
     const header = (f: string) => read(f).split('\n', 1)[0]!;
     for (const f of ['observations.csv', 'nests.csv', 'nest_visits.csv', 'chicks.csv']) expect(header(f)).not.toMatch(/contact|phone|email|address/i);
     const rows = read('observations.csv').trim().split('\n').slice(1);
     const at = header('observations.csv').split(',').indexOf('location_precision');
     const precisions = new Set(rows.map((r) => r.split(',')[at]));
-    expect(precisions.has('exact')).toBe(false);
+    expect([...precisions]).toEqual(['exact']);
+    const lat = header('observations.csv').split(',').indexOf('lat');
+    expect(rows.some((r) => (r.split(',')[lat] ?? '').split('.')[1]?.length! > 2)).toBe(true);
+    expect(JSON.parse(read('manifest.json'))).not.toHaveProperty('blur_grid_m');
     expect(JSON.stringify(TABLES)).not.toMatch(/farmer_contact/);
   });
 });

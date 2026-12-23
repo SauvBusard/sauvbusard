@@ -313,7 +313,7 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
           : `\n\n${result.rowCount} ligne(s) en ${result.elapsedMs} ms.`;
         const notes =
           !config.allowCoordinates && /\b(lat|lon)\b/i.test(sql)
-            ? ["lat et lon sont arrondies à 0,1 degré (environ 10 km) par ce serveur : un regroupement par maille est plus grossier que dans la documentation (les mailles du snapshot font blur_grid_m mètres) et les effectifs par maille sont plus élevés."]
+            ? ["lat et lon sont arrondies à 0,1 degré (environ 10 km) par ce serveur : un regroupement par maille est plus grossier que dans la documentation et les effectifs par maille sont plus élevés."]
             : [];
         return text(markdownTable(result.columns, result.rows) + notice + notes.map((n) => `\n\nNote : ${n}`).join(''), {
           columns: result.columns,
@@ -359,7 +359,6 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
       schema_version: state.manifest.schema_version,
       access: state.manifest.access ?? null,
       attribution: state.manifest.attribution,
-      blur_grid_m: state.manifest.blur_grid_m,
       cache_path: state.dir,
       cache_bytes: await cacheSize(state.dir),
       synced_at: await readSyncedAt(state.dir),
@@ -374,7 +373,6 @@ export function createServer(config: Config): { server: McpServer; runtime: Runt
     schema_version: z.number(),
     access: z.string().nullable(),
     attribution: z.string(),
-    blur_grid_m: z.number(),
     cache_path: z.string(),
     cache_bytes: z.number(),
     synced_at: z.string().nullable(),

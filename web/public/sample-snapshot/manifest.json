@@ -1,21 +1,20 @@
 {
   "access": "members",
   "attribution": "Contributeurs SauvBusard",
-  "blur_grid_m": 5000,
   "files": [
     {
-      "bytes": 29734,
+      "bytes": 30083,
       "media_type": "text/csv",
       "name": "observations.csv",
       "rows": 203,
-      "sha256": "7e9276d49eee59967d26799af796375fb42430356d1ea918ea8fa8f9bf0785b0"
+      "sha256": "e316dec5067fd5a6a6e6dad1d23c92246d1c35d8756acce944e25a0b095f9c71"
     },
     {
-      "bytes": 11964,
+      "bytes": 11957,
       "media_type": "text/csv",
       "name": "nests.csv",
       "rows": 43,
-      "sha256": "a6d655f54c4e532f8b3605c47710b6a47c97ce29a0f08b51b3fadd47c52bab38"
+      "sha256": "9f56f67b7a475b88325658400fe50e7492eef96d9198eb7f311fcefe734a6740"
     },
     {
       "bytes": 940,
@@ -53,11 +52,11 @@
       "sha256": "de79ff2b9cc7b03a07b22762c0e5769c6236a9f20a69ffa7f30b7193f578ba06"
     },
     {
-      "bytes": 108005,
+      "bytes": 108354,
       "media_type": "application/geo+json",
       "name": "observations.geojson",
       "rows": 203,
-      "sha256": "ed1f89a4beba9e9c44fcb6f37fc497df8a1076a6823b05bfb8d7a38bdc91b33e"
+      "sha256": "577e60d5dc0dbd52bf8119363abe661cc051d7d190372c9b0f34d6061de5db3b"
     },
     {
       "bytes": 261,

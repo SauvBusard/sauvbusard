@@ -6,14 +6,12 @@
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
   import FileSpreadsheetIcon from '@lucide/svelte/icons/file-spreadsheet';
   import FlagIcon from '@lucide/svelte/icons/flag';
-  import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
   import PencilIcon from '@lucide/svelte/icons/pencil';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import UserXIcon from '@lucide/svelte/icons/user-x';
   import { setPageCrumb } from '../../app/pagemeta.svelte';
   import { href, navigate } from '../../app/router.svelte';
   import { api, apiUrl } from '../../lib/api';
-  import { auditLink } from '../../lib/url/auditTarget';
   import { EXACT_SHEET_CONFIRM, exactSheetError, exactSheetUrl } from './exactSheet';
   import { useQuery } from '../../lib/data';
   import { lightboxItems, openLightbox } from '../../lib/media';
@@ -67,7 +65,6 @@
   const targets = $derived(
     nest && can?.transition && ref ? allowedTransitions(viewer, nest, ref.nest_status_transitions, ref.nest_statuses.map((s) => s.code)) : [],
   );
-  const blurKm = $derived(Math.round((ref?.blur_grid_m ?? 5000) / 1000));
   const canBlock = $derived(!!nest?.author_id && nest.author_id !== viewer?.id && !nest.author_hidden);
 
   const urlTab = $derived(currentParams().get('onglet') ?? 'chronologie');
@@ -161,7 +158,7 @@
         return;
       }
       downloadBlob(await response.blob(), exportFileName('fiche-exacte', [nest.national_code ?? id.slice(-8)], 'csv'));
-      toast('Fiche exacte exportée. L’accès est enregistré dans le journal.', { tone: 'success' });
+      toast('Fiche exacte exportée.', { tone: 'success' });
     } catch {
       toast('Export de la fiche impossible : connexion perdue.', { tone: 'error' });
     } finally {
@@ -182,7 +179,6 @@
     { id: 'copy', label: 'Copier le lien', icon: CopyIcon, onselect: copyLink },
     { id: 'report', label: 'Signaler', icon: FlagIcon, testid: 'nest.report', onselect: () => void openReportDialog({ type: 'nest', id, authorId: nest?.author_id, label: nest?.national_code ?? 'Nid' }) },
     ...(can?.exactSheet ? [{ id: 'sheet', label: 'Exporter la fiche exacte (CSV)', icon: FileSpreadsheetIcon, testid: TID.exportSheet, onselect: () => (sheetOpen = true) } satisfies MenuItem] : []),
-    ...(session.me?.role === 'admin' ? [{ id: 'audit', label: 'Voir le journal de cet élément', icon: ScrollTextIcon, testid: TID.auditLink, onselect: () => navigate(auditLink('nest', id)) } satisfies MenuItem] : []),
     ...(canBlock ? [{ id: 'block', label: 'Masquer cet utilisateur', icon: UserXIcon, onselect: () => void toggleBlock(nest!.author_id!) } satisfies MenuItem] : []),
     ...(can?.trash ? [{ id: 'trash', label: 'Mettre à la corbeille', icon: Trash2Icon, danger: true, separatorBefore: true, onselect: () => (trashOpen = true) } satisfies MenuItem] : []),
   ]);
@@ -209,9 +205,7 @@
           <span>· {labelOf(ref?.nest_types, nest.nest_type)}{nest.local_code ? ` · local ${nest.local_code}` : ''}</span>
         </p>
         <p class="meta muted">
-          {#if can.exact}
-            {nest.lieu_dit ?? 'Lieu-dit inconnu'}{nest.commune_insee ? ` (${nest.commune_insee})` : ''} ·
-          {/if}
+          {nest.lieu_dit ?? 'Lieu-dit inconnu'}{nest.commune_insee ? ` (${nest.commune_insee})` : ''} ·
           Dép. {nest.departement_code ?? '–'}{nest.sector_id ? ` · ${sectorName(nest.sector_id)}` : ''} · Saison {nest.season_year} · auteur {nestAuthor(nest)}
         </p>
         <p class="next" data-testid={TID.nextAction}><span class="muted">Action conseillée</span> {nextAction(nest.status)}</p>
@@ -233,12 +227,6 @@
         </Menu>
       </div>
     </header>
-
-    {#if !can.exact}
-      <div data-testid={TID.precision}>
-        <Banner tone="info">Position floutée (~{blurKm} km) : le lieu-dit, les codes, les remarques et le contact ne sont pas affichés, et la fiche n’est pas modifiable.</Banner>
-      </div>
-    {/if}
 
     <div class="cols">
       <div class="main">
@@ -297,11 +285,9 @@
           <LazyMiniMap
             lat={nest.lat}
             lon={nest.lon}
-            precision={can.exact ? 'exact' : 'blurred'}
             kind="nest"
             code={nest.status}
-            gridM={ref?.blur_grid_m ?? 5000}
-            label={can.exact ? 'Position exacte du nid' : undefined}
+            label="Position exacte du nid"
           />
         </section>
         {#if can.farmerContact && nest.farmer_contact}
@@ -322,8 +308,8 @@
               <dt>Envol</dt><dd class="tnum">{fact(nest.fledged_before_harvest)} avant, {fact(nest.fledged_after_harvest)} après la moisson</dd>
             {/if}
             <dt>Moisson</dt><dd class="tnum">{formatDate(nest.harvest_on)}</dd>
-            {#if can.exact && nest.remarks}<dt>Remarques</dt><dd>{nest.remarks}</dd>{/if}
-            {#if can.exact && nest.failure_cause}<dt>Cause de l’échec</dt><dd>{nest.failure_cause}</dd>{/if}
+            {#if nest.remarks}<dt>Remarques</dt><dd>{nest.remarks}</dd>{/if}
+            {#if nest.failure_cause}<dt>Cause de l’échec</dt><dd>{nest.failure_cause}</dd>{/if}
           </dl>
           {#each can.edit ? warnings : [] as w, i (w.message)}
             <p class="warn" data-testid="nest.warning.{i}">{w.message}</p>

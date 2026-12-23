@@ -69,7 +69,7 @@ void main() {
       for (final status in ['suspected', 'located', 'marked', 'protected', 'fledged', 'fledged_cleared', 'failed_protected', 'failed']) {
         await revealQa(tester, 'map.layer.nest_status.$status');
       }
-      await expectTextIn(tester, 'map.layer.blur_cells', contains('Mailles floutées'));
+      expect(byQa('map.layer.blur_cells'), findsNothing);
       expect(byQa('map.layer.sectors'), findsNothing);
       for (final status in ['Nid supposé', 'Nid localisé', 'Protégé', 'Nid en échec']) {
         expect(find.descendant(of: byQa('map.legend.panel'), matching: find.textContaining(status)), findsWidgets, reason: status);

@@ -64,6 +64,5 @@ export interface SnapshotManifest {
   schema_version: number;
   access: string;
   attribution: string;
-  blur_grid_m: number;
   files: { name: string; media_type: string; rows: number; bytes: number; sha256: string }[];
 }

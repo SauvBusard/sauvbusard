@@ -46,7 +46,7 @@ void main() {
 
   appTest('the row is hidden where push is unsupported', (tester) async {
     await open(tester, platform: false);
-    expect(qa(SettingsKeys.audit), findsOneWidget);
+    expect(qa(SettingsKeys.security), findsOneWidget);
     expect(qa(SettingsKeys.push), findsNothing);
   });
 

@@ -11,7 +11,7 @@ bool hasSectorAuthority(Me me, NestRecord nest) {
 }
 
 bool canEditNest(Me? me, NestRecord nest) {
-  if (me == null || nest.blurred) return false;
+  if (me == null) return false;
   return nest.authorId == me.id || hasSectorAuthority(me, nest);
 }
 
