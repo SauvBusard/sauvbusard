@@ -2,13 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/auth/session.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
-import 'national_export.dart';
 import 'nest_lifecycle.dart';
 import 'nests_keys.dart';
 import 'nests_providers.dart';
@@ -35,24 +33,6 @@ class NestsListScreen extends ConsumerWidget {
         if (matchesFilter(filter, e.nest.status, e.todo)) e,
     ];
     final sb = context.sb;
-    final menu = canExportNationalXlsx(ref.watch(currentUserProvider))
-        ? Padding(
-            padding: EdgeInsets.only(right: sb.margin - 8),
-            child: SbOverflowMenu(
-              qaKey: NestsKeys.menu,
-              semanticLabel: t.nests.menu,
-              entries: [
-                SbMenuEntry(
-                  label: t.nests.national_export.menu,
-                  icon: Icons.table_view_outlined,
-                  qaKey: NestsKeys.nationalExport,
-                  onTap: () => showNationalExportSheet(context),
-                ),
-              ],
-            ),
-          )
-        : null;
-
     if (nestsAsync.isLoading && nests.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(16),
@@ -61,7 +41,7 @@ class NestsListScreen extends ConsumerWidget {
     }
 
     if (nests.isEmpty) {
-      final empty = SbEmptyState(
+      return SbEmptyState(
         illustration: SbIllustrationKind.nest,
         title: t.nests.empty.title,
         message: t.nests.empty.message,
@@ -69,13 +49,6 @@ class NestsListScreen extends ConsumerWidget {
         onAction: () => context.push('/nests/new'),
         qaKey: NestsKeys.empty,
         actionQaKey: NestsKeys.create,
-      );
-      if (menu == null) return empty;
-      return Column(
-        children: [
-          Align(alignment: Alignment.centerRight, child: menu),
-          Expanded(child: empty),
-        ],
       );
     }
 
@@ -111,7 +84,6 @@ class NestsListScreen extends ConsumerWidget {
                   onSelect: (f) => ref.read(nestFilterProvider.notifier).select(f),
                 ),
               ),
-              ?menu,
             ],
           ),
           Expanded(

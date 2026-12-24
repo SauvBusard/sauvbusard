@@ -10,6 +10,7 @@ import '../../core/qa/qa_id.dart';
 import '../../core/ui/share_feedback.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../nests/national_export.dart';
 import 'stats_keys.dart';
 import 'stats_models.dart';
 import 'stats_repository.dart';
@@ -108,6 +109,17 @@ class _StatsExportsState extends ConsumerState<StatsExports> {
                     : () => _export('/exports/nests.csv', 'nests.csv', dated: false),
                 qaKey: StatsKeys.exportNests,
               ),
+              if (canExportNationalXlsx(ref.watch(currentUserProvider))) ...[
+                const SizedBox(height: 8),
+                SbButton(
+                  label: e.national,
+                  kind: SbButtonKind.outline,
+                  expanded: true,
+                  leading: const Icon(Icons.table_view_outlined),
+                  onPressed: _busy != null ? null : () => showNationalExportSheet(context),
+                  qaKey: StatsKeys.exportNational,
+                ),
+              ],
             ],
           ],
         ),

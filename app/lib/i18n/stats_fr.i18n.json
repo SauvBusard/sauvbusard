@@ -102,6 +102,7 @@
     "title": "Télécharger les données",
     "observations": "Observations (CSV)",
     "nests": "Bordereau des nids (CSV)",
+    "national": "Classeur national (Excel)",
     "hint": "Données réservées aux membres validés : observateurs pseudonymisés.",
     "notice": "Usage de conservation uniquement : ne partagez pas les positions des nids.",
     "error": "Export impossible",
