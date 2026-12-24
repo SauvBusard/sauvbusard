@@ -10,6 +10,13 @@ enum AccountStatus {
       );
 }
 
+int gradeRankOf(String role) => switch (role) {
+      'admin' => 4,
+      'data_manager' => 3,
+      'confirmed_observer' || 'coordinator' => 2,
+      _ => 1,
+    };
+
 class Me {
   const Me({
     required this.id,
@@ -94,8 +101,12 @@ class Me {
   final HomeCommune? homeCommune;
   final String? nationalVolunteerId;
 
-  bool get isCoordinator => role == 'coordinator' || role == 'admin';
+  int get gradeRank => gradeRankOf(role);
   bool get isAdmin => role == 'admin';
+  bool get isDataManager => gradeRank >= 3;
+  bool get isContentManager => isDataManager && mfaSession;
+  bool get isSectorResponsible =>
+      gradeRank >= 2 && coordinatorSectorIds.isNotEmpty;
   bool get isPending => status == AccountStatus.pending;
   bool get deletionPending => deletionDueAt != null;
 
@@ -340,6 +351,7 @@ class SecurityEvent {
     required this.at,
     required this.byAdmin,
     this.reason,
+    this.role,
   });
 
   factory SecurityEvent.fromJson(Map<String, dynamic> json) => SecurityEvent(
@@ -347,12 +359,14 @@ class SecurityEvent {
         at: DateTime.tryParse(json['at'] as String? ?? '') ?? DateTime.now(),
         byAdmin: json['by_admin'] as bool? ?? false,
         reason: json['reason'] as String?,
+        role: json['role'] as String?,
       );
 
   final String kind;
   final DateTime at;
   final bool byAdmin;
   final String? reason;
+  final String? role;
 }
 
 class BlockedUser {

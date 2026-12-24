@@ -1,27 +1,40 @@
 use sqlx::{Row, SqliteConnection};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Role {
     Observer,
-    Coordinator,
+    ConfirmedObserver,
+    DataManager,
     Admin,
 }
 
 impl Role {
+    pub const ALL: [Role; 4] = [
+        Role::Observer,
+        Role::ConfirmedObserver,
+        Role::DataManager,
+        Role::Admin,
+    ];
+
     pub fn parse(s: &str) -> Role {
-        match s {
-            "admin" => Role::Admin,
-            "coordinator" => Role::Coordinator,
-            _ => Role::Observer,
-        }
+        Role::from_code(s).unwrap_or(Role::Observer)
+    }
+
+    pub fn from_code(s: &str) -> Option<Role> {
+        Role::ALL.into_iter().find(|r| r.as_str() == s)
     }
 
     pub fn as_str(&self) -> &'static str {
         match self {
             Role::Observer => "observer",
-            Role::Coordinator => "coordinator",
+            Role::ConfirmedObserver => "confirmed_observer",
+            Role::DataManager => "data_manager",
             Role::Admin => "admin",
         }
+    }
+
+    pub fn can_hold_sectors(&self) -> bool {
+        *self >= Role::ConfirmedObserver
     }
 }
 
@@ -34,6 +47,7 @@ pub struct Actor {
     pub mfa: bool,
     pub sid: String,
     pub via: &'static str,
+    pub web: bool,
 }
 
 impl Actor {
@@ -46,11 +60,24 @@ impl Actor {
             mfa: false,
             sid: String::new(),
             via: "system",
+            web: false,
         }
     }
 
     pub fn is_admin(&self) -> bool {
         self.role == Role::Admin
+    }
+
+    pub fn has_grade(&self, grade: Role) -> bool {
+        self.role >= grade
+    }
+
+    pub fn require_grade(&self, grade: Role) -> Result<(), crate::error::ApiError> {
+        if self.has_grade(grade) {
+            Ok(())
+        } else {
+            Err(crate::error::ApiError::grade_insufficient(grade))
+        }
     }
 
     pub fn require_admin_session(&self) -> Result<(), crate::error::ApiError> {
@@ -65,18 +92,36 @@ impl Actor {
     }
 
     pub fn edits_any_content(&self) -> bool {
-        self.is_admin()
+        self.has_grade(Role::DataManager)
     }
 
     pub fn can_edit_any_content(&self) -> bool {
-        self.edits_any_content() && self.mfa
+        self.manages_content()
+    }
+
+    pub fn require_content_session(&self) -> Result<(), crate::error::ApiError> {
+        self.require_grade(Role::DataManager)?;
+        if self.mfa {
+            Ok(())
+        } else {
+            Err(crate::error::ApiError::forbidden("mfa_enrolment_required"))
+        }
     }
 
     pub fn guard_any_content(
         &self,
         author_id: Option<&str>,
     ) -> Result<bool, crate::error::ApiError> {
-        let foreign = self.edits_any_content() && !self.is_author(author_id);
+        self.guard_foreign_content(author_id, None)
+    }
+
+    pub fn guard_foreign_content(
+        &self,
+        author_id: Option<&str>,
+        sector_id: Option<&str>,
+    ) -> Result<bool, crate::error::ApiError> {
+        let foreign =
+            self.edits_any_content() && !self.is_author(author_id) && !self.coordinates(sector_id);
         if foreign && !self.mfa {
             return Err(crate::error::ApiError::forbidden("mfa_enrolment_required"));
         }
@@ -88,7 +133,7 @@ impl Actor {
     }
 
     pub fn coordinates(&self, sector_id: Option<&str>) -> bool {
-        self.role == Role::Coordinator
+        self.role.can_hold_sectors()
             && sector_id.is_some_and(|s| self.sectors.iter().any(|x| x == s))
     }
 
@@ -96,8 +141,12 @@ impl Actor {
         self.is_admin() && self.mfa
     }
 
+    pub fn manages_content(&self) -> bool {
+        self.has_grade(Role::DataManager) && self.mfa
+    }
+
     pub fn privileged_on(&self, sector_id: Option<&str>) -> bool {
-        self.admin_session() || self.coordinates(sector_id)
+        self.manages_content() || self.coordinates(sector_id)
     }
 
     pub fn can_edit_in(&self, sector_id: Option<&str>) -> bool {
@@ -130,7 +179,7 @@ pub async fn load_actor(
         id: row.get("id"),
         pseudonym: row.get("pseudonym"),
         role,
-        sectors: if role == Role::Coordinator {
+        sectors: if role.can_hold_sectors() {
             sectors
         } else {
             Vec::new()
@@ -138,5 +187,6 @@ pub async fn load_actor(
         mfa: false,
         sid: String::new(),
         via: "system",
+        web: false,
     }))
 }

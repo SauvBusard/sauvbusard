@@ -28,4 +28,9 @@ String farmerAgreementLabel(String code) =>
     t.reference.farmer_agreements[code] ?? code;
 String datePrecisionLabel(String code) =>
     t.reference.date_precisions[code] ?? code;
-String roleLabel(String code) => t.reference.roles[code] ?? code;
+String _canonicalRole(String code) => code == 'coordinator' ? 'confirmed_observer' : code;
+String roleLabel(String code) =>
+    t.reference.roles[_canonicalRole(code)] ?? t.reference.roles['observer']!;
+String roleDescription(String code) =>
+    t.reference.role_descriptions[_canonicalRole(code)] ??
+    t.reference.role_descriptions['observer']!;

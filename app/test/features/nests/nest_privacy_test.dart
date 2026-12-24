@@ -126,21 +126,21 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('a coordinator sees the contact in their sector only', (tester) async {
+  testWidgets('a sector responsible sees the contact in their sector only', (tester) async {
     await open(
       tester,
       _nest(author: 'other-author', sector: 'sector-1'),
-      me: _me(role: 'coordinator', sectors: ['sector-1']),
+      me: _me(role: 'confirmed_observer', sectors: ['sector-1']),
     );
     expect(qa(NestsKeys.detailFarmerContact), findsOneWidget);
     await disposeApp(tester);
   });
 
-  testWidgets('a coordinator of another sector does not', (tester) async {
+  testWidgets('a sector responsible of another sector does not', (tester) async {
     await open(
       tester,
       _nest(author: 'other-author', sector: 'sector-1'),
-      me: _me(role: 'coordinator', sectors: ['sector-2']),
+      me: _me(role: 'confirmed_observer', sectors: ['sector-2']),
     );
     expect(qa(NestsKeys.detailFarmerContact), findsNothing);
     expect(find.textContaining('Agriculteur Fictif'), findsNothing);

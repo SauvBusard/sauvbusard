@@ -121,8 +121,11 @@ void main() {
       expect(qa(AdminKeys.userScreen), findsOneWidget);
       expect(_texts(AdminKeys.userNote), contains('Bénévole fictif du groupe local'));
       expect(_texts(AdminKeys.userCard), contains('Carte reçue le 20/12/2026, à vérifier'));
+      expect(find.text('Application mobile uniquement : saisie terrain, carte communautaire, ses données.'), findsOneWidget);
+      await tapKey(tester, AdminKeys.approveGradeOption('confirmed_observer'));
       await tapKey(tester, AdminKeys.userApprove);
       expect(server.find('u-pending-1')!['status'], 'active');
+      expect(server.find('u-pending-1')!['role'], 'confirmed_observer');
       expect(_texts(AdminKeys.userStatus), 'Actif');
       expect(qa(AdminKeys.userApprove), findsNothing);
       expect(qa(AdminKeys.userSuspend), findsOneWidget);
@@ -246,14 +249,16 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('role change to coordinator asks for sectors and sends them', (tester) async {
+    testWidgets('grade change to data manager offers sectors and sends them', (tester) async {
+      server.find('u-active')!['role'] = 'observer';
       await open(tester, '/admin/users/u-active');
       expect(find.text('Secteur Nord'), findsNothing);
-      await tapKey(tester, AdminKeys.roleOption('coordinator'));
+      expect(qa(AdminKeys.roleOption('coordinator')), findsNothing);
+      await tapKey(tester, AdminKeys.roleOption('data_manager'));
       expect(find.text('Secteur Nord'), findsOneWidget);
       await tapKey(tester, AdminKeys.roleSector('s-nord'));
       await tapKey(tester, AdminKeys.roleSave);
-      expect(server.find('u-active')!['role'], 'coordinator');
+      expect(server.find('u-active')!['role'], 'data_manager');
       expect(server.find('u-active')!['coordinator_sector_ids'], ['s-nord']);
       await disposeApp(tester);
     });

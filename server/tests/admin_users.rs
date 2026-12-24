@@ -94,9 +94,14 @@ async fn every_admin_route_requires_an_admin_with_a_two_factor_session() {
         for user in [ALICE, COORD] {
             let t = app.token(user);
             let (s, _, v) = app.bearer(method.clone(), &path, &t, body.clone()).await;
+            let code = if path == "/admin/trash" {
+                "grade_insufficient"
+            } else {
+                "forbidden"
+            };
             assert_eq!(
                 (s, v["code"].as_str()),
-                (StatusCode::FORBIDDEN, Some("forbidden")),
+                (StatusCode::FORBIDDEN, Some(code)),
                 "{path}"
             );
         }

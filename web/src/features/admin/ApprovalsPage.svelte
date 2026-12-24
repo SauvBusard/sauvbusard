@@ -8,6 +8,9 @@
   import { href } from '../../app/router.svelte';
   import { useQuery } from '../../lib/data';
   import { ApiError, manager, session } from '../../lib/session/index.svelte';
+  import { GRADE_DESCRIPTION } from '../../lib/session/grade-texts';
+  import { GRADES, GRADE_LABEL } from '../../lib/session/grades';
+  import type { Role } from '../../lib/session/types';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import DataTable from '../../lib/table/DataTable.svelte';
@@ -19,11 +22,12 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
-  import { adminMessage, ageDays, bulkUsers, getUsers, setStatus, verifyMembershipCard, type AdminUser } from './api';
+  import { adminMessage, ageDays, bulkUsers, getUsers, setStatus, verifyMembershipCard, type AdminUser, type BulkResponse } from './api';
   import { afterRemoval, moveActive, queueAction } from './approvalsNav';
   import CardBadge from './CardBadge.svelte';
   import CardRequestDialog from './CardRequestDialog.svelte';
   import CardViewer from './CardViewer.svelte';
+  import GradeSelect from './GradeSelect.svelte';
   import { APPROVE_BLOCKED, approvalBlocked, cardFilterState, type CardFilter } from './cards';
   import Confirm from './Confirm.svelte';
   import { col, createGrid, gridHeight } from '../account/kit/grid.svelte';
@@ -52,6 +56,7 @@
   let confirm = $state<ReturnType<typeof Confirm>>();
   let table = $state<{ focusRow(id: string): void }>();
   let width = $state(window.innerWidth);
+  let grades = $state<Record<string, Role>>({});
   let rowErrors = $state<Record<string, string>>({});
   let viewerOpen = $state(false);
   let viewerId = $state<string | null>(null);
@@ -67,12 +72,13 @@
     col('pseudonym', 'Pseudonyme', 140, (u) => u.pseudonym, { rich: true }),
     col('created', 'Inscrit le', 96, (u) => u.created_at, { text: (u) => formatDate(u.created_at) }),
     col('wait', 'Attente', 80, (u) => ageDays(u.created_at), { align: 'end', rich: true, text: (u) => `${formatInt(ageDays(u.created_at))} j` }),
+    col('grade', 'Grade', 200, (u) => grades[u.id] ?? 'observer', { rich: true, text: (u) => GRADE_LABEL[grades[u.id] ?? 'observer'] }),
     col('card', 'Carte', 170, (u) => u.membership_card.state, { rich: true, text: (u) => u.membership_card.state }),
     col('note', 'Note de présentation', 140, (u) => u.registration_note, { text: (u) => u.registration_note || '–' }),
     col('actions', 'Actions', 330, () => null, { rich: true, text: () => '' }),
   ];
   const grid = createGrid(() => columns);
-  const visible = $derived(width < 768 ? ['pseudonym', 'card', 'actions'] : width < 1280 ? grid.visible.filter((id) => id !== 'created') : grid.visible);
+  const visible = $derived(width < 768 ? ['pseudonym', 'grade', 'card', 'actions'] : width < 1280 ? grid.visible.filter((id) => id !== 'created' && id !== 'note') : grid.visible);
 
   $effect(() => {
     const data = query.data;
@@ -103,6 +109,8 @@
     void manager.reloadMe();
   }
 
+  const gradeOf = (id: string): Role => grades[id] ?? 'observer';
+
   function blockedMessage(id: string): string | null {
     const user = rows.find((u) => u.id === id);
     return user && approvalBlocked(user, required) ? APPROVE_BLOCKED : null;
@@ -127,10 +135,15 @@
     busy = true;
     try {
       if (targets.length === 1) {
-        await setStatus(targets[0]!, 'active');
+        await setStatus(targets[0]!, 'active', undefined, gradeOf(targets[0]!));
         await removed(targets);
       } else {
-        const res = await bulkUsers('approve', targets);
+        const results: BulkResponse['results'] = [];
+        for (const role of GRADES) {
+          const group = targets.filter((id) => gradeOf(id) === role);
+          if (group.length) results.push(...(await bulkUsers('approve', group, undefined, role)).results);
+        }
+        const res = { results };
         const ok = res.results.filter((r) => r.ok).map((r) => r.user_id);
         const missing = res.results.filter((r) => !r.ok && r.error?.code === 'membership_card_missing').map((r) => r.user_id);
         for (const id of missing) flagMissing(id);
@@ -281,6 +294,14 @@
     {/snippet}
   </PageHead>
 
+  {#if rows.length}
+    <dl class="grades" data-testid={TID.approvals.legend}>
+      {#each GRADES as g (g)}
+        <div><dt>{GRADE_LABEL[g]}</dt><dd>{GRADE_DESCRIPTION[g]}</dd></div>
+      {/each}
+    </dl>
+  {/if}
+
   {#if loaded && (rows.length || filter !== 'all')}
     <div class="filters" role="group" aria-label="Filtrer par carte d’adhérent">
       <Button size="sm" variant={filter === 'all' ? 'primary' : 'secondary'} aria-pressed={filter === 'all'} onclick={() => (filter = 'all')} testid={TID.approvals.filterAll}>Toutes</Button>
@@ -331,6 +352,8 @@
             <a href={href(`/admin/utilisateurs/${u.id}`)} class="name">{u.pseudonym}</a>
           {:else if c.key === 'wait'}
             <span class={{ 'adm-warn': stale(u) }}>{formatInt(ageDays(u.created_at))} j{stale(u) ? ' ⚠' : ''}</span>
+          {:else if c.key === 'grade'}
+            <GradeSelect bind:value={() => gradeOf(u.id), (v) => (grades = { ...grades, [u.id]: v })} label="Grade de {u.pseudonym}" hideLabel describe={false} disabled={busy} testid={TID.approvals.grade(u.id)} />
           {:else if c.key === 'card'}
             <CardBadge card={u.membership_card} testid={TID.approvals.card(u.id)} />
           {:else}
@@ -394,6 +417,24 @@
   .buttons {
     display: inline-flex;
     gap: var(--space-2);
+  }
+  .grades {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    font: var(--text-sm);
+  }
+  .grades div {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .grades dt {
+    min-width: 11rem;
+    font-weight: 600;
+  }
+  .grades dd {
+    margin: 0;
+    color: var(--text-muted);
   }
   .filters {
     display: flex;

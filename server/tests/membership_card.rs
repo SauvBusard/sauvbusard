@@ -615,7 +615,7 @@ async fn only_admins_with_a_two_factor_session_read_a_card_and_each_read_is_audi
     assert_eq!(s, StatusCode::UNAUTHORIZED);
     for (label, token, code) in [
         ("observer", app.token(ALICE), "forbidden"),
-        ("coordinator", app.token(COORD), "forbidden"),
+        ("sector responsible", app.token(COORD), "forbidden"),
         (
             "admin without 2fa",
             app.token_without_mfa(ADMIN),
@@ -1154,8 +1154,8 @@ async fn the_card_never_leaks_into_other_surfaces_or_logs() {
         ("/search?q=carte_w".into(), alice.clone()),
         ("/media".into(), alice.clone()),
         ("/me/security-events".into(), m.token.clone()),
-        ("/exports/observations.csv".into(), alice.clone()),
-        ("/exports/nests.csv".into(), alice.clone()),
+        ("/exports/observations.csv".into(), admin.clone()),
+        ("/exports/nests.csv".into(), admin.clone()),
     ];
     for (path, token) in surfaces {
         let (s, _, body) = app

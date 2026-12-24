@@ -80,7 +80,7 @@ Tous les champs à liste sont obligatoires et ont une valeur par défaut.
 - Protection : méthode (ci-dessous), jalons oui/non, dates de pose et de dépose, déplacements (jusqu'à 6, distance en mètres, total calculé).
 - Adultes (mâle, femelle) : identité (`ringed`, `not_ringed`, `tagged_read`, `tagged_unread`, `not_tagged`, `unknown`), code de marque (aile gauche d'abord), n° de bague, mélanique.
 - Suivi des jeunes (au baguage) : n° de bague, poids (g), sexe (`?`, `female`, `female_probable`, `male`, `male_probable`), aile pliée (mm), date de baguage, âge et date de naissance calculés.
-- Accord agriculteur : oui/non/en attente, date de contact. Les coordonnées de l'agriculteur sont des données personnelles : visibles uniquement par le responsable du nid, le coordinateur de son secteur et les admins en session 2FA ; jamais dans le CSV ni le snapshot ; dans l'export au format national (Excel) seulement pour ces mêmes personnes (décision du 2026-12-23, ci-dessous).
+- Accord agriculteur : oui/non/en attente, date de contact. Les coordonnées de l'agriculteur sont des données personnelles : visibles uniquement par l'auteur du nid, les responsables de son secteur et les gestionnaires de contenu (manageurs de données et admins en session 2FA) ; jamais dans le CSV ni le snapshot ; dans l'export au format national (Excel) seulement pour ces mêmes personnes (décision du 2026-12-23, ci-dessous).
 - Remarques : texte libre.
 - Médias : photos 0..12, vidéos 0..2 (règles : « Médias »).
 
@@ -242,16 +242,30 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 | Code | Signification | Connexion | Accès |
 |---|---|---|---|
 | `pending` | inscrit, en attente de validation | oui | son profil (`/me` et sous-routes), politique, 2FA, codes de secours, export et suppression de son compte, routes publiques ; tout le reste : 403 `account_pending` |
-| `active` | validé par un administrateur | oui | selon son rôle |
+| `active` | validé par un administrateur | oui | selon son grade |
 | `rejected` | refusé par un administrateur (motif facultatif) | non : 403 `account_rejected` après mot de passe correct | aucun ; compte effacé 30 jours après le refus |
 | `suspended` | suspendu par un administrateur (motif facultatif) | non : 403 `account_suspended` après mot de passe correct | aucun ; jetons révoqués ; contenu conservé et visible ; réactivable |
 
-- Seuls les administrateurs valident, refusent, suspendent ou réactivent (pas les coordinateurs). La validation est une décision humaine.
+- Seuls les administrateurs valident, refusent, suspendent ou réactivent (ni les responsables de secteur ni les manageurs de données). La validation est une décision humaine ; l'administrateur y choisit le grade du compte (défaut `observer`).
 - Un compte `pending` qui n'est pas validé dans les 30 jours est effacé.
 - Un compte `pending` peut saisir des observations sur son appareil ; elles restent dans l'appareil (synchro refusée par `account_pending`) et partent automatiquement après validation. Il ne voit aucune donnée d'autrui.
 - Une note de présentation facultative (280 caractères, ex. « bénévole du groupe local, présenté par … ») aide l'administrateur ; elle est effacée dès la décision.
 - Le premier administrateur est créé par la commande `create-admin` (compte `active`, carte d'adhérent non requise).
 - Carte d'adhérent LPO : envoyée par la personne juste après l'inscription, exigée pour valider un compte quand `REGISTRATION_REQUIRES_MEMBERSHIP_CARD` est actif ; voir « Carte d'adhérent LPO » ci-dessous.
+
+### Grades
+
+| Code | Grade | Accès |
+|---|---|---|
+| `observer` | Observateur | application mobile uniquement : saisie terrain, carte communautaire, ses données ; pas de session web (403 `grade_insufficient`) |
+| `confirmed_observer` | Observateur confirmé | application + site web de base : carte, observations, nids, photothèque, tableau de bord, ses vues et exports de tableau, ses jetons personnels (lecture) |
+| `data_manager` | Manageur de données | application + site complet : analyses, qualité, atelier SQL, aide IA, jeux de données, exports nationaux, jetons avec écriture MCP ; avec une session 2FA, corrige, met à la corbeille et restaure le contenu de tous les membres |
+| `admin` | Administrateur | tout, dont comptes, validations, modération, secteurs, grades et réglages (session 2FA) |
+
+- Ordonnés : chaque grade inclut les droits du précédent. Matrice complète : `docs/architecture.md` §6.
+- Responsable de secteur : responsabilité (`coordinator_sector_ids`), pas un grade ; possible pour tout grade sauf `observer` ; droits sur les nids, visites et poussins de ses secteurs sans 2FA.
+- Une inscription est `observer` ; l'administrateur choisit le grade à la validation et peut le changer ensuite ; chaque changement apparaît dans le journal de sécurité du membre (`role_changed`, avec le nouveau grade).
+- Anciens rôles (migration `0023`) : `coordinator` devient `confirmed_observer` avec ses secteurs (moindre privilège : un admin promeut ensuite qui il veut au grade `data_manager`), `observer` devient `confirmed_observer`.
 
 ### Mot de passe et récupération sans email
 
@@ -270,7 +284,7 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 | Règle | Valeur |
 |---|---|
 | Méthode | TOTP RFC 6238, application d'authentification, SHA-1, 6 chiffres, période 30 s, tolérance ± 1 période, un code n'est accepté qu'une fois |
-| Activation | facultative pour les observateurs et coordinateurs ; **obligatoire pour utiliser les fonctions d'administration** (403 `mfa_enrolment_required` sinon) |
+| Activation | facultative pour les observateurs, observateurs confirmés et responsables de secteur ; **obligatoire pour utiliser les fonctions d'administration et pour qu'un manageur de données corrige le contenu d'autrui** (403 `mfa_enrolment_required` sinon) |
 | Mise en place | mot de passe, puis QR code ou clé manuelle (base32, 160 bits), puis un premier code valide ; 10 nouveaux codes de secours affichés |
 | Connexion | mot de passe, puis code TOTP ou code de secours ; jeton intermédiaire valable 5 min, 5 essais |
 | Blocage | 10 codes faux par compte en 1 h : 2FA bloquée 15 min (429 `mfa_locked`) |
@@ -287,7 +301,8 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 | `account_deletion_pending` | 403 | suppression du compte demandée, délai de grâce en cours |
 | `mfa_invalid` | 401 | code TOTP ou de secours faux, ou jeton intermédiaire expiré |
 | `mfa_locked` | 429 | trop de codes faux |
-| `mfa_enrolment_required` | 403 | fonction d'administration sans session 2FA |
+| `mfa_enrolment_required` | 403 | fonction d'administration, ou action d'un manageur de données sur le contenu d'autrui, sans session 2FA |
+| `grade_insufficient` | 403 | grade trop bas pour la route ou la session ; le corps porte `required_grade` (grade minimal) ; un observateur actif qui ouvre une session web le reçoit avec `required_grade: confirmed_observer` |
 | `recovery_invalid` | 401 | code de secours ou de réinitialisation faux, expiré ou déjà utilisé |
 | `recovery_locked` | 429 | trop d'échecs de récupération |
 | `registration_closed` | 503 | inscriptions fermées par configuration |
@@ -463,13 +478,13 @@ Administration (site) :
 
 | Règle | Valeur |
 |---|---|
-| Contenu concerné | observations, nids, visites, poussins, photos, vidéos, journées de terrain supprimés par un utilisateur, un coordinateur ou un admin |
+| Contenu concerné | observations, nids, visites, poussins, photos, vidéos, journées de terrain supprimés par un utilisateur, un responsable de secteur, un manageur de données ou un admin |
 | Durée | 90 jours, puis effacement définitif (purge quotidienne) |
-| Restauration | par qui pouvait supprimer (auteur ; coordinateur pour les nids, visites, poussins et journées de terrain de son secteur ; admin) |
-| Admin et contenu d'autrui | décision du propriétaire du 2026-12-23 : un admin modifie, met à la corbeille et restaure tout contenu de tout membre (observations, nids, visites, poussins, photos, vidéos, journées de terrain), en session 2FA comme toute fonction d'administration (403 `mfa_enrolment_required` sinon ; le site l'explique avant le clic avec un lien vers l'activation) ; l'auteur reste inchangé, la fiche garde l'admin comme dernier modificateur, chaque action écrit un `admin_events` (`content_updated`, `content_deleted`, `content_restored`) |
-| Pendant ces 90 jours | invisible de tous les autres utilisateurs, des exports, du snapshot et des statistiques ; visible dans la corbeille de son auteur et dans celle des admins |
+| Restauration | par qui pouvait supprimer (auteur ; responsable de secteur pour les nids, visites, poussins et journées de terrain de son secteur ; manageur de données en session 2FA ; admin), sauf le contenu retiré par la modération (admin seulement) |
+| Gestionnaire de contenu et contenu d'autrui | décision du propriétaire du 2026-12-23 : un manageur de données ou un admin modifie, met à la corbeille et restaure tout contenu (purge définitive : admin seulement) de tout membre (observations, nids, visites, poussins, photos, vidéos, journées de terrain), en session 2FA (403 `mfa_enrolment_required` sinon ; le site l'explique avant le clic avec un lien vers l'activation) ; l'auteur reste inchangé, la fiche le garde comme dernier modificateur, chaque action écrit un `admin_events` (`content_updated`, `content_deleted`, `content_restored`) |
+| Pendant ces 90 jours | invisible de tous les autres utilisateurs, des exports, du snapshot et des statistiques ; visible dans la corbeille de son auteur et dans la corbeille de tous (manageurs de données et admins) |
 | Enfants | supprimer une observation ou un nid masque ses médias, visites et poussins ; restaurer le parent les rend visibles |
-| Effacement immédiat | « Supprimer définitivement » ou « Vider la corbeille » par l'auteur, ou par un admin (demande d'effacement) |
+| Effacement immédiat | « Supprimer définitivement » ou « Vider la corbeille » par l'auteur, ou par un admin (demande d'effacement) ; jamais par un manageur de données sur le contenu d'autrui |
 | Quota | un média en corbeille compte dans le quota vidéo et le plafond global jusqu'à son effacement |
 | Compte | suppression avec délai de grâce de 28 jours (annulable), ou « Effacer immédiatement » ; voir architecture.md §8.6 |
 
@@ -483,11 +498,11 @@ Exigence du propriétaire du 2026-12-23 : « la donnée doit toujours être safe
 | Ce qui fait une version | création, modification d'un champ saisi, mise en corbeille, restauration, retour arrière ; une écriture qui ne change aucun champ saisi (renvoi identique par la synchro, recalcul de secteur ou de département) n'en fait pas |
 | Contenu d'une version | numéro (1, 2, 3… par élément), nature (`initial` état trouvé au démarrage de l'historique, `create`, `update`, `trash`, `restore`, `revert`), ligne complète après le changement, compte, rôle et canal de l'auteur du changement (`app`, `web`, `token`, `admin`, `system`), date, motif facultatif (500 caractères) |
 | Immuabilité | une version n'est jamais modifiée ni effacée, sauf l'anonymisation à l'effacement d'un compte (et, pour les journées de terrain, l'effacement du motif dans toutes les versions quand il est retiré de la journée : effacement du compte ou compte inactif) et l'effacement définitif de l'élément (fin de corbeille, « Supprimer définitivement », effacement d'un compte avec ses observations), qui efface ses versions avec lui |
-| Lire l'historique | qui peut modifier l'élément : auteur, coordinateur du secteur (nids, visites, poussins, observations, journées de terrain de son secteur), admin en session 2FA ; les lectures ne sont pas journalisées, comme les autres consultations de positions |
+| Lire l'historique | qui peut modifier l'élément : auteur, responsable du secteur (nids, visites, poussins, observations, journées de terrain de son secteur), manageur de données ou admin en session 2FA ; les lectures ne sont pas journalisées, comme les autres consultations de positions |
 | Auteur affiché | pseudonyme, ou « un membre » si le compte est effacé, en délai de suppression ou masqué par le lecteur |
-| Revenir à une version | admin en session 2FA (règle unique `can_revert`, à étendre aux futurs grades) ; écrit une nouvelle version égale à la version choisie, les versions suivantes restent ; champs saisis et état de corbeille de la version choisie ; champs calculés recalculés ; auteur et code national conservés ; un nid remis en corbeille emporte ses visites et poussins, un nid restauré les ramène ; concurrence optimiste (`If-Match` = numéro de version courant) ; journal d'administration `content_reverted` |
-| Annuler les modifications d'un membre | admin en session 2FA : chaque élément changé par le membre sur la période (via l'app, le site ou un jeton ; les écritures automatiques `system` ne comptent pas) revient à la version d'avant son premier changement ; un élément qu'il a créé part en corbeille ; aperçu (nombre et liste, changements des autres faits après lui signalés) puis confirmation avec le nombre prévisualisé ; une seule transaction, chaque élément reçoit une version `revert` du même lot ; 5000 éléments au plus ; journal d'administration `content_bulk_reverted` |
-| Dernières modifications | administration : toutes les versions, la plus récente d'abord, filtres membre, type, dates (jours entiers à l'heure de Paris) ; retour à la version précédente en un clic (avec confirmation) |
+| Revenir à une version | manageur de données ou admin en session 2FA (règle unique `can_revert` : comme toute modification du contenu d'autrui) ; écrit une nouvelle version égale à la version choisie, les versions suivantes restent ; champs saisis et état de corbeille de la version choisie ; champs calculés recalculés ; auteur et code national conservés ; un nid remis en corbeille emporte ses visites et poussins, un nid restauré les ramène ; concurrence optimiste (`If-Match` = numéro de version courant) ; journal d'administration `content_reverted` |
+| Annuler les modifications d'un membre | admin seulement, en session 2FA : chaque élément changé par le membre sur la période (via l'app, le site ou un jeton ; les écritures automatiques `system` ne comptent pas) revient à la version d'avant son premier changement ; un élément qu'il a créé part en corbeille ; aperçu (nombre et liste, changements des autres faits après lui signalés) puis confirmation avec le nombre prévisualisé ; une seule transaction, chaque élément reçoit une version `revert` du même lot ; 5000 éléments au plus ; journal d'administration `content_bulk_reverted` |
+| Dernières modifications | administration (admin en session 2FA) : toutes les versions, la plus récente d'abord, filtres membre, type, dates (jours entiers à l'heure de Paris) ; retour à la version précédente en un clic (avec confirmation) |
 | Snapshot, exports, statistiques | versions courantes seulement, inchangés |
 
 ### Textes des clients (site et app)
@@ -690,14 +705,14 @@ Texte : « Estimation : 47 km — Corrigez avec votre compteur » ; bouton « Ut
 | Rôle | Voir | Créer | Modifier, mettre en corbeille, restaurer |
 |---|---|---|---|
 | Membre | ses journées | les siennes | les siennes |
-| Coordinateur | ses journées et celles de ses secteurs | les siennes | les siennes et celles de ses secteurs (règle des nids) |
-| Admin (session 2FA pour les journées d'autrui) | toutes | les siennes | toutes |
+| Responsable de secteur (tout grade sauf observateur) | ses journées et celles de ses secteurs | les siennes | les siennes et celles de ses secteurs (règle des nids) |
+| Manageur de données ou admin (session 2FA pour les journées d'autrui) | toutes | les siennes | toutes |
 
 Une modification par un autre que l'auteur garde l'auteur et enregistre le dernier éditeur (`updated_by`). Synchro hors ligne comme les observations (outbox, dernière écriture gagnante, `If-Match` sur le site), corbeille de 90 jours (type `field_day`). Jamais dans le snapshot ni l'export public ; présentes dans l'export RGPD du membre (`field_days`, avec `staff` et `home_commune`). À la suppression du compte : effacées avec le choix `delete` ; avec `anonymise` (et à la purge d'un compte inactif), conservées avec `author_id`, `updated_by` à null et `notes` vide, pour les totaux des saisons passées.
 
 ### Totaux (`GET /stats/field-days`)
 
-Par saison (année de `day`) et secteur : journées, kilomètres comptés, heures, bénévoles et salariés distincts, journées de bénévoles et de salariés, journées de 8 h (`hours / 8`). Réservés aux coordinateurs (leurs secteurs) et aux admins ; le membre voit ses propres totaux par saison dans « Mes journées ». Export CSV `GET /exports/field-days.csv` (journées visibles de l'appelant).
+Par saison (année de `day`) et secteur : journées, kilomètres comptés, heures, bénévoles et salariés distincts, journées de bénévoles et de salariés, journées de 8 h (`hours / 8`). Réservés aux responsables de secteur (leurs secteurs), aux manageurs de données (tous les secteurs, sans 2FA : ce sont des totaux) et aux admins en session 2FA ; le membre voit ses propres totaux par saison dans « Mes journées ». Export CSV `GET /exports/field-days.csv` (journées visibles de l'appelant).
 
 ### Textes des clients (app et site)
 
@@ -744,9 +759,9 @@ Le serveur copie le modèle et n'écrit que des valeurs dans les cellules de sai
 
 | Règle | Valeur |
 |---|---|
-| Qui | « manageur de données » et au-dessus (règle du propriétaire du 2026-12-23) : aujourd'hui coordinateur ou admin en session 2FA (`can_export_national_xlsx`), le rôle coordinateur devenant « manageur de données » avec les grades ; sinon 403 `national_export_forbidden` (admin sans 2FA : 403 `mfa_enrolment_required`) ; site et app masquent l'action aux autres comptes et l'expliquent ; périmètre `sector` (un secteur) ou `all` ; une saison (défaut : l'année en cours) |
+| Qui | « manageur de données » et au-dessus (règle du propriétaire du 2026-12-23) : grade `data_manager`, ou admin en session 2FA (`can_export_national_xlsx`) ; une responsabilité de secteur seule ne suffit pas ; sinon 403 `national_export_forbidden` (admin sans 2FA : 403 `mfa_enrolment_required`) ; site et app masquent l'action aux autres comptes et l'expliquent ; périmètre `sector` (un secteur) ou `all` ; une saison (défaut : l'année en cours) |
 | Positions | exactes pour tous |
-| Agriculteur | coordonnées remplies seulement pour les nids dont l'appelant voit `farmer_contact` (auteur, coordinateur du secteur, admin en session 2FA), sinon cellules vides |
+| Agriculteur | coordonnées remplies seulement pour les nids dont l'appelant voit `farmer_contact` (auteur, responsable du secteur, manageur de données ou admin en session 2FA), sinon cellules vides |
 | Ordre | nom du secteur (sans secteur en dernier), puis date de création |
 | Plus de 30 nids | ZIP `nids_<saison>.zip` de classeurs `nids_<saison>_<n>.xlsx` de 30 nids ; numérotation continue : les libellés « N°: 31 »… remplacent « N°: 1 »… dans `bordereaux_de_nid!A5:A34` et `fiche_nid_N<k>!C2` ; les noms des feuilles (`fiche_nid_N1` à `N30`) ne changent pas, car les formules des autres feuilles les citent |
 | Année | `Données!Q32` = saison |
@@ -786,7 +801,7 @@ Le serveur copie le modèle et n'écrit que des valeurs dans les cellules de sai
 | `H28`, `J28`, `K28`, `L28` | Femelle : identité, marques, bague, mélanique | `female_identity` (table), `female_tag_code`, `female_ring`, `female_melanistic` (`OUI`/`NON`) |
 | `H29`, `J29`, `K29`, `L29` | Mâle : idem | champs `male_*` |
 | `E31` | Bagueur code N° | N° d'intervenant de l'auteur du premier poussin bagué, sinon `0` |
-| `J31` | Coordonnateur id | N° d'intervenant du premier coordinateur du secteur (ordre du pseudonyme) qui en a un, sinon `0` |
+| `J31` | Coordonnateur id | N° d'intervenant du premier responsable du secteur (ordre du pseudonyme) qui en a un, sinon `0` |
 | `A34:F40` | Suivi des jeunes (7 lignes) | poussins par date de baguage puis création : `ring_number`, `weight_g`, `sex` (table), `wing_mm`, —, `ringed_on` ; au-delà de 7, non exportés |
 | `A42` | Remarques | `remarks` |
 | `C75` | Exploitant | `farmer_contact` (texte libre, seulement si autorisé, voir plus haut) |

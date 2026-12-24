@@ -92,6 +92,7 @@ export const routes: RouteDef[] = [
     title: 'Corbeille de tous',
     crumbs: [{ label: 'Administration', path: '/admin' }, { label: 'Corbeille' }],
     access: 'admin',
+    grade: 'data_manager',
     narrowOk: false,
     nav: { group: 'admin', icon: Trash2Icon, order: 90, label: 'Corbeille', testid: TID.nav.trash },
   },

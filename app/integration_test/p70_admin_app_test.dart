@@ -116,10 +116,16 @@ void main() {
       await waitFor(tester, byQa('admin.user.screen'));
     });
 
-    await qaStep(tester, 'P70.08', 'Approuver : le compte devient actif et sort de la file', () async {
+    await qaStep(tester, 'P70.08', 'Approuver avec un grade : le compte devient actif et sort de la file', () async {
+      await waitFor(tester, byQa('admin.user.approve.grade.observer'));
+      expect(isActive(tester, 'admin.user.approve.grade.observer'), isTrue);
+      expect(isActive(tester, 'admin.user.approve.grade.confirmed_observer'), isFalse);
+      expect(find.text('Application mobile uniquement : saisie terrain, carte communautaire, ses données.'), findsOneWidget);
+      await tapQa(tester, 'admin.user.approve.grade.confirmed_observer');
       await tapQa(tester, 'admin.user.approve');
       await expectTextIn(tester, 'admin.user.status', equals('Actif'));
       expect((await adminView(approved))['status'], 'active');
+      expect((await adminView(approved))['role'], 'confirmed_observer');
       expect(((await adminView(approved))['membership_card'] as Map)['state'], 'verified');
       await goBack(tester);
       await waitFor(tester, byQa('admin.validations.screen'));
@@ -164,25 +170,27 @@ void main() {
       expect((await adminView(approved))['status'], 'active');
     });
 
-    await qaStep(tester, 'P70.11', 'Changer le rôle : coordinateur avec un secteur', () async {
-      await tapQa(tester, 'admin.role.option.coordinator');
+    await qaStep(tester, 'P70.11', 'Changer le grade : manageur de données responsable d\'un secteur', () async {
+      expect(byQa('admin.role.option.coordinator'), findsNothing);
+      await tapQa(tester, 'admin.role.option.data_manager');
       final sectors = await (await adminApi(tester)).get(tester, '/api/v1/sectors') as Map<String, dynamic>;
       final sectorId = (sectors['features'] as List).first['id'] as String;
       await tapQa(tester, 'admin.role.sector.$sectorId');
       await tapQa(tester, 'admin.role.save');
-      await expectTextIn(tester, 'admin.user.screen', contains('Coordinateur'));
+      await expectTextIn(tester, 'admin.user.screen', contains('Manageur de données'));
       final view = await adminView(approved);
-      expect(view['role'], 'coordinator');
+      expect(view['role'], 'data_manager');
       expect(view['coordinator_sector_ids'], [sectorId]);
     });
 
-    await qaStep(tester, 'P70.12', 'Retour au rôle observateur', () async {
+    await qaStep(tester, 'P70.12', 'Retour au grade observateur', () async {
       dismissToast(tester);
       await tester.pump(const Duration(milliseconds: 400));
       await tapQa(tester, 'admin.role.option.observer');
       await tapQa(tester, 'admin.role.save');
       await waitFor(tester, byQa('admin.user.toast'));
       expect((await adminView(approved))['role'], 'observer');
+      expect((await adminView(approved))['coordinator_sector_ids'], isEmpty);
     });
 
     await qaStep(tester, 'P70.13', 'Hors ligne : message clair, puis nouvel essai', () async {

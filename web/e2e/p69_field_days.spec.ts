@@ -318,4 +318,14 @@ mockTest('P69 Effort de terrain et statut salarié dans le navigateur @web-mock'
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     expect(user('bruno').staff).toBe(true)
   })
+
+  await step('P69.23', 'Manageuse de données sans secteur : effort de tous les secteurs, journées d’autrui', async () => {
+    await tid(page, 'topbar.account').click()
+    await tid(page, 'account.logout').click()
+    await signIn(page, 'gest_emma', { code: TOTP })
+    await tid(page, 'sidebar.item.field_effort').click()
+    await expect(tid(page, `fieldday.effort.row.2026.${sector}`)).toBeVisible()
+    await expect(tid(page, 'fieldday.effort.row.2026.none')).toBeVisible()
+    await expect(tid(page, 'fieldday.row.019b0000-6401-7000-8000-000000000004')).toBeVisible()
+  })
 })

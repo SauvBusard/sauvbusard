@@ -88,6 +88,7 @@ pub async fn grant(state: &AppState, presented: &str) -> Result<Granted, ApiErro
         .await?
         .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
     actor.via = "token";
+    actor.require_grade(crate::domain::actor::Role::DataManager)?;
     let stale = row
         .get::<Option<String>, _>("last_used_at")
         .and_then(|t| time::parse(&t))

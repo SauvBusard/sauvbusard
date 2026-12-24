@@ -774,7 +774,10 @@ Future<void> loginAs(
   );
 }
 
-const qaTotpSecrets = {'admin_dan': 'QABUSARDQAFAKE2FAQABUSARDQAFAKE2'};
+const qaTotpSecrets = {
+  'admin_dan': 'QABUSARDQAFAKE2FAQABUSARDQAFAKE2',
+  'gest_emma': 'QABUSARDQAGESTIONQABUSARDQAFAKE2',
+};
 const _base32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 final Map<String, int> _lastTotpStep = {};
 

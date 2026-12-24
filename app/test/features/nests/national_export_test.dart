@@ -137,7 +137,7 @@ void main() {
   test('only data managers and admins with 2FA may export', () {
     expect(canExportNationalXlsx(null), isFalse);
     expect(canExportNationalXlsx(_user('observer')), isFalse);
-    expect(canExportNationalXlsx(_user('coordinator')), isTrue);
+    expect(canExportNationalXlsx(_user('data_manager')), isTrue);
     expect(canExportNationalXlsx(_user('admin')), isFalse);
     expect(canExportNationalXlsx(_user('admin', mfa: true)), isTrue);
   });
@@ -173,8 +173,8 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('coordinator exports a sector and shares the workbook', (tester) async {
-    final (adapter, sharer) = await _pump(tester, db, _user('coordinator', sectors: [_sector]), _xlsx);
+  testWidgets('data manager exports a sector and shares the workbook', (tester) async {
+    final (adapter, sharer) = await _pump(tester, db, _user('data_manager', sectors: [_sector]), _xlsx);
     await _open(tester);
     await tapKey(tester, NestsKeys.nationalExportScopeOption('sector'));
     expect(qa(NestsKeys.nationalExportSectorOption(_sector)), findsOneWidget);
@@ -226,7 +226,7 @@ void main() {
     (403, 'national_export_forbidden', 'Réservé aux manageurs de données et aux administrateurs.'),
   ]) {
     testWidgets('server refusal $code is explained', (tester) async {
-      final (_, sharer) = await _pump(tester, db, _user('coordinator'), _problem(status, code));
+      final (_, sharer) = await _pump(tester, db, _user('data_manager'), _problem(status, code));
       await _open(tester);
       await tapKey(tester, NestsKeys.nationalExportSubmit);
       expect(_errorText(tester), contains(text));

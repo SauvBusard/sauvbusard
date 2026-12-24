@@ -1,6 +1,7 @@
 use super::util::*;
 use crate::app::AppState;
 use crate::auth::extract::{ApiJson, AuthUser};
+use crate::domain::actor::Role;
 use crate::domain::spec::valid_id;
 use crate::error::{ApiError, ApiResult, FieldError};
 use axum::Json;
@@ -40,6 +41,7 @@ pub async fn list(
     AuthUser(actor): AuthUser,
     Query(p): Query<Params>,
 ) -> ApiResult<Json<Value>> {
+    actor.require_grade(Role::ConfirmedObserver)?;
     let kind = list_of(&p, "kind", &KINDS)?;
     let mut qb =
         sqlx::QueryBuilder::<sqlx::Sqlite>::new("SELECT * FROM saved_views WHERE user_id = ");
@@ -60,6 +62,7 @@ pub async fn put(
     Path(id): Path<String>,
     ApiJson(body): ApiJson<Value>,
 ) -> ApiResult<Json<Value>> {
+    actor.require_grade(Role::ConfirmedObserver)?;
     let mut errors = Vec::new();
     if !valid_id(&id) {
         errors.push(FieldError::new("id", "must be a lowercase UUID"));
@@ -161,6 +164,7 @@ pub async fn delete(
     AuthUser(actor): AuthUser,
     Path(id): Path<String>,
 ) -> ApiResult<StatusCode> {
+    actor.require_grade(Role::ConfirmedObserver)?;
     sqlx::query("DELETE FROM saved_views WHERE id = ? AND user_id = ?")
         .bind(&id)
         .bind(&actor.id)

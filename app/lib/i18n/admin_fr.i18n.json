@@ -93,6 +93,7 @@
     "mfa_off": "Double authentification non activée",
     "actions": "Décision",
     "approve": "Approuver",
+    "approve_grade": "Grade à l’attribution",
     "approve_blocked": "Impossible de valider : la carte d'adhérent n'a pas été envoyée.",
     "reject": "Refuser…",
     "suspend": "Suspendre…",
@@ -115,12 +116,12 @@
     "cancel": "Annuler"
   },
   "role": {
-    "title": "Rôle",
-    "sectors": "Secteurs coordonnés",
+    "title": "Grade",
+    "sectors": "Secteurs dont il est responsable",
     "no_sectors": "Aucun secteur défini.",
-    "save": "Enregistrer le rôle",
-    "saved": "Rôle mis à jour.",
-    "removed_sectors": "Les secteurs seront retirés à l'enregistrement."
+    "save": "Enregistrer le grade",
+    "saved": "Grade mis à jour.",
+    "removed_sectors": "Un observateur ne peut pas être responsable de secteur : ses secteurs seront retirés à l'enregistrement."
   },
   "card_screen": {
     "title": "Carte d'adhérent",

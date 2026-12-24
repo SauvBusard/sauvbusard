@@ -1,7 +1,7 @@
 use super::util::*;
 use crate::app::AppState;
 use crate::auth::extract::AuthUser;
-use crate::domain::actor::Actor;
+use crate::domain::actor::{Actor, Role};
 use crate::domain::listing::{contains, prefix};
 use crate::domain::reference::SPECIES;
 use crate::error::{ApiError, ApiResult};
@@ -232,6 +232,7 @@ pub async fn search(
     AuthUser(actor): AuthUser,
     Query(p): Query<Params>,
 ) -> ApiResult<Json<Value>> {
+    actor.require_grade(Role::ConfirmedObserver)?;
     state
         .limiter
         .check(&format!("search:{}", actor.id), 60, Duration::from_secs(60))

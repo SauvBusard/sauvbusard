@@ -125,8 +125,8 @@ impl TestApp {
     pub fn token(&self, user_id: &str) -> String {
         let role = match user_id {
             ADMIN => "admin",
-            COORD => "coordinator",
-            _ => "observer",
+            COORD => "confirmed_observer",
+            _ => "confirmed_observer",
         };
         token::issue_access(SECRET.as_bytes(), user_id, role, user_id == ADMIN, "", 900)
             .expect("token")
@@ -135,8 +135,8 @@ impl TestApp {
     pub fn token_without_mfa(&self, user_id: &str) -> String {
         let role = match user_id {
             ADMIN => "admin",
-            COORD => "coordinator",
-            _ => "observer",
+            COORD => "confirmed_observer",
+            _ => "confirmed_observer",
         };
         token::issue_access(SECRET.as_bytes(), user_id, role, false, "", 900).expect("token")
     }
@@ -341,7 +341,7 @@ impl TestApp {
     }
 
     pub async fn set_status(&self, user_id: &str, status: &str) {
-        sqlx::query("UPDATE users SET status = ? WHERE id = ?")
+        sqlx::query("UPDATE users SET status = ?, role = CASE role WHEN 'observer' THEN 'confirmed_observer' ELSE role END WHERE id = ?")
             .bind(status)
             .bind(user_id)
             .execute(&self.state.pool)

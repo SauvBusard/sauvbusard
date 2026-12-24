@@ -1,7 +1,7 @@
 import { test, expect } from './support/step'
 import { expected } from './support/seed'
 import { download, isPng, readText, tid } from './support/web'
-import { login } from './support/real'
+import { TOTP_SECRET_EMMA, freshTotp, login } from './support/real'
 
 const tileKeys = ['pairs_observed', 'nests_located', 'nests_with_intervention', 'nests_failed', 'nests_success', 'fledged_total'] as const
 
@@ -11,7 +11,7 @@ async function expectTotals(page: import('@playwright/test').Page, totals: Recor
 
 test('P16 Données : tableau de bord @web', async ({ page, step }) => {
   await step('P16.01', 'Ouvrir /analyse', async () => {
-    await login(page, 'obs_alice', { next: '/analyse' })
+    await login(page, 'gest_emma', { code: await freshTotp(TOTP_SECRET_EMMA), next: '/analyse' })
     await expect(tid(page, 'analysis.screen')).toBeVisible({ timeout: 60_000 })
     await expect(tid(page, 'sidebar.group.analysis')).toBeVisible()
     await expect(tid(page, 'analysis.tile.pairs_observed')).toBeVisible()

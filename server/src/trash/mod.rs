@@ -1,7 +1,7 @@
 use crate::app::AppState;
 use crate::auth::accounts::admin_event;
 use crate::db;
-use crate::domain::actor::Actor;
+use crate::domain::actor::{Actor, Role};
 use crate::domain::reference::SPECIES;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult};
@@ -151,10 +151,10 @@ fn authorize(actor: &Actor, kind: Kind, loc: &Located, restore: bool) -> ApiResu
     if actor.is_author(loc.author_id.as_deref()) {
         return Ok(false);
     }
-    if actor.guard_any_content(loc.author_id.as_deref())? {
+    if restore && kind.follows_nest_sector() && actor.coordinates(loc.sector_id.as_deref()) {
         return Ok(true);
     }
-    if restore && kind.follows_nest_sector() && actor.coordinates(loc.sector_id.as_deref()) {
+    if actor.guard_any_content(loc.author_id.as_deref())? {
         return Ok(true);
     }
     Err(ApiError::forbidden("forbidden"))
@@ -542,6 +542,9 @@ pub async fn purge_now(state: &AppState, actor: &Actor, kind: Kind, id: &str) ->
         return Err(ApiError::not_found());
     }
     let foreign = authorize(actor, kind, &loc, false)?;
+    if foreign && !actor.is_admin() {
+        return Err(ApiError::grade_insufficient(Role::Admin));
+    }
     let mut files = Files::default();
     let mut seq = None;
     erase_item(&mut tx, kind, id, &mut files, &mut seq).await?;

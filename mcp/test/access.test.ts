@@ -84,6 +84,7 @@ describe('server-side refusals', () => {
     ['account_rejected', 'Inscription refusée'],
     ['account_suspended', 'Compte suspendu'],
     ['account_deletion_pending', 'Suppression du compte en cours'],
+    ['grade_insufficient', 'Grade insuffisant'],
     ['forbidden', 'HTTP 403, forbidden'],
   ])('turns a 403 %s into its own message', async (code, expected) => {
     site.origin.inactive.set(INACTIVE_TOKEN, code);

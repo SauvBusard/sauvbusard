@@ -7,7 +7,7 @@ import { TOKEN_FORMAT } from './secret.js';
 
 export const DEFAULT_SNAPSHOT_URL = 'https://api-bird.bb-bbb.com/snapshot/';
 export const DEFAULT_SITE_URL = 'https://bird.bb-bbb.com';
-export const TOKEN_HOWTO = "Créez un jeton d'accès personnel sur le site (Compte > Sécurité > Jetons d'accès), en cochant « Autoriser la modification de mes données (MCP) » seulement si l'assistant doit pouvoir modifier vos données ; l'accès aux données est réservé aux membres inscrits et validés par un administrateur. Transmettez-le au serveur par la variable d'environnement SAUVBUSARD_TOKEN (ou --token-file <fichier>).";
+export const TOKEN_HOWTO = "Créez un jeton d'accès personnel sur le site (Compte > Sécurité > Jetons d'accès), en cochant « Autoriser la modification de mes données (MCP) » seulement si l'assistant doit pouvoir modifier vos données ; l'accès aux données est réservé aux membres inscrits et validés par un administrateur, de grade manageur de données ou plus. Transmettez-le au serveur par la variable d'environnement SAUVBUSARD_TOKEN (ou --token-file <fichier>).";
 
 export interface Config {
   snapshotUrl: string;

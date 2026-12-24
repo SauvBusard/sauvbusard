@@ -126,7 +126,7 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
         let status = u.get("status").and_then(Value::as_str).unwrap_or("active");
         if !valid_pseudonym(pseudonym)
             || !valid_password(pwd)
-            || !["observer", "coordinator", "admin"].contains(&role)
+            || crate::domain::actor::Role::from_code(role).is_none()
             || !["pending", "active", "rejected", "suspended"].contains(&status)
         {
             return Err(format!("invalid user {id}"));

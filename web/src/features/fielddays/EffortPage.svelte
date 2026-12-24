@@ -15,11 +15,12 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import { downloadCsv, listFieldDays, statsFieldDays, type FieldDay, type FieldDayPage, type StatsFieldDays } from './api';
   import FieldDayForm from './FieldDayForm.svelte';
+  import { canSeeEffort } from './access';
   import { dayCount, effortTitle, hoursLabel, MODE_LABELS, rowTotals, yearsFrom } from './logic';
   import { fieldDayMessage } from './messages';
   import { TID } from './testids';
 
-  const allowed = $derived(session.me?.role === 'coordinator' || session.me?.role === 'admin');
+  const allowed = $derived(canSeeEffort(session.me));
   const current = new Date().getFullYear();
 
   let year = $state('');
@@ -43,7 +44,7 @@
       known = yearsFrom(current, [...known.map((y) => ({ year: y })), ...s.rows, ...d.seasons]);
       error = null;
     } catch (e) {
-      error = e instanceof ApiError && e.status === 403 && e.code !== 'mfa_enrolment_required' ? 'Cette page est réservée aux coordinateurs et aux administrateurs.' : fieldDayMessage(e);
+      error = e instanceof ApiError && e.status === 403 && e.code !== 'mfa_enrolment_required' ? 'Cette page est réservée aux responsables de secteur, aux manageurs de données et aux administrateurs.' : fieldDayMessage(e);
     }
   }
 
@@ -74,7 +75,7 @@
 </script>
 
 {#if !allowed}
-  <EmptyState heading icon={LockIcon} title="Accès réservé" text="L’effort de terrain est visible des coordinateurs et des administrateurs." />
+  <EmptyState heading icon={LockIcon} title="Accès réservé" text="L’effort de terrain est visible des responsables de secteur, des manageurs de données et des administrateurs." />
 {:else}
   <section class="effort" data-testid={TID.effort.screen}>
     <PageHead title={effortTitle} lead="Journées, kilomètres et heures par saison et par secteur. Les kilomètres des passagers de covoiturage ne sont pas comptés.">

@@ -15,6 +15,7 @@
   import { openTutorial, startTutorial, tutorial } from '../features/onboarding/bus.svelte';
   import { chapterForPath, viewerOf } from '../features/onboarding/catalog';
   import { manager, session } from '../lib/session/index.svelte';
+  import { GRADE_LABEL } from '../lib/session/grades';
   import AppShell from '../lib/ui/AppShell.svelte';
   import Banner from '../lib/ui/Banner.svelte';
   import Breadcrumbs from '../lib/ui/Breadcrumbs.svelte';
@@ -84,7 +85,7 @@
     },
   ]);
 
-  const roleLabel = $derived(me ? { observer: 'Observateur', coordinator: 'Coordinateur', admin: 'Administrateur' }[me.role] : '');
+  const roleLabel = $derived(me ? GRADE_LABEL[me.role] : '');
 </script>
 
 {#snippet sidebar()}

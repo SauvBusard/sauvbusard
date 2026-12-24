@@ -7,6 +7,7 @@ const MESSAGES: Record<string, string> = {
   mfa_locked: 'Trop de codes incorrects : réessayez dans 15 minutes.',
   recovery_invalid: 'Pseudonyme ou code incorrect.',
   recovery_locked: 'Trop d’essais : la récupération est bloquée pendant 1 heure.',
+  grade_insufficient: 'Votre grade ne donne pas accès à cette fonction.',
   rate_limited: 'Trop de tentatives : patientez une minute avant de réessayer.',
   pseudonym_taken: 'Ce pseudonyme est déjà utilisé.',
   registration_closed: 'Les inscriptions sont fermées pour le moment.',
@@ -90,4 +91,8 @@ export function problemMessage(error: unknown): string {
     return messageFor(error.status, error.code);
   }
   return 'Une erreur est survenue.';
+}
+
+export function isGradeRefusal(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403 && error.code === 'grade_insufficient' && error.problem?.required_grade === 'confirmed_observer';
 }

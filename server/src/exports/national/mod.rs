@@ -47,9 +47,11 @@ pub fn volunteer_id(v: &Value) -> Result<Option<String>, FieldError> {
 
 pub fn can_export_national_xlsx(actor: &Actor) -> ApiResult<()> {
     match actor.role {
-        Role::Coordinator => Ok(()),
+        Role::DataManager => Ok(()),
         Role::Admin => actor.require_admin_session(),
-        Role::Observer => Err(ApiError::forbidden("national_export_forbidden")),
+        Role::Observer | Role::ConfirmedObserver => {
+            Err(ApiError::forbidden("national_export_forbidden"))
+        }
     }
 }
 
@@ -275,7 +277,7 @@ pub async fn load_nests(
         "SELECT {}, s.name AS sector_name, fc.contact AS farmer_contact_text, au.national_volunteer_id AS author_volunteer,
          (SELECT MAX(o.breeding_index) FROM observations o WHERE o.nest_id = n.id AND o.deleted_at IS NULL) AS observed_index,
          (SELECT u.national_volunteer_id FROM sector_coordinators sc JOIN users u ON u.id = sc.user_id
-            WHERE sc.sector_id = n.sector_id AND u.role = 'coordinator' AND u.national_volunteer_id IS NOT NULL
+            WHERE sc.sector_id = n.sector_id AND u.national_volunteer_id IS NOT NULL
             ORDER BY u.pseudonym LIMIT 1) AS coordinator_volunteer
          FROM nests n LEFT JOIN sectors s ON s.id = n.sector_id
          LEFT JOIN nest_farmer_contacts fc ON fc.nest_id = n.id

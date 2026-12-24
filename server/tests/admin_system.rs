@@ -268,7 +268,7 @@ async fn the_event_log_filters_pages_and_never_exposes_secrets() {
     );
     assert_eq!(
         items[2]["detail"],
-        json!({"reason": null, "membership_card": "not_required"})
+        json!({"reason": null, "membership_card": "not_required", "role": "observer"})
     );
     assert!(!v.to_string().contains(code["code"].as_str().unwrap()));
 

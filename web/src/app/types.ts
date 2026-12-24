@@ -1,5 +1,5 @@
 import type { Component } from 'svelte';
-import type { Role } from '../lib/session/types';
+import type { Me, Role } from '../lib/session/types';
 
 export type Access = 'public' | 'user' | 'admin';
 
@@ -32,7 +32,8 @@ export interface RouteDef {
   title: string | ((params: RouteParams) => string);
   crumbs: Crumb[] | ((params: RouteParams) => Crumb[]);
   access: Access;
-  roles?: Role[];
+  grade?: Role;
+  allow?: (me: Me) => boolean;
   nav?: NavEntry;
   layout?: 'shell' | 'bare' | 'home';
   allowWhenBlocked?: boolean;

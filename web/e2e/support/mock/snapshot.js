@@ -48,6 +48,7 @@ export function snapshotHandler(state, calls) {
     const user = bearer ? userOfBearer(state, bearer) : null;
     if (!user) return fail(401, bearer && /^t-/.test(bearer) ? 'token_expired' : 'unauthorized', 'Authentification requise');
     if (user.status !== 'active') return fail(403, `account_${user.status}`, 'Compte non actif');
+    if (user.role === 'observer' || (bearer.startsWith('sbp_') && !['data_manager', 'admin'].includes(user.role))) return fail(403, 'grade_insufficient', 'Grade insuffisant');
     const path = join(SNAPSHOT_DIR, file);
     if (!/^[\w.-]+$/.test(file) || !existsSync(path)) return fail(404, 'not_found', 'Introuvable');
     const body = readFileSync(path);
@@ -72,6 +73,10 @@ export function tokenRoutes({ p, method, body, state, current, auth, json, probl
   }
   if (p === '/me/tokens' && method === 'POST') {
     if (!auth()) return true;
+    if (!['data_manager', 'admin'].includes(current.role)) {
+      problem(403, 'grade_insufficient', undefined, { required_grade: 'data_manager' });
+      return true;
+    }
     const name = String(body?.name ?? '').trim();
     const days = body?.expires_in_days ?? 90;
     const scopes = body?.scopes ?? ['read'];

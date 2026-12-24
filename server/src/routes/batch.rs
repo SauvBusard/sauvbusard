@@ -1,6 +1,6 @@
 use crate::app::AppState;
 use crate::auth::extract::{ApiJson, AuthUser};
-use crate::domain::actor::Actor;
+use crate::domain::actor::{Actor, Role};
 use crate::domain::field_days;
 use crate::domain::nests::{self, Child};
 use crate::domain::observations::{self as obs, Outcome, Precondition};
@@ -285,6 +285,7 @@ pub async fn batch(
     AuthUser(actor): AuthUser,
     ApiJson(body): ApiJson<Value>,
 ) -> ApiResult<Json<Value>> {
+    actor.require_grade(Role::ConfirmedObserver)?;
     state
         .limiter
         .check(
