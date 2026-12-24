@@ -121,6 +121,7 @@ server_env() {
   export JWT_SECRET="qa-only-fake-jwt-secret-0123456789abcdef"
   export PHOTO_STORE=fs
   export PHOTO_DIR="$dir/photos"
+  export MEDIA_UPLOAD_DIR="$dir/uploads"
   export SNAPSHOT_DIR="$dir/snapshot"
   export SNAPSHOT_SALT="qa-only-fake-salt"
   export ACCOUNT_SECRETS_KEY="cWEtb25seS1mYWtlLWFjY291bnQta2V5LTAxMjM0NTY="
