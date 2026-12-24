@@ -44,6 +44,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v7"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+i_overlay = { version = "9.5.0", default-features = false }
 
 [dev-dependencies]
 axum = { version = "0.8", features = ["http2"] }

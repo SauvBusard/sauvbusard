@@ -848,16 +848,29 @@ Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou
 
 ### P47 Secteurs et responsables — web
 
-Connecté `admin_dan` (session 2FA). Fichier `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid du seed d'`obs_alice`).
+Connecté `admin_dan` (session 2FA). Fichier `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid du seed d'`obs_alice`). Un secteur est une zone qui se définit de trois façons combinables : dessin sur la carte, départements (contour officiel embarqué avec le serveur), communes (contours officiels IGN demandés par le serveur à `geo.api.gouv.fr`, gardés en cache). Étapes 1 à 12 sur `web-mock` ; étapes 20 à 24 sur `web` (serveur réel, service des contours simulé par `qa/fake-geo.mjs`, indépendant du réseau).
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | « Secteurs » | Carte avec `SECTOR_NORD`, liste : nom, responsables (`coord_chloe`), nids de la saison | `admin.nav.sectors`, `admin.sectors.map`, `admin.sectors.row.<id>` |
-| 2 | « Importer un GeoJSON » : déposer `secteur_sud.geojson`, propriété du nom `nom`, « Enregistrer » | Aperçu sur la carte, puis secteur « Sud » listé | `admin.sectors.import`, `admin.sectors.import.name_property`, `admin.sectors.import.save` |
-| 3 | Responsables du secteur Sud : ajouter `obs_bruno` | (test) Bruno garde son grade `confirmed_observer` avec ce secteur ; (test) Bruno voit le contact agriculteur du nid d'Alice du secteur Sud | `admin.sectors.coordinators.<id>` |
-| 4 | Renommer « Sud » en « Sud fictif » ; puis « Supprimer », confirmer | Liste à jour ; (test) le nid n'a plus de secteur | `admin.sectors.rename.<id>`, `admin.sectors.delete.<id>`, `admin.confirm` |
-| 5 | « Utilisateurs » > fiche `obs_bruno` > grade « Observateur » | Grade mis à jour, secteurs vidés | `admin.user.role` |
-| 6 | « Journal » | `sector_created`, `sector_updated`, `sector_deleted`, `role_changed` par `admin_dan` | `admin.audit.row.0` |
+| 1 | « Secteurs » | Carte avec `SECTOR_NORD`, liste : nom, zone (« Zone importée (GeoJSON) » pour un secteur sans définition), responsables (`coord_chloe`), nids de la saison | `admin.nav.sectors`, `admin.sectors.map`, `admin.sectors.row.<id>`, `admin.sectors.row.<id>.zone` |
+| 2 | « Nouveau secteur », nom « Dessin Nancy » (« Créer le secteur » inactif tant que la zone est vide) ; « Dessiner une forme », quatre clics sur la carte, « Fermer la forme » | Superficie en km² ; nids et observations rattachés ; avis de chevauchement avec « Toulois et Lorraine centrale » (secteur plus ancien : il garde ses nids) | `admin.sectors.create`, `admin.sectors.editor.screen`, `admin.sectors.editor.name`, `admin.sectors.editor.map`, `admin.sectors.editor.draw`, `admin.sectors.editor.close`, `admin.sectors.editor.area`, `admin.sectors.editor.nests`, `admin.sectors.editor.observations`, `admin.sectors.editor.overlap.<id>`, `admin.sectors.editor.no_overlap`, `admin.sectors.editor.save` |
+| 3 | Glisser un point ; cliquer le « + » d'un côté ; au clavier, Suppr sur un point ; « Annuler » ; « Retirer » dans la liste des points | Le point bouge, la forme passe à 5 puis 4 points, « Annuler » revient à 5, puis 4 ; chaque point est un bouton ciblable avec nom accessible | `admin.sectors.editor.points`, `admin.sectors.editor.vertex.<forme>.<point>`, `admin.sectors.editor.mid.<forme>.<côté>`, `admin.sectors.editor.undo`, `admin.sectors.editor.point.<forme>.<point>.remove`, `admin.sectors.editor.center_point`, `admin.sectors.editor.clear`, `admin.sectors.editor.shape.<forme>.remove` |
+| 4 | « Créer le secteur » | Retour à la liste ; secteur « Dessin Nancy » dont la zone est « Zone dessinée » | `admin.sectors.editor.save` |
+| 5 | « Nouveau secteur » « Vosges entières », « Choisir des départements », chercher « 88 », cocher Vosges | Liste filtrée ; pastille « Département Vosges (88) » ; avis de chevauchement avec « Vôge et plaine des Vosges » ; zone « Département : Vosges » après enregistrement | `admin.sectors.editor.mode.dep`, `admin.sectors.editor.dep.search`, `admin.sectors.editor.dep.<code>`, `admin.sectors.editor.chip.dep.<code>` |
+| 6 | « Nouveau secteur » « Nancy et Toul », « Choisir des communes », chercher « nancy » puis le code postal « 54000 », ajouter Nancy et Toul ; service des contours indisponible puis rétabli | Résultats avec codes postaux et département ; pastilles par commune ; sans le service, message « Le service des contours officiels (geo.api.gouv.fr) ne répond pas… », « Créer le secteur » inactif, « Réessayer » rétablit la zone ; zone « Communes : Nancy, Toul » | `admin.sectors.editor.mode.com`, `admin.sectors.editor.com.search`, `admin.sectors.editor.com.result.<code>`, `admin.sectors.editor.com.add.<code>`, `admin.sectors.editor.com.error`, `admin.sectors.editor.chip.com.<code>`, `admin.sectors.editor.error`, `admin.sectors.editor.retry` |
+| 7 | « Modifier la zone » de « Vosges entières » : département coché ; ajouter la commune Épinal ; puis « Modifier la zone » de « Dessin Nancy » | Même mode que lors de la création (pastille et case cochée) ; zone « Département : Vosges + Commune : Épinal » ; la forme dessinée est reprise avec ses points modifiables | `admin.sectors.edit.<id>`, `admin.sectors.editor.back`, `admin.sectors.editor.chip.drawn.all`, `admin.sectors.editor.basemap.<plan|ortho>`, `admin.sectors.editor.cancel`, `admin.sectors.editor.mode` |
+| 8 | « Avancé : importer un fichier GeoJSON » : déposer `secteur_sud.geojson`, propriété du nom `nom`, « Enregistrer » | Le bouton d'import n'est visible qu'une fois la section dépliée ; aperçu sur la carte, puis secteur « Sud » listé | `admin.sectors.advanced`, `admin.sectors.import`, `admin.sectors.import.name_property`, `admin.sectors.import.save` |
+| 9 | Responsables du secteur Sud : ajouter `obs_bruno` | (test) Bruno garde son grade `confirmed_observer` avec ce secteur ; (test) Bruno voit le contact agriculteur du nid d'Alice du secteur Sud | `admin.sectors.coordinators.<id>` |
+| 10 | Renommer « Sud » en « Sud fictif » (et « Vosges entières » en « Vosges 2 ») ; puis « Supprimer » « Sud fictif », confirmer | Liste à jour, zone de « Vosges 2 » inchangée ; (test) le nid n'a plus de secteur | `admin.sectors.rename.<id>`, `admin.sectors.delete.<id>`, `admin.confirm` |
+| 11 | « Utilisateurs » > fiche `obs_bruno` > grade « Observateur » | Grade mis à jour, secteurs vidés | `admin.user.role` |
+| 12 | « Journal » | `sector_created`, `sector_updated`, `sector_deleted`, `role_changed` par `admin_dan` | `admin.audit.row.0` |
+| 20 | Serveur réel : communes Nancy et Laxou (recherche par nom et par code postal, contours du service simulé) | Nids et observations égaux au calcul du seed ; zone « Communes : Nancy, Laxou » | `admin.sectors.editor.com.add.<code>` |
+| 21 | Serveur réel : « Nouveau secteur », dessiner un rectangle à l'ouest de Nancy, « Créer le secteur » | Nids et observations annoncés égaux à ceux du seed dans ce rectangle ; aucun chevauchement ; zone « Zone dessinée » | `admin.sectors.editor.nests`, `admin.sectors.editor.observations`, `admin.sectors.editor.no_overlap` |
+| 22 | Serveur réel : départements Meurthe-et-Moselle puis Vosges (contours officiels embarqués) | Superficie ; avis de chevauchement avec « Secteur Nord (test) » ; zone « Départements : Meurthe-et-Moselle, Vosges » | `admin.sectors.editor.dep.<code>`, `admin.sectors.editor.overlap.<id>` |
+| 23 | Serveur réel : « Modifier la zone » du secteur de communes ; recherche sans résultat ; département Meuse coché ; « Annuler » | Mode d'origine (pastilles Nancy et Laxou) ; « Aucune commune trouvée. » ; rien d'enregistré | `admin.sectors.editor.chip.com.<code>`, `admin.sectors.editor.cancel` |
+| 24 | Serveur réel : supprimer les secteurs créés | La liste revient à son état initial (les nids reprennent leur secteur d'origine) | `admin.sectors.delete.<id>` |
+
+Autres clés : `admin.sectors.editor.com.add.<code>` (bouton « Ajouter » ou « Retirer » d'un résultat), `admin.sectors.editor.composition` (liste des pastilles de la zone), `admin.sectors.editor.summary` (superficie et avis), `admin.sectors.editor.chip.<type>.<code>.remove` (croix d'une pastille). Couvert par les tests serveur (`server/tests/sector_zone.rs`) et non par ce scénario : union de contours voisins en une seule forme, cache des contours (aucun appel réseau la seconde fois), 503 `geo_unavailable` et 422 pour une commune inconnue, combinaison des trois façons, renommage sans toucher à la définition, accès réservé à l'administrateur en session 2FA, `source` absente de la liste des non-administrateurs.
 
 ### P48 Sessions actives, conflit, corbeille, journal des téléchargements, fiche exacte, quota — web
 
@@ -1237,7 +1250,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P44 | `p44_reports.spec.ts` | `web-mock` | automatisé |
 | P45 | `p45_roles.spec.ts` | `web-mock` | automatisé |
 | P46 | `p46_a11y.spec.ts` | `web-mock` | automatisé ; le zoom 200 % est émulé par une fenêtre de 720 x 450 ; le thème sombre est contrôlé par les ratios de contraste des jetons |
-| P47 | `p47_sectors.spec.ts` | `web-mock` | automatisé |
+| P47 | `p47_sectors.spec.ts` | `web-mock` (étapes 1 à 12), `web` (étapes 20 à 24) | automatisé ; le serveur réel interroge le service des contours simulé `qa/fake-geo.mjs` |
 | P48 | `p48_server_fields.spec.ts` | `web-mock` | automatisé |
 | P49 | `p49_session_guards.spec.ts` | `web-mock` | automatisé ; `step.bug` P49.4b |
 | P50 | `p50_exact_sheet.spec.ts` | `web` | automatisé |
@@ -1488,6 +1501,64 @@ Tests de `server/src/domain/time.rs`, `server/tests/paris_days.rs` et tests unit
 | 6 | Carte de l'app : période « du / au » sur un seul jour et saison courante, observations à 00 h 30 en été, en hiver et la nuit du Nouvel An | Chaque observation sous son jour de Paris ; la saison 2026 commence à minuit de Paris le 1er janvier | `days and seasons are Paris ones, summer and winter` (`app/test/features/map/map_models_test.dart`) |
 | 7 | Site : jour de Paris d'un instant (préréglage « 30 derniers jours », date du jour des formulaires) | 23 h 30 UTC le 23/12 donne le 24/12 | `parisDay` (`web/src/lib/export/filename.test.ts`) |
 
+### P80 Territoire suivi — web
+
+Décision du propriétaire du 2026-12-24 : le site ne propose par défaut que Meurthe-et-Moselle, Meuse et Vosges ; un administrateur en session 2FA étend ou réduit le territoire (`docs/architecture.md`). Comptes `admin_dan` (2FA), `gest_emma` (2FA), `obs_alice`. Les étapes 1 à 15 tournent sur la doublure (`@web-mock`, fiches des Vosges devenues « hors territoire » une fois le territoire réduit à 54 et 55, saisies à Rozérieulles, en Moselle) ; l'étape 16 tourne sur le serveur réel.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `admin_dan` : « Territoire suivi » dans l'administration | Territoire actuel « Meurthe-et-Moselle, Meuse, Vosges », 54 coché, Moselle non cochée, « Enregistrer » désactivé | `admin.nav.territory`, `admin.territory.screen`, `admin.territory.current`, `admin.territory.dep.54`, `admin.territory.save` |
+| 2 | Chercher « mar » puis « 88 » | Marne et Haute-Marne seules, puis Vosges seules | `admin.territory.search`, `admin.territory.dep.51` |
+| 3 | Décocher les Vosges | Nombre de nids et d'observations qui sortiraient du territoire, mention « Rien n'est supprimé », « Enregistrer » actif | `admin.territory.outside`, `admin.territory.save` |
+| 4 | Décocher Meuse puis Meurthe-et-Moselle | Le dernier département reste coché et grisé ; il en faut au moins un | `admin.territory.selected`, `admin.territory.dep.55` |
+| 5 | Confirmer | Territoire « Meurthe-et-Moselle, Meuse » ; aucune fiche supprimée ; (test) `PUT /admin/territory`, événement `territory_updated` visible sur l'accueil de l'administration | `admin.territory.save`, `admin.confirm.dialog`, `admin.confirm`, `toast`, `admin.summary.events` |
+| 6 | Liste des nids, ajouter un filtre | Département : seulement 54 et 55 ; pas de filtre « Région » (une seule région) | `filters.add`, `filters.option.54`, `filters.option.88` |
+| 7 | Ajouter « Hors territoire » aux nids puis aux observations | Les fiches des Vosges, jamais masquées par défaut ; (test) `territory=out` | `filters.option.add.outside`, `filters.chip.outside`, `grid.rowcount` |
+| 8 | `obs_alice` puis `gest_emma` : ajouter un filtre ; `obs_alice` sur `/admin/territoire` | Pas de « Hors territoire » pour l'observatrice confirmée, présent pour le manageur ; page réservée aux administrateurs | `filters.option.add.outside`, `admin.forbidden` |
+| 9 | Nouveau nid, position à Rozérieulles, puis position à Toul | Avertissement « Hors du territoire suivi : Meurthe-et-Moselle, Meuse » avant l'enregistrement, qui disparaît à Toul | `entry.nest.position`, `entry.nest.outside_territory` |
+| 10 | Enregistrer le nid hors territoire | Message du serveur en français, avec la marche à suivre ; (test) 422 `outside_territory`, rien d'enregistré | `entry.nest.save`, `entry.nest.errors` |
+| 11 | Nouvelle observation à Rozérieulles, puis enregistrer | Avertissement puis refus en français ; (test) 422 `outside_territory`, rien d'enregistré | `entry.obs.position`, `entry.obs.outside_territory` |
+| 12 | Commune d'un nid : taper « epin » puis « nancy » | Épinal (Vosges, hors territoire) absente, Nancy proposée | `entry.nest.commune`, `entry.nest.commune.option.54395` |
+| 13 | Carte | Vue initiale ajustée au territoire (et non à la France) | `ws.map` |
+| 14 | `admin_dan` : analyse | Pas de filtre « Région », départements du territoire seulement ; « Périmètre : Hors territoire » ne propose que le 88 | `filters.departement`, `filters.region`, `filters.outside` |
+| 15 | Rétablir 54, 55 et 88 | Territoire d'origine rétabli | `admin.territory.dep.88`, `admin.territory.save`, `admin.confirm` |
+| 16 | Serveur réel : `admin_dan` réduit le territoire à 54 et 55, filtre « Hors territoire » sur les nids, rétablit 54, 55 et 88 | Les nids des Vosges sont retrouvés avec le filtre, la liste par défaut reste complète, territoire rétabli | `admin.territory.dep.88`, `admin.territory.save`, `admin.confirm`, `filters.option.add.outside`, `grid.rowcount` |
+| 17 | Éditeur de secteur (mode département, mode communes) | Seuls 54, 55 et 88 sont proposés ; « metz » ne donne aucune commune, « nancy » oui ; un département ou une commune hors territoire est refusé par le serveur (422 `outside_territory`, message du territoire, P82.9) | `admin.sectors.editor.dep.<code>`, `admin.sectors.editor.com.result.<insee>` |
+
+### P81 Territoire suivi — app
+
+Décision du propriétaire du 2026-12-24 (`docs/architecture.md`, « Territoire suivi »). `obs_alice`, GPS factice `48.68000, 5.89000` (Toul), serveur QA réel dont le territoire est 54, 55 et 88. L'app garde le territoire avec la référence hors ligne (54, 55 et 88 par défaut) ; la reconnaissance du département hors ligne vient des communes embarquées (`assets/geodata/places.bin`, communes voisines comprises). Une fiche enregistrée hors du territoire reste sur l'appareil si le serveur la refuse (`outside_territory`) : bloc d'erreur sur la fiche et dans la file d'envoi, avec « Modifier » ou la suppression.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | `GET /reference` | `territory.departements = [54, 55, 88]`, `label_fr = « Meurthe-et-Moselle, Meuse, Vosges »` | — |
+| 2 | `POST /observations` à Paris (48.8566, 2.3522) | 422, code `outside_territory`, détail « Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges » | — |
+| 3 | Saisie rapide, « Ajuster sur la carte », glisser la carte jusqu'à Gorze (Moselle, 49.058, 5.992), valider | Avant l'enregistrement : « Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges. Le serveur refusera cette fiche : corrigez la position avant d'enregistrer. » | `capture.location.edit_on_map`, `location_picker.map`, `location_picker.confirm`, `territory.outside` |
+| 4 | « Ma position » | L'avertissement disparaît | `capture.location.retry`, `territory.outside` (absent) |
+| 5 | Nouveau nid, Commune : taper « metz » puis « toul » | Metz (Moselle, hors territoire) absente, Toul proposée | `nests.new`, `nest_form.commune`, `nest_form.commune.search`, `nest_form.commune.option.<insee>` |
+| 6 | Statistiques, filtre Département | 54, 55 et 88 seulement | `stats.filter.area`, `stats.filter.area.option.<code>` |
+| 7 | Carte | Vue initiale ajustée au territoire (et non à la France) | `map.view` |
+| 8 | `gest_emma` : onglet Nids | Filtre « Hors territoire » présent pour un manageur de données, absent pour `obs_alice` ; les fiches hors territoire ne sont jamais masquées à leur auteur | `nests.filter.outside`, `nests.item.<id>` |
+| 9 | Hors ligne, fiche hors territoire enregistrée sur l'appareil (position que l'app ne peut pas vérifier), réseau rétabli | Le serveur refuse ; la fiche reste sur l'appareil, « Cette fiche n'a pas pu être envoyée » avec « Hors du territoire suivi : … Corrigez la position ou supprimez la fiche. », bouton « Modifier » ; elle apparaît avec la même explication dans la file d'envoi | `nest_detail.sync_error`, `nest_detail.sync_error.edit`, `obs_detail.sync_error`, `obs_detail.sync_error.edit`, `sync.queue.item.<id>` |
+
+Non automatisé : 7, 8, 9 (couverts par des tests de widgets : `app/test/features/map/map_screen_test.dart` pour la vue de la carte, `app/test/features/nests/territory_nests_test.dart` pour le filtre « Hors territoire », `app/test/core/sync/sync_service_test.dart` pour le refus à la synchro ; un point hors de la zone connue ne se règle pas au doigt sur l'émulateur).
+
+### P82 Territoire suivi — serveur
+
+Tests de `server/tests/territory.rs`.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `GET /reference` sur une base neuve | `territory.departements` = `["54","55","88"]`, `label_fr` « Meurthe-et-Moselle, Meuse, Vosges », liste complète des départements conservée | `the_reference_lists_the_default_territory` |
+| 2 | Création d'un nid et d'une observation à Paris, puis d'un nid à Épinal | Paris : 422 `outside_territory`, détail « Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges », rien d'enregistré ; Épinal : 201 | `a_nest_or_observation_outside_the_territory_is_refused` |
+| 3 | Même observation hors territoire dans un `POST /batch` | `status: invalid`, `error.code: outside_territory`, détail du territoire | `a_refused_item_comes_back_invalid_in_a_sync_batch` |
+| 4 | Observation à Épinal, territoire réduit à 54 et 55, remarque modifiée, puis position déplacée à Paris | Modification acceptée et fiche toujours lisible (département 88) ; déplacement : 422 `outside_territory` nommant « Meurthe-et-Moselle, Meuse » | `existing_items_outside_stay_editable_until_their_position_moves_elsewhere` |
+| 5 | `GET` et `PUT /admin/territory` par un observateur confirmé, puis par un administrateur | 403 ; 200 avec les trois départements | `only_an_admin_session_reads_or_changes_the_territory` |
+| 6 | `PUT /admin/territory` avec une liste vide, puis avec un département inconnu | 422 `validation` ; territoire inchangé | `the_territory_needs_at_least_one_known_departement` |
+| 7 | Aperçu `GET /admin/territory?departements=54,55` avec un nid et une observation à Épinal, puis `PUT` | L'aperçu compte les éléments qui tomberaient hors du territoire sans rien enregistrer ni journaliser ; l'enregistrement trie les codes, `reference` suit, `territory_updated` (cible `territory`) est journalisé, les éléments existants restent | `the_preview_counts_what_would_fall_outside_and_the_change_is_audited` |
+| 8 | Territoire réduit à 54 et 55 : listes `territory=in`, `out`, valeur inconnue ; statistiques par défaut, `all` et `out` | `in` + `out` = liste complète, l'élément de 88 est dans `out` ; valeur inconnue 422 ; statistiques par défaut sans l'élément, `all` = défaut + `out` | `lists_and_stats_split_inside_and_outside` |
+| 9 | Secteur : départements proposés, puis zone par département `57` et par commune `57463`, puis territoire étendu à la Moselle | 3 départements (54, 55, 88) proposés ; refus 422 `outside_territory` avec le message du territoire ; après extension, 4 départements et création acceptée | `sector_zones_only_offer_and_accept_the_followed_territory` |
+
 ## 2. Clés transverses
 
 `shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `file.saved`, `file.save_failed`, `file.save_failed.retry`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
@@ -1560,7 +1631,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Corbeille : annulation, restauration, propagation aux appareils, effacement définitif, vider | P31, P32 |
 | Suppression de compte : délai de grâce, annulation, effacement immédiat | P31 |
 | Administration web : comptes, validations au clavier, comptes morts, stockage, état, corbeille en lot, journal, anciennes routes | P32 |
-| Secteurs et responsables de secteur (import GeoJSON) | P47 |
+| Secteurs (dessin sur la carte, départements, communes, chevauchement, réouverture dans le même mode, import GeoJSON avancé) et responsables de secteur | P47 |
 | Grades (observateur, observateur confirmé, manageur de données, administrateur) : refus du site aux observateurs, menus et pages par grade, correction du contenu d'autrui par un manageur en 2FA, choix du grade à la validation et dans la fiche, journal, migration des anciens rôles, grade dans le profil de l'app | P74 |
 | Sessions actives (liste, révocation, autres sessions, session courante) | P48 |
 | Conflit de version avec nom du dernier éditeur | P39, P48 |
@@ -1608,6 +1679,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, aucun nid, feuilles « km », « Synthèse_action » et « Résumé_mission_rapace » remplies par les journées de terrain), modèle national épuré livré avec le serveur, N° d'intervenant national (compte et administration) | P63 |
 | App : export au format national (Excel) réservé aux manageurs de données (Statistiques › Télécharger les données, secteur ou tous, saison, enregistrement du fichier `.xlsx` ou `.zip`, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |
 | Mise à jour depuis Google Play (API In-App Updates, flux flexible, bandeau « Mise à jour prête », sans effet hors Google Play) | P75 |
+| Territoire suivi (départements 54, 55 et 88 par défaut, extension par un administrateur) : refus hors territoire, données existantes conservées, filtre « Hors territoire », statistiques, avertissement avant l'enregistrement, saisie refusée à la synchro gardée sur l'appareil | P80, P81, P82 |
 | Administration dans l'app : entrée réservée aux administrateurs, explication sans session 2FA, validations (compteur, carte, approbation, refus avec motif, validation bloquée sans carte), utilisateurs (recherche, suspension, réactivation, rôle et secteurs), hors ligne, aucune action sur soi, appui sur la notification | P60, P70 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.

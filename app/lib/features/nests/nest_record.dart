@@ -197,8 +197,10 @@ class NestDetailData {
     required this.chicks,
     required this.history,
     required this.local,
+    this.syncError,
   });
 
+  final String? syncError;
   final NestRecord nest;
   final List<VisitView> visits;
   final List<ChickView> chicks;

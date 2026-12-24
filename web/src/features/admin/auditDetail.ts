@@ -39,6 +39,10 @@ const LABEL: Record<string, string> = {
   name: 'Nom',
   pseudonym: 'Pseudonyme',
   membership_card: 'Carte d’adhérent',
+  from: 'Avant',
+  to: 'Après',
+  outside_nests: 'Nids hors territoire',
+  outside_observations: 'Observations hors territoire',
 };
 
 const VALUE: Record<string, Record<string, string>> = {

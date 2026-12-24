@@ -10,6 +10,8 @@
   import { canvasToBlob, downloadBlob } from '../export/download';
   import { boundsOfPoints, CLUSTER_MAX_ZOOM, ringCenter, shouldCluster } from './geo';
   import { IMAGE_OPTIONS, resolveMissing } from './icons';
+  import { loadFullReference, territoryCodes } from '../table/reference.svelte';
+  import { territoryBounds } from './territoryBounds';
   import { DENSITY_RAMP, GOLD, INK, nestPaint, speciesMatch, speciesPaint } from './palette';
   import { basemapStyle, BLANK_STYLE } from './style';
   import type { Basemap, ExportMeta, MapEntity, MapLayerId, MapView } from './types';
@@ -494,11 +496,11 @@
 
   onMount(() => {
     if (!host || !wrap) return;
+    const home = territoryBounds(territoryCodes());
     const m = new maplibregl.Map({
       container: host,
       style: basemapStyle(basemap),
-      center: view ? [view.lng, view.lat] : [6.0, 48.6],
-      zoom: view?.zoom ?? 7.6,
+      ...(view ? { center: [view.lng, view.lat], zoom: view.zoom } : home ? { bounds: home, fitBoundsOptions: { padding: 24 } } : { center: [6.0, 48.6], zoom: 7.6 }),
       boxZoom: false,
       canvasContextAttributes: { preserveDrawingBuffer: true },
       attributionControl: { compact: false },
@@ -511,6 +513,16 @@
     map = m;
     appliedBasemap = basemap;
     bind(m);
+    if (!view && !home) {
+      let moved = false;
+      m.on('movestart', (e) => {
+        if ((e as { originalEvent?: unknown }).originalEvent) moved = true;
+      });
+      void loadFullReference().then(() => {
+        const b = territoryBounds(territoryCodes());
+        if (b && !moved && map === m) m.fitBounds(b, { padding: 24, duration: 0 });
+      });
+    }
     wrap.addEventListener('mousedown', onMouseDownCapture, true);
     const ro = new ResizeObserver(() => m.resize());
     ro.observe(wrap);
@@ -521,6 +533,10 @@
         ...w.__sbQa,
         map: {
           settled: () => !m.isMoving() && m.loaded(),
+          bounds: () => {
+            const b = m.getBounds();
+            return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+          },
           project(id: string) {
             const e = byKey.get(id) ?? entities.find((x) => x.id === id);
             if (!e || !wrap) return null;

@@ -1,4 +1,6 @@
+pub mod communes;
 mod polygon;
+pub mod shape;
 
 pub use polygon::{MultiPolygon, parse_geometry};
 
@@ -16,6 +18,7 @@ pub struct Departement {
     pub region_code: String,
     pub region_name: String,
     pub shape: MultiPolygon,
+    pub geometry: Value,
 }
 
 static DEPARTEMENTS: OnceLock<Vec<Departement>> = OnceLock::new();
@@ -36,6 +39,7 @@ pub fn departements() -> &'static [Departement] {
                     region_code: p["region_code"].as_str()?.to_string(),
                     region_name: p["region_name"].as_str()?.to_string(),
                     shape: parse_geometry(&f["geometry"]).ok()?,
+                    geometry: f["geometry"].clone(),
                 })
             })
             .collect()

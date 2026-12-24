@@ -20,9 +20,22 @@ const day = (ms) => iso(ms).slice(0, 10);
 const DAY = 86400000;
 
 export const DEPARTEMENTS = [
-  { code: '54', name: 'Meurthe-et-Moselle', region_code: '44', region_name: 'Grand Est' },
-  { code: '55', name: 'Meuse', region_code: '44', region_name: 'Grand Est' },
-  { code: '88', name: 'Vosges', region_code: '44', region_name: 'Grand Est' },
+  { code: '08', name: "Ardennes", region_code: '44', region_name: 'Grand Est' },
+  { code: '10', name: "Aube", region_code: '44', region_name: 'Grand Est' },
+  { code: '51', name: "Marne", region_code: '44', region_name: 'Grand Est' },
+  { code: '52', name: "Haute-Marne", region_code: '44', region_name: 'Grand Est' },
+  { code: '54', name: "Meurthe-et-Moselle", region_code: '44', region_name: 'Grand Est' },
+  { code: '55', name: "Meuse", region_code: '44', region_name: 'Grand Est' },
+  { code: '57', name: "Moselle", region_code: '44', region_name: 'Grand Est' },
+  { code: '67', name: "Bas-Rhin", region_code: '44', region_name: 'Grand Est' },
+  { code: '68', name: "Haut-Rhin", region_code: '44', region_name: 'Grand Est' },
+  { code: '88', name: "Vosges", region_code: '44', region_name: 'Grand Est' },
+  { code: '21', name: "Côte-d'Or", region_code: '27', region_name: 'Bourgogne-Franche-Comté' },
+  { code: '25', name: "Doubs", region_code: '27', region_name: 'Bourgogne-Franche-Comté' },
+  { code: '70', name: "Haute-Saône", region_code: '27', region_name: 'Bourgogne-Franche-Comté' },
+  { code: '75', name: "Paris", region_code: '11', region_name: 'Île-de-France' },
+  { code: '77', name: "Seine-et-Marne", region_code: '11', region_name: 'Île-de-France' },
+  { code: '69', name: "Rhône", region_code: '84', region_name: 'Auvergne-Rhône-Alpes' },
 ];
 
 export const SECTOR_NORD = uid(K.sector, 1);

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Field from '../../lib/ui/Field.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
-  import { communeLabel, type Commune, type Gazetteer } from './places';
+  import { communeLabel, searchInTerritory, type Commune, type Gazetteer } from './places';
 
   let {
     gazetteer,
@@ -43,7 +43,7 @@
     manualValue = insee;
   });
 
-  const hits = $derived(open && gazetteer ? gazetteer.search(text, 8) : []);
+  const hits = $derived(open && gazetteer ? searchInTerritory(gazetteer, text, 8) : []);
   const twins = $derived(new Set(hits.map((c) => c.name).filter((n, i, all) => all.indexOf(n) !== i)));
 
   function choose(c: Commune) {

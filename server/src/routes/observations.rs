@@ -41,6 +41,7 @@ pub async fn list(
             .then(|| flag(&p, "has_media"))
             .transpose()?,
         nest_id: uuid_param(&p, "nest_id")?,
+        territory: territory_filter(&state, &p).await?,
     };
     let window = Window {
         sort,

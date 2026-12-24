@@ -6,6 +6,7 @@ import '../../core/api/models.dart';
 import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/qa/qa_id.dart';
+import '../../core/reference/territory.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../nests/places.dart';
@@ -72,7 +73,10 @@ class _HomeCommuneScreenState extends ConsumerState<HomeCommuneScreen> {
     final home = ref.watch(currentUserProvider.select((u) => u?.homeCommune));
     final gazetteer = ref.watch(gazetteerProvider).value;
     final query = _query.text;
-    final results = gazetteer == null ? const <Commune>[] : gazetteer.search(query);
+    final results = gazetteer == null ? const <Commune>[] : gazetteer.search(
+            query,
+            departements: ref.watch(territoryProvider).codes.toSet(),
+          );
     return QaId(
       FieldDaysKeys.communeScreen,
       child: SettingsPage(

@@ -20,12 +20,20 @@ interface Entry {
   inflight: Promise<void> | null;
   fetcher: Fetcher | null;
   listeners: Set<() => void>;
+  retries: number;
+  retryTimer: unknown;
 }
 
 export interface CacheDeps {
   now: () => number;
   freshMs?: number;
+  isTransient?: (error: unknown) => boolean;
+  retryDelaysMs?: number[];
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (handle: unknown) => void;
 }
+
+export const RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 16_000, 30_000, 30_000];
 
 export function collectionOf(key: string): string {
   return key.split(/[?/:]/).find(Boolean) ?? key;
@@ -51,10 +59,27 @@ export class QueryCache {
     this.freshMs = deps.freshMs ?? FRESH_MS;
   }
 
+  private cancelRetry(entry: Entry): void {
+    if (entry.retryTimer === null) return;
+    (this.deps.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>)))(entry.retryTimer);
+    entry.retryTimer = null;
+  }
+
+  private scheduleRetry(entry: Entry, run: Fetcher): void {
+    const delays = this.deps.retryDelaysMs ?? RETRY_DELAYS_MS;
+    if (entry.retryTimer !== null || entry.retries >= delays.length) return;
+    const delay = delays[entry.retries]!;
+    entry.retries++;
+    entry.retryTimer = (this.deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms)))(() => {
+      entry.retryTimer = null;
+      if (entry.listeners.size > 0 && entry.inflight === null) void this.fetch(entry.key, run, { force: true });
+    }, delay);
+  }
+
   private entry(key: string): Entry {
     let entry = this.entries.get(key);
     if (!entry) {
-      entry = { key, data: undefined, has: false, error: null, updatedAt: null, generation: 0, inflight: null, fetcher: null, listeners: new Set() };
+      entry = { key, data: undefined, has: false, error: null, updatedAt: null, generation: 0, inflight: null, fetcher: null, listeners: new Set(), retries: 0, retryTimer: null };
       this.entries.set(key, entry);
     }
     return entry;
@@ -97,6 +122,7 @@ export class QueryCache {
     entry.fetcher = run;
     if (!options.force && !this.isStale(entry)) return entry.inflight ?? Promise.resolve();
     if (entry.inflight) return entry.inflight;
+    this.cancelRetry(entry);
     const generation = entry.generation;
     const signal = this.controller.current.signal;
     let settled = false;
@@ -109,10 +135,12 @@ export class QueryCache {
         entry.has = true;
         entry.error = null;
         entry.updatedAt = this.deps.now();
+        entry.retries = 0;
       } catch (e) {
         if (isAbort(e)) return;
         if (entry.generation !== generation) return;
         entry.error = e instanceof Error ? e : new Error(String(e));
+        if (this.deps.isTransient?.(e)) this.scheduleRetry(entry, run);
       } finally {
         settled = true;
         if (entry.inflight === task) entry.inflight = null;
@@ -173,6 +201,8 @@ export class QueryCache {
     this.controller.current.abort();
     this.controller.current = new AbortController();
     for (const entry of this.entries.values()) {
+      this.cancelRetry(entry);
+      entry.retries = 0;
       entry.generation++;
       entry.inflight = null;
       entry.data = undefined;

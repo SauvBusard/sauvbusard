@@ -84,6 +84,7 @@ fn title(code: &str) -> &'static str {
         "upload_offset_mismatch" => "Upload offset mismatch",
         "upload_checksum_mismatch" => "Upload checksum mismatch",
         "token_limit_reached" => "Personal access token limit reached",
+        "geo_unavailable" => "Boundary service unavailable",
         "device_limit_reached" => "Push device limit reached",
         _ => "Internal error",
     }

@@ -154,3 +154,86 @@ describe('QueryCache', () => {
     expect(cache.peek('/me')?.data).toBeUndefined();
   });
 });
+
+describe('QueryCache transient retries', () => {
+  function retryRig(delays = [10, 20]) {
+    const timers: { fn: () => void; ms: number; cleared: boolean }[] = [];
+    const cache = new QueryCache({
+      now: () => 0,
+      isTransient: (e) => e instanceof Error && e.message === 'transient',
+      retryDelaysMs: delays,
+      setTimer: (fn, ms) => {
+        const t = { fn, ms, cleared: false };
+        timers.push(t);
+        return t;
+      },
+      clearTimer: (h) => {
+        (h as { cleared: boolean }).cleared = true;
+      },
+    });
+    const fire = () => {
+      const t = timers.find((x) => !x.cleared);
+      if (t) {
+        t.cleared = true;
+        t.fn();
+      }
+    };
+    return { cache, timers, fire };
+  }
+
+  it('retries a transient failure with backoff, keeps the stale data, and recovers', async () => {
+    const { cache, timers, fire } = retryRig();
+    let calls = 0;
+    const fetcher = async () => {
+      if (++calls < 3) throw new Error('transient');
+      return 'ok';
+    };
+    cache.subscribe('/nests', fetcher, () => {});
+    await flush();
+    expect(cache.peek('/nests')?.error?.message).toBe('transient');
+    expect(timers.map((t) => t.ms)).toEqual([10]);
+    fire();
+    await flush();
+    expect(timers.map((t) => t.ms)).toEqual([10, 20]);
+    fire();
+    await flush();
+    expect(cache.peek('/nests')).toMatchObject({ data: 'ok', error: null });
+    expect(timers).toHaveLength(2);
+  });
+
+  it('gives up after the last delay and never retries a permanent error', async () => {
+    const { cache, timers, fire } = retryRig([10]);
+    const fetcher = vi.fn(async () => {
+      throw new Error('transient');
+    });
+    cache.subscribe('/a', fetcher, () => {});
+    await flush();
+    fire();
+    await flush();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(timers).toHaveLength(1);
+    const permanent = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    cache.subscribe('/b', permanent, () => {});
+    await flush();
+    expect(timers).toHaveLength(1);
+  });
+
+  it('does not retry once nobody listens, and clear() cancels pending retries', async () => {
+    const { cache, timers, fire } = retryRig();
+    const fetcher = vi.fn(async () => {
+      throw new Error('transient');
+    });
+    const off = cache.subscribe('/a', fetcher, () => {});
+    await flush();
+    off();
+    fire();
+    await flush();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    cache.subscribe('/c', fetcher, () => {});
+    await flush();
+    cache.clear();
+    expect(timers.filter((t) => !t.cleared)).toHaveLength(0);
+  });
+});

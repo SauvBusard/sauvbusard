@@ -279,7 +279,7 @@ pub async fn write_with(
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     crate::history::begin_as(&mut tx, actor, &state.clock.stamp()).await?;
     let existing = sqlx::query(
-        "SELECT author_id, sector_id, status, updated_at, national_code, deleted_at FROM nests WHERE id = ?",
+        "SELECT author_id, sector_id, status, updated_at, national_code, deleted_at, departement_code FROM nests WHERE id = ?",
     )
     .bind(&id)
     .fetch_optional(&mut *tx)
@@ -326,6 +326,15 @@ pub async fn write_with(
         &mut tx,
         vals["lat"].as_f64().unwrap_or(0.0),
         vals["lon"].as_f64().unwrap_or(0.0),
+    )
+    .await?;
+    let previous = existing
+        .as_ref()
+        .map(|r| r.get::<Option<String>, _>("departement_code"));
+    super::territory::guard(
+        &mut tx,
+        placement.departement_code.as_deref(),
+        previous.as_ref().map(|p| p.as_deref()),
     )
     .await?;
     if let Some(row) = &existing {

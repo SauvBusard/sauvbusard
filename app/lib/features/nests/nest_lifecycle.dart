@@ -13,7 +13,7 @@ bool isFinalStatus(String status) => finalStatuses.contains(status);
 
 bool isFailureStatus(String status) => failureStatuses.contains(status);
 
-enum NestFilter { active, todo, done, all }
+enum NestFilter { active, todo, done, all, outside }
 
 String? naturalTransition(String status, Iterable<String> allowed) {
   final index = sbLifecycleSteps.indexOf(status);
@@ -52,11 +52,17 @@ bool needsAction({
   return now.difference(reference).inDays > staleVisitDays;
 }
 
-bool matchesFilter(NestFilter filter, String status, bool todo) => switch (filter) {
+bool matchesFilter(
+  NestFilter filter,
+  String status,
+  bool todo, {
+  bool outside = false,
+}) => switch (filter) {
   NestFilter.active => !isFinalStatus(status),
   NestFilter.todo => todo,
   NestFilter.done => isFinalStatus(status),
   NestFilter.all => true,
+  NestFilter.outside => outside,
 };
 
 bool canSeeFarmerContact(Me? me, NestRecord nest) {

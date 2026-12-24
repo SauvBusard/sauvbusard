@@ -26,6 +26,8 @@ abstract final class NestsKeys {
   static const detailPrecision = 'nest_detail.precision';
   static const detailFarmerContact = 'nest_detail.farmer_contact';
   static const detailEdit = 'nest_detail.edit';
+  static const detailSyncError = 'nest_detail.sync_error';
+  static const detailSyncErrorEdit = 'nest_detail.sync_error.edit';
   static const detailDelete = 'nest_detail.delete';
   static const detailReport = 'nest_detail.report';
   static const detailDeleteConfirm = 'nest_detail.delete.confirm';

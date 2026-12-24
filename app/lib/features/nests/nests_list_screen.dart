@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/auth/session.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
+import '../../core/reference/territory.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'nest_lifecycle.dart';
@@ -28,9 +30,21 @@ class NestsListScreen extends ConsumerWidget {
       pending: pending,
       now: now,
     );
+    final territory = ref.watch(territoryProvider);
+    final me = ref.watch(currentUserProvider);
+    final canFilterOutside = me?.isDataManager ?? false;
+    bool outside(NestListEntry e) =>
+        e.nest.departementCode != null &&
+        !territory.contains(e.nest.departementCode);
+    bool matches(NestFilter f, NestListEntry e) =>
+        matchesFilter(f, e.nest.status, e.todo, outside: outside(e));
+    final filters = [
+      for (final f in NestFilter.values)
+        if (f != NestFilter.outside || canFilterOutside) f,
+    ];
     final shown = [
       for (final e in entries)
-        if (matchesFilter(filter, e.nest.status, e.todo)) e,
+        if (matches(filter, e)) e,
     ];
     final sb = context.sb;
     if (nestsAsync.isLoading && nests.isEmpty) {
@@ -52,9 +66,7 @@ class NestsListScreen extends ConsumerWidget {
       );
     }
 
-    int count(NestFilter f) => entries
-        .where((e) => matchesFilter(f, e.nest.status, e.todo))
-        .length;
+    int count(NestFilter f) => entries.where((e) => matches(f, e)).length;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -80,7 +92,8 @@ class NestsListScreen extends ConsumerWidget {
               Expanded(
                 child: _FilterBar(
                   selected: filter,
-                  counts: {for (final f in NestFilter.values) f: count(f)},
+                  counts: {for (final f in filters) f: count(f)},
+                  filters: filters,
                   onSelect: (f) => ref.read(nestFilterProvider.notifier).select(f),
                 ),
               ),
@@ -121,8 +134,10 @@ class _FilterBar extends StatelessWidget {
     required this.selected,
     required this.counts,
     required this.onSelect,
+    required this.filters,
   });
 
+  final List<NestFilter> filters;
   final NestFilter selected;
   final Map<NestFilter, int> counts;
   final ValueChanged<NestFilter> onSelect;
@@ -132,6 +147,7 @@ class _FilterBar extends StatelessWidget {
     NestFilter.todo => t.nests.list.filter.todo,
     NestFilter.done => t.nests.list.filter.done,
     NestFilter.all => t.nests.list.filter.all,
+    NestFilter.outside => t.nests.list.filter.outside,
   };
 
   @override
@@ -146,7 +162,7 @@ class _FilterBar extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: sb.margin, vertical: 8),
         child: Row(
           children: [
-            for (final f in NestFilter.values) ...[
+            for (final f in filters) ...[
               QaId(
                 NestsKeys.filter(f.name),
                 child: SbPressable(

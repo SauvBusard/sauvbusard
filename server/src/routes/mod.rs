@@ -1,6 +1,7 @@
 pub mod admin;
 pub mod admin_reports;
 pub mod admin_system;
+pub mod admin_territory;
 pub mod admin_users;
 pub mod batch;
 pub mod community;
@@ -17,6 +18,7 @@ pub mod photos;
 pub mod push_devices;
 pub mod reports;
 pub mod search;
+pub mod sector_zone;
 pub mod security;
 pub mod system;
 pub mod tokens;
@@ -99,6 +101,10 @@ pub fn api(state: &AppState) -> Router<AppState> {
         )
         .route("/admin/health", get(admin_system::health))
         .route("/admin/events", get(admin_system::events))
+        .route(
+            "/admin/territory",
+            get(admin_territory::get).put(admin_territory::put),
+        )
         .route("/admin/users", get(admin_users::list))
         .route("/admin/users/bulk", post(admin_users::bulk))
         .route(
@@ -251,6 +257,9 @@ pub fn api(state: &AppState) -> Router<AppState> {
             "/sectors",
             get(admin::list_sectors).post(admin::create_sector),
         )
+        .route("/sectors/preview", post(sector_zone::preview))
+        .route("/sectors/departements", get(sector_zone::departements))
+        .route("/sectors/communes", get(sector_zone::commune_search))
         .route(
             "/sectors/{id}",
             put(admin::put_sector).delete(admin::delete_sector),

@@ -1,3 +1,5 @@
+import { territoryCodes } from '../../lib/table/reference.svelte';
+
 export interface Commune {
   insee: string;
   name: string;
@@ -283,4 +285,13 @@ export function communeLabel(c: Commune): string {
 
 export function distanceLabel(m: number): string {
   return m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
+export function searchInTerritory(gazetteer: Gazetteer, query: string, limit = 20): Commune[] {
+  const codes = territoryCodes();
+  if (!codes) return gazetteer.search(query, limit);
+  return gazetteer
+    .search(query, 500)
+    .filter((c) => codes.includes(c.departement.code))
+    .slice(0, limit);
 }

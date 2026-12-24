@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_map/flutter_map.dart' show LatLngBounds;
+import 'package:latlong2/latlong.dart';
 
 const placesAsset = 'assets/geodata/places.bin';
 const lieuDitRadiusM = 1500;
@@ -263,13 +265,39 @@ class Gazetteer {
     return null;
   }
 
-  List<Commune> search(String query, {int limit = 20}) {
+  LatLngBounds? boundsOf(Set<String> departements) {
+    var minX = 1 << 30, minY = 1 << 30, maxX = -(1 << 30), maxY = -(1 << 30);
+    var any = false;
+    for (final s in _shapes) {
+      if (!departements.contains(s.commune.departementCode)) continue;
+      any = true;
+      minX = math.min(minX, s.bbox[0]);
+      minY = math.min(minY, s.bbox[1]);
+      maxX = math.max(maxX, s.bbox[2]);
+      maxY = math.max(maxY, s.bbox[3]);
+    }
+    if (!any) return null;
+    return LatLngBounds(
+      LatLng(minY / _communeQ, minX / _communeQ),
+      LatLng(maxY / _communeQ, maxX / _communeQ),
+    );
+  }
+
+  Commune? communeAt(double lat, double lon) => _communeAt(lat, lon);
+
+  List<Commune> search(
+    String query, {
+    int limit = 20,
+    Set<String>? departements,
+  }) {
     final q = foldText(query);
     if (q.isEmpty) return const [];
     final hits = [
       for (var i = 0; i < _shapes.length; i++)
-        if (_folded[i].startsWith(q) ||
-            _shapes[i].commune.postcodes.any((p) => p.startsWith(q)))
+        if ((departements == null ||
+                departements.contains(_shapes[i].commune.departementCode)) &&
+            (_folded[i].startsWith(q) ||
+                _shapes[i].commune.postcodes.any((p) => p.startsWith(q))))
           _shapes[i].commune,
     ]..sort((a, b) {
         if (a.core != b.core) return a.core ? -1 : 1;
