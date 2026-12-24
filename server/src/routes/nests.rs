@@ -38,6 +38,7 @@ pub async fn list(
         agreements: list_of(&p, "farmer_agreement", &codes(FARMER_AGREEMENTS))?,
         tag: text(&p, "tag", 1, 32)?,
         q: text(&p, "q", 2, 64)?,
+        territory: territory_filter(&state, &p).await?,
     };
     let window = Window {
         sort,

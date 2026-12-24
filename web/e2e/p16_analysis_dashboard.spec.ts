@@ -26,9 +26,9 @@ test('P16 Données : tableau de bord @web', async ({ page, step }) => {
     await expectTotals(page, expected.summary.y2025.totals)
   })
 
-  await step('P16.03', 'Région Grand Est puis département 88', async () => {
-    await tid(page, 'filters.region').selectOption('44')
-    await expectTotals(page, expected.summary['y2025.r44'].totals)
+  await step('P16.03', 'Département 88 (pas de filtre de région : une seule région)', async () => {
+    await expect(tid(page, 'filters.region')).toHaveCount(0)
+    await expectTotals(page, expected.summary.y2025.totals)
     await tid(page, 'filters.departement').selectOption('88')
     await expectTotals(page, expected.summary['y2025.d88'].totals)
     await expect(page).toHaveURL(/dep=88/)

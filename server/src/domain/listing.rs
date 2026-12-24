@@ -278,6 +278,7 @@ pub struct ObsFilter {
     pub tag: Option<String>,
     pub has_media: Option<bool>,
     pub nest_id: Option<String>,
+    pub territory: Option<(Vec<String>, bool)>,
 }
 
 fn push_visible_media(qb: &mut QueryBuilder<Sqlite>, viewer: &Actor, table: &str, kind: &str) {
@@ -337,6 +338,9 @@ fn push_obs_filters(qb: &mut QueryBuilder<Sqlite>, f: &ObsFilter, viewer: &Actor
             qb.push(format!(" AND {column} = ")).push_bind(v.clone());
         }
     }
+    if let Some((codes, inside)) = &f.territory {
+        super::territory::push_scope(qb, "o.departement_code", codes, *inside);
+    }
     if f.author_id.is_some() {
         push_not_blocked(qb, "o", viewer);
     }
@@ -391,6 +395,7 @@ pub struct NestFilter {
     pub agreements: Vec<String>,
     pub tag: Option<String>,
     pub q: Option<String>,
+    pub territory: Option<(Vec<String>, bool)>,
 }
 
 fn push_nest_filters(qb: &mut QueryBuilder<Sqlite>, f: &NestFilter, viewer: &Actor) {
@@ -415,6 +420,9 @@ fn push_nest_filters(qb: &mut QueryBuilder<Sqlite>, f: &NestFilter, viewer: &Act
         if let Some(v) = value {
             qb.push(format!(" AND {column} = ")).push_bind(v.clone());
         }
+    }
+    if let Some((codes, inside)) = &f.territory {
+        super::territory::push_scope(qb, "n.departement_code", codes, *inside);
     }
     if f.author_id.is_some() {
         push_not_blocked(qb, "n", viewer);

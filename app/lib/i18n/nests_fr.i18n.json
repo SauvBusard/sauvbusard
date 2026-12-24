@@ -44,7 +44,8 @@
       "active": "Actifs",
       "todo": "À agir",
       "done": "Terminés",
-      "all": "Tous"
+      "all": "Tous",
+      "outside": "Hors territoire"
     },
     "todo_hint": "Action attendue",
     "semantic": "$title, $status, $action"
@@ -160,6 +161,8 @@
     "no_media": "Aucune photo ni vidéo",
     "delete_item_body": "Il ira dans la corbeille pendant 90 jours.",
     "edit_button": "Modifier la fiche",
+    "sync_error_title": "Cette fiche n'a pas pu être envoyée",
+    "sync_error": "Non envoyée : $message",
     "insee": "INSEE $code"
   },
   "fields": {

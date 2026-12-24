@@ -34,6 +34,7 @@ export const PARAMS: Record<string, ParamSpec> = {
   auteur: { kind: 'id' },
   mes: { kind: 'flag' },
   medias: { kind: 'flag' },
+  hors: { kind: 'flag' },
   q: { kind: 'text', max: 128 },
   tri: { kind: 'ordered' },
   cols: { kind: 'ordered' },

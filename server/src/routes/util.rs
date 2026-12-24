@@ -230,3 +230,20 @@ pub fn uuid_param(p: &Params, key: &str) -> ApiResult<Option<String>> {
 pub fn codes(c: crate::domain::reference::Codes) -> Vec<&'static str> {
     c.iter().map(|(k, _)| *k).collect()
 }
+
+pub async fn territory_filter(
+    state: &crate::app::AppState,
+    p: &Params,
+) -> ApiResult<Option<(Vec<String>, bool)>> {
+    let inside = match p.get("territory").map(String::as_str) {
+        None => return Ok(None),
+        Some("in") => true,
+        Some("out") => false,
+        Some(_) => return Err(ApiError::invalid("territory", "must be in or out")),
+    };
+    let mut conn = state.pool.acquire().await?;
+    Ok(Some((
+        crate::domain::territory::active(&mut conn).await?,
+        inside,
+    )))
+}

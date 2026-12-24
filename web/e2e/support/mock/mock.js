@@ -34,6 +34,7 @@ export function buildState(opts = {}) {
     securityEvents: {},
     clock: 0,
     seq: 100000,
+    territory: ['54', '55', '88'],
   };
   return state;
 }
@@ -63,7 +64,7 @@ export const fixtures = {
 };
 
 const problemTitle = {
-  unauthorized: 'Authentification requise', field_day_exists: 'Journée déjà saisie', forbidden: 'Accès refusé', not_found: 'Introuvable', stale: 'Version périmée', validation: 'Données invalides',
+  outside_territory: 'Hors du territoire suivi', unauthorized: 'Authentification requise', field_day_exists: 'Journée déjà saisie', forbidden: 'Accès refusé', not_found: 'Introuvable', stale: 'Version périmée', validation: 'Données invalides',
   invalid_credentials: 'Identifiants invalides', refresh_invalid: 'Session expirée', mfa_invalid: 'Code invalide', internal: 'Erreur interne',
   account_suspended: 'Compte suspendu', account_rejected: 'Compte refusé', account_pending: 'Compte en attente', account_suspended: 'Compte suspendu', token_limit_reached: 'Limite de jetons atteinte', pseudonym_taken: 'Pseudonyme déjà pris', invalid_transition: 'Transition interdite',
   media_limit_reached: 'Nombre maximal de médias atteint', photo_quota_exceeded: 'Quota de photos atteint', recovery_invalid: 'Code de récupération invalide',
@@ -721,6 +722,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (bad) return bad(problem);
       const existing = state.observations.find((o) => o.id === body.id);
       if (existing) return json(200, obsProject(existing));
+      const refused = guardTerritory(body.lat, body.lon);
+      if (refused) return problem(refused.status, refused.code, refused.detail);
       const o = createObs(body);
       return json(201, obsProject(o), { ETag: `"${o.updated_at}"` });
     }
@@ -739,6 +742,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
         if (inm && inm !== o.updated_at) return problem(412, 'stale', 'Cette fiche a été modifiée ailleurs.', { server_record: obsProject(o), updated_at: o.updated_at, updated_by_pseudonym: byId(o.updated_by_id)?.pseudonym ?? null });
         const bad = validateObs({ ...o, ...body });
         if (bad) return bad(problem);
+        const refused = guardTerritory(body.lat ?? o.lat, body.lon ?? o.lon, o.departement_code);
+        if (refused) return problem(refused.status, refused.code, refused.detail);
         patchObs(o, body);
         o.updated_by_id = current.id;
         return json(200, obsProject(o), { ETag: `"${o.updated_at}"` });
@@ -765,6 +770,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (body.lat == null || body.lon == null) return problem(422, 'validation', undefined, { errors: [{ field: 'lat', message: 'Position obligatoire' }] });
       const existing = state.nests.find((n) => n.id === body.id);
       if (existing) return json(200, nestProject(existing));
+      const refused = guardTerritory(body.lat, body.lon);
+      if (refused) return problem(refused.status, refused.code, refused.detail);
       const n = createNest(body);
       return json(201, nestProject(n), { ETag: `"${n.updated_at}"` });
     }
@@ -781,6 +788,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (method === 'PUT') {
         const inm = unquote(headers['if-match']);
         if (inm && inm !== n.updated_at) return problem(412, 'stale', undefined, { server_record: nestProject(n), updated_at: n.updated_at, updated_by_pseudonym: byId(n.updated_by_id)?.pseudonym ?? null });
+        const refused = guardTerritory(body.lat ?? n.lat, body.lon ?? n.lon, n.departement_code);
+        if (refused) return problem(refused.status, refused.code, refused.detail);
         const err = patchNest(n, body);
         if (err) return problem(err.status, err.code, err.detail);
         return json(200, nestProject(n), { ETag: `"${n.updated_at}"` });
@@ -1172,6 +1181,18 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       items = items.filter((e) => e.entity_type === 'export');
       return json(200, page(items, 50));
     }
+    if (p === '/admin/territory' && (method === 'GET' || method === 'PUT')) {
+      if (!admin()) return;
+      const known = (c) => DEPARTEMENTS.some((d) => d.code === c);
+      const codes = method === 'GET' ? (q.get('departements') ? q.get('departements').split(',').filter(Boolean) : [...state.territory]) : (body?.departements ?? []);
+      if (!codes.length || !codes.every(known)) return problem(422, 'validation', undefined, { errors: [{ field: 'departements', message: codes.length ? 'unknown département' : 'at least one département is required' }] });
+      if (method === 'GET') return json(200, territoryBody(codes));
+      const before = [...state.territory];
+      state.territory = territorySorted([...new Set(codes)]);
+      const outside = outsideCounts(state.territory);
+      event('territory_updated', 'territory', 'territory', { from: before, to: state.territory, outside_nests: outside.nests, outside_observations: outside.observations });
+      return json(200, territoryBody(state.territory));
+    }
     if (p === '/admin/snapshot/refresh' && method === 'POST') return admin() ? json(202, { status: 'queued' }) : undefined;
 
     if ((m = /^\/trash\/([^/]+)\/([^/]+)(\/restore)?$/.exec(p))) {
@@ -1269,13 +1290,13 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
 
     if (p === '/sectors/departements' && method === 'GET') {
       if (!admin()) return;
-      return json(200, { items: DEPARTEMENTS.map((d) => ({ code: d.code, name: d.name, region_name: d.region_name })) });
+      return json(200, { items: DEPARTEMENTS.filter((d) => state.territory.includes(d.code)).map((d) => ({ code: d.code, name: d.name, region_name: d.region_name })) });
     }
     if (p === '/sectors/communes' && method === 'GET') {
       if (!admin()) return;
       if (state.geoDown) return problem(503, 'geo_unavailable');
       const term = norm(q.get('q') ?? '');
-      const hits = PLACES.filter((pl) => (/^\d{5}$/.test(term) ? `${pl[2]}000` === term : term.length >= 2 && norm(pl[0]).includes(term)));
+      const hits = PLACES.filter((pl) => state.territory.includes(pl[2])).filter((pl) => (/^\d{5}$/.test(term) ? `${pl[2]}000` === term : term.length >= 2 && norm(pl[0]).includes(term)));
       return json(200, { items: hits.map((pl) => ({ code: pl[1], name: pl[0], postal_codes: [`${pl[2]}000`], departement_code: pl[2], departement_name: DEPARTEMENTS.find((d) => d.code === pl[2])?.name ?? null })) });
     }
     if (p === '/sectors/preview' && method === 'POST') {
@@ -1376,6 +1397,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (q.get('sector_id')) items = items.filter((o) => o.sector_id === q.get('sector_id'));
       if (q.get('region')) items = items.filter((o) => o.region_code === q.get('region'));
       if (list('departement').length) items = items.filter((o) => list('departement').includes(o.departement_code));
+      if (q.get('territory')) items = items.filter((o) => isOutside(o) === (q.get('territory') === 'out'));
       if (list('sex').length) items = items.filter((o) => list('sex').includes(o.sex));
       if (list('tag_status').length) items = items.filter((o) => list('tag_status').includes(o.tag_status));
       if (q.get('tag')) items = items.filter((o) => `${o.wing_tag_code ?? ''} ${o.ring_number ?? ''}`.toLowerCase().includes(q.get('tag').toLowerCase()));
@@ -1400,6 +1422,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (q.get('sector_id')) items = items.filter((n) => n.sector_id === q.get('sector_id'));
       if (q.get('region')) items = items.filter((n) => n.region_code === q.get('region'));
       if (list('departement').length) items = items.filter((n) => list('departement').includes(n.departement_code));
+      if (q.get('territory')) items = items.filter((n) => isOutside(n) === (q.get('territory') === 'out'));
       if (list('habitat').length) items = items.filter((n) => list('habitat').includes(n.habitat));
       if (list('protection_method').length) items = items.filter((n) => list('protection_method').includes(n.protection_method));
       if (list('farmer_agreement').length) items = items.filter((n) => list('farmer_agreement').includes(n.farmer_agreement));
@@ -1426,6 +1449,21 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
   function recoveryCodes() {
     return Array.from({ length: 10 }, (_, i) => `${['A7K2M', 'Q9XLD', 'R4T8W', 'B3N6P', 'Z5C1H', 'J8V2F', 'T6Y4G', 'M2D9S', 'L7E3U', 'W1X5K'][i]}-${['9PLD2', '4HFE7', 'K2M8Q', '6TRB3', 'X9CJ1', 'N5WZ4', 'D8GV6', 'P3YA2', 'S7UH9', 'F4EL5'][i]}`);
   }
+  const territorySorted = (codes) => [...codes].sort();
+  const territoryLabel = (codes) => territorySorted(codes).map((c) => DEPARTEMENTS.find((d) => d.code === c)?.name ?? c).join(', ');
+  const territoryView = (codes) => ({ departements: territorySorted(codes), label_fr: territoryLabel(codes) });
+  const isOutside = (rec, codes = state.territory) => !codes.includes(rec.departement_code);
+  const outsideCounts = (codes) => ({
+    nests: state.nests.filter((n) => !n.deleted_at && isOutside(n, codes)).length,
+    observations: state.observations.filter((o) => !o.deleted_at && isOutside(o, codes)).length,
+  });
+  const territoryBody = (codes) => ({ ...territoryView(codes), outside: outsideCounts(codes), current: territoryView(state.territory) });
+  function guardTerritory(lat, lon, previous) {
+    const dep = nearestDep(lat, lon);
+    if (previous !== undefined && previous === dep) return null;
+    if (state.territory.includes(dep)) return null;
+    return { status: 422, code: 'outside_territory', detail: `Hors du territoire suivi : ${territoryLabel(state.territory)}` };
+  }
   function referenceBody() {
     return {
       privacy_policy_version: '2026-12-01', data_controller: 'Association fictive de démonstration', privacy_contact_email: 'privacy@example.test',
@@ -1439,7 +1477,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       report_reasons: TABLES.report_reasons, species: TABLES.species, sexes: TABLES.sexes, breeding_indices: TABLES.breeding_indices, tag_statuses: TABLES.tag_statuses,
       nest_statuses: TABLES.nest_statuses, nest_status_transitions: TABLES.nest_status_transitions, sheet_types: TABLES.sheet_types, nest_types: TABLES.nest_types, habitats: TABLES.habitats,
       protection_methods: TABLES.protection_methods, adult_identities: TABLES.adult_identities, chick_sexes: TABLES.chick_sexes, farmer_agreements: TABLES.farmer_agreements,
-      wing_age_table: TABLES.wing_age_table, departements: DEPARTEMENTS,
+      wing_age_table: TABLES.wing_age_table, departements: DEPARTEMENTS, territory: territoryView(state.territory),
     };
   }
 
@@ -1484,6 +1522,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       for (let i = 0; i < ring.length - 1; i++) a += ring[i][0] * 111.32 * Math.cos((lat0 * Math.PI) / 180) * ring[i + 1][1] * 110.57 - ring[i + 1][0] * 111.32 * Math.cos((lat0 * Math.PI) / 180) * ring[i][1] * 110.57;
       return sum + Math.abs(a) / 2;
     }, 0);
+  const outsideZone = () => ({ status: 422, code: 'outside_territory', more: { detail: `Hors du territoire suivi : ${territoryLabel(state.territory)}` } });
   function resolveZone(source) {
     const invalid = (message) => ({ status: 422, code: 'validation', more: { errors: [{ field: 'source', message }] } });
     const polys = [];
@@ -1496,6 +1535,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     for (const d of source.departements ?? []) {
       const ref = DEPARTEMENTS.find((x) => x.code === d.code);
       if (!ref || !DEP_BOX[d.code]) return { error: invalid(`unknown departement ${d.code}`) };
+      if (!state.territory.includes(ref.code)) return { error: outsideZone() };
       deps.push({ code: ref.code, name: ref.name });
       polys.push(rect(DEP_BOX[d.code]));
     }
@@ -1505,6 +1545,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       for (const c of source.communes) {
         const pl = PLACES.find((x) => x[1] === c.code);
         if (!pl) return { error: invalid(`unknown commune ${c.code}`) };
+        if (!state.territory.includes(pl[2])) return { error: outsideZone() };
         coms.push({ code: pl[1], name: pl[0] });
         polys.push(rect([pl[4] - 0.04, pl[3] - 0.03, pl[4] + 0.04, pl[3] + 0.03]));
       }
@@ -1608,7 +1649,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     derive(o);
     o.updated_at = now();
   }
-  const nearestDep = depOf;
+  const nearestDep = (lat, lon) => (lat >= 49.0 && lon >= 5.95 ? '57' : lat >= 48.4 && lon < 3.5 ? '75' : depOf(lat, lon));
   const NEST_DEFAULTS = { sheet_type: 'NID', nest_type: 'birth', status: 'located', harvest_precision: 'exact', drone_used: false, drone_flights: 0, protection_method: 'NON', stakes: false, protection_moves: [], male_identity: 'unknown', male_melanistic: false, female_identity: 'unknown', female_melanistic: false, farmer_agreement: 'pending', protection_moves_total_m: 0 };
   function createNest(b) {
     const t = now();
@@ -1668,6 +1709,10 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     if (op.op === 'create') {
       if (rec) return { index, id: op.id, status: 'applied', record: project(rec) };
       const input = { ...(op.changes ?? {}), id: op.id };
+      if ((op.type === 'observation' || op.type === 'nest') && typeof input.lat === 'number' && typeof input.lon === 'number') {
+        const refused = guardTerritory(input.lat, input.lon);
+        if (refused) return fail('invalid', refused.code, { detail: refused.detail });
+      }
       if (op.type === 'observation') {
         const bad = validateObs(input);
         if (bad) return fail('invalid', 'validation');

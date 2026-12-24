@@ -9,4 +9,5 @@ pub mod project;
 pub mod reference;
 pub mod spec;
 pub mod store;
+pub mod territory;
 pub mod time;

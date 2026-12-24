@@ -1,4 +1,5 @@
 import 'package:flutter_map/flutter_map.dart';
+import '../../core/reference/territory.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -83,7 +84,9 @@ class LocationPickerScreen extends ConsumerStatefulWidget {
 
 class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
   final _controller = MapController();
-  late LatLng _center = widget.args?.initial ?? defaultMapCenter;
+  late LatLng _center = widget.args?.initial ??
+      ref.read(territoryBoundsProvider)?.center ??
+      defaultMapCenter;
 
   @override
   void dispose() {

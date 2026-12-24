@@ -54,6 +54,8 @@
     type ObservationRecord,
   } from './observation';
   import PointMap from './PointMap.svelte';
+  import TerritoryWarning from './TerritoryWarning.svelte';
+  import { loadGazetteer, type Gazetteer } from './places';
   import { loadFullReference, toOptions, type FullReference } from './refdata';
   import { TID } from './testids';
 
@@ -103,7 +105,14 @@
     if (ring !== draft.ring) draft.ring = ring;
   });
 
+  let gazetteer = $state<Gazetteer | null>(null);
+  const positionDepartement = $derived(draft.position && gazetteer ? (gazetteer.lookup(draft.position.lat, draft.position.lon)?.commune.departement.code ?? null) : null);
+
   onMount(() => {
+    loadGazetteer().then(
+      (g) => (gazetteer = g),
+      () => {},
+    );
     loadFullReference().then(
       (r) => {
         ref = r;
@@ -357,6 +366,7 @@
             <CoordinateField label="Position" bind:value={draft.position} required error={errors.position} help="Cliquez sur la carte ou saisissez : 48.68, 5.89 · 48.68N 5.89E · 48°40'48&quot;N 5°53'24&quot;E" testid={TID.obs.position} />
             <Button size="sm" icon={ClipboardPasteIcon} onclick={pastePosition}>Coller</Button>
           </div>
+          <TerritoryWarning departement={positionDepartement} testid={TID.obs.outsideTerritory} />
           <div class="two">
             <DateField label="Date" bind:value={draft.date} required error={errors.date} testid={TID.obs.date} max={todayLocal()} />
             <TimeField label="Heure" bind:value={draft.time} required error={errors.time} testid={TID.obs.time} />
