@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/strings.g.dart';
 import '../qa/qa_id.dart';
 import '../reference/labels.dart';
+import '../reference/territory.dart';
 import '../sync/pending_items.dart';
+import '../sync/sync_service.dart' show outsideTerritoryCode;
 import '../sync/sync_engine.dart';
 import '../sync/video_messages.dart';
 import '../sync/video_progress.dart';
@@ -67,7 +69,7 @@ class SyncQueueSheet extends ConsumerWidget {
   }
 }
 
-class _Row extends StatelessWidget {
+class _Row extends ConsumerWidget {
   const _Row({required this.item, this.fraction});
 
   final PendingItem item;
@@ -93,7 +95,7 @@ class _Row extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final sb = context.sb;
     final c = sb.colors;
     final error = item.error;
@@ -104,6 +106,8 @@ class _Row extends StatelessWidget {
           : t.sync.video_progress(percent: (fraction! * 100).round());
     } else if (item.kind == PendingKind.video) {
       state = videoRefusalMessage(error);
+    } else if (error == outsideTerritoryCode) {
+      state = t.places.refused(territory: ref.watch(territoryProvider).label);
     } else {
       state = t.sync.item_error(message: error);
     }

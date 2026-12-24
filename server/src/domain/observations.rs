@@ -247,7 +247,7 @@ pub async fn write_with(
         }
     }
     let existing = sqlx::query(
-        "SELECT author_id, updated_at, created_at, deleted_at FROM observations WHERE id = ?",
+        "SELECT author_id, updated_at, created_at, deleted_at, departement_code FROM observations WHERE id = ?",
     )
     .bind(&id)
     .fetch_optional(&mut *tx)
@@ -285,6 +285,15 @@ pub async fn write_with(
         &mut tx,
         vals["lat"].as_f64().unwrap_or(0.0),
         vals["lon"].as_f64().unwrap_or(0.0),
+    )
+    .await?;
+    let previous = existing
+        .as_ref()
+        .map(|r| r.get::<Option<String>, _>("departement_code"));
+    super::territory::guard(
+        &mut tx,
+        placement.departement_code.as_deref(),
+        previous.as_ref().map(|p| p.as_deref()),
     )
     .await?;
     let seq = db::next_seq(&mut tx).await?;

@@ -62,6 +62,7 @@ Widget appWith(
   SessionState? session,
   bool onboardingPrompts = false,
   List<Override> extra = const [],
+  bool fitTerritory = false,
 }) {
   LocaleSettings.setLocale(AppLocale.fr);
   final dio = buildDio('http://test.local')
@@ -73,6 +74,7 @@ Widget appWith(
           db,
           session: session ?? const SessionSignedIn(testUser),
           onboardingPrompts: onboardingPrompts,
+          fitTerritory: fitTerritory,
         ),
         dioProvider.overrideWithValue(dio),
         ...extra,

@@ -13,6 +13,13 @@ describe('where', () => {
     );
   });
 
+  it('restricts to the territory, or to what lies outside it', () => {
+    const f: Filters = { ...NO_FILTERS, territory: ['54', '55'] };
+    expect(where(f, 'obs')).toBe("WHERE departement_code IN ('54', '55')");
+    expect(where({ ...f, outside: true }, 'nests')).toBe("WHERE (departement_code IS NULL OR departement_code NOT IN ('54', '55'))");
+    expect(where({ ...NO_FILTERS, territory: [] }, 'obs')).toBe('');
+  });
+
   it('uses the right year column per source', () => {
     expect(where({ ...NO_FILTERS, year: 2024 }, 'obs')).toBe('WHERE year = 2024');
   });

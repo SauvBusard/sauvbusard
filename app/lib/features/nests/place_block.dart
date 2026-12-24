@@ -6,6 +6,7 @@ import '../../i18n/strings.g.dart';
 import 'nest_draft.dart';
 import 'nests_keys.dart';
 import 'place_autofill.dart';
+import 'territory_notice.dart';
 
 class PlaceBlock extends StatelessWidget {
   const PlaceBlock({
@@ -17,6 +18,7 @@ class PlaceBlock extends StatelessWidget {
     required this.onlineError,
     required this.onFill,
     required this.onOnline,
+    required this.territoryLabel,
   });
 
   final NestDraft draft;
@@ -26,6 +28,7 @@ class PlaceBlock extends StatelessWidget {
   final String? onlineError;
   final VoidCallback onFill;
   final VoidCallback onOnline;
+  final String territoryLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +41,7 @@ class PlaceBlock extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        TerritoryNotice(lat: draft.lat, lon: draft.lon),
         if (found != null && autofill.differs(draft)) ...[
           if (insee.toUpperCase() != found.commune.insee)
             Text(p.differs(commune: found.commune.label), style: muted),
@@ -56,7 +60,7 @@ class PlaceBlock extends StatelessWidget {
           SbNotice(
             kind: SbNoticeKind.info,
             qaKey: NestsKeys.formPlaceOutOfArea,
-            message: p.out_of_area,
+            message: p.out_of_area(territory: territoryLabel),
           ),
           const SizedBox(height: 8),
           Align(

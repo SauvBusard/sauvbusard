@@ -15,7 +15,7 @@
   import { densitySql, GRID_DEG, nestPointsSql, rateBySql, sampleSql } from '../../../lib/opendata/queries';
   import { currentFilters, scope, setCross } from '../../../lib/opendata/scope.svelte';
   import { subtitleOf } from '../../../lib/opendata/scopeLabel';
-  import { departementLabel, snapshot } from '../../../lib/opendata/snapshot.svelte';
+  import { catalogDepartements, departementLabel, snapshot } from '../../../lib/opendata/snapshot.svelte';
   import { LOW_NESTS, MIN_N } from '../../../lib/opendata/stats';
   import { formatDate, formatInt, formatNumber } from '../../../lib/ui/format';
   import MapSvg, { type MapCell, type MapDot, type MapShape } from './MapSvg.svelte';
@@ -78,8 +78,8 @@
     const focusCodes = new Set<string>();
     if (scope.cross.departement) focusCodes.add(scope.cross.departement);
     else if (scope.departement) focusCodes.add(scope.departement);
-    else if (scope.region) for (const d of snapshot.catalog?.departements ?? []) if (d.region === scope.region) focusCodes.add(d.value);
-    else for (const d of snapshot.catalog?.departements ?? []) focusCodes.add(d.value);
+    else if (scope.region) for (const d of catalogDepartements(scope.outside)) if (d.region === scope.region) focusCodes.add(d.value);
+    else for (const d of catalogDepartements(scope.outside)) focusCodes.add(d.value);
     if (focusCodes.size === 0) for (const z of depZones) focusCodes.add(z.code);
 
     const b = emptyBounds();

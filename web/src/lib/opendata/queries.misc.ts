@@ -8,9 +8,9 @@ FROM chicks JOIN nests USING (nest_id) ${where(f, 'nests', { allYears: true, ext
 GROUP BY ALL HAVING n > 0 ORDER BY species, year`;
 }
 
-export function melanisticSql(f: Filters): string {
-  return `SELECT region_code AS key, (count(*) FILTER (WHERE melanistic))::BIGINT AS k, count(*)::BIGINT AS n
-FROM observations ${where({ ...f, species: [] }, 'obs', { allYears: true, extra: ["species = 'pygargus'", 'melanistic IS NOT NULL', 'region_code IS NOT NULL'] })}
+export function melanisticSql(f: Filters, by: 'region_code' | 'departement_code' = 'region_code'): string {
+  return `SELECT ${by} AS key, (count(*) FILTER (WHERE melanistic))::BIGINT AS k, count(*)::BIGINT AS n
+FROM observations ${where({ ...f, species: [] }, 'obs', { allYears: true, extra: ["species = 'pygargus'", 'melanistic IS NOT NULL', `${by} IS NOT NULL`] })}
 GROUP BY 1 ORDER BY n DESC, key`;
 }
 

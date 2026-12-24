@@ -18,7 +18,13 @@ pub async fn health(State(state): State<AppState>) -> ApiResult<Json<Value>> {
 }
 
 pub async fn reference(State(state): State<AppState>) -> Json<Value> {
-    Json((*state.reference).clone())
+    let mut v = (*state.reference).clone();
+    if let Ok(mut conn) = state.pool.acquire().await
+        && let Ok(codes) = crate::domain::territory::active(&mut conn).await
+    {
+        v["territory"] = crate::domain::territory::payload(&codes);
+    }
+    Json(v)
 }
 
 fn labels(codes: Codes) -> Value {

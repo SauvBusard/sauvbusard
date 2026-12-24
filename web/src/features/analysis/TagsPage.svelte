@@ -12,9 +12,9 @@
   import { liveQuery } from '../../lib/opendata/liveQuery.svelte';
   import { melanisticSql, sexRatioSql } from '../../lib/opendata/queries.misc';
   import { tagSearchSql } from '../../lib/opendata/queries';
-  import { currentFilters } from '../../lib/opendata/scope.svelte';
+  import { currentFilters, scope } from '../../lib/opendata/scope.svelte';
   import { subtitleOf } from '../../lib/opendata/scopeLabel';
-  import { codeLabel, departementLabel, snapshot } from '../../lib/opendata/snapshot.svelte';
+  import { catalogRegions, codeLabel, departementLabel, snapshot } from '../../lib/opendata/snapshot.svelte';
   import { rateChartSpec, rateItems } from '../../lib/opendata/charts';
   import { formatDate, formatInt } from '../../lib/ui/format';
   import { TID } from './testids';
@@ -33,7 +33,8 @@
   const cat = $derived(snapshot.catalog);
 
   const sex = liveQuery<{ species: string; year: number; k: number; n: number }>(() => sexRatioSql(filters));
-  const mel = liveQuery<{ key: string; k: number; n: number }>(() => melanisticSql(filters));
+  const byDepartement = $derived(catalogRegions(scope.outside).length <= 1);
+  const mel = liveQuery<{ key: string; k: number; n: number }>(() => melanisticSql(filters, byDepartement ? 'departement_code' : 'region_code'));
 
   async function search(event: SubmitEvent) {
     event.preventDefault();
@@ -78,10 +79,10 @@
   );
   const melSpec = $derived(
     rateChartSpec({
-      title: 'Part des busards cendrés mélaniques, par région',
+      title: `Part des busards cendrés mélaniques, par ${byDepartement ? 'département' : 'région'}`,
       subtitle: subtitleOf(filters, cat, [{ label: 'observations de busards cendrés', value: mel.rows.reduce((s, r) => s + r.n, 0) }], generated, { year: false }),
-      firstColumn: 'Région',
-      items: rateItems(mel.rows.map((r) => ({ key: r.key, label: cat?.regions.find((o) => o.value === r.key)?.label ?? r.key, k: r.k, n: r.n }))),
+      firstColumn: byDepartement ? 'Département' : 'Région',
+      items: rateItems(mel.rows.map((r) => ({ key: r.key, label: byDepartement ? departementLabel(r.key) : (cat?.regions.find((o) => o.value === r.key)?.label ?? r.key), k: r.k, n: r.n }))),
       names: { k: 'Mélaniques', n: 'Observations (n)', rate: 'Part de mélaniques' },
       xLabel: 'Part des observations, intervalle de Wilson à 95 %',
     }),

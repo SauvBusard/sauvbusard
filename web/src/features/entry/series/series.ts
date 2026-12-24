@@ -552,7 +552,7 @@ export interface BatchResult {
   index: number;
   id: string;
   status: 'applied' | 'stale' | 'forbidden' | 'invalid' | 'not_found';
-  error?: { title?: string; detail?: string; errors?: { field: string; message: string }[] };
+  error?: { code?: string; title?: string; detail?: string; errors?: { field: string; message: string }[] };
 }
 
 const SERVER_FIELD: Record<string, FieldKey> = {
@@ -575,6 +575,9 @@ export function mapResult(result: BatchResult): { serverErrors: Partial<Record<F
     const key = SERVER_FIELD[e.field];
     if (key) serverErrors[key] = fieldMessage(e.message);
     else loose.push(fieldMessage(e.message));
+  }
+  if (result.error?.code === 'outside_territory') {
+    loose.push(`${result.error.detail ?? 'Hors du territoire suivi'}. Corrigez la position de cette ligne, ou demandez à un administrateur d’étendre le territoire.`);
   }
   if (!Object.keys(serverErrors).length && !loose.length) {
     const fallback: Record<string, string> = {

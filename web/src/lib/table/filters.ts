@@ -1,6 +1,8 @@
 import { fieldLabel } from '../glossary';
 import type { Query } from '../api';
-import { fullReference, speciesLabel } from './reference.svelte';
+import { fullReference, speciesLabel, territoryDepartements, territoryRegions } from './reference.svelte';
+import { gradeAtLeast } from '../session/grades';
+import { session } from '../session/index.svelte';
 import { TAG_STATUS_LABELS } from './tagstatus';
 import { sectorName } from './sectors.svelte';
 
@@ -21,6 +23,7 @@ export interface FilterDef {
   options?: () => FilterOption[];
   load?: () => Promise<FilterOption[]>;
   valid?: (value: string) => boolean;
+  available?: () => boolean;
   toApi: (value: string, out: Query) => void;
   chip: (value: string) => string;
 }
@@ -35,20 +38,7 @@ const SEXES = ['male', 'female', 'pair', 'immature', 'female_type', 'unknown'];
 const TAG_STATUSES = ['no', 'unread', 'read', 'undefined'];
 const AGREEMENTS = ['yes', 'no', 'pending'];
 
-const REGIONS: FilterOption[] = [
-  { value: '44', label: 'Grand Est' },
-  { value: '11', label: 'Île-de-France' },
-  { value: '24', label: 'Centre-Val de Loire' },
-  { value: '27', label: 'Bourgogne-Franche-Comté' },
-  { value: '28', label: 'Normandie' },
-  { value: '32', label: 'Hauts-de-France' },
-  { value: '52', label: 'Pays de la Loire' },
-  { value: '53', label: 'Bretagne' },
-  { value: '75', label: 'Nouvelle-Aquitaine' },
-  { value: '76', label: 'Occitanie' },
-  { value: '84', label: 'Auvergne-Rhône-Alpes' },
-  { value: '93', label: 'Provence-Alpes-Côte d’Azur' },
-];
+const regionOptions = (): FilterOption[] => territoryRegions().map((r) => ({ value: r.code, label: r.name }));
 
 const LABELS_FALLBACK: Record<string, string> = {
   suspected: 'Nid supposé',
@@ -115,7 +105,7 @@ const speciesOptions = () =>
   SPECIES.map((c) => ({ value: c, label: speciesLabel(c) }));
 
 const departementOptions = (): FilterOption[] =>
-  (fullReference.value?.departements ?? []).map((d) => ({ value: d.code, label: `${d.code}${d.label_fr || d.name ? ` – ${d.label_fr ?? d.name}` : ''}` }));
+  territoryDepartements().map((d) => ({ value: d.code, label: `${d.code}${d.label_fr || d.name ? ` – ${d.label_fr ?? d.name}` : ''}` }));
 
 const species = multi('species', 'esp', 'Espèce', 'species', speciesOptions, SPECIES);
 
@@ -159,12 +149,26 @@ const region: FilterDef = {
   param: 'reg',
   label: 'Région',
   kind: 'select',
-  options: () => REGIONS,
-  valid: (v) => REGIONS.some((r) => r.value === v),
+  options: regionOptions,
+  available: () => territoryRegions().length > 1,
+  valid: (v) => CODE.test(v),
   toApi: (value, out) => {
     out.region = value;
   },
-  chip: (value) => `Région : ${labelFor(() => REGIONS, value)}`,
+  chip: (value) => `Région : ${labelFor(regionOptions, value)}`,
+};
+
+const outside: FilterDef = {
+  key: 'outside',
+  param: 'hors',
+  label: 'Hors territoire',
+  kind: 'toggle',
+  available: () => gradeAtLeast(session.me, 'data_manager'),
+  valid: (v) => v === '1',
+  toApi: (_v, out) => {
+    out.territory = 'out';
+  },
+  chip: () => 'Hors territoire',
 };
 
 const sector: FilterDef = {
@@ -257,9 +261,9 @@ const habitat = multi('habitat', 'culture', fieldLabel('habitat'), 'habitat', fr
 const protection = multi('protection', 'protection', 'Protection', 'protection_method', fromRef((r) => r.protection_methods, []), null);
 const agreement = multi('agreement', 'accord', 'Accord agriculteur', 'farmer_agreement', fromRef((r) => r.farmer_agreements, AGREEMENTS), AGREEMENTS);
 
-export const OBSERVATION_FILTERS: FilterDef[] = [species, year, dates, indice, tagStatus, sex, departement, region, sector, tag, author, mine, medias];
+export const OBSERVATION_FILTERS: FilterDef[] = [species, year, dates, indice, tagStatus, sex, departement, region, outside, sector, tag, author, mine, medias];
 
-export const NEST_FILTERS: FilterDef[] = [year, species, status, sector, departement, region, habitat, protection, agreement, tag, author, mine];
+export const NEST_FILTERS: FilterDef[] = [year, species, status, sector, departement, region, outside, habitat, protection, agreement, tag, author, mine];
 
 export function filtersFor(kind: ListEntity): FilterDef[] {
   return kind === 'observations' ? OBSERVATION_FILTERS : NEST_FILTERS;

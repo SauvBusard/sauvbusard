@@ -100,7 +100,7 @@
 
   const addItems = $derived<MenuItem[]>(
     defs
-      .filter((d) => values[d.key] === undefined)
+      .filter((d) => values[d.key] === undefined && (d.available?.() ?? true))
       .map((d) => ({ id: d.key, label: d.label, testid: FILTERS.option(`add.${d.key}`), onselect: () => addFilter(d) })),
   );
 

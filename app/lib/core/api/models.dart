@@ -1,3 +1,5 @@
+import '../reference/territory.dart' show Territory;
+
 enum AccountStatus {
   pending,
   active,
@@ -438,6 +440,7 @@ class Reference {
     required this.nestStatusTransitions,
     required this.departements,
     required this.raw,
+    this.territory = Territory.fallback,
     this.membershipCard = const MembershipCardPolicy(),
   });
 
@@ -464,6 +467,7 @@ class Reference {
           Departement.fromJson(d as Map<String, dynamic>),
       ],
       raw: json,
+      territory: Territory.fromJson(json['territory']),
       membershipCard: MembershipCardPolicy.fromJson(
         json['membership_card'] as Map<String, dynamic>?,
       ),
@@ -481,6 +485,7 @@ class Reference {
   final Map<String, List<String>> nestStatusTransitions;
   final List<Departement> departements;
   final Map<String, dynamic> raw;
+  final Territory territory;
 }
 
 class Departement {

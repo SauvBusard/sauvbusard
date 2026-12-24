@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:sauvbusard/core/reference/territory.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/device/connectivity_service.dart';
 import 'package:sauvbusard/core/device/external_navigator.dart';
@@ -149,6 +151,29 @@ void main() {
     await tapKey(tester, MapKeys.marker('NEST_A'));
     expect(find.textContaining('Position exacte'), findsOneWidget);
 
+    await disposeApp(tester);
+  });
+
+  testWidgets('the map opens fitted on the active territory', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final bounds = LatLngBounds(const LatLng(48.0, 5.0), const LatLng(49.0, 6.0));
+    await tester.pumpWidget(
+      appWith(
+        db,
+        _online,
+        fitTerritory: true,
+        extra: [territoryBoundsProvider.overrideWithValue(bounds)],
+      ),
+    );
+    await settle(tester);
+    final camera = MapCamera.of(
+      tester.element(find.byType(MobileLayerTransformer).first),
+    );
+    expect(camera.center.latitude, closeTo(48.5, 0.2));
+    expect(camera.center.longitude, closeTo(5.5, 0.2));
+    expect(camera.visibleBounds.contains(const LatLng(48.0, 5.0)), isTrue);
+    expect(camera.visibleBounds.contains(const LatLng(49.0, 6.0)), isTrue);
     await disposeApp(tester);
   });
 

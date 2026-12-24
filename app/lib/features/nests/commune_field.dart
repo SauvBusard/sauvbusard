@@ -16,8 +16,10 @@ class CommuneField extends StatefulWidget {
     required this.commune,
     required this.auto,
     required this.onPick,
+    this.departements,
   });
 
+  final Set<String>? departements;
   final Gazetteer? gazetteer;
   final String insee;
   final Commune? commune;
@@ -38,7 +40,7 @@ class _CommuneFieldState extends State<CommuneField> {
       context: context,
       title: t.places.commune,
       scrollable: false,
-      builder: (_) => _CommuneSearch(gazetteer: g),
+      builder: (_) => _CommuneSearch(gazetteer: g, departements: widget.departements),
     );
     if (picked != null) widget.onPick(picked.insee);
   }
@@ -106,9 +108,10 @@ class _CommuneFieldState extends State<CommuneField> {
 }
 
 class _CommuneSearch extends StatefulWidget {
-  const _CommuneSearch({required this.gazetteer});
+  const _CommuneSearch({required this.gazetteer, this.departements});
 
   final Gazetteer gazetteer;
+  final Set<String>? departements;
 
   @override
   State<_CommuneSearch> createState() => _CommuneSearchState();
@@ -136,7 +139,11 @@ class _CommuneSearchState extends State<_CommuneSearch> {
   Widget build(BuildContext context) {
     final c = context.sb.colors;
     final p = t.places;
-    final hits = widget.gazetteer.search(_query, limit: 30);
+    final hits = widget.gazetteer.search(
+      _query,
+      limit: 30,
+      departements: widget.departements,
+    );
     final names = <String, int>{};
     for (final h in hits) {
       names[h.name] = (names[h.name] ?? 0) + 1;

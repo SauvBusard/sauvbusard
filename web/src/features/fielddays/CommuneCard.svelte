@@ -5,7 +5,8 @@
   import TextField from '../../lib/ui/TextField.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import Section from '../account/Section.svelte';
-  import { communeLabel, loadGazetteer, type Commune, type Gazetteer } from '../entry/places';
+  import { communeLabel, loadGazetteer, searchInTerritory, type Commune, type Gazetteer } from '../entry/places';
+  import { fullReference, loadFullReference } from '../../lib/table/reference.svelte';
   import { setHomeCommune } from './api';
   import { COMMUNE_HELP } from './logic';
   import { TID } from './testids';
@@ -17,9 +18,10 @@
   let error = $state<string | null>(null);
 
   const home = $derived(session.me?.home_commune ?? null);
-  const options = $derived(gazetteer ? gazetteer.search(query) : []);
+  const options = $derived(gazetteer && fullReference.status !== 'loading' ? searchInTerritory(gazetteer, query) : []);
 
   onMount(() => {
+    void loadFullReference();
     loadGazetteer().then(
       (g) => (gazetteer = g),
       () => (loadFailed = true),

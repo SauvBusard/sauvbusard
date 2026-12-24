@@ -13,6 +13,8 @@ export interface Filters {
   departement: string;
   sector: string;
   cross: Cross;
+  territory?: string[];
+  outside?: boolean;
 }
 
 export const NO_FILTERS: Filters = { year: null, species: [], region: '', departement: '', sector: '', cross: {} };
@@ -44,6 +46,10 @@ export function where(f: Filters, source: Source, opts: WhereOptions = {}): stri
   if (f.region) parts.push(`region_code = ${lit(f.region)}`);
   if (f.departement && !opts.ignoreDepartement) parts.push(`departement_code = ${lit(f.departement)}`);
   if (f.sector) parts.push(`sector_id = ${lit(f.sector)}`);
+  if (f.territory?.length) {
+    const list = f.territory.map(lit).join(', ');
+    parts.push(f.outside ? `(departement_code IS NULL OR departement_code NOT IN (${list}))` : `departement_code IN (${list})`);
+  }
   const { week, habitat, departement } = f.cross;
   if (week && !ignore.includes('week')) parts.push(`${col.week} BETWEEN ${Math.trunc(week[0])} AND ${Math.trunc(week[1])}`);
   if (habitat && source === 'nests' && !ignore.includes('habitat')) parts.push(`habitat = ${lit(habitat)}`);

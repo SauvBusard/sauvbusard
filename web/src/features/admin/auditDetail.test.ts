@@ -68,3 +68,16 @@ describe('auditDetail', () => {
     expect(EVENT_SHORT.membership_card_viewed).toBeUndefined();
   });
 });
+
+describe('territory journal entry', () => {
+  it('describes the change in French', () => {
+    expect(EVENT_SHORT.territory_updated).toBe('Territoire suivi modifié');
+    expect(EVENT_LABEL.territory_updated).toBe('a modifié le territoire suivi');
+    expect(auditDetail({ from: ['54', '55', '88'], to: ['54', '55'], outside_nests: 3, outside_observations: 12 }, { action: 'territory_updated' })).toEqual([
+      { key: 'from', label: 'Avant', value: '54, 55, 88' },
+      { key: 'to', label: 'Après', value: '54, 55' },
+      { key: 'outside_nests', label: 'Nids hors territoire', value: '3' },
+      { key: 'outside_observations', label: 'Observations hors territoire', value: '12' },
+    ]);
+  });
+});

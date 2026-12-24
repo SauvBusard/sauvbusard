@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { communeLabel, decodeGazetteer, distanceLabel, gunzip } from './places';
+import { fullReference, resetFullReference, type FullReference } from '../../lib/table/reference.svelte';
+import { communeLabel, decodeGazetteer, distanceLabel, gunzip, searchInTerritory } from './places';
 
 const g = decodeGazetteer(await gunzip(new Blob([readFileSync(new URL('./geodata/places.bin.gz', import.meta.url))])));
 
@@ -111,5 +112,18 @@ describe('commune centroid', () => {
       expect(p.lon).toBeGreaterThan(4.5);
       expect(p.lon).toBeLessThan(7.5);
     }
+  });
+});
+
+describe('commune search in the territory', () => {
+  const neighbour = g.communes.find((c) => !c.core && c.departement.code === '57')!;
+  const name = neighbour.name.slice(0, 5);
+  it('drops communes of the neighbouring départements while a territory is set', () => {
+    fullReference.value = { territory: { departements: ['54', '55', '88'], label_fr: '' } } as unknown as FullReference;
+    expect(searchInTerritory(g, name, 50).every((c) => ['54', '55', '88'].includes(c.departement.code))).toBe(true);
+    fullReference.value = { territory: { departements: ['54', '55', '88', '57'], label_fr: '' } } as unknown as FullReference;
+    expect(searchInTerritory(g, name, 500).some((c) => c.insee === neighbour.insee)).toBe(true);
+    resetFullReference();
+    expect(searchInTerritory(g, name, 500).some((c) => c.insee === neighbour.insee)).toBe(true);
   });
 });

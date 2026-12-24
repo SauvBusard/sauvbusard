@@ -22,6 +22,7 @@ export const TID = {
     saveNew: 'entry.obs.save_new',
     cancel: 'entry.obs.cancel',
     outOfFrance: 'entry.obs.out_of_france',
+    outsideTerritory: 'entry.obs.outside_territory',
     duplicates: 'entry.obs.duplicates',
   },
   nest: {
@@ -39,6 +40,7 @@ export const TID = {
     communeInsee: 'entry.nest.commune_insee',
     lieuDit: 'entry.nest.lieu_dit',
     place: 'entry.nest.place',
+    outsideTerritory: 'entry.nest.outside_territory',
     habitat: 'entry.nest.habitat',
     protection: 'entry.nest.protection_method',
     farmerAgreement: 'entry.nest.farmer_agreement',

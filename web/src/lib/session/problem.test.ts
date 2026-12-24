@@ -26,3 +26,11 @@ describe('French messages for every failure class', () => {
     expect(fieldMessage('terms_required')).toBe('Valeur invalide.');
   });
 });
+
+describe('outside territory refusal', () => {
+  it('names the territory and tells what to do next', () => {
+    const e = new ApiError(422, problem('outside_territory', 'Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges'));
+    expect(problemMessage(e)).toBe('Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges. Déplacez le repère à l’intérieur du territoire, ou demandez à un administrateur de l’étendre.');
+    expect(problemMessage(new ApiError(422, problem('outside_territory')))).toMatch(/^Hors du territoire suivi\./);
+  });
+});

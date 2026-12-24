@@ -64,8 +64,22 @@ where
     Ok(Json(value))
 }
 
-fn filter(p: &Params) -> ApiResult<Filter> {
+async fn filter(s: &AppState, p: &Params) -> ApiResult<Filter> {
+    let territory = match p.get("territory").map(String::as_str) {
+        None | Some("in") => Some(true),
+        Some("out") => Some(false),
+        Some("all") => None,
+        Some(_) => return Err(ApiError::invalid("territory", "must be in, out or all")),
+    };
+    let territory = match territory {
+        Some(inside) => {
+            let mut conn = s.pool.acquire().await?;
+            Some((crate::domain::territory::active(&mut conn).await?, inside))
+        }
+        None => None,
+    };
     Ok(Filter {
+        territory,
         year: int(p, "year")?,
         species: species(p)?,
         region: p.get("region").cloned(),
@@ -79,7 +93,7 @@ async fn summary(
     _: AuthUser,
     Query(p): Query<Params>,
 ) -> ApiResult<Json<Value>> {
-    let f = filter(&p)?;
+    let f = filter(&s, &p).await?;
     cached(&s, "summary", &p, || queries::summary(&s.pool, f)).await
 }
 
@@ -97,7 +111,7 @@ async fn areas(
     let f = Filter {
         departement: None,
         sector_id: None,
-        ..filter(&p)?
+        ..filter(&s, &p).await?
     };
     cached(&s, "areas", &p, || queries::areas(&s.pool, f, level)).await
 }
@@ -110,7 +124,7 @@ async fn years(
     let f = Filter {
         year: None,
         sector_id: None,
-        ..filter(&p)?
+        ..filter(&s, &p).await?
     };
     cached(&s, "years", &p, || queries::years(&s.pool, f)).await
 }
@@ -122,7 +136,7 @@ async fn phenology(
 ) -> ApiResult<Json<Value>> {
     let f = Filter {
         sector_id: None,
-        ..filter(&p)?
+        ..filter(&s, &p).await?
     };
     cached(&s, "phenology", &p, || queries::phenology(&s.pool, f)).await
 }
@@ -134,7 +148,7 @@ async fn habitats(
 ) -> ApiResult<Json<Value>> {
     let f = Filter {
         sector_id: None,
-        ..filter(&p)?
+        ..filter(&s, &p).await?
     };
     cached(&s, "habitats", &p, || {
         queries::breakdown(&s.pool, f, "habitat")
@@ -149,7 +163,7 @@ async fn protections(
 ) -> ApiResult<Json<Value>> {
     let f = Filter {
         sector_id: None,
-        ..filter(&p)?
+        ..filter(&s, &p).await?
     };
     cached(&s, "protections", &p, || {
         queries::breakdown(&s.pool, f, "protection_method")
@@ -165,7 +179,7 @@ async fn effort(
     let f = Filter {
         species: Vec::new(),
         sector_id: None,
-        ..filter(&p)?
+        ..filter(&s, &p).await?
     };
     cached(&s, "effort", &p, || queries::effort(&s.pool, f)).await
 }

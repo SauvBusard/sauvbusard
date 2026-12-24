@@ -719,6 +719,39 @@ Par saison (année de `day`) et secteur : journées, kilomètres comptés, heure
 |---|---|---|
 | `field_day_exists` | 409 | une autre journée hors corbeille du même auteur existe déjà à cette date (`Problem.server_record` = cette journée) |
 
+## Territoire suivi
+
+Demande du propriétaire du 2026-12-24 : réduire l'application aux départements du projet, avec la LPO Meurthe-et-Moselle, Meuse et Vosges, et laisser un administrateur l'étendre.
+
+### Réglage
+
+- Le territoire suivi est la liste des codes de département actifs, par défaut `["54","55","88"]` (Meurthe-et-Moselle, Meuse, Vosges). Stockage : `server_state`, clé `territory_departements` (migration `0027_territory.sql`, qui pose la valeur par défaut).
+- Un administrateur en session 2FA le modifie sur le site, page « Territoire suivi » (`/admin/territoire`) : liste cherchable des départements français (nom et numéro), au moins un reste coché. Avant de confirmer, la page affiche combien de nids et d'observations tomberaient hors du territoire (`GET /admin/territory?departements=…`). `PUT /admin/territory` enregistre, inscrit `territory_updated` au journal d'administration (cible `territory`, détail `from`, `to`, `outside_nests`, `outside_observations`) et vide le cache des statistiques.
+- Les clients le lisent dans `GET /reference` (`territory.departements`, `territory.label_fr`). La liste complète `departements` reste servie : elle sert au choix de l'administrateur et à nommer un département hors territoire. L'app garde le territoire avec la référence hors ligne et, à défaut, prend 54, 55 et 88.
+- Ni le snapshot ni le serveur MCP n'exposent de réglage comparable : ils ne changent pas. Le snapshot contient toutes les données ; les analyses du site limitent leur périmètre par défaut au territoire.
+
+### Règles
+
+1. Tout ce qui liste, filtre ou regroupe par géographie propose seulement les départements actifs par défaut : sélecteurs de département et de commune, carte (vue initiale et limites ajustées sur le territoire), statistiques, filtres, choix d'export, textes d'accueil.
+2. Regroupement « par région » : le territoire par défaut tient dans une seule région (Grand Est). Les clients regroupent alors « par département ». Si le territoire couvre plusieurs régions, ils regroupent par région.
+3. Création ou modification de position d'un nid ou d'une observation hors du territoire : refus 422 `outside_territory`, `Problem.detail` = « Hors du territoire suivi : {noms des départements actifs, par numéro, séparés par une virgule} ». Le département est celui de la position (`geo::locate_departement`), la commune choisie ne décide pas. Une position hors de France (aucun département) est hors territoire. Une modification qui laisse le département inchangé (même hors territoire) n'est pas refusée : la fiche reste modifiable. Les journées de terrain n'ont pas de position et ne sont pas concernées.
+4. Les clients préviennent avant l'enregistrement quand ils savent déterminer le département (données géographiques embarquées, y compris hors ligne). Une saisie hors ligne que l'app ne peut pas vérifier est gardée sur l'appareil ; si le serveur la refuse à la synchro (`status: invalid`, `error.code: outside_territory`), elle reste sur l'appareil avec une erreur explicite et la possibilité de corriger la position ou de supprimer la saisie, jamais perdue en silence.
+5. Les données existantes hors territoire ne sont jamais supprimées ni masquées à leur auteur. Elles restent lisibles, sont exclues par défaut des statistiques (`/stats/*` : `territory=in` par défaut, `out` ou `all` au choix) et des analyses du site, et les administrateurs et gestionnaires de données disposent d'un filtre « Hors territoire » (`GET /nests` et `GET /observations` avec `territory=out`). Réduire le territoire applique la même règle.
+
+### Textes
+
+| Élément | Texte |
+|---|---|
+| Titre de la page | Territoire suivi |
+| Refus (détail du problème) | Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges |
+| Filtre | Hors territoire |
+
+### Codes d'erreur
+
+| Code | HTTP | Cas |
+|---|---|---|
+| `outside_territory` | 422 | la position d'un nid ou d'une observation est hors des départements suivis (`Problem.detail` nomme le territoire) |
+
 ## Export national
 
 L'export CSV « bordereau de nids » reprend les colonnes du bordereau national (une ligne par fiche) pour rester compatible avec la centralisation existante, sans les colonnes agriculteur.

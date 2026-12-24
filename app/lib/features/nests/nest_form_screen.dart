@@ -15,6 +15,7 @@ import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
+import '../../core/reference/territory.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../capture/location_picker_screen.dart';
@@ -521,6 +522,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           onlineError: _onlineError,
           onFill: () => update(() => _runAutofill(force: true)),
           onOnline: () => _online(draft),
+          territoryLabel: ref.watch(territoryProvider).label,
         ),
         FormChoice<String>(
           qaKey: NestsKeys.formSheetType,
@@ -574,6 +576,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         ),
         CommuneField(
           gazetteer: gazetteer,
+          departements: ref.watch(territoryProvider).codes.toSet(),
           insee: draft.communeInsee,
           commune: commune,
           auto: _places.isAuto(PlaceField.commune, draft.communeInsee),

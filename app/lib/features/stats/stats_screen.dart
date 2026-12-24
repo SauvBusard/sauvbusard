@@ -10,6 +10,7 @@ import '../../core/qa/qa_id.dart';
 import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
 import '../../core/reference/reference_repository.dart';
+import '../../core/reference/territory.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../auth/members_only_notice.dart';
@@ -28,11 +29,18 @@ const _fallbackAreas = [
 ];
 
 List<({String code, String name})> _areaOptions(Reference? reference) {
-  final fromReference = reference?.departements ?? const <Departement>[];
+  final active = (reference?.territory ?? Territory.fallback).codes;
+  final fromReference = [
+    for (final d in reference?.departements ?? const <Departement>[])
+      if (active.contains(d.code)) d,
+  ];
   if (fromReference.isNotEmpty) {
     return [for (final d in fromReference) (code: d.code, name: d.name)];
   }
-  return [for (final a in _fallbackAreas) (code: a.$1, name: a.$2)];
+  return [
+    for (final a in _fallbackAreas)
+      if (active.contains(a.$1)) (code: a.$1, name: a.$2),
+  ];
 }
 
 class StatsScreen extends ConsumerWidget {

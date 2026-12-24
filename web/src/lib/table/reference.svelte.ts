@@ -35,7 +35,21 @@ export interface FullReference {
   report_reasons?: CodeLabel[];
   moderation_response_hours?: number;
   wing_age_table: WingRow[];
-  departements: { code: string; name?: string; label_fr?: string }[];
+  departements: DepartementRef[];
+  territory?: Territory;
+}
+
+export interface DepartementRef {
+  code: string;
+  name?: string;
+  label_fr?: string;
+  region_code?: string;
+  region_name?: string;
+}
+
+export interface Territory {
+  departements: string[];
+  label_fr: string;
 }
 
 export const fullReference = $state<{ value: FullReference | null; status: 'idle' | 'loading' | 'ready' | 'error' }>({
@@ -95,4 +109,32 @@ export function breedingLabel(code: number | null | undefined): string {
   if (code === null || code === undefined) return '–';
   const label = fullReference.value?.breeding_indices.find((b) => b.code === code)?.label_fr;
   return label ? `${label} · ${code}` : String(code);
+}
+
+export function territoryCodes(): string[] | null {
+  return fullReference.value?.territory?.departements ?? null;
+}
+
+export function territoryLabel(): string {
+  return fullReference.value?.territory?.label_fr ?? '';
+}
+
+export function inTerritory(code: string | null | undefined): boolean {
+  const codes = territoryCodes();
+  return codes === null || (code !== null && code !== undefined && codes.includes(code));
+}
+
+export function territoryDepartements(): DepartementRef[] {
+  const all = fullReference.value?.departements ?? [];
+  return all.filter((d) => inTerritory(d.code));
+}
+
+export function territoryRegions(): { code: string; name: string }[] {
+  const seen = new Map<string, string>();
+  for (const d of territoryDepartements()) if (d.region_code) seen.set(d.region_code, d.region_name ?? d.region_code);
+  return [...seen].map(([code, name]) => ({ code, name }));
+}
+
+export function outsideTerritoryMessage(): string {
+  return `Hors du territoire suivi : ${territoryLabel()}`;
 }

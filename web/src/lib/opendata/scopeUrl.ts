@@ -3,6 +3,7 @@ import type { Cross, Filters } from './queries';
 
 export interface ScopeState extends Filters {
   compare: boolean;
+  outside: boolean;
 }
 
 export const CROSS_LABELS: Record<keyof Cross, string> = {
@@ -67,6 +68,7 @@ export function parseScope(search: URLSearchParams, defaultYear: number | null):
     sector: code('secteur', /^[0-9a-f-]{8,40}$/),
     cross: parseCross(search.get('x')),
     compare: search.get('comparer') === '1',
+    outside: search.get('hors') === '1',
   };
 }
 
@@ -79,7 +81,8 @@ export function scopeParams(s: ScopeState, defaultYear: number | null): Record<s
     secteur: s.sector || null,
     x: formatCross(s.cross),
     comparer: s.compare ? '1' : null,
+    hors: s.outside ? '1' : null,
   };
 }
 
-export const SCOPE_KEYS = ['annee', 'esp', 'reg', 'dep', 'secteur', 'x', 'comparer'] as const;
+export const SCOPE_KEYS = ['annee', 'esp', 'reg', 'dep', 'secteur', 'x', 'comparer', 'hors'] as const;

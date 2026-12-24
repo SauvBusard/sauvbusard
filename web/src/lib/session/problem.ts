@@ -17,6 +17,7 @@ const MESSAGES: Record<string, string> = {
   network: 'Connexion impossible au serveur.',
   validation: 'Certaines valeurs sont invalides.',
   photo_quota_exceeded: 'Quota de photos atteint : supprimez d’anciennes photos (la corbeille compte aussi) puis réessayez.',
+  outside_territory: 'Hors du territoire suivi. Déplacez le repère à l’intérieur du territoire, ou demandez à un administrateur de l’étendre.',
   unavailable: 'Service momentanément indisponible.',
 };
 
@@ -87,6 +88,9 @@ export function problemMessage(error: unknown): string {
     if (error.code === 'account_rejected') {
       const reason = error.problem?.detail;
       return reason ? `Compte refusé : ${reason}` : 'Compte refusé.';
+    }
+    if (error.code === 'outside_territory') {
+      return `${error.problem?.detail ?? 'Hors du territoire suivi'}. Déplacez le repère à l’intérieur du territoire, ou demandez à un administrateur de l’étendre.`;
     }
     return messageFor(error.status, error.code);
   }

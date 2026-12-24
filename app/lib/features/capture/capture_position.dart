@@ -10,6 +10,7 @@ import '../../core/device/providers.dart';
 import '../../core/ui/map_tiles.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../nests/territory_notice.dart';
 import 'capture_controller.dart';
 import 'capture_keys.dart';
 import 'location_picker_screen.dart';
@@ -170,18 +171,25 @@ class CapturePosition extends ConsumerWidget {
       ],
     );
 
+    final notice = TerritoryNotice(lat: state.lat, lon: state.lon);
     if (stacked) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [miniMap, const SizedBox(height: 8), info],
+        children: [miniMap, const SizedBox(height: 8), info, notice],
       );
     }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(flex: 5, child: miniMap),
-        const SizedBox(width: 12),
-        Expanded(flex: 4, child: info),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(flex: 5, child: miniMap),
+            const SizedBox(width: 12),
+            Expanded(flex: 4, child: info),
+          ],
+        ),
+        notice,
       ],
     );
   }

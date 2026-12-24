@@ -36,6 +36,7 @@
   import CommuneField from './CommuneField.svelte';
   import PlaceSummary from './PlaceSummary.svelte';
   import { distanceLabel, loadGazetteer, type Gazetteer } from './places';
+  import TerritoryWarning from './TerritoryWarning.svelte';
   import { loadFullReference, toOptions, type FullReference } from './refdata';
   import { TID } from './testids';
 
@@ -296,6 +297,7 @@
           {#if draft.position && gazetteer}
             <PlaceSummary insee={draft.commune} differs={placeDiffers(auto, draft) ? auto.place : null} outOfArea={auto.outOfArea} {searching} error={onlineError} onfill={() => fill(true)} ononline={searchOnline} testid={TID.nest.place} />
           {/if}
+          <TerritoryWarning departement={draft.position ? auto.place?.commune.departement.code : null} testid={TID.nest.outsideTerritory} />
           <Combobox label={fieldLabel('habitat')} tip="habitat" help={fieldHelp('habitat')} bind:value={draft.habitat} options={habitatOptions} testid={TID.nest.habitat} />
         </section>
 

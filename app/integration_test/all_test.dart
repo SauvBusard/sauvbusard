@@ -45,6 +45,7 @@ import 'p68_field_days_test.dart' as s_p68_field_days;
 import 'p64_national_export_test.dart' as s_p64_national_export;
 import 'p70_admin_app_test.dart' as s_p70_admin_app;
 import 'p74_grades_test.dart' as s_p74_grades;
+import 'p81_territory_test.dart' as s_p81_territory;
 
 final _scenarios = <String, void Function()>{
   'p00_smoke': s_p00_smoke.main,
@@ -88,6 +89,7 @@ final _scenarios = <String, void Function()>{
   'p64_national_export': s_p64_national_export.main,
   'p70_admin_app': s_p70_admin_app.main,
   'p74_grades': s_p74_grades.main,
+  'p81_territory': s_p81_territory.main,
 };
 
 void main() {

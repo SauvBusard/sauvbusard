@@ -736,6 +736,7 @@ paths:
           in: query
           schema: { type: boolean, default: false }
         - $ref: '#/components/parameters/SectorId'
+        - $ref: '#/components/parameters/Territory'
         - name: breeding_max
           in: query
           description: Inclusive upper bound on breeding_index (`breeding_min=0&breeding_max=0` = outside breeding only)
@@ -786,7 +787,7 @@ paths:
     post:
       tags: [observations]
       operationId: createObservation
-      description: Online creation. Idempotent on `id`; an existing id owned by the caller is treated like PUT.
+      description: Online creation. Idempotent on `id`; an existing id owned by the caller is treated like PUT. 422 `outside_territory` when the position lies outside the followed territory (reference.md "Territoire suivi"); `Problem.detail` names the territory.
       requestBody:
         required: true
         content:
@@ -2388,6 +2389,7 @@ paths:
           schema: { type: boolean, default: false }
         - $ref: '#/components/parameters/Region'
         - $ref: '#/components/parameters/Departement'
+        - $ref: '#/components/parameters/Territory'
         - name: author_id
           in: query
           schema: { type: string, format: uuid }
@@ -2435,7 +2437,7 @@ paths:
     post:
       tags: [nests]
       operationId: createNest
-      description: Idempotent on `id`. Initial `status` may be any value; a status event (from null) is recorded.
+      description: Idempotent on `id`. Initial `status` may be any value; a status event (from null) is recorded. 422 `outside_territory` when the position lies outside the followed territory (reference.md "Territoire suivi"); `Problem.detail` names the territory.
       requestBody:
         required: true
         content:
@@ -3074,6 +3076,7 @@ paths:
         - $ref: '#/components/parameters/SpeciesList'
         - $ref: '#/components/parameters/Region'
         - $ref: '#/components/parameters/Departement'
+        - $ref: '#/components/parameters/TerritoryStats'
         - $ref: '#/components/parameters/SectorId'
       responses:
         '200':
@@ -3115,6 +3118,7 @@ paths:
         - $ref: '#/components/parameters/SpeciesList'
         - $ref: '#/components/parameters/Region'
         - $ref: '#/components/parameters/Departement'
+        - $ref: '#/components/parameters/TerritoryStats'
       responses:
         '200':
           description: One row per season year, ascending
@@ -3135,6 +3139,7 @@ paths:
         - $ref: '#/components/parameters/SpeciesList'
         - $ref: '#/components/parameters/Region'
         - $ref: '#/components/parameters/Departement'
+        - $ref: '#/components/parameters/TerritoryStats'
       responses:
         '200':
           description: One row per ISO week having data, ascending
@@ -3155,6 +3160,7 @@ paths:
         - $ref: '#/components/parameters/SpeciesList'
         - $ref: '#/components/parameters/Region'
         - $ref: '#/components/parameters/Departement'
+        - $ref: '#/components/parameters/TerritoryStats'
       responses:
         '200':
           description: One row per habitat code having nests (null = not filled), ordered by nests desc
@@ -3175,6 +3181,7 @@ paths:
         - $ref: '#/components/parameters/SpeciesList'
         - $ref: '#/components/parameters/Region'
         - $ref: '#/components/parameters/Departement'
+        - $ref: '#/components/parameters/TerritoryStats'
       responses:
         '200':
           description: One row per protection method having nests, ordered by nests desc
@@ -3194,6 +3201,7 @@ paths:
         - $ref: '#/components/parameters/Year'
         - $ref: '#/components/parameters/Region'
         - $ref: '#/components/parameters/Departement'
+        - $ref: '#/components/parameters/TerritoryStats'
       responses:
         '200':
           description: One row per month having data, plus totals
@@ -3233,6 +3241,7 @@ paths:
         - $ref: '#/components/parameters/To'
         - $ref: '#/components/parameters/Region'
         - $ref: '#/components/parameters/Departement'
+        - $ref: '#/components/parameters/TerritoryStats'
       responses:
         '200':
           description: CSV
@@ -3253,6 +3262,7 @@ paths:
         - $ref: '#/components/parameters/To'
         - $ref: '#/components/parameters/Region'
         - $ref: '#/components/parameters/Departement'
+        - $ref: '#/components/parameters/TerritoryStats'
       responses:
         '200':
           description: GeoJSON
@@ -3299,6 +3309,7 @@ paths:
         - $ref: '#/components/parameters/SpeciesList'
         - $ref: '#/components/parameters/Region'
         - $ref: '#/components/parameters/Departement'
+        - $ref: '#/components/parameters/TerritoryStats'
         - $ref: '#/components/parameters/SectorId'
         - name: exact
           in: query
@@ -3358,6 +3369,52 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /admin/territory:
+    get:
+      tags: [admin]
+      operationId: adminGetTerritory
+      description: |
+        Territory followed (reference.md "Territoire suivi"): the active département codes and, for each, how many live nests and observations lie outside.
+        Admin with a 2FA session. `departements` (comma-separated codes) previews a candidate territory: `outside` then counts the items that would fall outside it, nothing is stored.
+      parameters:
+        - name: departements
+          in: query
+          description: Candidate département codes, comma-separated (preview only)
+          schema: { type: string, example: '54,55' }
+      responses:
+        '200':
+          description: Territory with the counts outside it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TerritoryAdmin' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    put:
+      tags: [admin]
+      operationId: adminSetTerritory
+      description: |
+        Replaces the active départements. Admin with a 2FA session. At least one known département code is required (422 `validation`). Existing nests and observations outside the new territory are
+        kept untouched. Audited (admin event `territory_updated`, target type `territory`, detail `from`, `to`, `outside_nests`, `outside_observations`). The statistics cache is cleared.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [departements]
+              properties:
+                departements: { type: array, minItems: 1, items: { type: string } }
+      responses:
+        '200':
+          description: Saved territory
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TerritoryAdmin' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Invalid' }
 
   /admin/snapshot/refresh:
@@ -3567,6 +3624,16 @@ components:
       in: query
       description: Département code (e.g. `54`, `2A`, `971`)
       schema: { type: string }
+    Territory:
+      name: territory
+      in: query
+      description: '`in` keeps items inside the followed territory, `out` only those outside it (no département or a département not followed); omitted = both. The "Hors territoire" filter of administrators and data managers uses `out`.'
+      schema: { type: string, enum: [in, out] }
+    TerritoryStats:
+      name: territory
+      in: query
+      description: Statistics cover the followed territory by default (`in`); `out` covers only items outside it, `all` both
+      schema: { type: string, enum: [in, out, all], default: in }
     SectorId:
       name: sector_id
       in: query
@@ -3671,7 +3738,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Invalid:
-      description: Validation failed (`validation`, `invalid_transition`, `consent_version_mismatch`, `too_many_changes`), details in `errors`
+      description: Validation failed (`validation`, `invalid_transition`, `outside_territory`, `consent_version_mismatch`, `too_many_changes`), details in `errors`
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -3701,7 +3768,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, device_limit_reached, national_export_empty, national_export_forbidden, precondition_required, version_is_current, preview_outdated, too_many_changes, grade_insufficient]
+          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, outside_territory, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, device_limit_reached, national_export_empty, national_export_forbidden, precondition_required, version_is_current, preview_outdated, too_many_changes, grade_insufficient]
         detail: { type: string }
         required_grade: { $ref: '#/components/schemas/Role', description: 'Present with code `grade_insufficient`: the minimal grade' }
         errors:
@@ -4205,8 +4272,8 @@ components:
         id: { type: string, format: uuid }
         actor_id: { type: string }
         actor_pseudonym: { type: string }
-        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, content_updated, sector_created, sector_updated, sector_deleted, report_dismissed, report_actioned, snapshot_refreshed, membership_card_viewed, membership_card_verified, membership_card_requested, content_reverted, content_bulk_reverted] }
-        target_type: { type: string, enum: [user, observation, nest, nest_visit, nest_chick, photo, video, sector, snapshot] }
+        action: { type: string, enum: [user_approved, user_rejected, user_suspended, user_reactivated, user_deleted, role_changed, reset_code_issued, mfa_reset, content_deleted, content_restored, content_purged, content_updated, sector_created, sector_updated, sector_deleted, report_dismissed, report_actioned, snapshot_refreshed, membership_card_viewed, membership_card_verified, membership_card_requested, content_reverted, content_bulk_reverted, territory_updated] }
+        target_type: { type: string, enum: [user, observation, nest, nest_visit, nest_chick, photo, video, sector, snapshot, territory] }
         target_id: { type: string }
         detail: { type: object, description: 'Never contains a password, code, secret, membership card image, storage key or anything read on a card. `user_approved` adds `membership_card` (`verified` or `not_required`); `content_reverted` adds `to_version`, `new_version`, `author_id`, `reason`; `content_bulk_reverted` (target: the member) adds `since`, `until`, `count`, `batch_id`, `reason`' }
         at: { type: string, format: date-time }
@@ -5489,7 +5556,7 @@ components:
 
     Reference:
       type: object
-      required: [privacy_policy_version, data_controller, privacy_contact_email, media_limits, registration_open, membership_card, terms_version, support_contact, moderation_response_hours, report_reasons, trash_days, account_deletion_grace_days, species, sexes, breeding_indices, tag_statuses, nest_statuses, nest_status_transitions, sheet_types, nest_types, habitats, protection_methods, adult_identities, chick_sexes, farmer_agreements, wing_age_table, departements]
+      required: [privacy_policy_version, data_controller, privacy_contact_email, media_limits, registration_open, membership_card, terms_version, support_contact, moderation_response_hours, report_reasons, trash_days, account_deletion_grace_days, species, sexes, breeding_indices, tag_statuses, nest_statuses, nest_status_transitions, sheet_types, nest_types, habitats, protection_methods, adult_identities, chick_sexes, farmer_agreements, wing_age_table, departements, territory]
       properties:
         privacy_policy_version: { type: string }
         data_controller: { type: string, description: 'From server config DATA_CONTROLLER' }
@@ -5550,6 +5617,8 @@ components:
               pygargus: { type: integer }
               cyaneus: { type: integer }
               aeruginosus: { type: integer }
+        territory:
+          $ref: '#/components/schemas/Territory'
         departements:
           type: array
           items:
@@ -5560,6 +5629,27 @@ components:
               name: { type: string }
               region_code: { type: string }
               region_name: { type: string }
+    Territory:
+      type: object
+      required: [departements, label_fr]
+      description: Départements followed by the project (reference.md "Territoire suivi"), default 54, 55 and 88
+      properties:
+        departements: { type: array, items: { type: string }, description: Sorted département codes }
+        label_fr: { type: string, example: 'Meurthe-et-Moselle, Meuse, Vosges' }
+    TerritoryAdmin:
+      allOf:
+        - $ref: '#/components/schemas/Territory'
+        - type: object
+          required: [outside, current]
+          properties:
+            outside:
+              type: object
+              required: [nests, observations]
+              properties:
+                nests: { type: integer }
+                observations: { type: integer }
+            current:
+              $ref: '#/components/schemas/Territory'
     CodeLabelList:
       type: array
       items:

@@ -1,6 +1,7 @@
 pub mod admin;
 pub mod admin_reports;
 pub mod admin_system;
+pub mod admin_territory;
 pub mod admin_users;
 pub mod batch;
 pub mod community;
@@ -100,6 +101,10 @@ pub fn api(state: &AppState) -> Router<AppState> {
         )
         .route("/admin/health", get(admin_system::health))
         .route("/admin/events", get(admin_system::events))
+        .route(
+            "/admin/territory",
+            get(admin_territory::get).put(admin_territory::put),
+        )
         .route("/admin/users", get(admin_users::list))
         .route("/admin/users/bulk", post(admin_users::bulk))
         .route(

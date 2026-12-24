@@ -18,6 +18,7 @@ pub struct Filter {
     pub region: Option<String>,
     pub departement: Option<String>,
     pub sector_id: Option<String>,
+    pub territory: Option<(Vec<String>, bool)>,
 }
 
 #[derive(Clone, Copy)]
@@ -59,6 +60,14 @@ impl Filter {
         if let Some(v) = &self.sector_id {
             qb.push(format!(" AND {prefix}sector_id = "))
                 .push_bind(v.clone());
+        }
+        if let Some((codes, inside)) = &self.territory {
+            crate::domain::territory::push_scope(
+                qb,
+                &format!("{prefix}departement_code"),
+                codes,
+                *inside,
+            );
         }
     }
 }

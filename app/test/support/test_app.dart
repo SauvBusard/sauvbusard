@@ -13,6 +13,7 @@ import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/db/db_provider.dart';
 import 'package:sauvbusard/core/sync/sync_engine.dart';
 import 'package:sauvbusard/core/device/providers.dart';
+import 'package:sauvbusard/core/reference/territory.dart';
 import 'package:sauvbusard/features/nests/places.dart';
 import 'package:sauvbusard/features/onboarding/onboarding_controller.dart';
 import 'package:sauvbusard/i18n/strings.g.dart';
@@ -51,6 +52,7 @@ List<Override> testOverrides(
   AppDatabase db, {
   SessionState session = const SessionSignedIn(testUser),
   bool onboardingPrompts = false,
+  bool fitTerritory = false,
 }) {
   return [
     appConfigProvider.overrideWithValue(const AppConfig(fakeDevice: true)),
@@ -59,6 +61,7 @@ List<Override> testOverrides(
     syncAutoStartProvider.overrideWithValue(false),
     onboardingPromptsProvider.overrideWithValue(onboardingPrompts),
     gazetteerProvider.overrideWith((ref) async => testGazetteer),
+    if (!fitTerritory) territoryBoundsProvider.overrideWithValue(null),
   ];
 }
 

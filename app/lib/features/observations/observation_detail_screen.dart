@@ -9,6 +9,8 @@ import '../../core/auth/session.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
+import '../../core/reference/territory.dart';
+import '../../core/sync/sync_service.dart' show outsideTerritoryCode;
 import '../../core/ui/map_tiles.dart';
 import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
@@ -263,7 +265,13 @@ class _DetailBody extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            t.observations.sync_error(message: view.syncError!),
+                            t.observations.sync_error(
+                              message: view.syncError == outsideTerritoryCode
+                                  ? t.places.refused(
+                                      territory: ref.watch(territoryProvider).label,
+                                    )
+                                  : view.syncError!,
+                            ),
                             style: sb.text.bodySmall.copyWith(
                               color: c.onDangerContainer,
                             ),

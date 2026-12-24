@@ -1,9 +1,9 @@
 import { readParams, setParams, type HistoryMode } from '../url';
 import type { Cross, Filters } from './queries';
 import { parseScope, SCOPE_KEYS, scopeParams, type ScopeState } from './scopeUrl';
-import { snapshot } from './snapshot.svelte';
+import { catalogDepartements, snapshot } from './snapshot.svelte';
 
-export const scope = $state<ScopeState>({ year: null, species: [], region: '', departement: '', sector: '', cross: {}, compare: false });
+export const scope = $state<ScopeState>({ year: null, species: [], region: '', departement: '', sector: '', cross: {}, compare: false, outside: false, territory: [] });
 
 let defaultYear: number | null = null;
 let listening = false;
@@ -16,6 +16,7 @@ function assign(next: ScopeState): void {
   scope.sector = next.sector;
   scope.cross = next.cross;
   scope.compare = next.compare;
+  scope.outside = next.outside;
 }
 
 function readUrl(): void {
@@ -32,6 +33,7 @@ $effect.root(() => {
 
 export function initScope(): void {
   defaultYear = snapshot.catalog?.years[0] ?? null;
+  scope.territory = snapshot.catalog?.territory ?? [];
   readUrl();
   if (!listening) {
     listening = true;
@@ -51,7 +53,12 @@ function commit(mode: HistoryMode): void {
 
 export function updateScope(patch: Partial<ScopeState>, mode: HistoryMode = 'push'): void {
   Object.assign(scope, patch);
-  const dep = snapshot.catalog?.departements.find((d) => d.value === scope.departement);
+  if (patch.outside !== undefined) {
+    scope.region = '';
+    scope.departement = '';
+    scope.cross = {};
+  }
+  const dep = catalogDepartements(scope.outside).find((d) => d.value === scope.departement);
   if (patch.region !== undefined && dep && scope.region && dep.region !== scope.region) scope.departement = '';
   if (patch.departement && dep) scope.region = dep.region;
   commit(mode);
@@ -81,5 +88,6 @@ export function currentFilters(): Filters {
 
 export function isDefaultScope(): boolean {
   const base = parseScope(new URLSearchParams(), defaultYear);
-  return JSON.stringify($state.snapshot(scope)) === JSON.stringify(base);
+  const { territory: _territory, ...current } = $state.snapshot(scope);
+  return JSON.stringify(current) === JSON.stringify(base);
 }

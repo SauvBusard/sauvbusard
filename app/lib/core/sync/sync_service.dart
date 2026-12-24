@@ -17,6 +17,7 @@ import 'sync_engine.dart';
 import 'video_upload.dart';
 
 const fieldDayExistsCode = 'field_day_exists';
+const outsideTerritoryCode = 'outside_territory';
 const pullCursorKey = 'pull_cursor';
 const syncBatchSize = 200;
 const syncRetryBase = Duration(seconds: 5);
@@ -266,6 +267,7 @@ class SyncService implements SyncEngine {
   String _errorText(Object? error) {
     if (error is Map<String, dynamic>) {
       if (error['code'] == fieldDayExistsCode) return fieldDayExistsCode;
+      if (error['code'] == outsideTerritoryCode) return outsideTerritoryCode;
       final errors = error['errors'];
       if (errors is List && errors.isNotEmpty) {
         return errors

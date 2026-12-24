@@ -3,13 +3,17 @@
   import Button from '../../../lib/ui/Button.svelte';
   import Select from '../../../lib/ui/Select.svelte';
   import { isDefaultScope, resetScope, scope, updateScope } from '../../../lib/opendata/scope.svelte';
-  import { snapshot } from '../../../lib/opendata/snapshot.svelte';
+  import { catalogDepartements, catalogRegions, snapshot } from '../../../lib/opendata/snapshot.svelte';
+  import { gradeAtLeast } from '../../../lib/session/grades';
+  import { session } from '../../../lib/session/index.svelte';
   import MultiSelect from './MultiSelect.svelte';
 
   let { showYear = true, showSector = true }: { showYear?: boolean; showSector?: boolean } = $props();
 
   const catalog = $derived(snapshot.catalog);
-  const departements = $derived((catalog?.departements ?? []).filter((d) => !scope.region || d.region === scope.region));
+  const departements = $derived(catalogDepartements(scope.outside).filter((d) => !scope.region || d.region === scope.region));
+  const regions = $derived(catalogRegions(scope.outside));
+  const canSeeOutside = $derived(gradeAtLeast(session.me, 'data_manager') && ((catalog?.territory.length ?? 0) > 0));
 </script>
 
 <div class="bar" role="group" aria-label="Filtres globaux">
@@ -32,13 +36,15 @@
     allLabel="Toutes"
     testid="filters.species"
   />
-  <Select
-    label="Région"
-    value={scope.region}
-    options={[{ value: '', label: 'Toutes' }, ...(catalog?.regions ?? [])]}
-    onchange={(e) => updateScope({ region: e.currentTarget.value })}
-    testid="filters.region"
-  />
+  {#if regions.length > 1}
+    <Select
+      label="Région"
+      value={scope.region}
+      options={[{ value: '', label: 'Toutes' }, ...regions]}
+      onchange={(e) => updateScope({ region: e.currentTarget.value })}
+      testid="filters.region"
+    />
+  {/if}
   <Select
     label="Département"
     value={scope.departement}
@@ -46,6 +52,18 @@
     onchange={(e) => updateScope({ departement: e.currentTarget.value })}
     testid="filters.departement"
   />
+  {#if canSeeOutside}
+    <Select
+      label="Périmètre"
+      value={scope.outside ? 'hors' : 'suivi'}
+      options={[
+        { value: 'suivi', label: 'Territoire suivi' },
+        { value: 'hors', label: 'Hors territoire' },
+      ]}
+      onchange={(e) => updateScope({ outside: e.currentTarget.value === 'hors' })}
+      testid="filters.outside"
+    />
+  {/if}
   {#if showSector && (catalog?.sectors.length ?? 0) > 0}
     <Select
       label="Secteur"
