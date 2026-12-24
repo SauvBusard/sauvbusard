@@ -83,8 +83,7 @@ test('P41 Médias au bureau @web-mock', async ({ page, mock, step }) => {
   })
 
   await step('P41.05', 'HEIC refusé', async () => {
-    test.skip(!media.heic, 'aucun encodeur HEIC local')
-    await drop().setInputFiles(media.heic!)
+    await drop().setInputFiles(oddFile('heic.heic'))
     await expect(T(page, 'upload.item.1.error')).toContainText('Format HEIC non pris en charge par ce navigateur')
     await expect(T(page, 'upload.item.2')).toHaveCount(0)
   })

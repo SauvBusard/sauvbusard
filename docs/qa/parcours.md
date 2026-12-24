@@ -738,7 +738,7 @@ Connectée `coord_chloe`, puis `obs_alice` à l'étape 9, puis de nouveau la coo
 
 ### P41 Médias au bureau — web
 
-Connectée `obs_alice`. Étapes 6 à 8 dans le projet `web-chrome`. Fichiers : `qa/seed/images/harrier_1.jpg` ; `blurry.jpg`, `harrier.heic` et `harrier_clip_45s.mp4` sont générés à l'exécution par `web/e2e/support/media.ts` (ImageMagick, ffmpeg) dans le dossier temporaire.
+Connectée `obs_alice`. Étapes 6 à 8 dans le projet `web-chrome`. Fichiers : `qa/seed/images/harrier_1.jpg` ; `blurry.jpg` et `harrier_clip_45s.mp4` sont générés à l'exécution par `web/e2e/support/media.ts` (ImageMagick, ffmpeg) dans le dossier temporaire.
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
@@ -746,7 +746,7 @@ Connectée `obs_alice`. Étapes 6 à 8 dans le projet `web-chrome`. Fichiers : `
 | 2 | « Retoucher » : rotation, recadrage aux flèches, luminosité +20 %, « Valider » | Aperçu tourné, recadré, plus clair | `editor.screen`, `editor.rotate`, `editor.crop`, `editor.brightness`, `editor.done` |
 | 3 | « Enregistrer » | Photo dans le panneau ; (test) JPEG, un seul APP0 JFIF (progressif SOF2, 4:4:4), aucun APP1/APP2/COM, côté long ≤ 2048, vignette ≤ 400 px au même rapport | `entry.obs.save`, `panel.photo.0` |
 | 4 | Déposer `blurry.jpg` | Avertissement « Photo floue ? » non bloquant | `upload.item.1.blur_warning` |
-| 5 | Déposer `harrier.heic` | « Format HEIC non pris en charge par ce navigateur : exportez la photo en JPEG » ; rien n'est ajouté | `upload.item.2.error` |
+| 5 | Déposer `heic.heic` (vrai HEIC du corpus `app/test/fixtures/images/`) | « Format HEIC non pris en charge par ce navigateur : exportez la photo en JPEG » ; rien n'est ajouté | `upload.item.2.error` |
 | 6 | (web-chrome) Déposer `harrier_clip_45s.mp4` | Frise de découpe avec une fenêtre de 30 s | `upload.video.trim` |
 | 7 | Poignée de début au clavier (`Origine`, puis `Maj+→` deux fois) : début à 10 s ; « Transcoder » ; « Enregistrer » | Progression ; vignette d'affiche avec « 0:30 » ; envoi par morceaux ; (test) `status = ready`, `avc1.`, une seule piste vidéo, aucune piste audio, côté long ≤ 1920 | `upload.video.start`, `upload.video.transcode`, `upload.item.3.duration`, `entry.obs.save` |
 | 8 | Onglet Médias du panneau, cliquer la vignette vidéo, `Espace` ; `→` ; `Échap` | Visionneuse : lecture ; média suivant ; fermée, focus sur la vignette d'origine | `panel.tab.media`, `lightbox`, `lightbox.video`, `lightbox.next`, `lightbox.close` |
