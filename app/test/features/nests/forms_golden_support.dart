@@ -16,9 +16,10 @@ Future<void> pumpScreen(
   required double scale,
   required Key boundary,
   double height = 892,
+  double width = 412,
 }) async {
   LocaleSettings.setLocale(AppLocale.fr);
-  tester.view.physicalSize = Size(412, height);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(

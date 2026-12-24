@@ -198,8 +198,7 @@ realTest('P69 Journées de terrain sur le serveur réel @web', async ({ page, br
     await tid(chloe, 'fieldday.form.save').click()
     await expect(tid(chloe, 'fieldday.form.screen')).toBeHidden()
     await expect(tid(chloe, `fieldday.effort.row.2026.${ids.SECTOR_NORD}`).locator('td').nth(2)).toHaveText('100')
-    const bruno = await token('obs_bruno')
-    const record = await (await call(`/field-days/${ids.FIELD_DAY_BRUNO_1}`, bruno)).json()
+    const record = await (await call(`/field-days/${ids.FIELD_DAY_BRUNO_1}`, await token('coord_chloe'))).json()
     expect(record).toMatchObject({ km: 85, author_id: ids.USER_BRUNO, updated_by: ids.USER_CHLOE })
   })
 

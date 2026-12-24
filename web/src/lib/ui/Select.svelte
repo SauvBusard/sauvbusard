@@ -10,6 +10,7 @@
     placeholder,
     required = false,
     help,
+    tip,
     error,
     hideLabel = false,
     testid,
@@ -22,6 +23,7 @@
     placeholder?: string;
     required?: boolean;
     help?: string;
+    tip?: string;
     error?: string | null;
     hideLabel?: boolean;
     testid?: string;
@@ -31,7 +33,7 @@
   const id = $props.id();
 </script>
 
-<Field {id} {label} {required} {help} {error} {hideLabel} {testid}>
+<Field {id} {label} {tip} {required} {help} {error} {hideLabel} {testid}>
   {#snippet children({ describedby, invalid })}
     <div class="control">
       <select

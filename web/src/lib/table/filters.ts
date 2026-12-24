@@ -1,3 +1,4 @@
+import { fieldLabel } from '../glossary';
 import type { Query } from '../api';
 import { fullReference, speciesLabel } from './reference.svelte';
 import { TAG_STATUS_LABELS } from './tagstatus';
@@ -223,18 +224,18 @@ const tag: FilterDef = {
 const indice: FilterDef = {
   key: 'breeding',
   param: 'indice',
-  label: 'Indice de reproduction',
+  label: 'Comportement',
   kind: 'select',
   options: () => [
-    { value: '3', label: 'Indice 3 ou plus' },
-    { value: '0', label: 'Hors reproduction seulement' },
+    { value: '3', label: 'À partir de « Cris d’alarme, oiseau agité » · 3' },
+    { value: '0', label: 'Hors période de nidification · 0' },
   ],
   valid: (v) => v === '3' || v === '0',
   toApi: (value, out) => {
     out.breeding_min = Number(value);
     if (value === '0') out.breeding_max = 0;
   },
-  chip: (value) => (value === '3' ? 'Indice ≥ 3' : 'Hors reproduction'),
+  chip: (value) => (value === '3' ? 'Comportement : cris d’alarme ou plus · 3+' : 'Comportement : hors période de nidification · 0'),
 };
 
 const medias: FilterDef = {
@@ -252,7 +253,7 @@ const medias: FilterDef = {
 const sex = multi('sex', 'sexe', 'Sexe', 'sex', fromRef((r) => r.sexes, SEXES), SEXES);
 const tagStatus = multi('tag_status', 'marquage', 'Marquage', 'tag_status', fromRef((r) => r.tag_statuses, TAG_STATUSES), TAG_STATUSES);
 const status = multi('status', 'statut', 'Statut', 'status', fromRef((r) => r.nest_statuses, NEST_STATUSES), NEST_STATUSES);
-const habitat = multi('habitat', 'culture', 'Culture', 'habitat', fromRef((r) => r.habitats, []), null);
+const habitat = multi('habitat', 'culture', fieldLabel('habitat'), 'habitat', fromRef((r) => r.habitats, []), null);
 const protection = multi('protection', 'protection', 'Protection', 'protection_method', fromRef((r) => r.protection_methods, []), null);
 const agreement = multi('agreement', 'accord', 'Accord agriculteur', 'farmer_agreement', fromRef((r) => r.farmer_agreements, AGREEMENTS), AGREEMENTS);
 

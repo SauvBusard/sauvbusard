@@ -11,7 +11,7 @@ import '../../i18n/strings.g.dart';
 import '../map/map_providers.dart' show newMarkerProvider;
 import '../onboarding/onboarding_controller.dart';
 import '../onboarding/onboarding_keys.dart';
-import 'behaviour_help_sheet.dart';
+import 'breeding_picker.dart';
 import 'capture_controller.dart';
 import 'capture_keys.dart';
 import 'capture_media_section.dart';
@@ -97,15 +97,6 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     _controller.setObservedAt(
       DateTime(date.year, date.month, date.day, time.hour, time.minute),
     );
-  }
-
-  Future<void> _help() async {
-    final provider = captureFormProvider(widget.editId);
-    final picked = await showBehaviourHelp(
-      context,
-      selected: ref.read(provider).breedingIndex,
-    );
-    if (picked != null) _setBreeding(picked);
   }
 
   void _setBreeding(int index) {
@@ -371,21 +362,12 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             ],
           ),
           gap,
-          SbGroupHeader(
-            label: t.capture.behaviour,
-            value: _behaviourValue(state.breedingIndex),
-            qaKey: CaptureKeys.behaviour,
-            helpLabel: t.capture.behaviour_help,
-            onHelp: _help,
-          ),
+          SbGroupHeader(label: t.capture.behaviour),
           const SizedBox(height: 6),
-          SbIndexPicker(
+          BreedingPicker(
             qaKey: CaptureKeys.behaviour,
             value: state.breedingIndex,
             onChanged: _setBreeding,
-            sensitiveFrom: codes.sensitiveBreedingIndex,
-            semanticLabelFor: behaviourSemantic,
-            description: breedingLabel(state.breedingIndex),
           ),
           _Reveal(
             child: state.sensitive
@@ -543,8 +525,6 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     );
   }
 
-  String _behaviourValue(int index) =>
-      '${index == 0 ? '\u2013' : index} ${breedingShortLabel(index)}';
 }
 
 class _DateChip extends StatelessWidget {

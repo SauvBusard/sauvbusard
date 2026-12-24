@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fieldLabel } from '../../../lib/glossary';
   import XIcon from '@lucide/svelte/icons/x';
   import { codeLabel } from '../../../lib/opendata/snapshot.svelte';
   import { departementLabel } from '../../../lib/opendata/snapshot.svelte';
@@ -10,7 +11,7 @@
     const list: { key: keyof Cross; text: string }[] = [];
     const { week, habitat, departement } = scope.cross;
     if (week) list.push({ key: 'week', text: week[0] === week[1] ? `Semaine ${week[0]}` : `Semaines ${week[0]}-${week[1]}` });
-    if (habitat) list.push({ key: 'habitat', text: `Culture : ${codeLabel('habitat', habitat)}` });
+    if (habitat) list.push({ key: 'habitat', text: `${fieldLabel('habitat')} : ${codeLabel('habitat', habitat)}` });
     if (departement) list.push({ key: 'departement', text: `Département : ${departementLabel(departement)}` });
     return list;
   });

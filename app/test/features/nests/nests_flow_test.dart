@@ -60,11 +60,11 @@ void main() {
 
     expect(find.text('Nid supposé'), findsOneWidget);
     expect(
-      find.textContaining('NID (œufs ou jeunes présents)', findRichText: true),
-      findsOneWidget,
+      find.textContaining('Nid avec œufs ou poussins', findRichText: true),
+      findsWidgets,
     );
     expect(
-      find.textContaining('Naissance', findRichText: true),
+      find.textContaining('Nid naturel', findRichText: true),
       findsWidgets,
     );
     expect(find.text('48.68000, 5.89000'), findsOneWidget);

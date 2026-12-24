@@ -8,6 +8,7 @@ abstract final class SettingsKeys {
   static const sunMode = 'settings.sun_mode';
   static const privacyPolicy = 'settings.privacy_policy';
   static const rules = 'settings.rules';
+  static const glossary = 'settings.glossary';
   static const about = 'settings.about';
   static const exportData = 'settings.export_data';
   static const deleteAccount = 'settings.delete_account';

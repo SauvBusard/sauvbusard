@@ -18,6 +18,8 @@ import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../capture/location_picker_screen.dart';
+import '../glossary/field_help.dart';
+import '../glossary/glossary_data.dart';
 import 'form_widgets.dart';
 import 'nest_draft.dart';
 import 'nest_jump_bar.dart';
@@ -48,6 +50,43 @@ List<SbOption<String>> _options(
       if (noneLabel != null)
         SbOption(value: '', label: noneLabel, code: 'none'),
       for (final v in values) SbOption(value: v, label: label(v), code: v),
+    ];
+
+List<SbChoice<String>> _listChoices(
+  String list,
+  Iterable<String> values,
+  String Function(String) label, {
+  String? noneLabel,
+  bool caption = false,
+}) =>
+    [
+      if (noneLabel != null)
+        SbChoice(value: '', label: noneLabel, code: 'none'),
+      for (final v in values)
+        SbChoice(
+          value: v,
+          label: label(v),
+          short: caption ? glossaryOptionCode(list, v) : null,
+          code: v,
+        ),
+    ];
+
+List<SbOption<String>> _listOptions(
+  String list,
+  Iterable<String> values,
+  String Function(String) label, {
+  String? noneLabel,
+}) =>
+    [
+      if (noneLabel != null)
+        SbOption(value: '', label: noneLabel, code: 'none'),
+      for (final v in values)
+        SbOption(
+          value: v,
+          label: label(v),
+          subtitle: glossaryOptionCode(list, v),
+          code: v,
+        ),
     ];
 
 String _speciesShort(String label) {
@@ -410,7 +449,8 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
               label: f.identity,
               value: identity,
               perRow: 2,
-              choices: _choices(codes.adultIdentities, adultIdentityLabel),
+              helpId: 'adult_identity',
+              choices: _listChoices('adult_identity', codes.adultIdentities, adultIdentityLabel),
               onChanged: onIdentity,
             ),
             const SizedBox(height: 16),
@@ -419,6 +459,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
               label: f.tag_code,
               value: tag,
               mono: true,
+              helpId: 'tag_code',
               onChanged: onTag,
             ),
             const SizedBox(height: 16),
@@ -428,6 +469,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
               qaKey: melanisticKey,
               label: f.melanistic,
               value: melanistic,
+              helpId: 'melanistic',
               onChanged: onMelanistic,
             ),
           ],
@@ -440,6 +482,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           label: f.status,
           value: draft.status,
           enabled: !isEdit,
+          helpId: 'status',
           options: _options(codes.nestStatuses, nestStatusLabel),
           onChanged: (v) => update(() => draft.status = v),
         ),
@@ -483,10 +526,14 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           qaKey: NestsKeys.formSheetType,
           label: f.sheet_type,
           value: draft.sheetType,
-          choices: [
-            for (final v in codes.sheetTypes)
-              SbChoice(value: v, label: sheetTypeLabel(v), short: v, code: v),
-          ],
+          tiles: true,
+          helpId: 'sheet_type',
+          choices: _listChoices(
+            'sheet_type',
+            codes.sheetTypes,
+            sheetTypeLabel,
+            caption: true,
+          ),
           onChanged: (v) => update(() => draft.sheetType = v),
         ),
         FormChoice<String>(
@@ -494,7 +541,14 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           label: f.nest_type,
           value: draft.nestType,
           perRow: 2,
-          choices: _choices(codes.nestTypes, nestTypeLabel),
+          tiles: true,
+          helpId: 'nest_type',
+          choices: _listChoices(
+            'nest_type',
+            codes.nestTypes,
+            nestTypeLabel,
+            caption: true,
+          ),
           onChanged: (v) => update(() => draft.nestType = v),
         ),
         FormText(
@@ -513,6 +567,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
             label: f.local_code,
             value: draft.localCode,
             mono: true,
+            helpId: 'local_code',
             helper: _places.isAuto(PlaceField.localCode, draft.localCode)
                 ? t.places.local_code_auto
                 : null,
@@ -546,7 +601,13 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           label: f.habitat,
           value: draft.habitat,
           emptyLabel: f.habitat_none,
-          options: _options(codes.habitats, habitatLabel, noneLabel: f.habitat_none),
+          helpId: 'habitat',
+          options: _listOptions(
+            'habitat',
+            codes.habitats,
+            habitatLabel,
+            noneLabel: f.habitat_none,
+          ),
           onChanged: (v) => update(() => draft.habitat = v),
         ),
       ],
@@ -583,6 +644,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         ),
         FormDate(
           qaKey: NestsKeys.formHarvestOn,
+          helpId: 'harvest_on',
           label: f.harvest_on,
           value: draft.harvestOn,
           onChanged: (v) => update(() => draft.harvestOn = v),
@@ -591,19 +653,23 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           qaKey: NestsKeys.formHarvestPrecision,
           label: f.harvest_precision,
           value: draft.harvestPrecision,
-          choices: _choices(codes.datePrecisions, datePrecisionLabel),
+          perRow: 1,
+          helpId: 'harvest_precision',
+          choices: _listChoices('date_precision', codes.datePrecisions, datePrecisionLabel),
           onChanged: (v) => update(() => draft.harvestPrecision = v),
         ),
         FormText(
           qaKey: NestsKeys.formBroodStage,
           label: f.brood_stage,
           value: draft.broodStage,
+          helpId: 'brood_stage',
           onChanged: (v) => update(() => draft.broodStage = v),
         ),
       ],
       'laying': [
         FormSwitch(
           qaKey: NestsKeys.formDroneUsed,
+          helpId: 'drone_used',
           label: f.drone_used,
           value: draft.droneUsed,
           onChanged: (v) => update(() => draft.droneUsed = v),
@@ -611,6 +677,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         FormCount(
           qaKey: NestsKeys.formDroneFlights,
           warning: fieldWarnings['drone_flights'],
+          helpId: 'drone_flights',
           label: f.drone_flights,
           value: draft.droneFlights,
           onChanged: (v) => update(() => draft.droneFlights = v),
@@ -626,11 +693,20 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           qaKey: NestsKeys.formLayingCode,
           label: f.laying_code,
           value: draft.layingCode,
-          choices: _choices(codes.layingCodes, (c) => c, noneLabel: f.laying_none),
+          tiles: true,
+          helpId: 'laying_code',
+          choices: _listChoices(
+            'laying_code',
+            codes.layingCodes,
+            layingCodeLabel,
+            noneLabel: f.laying_none,
+            caption: true,
+          ),
           onChanged: (v) => update(() => draft.layingCode = v),
         ),
         FormCount(
           qaKey: NestsKeys.formEggsUnhatched,
+          helpId: 'eggs_unhatched',
           label: f.eggs_unhatched,
           value: draft.eggsUnhatched,
           onChanged: (v) => update(() => draft.eggsUnhatched = v),
@@ -660,18 +736,21 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           qaKey: NestsKeys.formChicksRinged,
           warning: fieldWarnings['chicks_ringed'],
           label: f.chicks_ringed,
+          helpId: 'chicks_ringed',
           value: draft.chicksRinged,
           onChanged: (v) => update(() => draft.chicksRinged = v),
         ),
         FormCount(
           qaKey: NestsKeys.formFledgedBeforeHarvest,
           warning: fieldWarnings['fledged_before_harvest'],
+          helpId: 'fledged_before_harvest',
           label: f.fledged_before_harvest,
           value: draft.fledgedBeforeHarvest,
           onChanged: (v) => update(() => draft.fledgedBeforeHarvest = v),
         ),
         FormCount(
           qaKey: NestsKeys.formFledgedAfterHarvest,
+          helpId: 'fledged_after_harvest',
           label: f.fledged_after_harvest,
           value: draft.fledgedAfterHarvest,
           onChanged: (v) => update(() => draft.fledgedAfterHarvest = v),
@@ -685,6 +764,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         ),
         FormCount(
           qaKey: NestsKeys.formFledgedRinged,
+          helpId: 'fledged_ringed',
           label: f.fledged_ringed,
           value: draft.fledgedRinged,
           onChanged: (v) => update(() => draft.fledgedRinged = v),
@@ -697,6 +777,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         ),
         FormText(
           qaKey: NestsKeys.formFailureCause,
+          helpId: 'failure_cause',
           label: f.failure_cause,
           value: draft.failureCause,
           onChanged: (v) => update(() => draft.failureCause = v),
@@ -707,28 +788,42 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           qaKey: NestsKeys.formProtectionMethod,
           label: f.protection_method,
           value: draft.protectionMethod,
-          options: _options(codes.protectionMethods, protectionMethodLabel),
+          helpId: 'protection_method',
+          options: _listOptions(
+            'protection_method',
+            codes.protectionMethods,
+            protectionMethodLabel,
+          ),
           onChanged: (v) => update(() => draft.protectionMethod = v),
         ),
         FormSwitch(
           qaKey: NestsKeys.formStakes,
           label: f.stakes,
           value: draft.stakes,
+          helpId: 'stakes',
           onChanged: (v) => update(() => draft.stakes = v),
         ),
         FormDate(
           qaKey: NestsKeys.formProtectionInstalledOn,
+          helpId: 'protection_installed_on',
           label: f.protection_installed_on,
           value: draft.protectionInstalledOn,
           onChanged: (v) => update(() => draft.protectionInstalledOn = v),
         ),
         FormDate(
           qaKey: NestsKeys.formProtectionRemovedOn,
+          helpId: 'protection_removed_on',
           label: f.protection_removed_on,
           value: draft.protectionRemovedOn,
           onChanged: (v) => update(() => draft.protectionRemovedOn = v),
         ),
-        Text(f.moves, style: sb.text.titleSmall),
+        Row(
+          children: [
+            Expanded(child: Text(f.moves, style: sb.text.titleSmall)),
+            const FieldHelpButton(qaKey: NestsKeys.formMovesGroup, fieldId: 'moves'),
+          ],
+        ),
+        const FieldHelpText(fieldId: 'moves'),
         for (var i = 0; i < draft.moves.length; i++) moveRow(i),
         Wrap(
           spacing: 16,

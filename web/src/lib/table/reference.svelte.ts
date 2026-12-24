@@ -49,7 +49,8 @@ export function loadFullReference(): Promise<FullReference | null> {
   started ??= (async () => {
     fullReference.status = 'loading';
     try {
-      fullReference.value = await api<FullReference>('/reference');
+      const [reference, glossary] = await Promise.all([api<FullReference>('/reference'), import('../glossary')]);
+      fullReference.value = glossary.plainReference(reference);
       fullReference.status = 'ready';
     } catch {
       fullReference.status = 'error';
@@ -93,5 +94,5 @@ export const FALLBACK_SPECIES: Record<string, string> = {
 export function breedingLabel(code: number | null | undefined): string {
   if (code === null || code === undefined) return '–';
   const label = fullReference.value?.breeding_indices.find((b) => b.code === code)?.label_fr;
-  return label ? `${code} – ${label}` : String(code);
+  return label ? `${label} · ${code}` : String(code);
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { communeNameOf } from './commune';
   import ExpandIcon from '@lucide/svelte/icons/maximize-2';
   import { sectorName } from '../../lib/table/sectors.svelte';
   import CopyIcon from '@lucide/svelte/icons/copy';
@@ -14,6 +15,8 @@
   import { api } from '../../lib/api';
   import { lightboxItems, openLightbox } from '../../lib/media';
   import { useQuery } from '../../lib/data';
+  import { fieldLabel } from '../../lib/glossary';
+  import ListValue from '../../lib/glossary/ListValue.svelte';
   import { session } from '../../lib/session/index.svelte';
   import { viewerOf } from '../../lib/table/access';
   import { fullReference, labelOf, loadFullReference, speciesLabel } from '../../lib/table/reference.svelte';
@@ -49,6 +52,14 @@
   );
   const nest = $derived(query.data ? nestView(query.data, viewer) : null);
   const can = $derived(nest ? nestPermissions(nest, viewer) : null);
+  let communeName = $state<string | null>(null);
+  $effect(() => {
+    const insee = nest?.commune_insee ?? null;
+    communeName = null;
+    void communeNameOf(insee).then((name) => {
+      if ((nest?.commune_insee ?? null) === insee) communeName = name;
+    });
+  });
   const visits = $derived(nest ? sortedVisits(nest.visits).reverse().slice(0, 3) : []);
 
   let phoneOpen = $state(false);
@@ -168,10 +179,10 @@
         <h3>Lieu</h3>
         <dl>
           <dt>Lieu-dit</dt><dd>{nest.lieu_dit ?? '–'}</dd>
-          <dt>Commune (INSEE)</dt><dd>{nest.commune_insee ?? '–'}</dd>
+          <dt>Commune</dt><dd>{#if nest.commune_insee}{communeName ?? ''} <small class="insee muted">INSEE {nest.commune_insee}</small>{:else}–{/if}</dd>
           <dt>Département</dt><dd>{nest.departement_code ?? '–'}</dd>
           <dt>Secteur</dt><dd>{sectorName(nest.sector_id)}</dd>
-          {#if nest.local_code}<dt>Code local</dt><dd>{nest.local_code}</dd>{/if}
+          {#if nest.local_code}<dt>{fieldLabel('local_code')}</dt><dd>{nest.local_code}</dd>{/if}
         </dl>
       </section>
 
@@ -189,8 +200,8 @@
           <dt>Nid localisé</dt><dd class="tnum">{formatDate(nest.nest_found_on)}</dd>
           <dt>Envol prévu</dt><dd class="tnum">{formatDate(nest.fledging_on)}</dd>
           <dt>Moisson</dt><dd class="tnum">{formatDate(nest.harvest_on)}</dd>
-          <dt>Culture</dt><dd>{nest.habitat ? labelOf(fullReference.value?.habitats, nest.habitat) : '–'}</dd>
-          <dt>Protection</dt><dd>{labelOf(fullReference.value?.protection_methods, nest.protection_method)}</dd>
+          <dt>{fieldLabel('habitat')}</dt><dd><ListValue list="habitat" code={nest.habitat} /></dd>
+          <dt>{fieldLabel('protection_method')}</dt><dd><ListValue list="protection_method" code={nest.protection_method} /></dd>
           <dt>Accord agriculteur</dt><dd>{labelOf(fullReference.value?.farmer_agreements, nest.farmer_agreement)}</dd>
           <dt>Œufs</dt><dd class="tnum">{nest.eggs_count === null ? '–' : formatInt(nest.eggs_count)}</dd>
           <dt>Poussins (max)</dt><dd class="tnum">{nest.chicks_max === null ? '–' : formatInt(nest.chicks_max)}</dd>
@@ -246,6 +257,9 @@
 </div>
 
 <style>
+  .insee {
+    font: var(--text-xs);
+  }
   .root {
     display: flex;
     flex-direction: column;

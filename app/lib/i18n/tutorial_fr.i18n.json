@@ -87,8 +87,8 @@
         "body": "Mâle, femelle ou type femelle : notez ce que vous avez vraiment vu."
       },
       "behaviour": {
-        "title": "L'indice de nidification",
-        "body": "Plus il est haut, plus un nid est probable. Dès 3, l'observation est signalée comme sensible : un nid repéré peut être détruit."
+        "title": "Le comportement",
+        "body": "Choisissez ce que fait l'oiseau : la liste va du moins au plus probable pour un nid. À partir de « Cris d'alarme », l'observation est signalée comme sensible : un nid repéré peut être détruit."
       },
       "media": {
         "title": "Photo ou vidéo",
@@ -140,7 +140,7 @@
     "nest": {
       "create": {
         "title": "Nouvelle fiche de nid",
-        "body": "Créez-la dès qu'un couple cantonné ou un nid est repéré."
+        "body": "Créez-la dès qu'un nid ou un couple cantonné (installé sur un secteur) est repéré. Le point d'interrogation d'un champ l'explique ; tous les mots sont dans le glossaire, en Réglages."
       },
       "filters": {
         "title": "Filtrer par statut",

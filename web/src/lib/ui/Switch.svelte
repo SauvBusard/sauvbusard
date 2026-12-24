@@ -1,10 +1,12 @@
 <script lang="ts">
   import type { HTMLButtonAttributes } from 'svelte/elements';
+  import HelpTip from '../glossary/LazyHelpTip.svelte';
 
   let {
     checked = $bindable(false),
     label,
     help,
+    tip,
     error,
     required = false,
     testid,
@@ -14,6 +16,7 @@
     checked?: boolean;
     label: string;
     help?: string;
+    tip?: string;
     error?: string | null;
     required?: boolean;
     testid?: string;
@@ -25,6 +28,7 @@
 </script>
 
 <div class="wrap">
+  <div class="row">
   <button
     {id}
     type="button"
@@ -42,6 +46,8 @@
     <span class="track"><span class="thumb"></span></span>
     <span class="label">{label}{#if required}<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (obligatoire)</span>{/if}</span>
   </button>
+  {#if tip}<HelpTip field={tip} />{/if}
+  </div>
   {#if help}<p class="help" id="{id}-help">{help}</p>{/if}
   {#if error}<p class="error" id="{id}-error">{error}</p>{/if}
 </div>
@@ -49,6 +55,11 @@
 <style>
   .wrap {
     display: grid;
+    gap: 2px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
     gap: 2px;
   }
   .switch {

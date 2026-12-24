@@ -1,4 +1,6 @@
 <script lang="ts">
+  import HelpTip from '../../lib/glossary/HelpTip.svelte';
+  import { provideHelpTip } from '../../lib/glossary/tipContext';
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { onMount, untrack } from 'svelte';
   import { applyPlace, emptyAutoState, isAuto, markEdited, observePlace, onlinePlace, placeDiffers, type AutoState } from '../entry/autofill';
@@ -11,6 +13,8 @@
   import Checkbox from '../../lib/ui/Checkbox.svelte';
   import DateField from '../../lib/ui/DateField.svelte';
   import NumberField from '../../lib/ui/NumberField.svelte';
+  import RadioGroup from '../../lib/ui/RadioGroup.svelte';
+  import { fieldHelp } from '../../lib/glossary';
   import Select from '../../lib/ui/Select.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
@@ -19,6 +23,8 @@
   import { nestWarnings } from './lifecycle';
   import { TID } from './testids';
   import type { NestDetailRecord } from './types';
+
+  provideHelpTip(HelpTip);
 
   let { nest, canContact, onchanged }: { nest: NestDetailRecord; canContact: boolean; onchanged: () => Promise<void> | void } = $props();
 
@@ -170,6 +176,7 @@
   }
 
   const warningFor = (key: string) => warnings.find((w) => w.field === key)?.message;
+  const helpFor = (key: string) => warningFor(key) ?? fieldHelp(key);
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -194,19 +201,21 @@
           {#if spec.key === 'commune_insee'}
             <CommuneField {gazetteer} insee={text.commune_insee ?? ''} fallback={auto.place?.commune ?? null} auto={isAuto(auto, 'commune', text.commune_insee ?? '')} error={errors[spec.key]} onpick={pickCommune} testid={TID.formCommune} manualTestid={TID.formField(spec.key)} />
           {:else if spec.kind === 'text'}
-            <TextField label={spec.label} bind:value={text[spec.key]} error={errors[spec.key]} help={warningFor(spec.key)} maxlength={spec.max} testid={TID.formField(spec.key)} mono={spec.key.includes('code') || spec.key.includes('ring')} />
+            <TextField label={spec.label} tip={spec.key} bind:value={text[spec.key]} error={errors[spec.key]} help={helpFor(spec.key)} maxlength={spec.max} testid={TID.formField(spec.key)} mono={spec.key.includes('code') || spec.key.includes('ring')} />
           {:else if spec.kind === 'moves'}
-            <TextField label={spec.label} bind:value={text[spec.key]} error={errors[spec.key]} testid={TID.formField(spec.key)} />
+            <TextField label={spec.label} tip={spec.key} bind:value={text[spec.key]} error={errors[spec.key]} help={helpFor(spec.key)} testid={TID.formField(spec.key)} />
           {:else if spec.kind === 'textarea'}
-            <div class="wide"><TextArea label={spec.label} bind:value={text[spec.key]} maxlength={spec.max} rows={4} testid={TID.formField(spec.key)} /></div>
+            <div class="wide"><TextArea label={spec.label} tip={spec.key} bind:value={text[spec.key]} maxlength={spec.max} rows={4} testid={TID.formField(spec.key)} /></div>
           {:else if spec.kind === 'int' || spec.kind === 'num'}
-            <NumberField label={spec.label} bind:value={num[spec.key]} error={errors[spec.key]} help={warningFor(spec.key)} min={spec.kind === 'int' ? 0 : undefined} step={spec.kind === 'num' ? 'any' : 1} testid={TID.formField(spec.key)} />
+            <NumberField label={spec.label} tip={spec.key} bind:value={num[spec.key]} error={errors[spec.key]} help={helpFor(spec.key)} min={spec.kind === 'int' ? 0 : undefined} step={spec.kind === 'num' ? 'any' : 1} testid={TID.formField(spec.key)} />
           {:else if spec.kind === 'date'}
-            <DateField label={spec.label} bind:value={text[spec.key]} help={warningFor(spec.key)} testid={TID.formField(spec.key)} />
+            <DateField label={spec.label} tip={spec.key} bind:value={text[spec.key]} help={helpFor(spec.key)} testid={TID.formField(spec.key)} />
           {:else if spec.kind === 'bool'}
-            <Checkbox label={spec.label} bind:checked={flag[spec.key]} testid={TID.formField(spec.key)} />
+            <Checkbox label={spec.label} tip={spec.key} help={helpFor(spec.key)} bind:checked={flag[spec.key]} testid={TID.formField(spec.key)} />
+          {:else if spec.kind === 'select' && spec.key === 'laying_code'}
+            <RadioGroup label={spec.label} tip={spec.key} help={helpFor(spec.key)} bind:value={text[spec.key]} options={options(spec)} size="sm" testid={TID.formField(spec.key)} />
           {:else if spec.kind === 'select'}
-            <Select label={spec.label} bind:value={text[spec.key]} options={options(spec)} placeholder={spec.nullable ? '–' : undefined} testid={TID.formField(spec.key)} />
+            <Select label={spec.label} tip={spec.key} help={helpFor(spec.key)} bind:value={text[spec.key]} options={options(spec)} placeholder={spec.nullable ? '–' : undefined} testid={TID.formField(spec.key)} />
           {/if}
         {/each}
         {#if section.key === 'location' && gazetteer && num.lat != null && num.lon != null}

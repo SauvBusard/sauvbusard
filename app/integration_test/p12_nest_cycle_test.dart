@@ -57,15 +57,39 @@ void main() {
       await waitFor(tester, byQa('nest_form.screen'));
       await waitFor(tester, byQa('nest_form.location'));
       await expectTextIn(tester, 'nest_form.status', contains('Nid supposé'));
-      await expectTextIn(tester, 'nest_form.species', contains('Busard indéterminé'));
-      await expectTextIn(tester, 'nest_form.sheet_type', contains('NID'));
-      await expectTextIn(tester, 'nest_form.nest_type', contains('Naissance'));
+      await expectTextIn(
+        tester,
+        'nest_form.species',
+        contains('Busard indéterminé'),
+      );
+      await expectTextIn(
+        tester,
+        'nest_form.sheet_type',
+        contains('Nid avec œufs ou poussins'),
+      );
+      await expectTextIn(
+        tester,
+        'nest_form.nest_type',
+        contains('Nid naturel'),
+      );
       await revealQa(tester, 'nest_form.protection_method');
-      await expectTextIn(tester, 'nest_form.protection_method', contains('Pas d\'intervention'));
+      await expectTextIn(
+        tester,
+        'nest_form.protection_method',
+        contains('Aucune protection'),
+      );
       await revealQa(tester, 'nest_form.farmer_agreement');
-      await expectTextIn(tester, 'nest_form.farmer_agreement', contains('En attente'));
+      await expectTextIn(
+        tester,
+        'nest_form.farmer_agreement',
+        contains('En attente'),
+      );
       await revealQa(tester, 'nest_form.location');
-      await expectTextIn(tester, 'nest_form.location', contains('48.68000, 5.89000'));
+      await expectTextIn(
+        tester,
+        'nest_form.location',
+        contains('48.68000, 5.89000'),
+      );
     });
 
     await qaStep(tester, 'P12.01b', 'Commune et lieu-dit remplis depuis la position, saisie gardée', () async {
@@ -85,6 +109,102 @@ void main() {
       await tapQa(tester, 'nest_form.location.gps');
       await expectTextIn(tester, 'nest_form.commune', contains('Toul (54200)'));
       await expectTextIn(tester, 'nest_form.location', contains('48.68000, 5.89000'));
+    });
+
+    await qaStep(
+      tester,
+      'P12.01c',
+      'Libellés clairs, aide « ? » et glossaire',
+      () async {
+        await revealQa(tester, 'nest_form.sheet_type.option.CPL');
+        await expectTextIn(
+          tester,
+          'nest_form.sheet_type.option.CPL',
+          allOf(
+            contains('Couple cantonné (sans œufs ni poussins)'),
+            contains('CPL'),
+          ),
+        );
+        await revealQa(tester, 'nest_form.nest_type.option.care_center');
+        await expectTextIn(
+          tester,
+          'nest_form.nest_type.option.care_center',
+          contains('Centre de soins'),
+        );
+        await expectTextIn(
+          tester,
+          'nest_form.nest_type.option.hack',
+          contains('Élevage au taquet'),
+        );
+        await expectTextIn(
+          tester,
+          'nest_form.nest_type.option.host',
+          contains('Nid d\'accueil'),
+        );
+        await tapQa(tester, 'nest_form.nest_type.help');
+        await waitFor(tester, byQa('field_help.sheet'));
+        await expectTextIn(
+          tester,
+          'field_help.sheet',
+          allOf(contains('Élevage au taquet'), contains('sans contact humain')),
+        );
+        await tapQa(tester, 'field_help.glossary');
+        await waitFor(tester, byQa('glossary.screen'));
+        await enterQa(tester, 'glossary.search', 'taquet');
+        await waitFor(tester, byQa('glossary.entry.nest_type.hack'));
+        await expectTextIn(
+          tester,
+          'glossary.entry.nest_type.hack',
+          contains('Élevage au taquet'),
+        );
+        await goBack(tester);
+        await waitFor(tester, byQa('nest_form.screen'));
+      },
+    );
+
+    await qaStep(tester, 'P12.01d', 'Aucun code brut dans la fiche', () async {
+      await revealQa(tester, 'nest_form.laying_code.option.OBS');
+      await expectTextIn(
+        tester,
+        'nest_form.laying_code.option.OBS',
+        contains('Œufs vus et comptés'),
+      );
+      await expectTextIn(
+        tester,
+        'nest_form.laying_code.option.DED',
+        contains('Nombre déduit (ex. d\'après les poussins)'),
+      );
+      const bare = {
+        'NID',
+        'OBS',
+        'DED',
+        'CAG',
+        'CGT',
+        'NON',
+        'JAL',
+        'BOT',
+        'CEL',
+        'INJ',
+        'NTM',
+        'CANM',
+        'AUT',
+        'BLE',
+      };
+      final shown = [
+        for (final w in tester.widgetList<Text>(
+          find.byType(Text, skipOffstage: false),
+        ))
+          (w.data ?? w.textSpan?.toPlainText() ?? '').trim(),
+      ];
+      expect(shown.where(bare.contains), isEmpty);
+      expect(
+        find.textContaining(
+          'Nombre d\'œufs : comment le savez-vous ?',
+          findRichText: true,
+          skipOffstage: false,
+        ),
+        findsWidgets,
+      );
     });
 
     await qaStep(tester, 'P12.02', 'Renseigner la fiche et enregistrer', () async {
@@ -120,31 +240,57 @@ void main() {
 
     await qaStep(tester, 'P12.04', 'Nid localisé', () async {
       await transition(tester, 'located');
-      await expectTextIn(tester, 'nest_detail.status', contains('Nid localisé'));
-      await expectTextIn(tester, 'nest_detail.next_action', contains('Poser un jalon, prévenir l\'agriculteur'));
+      await expectTextIn(
+        tester,
+        'nest_detail.status',
+        contains('Nid localisé'),
+      );
+      await expectTextIn(
+        tester,
+        'nest_detail.next_action',
+        contains('Poser un jalon, prévenir l\'agriculteur'),
+      );
     });
 
-    await qaStep(tester, 'P12.05', 'Drone, accord de l\'agriculteur, jalons', () async {
-      await openEdit(tester);
-      await setSwitch(tester, 'nest_form.drone_used', true);
-      await enterQa(tester, 'nest_form.drone_flights', '2');
-      await chooseOption(tester, 'nest_form.farmer_agreement', 'yes');
-      await pickDate(tester, 'nest_form.farmer_contacted_on', '14/06/2026');
-      await enterQa(tester, 'nest_form.farmer_contact', 'Agriculteur Fictif');
-      await setSwitch(tester, 'nest_form.stakes', true);
-      await saveForm(tester);
-      await expectTextIn(tester, 'nest_detail.farmer_contact', contains('Agriculteur Fictif'));
-    });
+    await qaStep(
+      tester,
+      'P12.05',
+      'Drone, accord de l\'agriculteur, jalons',
+      () async {
+        await openEdit(tester);
+        await setSwitch(tester, 'nest_form.drone_used', true);
+        await enterQa(tester, 'nest_form.drone_flights', '2');
+        await chooseOption(tester, 'nest_form.farmer_agreement', 'yes');
+        await pickDate(tester, 'nest_form.farmer_contacted_on', '14/06/2026');
+        await enterQa(tester, 'nest_form.farmer_contact', 'Agriculteur Fictif');
+        await setSwitch(tester, 'nest_form.stakes', true);
+        await saveForm(tester);
+        await expectTextIn(
+          tester,
+          'nest_detail.farmer_contact',
+          contains('Agriculteur Fictif'),
+        );
+      },
+    );
 
     await qaStep(tester, 'P12.06', 'Transition Nid jalonné', () async {
       await transition(tester, 'marked');
       await expectTextIn(tester, 'nest_detail.status', contains('Nid jalonné'));
-      await expectTextIn(tester, 'nest_detail.next_action', contains('Poser un enclos'));
+      await expectTextIn(
+        tester,
+        'nest_detail.next_action',
+        contains('Poser un enclos'),
+      );
     });
 
     await qaStep(tester, 'P12.07', 'Protection et déplacements', () async {
       await openEdit(tester);
-      await chooseOption(tester, 'nest_form.protection_method', 'CAG', viaSheet: true);
+      await chooseOption(
+        tester,
+        'nest_form.protection_method',
+        'CAG',
+        viaSheet: true,
+      );
       await pickDate(tester, 'nest_form.protection_installed_on', '15/06/2026');
       await tapQa(tester, 'nest_form.move.add');
       await enterQa(tester, 'nest_form.move.0', '15');
@@ -157,7 +303,11 @@ void main() {
     await qaStep(tester, 'P12.08', 'Transition Protégé', () async {
       await transition(tester, 'protected');
       await expectTextIn(tester, 'nest_detail.status', contains('Protégé'));
-      await expectTextIn(tester, 'nest_detail.next_action', contains('Contrôler régulièrement'));
+      await expectTextIn(
+        tester,
+        'nest_detail.next_action',
+        contains('Contrôler régulièrement'),
+      );
     });
 
     await qaStep(tester, 'P12.09', 'Ajouter une visite', () async {
@@ -170,7 +320,11 @@ void main() {
       await tapQa(tester, 'visit_form.save');
       await waitFor(tester, byQa('nest_detail.screen'));
       await revealQa(tester, 'nest_detail.visit.0');
-      await expectTextIn(tester, 'nest_detail.visit.0', allOf(contains('15/06/2026'), contains('×4')));
+      await expectTextIn(
+        tester,
+        'nest_detail.visit.0',
+        allOf(contains('15/06/2026'), contains('×4')),
+      );
     });
 
     await qaStep(tester, 'P12.10', 'Ajouter un poussin', () async {
@@ -181,7 +335,11 @@ void main() {
       await chooseOption(tester, 'chick_form.sex', 'female_probable');
       await enterQa(tester, 'chick_form.wing_mm', '98');
       await pickDate(tester, 'chick_form.ringed_on', '15/06/2026');
-      await expectTextIn(tester, 'chick_form.age_preview', allOf(contains('14 jours'), contains('01/06/2026')));
+      await expectTextIn(
+        tester,
+        'chick_form.age_preview',
+        allOf(contains('14 jours'), contains('01/06/2026')),
+      );
       tick(tester);
       await tapQa(tester, 'chick_form.save');
       await waitFor(tester, byQa('nest_detail.screen'));
@@ -201,17 +359,38 @@ void main() {
       await saveForm(tester);
     });
 
-    await qaStep(tester, 'P12.12', 'Jeunes à l\'envol puis enclos retiré', () async {
-      await transition(tester, 'fledged');
-      await expectTextIn(tester, 'nest_detail.status', contains('Jeunes à l\'envol'));
-      await transition(tester, 'fledged_cleared');
-      await expectTextIn(tester, 'nest_detail.status', contains('Envol, enclos retiré'));
-      await expectTextIn(tester, 'nest_detail.next_action', contains('Fiche prête à exporter'));
-      await revealQa(tester, 'nest_detail.status');
-      for (final status in _statuses) {
-        expect(byQa('nest_detail.transition.$status'), findsNothing, reason: status);
-      }
-    });
+    await qaStep(
+      tester,
+      'P12.12',
+      'Jeunes à l\'envol puis enclos retiré',
+      () async {
+        await transition(tester, 'fledged');
+        await expectTextIn(
+          tester,
+          'nest_detail.status',
+          contains('Jeunes à l\'envol'),
+        );
+        await transition(tester, 'fledged_cleared');
+        await expectTextIn(
+          tester,
+          'nest_detail.status',
+          contains('Envol, enclos retiré'),
+        );
+        await expectTextIn(
+          tester,
+          'nest_detail.next_action',
+          contains('Fiche prête à exporter'),
+        );
+        await revealQa(tester, 'nest_detail.status');
+        for (final status in _statuses) {
+          expect(
+            byQa('nest_detail.transition.$status'),
+            findsNothing,
+            reason: status,
+          );
+        }
+      },
+    );
 
     await qaStep(tester, 'P12.13', 'Historique', () async {
       await revealQa(tester, 'nest_detail.history');
@@ -232,44 +411,62 @@ void main() {
       await openEdit(tester);
       await enterQa(tester, 'nest_form.eggs_count', '12');
       await revealQa(tester, 'nest_form.warning');
-      await expectTextIn(tester, 'nest_form.warning', contains('Valeur inhabituelle'));
+      await expectTextIn(
+        tester,
+        'nest_form.warning',
+        contains('Valeur inhabituelle'),
+      );
       expect(await enabled(tester, 'nest_form.save'), isTrue);
     });
 
-    await qaStep(tester, 'P12.14b', 'Puces de saut, dates vides, aile hors table', () async {
-      const targets = {
-        'essential': 'nest_form.species',
-        'dates': 'nest_form.pair_found_on',
-        'laying': 'nest_form.eggs_count',
-        'chicks': 'nest_form.chicks_max',
-        'protection': 'nest_form.protection_method',
-        'adults': 'nest_form.male_identity',
-        'farmer': 'nest_form.farmer_agreement',
-        'remarks': 'nest_form.remarks',
-      };
-      for (final entry in targets.entries) {
-        await tapQa(tester, 'nest_form.jump.${entry.key}');
+    await qaStep(
+      tester,
+      'P12.14b',
+      'Puces de saut, dates vides, aile hors table',
+      () async {
+        const targets = {
+          'essential': 'nest_form.species',
+          'dates': 'nest_form.pair_found_on',
+          'laying': 'nest_form.eggs_count',
+          'chicks': 'nest_form.chicks_max',
+          'protection': 'nest_form.protection_method',
+          'adults': 'nest_form.male_identity',
+          'farmer': 'nest_form.farmer_agreement',
+          'remarks': 'nest_form.remarks',
+        };
+        for (final entry in targets.entries) {
+          await tapQa(tester, 'nest_form.jump.${entry.key}');
+          await tester.pump(const Duration(milliseconds: 600));
+          final box = tester.getRect(byQa(entry.value).first);
+          final screen =
+              tester.view.physicalSize / tester.view.devicePixelRatio;
+          expect(box.top, lessThan(screen.height), reason: entry.value);
+          expect(box.bottom, greaterThan(0), reason: entry.value);
+        }
+        await tapQa(tester, 'nest_form.jump.dates');
         await tester.pump(const Duration(milliseconds: 600));
-        final box = tester.getRect(byQa(entry.value).first);
-        final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-        expect(box.top, lessThan(screen.height), reason: entry.value);
-        expect(box.bottom, greaterThan(0), reason: entry.value);
-      }
-      await tapQa(tester, 'nest_form.jump.dates');
-      await tester.pump(const Duration(milliseconds: 600));
-      await expectTextIn(tester, 'nest_form.nest_found_on', contains('Non renseignée'));
-      await tapQa(tester, 'nest_form.jump.farmer');
-      expect(find.textContaining('Jamais exporté'), findsWidgets);
-      await saveForm(tester);
-      await tapQa(tester, 'nest_detail.chick.add');
-      await waitFor(tester, byQa('chick_form.screen'));
-      await enterQa(tester, 'chick_form.wing_mm', '300');
-      await waitFor(tester, byQa('chick_form.age_preview'));
-      await expectTextIn(tester, 'chick_form.age_preview', contains('Hors de la table'));
-      await tapQa(tester, 'shell.close');
-      await waitGone(tester, byQa('chick_form.screen'));
-      await waitFor(tester, byQa('nest_detail.screen'));
-    });
+        await expectTextIn(
+          tester,
+          'nest_form.nest_found_on',
+          contains('Non renseignée'),
+        );
+        await tapQa(tester, 'nest_form.jump.farmer');
+        expect(find.textContaining('Jamais exporté'), findsWidgets);
+        await saveForm(tester);
+        await tapQa(tester, 'nest_detail.chick.add');
+        await waitFor(tester, byQa('chick_form.screen'));
+        await enterQa(tester, 'chick_form.wing_mm', '300');
+        await waitFor(tester, byQa('chick_form.age_preview'));
+        await expectTextIn(
+          tester,
+          'chick_form.age_preview',
+          contains('Hors de la table'),
+        );
+        await tapQa(tester, 'shell.close');
+        await waitGone(tester, byQa('chick_form.screen'));
+        await waitFor(tester, byQa('nest_detail.screen'));
+      },
+    );
 
     late String nestKey;
     await qaStep(tester, 'P12.15', 'Filtres de la liste des nids', () async {
@@ -278,7 +475,11 @@ void main() {
       for (final code in ['active', 'todo', 'done', 'all']) {
         await tapQa(tester, 'nests.filter.$code');
         await tester.pump(const Duration(milliseconds: 300));
-        await expectTextIn(tester, 'nests.filter.$code', matches(RegExp(r'\d')));
+        await expectTextIn(
+          tester,
+          'nests.filter.$code',
+          matches(RegExp(r'\d')),
+        );
         expect(byQa('nests.filter.all'), findsOneWidget);
       }
       await tapQa(tester, 'nests.filter.active');
@@ -287,29 +488,44 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       final items = byQaPrefix('nests.item.');
       await waitFor(tester, items);
-      nestKey = (items.first.evaluate().first.widget.key! as ValueKey<String>).value;
+      nestKey =
+          (items.first.evaluate().first.widget.key! as ValueKey<String>).value;
     });
 
-    await qaStep(tester, 'P12.16', 'Photo de nid : ajouter puis supprimer', () async {
-      await tapQa(tester, nestKey);
-      await waitFor(tester, byQa('nest_detail.screen'));
-      await tapQa(tester, 'nest_detail.photo.add');
-      await tapQa(tester, 'nest_detail.photo.source.gallery');
-      await revealQa(tester, 'nest_detail.photo.0');
-      await expectPending(tester, 0, timeout: const Duration(seconds: 30));
-      tick(tester);
-      await tapQa(tester, 'nest_detail.photo.0.delete');
-      await tapQa(tester, 'nest_detail.photo.confirm');
-      await waitFor(tester, byQa('nest_detail.toast'));
-      await expectTextIn(tester, 'nest_detail.toast', contains('Photo mise à la corbeille'));
-      await waitGone(tester, byQa('nest_detail.photo.0'));
-    });
+    await qaStep(
+      tester,
+      'P12.16',
+      'Photo de nid : ajouter puis supprimer',
+      () async {
+        await tapQa(tester, nestKey);
+        await waitFor(tester, byQa('nest_detail.screen'));
+        await tapQa(tester, 'nest_detail.photo.add');
+        await tapQa(tester, 'nest_detail.photo.source.gallery');
+        await revealQa(tester, 'nest_detail.photo.0');
+        await expectPending(tester, 0, timeout: const Duration(seconds: 30));
+        tick(tester);
+        await tapQa(tester, 'nest_detail.photo.0.delete');
+        await tapQa(tester, 'nest_detail.photo.confirm');
+        await waitFor(tester, byQa('nest_detail.toast'));
+        await expectTextIn(
+          tester,
+          'nest_detail.toast',
+          contains('Photo mise à la corbeille'),
+        );
+        await waitGone(tester, byQa('nest_detail.photo.0'));
+      },
+    );
 
-    await qaStep(tester, 'P12.16b', 'Photo de nid : annuler la suppression', () async {
-      tick(tester);
-      await tapQa(tester, 'nest_detail.undo');
-      await revealQa(tester, 'nest_detail.photo.0');
-    });
+    await qaStep(
+      tester,
+      'P12.16b',
+      'Photo de nid : annuler la suppression',
+      () async {
+        tick(tester);
+        await tapQa(tester, 'nest_detail.undo');
+        await revealQa(tester, 'nest_detail.photo.0');
+      },
+    );
 
     await qaStep(tester, 'P12.17', 'Visite : supprimer puis annuler', () async {
       await revealQa(tester, 'nest_detail.visit.0');

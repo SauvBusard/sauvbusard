@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIELDS, changesFrom, fromDraft, toDraft, validate } from './formspec';
+import { FIELDS, HARVEST_PRECISIONS, LAYING_CODES, changesFrom, fromDraft, toDraft, validate } from './formspec';
 
 const spec = (key: string) => FIELDS.find((f) => f.key === key)!;
 
@@ -23,5 +23,17 @@ describe('form spec', () => {
     expect(validate(spec('protection_moves'), '1, 2, 3, 4, 5, 6, 7')).not.toBeNull();
     expect(validate(spec('commune_insee'), '54528')).toBeNull();
     expect(validate(spec('commune_insee'), '5')).not.toBeNull();
+  });
+  it('uses the plain glossary labels and options', () => {
+    expect(spec('habitat').label).toBe('Type de culture');
+    expect(spec('protection_method').label).toBe('Méthode de protection');
+    expect(spec('stakes').label).toBe('Jalons posés');
+    expect(spec('male_identity').label).toBe('Mâle : bague ou marque');
+    expect(spec('female_melanistic').label).toBe('Femelle : plumage sombre (mélanique)');
+    expect(HARVEST_PRECISIONS.map((c) => c.label_fr)).toEqual(['Date exacte', 'Moisson avant cette date', 'Moisson après cette date']);
+    expect(LAYING_CODES).toEqual([
+      { code: 'OBS', label_fr: 'Œufs vus et comptés' },
+      { code: 'DED', label_fr: "Nombre déduit (ex. d'après les poussins)" },
+    ]);
   });
 });

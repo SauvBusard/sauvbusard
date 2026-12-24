@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Viewer } from '../../lib/table/access';
+import { fullReference, type FullReference } from '../../lib/table/reference.svelte';
 import { buildObservationColumns, mediaText, normalizeObservation, OBSERVATION_COLUMN_KEYS } from './columns';
 import { obsRow } from './fixtures';
 
@@ -25,8 +26,10 @@ describe('observation columns', () => {
     expect(col('media').text(row)).toBe('▦ 2 ▶ 1');
     expect(mediaText(obsRow({ photo_count: 0, video_count: 0 }))).toBe('–');
     expect(col('wing_tag_code').csv!(obsRow({ wing_tag_code: null }))).toBe('');
-    expect(col('breeding_index').text(obsRow({ breeding_index: 0 }))).toBe('–');
-    expect(col('breeding_index').text(obsRow({ breeding_index: 4 }))).toBe('4');
+    fullReference.value = { breeding_indices: [{ code: 0, label_fr: 'Hors période de nidification' }, { code: 4, label_fr: 'Construction du nid' }] } as unknown as FullReference;
+    expect(col('breeding_index').text(obsRow({ breeding_index: 0 }))).toBe('Hors période de nidification · 0');
+    expect(col('breeding_index').text(obsRow({ breeding_index: 4 }))).toBe('Construction du nid · 4');
+    fullReference.value = null;
   });
 
   it('offers server sort keys from the contract only', () => {

@@ -1,3 +1,4 @@
+import { fieldLabel } from '../../lib/glossary';
 import { formatDateTime } from '../../lib/ui/format';
 import type { Coordinates } from '../../lib/ui/coordinates';
 
@@ -253,7 +254,7 @@ export const CONFLICT_LABELS: Record<string, string> = {
   tag_status: 'Marquage',
   wing_tag_code: 'Marque alaire',
   ring_number: 'Bague',
-  melanistic: 'Mélanique',
+  melanistic: fieldLabel('melanistic'),
   count: 'Effectif',
   notes: 'Notes',
 };

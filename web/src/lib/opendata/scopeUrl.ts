@@ -1,3 +1,4 @@
+import { fieldLabel } from '../glossary';
 import type { Cross, Filters } from './queries';
 
 export interface ScopeState extends Filters {
@@ -6,7 +7,7 @@ export interface ScopeState extends Filters {
 
 export const CROSS_LABELS: Record<keyof Cross, string> = {
   week: 'Semaines',
-  habitat: 'Culture',
+  habitat: fieldLabel('habitat'),
   departement: 'Département',
 };
 

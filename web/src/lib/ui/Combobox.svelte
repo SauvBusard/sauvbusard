@@ -11,10 +11,12 @@
     placeholder,
     required = false,
     help,
+    tip,
     error,
     hideLabel = false,
     testid,
     disabled = false,
+    clearable = true,
   }: {
     label: string;
     value?: string | null;
@@ -22,10 +24,12 @@
     placeholder?: string;
     required?: boolean;
     help?: string;
+    tip?: string;
     error?: string | null;
     hideLabel?: boolean;
     testid?: string;
     disabled?: boolean;
+    clearable?: boolean;
   } = $props();
 
   const id = $props.id();
@@ -51,7 +55,7 @@
   const visible = $derived.by(() => {
     if (!filtering || !text.trim()) return options;
     const needle = normalize(text.trim());
-    return options.filter((o) => normalize(o.label).includes(needle));
+    return options.filter((o) => normalize(o.label).includes(needle) || (o.hint ? normalize(o.hint).includes(needle) : false));
   });
 
   $effect(() => {
@@ -127,12 +131,12 @@
   function onblur() {
     open = false;
     filtering = false;
-    if (!text.trim()) value = null;
+    if (!text.trim() && clearable) value = null;
     text = options.find((o) => o.value === value)?.label ?? '';
   }
 </script>
 
-<Field {id} {label} {required} {help} {error} {hideLabel} {testid}>
+<Field {id} {label} {tip} {required} {help} {error} {hideLabel} {testid}>
   {#snippet children({ describedby, invalid })}
     <div class="control">
       <input
@@ -165,6 +169,7 @@
             {#each visible as option, i (option.value)}
               <li
                 id="{id}-opt-{i}"
+                data-testid={testid ? `${testid}.option.${option.value}` : undefined}
                 role="option"
                 aria-selected={option.value === value}
                 class={{ active: i === active, selected: option.value === value }}

@@ -9,7 +9,7 @@ COMPTE SANS E-MAIL
 • Double authentification facultative et codes de secours pour récupérer l'accès.
 
 SAISIE SUR LE TERRAIN
-• Enregistrez une observation en quelques gestes : espèce, sexe et âge, comportement (indice de reproduction de 1 à 9), marquage, individu mélanique, effectif, notes.
+• Enregistrez une observation en quelques gestes : espèce, sexe et âge, comportement (indice de reproduction de 1 à 9), marquage, plumage sombre (mélanique), effectif, notes.
 • Position par GPS ou en déplaçant un point sur la carte.
 • Ajoutez des photos et de courtes vidéos silencieuses (30 secondes), depuis l'appareil ou la galerie.
 • Hors ligne, tout est enregistré sur l'appareil puis envoyé automatiquement au retour du réseau.

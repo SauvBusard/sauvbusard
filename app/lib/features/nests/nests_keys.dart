@@ -129,6 +129,7 @@ abstract final class NestsKeys {
   static const formProtectionRemovedOn = 'nest_form.protection_removed_on';
   static const formMoveAdd = 'nest_form.move.add';
   static const formMovesTotal = 'nest_form.moves_total';
+  static const formMovesGroup = 'nest_form.moves';
   static const formMaleIdentity = 'nest_form.male_identity';
   static const formMaleTagCode = 'nest_form.male_tag_code';
   static const formMaleRing = 'nest_form.male_ring';

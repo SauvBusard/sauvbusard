@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/device/providers.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../glossary/field_help.dart';
+import '../glossary/glossary_data.dart';
 
 final displayDate = DateFormat('dd/MM/yyyy');
 final displayDateTime = DateFormat('dd/MM/yyyy HH:mm');
@@ -33,12 +35,14 @@ class FormText extends StatefulWidget {
     this.mono = false,
     this.helper,
     this.errorText,
+    this.helpId,
   });
 
   final String qaKey;
   final String label;
   final String value;
   final ValueChanged<String> onChanged;
+  final String? helpId;
   final bool number;
   final int maxLines;
   final bool mono;
@@ -75,6 +79,14 @@ class _FormTextState extends State<FormText> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
+    return withFieldHelp(
+      qaKey: w.qaKey,
+      helpId: w.helpId,
+      child: _field(w),
+    );
+  }
+
+  Widget _field(FormText w) {
     return SbTextField(
       qaKey: w.qaKey,
       label: w.label,
@@ -103,15 +115,21 @@ class FormDate extends ConsumerWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.helpId,
   });
 
   final String qaKey;
   final String label;
   final String? value;
   final ValueChanged<String?> onChanged;
+  final String? helpId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return withFieldHelp(qaKey: qaKey, helpId: helpId, child: _picker(context, ref));
+  }
+
+  Widget _picker(BuildContext context, WidgetRef ref) {
     final parsed = parseIsoDate(value);
     return SbPickerField(
       qaKey: qaKey,
@@ -144,17 +162,19 @@ class FormSwitch extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.helpId,
   });
 
   final String qaKey;
   final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final String? helpId;
 
   @override
   Widget build(BuildContext context) {
     final sb = context.sb;
-    return Container(
+    final row = Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: sb.colors.surface,
@@ -169,6 +189,12 @@ class FormSwitch extends StatelessWidget {
         semanticLabel: label,
       ),
     );
+    return withFieldHelp(
+      qaKey: qaKey,
+      helpId: helpId,
+      alignment: CrossAxisAlignment.center,
+      child: row,
+    );
   }
 }
 
@@ -181,6 +207,7 @@ class FormCount extends StatelessWidget {
     required this.onChanged,
     this.max = 999,
     this.warning,
+    this.helpId,
   });
 
   final String qaKey;
@@ -189,9 +216,19 @@ class FormCount extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final int max;
   final String? warning;
+  final String? helpId;
 
   @override
   Widget build(BuildContext context) {
+    final help = helpId;
+    if (help == null) return _line(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [_line(context), FieldHelpText(fieldId: help)],
+    );
+  }
+
+  Widget _line(BuildContext context) {
     final sb = context.sb;
     final stepper = SbStepper(
       qaKey: qaKey,
@@ -204,7 +241,15 @@ class FormCount extends StatelessWidget {
       onChanged: (v) => onChanged('$v'),
       onCleared: () => onChanged(''),
     );
-    final text = Text(label, style: sb.text.body);
+    final help = helpId;
+    final text = help == null
+        ? Text(label, style: sb.text.body)
+        : Row(
+            children: [
+              Flexible(child: Text(label, style: sb.text.body)),
+              FieldHelpButton(qaKey: qaKey, fieldId: help),
+            ],
+          );
     final Widget line = sbTextScale(context) > 1.4
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,6 +299,7 @@ class FormPick<T> extends StatelessWidget {
     required this.onChanged,
     this.enabled = true,
     this.emptyLabel,
+    this.helpId,
   });
 
   final String qaKey;
@@ -263,6 +309,7 @@ class FormPick<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final bool enabled;
   final String? emptyLabel;
+  final String? helpId;
 
   @override
   Widget build(BuildContext context) {
@@ -271,11 +318,19 @@ class FormPick<T> extends StatelessWidget {
       if (o.value == value) current = o;
     }
     final unset = current == null || current.code == 'none';
+    return withFieldHelp(
+      qaKey: qaKey,
+      helpId: helpId,
+      child: _picker(context, current, unset),
+    );
+  }
+
+  Widget _picker(BuildContext context, SbOption<T>? current, bool unset) {
     return SbPickerField(
       qaKey: qaKey,
       label: label,
       enabled: enabled,
-      value: unset ? null : current.label,
+      value: unset ? null : current!.label,
       placeholder: emptyLabel ?? t.nests.form_ui.date_unset,
       onTap: () async {
         final picked = await showSbOptionSheet<T>(
@@ -301,6 +356,8 @@ class FormChoice<T> extends StatelessWidget {
     required this.choices,
     required this.onChanged,
     this.perRow,
+    this.tiles = false,
+    this.helpId,
   });
 
   final String qaKey;
@@ -309,6 +366,8 @@ class FormChoice<T> extends StatelessWidget {
   final List<SbChoice<T>> choices;
   final ValueChanged<T> onChanged;
   final int? perRow;
+  final bool tiles;
+  final String? helpId;
 
   @override
   Widget build(BuildContext context) {
@@ -319,16 +378,35 @@ class FormChoice<T> extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SbGroupHeader(qaKey: qaKey, label: label, value: current),
-        const SizedBox(height: 4),
-        SbSegmented<T>(
+        SbGroupHeader(
           qaKey: qaKey,
-          groupLabel: label,
-          choices: choices,
-          value: value,
-          perRow: perRow,
-          onChanged: onChanged,
+          label: label,
+          value: current,
+          onHelp: helpId == null ? null : () => showFieldHelp(context, helpId!),
+          helpLabel: helpId == null
+              ? null
+              : t.glossary.help_button(field: glossaryFieldLabel(helpId!)),
         ),
+        const SizedBox(height: 4),
+        if (tiles)
+          SbChoiceTiles<T>(
+            qaKey: qaKey,
+            groupLabel: label,
+            choices: choices,
+            value: value,
+            columns: perRow ?? 2,
+            onChanged: onChanged,
+          )
+        else
+          SbSegmented<T>(
+            qaKey: qaKey,
+            groupLabel: label,
+            choices: choices,
+            value: value,
+            perRow: perRow,
+            onChanged: onChanged,
+          ),
+        if (helpId != null) FieldHelpText(fieldId: helpId!),
       ],
     );
   }
@@ -368,4 +446,26 @@ class FormSection extends StatelessWidget {
       ],
     );
   }
+}
+
+Widget withFieldHelp({
+  required String qaKey,
+  required String? helpId,
+  required Widget child,
+  CrossAxisAlignment alignment = CrossAxisAlignment.end,
+}) {
+  if (helpId == null) return child;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        crossAxisAlignment: alignment,
+        children: [
+          Expanded(child: child),
+          FieldHelpButton(qaKey: qaKey, fieldId: helpId),
+        ],
+      ),
+      FieldHelpText(fieldId: helpId),
+    ],
+  );
 }

@@ -1,8 +1,10 @@
 <script lang="ts">
+  import BookOpenIcon from '@lucide/svelte/icons/book-open';
   import CheckIcon from '@lucide/svelte/icons/check';
   import PlayIcon from '@lucide/svelte/icons/play';
   import MessageSquareWarningIcon from '@lucide/svelte/icons/message-square-warning';
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
+  import { navigate } from '../../app/router.svelte';
   import { feedbackEnabled, openFeedback } from '../feedback/bus.svelte';
   import { FB } from '../feedback/testids';
   import { session } from '../../lib/session/index.svelte';
@@ -108,6 +110,14 @@
   {#snippet footer()}
     <Button variant="quiet" onclick={() => (confirmReset = true)} testid={TOUR.reset}>Réinitialiser</Button>
     <span class="grow"></span>
+    <Button
+      icon={BookOpenIcon}
+      onclick={() => {
+        open = false;
+        navigate('/glossaire');
+      }}
+      testid={TOUR.glossary}>Glossaire</Button
+    >
     <Button
       onclick={() => {
         open = false;

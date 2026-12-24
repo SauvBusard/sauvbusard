@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { helpTipComponent } from '../glossary/tipContext';
   import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 
   let {
@@ -7,6 +8,7 @@
     label,
     required = false,
     help,
+    tip,
     error,
     counter,
     hideLabel = false,
@@ -17,6 +19,7 @@
     label: string;
     required?: boolean;
     help?: string;
+    tip?: string;
     error?: string | null;
     counter?: string;
     hideLabel?: boolean;
@@ -24,14 +27,19 @@
     children: Snippet<[{ describedby: string | undefined; invalid: boolean }]>;
   } = $props();
 
+  const Tip = helpTipComponent();
+
   const describedby = $derived([help ? `${id}-help` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined);
 </script>
 
 <div class={["field", { invalid: !!error }]}>
   <div class={["head", { "sr-only": hideLabel }]}>
-    <label for={id}>
-      {label}{#if required}<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (obligatoire)</span>{/if}
-    </label>
+    <span class="lab">
+      <label for={id}>
+        {label}{#if required}<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (obligatoire)</span>{/if}
+      </label>
+      {#if tip && Tip}<Tip field={tip} />{/if}
+    </span>
     {#if counter}<span class="counter tnum" aria-live="polite">{counter}</span>{/if}
   </div>
   {@render children({ describedby, invalid: !!error })}
@@ -57,6 +65,12 @@
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-2);
+  }
+  .lab {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
   }
   label {
     font: var(--text-sm);

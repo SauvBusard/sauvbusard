@@ -1,3 +1,4 @@
+import { fieldLabel } from '../glossary';
 import { formatDate, formatInt } from '../ui/format';
 import type { Filters } from './queries';
 import type { Catalog } from './snapshot.svelte';
@@ -11,7 +12,7 @@ export function scopeParts(f: Filters, catalog: Catalog | null, opts: { year?: b
   if (f.sector) parts.push(catalog?.sectors.find((o) => o.value === f.sector)?.label ?? f.sector);
   const { week, habitat, departement } = f.cross;
   if (week) parts.push(week[0] === week[1] ? `semaine ${week[0]}` : `semaines ${week[0]}-${week[1]}`);
-  if (habitat) parts.push(`culture ${catalog?.codes.habitat?.[habitat] ?? habitat}`);
+  if (habitat) parts.push(`${fieldLabel('habitat').toLowerCase()} ${catalog?.codes.habitat?.[habitat] ?? habitat}`);
   if (departement) parts.push(`département ${departement}`);
   return parts;
 }

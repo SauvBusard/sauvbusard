@@ -1,4 +1,7 @@
 <script lang="ts">
+  import HelpTip from '../../lib/glossary/HelpTip.svelte';
+  import { provideHelpTip } from '../../lib/glossary/tipContext';
+  import { fieldLabel } from '../../lib/glossary';
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
   import { problemMessage } from '../../lib/session/problem';
   import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
@@ -7,6 +10,7 @@
   import { api, ApiError } from '../../lib/api';
   import { invalidate, reportStale } from '../../lib/data';
   import { installLeaveGuard, MediaQueue, MediaDropzone, remainingFor } from '../../lib/media';
+  import BreedingPicker from './BreedingPicker.svelte';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Checkbox from '../../lib/ui/Checkbox.svelte';
@@ -52,6 +56,8 @@
   import PointMap from './PointMap.svelte';
   import { loadFullReference, toOptions, type FullReference } from './refdata';
   import { TID } from './testids';
+
+  provideHelpTip(HelpTip);
 
   let { record = null, returnTo = '/observations' }: { record?: ObservationRecord | null; returnTo?: string } = $props();
 
@@ -128,7 +134,7 @@
 
   function focusField(field: Field) {
     const host = document.querySelector<HTMLElement>(`[data-testid="${IDS[field]}"]`);
-    const target = host?.matches('input, textarea, select') ? host : host?.querySelector<HTMLElement>('input:checked, input, textarea');
+    const target = host?.matches('input, textarea, select, button') ? host : host?.querySelector<HTMLElement>('input:checked, input, textarea');
     target?.focus();
   }
 
@@ -319,7 +325,6 @@
   }
 
   const speciesOptions = $derived((ref?.species ?? []).map((s) => ({ value: s.code, label: s.label_fr, hint: s.map_abbr })));
-  const breedingOptions = $derived((ref?.breeding_indices ?? []).map((b) => ({ value: String(b.code), label: b.code === 0 ? b.label_fr : `${b.code} – ${b.label_fr}` })));
   const title = $derived(editing ? 'Modifier l’observation' : 'Nouvelle observation');
 </script>
 
@@ -358,7 +363,7 @@
           </div>
           <Combobox label="Espèce" bind:value={draft.species} options={speciesOptions} required error={errors.species} testid={TID.obs.species} help="Tapez les premières lettres, puis Entrée." />
           <RadioGroup label="Sexe / âge" bind:value={draft.sex} options={toOptions(ref.sexes)} required size="sm" error={errors.sex} testid={TID.obs.sex} />
-          <Combobox label="Comportement" bind:value={draft.breeding} options={breedingOptions} required error={errors.breeding} testid={TID.obs.behaviour} />
+          <BreedingPicker label="Comportement" bind:value={draft.breeding} required error={errors.breeding} testid={TID.obs.behaviour} />
           {#if sensitive}
             <p class="hint" role="status" data-testid={TID.obs.sensitiveHint}>Observation sensible : ne diffusez pas sa localisation en dehors de l’association</p>
           {/if}
@@ -373,7 +378,7 @@
           {/if}
           <div class="two align">
             <NumberField label="Effectif" bind:value={draft.count} min={1} max={999} step={1} required error={errors.count} testid={TID.obs.count} />
-            <Checkbox bind:checked={draft.melanistic} label="Mélanique" testid={TID.obs.melanistic} />
+            <Checkbox bind:checked={draft.melanistic} label={fieldLabel('melanistic')} tip="melanistic" testid={TID.obs.melanistic} />
           </div>
           <TextArea label="Notes" bind:value={draft.notes} maxlength={2000} rows={3} error={errors.notes} testid={TID.obs.notes} />
         {/key}
