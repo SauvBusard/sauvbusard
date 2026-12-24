@@ -4,7 +4,7 @@ import '../../app/app_config.dart';
 import 'clock.dart';
 import 'connectivity_service.dart';
 import 'external_navigator.dart';
-import 'file_sharer.dart';
+import 'file_saver.dart';
 import 'location_service.dart';
 import 'offline_http_client.dart';
 import 'photo_assistant.dart';
@@ -53,10 +53,10 @@ final externalNavigatorProvider = Provider<ExternalNavigator>((ref) {
   return const UrlLauncherNavigator();
 });
 
-final fileSharerProvider = Provider<FileSharer>((ref) {
+final fileSaverProvider = Provider<FileSaver>((ref) {
   final config = ref.watch(appConfigProvider);
-  if (config.fakeDevice) return FakeFileSharer(config.qaArtifactsDir);
-  return const SharePlusFileSharer();
+  if (config.fakeDevice) return FakeFileSaver(config.qaArtifactsDir);
+  return const SystemFileSaver();
 });
 
 final photoAssistantProvider = Provider<PhotoAssistant>(

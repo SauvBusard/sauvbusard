@@ -37,8 +37,8 @@ void main() {
       await revealQa(tester, 'stats.exports.notice');
       await expectTextIn(tester, 'stats.exports.notice', contains('ne partagez pas les positions des nids'));
       await tapQa(tester, 'stats.export_csv.observations');
-      await waitFor(tester, byQa('share.done'));
-      await expectTextIn(tester, 'share.done', contains('observations.csv'));
+      await waitFor(tester, byQa('file.saved'));
+      await expectTextIn(tester, 'file.saved', contains('observations.csv'));
     });
 
     await qaStep(tester, 'P15.02', 'Lire le fichier', () async {
@@ -64,7 +64,7 @@ void main() {
 
     await qaStep(tester, 'P15.03', 'Bordereau des nids (CSV)', () async {
       await tapQa(tester, 'stats.export_csv.nests');
-      await expectTextIn(tester, 'share.done', contains('nests.csv'));
+      await expectTextIn(tester, 'file.saved', contains('nests.csv'));
       final file = await waitSharedFile(tester, 'nests.csv');
       final text = file.readAsStringSync();
       final rows = parseCsv(text);

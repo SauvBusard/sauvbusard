@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/qa/qa_id.dart';
-import '../../core/ui/share_feedback.dart';
+import '../../core/ui/save_feedback.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../nests/national_export.dart';
@@ -37,7 +37,7 @@ class _StatsExportsState extends ConsumerState<StatsExports> {
             query: exportQuery(widget.filters, dated: dated),
           );
       if (!mounted) return;
-      await shareFile(
+      await saveFile(
         context,
         ref,
         filename: filename,

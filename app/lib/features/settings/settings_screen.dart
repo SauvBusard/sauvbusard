@@ -12,7 +12,7 @@ import '../../core/db/app_prefs.dart';
 import '../../core/push/push_controller.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
-import '../../core/ui/share_feedback.dart';
+import '../../core/ui/save_feedback.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../feedback/feedback_entry.dart';
@@ -256,7 +256,7 @@ class SettingsScreen extends ConsumerWidget {
         utf8.encode(const JsonEncoder.withIndent('  ').convert(json)),
       );
       if (!context.mounted) return;
-      await shareFile(
+      await saveFile(
         context,
         ref,
         filename: 'sauvbusard-export.json',

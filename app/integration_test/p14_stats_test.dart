@@ -91,9 +91,9 @@ void main() {
 
     await qaStep(tester, 'P14.05', 'Exporter la phénologie en PNG', () async {
       await tapQa(tester, 'stats.export_png.phenology');
-      await waitFor(tester, byQa('share.done'));
-      await expectTextIn(tester, 'share.done', contains('.png'));
-      final name = RegExp(r'[\w.-]+\.png').firstMatch(textIn(tester, 'share.done'))!.group(0)!;
+      await waitFor(tester, byQa('file.saved'));
+      await expectTextIn(tester, 'file.saved', contains('.png'));
+      final name = RegExp(r'[\w.-]+\.png').firstMatch(textIn(tester, 'file.saved'))!.group(0)!;
       final file = await waitSharedFile(tester, name);
       final image = img.decodePng(file.readAsBytesSync())!;
       expect(image.width, greaterThan(200));

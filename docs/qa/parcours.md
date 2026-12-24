@@ -68,7 +68,7 @@ Comptes sans email (architecture.md §8) : la connexion se fait par pseudonyme ;
 - Appareil photo / galerie : renvoient `app/assets/qa/harrier_1.jpg` / `harrier_2.jpg` (images générées, avec un EXIF GPS factice pour vérifier le retrait).
 - Réseau : coupable à la demande (`FakeConnectivity` + `OfflineHttpClient`), injection d'erreurs HTTP (`OfflineHttpClient.failNext(path, status)`).
 - Navigation externe : `RecordingExternalNavigator` enregistre l'URL ; l'app affiche le snackbar `join.external_opened` dans tous les modes.
-- Partage de fichiers (PNG, CSV, JSON) : en faux matériel, écrit dans `QA_ARTIFACTS_DIR/files/` ; l'app affiche le snackbar `share.done` dans tous les modes.
+- Enregistrement de fichiers (PNG, CSV, JSON, XLSX, codes de secours) : l'app ouvre le dialogue système « Enregistrer sous » (Android : sélecteur de documents ; iOS : « Enregistrer dans Fichiers »), jamais la feuille de partage. En faux matériel, le fichier est écrit dans `QA_ARTIFACTS_DIR/files/`. L'app affiche le snackbar `file.saved` (« Fichier enregistré : nom ») dans tous les modes ; si l'utilisateur annule le dialogue rien ne s'affiche ; en cas d'échec le snackbar `file.save_failed` propose `file.save_failed.retry` (couvert par les tests widget, le faux matériel n'échoue pas).
 - Tuiles : damier local (couleur différente par fond).
 - Vidéo : `FakeVideoSource` renvoie `app/assets/qa/harrier_clip.mp4` (12 s, 1280 × 720, 30 i/s, H.264 High, sans son, déjà conforme) ou `harrier_clip_45s.mp4` (45 s, pour la découpe) ; `FakeVideoTranscoder` recopie le fichier (fenêtre de découpe appliquée par recopie des seules images gardées), extrait l'affiche d'un JPEG fixe et peut simuler un résultat hors limites (`FakeVideoTranscoder.nextResult`) ; sur Linux, `FakeVideoPlayer` affiche l'affiche et un état « lecture » (pas de décodage vidéo sur Linux desktop). Fichiers de test non conformes (son, HEVC, 4K, 60 i/s, 31 s, JPEG arithmétique, CMJN, PNG, orientation EXIF 6, GPS) dans `qa/media/`, produits une fois par `qa/media/generate.sh` (outils de développement, jamais dans l'image serveur).
 - 2FA : le harnais calcule les codes TOTP à partir du secret connu (seed ou `POST /me/2fa/setup`) et de l'horloge réelle ; l'horloge factice de l'app n'est pas utilisée pour la 2FA.
@@ -278,7 +278,7 @@ La cause saisie dans la boîte de transition est écrite dans `failure_cause` du
 | 3 | Espèce : Busard Saint-Martin | Étape réussie | `stats.filter.species`, `stats.filter.species.option.cyaneus` |
 | 4 | Sept graphes titrés | `stats.chart.species` absent | `stats.chart.<id>` |
 | 4b | Données d'un graphe en tableau | Étape réussie | `stats.chart.phenology`, `stats.data.phenology`, `stats.data_sheet.phenology` |
-| 5 | Exporter la phénologie en PNG | « .png » | `stats.export_png.phenology`, `share.done` |
+| 5 | Exporter la phénologie en PNG | « .png » | `stats.export_png.phenology`, `file.saved` |
 | 6 | Hors ligne : Stats en cache | « Statistiques en cache » | `shell.nav.map`, `shell.nav.stats`, `stats.cache_notice` |
 | 7 | Retour en ligne, déconnexion, nouvelle connexion `obs_alice`, hors ligne puis onglet Stats | Aucune statistique en cache : erreur de chargement, ni tuile ni `stats.cache_notice` (le cache est vidé à la déconnexion) | `stats.load_error`, `stats.cache_notice` (absent), `stats.tile.pairs_observed` (absent) |
 | 8 | API : statistiques refusées sans compte | 401 `unauthorized` | — |
@@ -291,9 +291,9 @@ Compte `gest_emma` (manageur de données) : les exports nationaux lui sont rése
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Télécharger les observations (CSV) ; la carte d'export porte la mention d'usage | « ne partagez pas les positions des nids » ; « observations.csv » | `shell.nav.stats`, `stats.screen`, `stats.exports.notice`, `stats.export_csv.observations`, `share.done` |
+| 1 | Télécharger les observations (CSV) ; la carte d'export porte la mention d'usage | « ne partagez pas les positions des nids » ; « observations.csv » | `shell.nav.stats`, `stats.screen`, `stats.exports.notice`, `stats.export_csv.observations`, `file.saved` |
 | 2 | Lire le fichier | « @ » | — |
-| 3 | Bordereau des nids (CSV) | « nests.csv » ; « farmer » ; « Agriculteur Fictif » | `stats.export_csv.nests`, `share.done` |
+| 3 | Bordereau des nids (CSV) | « nests.csv » ; « farmer » ; « Agriculteur Fictif » | `stats.export_csv.nests`, `file.saved` |
 | 4 | API : exports refusés sans compte (`observations.csv`, `observations.geojson`, `nests.csv`) | 401 `unauthorized` | — |
 
 ### P16 Données : tableau de bord — web
@@ -337,7 +337,7 @@ Connecté en `obs_alice` (les données sont réservées aux membres validés).
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Télécharger mes données | « sauvbusard-export.json » | `shell.nav.settings`, `settings.export_data`, `share.done` |
+| 1 | Télécharger mes données | « sauvbusard-export.json » | `shell.nav.settings`, `settings.export_data`, `file.saved` |
 | 2 | Lire le JSON | « @example.test » | — |
 
 ### P19 Suppression de compte — app
@@ -1074,9 +1074,9 @@ Même export que P63, depuis l'app (reference.md « Export au format national (E
 | 1 | `obs_alice` : onglet Statistiques, carte « Télécharger les données » ; API `GET /exports/nests.xlsx?season=2026&scope=all` avec son jeton | Pas d'entrée « Classeur national (Excel) » ; 403 `national_export_forbidden` | `stats.exports.notice`, `stats.export_national` (absent) |
 | 2 | Réglages › Modifier mon profil : « N° d'intervenant national » (`9001` du seed affiché) remplacé par `x43-21`, Enregistrer | Seuls les chiffres restent (`4321`) ; « Profil mis à jour » ; `GET /me` renvoie `national_volunteer_id: "4321"` (remis à `9001` ensuite) | `settings.edit_profile`, `settings.edit_profile.national_volunteer_id`, `settings.edit_profile.save` |
 | 3 | `gest_emma` (manageuse de données) : Statistiques › « Télécharger les données » › « Classeur national (Excel) » | Feuille ouverte, saison préremplie à l'année en cours (2026, horloge QA) | `stats.export_national`, `nests.national_export.sheet`, `nests.national_export.season` |
-| 4 | « Un secteur », choisir le secteur Nord, « Exporter » | Toast « nids_2026.xlsx » ; fichier partagé `nids_2026.xlsx` commençant par `PK` ; feuille fermée | `nests.national_export.scope`, `nests.national_export.scope.<scope>`, `nests.national_export.sector`, `nests.national_export.sector.<id>`, `nests.national_export.submit`, `share.done` |
+| 4 | « Un secteur », choisir le secteur Nord, « Exporter » | Toast « nids_2026.xlsx » ; fichier enregistré `nids_2026.xlsx` commençant par `PK` ; feuille fermée | `nests.national_export.scope`, `nests.national_export.scope.<scope>`, `nests.national_export.sector`, `nests.national_export.sector.<id>`, `nests.national_export.submit`, `file.saved` |
 | 5 | API, même requête avec le jeton de `gest_emma` | 200, `Content-Type` `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition` `nids_2026.xlsx` | — |
-| 6 | Rouvrir l'export, saison 1999, « Exporter » | « Aucun nid pour ces critères. » ; rien de partagé | `nests.national_export.error` |
+| 6 | Rouvrir l'export, saison 1999, « Exporter » | « Aucun nid pour ces critères. » ; rien d'enregistré | `nests.national_export.error` |
 | 7 | Couper le réseau | « Export disponible en ligne seulement. » ; « Exporter » inactif | `nests.national_export.offline`, `nests.national_export.submit` |
 
 Couvert par les tests widget (`app/test/features/nests/national_export_test.dart`, `app/test/features/settings/settings_test.dart`) et non par ce scénario : administrateur sans 2FA (pas d'entrée), ZIP au-delà de 30 nids (`nids_<saison>.zip`), secteur obligatoire pour « Un secteur », 403 `national_export_forbidden`, nom de fichier tiré de `Content-Disposition`.
@@ -1481,7 +1481,7 @@ Tests de `server/src/domain/time.rs`, `server/tests/paris_days.rs` et tests unit
 
 ## 2. Clés transverses
 
-`shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `share.done`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
+`shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `file.saved`, `file.save_failed`, `file.save_failed.retry`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
 
 
 
@@ -1596,7 +1596,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Dates : une date seule désigne un jour entier à l'heure de Paris (listes, année, médias, statistiques, journaux, historique, saison par défaut) | P72, P73, P71 |
 | Retours d'utilisation (signaler un problème, donner un avis) : formulaire, notice avant de quitter, texte désensibilisé, redirection vers la page « nouveau ticket » de GitHub (titre, corps, étiquettes, 6 000 caractères au plus, aucune donnée personnelle) | P61, P62 |
 | Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, aucun nid, feuilles « km », « Synthèse_action » et « Résumé_mission_rapace » remplies par les journées de terrain), modèle national épuré livré avec le serveur, N° d'intervenant national (compte et administration) | P63 |
-| App : export au format national (Excel) réservé aux manageurs de données (Statistiques › Télécharger les données, secteur ou tous, saison, partage du fichier `.xlsx` ou `.zip`, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |
+| App : export au format national (Excel) réservé aux manageurs de données (Statistiques › Télécharger les données, secteur ou tous, saison, enregistrement du fichier `.xlsx` ou `.zip`, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |
 | Mise à jour depuis Google Play (API In-App Updates, flux flexible, bandeau « Mise à jour prête », sans effet hors Google Play) | P75 |
 | Administration dans l'app : entrée réservée aux administrateurs, explication sans session 2FA, validations (compteur, carte, approbation, refus avec motif, validation bloquée sans carte), utilisateurs (recherche, suspension, réactivation, rôle et secteurs), hors ligne, aucune action sur soi, appui sur la notification | P60, P70 |
 

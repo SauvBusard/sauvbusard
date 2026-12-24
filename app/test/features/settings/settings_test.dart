@@ -7,7 +7,7 @@ import 'package:sauvbusard/core/db/app_prefs.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/db/db_provider.dart';
 import 'package:sauvbusard/core/device/connectivity_service.dart';
-import 'package:sauvbusard/core/device/file_sharer.dart';
+import 'package:sauvbusard/core/device/file_saver.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/features/community/moderation.dart';
 import 'package:sauvbusard/features/settings/settings_keys.dart';
@@ -155,10 +155,36 @@ void main() {
 
     await tapQa(tester, SettingsKeys.exportData);
 
-    final sharer = app.container(tester).read(fileSharerProvider) as FakeFileSharer;
-    expect(sharer.shared, ['sauvbusard-export.json']);
-    expect(qa('share.done'), findsOneWidget);
+    final sharer = app.container(tester).read(fileSaverProvider) as FakeFileSaver;
+    expect(sharer.saved, ['sauvbusard-export.json']);
+    expect(qa('file.saved'), findsOneWidget);
     expect(tester.widget<SnackBar>(find.byType(SnackBar)).behavior, SnackBarBehavior.floating);
+    await disposeApp(tester);
+  });
+
+  testWidgets('personal data export cancelled or failed', (tester) async {
+    await tallScreen(tester);
+    final app = FeatureApp(db, (options) async {
+      return (status: 200, body: {'user': <String, Object?>{}});
+    });
+    await app.open(tester, '/settings');
+    final saver = app.container(tester).read(fileSaverProvider) as FakeFileSaver;
+
+    saver.cancel = true;
+    await tapQa(tester, SettingsKeys.exportData);
+    expect(saver.saved, isEmpty);
+    expect(qa('file.saved'), findsNothing);
+    expect(qa('file.save_failed'), findsNothing);
+
+    saver
+      ..cancel = false
+      ..failure = StateError('disk');
+    await tapQa(tester, SettingsKeys.exportData);
+    expect(qa('file.save_failed'), findsOneWidget);
+
+    saver.failure = null;
+    await tapQa(tester, 'file.save_failed.retry');
+    expect(saver.saved, ['sauvbusard-export.json']);
     await disposeApp(tester);
   });
 

@@ -8,7 +8,7 @@ import 'package:sauvbusard/core/api/api_client.dart';
 import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
-import 'package:sauvbusard/core/device/file_sharer.dart';
+import 'package:sauvbusard/core/device/file_saver.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/features/nests/national_export.dart';
 import 'package:sauvbusard/features/nests/nests_keys.dart';
@@ -98,7 +98,7 @@ _Reply Function(RequestOptions) _problem(int status, String code) => (_) => (
   body: Uint8List.fromList(utf8.encode(jsonEncode({'code': code, 'status': status}))),
 );
 
-Future<(_Adapter, FakeFileSharer)> _pump(
+Future<(_Adapter, FakeFileSaver)> _pump(
   WidgetTester tester,
   AppDatabase db,
   Me user,
@@ -108,7 +108,7 @@ Future<(_Adapter, FakeFileSharer)> _pump(
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final adapter = _Adapter(export);
   final dio = buildDio('http://test.local')..httpClientAdapter = adapter;
-  final sharer = FakeFileSharer(null);
+  final sharer = FakeFileSaver(null);
   LocaleSettings.setLocale(AppLocale.fr);
   await tester.pumpWidget(
     TranslationProvider(
@@ -116,7 +116,7 @@ Future<(_Adapter, FakeFileSharer)> _pump(
         overrides: [
           ...testOverrides(db, session: SessionSignedIn(user)),
           dioProvider.overrideWithValue(dio),
-          fileSharerProvider.overrideWithValue(sharer),
+          fileSaverProvider.overrideWithValue(sharer),
         ],
         child: MaterialApp(
           theme: themeFor(SbMode.light),
@@ -195,7 +195,7 @@ void main() {
     final request = adapter.requests.lastWhere((r) => r.path == '/exports/nests.xlsx');
     expect(request.queryParameters, {'season': 2026, 'scope': 'sector', 'sector_id': _sector});
     expect(request.responseType, ResponseType.bytes);
-    expect(sharer.shared, ['nids_2026.xlsx']);
+    expect(sharer.saved, ['nids_2026.xlsx']);
     expect(find.textContaining('nids_2026.xlsx'), findsWidgets);
     expect(qa(NestsKeys.nationalExportSheet), findsNothing);
     await disposeApp(tester);
@@ -217,7 +217,33 @@ void main() {
     );
     await _open(tester);
     await tapKey(tester, NestsKeys.nationalExportSubmit);
-    expect(sharer.shared, ['nids_2026.zip']);
+    expect(sharer.saved, ['nids_2026.zip']);
+    await disposeApp(tester);
+  });
+
+  testWidgets('cancelling the save dialog keeps the sheet open and shows nothing', (tester) async {
+    final (_, saver) = await _pump(tester, db, _user('admin', mfa: true), _xlsx);
+    saver.cancel = true;
+    await _open(tester);
+    await tapKey(tester, NestsKeys.nationalExportSubmit);
+    expect(saver.saved, isEmpty);
+    expect(qa('file.saved'), findsNothing);
+    expect(qa('file.save_failed'), findsNothing);
+    expect(qa(NestsKeys.nationalExportSheet), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('a failed save shows an error and retry saves the file', (tester) async {
+    final (_, saver) = await _pump(tester, db, _user('admin', mfa: true), _xlsx);
+    saver.failure = StateError('disk');
+    await _open(tester);
+    await tapKey(tester, NestsKeys.nationalExportSubmit);
+    expect(qa('file.save_failed'), findsOneWidget);
+    expect(find.text("Impossible d'enregistrer le fichier"), findsOneWidget);
+    expect(qa(NestsKeys.nationalExportSheet), findsOneWidget);
+    saver.failure = null;
+    await tapKey(tester, 'file.save_failed.retry');
+    expect(saver.saved, ['nids_2026.xlsx']);
     await disposeApp(tester);
   });
 
@@ -228,7 +254,7 @@ void main() {
     await tapKey(tester, NestsKeys.nationalExportSubmit);
     expect(_errorText(tester), contains('Choisissez un secteur'));
     expect(adapter.requests.where((r) => r.path == '/exports/nests.xlsx'), isEmpty);
-    expect(sharer.shared, isEmpty);
+    expect(sharer.saved, isEmpty);
     await disposeApp(tester);
   });
 
@@ -241,7 +267,7 @@ void main() {
       await _open(tester);
       await tapKey(tester, NestsKeys.nationalExportSubmit);
       expect(_errorText(tester), contains(text));
-      expect(sharer.shared, isEmpty);
+      expect(sharer.saved, isEmpty);
       expect(qa(NestsKeys.nationalExportSheet), findsOneWidget);
       await disposeApp(tester);
     });

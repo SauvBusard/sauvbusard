@@ -16,8 +16,8 @@ void main() {
     await qaStep(tester, 'P18.01', 'Télécharger mes données', () async {
       await tapQa(tester, 'shell.nav.settings');
       await tapQa(tester, 'settings.export_data');
-      await waitFor(tester, byQa('share.done'));
-      await expectTextIn(tester, 'share.done', contains('sauvbusard-export.json'));
+      await waitFor(tester, byQa('file.saved'));
+      await expectTextIn(tester, 'file.saved', contains('sauvbusard-export.json'));
     });
 
     await qaStep(tester, 'P18.02', 'Lire le JSON', () async {

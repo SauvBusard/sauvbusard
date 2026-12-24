@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
+import '../../core/ui/save_feedback.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'auth_keys.dart';
@@ -64,7 +65,7 @@ class _RecoveryCodesViewState extends State<RecoveryCodesView> {
   }
 
   Future<void> _share() async {
-    final sharer = ProviderScope.containerOf(context).read(fileSharerProvider);
+    final saver = ProviderScope.containerOf(context).read(fileSaverProvider);
     final lines = [
       t.auth.recovery_codes.file_header,
       '',
@@ -72,7 +73,9 @@ class _RecoveryCodesViewState extends State<RecoveryCodesView> {
         '${i + 1}. ${widget.codes[i]}',
       '',
     ];
-    await sharer.shareBytes(
+    await saveFileWith(
+      context,
+      saver,
       filename: t.auth.recovery_codes.file_name,
       bytes: Uint8List.fromList(utf8.encode(lines.join('\n'))),
       mimeType: 'text/plain',
