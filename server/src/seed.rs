@@ -421,23 +421,6 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
             .map_err(|x| e("endorsement", x.to_string()))?;
         counts[7] += 1;
     }
-    if doc.get("national_template").and_then(Value::as_str) == Some("fixture") {
-        let present: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM national_templates")
-            .fetch_one(&state.pool)
-            .await
-            .map_err(|x| x.to_string())?;
-        if present == 0 {
-            crate::exports::national::store_template(
-                &state.pool,
-                state.photos.as_ref(),
-                crate::exports::national::fixture::workbook(),
-                "modele_national_fictif.xlsx",
-                None,
-            )
-            .await
-            .map_err(|x| e("national_template", x.problem().to_string()))?;
-        }
-    }
     Ok(format!(
         "seeded users={} sectors={} nests={} observations={} nest_visits={} nest_chicks={} votes={} endorsements={} photos={} reports={} field_days={}",
         counts[0],

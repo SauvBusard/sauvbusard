@@ -70,7 +70,6 @@ mockTest('P63 Export au format national (Excel), cas simulés @web-mock', async 
     await page.goto('/donnees')
     await mockExpect(T(page, 'shell.grade_insufficient')).toBeVisible()
     await mockExpect(T(page, 'national_export.open')).toHaveCount(0)
-    mockExpect(mock.callsTo('GET', '/exports/national-template')).toHaveLength(0)
   })
 
   await step('P63.02', 'Manageur de données : secteur obligatoire, téléchargement nids_2026.xlsx', async () => {
@@ -101,59 +100,7 @@ mockTest('P63 Export au format national (Excel), cas simulés @web-mock', async 
     mockExpect(mock.callsTo('GET', '/exports/nests.xlsx').at(-1)!.query).toEqual({ scope: 'all', season: '2019' })
   })
 
-  await step('P63.04', 'Sans modèle importé : action désactivée et expliquée', async () => {
-    mock.state.nationalTemplates.splice(0)
-    await page.goto('/donnees')
-    await mockExpect(T(page, 'national_export.missing')).toHaveText('Aucun modèle national importé : demandez à un administrateur.')
-    await mockExpect(T(page, 'national_export.open')).toBeDisabled()
-  })
-
-  await step('P63.05', 'Administrateur : page Modèle Excel national vide, fichier refusé avant envoi', async () => {
-    await mockLogout(page)
-    await signIn(page, 'admin_dan', { code: TOTP })
-    await page.goto('/admin/modele-national')
-    await mockExpect(T(page, 'admin.template.empty')).toBeVisible()
-    const input = T(page, 'admin.template.file').locator('input[type=file]')
-    await input.setInputFiles({ name: 'modele.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('PK') })
-    await mockExpect(T(page, 'admin.template.error')).toHaveText('Choisissez un fichier Excel .xlsx.')
-    await input.setInputFiles({ name: 'gros.xlsx', mimeType: XLSX, buffer: Buffer.alloc(20 * 1024 * 1024 + 1, 0x50) })
-    await mockExpect(T(page, 'admin.template.error')).toHaveText('Fichier trop lourd : 20 Mo au plus.')
-    mockExpect(mock.callsTo('PUT', '/admin/national-template')).toHaveLength(0)
-  })
-
-  await step('P63.06', 'Classeur incomplet : feuilles manquantes affichées ; 413 et 507 expliqués', async () => {
-    const input = T(page, 'admin.template.file').locator('input[type=file]')
-    await input.setInputFiles({ name: 'autre.xlsx', mimeType: XLSX, buffer: Buffer.from('pas un classeur') })
-    await mockExpect(T(page, 'admin.template.error')).toContainText('Ce fichier n’est pas le classeur national attendu.')
-    await mockExpect(T(page, 'admin.template.error')).toContainText('fiche_nid_N1 à fiche_nid_N30')
-    await page.route('**/api/v1/admin/national-template', (route) =>
-      route.request().method() === 'PUT'
-        ? route.fulfill({ status: 413, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'Trop gros', status: 413, code: 'payload_too_large' }) })
-        : route.fallback()
-    , { times: 1 })
-    await input.setInputFiles({ name: 'modele.xlsx', mimeType: XLSX, buffer: Buffer.from('PK\u0003\u0004') })
-    await mockExpect(T(page, 'admin.template.error')).toHaveText('Fichier trop lourd : 20 Mo au plus.')
-    await page.route('**/api/v1/admin/national-template', (route) =>
-      route.request().method() === 'PUT'
-        ? route.fulfill({ status: 507, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'Plein', status: 507, code: 'storage_full' }) })
-        : route.fallback()
-    , { times: 1 })
-    await input.setInputFiles({ name: 'modele.xlsx', mimeType: XLSX, buffer: Buffer.from('PK\u0003\u0004') })
-    await mockExpect(T(page, 'admin.template.error')).toHaveText('Le stockage du serveur est plein : libérez de la place avant d’importer.')
-  })
-
-  await step('P63.07', 'Import réussi : version 1 en service, listée avec l’auteur', async () => {
-    const input = T(page, 'admin.template.file').locator('input[type=file]')
-    await input.setInputFiles({ name: 'modele_national_2026.xlsx', mimeType: XLSX, buffer: Buffer.from('PK\u0003\u0004 classeur fictif') })
-    await mockExpect(T(page, 'admin.template.current')).toContainText('modele_national_2026.xlsx')
-    await mockExpect(T(page, 'admin.template.error')).toHaveCount(0)
-    await mockExpect(T(page, 'admin.template.version.1')).toContainText('admin_dan')
-    await mockExpect(T(page, 'admin.template.version.1')).toContainText('en service')
-    await page.goto('/nids')
-    await mockExpect(T(page, 'national_export.open')).toBeEnabled()
-  })
-
-  await step('P63.08', 'N° d’intervenant national : compte et fiche administrateur', async () => {
+  await step('P63.04', 'N° d’intervenant national : compte et fiche administrateur', async () => {
     await page.goto('/compte')
     await T(page, 'account.national_volunteer_id').fill('12a')
     await mockExpect(T(page, 'account.save')).toBeDisabled()
@@ -208,16 +155,7 @@ test('P63 Export au format national (Excel) sur le serveur réel @web', async ({
     await logout(page)
   })
 
-  await step('P63.12', 'Administrateur : le modèle fictif du seed est en service', async () => {
-    await login(page, 'admin_dan', { code: await freshTotp() })
-    await expect(tid(page, 'topbar.account')).toBeVisible()
-    await page.goto('/admin/modele-national')
-    await expect(tid(page, 'admin.template.current')).toContainText('Version')
-    await expect(tid(page, 'admin.template.versions')).toContainText('1')
-    await expect(tid(page, 'admin.template.empty')).toHaveCount(0)
-  })
-
-  await step('P63.13', 'Journées de terrain du secteur dans les feuilles « km », « Synthèse_action » et « Résumé_mission_rapace »', async () => {
+  await step('P63.12', 'Journées de terrain du secteur dans les feuilles « km », « Synthèse_action » et « Résumé_mission_rapace »', async () => {
     const auth = async () => {
       const res = await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'coord_chloe', password }) })
       return { authorization: `Bearer ${(await res.json()).access_token}` }

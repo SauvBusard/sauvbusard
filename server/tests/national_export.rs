@@ -1,7 +1,6 @@
 mod common;
 
 use axum::http::{Method, StatusCode, header};
-use common::media::multipart;
 use common::{ADMIN, ALICE, BOB, COORD, SECTOR, TestApp, nest, uid};
 use sauvbusard_server::domain::reference;
 use sauvbusard_server::exports::national::fill;
@@ -61,19 +60,6 @@ fn num(n: f64) -> Cell {
     Cell::Number(n)
 }
 
-async fn upload(app: &TestApp, token: &str, bytes: &[u8]) -> (StatusCode, Value) {
-    let (ct, body) = multipart(&[], &[("file", bytes)]);
-    let (s, _, b) = app
-        .send_raw(
-            Method::PUT,
-            "/api/v1/admin/national-template",
-            Some(token),
-            Some((ct, body)),
-        )
-        .await;
-    (s, serde_json::from_slice(&b).unwrap_or(Value::Null))
-}
-
 async fn export(app: &TestApp, user: &str, query: &str) -> (StatusCode, String, String, Vec<u8>) {
     let t = app.token(user);
     let (s, h, b) = app
@@ -106,10 +92,7 @@ fn code(b: &[u8]) -> String {
 }
 
 async fn with_template() -> TestApp {
-    let app = seeded().await;
-    let (s, v) = upload(&app, &app.token(ADMIN), &fixture::workbook()).await;
-    assert_eq!(s, StatusCode::CREATED, "{v}");
-    app
+    seeded().await.with_national_template(fixture::workbook())
 }
 
 fn full_nest(id: &str) -> Value {
@@ -164,94 +147,8 @@ fn full_nest(id: &str) -> Value {
 }
 
 #[tokio::test]
-async fn template_upload_requires_an_admin_session_and_the_national_sheets() {
+async fn export_is_reserved_to_data_managers() {
     let app = seeded().await;
-    let wb = fixture::workbook();
-    let (s, v) = upload(&app, &app.token(ALICE), &wb).await;
-    assert_eq!(
-        (s, v["code"].as_str()),
-        (StatusCode::FORBIDDEN, Some("forbidden"))
-    );
-    let (s, v) = upload(&app, &app.token_without_mfa(ADMIN), &wb).await;
-    assert_eq!(
-        (s, v["code"].as_str()),
-        (StatusCode::FORBIDDEN, Some("mfa_enrolment_required"))
-    );
-    let admin = app.token(ADMIN);
-    let (s, v) = upload(&app, &admin, b"not a workbook").await;
-    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(v["code"], "national_template_invalid");
-
-    let mut pkg = Package::open(&wb).expect("fixture");
-    let wbx = pkg.text("xl/workbook.xml").expect("wb");
-    pkg.set(
-        "xl/workbook.xml",
-        wbx.replace("name=\"fiche_nid_N7\"", "name=\"autre\"")
-            .replace("name=\"Commune\"", "name=\"Communes\"")
-            .into_bytes(),
-    );
-    let (s, v) = upload(&app, &admin, &pkg.write().expect("zip")).await;
-    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(v["code"], "national_template_invalid");
-    let detail = v["detail"].as_str().unwrap_or_default();
-    assert!(
-        detail.contains("Commune") && detail.contains("fiche_nid_N7"),
-        "{detail}"
-    );
-    assert_eq!(
-        app.count("SELECT COUNT(*) FROM national_templates").await,
-        0
-    );
-
-    let (s, v) = upload(&app, &admin, &wb).await;
-    assert_eq!(s, StatusCode::CREATED, "{v}");
-    assert_eq!(
-        (v["version"].as_i64(), v["template_year"].as_i64()),
-        (Some(1), Some(2026))
-    );
-    let (s, _) = upload(&app, &admin, &wb).await;
-    assert_eq!(s, StatusCode::CREATED);
-    let (s, list) = app.get("/admin/national-template", ADMIN).await;
-    assert_eq!(s, StatusCode::OK);
-    assert_eq!(list["current"]["version"], 2);
-    assert_eq!(list["versions"].as_array().map(Vec::len), Some(2));
-    assert_eq!(list["versions"][1]["uploaded_by_pseudonym"], "admin_test");
-    let (s, cur) = app.get("/exports/national-template", COORD).await;
-    assert_eq!((s, cur["version"].as_i64()), (StatusCode::OK, Some(2)));
-    assert_eq!(
-        app.count(&format!(
-            "SELECT COUNT(*) FROM national_templates WHERE uploaded_by = '{ADMIN}'"
-        ))
-        .await,
-        2
-    );
-
-    let big = vec![0u8; sauvbusard_server::exports::national::TEMPLATE_MAX_BYTES + 1];
-    let (s, _) = upload(&app, &admin, &big).await;
-    assert_eq!(s, StatusCode::PAYLOAD_TOO_LARGE);
-}
-
-#[tokio::test]
-async fn export_is_reserved_to_data_managers_and_needs_a_template() {
-    let app = seeded().await;
-    let (s, v) = app.get("/exports/national-template", COORD).await;
-    assert_eq!(
-        (s, v["code"].as_str()),
-        (StatusCode::NOT_FOUND, Some("national_template_missing"))
-    );
-    let (s, _, _, b) = export(&app, COORD, "?season=2026").await;
-    assert_eq!(
-        (s, code(&b)),
-        (StatusCode::CONFLICT, "national_template_missing".into())
-    );
-    let (s, v) = app.get("/exports/national-template", ALICE).await;
-    assert_eq!(
-        (s, v["code"].as_str()),
-        (StatusCode::FORBIDDEN, Some("national_export_forbidden"))
-    );
-
-    let (s, _) = upload(&app, &app.token(ADMIN), &fixture::workbook()).await;
-    assert_eq!(s, StatusCode::CREATED);
     let (s, _, _, b) = export(&app, ALICE, "?season=2026").await;
     assert_eq!(
         (s, code(&b)),
@@ -970,20 +867,9 @@ fn every_code_has_a_value_listed_in_the_template() {
 }
 
 #[tokio::test]
-#[ignore = "needs the official workbook, never committed: NATIONAL_TEMPLATE=<file.xlsx> NATIONAL_EXPORT_OUT=<file.xlsx>"]
-async fn official_template_round_trip() {
-    let (Ok(path), Ok(out)) = (
-        std::env::var("NATIONAL_TEMPLATE"),
-        std::env::var("NATIONAL_EXPORT_OUT"),
-    ) else {
-        return;
-    };
-    let bytes = std::fs::read(path).expect("template");
+async fn bundled_template_round_trip() {
+    let bytes = sauvbusard_server::exports::national::TEMPLATE;
     let app = seeded().await;
-    let (s, v) = upload(&app, &app.token(ADMIN), &bytes).await;
-    assert_eq!(s, StatusCode::CREATED, "{v}");
-    let (s, _, _, b) = export(&app, ADMIN, "?season=2026").await;
-    assert!(s == StatusCode::OK || s == StatusCode::NOT_FOUND);
     for (i, insee) in ["54395", "55029", "88160"].iter().enumerate() {
         let mut n = full_nest(&uid(7300 + i as u32));
         n["commune_insee"] = Value::from(*insee);
@@ -991,7 +877,6 @@ async fn official_template_round_trip() {
         let (s, v) = app.post("/nests", ALICE, n).await;
         assert_eq!(s, StatusCode::CREATED, "{v}");
     }
-    drop(b);
     add_day(
         &app,
         ALICE,
@@ -1022,8 +907,10 @@ async fn official_template_round_trip() {
     .await;
     let (s, _, _, b) = export(&app, ADMIN, "?season=2026").await;
     assert_eq!(s, StatusCode::OK);
-    std::fs::write(out, &b).expect("write");
-    let tpl = Book::open(&bytes);
+    if let Ok(out) = std::env::var("NATIONAL_EXPORT_OUT") {
+        std::fs::write(out, &b).expect("write");
+    }
+    let tpl = Book::open(bytes);
     let book = Book::open(&b);
     let patched: Vec<String> = fill::required_sheets()
         .into_iter()

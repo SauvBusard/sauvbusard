@@ -1,7 +1,6 @@
 export const NATIONAL_TID = {
   open: 'national_export.open',
   reserved: 'national_export.reserved',
-  missing: 'national_export.missing',
   dialog: 'national_export.dialog',
   scope: 'national_export.scope',
   season: 'national_export.season',

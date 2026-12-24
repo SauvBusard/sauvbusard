@@ -8,25 +8,20 @@ use crate::auth::extract::{ApiJson, AuthUser};
 use crate::domain::actor::{Actor, Role};
 use crate::domain::{spec, store, time};
 use crate::error::{ApiError, ApiResult, FieldError};
-use crate::photos::PhotoStore;
-use crate::routes::media_common::check_storage;
 use crate::routes::util::{Params, int};
 use axum::Json;
-use axum::extract::{Multipart, Path, Query, RawQuery, State};
+use axum::extract::{Path, Query, RawQuery, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use effort::DayData;
 use fill::{Geo, NestData, SHEETS_PER_BOOK};
-use serde_json::{Value, json};
+use serde_json::Value;
 use sqlx::{Row, SqlitePool};
-use std::collections::HashMap;
 use std::io::{Cursor, Write};
-use xlsx::{Cell, Package};
+use xlsx::Package;
 
-pub const TEMPLATE_MAX_BYTES: usize = 20 * 1024 * 1024;
-pub const TEMPLATE_BODY_LIMIT: usize = TEMPLATE_MAX_BYTES + 1024 * 1024;
 pub const XLSX_TYPE: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const TEMPLATE_PREFIX: &str = "national-templates/";
+pub const TEMPLATE: &[u8] = include_bytes!("../../../assets/national-template.xlsx");
 
 pub fn volunteer_id(v: &Value) -> Result<Option<String>, FieldError> {
     match v {
@@ -53,176 +48,6 @@ pub fn can_export_national_xlsx(actor: &Actor) -> ApiResult<()> {
             Err(ApiError::forbidden("national_export_forbidden"))
         }
     }
-}
-
-pub fn inspect_template(bytes: &[u8]) -> Result<Option<i64>, String> {
-    let pkg = Package::open(bytes).map_err(|_| "not an .xlsx workbook".to_string())?;
-    let present: Vec<String> = pkg
-        .sheets()
-        .map_err(|_| "not an .xlsx workbook".to_string())?
-        .into_iter()
-        .map(|(n, _)| n)
-        .collect();
-    let missing: Vec<String> = fill::required_sheets()
-        .into_iter()
-        .filter(|s| !present.contains(s))
-        .collect();
-    if !missing.is_empty() {
-        return Err(format!("missing sheets: {}", missing.join(", ")));
-    }
-    let sheets: HashMap<String, String> = pkg.sheets()?.into_iter().collect();
-    let data = pkg.text(&sheets[fill::DATA_SHEET])?;
-    let cells = xlsx::read_sheet(&data, &pkg.shared_strings()?);
-    Ok(match cells.get(&fill::YEAR_CELL).map(|c| &c.value) {
-        Some(Cell::Number(n)) if n.fract() == 0.0 => Some(*n as i64),
-        Some(Cell::Text(t)) => t.trim().parse().ok(),
-        _ => None,
-    })
-}
-
-fn template_json(r: &sqlx::sqlite::SqliteRow, admin: bool) -> Value {
-    let mut v = json!({
-        "id": r.get::<String, _>("id"),
-        "version": r.get::<i64, _>("version"),
-        "filename": r.get::<String, _>("filename"),
-        "bytes": r.get::<i64, _>("bytes"),
-        "template_year": r.get::<Option<i64>, _>("template_year"),
-        "uploaded_at": r.get::<String, _>("uploaded_at"),
-    });
-    if admin {
-        v["uploaded_by_pseudonym"] = json!(r.get::<Option<String>, _>("uploaded_by_pseudonym"));
-    }
-    v
-}
-
-const TEMPLATE_SELECT: &str =
-    "SELECT t.id, t.version, t.storage_key, t.filename, t.bytes, t.template_year, t.uploaded_at,
-    (SELECT u.pseudonym FROM users u WHERE u.id = t.uploaded_by) AS uploaded_by_pseudonym
-    FROM national_templates t";
-
-pub async fn store_template(
-    pool: &SqlitePool,
-    photos: &dyn PhotoStore,
-    bytes: Vec<u8>,
-    filename: &str,
-    uploader: Option<&str>,
-) -> ApiResult<Value> {
-    let year = inspect_template(&bytes).map_err(|d| {
-        ApiError::code(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "national_template_invalid",
-        )
-        .detail(d)
-    })?;
-    let id = uuid::Uuid::now_v7().to_string();
-    let key = format!("{TEMPLATE_PREFIX}{id}.xlsx");
-    let len = bytes.len() as i64;
-    photos
-        .put(&key, bytes.into())
-        .await
-        .map_err(ApiError::internal)?;
-    let name: String = filename
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(200)
-        .collect();
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    sqlx::query(
-        "INSERT INTO national_templates (id, version, storage_key, filename, bytes, template_year, uploaded_by, uploaded_at)
-         VALUES (?, (SELECT COALESCE(MAX(version), 0) + 1 FROM national_templates), ?, ?, ?, ?, ?, ?)",
-    )
-    .bind(&id)
-    .bind(&key)
-    .bind(if name.is_empty() { "modele.xlsx" } else { name.as_str() })
-    .bind(len)
-    .bind(year)
-    .bind(uploader)
-    .bind(time::now())
-    .execute(&mut *tx)
-    .await?;
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "{TEMPLATE_SELECT} WHERE t.id = ?"
-    )))
-    .bind(&id)
-    .fetch_one(&mut *tx)
-    .await?;
-    tx.commit().await?;
-    Ok(template_json(&row, false))
-}
-
-async fn current(pool: &SqlitePool) -> Result<Option<sqlx::sqlite::SqliteRow>, sqlx::Error> {
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "{TEMPLATE_SELECT} ORDER BY t.version DESC LIMIT 1"
-    )))
-    .fetch_optional(pool)
-    .await
-}
-
-fn missing() -> ApiError {
-    ApiError::code(StatusCode::NOT_FOUND, "national_template_missing")
-}
-
-async fn get_template(
-    State(state): State<AppState>,
-    AuthUser(actor): AuthUser,
-) -> ApiResult<Json<Value>> {
-    can_export_national_xlsx(&actor)?;
-    let row = current(&state.pool).await?.ok_or_else(missing)?;
-    Ok(Json(template_json(&row, false)))
-}
-
-async fn admin_templates(
-    State(state): State<AppState>,
-    AuthUser(actor): AuthUser,
-) -> ApiResult<Json<Value>> {
-    actor.require_admin_session()?;
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "{TEMPLATE_SELECT} ORDER BY t.version DESC"
-    )))
-    .fetch_all(&state.pool)
-    .await?;
-    let versions: Vec<Value> = rows.iter().map(|r| template_json(r, true)).collect();
-    let current = rows.first().map(|r| template_json(r, false));
-    Ok(Json(json!({ "current": current, "versions": versions })))
-}
-
-async fn upload_template(
-    State(state): State<AppState>,
-    AuthUser(actor): AuthUser,
-    mp: Multipart,
-) -> ApiResult<(StatusCode, Json<Value>)> {
-    actor.require_admin_session()?;
-    let mut mp = mp;
-    let mut file: Option<(String, Vec<u8>)> = None;
-    while let Some(field) = mp.next_field().await.map_err(|_| ApiError::too_large())? {
-        if field.name() != Some("file") {
-            continue;
-        }
-        let name = field.file_name().unwrap_or("modele.xlsx").to_string();
-        let bytes = field.bytes().await.map_err(|_| ApiError::too_large())?;
-        if bytes.len() > TEMPLATE_MAX_BYTES {
-            return Err(ApiError::too_large());
-        }
-        file = Some((name, bytes.to_vec()));
-    }
-    let Some((name, bytes)) = file else {
-        return Err(ApiError::validation(vec![FieldError::new(
-            "file", "required",
-        )]));
-    };
-    {
-        let mut conn = state.pool.acquire().await?;
-        check_storage(&mut conn, &state, bytes.len() as u64).await?;
-    }
-    let tpl = store_template(
-        &state.pool,
-        state.photos.as_ref(),
-        bytes,
-        &name,
-        Some(&actor.id),
-    )
-    .await?;
-    Ok((StatusCode::CREATED, Json(tpl)))
 }
 
 async fn admin_set_volunteer(
@@ -469,16 +294,7 @@ async fn nests_xlsx(
         }
         _ => return Err(ApiError::invalid("scope", "must be sector or all")),
     };
-    let row = current(&state.pool)
-        .await?
-        .ok_or_else(|| ApiError::conflict("national_template_missing"))?;
-    let key: String = row.get("storage_key");
-    let template = state
-        .photos
-        .get(&key)
-        .await
-        .map_err(ApiError::internal)?
-        .ok_or_else(|| ApiError::conflict("national_template_missing"))?;
+    let template = state.national_template;
     let sel = Selection { season, sector_id };
     let nests = load_nests(&state.pool, &actor, &sel).await?;
     if nests.is_empty() {
@@ -488,7 +304,7 @@ async fn nests_xlsx(
         ));
     }
     let days = load_days(&state.pool, &actor, &sel).await?;
-    let built = tokio::task::spawn_blocking(move || build(&template, season, &nests, &days))
+    let built = tokio::task::spawn_blocking(move || build(template, season, &nests, &days))
         .await
         .map_err(ApiError::internal)?
         .map_err(ApiError::internal)?;
@@ -507,17 +323,9 @@ async fn nests_xlsx(
 }
 
 pub fn router() -> axum::Router<AppState> {
-    use axum::extract::DefaultBodyLimit;
     use axum::routing::{get, put};
     axum::Router::new()
-        .route("/exports/national-template", get(get_template))
         .route("/exports/nests.xlsx", get(nests_xlsx))
-        .route(
-            "/admin/national-template",
-            get(admin_templates)
-                .put(upload_template)
-                .layer(DefaultBodyLimit::max(TEMPLATE_BODY_LIMIT)),
-        )
         .route(
             "/admin/users/{id}/national-volunteer-id",
             put(admin_set_volunteer),

@@ -112,6 +112,13 @@ impl TestApp {
         seed::run(&self.state, &doc).await.expect("seed");
     }
 
+    pub fn with_national_template(mut self, bytes: Vec<u8>) -> Self {
+        self.state.national_template = Box::leak(bytes.into_boxed_slice());
+        self.router = routes::app(self.state.clone())
+            .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 4000))));
+        self
+    }
+
     pub fn reconfigured(&self, extra: &[&str]) -> TestApp {
         let cli = config_args(self.dir.path(), extra);
         let store = photos::from_config(&cli.config).expect("photos");

@@ -4,8 +4,6 @@ abstract final class NestsKeys {
   static const create = 'nests.new';
 
   static const filtered = 'nests.filtered_empty';
-  static const menu = 'nests.menu';
-  static const nationalExport = 'nests.menu.national_export';
   static const nationalExportSheet = 'nests.national_export.sheet';
   static const nationalExportSeason = 'nests.national_export.season';
   static const nationalExportScope = 'nests.national_export.scope';

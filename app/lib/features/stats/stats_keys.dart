@@ -14,6 +14,7 @@ abstract final class StatsKeys {
   static const exportsTitle = 'stats.exports';
   static const exportObservations = 'stats.export_csv.observations';
   static const exportNests = 'stats.export_csv.nests';
+  static const exportNational = 'stats.export_national';
   static const exportsReserved = 'stats.exports.reserved';
 
   static String tile(String name) => 'stats.tile.$name';

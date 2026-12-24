@@ -42,6 +42,7 @@ pub struct AppState {
     pub video_slots: Arc<Semaphore>,
     pub finalize_gates: Arc<FinalizeGates>,
     pub push: Arc<Push>,
+    pub national_template: &'static [u8],
 }
 
 impl AppState {
@@ -79,6 +80,7 @@ impl AppState {
             video_slots: Arc::new(Semaphore::new(2)),
             finalize_gates: Arc::new(Mutex::new(HashMap::new())),
             push,
+            national_template: crate::exports::national::TEMPLATE,
         }
     }
 

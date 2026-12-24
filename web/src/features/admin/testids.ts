@@ -10,16 +10,6 @@ export const TID = {
     trash: 'admin.nav.trash',
     audit: 'admin.nav.audit',
     versions: 'admin.nav.versions',
-    template: 'admin.nav.template',
-  },
-  template: {
-    screen: 'admin.template.screen',
-    current: 'admin.template.current',
-    empty: 'admin.template.empty',
-    file: 'admin.template.file',
-    error: 'admin.template.error',
-    versions: 'admin.template.versions',
-    version: (n: number) => `admin.template.version.${n}`,
   },
   confirm: 'admin.confirm',
   summary: {

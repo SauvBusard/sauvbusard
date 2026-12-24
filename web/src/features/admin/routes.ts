@@ -1,4 +1,3 @@
-import FileSpreadsheetIcon from '@lucide/svelte/icons/file-spreadsheet';
 import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
 import HexagonIcon from '@lucide/svelte/icons/hexagon';
 import HouseIcon from '@lucide/svelte/icons/house';
@@ -66,15 +65,6 @@ export const routes: RouteDef[] = [
     access: 'admin',
     narrowOk: false,
     nav: { group: 'admin', icon: HardDriveIcon, order: 70, label: 'Stockage', testid: TID.nav.storage },
-  },
-  {
-    path: '/admin/modele-national',
-    load: () => import('./NationalTemplatePage.svelte'),
-    title: 'Modèle Excel national',
-    crumbs: [{ label: 'Administration', path: '/admin' }, { label: 'Modèle Excel national' }],
-    access: 'admin',
-    narrowOk: false,
-    nav: { group: 'admin', icon: FileSpreadsheetIcon, order: 75, label: 'Modèle national', testid: TID.nav.template },
   },
   {
     path: '/admin/etat',

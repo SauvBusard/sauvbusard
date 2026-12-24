@@ -12,14 +12,11 @@
   import { toast } from '../ui/toasts.svelte';
   import { downloadBlob } from './download';
   import {
-    NATIONAL_TEMPLATE_MISSING,
     canExportNationalXlsx,
     downloadNationalExport,
-    fetchTemplateStatus,
     nationalExportBlockedReason,
     nationalExportMessage,
     type NationalScope,
-    type TemplateStatus,
   } from './national';
   import { NATIONAL_TID } from './national.testids';
 
@@ -27,7 +24,6 @@
 
   const allowed = $derived(canExportNationalXlsx(session.me));
   const blocked = $derived(nationalExportBlockedReason(session.me));
-  let status = $state<TemplateStatus | null>(null);
   let open = $state(false);
   let busy = $state(false);
   let error = $state<string | null>(null);
@@ -35,17 +31,6 @@
   let season = $state<number | null>(new Date().getFullYear());
   let sectorId = $state('');
 
-  $effect(() => {
-    if (!allowed) return;
-    const controller = new AbortController();
-    fetchTemplateStatus(controller.signal).then(
-      (next) => (status = next),
-      () => undefined,
-    );
-    return () => controller.abort();
-  });
-
-  const missing = $derived(status?.kind === 'missing');
   const options = $derived(sectors.status === 'ready' ? sectorOptions() : []);
   const seasonValid = $derived(season !== null && Number.isInteger(season) && season >= 1990 && season <= 2100);
   const ready = $derived(seasonValid && (scope === 'all' || !!sectorId));
@@ -68,7 +53,6 @@
       toast(`Classeur national exporté : ${filename}.`, { tone: 'success' });
     } catch (e) {
       error = e instanceof ApiError ? nationalExportMessage(e.status, e.code) : nationalExportMessage(0, null);
-      if (e instanceof ApiError && e.code === 'national_template_missing') status = { kind: 'missing' };
     } finally {
       busy = false;
     }
@@ -80,12 +64,9 @@
     {size}
     {variant}
     icon={FileSpreadsheetIcon}
-    disabled={missing}
-    title={missing ? NATIONAL_TEMPLATE_MISSING : undefined}
     onclick={start}
     testid={NATIONAL_TID.open}>Exporter au format national (Excel)</Button
   >
-  {#if missing && explain}<p class="note" data-testid={NATIONAL_TID.missing}>{NATIONAL_TEMPLATE_MISSING}</p>{/if}
 {:else if explain && blocked}
   <p class="note" data-testid={NATIONAL_TID.reserved}>{blocked}</p>
 {/if}
