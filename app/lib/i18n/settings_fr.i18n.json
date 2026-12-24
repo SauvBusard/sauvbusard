@@ -263,5 +263,13 @@
     "status_failed": "Le serveur n'a pas pu enregistrer ce téléphone. Vérifiez la connexion, puis réessayez.",
     "open_settings": "Ouvrir les réglages",
     "retry": "Réessayer"
-  }
+  },
+  "diagnostic_title": "Journal de diagnostic",
+  "diagnostic_hint": "Un fichier texte sans donnée personnelle (ni nom de fichier, ni position, ni pseudonyme) : version, modèle du téléphone, erreurs récentes. Joignez-le à votre message pour aider à corriger un problème.",
+  "diagnostic_export": "Exporter le journal de diagnostic",
+  "diagnostic_export_hint": "Enregistre un fichier texte à envoyer au support",
+  "diagnostic_copy": "Copier",
+  "diagnostic_copy_hint": "Copie le journal pour le coller dans un message",
+  "diagnostic_copied": "Journal copié",
+  "diagnostic_link": "Diagnostic"
 }

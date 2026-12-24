@@ -14,6 +14,7 @@ import '../../core/db/daos.dart';
 import '../../core/db/database.dart';
 import '../../core/db/db_provider.dart';
 import '../../core/device/image_intake.dart';
+import '../../core/device/photo_failure.dart';
 import '../../core/device/photo_pipeline.dart';
 import '../../core/device/providers.dart';
 import '../../core/reference/codes.dart' as codes;
@@ -472,29 +473,40 @@ class NestActions {
     if (picked == null) return false;
     final ProcessedPhoto processed;
     try {
-      processed = await compressForUpload(picked.bytes);
-    } on FormatException catch (e) {
+      processed = await photoStage(
+        PhotoStage.decode,
+        () => compressForUpload(picked.bytes),
+      );
+    } on PhotoStageError catch (stageError) {
+      final e = stageError.cause;
+      if (e is! FormatException) rethrow;
       final format = sniffImageFormat(picked.bytes);
-      throw ImageIntakeException(
-        format == 'heic' || format == 'avif'
-            ? ImageIntakeReason.unsupportedFormat
-            : ImageIntakeReason.unreadable,
-        format: format,
-        detail: scrubDiagnostic(e.message),
-        origin: origin,
+      throw PhotoStageError(
+        PhotoStage.decode,
+        ImageIntakeException(
+          format == 'heic' || format == 'avif'
+              ? ImageIntakeReason.unsupportedFormat
+              : ImageIntakeReason.unreadable,
+          format: format,
+          detail: scrubDiagnostic(e.message),
+          origin: origin,
+        ),
       );
     }
-    await _db.into(_db.photosLocal).insert(
-          PhotosLocalCompanion.insert(
-            id: const Uuid().v7(),
-            nestId: Value(nestId),
-            data: Value(processed.bytes),
-            width: Value(processed.width),
-            height: Value(processed.height),
-            bytes: Value(processed.bytes.length),
-            createdAt: _now,
+    await photoStage(
+      PhotoStage.save,
+      () => _db.into(_db.photosLocal).insert(
+            PhotosLocalCompanion.insert(
+              id: const Uuid().v7(),
+              nestId: Value(nestId),
+              data: Value(processed.bytes),
+              width: Value(processed.width),
+              height: Value(processed.height),
+              bytes: Value(processed.bytes.length),
+              createdAt: _now,
+            ),
           ),
-        );
+    );
     unawaited(_ref.read(syncEngineProvider).syncNow());
     return true;
   }

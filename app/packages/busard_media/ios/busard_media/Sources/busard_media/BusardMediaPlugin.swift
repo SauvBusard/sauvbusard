@@ -40,6 +40,14 @@ public final class BusardMediaPlugin: NSObject, FlutterPlugin, FlutterStreamHand
           DispatchQueue.main.async { self.sink?(value) }
         }
       }
+    case "deviceInfo":
+      var system = utsname()
+      uname(&system)
+      let model = withUnsafePointer(to: &system.machine) {
+        $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
+      }
+      let device = UIDevice.current
+      result(["model": model, "os": "\(device.systemName) \(device.systemVersion)", "abis": ""])
     case "cancel":
       transcoder.cancel()
       result(nil)

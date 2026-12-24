@@ -125,7 +125,6 @@
     "photo_label": "Photo $n",
     "photo_delete": "Supprimer la photo",
     "photo_delete_title": "Supprimer cette photo ?",
-    "photo_error": "Photo illisible",
     "photo_unavailable": "Photo indisponible hors ligne",
     "video_label": "Vidéo $n",
     "video_limit": "2 vidéos au maximum",

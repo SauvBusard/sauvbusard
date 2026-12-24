@@ -8,6 +8,7 @@ import '../../core/auth/session.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../settings/diagnostic_actions.dart';
 import 'auth_errors.dart';
 import 'auth_keys.dart';
 import 'auth_layout.dart';
@@ -182,6 +183,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             expanded: true,
             onPressed: () => context.push('/register'),
             qaKey: AuthKeys.loginToRegister,
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: SbButton(
+              label: t.settings.diagnostic_link,
+              kind: SbButtonKind.text,
+              onPressed: () => showDiagnosticSheet(context, ref),
+              qaKey: AuthKeys.loginDiagnostic,
+            ),
           ),
         ],
       ),

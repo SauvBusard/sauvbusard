@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/diagnostics/app_build.dart';
 import 'sanitize.dart';
 
 const feedbackRepo = 'SauvBusard/sauvbusard';
@@ -28,7 +29,7 @@ String _clip(String text, int max) {
 
 Map<String, String> feedbackContext({required String route}) {
   final raw = <String, String>{
-    'version': const String.fromEnvironment('FLUTTER_BUILD_NAME', defaultValue: 'dev'),
+    'version': buildVersionName,
     'build': const String.fromEnvironment('FLUTTER_BUILD_NUMBER', defaultValue: '0'),
     'platform': kIsWeb ? 'web' : Platform.operatingSystem,
     'os': kIsWeb ? 'web' : Platform.operatingSystemVersion,

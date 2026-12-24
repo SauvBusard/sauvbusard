@@ -67,6 +67,7 @@ class SyncService implements SyncEngine {
     this.scheduleRetry = _defaultScheduler,
     this.onVideoProgress = _ignoreProgress,
     this.onTermsRequired = _ignore,
+    this.onDiagnostic,
     this.chunkBytes = videoChunkBytes,
   });
 
@@ -80,6 +81,7 @@ class SyncService implements SyncEngine {
   final RetryScheduler scheduleRetry;
   final VideoProgressSink onVideoProgress;
   final void Function() onTermsRequired;
+  final void Function(String entry)? onDiagnostic;
   final int chunkBytes;
 
   Future<void>? _running;
@@ -145,6 +147,9 @@ class SyncService implements SyncEngine {
 
   Future<void> _fail(ApiException error) async {
     if (_disposed) return;
+    onDiagnostic?.call(
+      'sync fail kind=${error.kind.name} status=${error.status ?? '-'} code=${error.code ?? '-'}${error.kind == ApiFailureKind.unexpected ? ' type=${error.cause.runtimeType}' : ''}',
+    );
     if (isTermsRefusal(error)) {
       onPhase(SyncPhase.idle);
       onTermsRequired();
@@ -259,10 +264,17 @@ class SyncService implements SyncEngine {
         }
         await db.outboxDao.remove(item.entity, item.id);
       default:
-        await _markError(item.entity, item.id, _errorText(result['error']));
+        final text = _errorText(result['error']);
+        onDiagnostic?.call(
+          'sync item refused entity=${item.entity.wire} status=$status code=${_errorCode(result['error'])}',
+        );
+        await _markError(item.entity, item.id, text);
         await db.outboxDao.remove(item.entity, item.id);
     }
   }
+
+  String _errorCode(Object? error) =>
+      error is Map<String, dynamic> && error['code'] is String ? error['code'] as String : '-';
 
   String _errorText(Object? error) {
     if (error is Map<String, dynamic>) {

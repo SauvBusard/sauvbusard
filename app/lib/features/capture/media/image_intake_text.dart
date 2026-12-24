@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/device/image_intake.dart';
+import '../../../core/device/photo_failure.dart';
 import '../../../core/device/providers.dart';
 import '../../../i18n/strings.g.dart';
 
@@ -39,27 +40,60 @@ bool isIntakeError(Object error) =>
     error is PlatformException ||
     error is FileSystemException;
 
-void recordImageFailure(WidgetRef ref, Object error, {PhotoOrigin? origin}) {
-  final entry = error is ImageIntakeException || isIntakeError(error)
-      ? intakeFromAny(error, origin: origin).summary
-      : '${origin?.name ?? '-'} autre ${scrubDiagnostic('${error.runtimeType}: $error')}';
-  unawaited(ref.read(imageDiagnosticsProvider).record(entry));
-}
-
-String photoErrorCode(Object error, PhotoOrigin? origin) {
-  if (!isIntakeError(error)) return 'failed';
-  final intake = intakeFromAny(error, origin: origin);
-  return 'intake:${intake.reason.name}:${(intake.origin ?? origin)?.name ?? ''}';
-}
-
-String? photoIntakeText(String code, {String? cameraLabel, String? galleryLabel}) {
-  final parts = code.split(':');
-  if (parts.length != 3 || parts[0] != 'intake') return null;
-  final reason = ImageIntakeReason.values.asNameMap()[parts[1]];
-  if (reason == null) return null;
-  return imageIntakeText(
-    ImageIntakeException(reason, origin: PhotoOrigin.values.asNameMap()[parts[2]]),
-    cameraLabel: cameraLabel,
-    galleryLabel: galleryLabel,
+PhotoFailure recordImageFailure(
+  WidgetRef ref,
+  Object error, {
+  PhotoOrigin? origin,
+  PhotoStage stage = PhotoStage.decode,
+  StackTrace? stack,
+}) {
+  final failure = classifyPhotoFailure(error, stage, origin: origin);
+  unawaited(
+    ref.read(imageDiagnosticsProvider).record(photoFailureJournal(error, failure, stack)),
   );
+  return failure;
+}
+
+String photoErrorCode(
+  Object error,
+  PhotoOrigin? origin, {
+  PhotoStage stage = PhotoStage.decode,
+}) => classifyPhotoFailure(error, stage, origin: origin).encoded;
+
+String stageText(PhotoStage stage, {String? other}) {
+  final m = t.imageIntake;
+  final alt = other ?? m.other_gallery;
+  return switch (stage) {
+    PhotoStage.pick => m.stage_pick(other: alt),
+    PhotoStage.read => m.stage_read(other: alt),
+    PhotoStage.decode => m.stage_decode(other: alt),
+    PhotoStage.edit => m.stage_edit(other: alt),
+    PhotoStage.encode => m.stage_encode(other: alt),
+    PhotoStage.save => m.stage_save,
+  };
+}
+
+String photoFailureText(
+  PhotoFailure failure, {
+  String? cameraLabel,
+  String? galleryLabel,
+}) {
+  final other = (failure.origin ?? PhotoOrigin.gallery) == PhotoOrigin.gallery
+      ? (cameraLabel ?? t.imageIntake.other_camera)
+      : (galleryLabel ?? t.imageIntake.other_gallery);
+  final reason = failure.reason;
+  final base = reason != null
+      ? imageIntakeText(
+          ImageIntakeException(reason, origin: failure.origin),
+          cameraLabel: cameraLabel,
+          galleryLabel: galleryLabel,
+        )
+      : stageText(failure.stage, other: other);
+  return '$base\n${t.imageIntake.code(code: failure.code)}';
+}
+
+String? photoErrorText(String code, {String? cameraLabel, String? galleryLabel}) {
+  final failure = PhotoFailure.parse(code);
+  if (failure == null) return null;
+  return photoFailureText(failure, cameraLabel: cameraLabel, galleryLabel: galleryLabel);
 }

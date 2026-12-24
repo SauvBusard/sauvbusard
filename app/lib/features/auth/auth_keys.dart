@@ -5,6 +5,8 @@ abstract final class AuthKeys {
   static const loginSubmit = 'auth.login.submit';
   static const loginForgot = 'auth.login.forgot';
   static const loginToRegister = 'auth.login.to_register';
+  static const loginDiagnostic = 'auth.login.diagnostic';
+  static const registerCardDiagnostic = 'auth.register.card.diagnostic';
   static const registerScreen = 'auth.register.screen';
   static const registerPseudonym = 'auth.register.pseudonym';
   static const registerDisplayName = 'auth.register.display_name';

@@ -8,10 +8,10 @@ import '../../core/qa/qa_id.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../capture/media/capture_media.dart';
+import '../settings/diagnostic_actions.dart';
 import 'auth_keys.dart';
 import 'membership_card_upload.dart';
 import 'auth_widgets.dart';
-import 'membership_card_encode.dart';
 import 'membership_card_flow.dart';
 
 class RegisterCardGroup extends ConsumerStatefulWidget {
@@ -47,9 +47,9 @@ class _RegisterCardGroupState extends ConsumerState<RegisterCardGroup> {
       final lost = await (source as LostPhotoRecovery).recoverLost();
       if (lost == null || !mounted || _jpeg != null) return;
       await _prepare(() => decodePhoto(lost.bytes), origin: PhotoOrigin.camera);
-    } on Object catch (e) {
+    } on Object catch (e, stack) {
       if (mounted) {
-        setState(() => _error = cardPrepareErrorMessage(ref, e, origin: PhotoOrigin.camera));
+        setState(() => _error = cardPrepareErrorMessage(ref, e, origin: PhotoOrigin.camera, stack: stack));
       }
     }
   }
@@ -65,15 +65,15 @@ class _RegisterCardGroupState extends ConsumerState<RegisterCardGroup> {
     try {
       final photo = await load();
       if (photo == null || !mounted) return;
-      final jpeg = await encodeMembershipCard(photo);
+      final jpeg = await prepareCardJpeg(photo);
       if (!mounted) return;
       setState(() {
         _source = photo;
         _jpeg = jpeg;
       });
       widget.onChanged(jpeg);
-    } on Object catch (e) {
-      if (mounted) setState(() => _error = cardPrepareErrorMessage(ref, e, origin: origin));
+    } on Object catch (e, stack) {
+      if (mounted) setState(() => _error = cardPrepareErrorMessage(ref, e, origin: origin, stack: stack));
     } finally {
       if (mounted) setState(() => _preparing = false);
     }
@@ -224,6 +224,16 @@ class _RegisterCardGroupState extends ConsumerState<RegisterCardGroup> {
           if (_error != null) ...[
             const SizedBox(height: 8),
             AuthErrorBox(message: _error!, qaKey: AuthKeys.registerCardError),
+            if (_error != t.auth.register.card_too_small)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SbButton(
+                  label: t.settings.diagnostic_link,
+                  kind: SbButtonKind.text,
+                  onPressed: () => showDiagnosticSheet(context, ref),
+                  qaKey: AuthKeys.registerCardDiagnostic,
+                ),
+              ),
           ],
         ],
       ),

@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sauvbusard/app/router.dart';
@@ -353,6 +356,55 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('privacy@example.test'), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('about exports the diagnostic journal as a text file without personal data', (tester) async {
+    await tallScreen(tester);
+    final app = appFor();
+    await app.open(tester, '/about');
+    final journal = app.container(tester).read(diagnosticJournalProvider);
+    await tester.runAsync(() async {
+      await journal.record('image', 'enc-ArgumentError gallery ArgumentError /storage/emulated/0/DCIM/PRIVATE.jpg');
+      await journal.record('sync', 'sync fail kind=network status=- code=-');
+    });
+    await tapQa(tester, SettingsKeys.diagnosticExport);
+    final saver = app.container(tester).read(fileSaverProvider) as FakeFileSaver;
+    expect(saver.saved.single, matches(RegExp(r'^sauvbusard-diagnostic-\d{8}-\d{4}\.txt$')));
+    final text = utf8.decode(saver.lastBytes!);
+    expect(text, contains('Version :'));
+    expect(text, contains('Appareil : Appareil QA'));
+    expect(text, contains('Langue : fr'));
+    expect(text, contains('enc-ArgumentError gallery ArgumentError <chemin>'));
+    expect(text, contains('sync fail kind=network'));
+    expect(text, isNot(contains('PRIVATE')));
+    expect(text, isNot(contains('obs_alice')));
+    expect(qa('file.saved'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('about copies the diagnostic journal to the clipboard', (tester) async {
+    await tallScreen(tester);
+    String? copied;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final app = appFor();
+    await app.open(tester, '/about');
+    await tapQa(tester, SettingsKeys.diagnosticCopy);
+    expect(copied, contains('journal de diagnostic'));
+    expect(copied, contains('(aucune entrée)'));
+    expect(qa(SettingsKeys.diagnosticCopied), findsOneWidget);
     await disposeApp(tester);
   });
 

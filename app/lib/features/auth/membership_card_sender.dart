@@ -7,7 +7,7 @@ import '../../core/qa/qa_id.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'auth_widgets.dart';
-import 'membership_card_encode.dart';
+import '../settings/diagnostic_actions.dart';
 import 'membership_card_flow.dart';
 import 'membership_card_upload.dart';
 
@@ -79,12 +79,12 @@ class _MembershipCardSenderState extends ConsumerState<MembershipCardSender> {
       final edited = await editCardPhoto(context, decoded);
       if (edited == null || !mounted) return;
       setState(() => _preparing = true);
-      final jpeg = await encodeMembershipCard(edited);
+      final jpeg = await prepareCardJpeg(edited);
       if (!mounted) return;
       setState(() => _preparing = false);
       unawaited(_controller.send(jpeg));
-    } on Object catch (e) {
-      if (mounted) setState(() => _prepareError = cardPrepareErrorMessage(ref, e, origin: origin));
+    } on Object catch (e, stack) {
+      if (mounted) setState(() => _prepareError = cardPrepareErrorMessage(ref, e, origin: origin, stack: stack));
     } finally {
       if (mounted && _preparing) setState(() => _preparing = false);
     }
@@ -120,6 +120,16 @@ class _MembershipCardSenderState extends ConsumerState<MembershipCardSender> {
         ?progress,
         if (error != null) ...[
           AuthErrorBox(message: error, qaKey: '$prefix.error'),
+          if (_prepareError != null && _prepareError != t.auth.register.card_too_small)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SbButton(
+                label: t.settings.diagnostic_link,
+                kind: SbButtonKind.text,
+                onPressed: () => showDiagnosticSheet(context, ref),
+                qaKey: '$prefix.diagnostic',
+              ),
+            ),
           const SizedBox(height: 12),
         ],
         if (upload.canRetry && _prepareError == null) ...[

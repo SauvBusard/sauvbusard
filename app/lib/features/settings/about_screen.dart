@@ -3,16 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/brand/partner_logo.dart';
 import '../../core/device/providers.dart';
+import '../../core/diagnostics/app_build.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/reference_repository.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import 'diagnostic_actions.dart';
 import 'settings_keys.dart';
 import 'settings_page.dart';
 
 const _emblemAsset = 'assets/brand/emblem.png';
-const _buildName = String.fromEnvironment('FLUTTER_BUILD_NAME', defaultValue: 'dev');
-const _buildNumber = String.fromEnvironment('FLUTTER_BUILD_NUMBER', defaultValue: '0');
 
 class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
@@ -56,10 +56,29 @@ class AboutScreen extends ConsumerWidget {
             QaId(
               SettingsKeys.aboutVersion,
               child: Text(
-                s.version(version: '$_buildName ($_buildNumber)'),
+                s.version(version: '$buildVersionName ($buildVersionNumber)'),
                 textAlign: TextAlign.center,
                 style: sb.text.caption.copyWith(color: sb.colors.inkMuted),
               ),
+            ),
+            const SizedBox(height: 12),
+            SettingsGroup(
+              children: [
+                SbListRow(
+                  qaKey: SettingsKeys.diagnosticExport,
+                  leading: const Icon(Icons.save_alt_outlined),
+                  title: s.diagnostic_export,
+                  subtitle: s.diagnostic_export_hint,
+                  onTap: () => exportDiagnostic(context, ref),
+                ),
+                SbListRow(
+                  qaKey: SettingsKeys.diagnosticCopy,
+                  leading: const Icon(Icons.content_copy_outlined),
+                  title: s.diagnostic_copy,
+                  subtitle: s.diagnostic_copy_hint,
+                  onTap: () => copyDiagnostic(context, ref),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             Text(s.about_body, style: sb.text.body),

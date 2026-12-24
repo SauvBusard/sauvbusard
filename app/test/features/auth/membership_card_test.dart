@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -9,6 +10,7 @@ import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/auth/token_store.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/db/db_provider.dart';
+import 'package:sauvbusard/core/device/file_saver.dart';
 import 'package:sauvbusard/core/device/photo_source.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/features/auth/auth_keys.dart';
@@ -162,6 +164,8 @@ void main() {
       await settle(tester);
       expect(find.textContaining('son format n\'est pas pris en charge'), findsOneWidget);
       expect(find.textContaining('« Prendre une photo »'), findsOneWidget);
+      expect(find.textContaining('Code : pick-unsupportedFormat'), findsOneWidget);
+      expect(qa(AuthKeys.registerCardDiagnostic), findsOneWidget);
       expect(qa(AuthKeys.registerCardPreview), findsNothing);
       final recent = await tester.runAsync(() => app.container(tester).read(imageDiagnosticsProvider).recent());
       expect(recent!.single, endsWith('gallery unsupportedFormat fmt=heic natif unsupportedFormat'));
@@ -170,6 +174,33 @@ void main() {
       expect(scripted.origins, [PhotoOrigin.gallery, PhotoOrigin.camera]);
       expect(qa(AuthKeys.registerCardPreview), findsOneWidget);
       expect(find.textContaining('Impossible de lire'), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('an unexpected error names its stage, shows a code, and the diagnostic is reachable before login', (tester) async {
+      await bigSurface(tester);
+      final scripted = ScriptedPhotoSource([StateError('boom /storage/emulated/0/DCIM/PRIVATE.jpg')]);
+      final app = server.app(
+        db,
+        session: const SessionSignedOut(),
+        extra: [photoSourceProvider.overrideWithValue(scripted)],
+      );
+      await app.open(tester, '/register');
+      await press(tester, AuthKeys.registerCardGallery);
+      await settle(tester);
+      expect(find.textContaining('La sélection de la photo a échoué'), findsOneWidget);
+      expect(find.textContaining('Code : pick-StateError'), findsOneWidget);
+      expect(find.textContaining('PRIVATE'), findsNothing);
+      expect(find.textContaining('Impossible de lire'), findsNothing);
+      await press(tester, AuthKeys.registerCardDiagnostic);
+      await settle(tester);
+      await press(tester, 'diagnostic.sheet.export');
+      await settle(tester);
+      final saver = app.container(tester).read(fileSaverProvider) as FakeFileSaver;
+      expect(saver.saved.single, startsWith('sauvbusard-diagnostic-'));
+      final report = utf8.decode(saver.lastBytes!);
+      expect(report, contains('pick-StateError'));
+      expect(report, isNot(contains('PRIVATE')));
       await disposeApp(tester);
     });
 

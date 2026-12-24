@@ -27,6 +27,15 @@ void main() {
 
     await qaStep(tester, 'P02.03', 'Se connecter avec un compte à re-consentir', () async {
       await logoutViaSettings(tester);
+      await tapQa(tester, 'auth.login.diagnostic');
+      await waitFor(tester, byQa('diagnostic.sheet.export'));
+      final before = fileSaver(tester).saved.length;
+      await tapQa(tester, 'diagnostic.sheet.export');
+      await waitFor(tester, byQa('file.saved'));
+      expect(fileSaver(tester).saved.length, before + 1);
+      await tapQa(tester, 'auth.login.diagnostic');
+      await tapQa(tester, 'diagnostic.sheet.copy');
+      await waitFor(tester, byQa('diagnostic.copied'));
       await loginFromLoginScreen(tester, 'obs_ancien');
       await waitFor(tester, byQa('consent.screen'));
       expect(find.text('Nouvelle politique de confidentialité'), findsWidgets);

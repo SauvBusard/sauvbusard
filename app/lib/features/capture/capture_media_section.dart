@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:busard_media/busard_media.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/device/image_intake.dart' show sniffImageFormat;
+import '../../core/device/photo_failure.dart';
 import '../../core/device/photo_source.dart';
 import '../../core/device/providers.dart';
 import '../../core/sync/video_progress.dart';
@@ -44,10 +48,17 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
       final lost = await (source as LostPhotoRecovery).recoverLost();
       if (lost == null || !mounted) return;
       await _handlePicked(lost, PhotoOrigin.camera);
-    } on Object catch (e) {
+    } on Object catch (e, stack) {
       if (!mounted) return;
-      recordImageFailure(ref, e, origin: PhotoOrigin.camera);
-      _controller.setPhotoError(photoErrorCode(e, PhotoOrigin.camera));
+      _controller.setPhotoError(
+        recordImageFailure(
+          ref,
+          e,
+          origin: PhotoOrigin.camera,
+          stage: PhotoStage.pick,
+          stack: stack,
+        ).encoded,
+      );
     }
   }
 
@@ -101,10 +112,11 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
     final PickedPhoto? picked;
     try {
       picked = await ref.read(photoSourceProvider).pick(origin);
-    } on Object catch (e) {
+    } on Object catch (e, stack) {
       if (!mounted) return;
-      recordImageFailure(ref, e, origin: origin);
-      _controller.setPhotoError(photoErrorCode(e, origin));
+      _controller.setPhotoError(
+        recordImageFailure(ref, e, origin: origin, stage: PhotoStage.pick, stack: stack).encoded,
+      );
       return;
     }
     if (picked == null || !mounted) return;
@@ -114,25 +126,42 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
   Future<void> _handlePicked(PickedPhoto picked, PhotoOrigin origin) async {
     _controller.setPhotoError(null);
     setState(() => _busyPhoto = true);
+    var stage = PhotoStage.decode;
     try {
       final decoded = await decodePhoto(picked.bytes);
+      unawaited(
+        ref.read(diagnosticJournalProvider).record(
+          'image',
+          'decode ok fmt=${sniffImageFormat(picked.bytes)} in=${picked.bytes.length} ${decoded.width}x${decoded.height}',
+        ),
+      );
       if (!mounted) return;
       setState(() => _busyPhoto = false);
+      stage = PhotoStage.edit;
       final edited = await context.push<DecodedPhoto>(
         '/photo-editor',
         extra: decoded,
       );
       if (edited == null || !mounted) return;
       setState(() => _busyPhoto = true);
+      stage = PhotoStage.encode;
       final encoded = await encodePhoto(edited);
+      unawaited(
+        ref.read(diagnosticJournalProvider).record(
+          'image',
+          'encode ok ${encoded.width}x${encoded.height} out=${encoded.bytes.length} thumb=${encoded.thumb.length}',
+        ),
+      );
       if (!mounted) return;
+      stage = PhotoStage.save;
       await _controller.addPhoto(encoded);
     } on PhotoTooSmallException {
       if (mounted) _controller.setPhotoError('too_small');
-    } catch (e) {
+    } catch (e, trace) {
       if (!mounted) return;
-      recordImageFailure(ref, e, origin: origin);
-      _controller.setPhotoError(photoErrorCode(e, origin));
+      _controller.setPhotoError(
+        recordImageFailure(ref, e, origin: origin, stage: stage, stack: trace).encoded,
+      );
     } finally {
       if (mounted) setState(() => _busyPhoto = false);
     }
@@ -312,12 +341,12 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
             child: SbNotice(
               message: photoError == 'too_small'
                   ? t.capture.photo_too_small
-                  : photoIntakeText(
+                  : photoErrorText(
                           photoError,
                           cameraLabel: t.capture.photo_camera,
                           galleryLabel: t.capture.photo_gallery,
                         ) ??
-                        t.capture.photo_failed,
+                        '${t.capture.photo_failed}\n${t.imageIntake.code(code: 'unknown')}',
               kind: SbNoticeKind.error,
               icon: Icons.error_outline_rounded,
               qaKey: CaptureKeys.photoError,
