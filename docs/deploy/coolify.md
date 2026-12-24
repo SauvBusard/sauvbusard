@@ -199,7 +199,7 @@ docker exec "$B" sqlite3 /tmp/check.db 'pragma integrity_check; select count(*) 
 docker exec "$B" rm /tmp/check.db
 ```
 
-`restore` accepte aussi `-timestamp 2026-12-20T08:00:00Z` ou `-txid <hex>` pour un retour à un instant donné.
+`restore` accepte aussi `-timestamp 2026-12-20T08:00:00Z` ou `-txid <hex>` pour un retour à un instant donné, à la seconde près sur les **30 derniers jours** (un instantané complet par jour, gardé 30 jours, plus le journal continu toutes les 10 s ; `snapshot` dans `deploy/backup/litestream.yml`).
 
 **Reprise après sinistre** (volume `data` perdu ou base corrompue) :
 

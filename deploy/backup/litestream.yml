@@ -1,5 +1,9 @@
 addr: "0.0.0.0:9090"
 
+snapshot:
+  interval: 24h
+  retention: 720h
+
 dbs:
   - path: /data/busard.db
     replica:
