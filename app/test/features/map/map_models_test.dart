@@ -113,6 +113,39 @@ void main() {
     expect(v.observations.map((o) => o.id), ['a']);
   });
 
+  test('days and seasons are Paris ones, summer and winter', () {
+    MapObservation at(String id, String observedAt) => MapObservation.fromJson(
+      observationJson(id, lat: 48.7, lon: 6.0, observedAt: observedAt),
+    );
+    final data = MapData(
+      observations: [
+        at('summer_night', '2026-06-09T22:30:00Z'),
+        at('summer_evening', '2026-06-09T21:30:00Z'),
+        at('winter_night', '2026-12-23T23:30:00Z'),
+        at('new_year_night', '2025-12-31T23:30:00Z'),
+      ],
+      nests: const [],
+    );
+    List<String> on(DateTime day) => applyFilters(
+      data,
+      MapFilters(period: MapPeriod.range, from: day, to: day),
+      _now,
+    ).observations.map((o) => o.id).toList();
+    expect(on(DateTime(2026, 6, 10)), ['summer_night']);
+    expect(on(DateTime(2026, 6, 9)), ['summer_evening']);
+    expect(on(DateTime(2026, 12, 24)), ['winter_night']);
+    expect(on(DateTime(2026, 1, 1)), ['new_year_night']);
+    final season = applyFilters(
+      data,
+      const MapFilters(period: MapPeriod.season),
+      _now,
+    ).observations.map((o) => o.id);
+    expect(season, contains('new_year_night'));
+    expect(parisMidnight(2026, 3, 29), DateTime.utc(2026, 3, 28, 23));
+    expect(parisMidnight(2026, 3, 30), DateTime.utc(2026, 3, 29, 22));
+    expect(parisMidnight(2026, 10, 26), DateTime.utc(2026, 10, 25, 23));
+  });
+
   test('sector features parse polygons and multipolygons', () {
     final polygon = MapSector.fromFeature({
       'type': 'Feature',

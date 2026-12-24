@@ -194,16 +194,6 @@ fn paris_offset(at: chrono::DateTime<Utc>) -> Duration {
     }
 }
 
-pub fn paris_bound(s: &str, upper: bool) -> Option<String> {
-    if !time::valid_date(s) {
-        return time::bound(s, upper);
-    }
-    let d = NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()?;
-    let d = if upper { d.succ_opt()? } else { d };
-    let midnight = Utc.from_utc_datetime(&d.and_hms_opt(0, 0, 0)?);
-    Some(time::fmt(midnight - paris_offset(midnight)))
-}
-
 pub fn french_date(s: &str) -> String {
     match (s.get(8..10), s.get(5..7), s.get(0..4)) {
         (Some(d), Some(m), Some(y)) if s.len() >= 10 => format!("{d}/{m}/{y}"),
@@ -255,27 +245,6 @@ pub fn text(fmt: &Fmt, v: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_day_filter_covers_the_paris_day() {
-        assert_eq!(
-            paris_bound("2026-12-24", false).as_deref(),
-            Some("2026-12-23T23:00:00.000Z")
-        );
-        assert_eq!(
-            paris_bound("2026-12-24", true).as_deref(),
-            Some("2026-12-24T23:00:00.000Z")
-        );
-        assert_eq!(
-            paris_bound("2026-06-10", false).as_deref(),
-            Some("2026-06-09T22:00:00.000Z")
-        );
-        assert_eq!(
-            paris_bound("2026-06-10T08:00:00Z", false).as_deref(),
-            Some("2026-06-10T08:00:00.000Z")
-        );
-        assert_eq!(paris_bound("hier", false), None);
-    }
 
     #[test]
     fn timestamps_are_shown_in_paris_time_across_daylight_saving() {

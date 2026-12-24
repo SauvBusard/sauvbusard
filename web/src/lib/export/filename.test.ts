@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportDisabledReason, objectOf, scopeOf, exportFileName, NOTHING_TO_EXPORT, NOT_READY_TO_EXPORT, slug } from './filename';
+import { exportDisabledReason, objectOf, scopeOf, exportFileName, NOTHING_TO_EXPORT, NOT_READY_TO_EXPORT, parisDay, slug } from './filename';
 
 const day = new Date('2026-12-21T12:00:00Z');
 
@@ -34,5 +34,14 @@ describe('legacy chart names', () => {
     expect(objectOf('sauvbusard-succes-par-culture')).toBe('succes-par-culture');
     expect(scopeOf('Saison 2026 · Toutes les espèces · n = 12 nids · Données du 21/12/2026')).toEqual(['Saison 2026 · Toutes les espèces']);
     expect(scopeOf(undefined)).toEqual([]);
+  });
+});
+
+describe('parisDay', () => {
+  it('gives the Paris calendar day just after midnight, summer and winter', () => {
+    expect(parisDay(new Date('2026-12-23T23:30:00Z'))).toBe('2026-12-24');
+    expect(parisDay(new Date('2026-06-09T22:30:00Z'))).toBe('2026-06-10');
+    expect(parisDay(new Date('2025-12-31T23:30:00Z'))).toBe('2026-01-01');
+    expect(parisDay(new Date('2026-06-09T21:30:00Z'))).toBe('2026-06-09');
   });
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { parisDay } from '../export/filename';
   import { setParams } from '../url';
   import DateField from '../ui/DateField.svelte';
   import Select from '../ui/Select.svelte';
@@ -53,8 +54,8 @@
 
   function quick(kind: '30' | 'season' | 'year') {
     const today = new Date();
-    const iso = (d: Date) => d.toISOString().slice(0, 10);
-    const y = today.getFullYear();
+    const iso = parisDay;
+    const y = Number(parisDay(today).slice(0, 4));
     if (kind === '30') applyDates(iso(new Date(today.getTime() - 30 * 86_400_000)), iso(today));
     else if (kind === 'season') applyDates(`${y}-03-01`, `${y}-09-30`);
     else applyDates(`${y}-01-01`, `${y}-12-31`);

@@ -4,6 +4,8 @@ Source : classeur national « fiche de nid » (version 2026_V0), écrans de l'ap
 
 Les codes ci-dessous sont les valeurs stockées en base et échangées par l'API. Les libellés sont traduits côté client.
 
+Jours et années : une date seule (filtre du / au, année d'observation, saison courante, journaux, statistiques par jour ou par mois, « depuis le ») désigne le jour civil de minuit à minuit à l'heure de Paris, été comme hiver ; une observation de 00 h 30 compte pour ce jour-là, pas pour la veille.
+
 ## Espèces
 
 | Code app | Code national | Nom français | Nom scientifique | Abrév. carte |
@@ -485,7 +487,7 @@ Exigence du propriétaire du 2026-12-23 : « la donnée doit toujours être safe
 | Auteur affiché | pseudonyme, ou « un membre » si le compte est effacé, en délai de suppression ou masqué par le lecteur |
 | Revenir à une version | admin en session 2FA (règle unique `can_revert`, à étendre aux futurs grades) ; écrit une nouvelle version égale à la version choisie, les versions suivantes restent ; champs saisis et état de corbeille de la version choisie ; champs calculés recalculés ; auteur et code national conservés ; un nid remis en corbeille emporte ses visites et poussins, un nid restauré les ramène ; concurrence optimiste (`If-Match` = numéro de version courant) ; journal d'administration `content_reverted` |
 | Annuler les modifications d'un membre | admin en session 2FA : chaque élément changé par le membre sur la période (via l'app, le site ou un jeton ; les écritures automatiques `system` ne comptent pas) revient à la version d'avant son premier changement ; un élément qu'il a créé part en corbeille ; aperçu (nombre et liste, changements des autres faits après lui signalés) puis confirmation avec le nombre prévisualisé ; une seule transaction, chaque élément reçoit une version `revert` du même lot ; 5000 éléments au plus ; journal d'administration `content_bulk_reverted` |
-| Dernières modifications | administration : toutes les versions, la plus récente d'abord, filtres membre, type, dates (jours entiers à l'heure de Paris, comme « depuis le » de l'annulation en masse) ; retour à la version précédente en un clic (avec confirmation) |
+| Dernières modifications | administration : toutes les versions, la plus récente d'abord, filtres membre, type, dates (jours entiers à l'heure de Paris) ; retour à la version précédente en un clic (avec confirmation) |
 | Snapshot, exports, statistiques | versions courantes seulement, inchangés |
 
 ### Textes des clients (site et app)

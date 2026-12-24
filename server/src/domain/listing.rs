@@ -1,6 +1,7 @@
 use super::actor::Actor;
 use super::lookups::Lookups;
 use super::reference::{round3, wilson};
+use super::time;
 use super::{nests, observations, store};
 use crate::app::AppState;
 use crate::error::{ApiError, ApiResult};
@@ -340,8 +341,10 @@ fn push_obs_filters(qb: &mut QueryBuilder<Sqlite>, f: &ObsFilter, viewer: &Actor
         push_not_blocked(qb, "o", viewer);
     }
     if let Some(y) = f.year {
-        qb.push(" AND substr(o.observed_at, 1, 4) = ")
-            .push_bind(format!("{y:04}"));
+        qb.push(" AND o.observed_at >= ")
+            .push_bind(time::bound(&format!("{y:04}-01-01"), false))
+            .push(" AND o.observed_at < ")
+            .push_bind(time::bound(&format!("{y:04}-12-31"), true));
     }
     if let Some(t) = &f.tag {
         let p = prefix(t);

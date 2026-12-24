@@ -4,7 +4,12 @@ use serde_json::{Value, json};
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 use std::collections::BTreeMap;
 
-const OBS_YEAR: &str = "CAST(substr(observed_at, 1, 4) AS INTEGER)";
+static OBS_LOCAL: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| crate::domain::time::paris_sql("observed_at"));
+static VISIT_LOCAL: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| crate::domain::time::paris_sql("v.visited_at"));
+static OBS_YEAR: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| format!("CAST(substr({}, 1, 4) AS INTEGER)", *OBS_LOCAL));
 
 #[derive(Clone, Default)]
 pub struct Filter {
@@ -128,7 +133,7 @@ async fn observation_groups(
     let mut qb = QueryBuilder::<Sqlite>::new(format!(
         "SELECT CAST({key} AS TEXT) AS k, COUNT(*) FROM observations WHERE deleted_at IS NULL"
     ));
-    f.push(&mut qb, OBS_YEAR, "");
+    f.push(&mut qb, &OBS_YEAR, "");
     qb.push(" GROUP BY k");
     let rows: Vec<(Option<String>, i64)> = qb.build_query_as().fetch_all(pool).await?;
     for (k, n) in rows {
@@ -143,7 +148,7 @@ async fn observation_groups(
     qb.push(format!(
         " UNION ALL SELECT CAST({key} AS TEXT), author_id FROM observations WHERE deleted_at IS NULL"
     ));
-    f.push(&mut qb, OBS_YEAR, "");
+    f.push(&mut qb, &OBS_YEAR, "");
     qb.push(") GROUP BY k");
     let rows: Vec<(Option<String>, i64)> = qb.build_query_as().fetch_all(pool).await?;
     for (k, n) in rows {
@@ -153,7 +158,7 @@ async fn observation_groups(
 }
 
 fn nest_key(obs_key: &str) -> &str {
-    if obs_key == OBS_YEAR {
+    if obs_key == OBS_YEAR.as_str() {
         "season_year"
     } else {
         obs_key
@@ -241,7 +246,7 @@ pub async fn areas(pool: &SqlitePool, f: Filter, level: Level) -> Result<Value, 
 }
 
 pub async fn years(pool: &SqlitePool, f: Filter) -> Result<Value, sqlx::Error> {
-    let groups = grouped(pool, &f, OBS_YEAR, true).await?;
+    let groups = grouped(pool, &f, &OBS_YEAR, true).await?;
     let rows: Vec<Value> = groups
         .iter()
         .filter_map(|(k, a)| {
@@ -309,11 +314,12 @@ fn add_weeks(
 
 pub async fn phenology(pool: &SqlitePool, f: Filter) -> Result<Value, sqlx::Error> {
     let mut weeks = Weeks::new();
-    let mut qb = QueryBuilder::<Sqlite>::new(
-        "SELECT substr(observed_at, 1, 10) AS d, COUNT(*), COALESCE(SUM(breeding_index >= 2), 0)
+    let mut qb = QueryBuilder::<Sqlite>::new(format!(
+        "SELECT substr({}, 1, 10) AS d, COUNT(*), COALESCE(SUM(breeding_index >= 2), 0)
          FROM observations WHERE deleted_at IS NULL",
-    );
-    f.push(&mut qb, OBS_YEAR, "");
+        *OBS_LOCAL
+    ));
+    f.push(&mut qb, &OBS_YEAR, "");
     qb.push(" GROUP BY d");
     let rows = qb.build_query_as().fetch_all(pool).await?;
     add_weeks(&mut weeks, rows, 0, Some(1));
@@ -367,36 +373,37 @@ fn effort_row(month: Option<i64>, a: &EffortAgg) -> Value {
 }
 
 pub async fn effort(pool: &SqlitePool, f: Filter) -> Result<Value, sqlx::Error> {
-    let visit_year = "CAST(substr(v.visited_at, 1, 4) AS INTEGER)";
-    let mut qb = QueryBuilder::<Sqlite>::new(
+    let visit_year = format!("CAST(substr({}, 1, 4) AS INTEGER)", *VISIT_LOCAL);
+    let (obs, visit) = (OBS_LOCAL.as_str(), VISIT_LOCAL.as_str());
+    let mut qb = QueryBuilder::<Sqlite>::new(format!(
         "SELECT m, COUNT(DISTINCT author_id), COUNT(DISTINCT author_id || '|' || d), COALESCE(SUM(is_obs), 0), COALESCE(SUM(1 - is_obs), 0) FROM (
-           SELECT author_id, substr(observed_at, 1, 10) AS d, CAST(substr(observed_at, 6, 2) AS INTEGER) AS m, 1 AS is_obs
-           FROM observations WHERE deleted_at IS NULL",
-    );
-    f.push(&mut qb, OBS_YEAR, "");
-    qb.push(
+           SELECT author_id, substr({obs}, 1, 10) AS d, CAST(substr({obs}, 6, 2) AS INTEGER) AS m, 1 AS is_obs
+           FROM observations WHERE deleted_at IS NULL"
+    ));
+    f.push(&mut qb, &OBS_YEAR, "");
+    qb.push(format!(
         " UNION ALL
-           SELECT v.author_id, substr(v.visited_at, 1, 10), CAST(substr(v.visited_at, 6, 2) AS INTEGER), 0
+           SELECT v.author_id, substr({visit}, 1, 10), CAST(substr({visit}, 6, 2) AS INTEGER), 0
            FROM nest_visits v JOIN nests n ON n.id = v.nest_id
-           WHERE v.deleted_at IS NULL AND n.deleted_at IS NULL",
-    );
-    f.push(&mut qb, visit_year, "n.");
+           WHERE v.deleted_at IS NULL AND n.deleted_at IS NULL"
+    ));
+    f.push(&mut qb, &visit_year, "n.");
     qb.push(") GROUP BY m");
     let months: Vec<(i64, i64, i64, i64, i64)> = qb.build_query_as().fetch_all(pool).await?;
 
-    let mut qb = QueryBuilder::<Sqlite>::new(
+    let mut qb = QueryBuilder::<Sqlite>::new(format!(
         "SELECT COUNT(DISTINCT author_id), COUNT(DISTINCT author_id || '|' || d), COALESCE(SUM(is_obs), 0), COALESCE(SUM(1 - is_obs), 0) FROM (
-           SELECT author_id, substr(observed_at, 1, 10) AS d, 1 AS is_obs
-           FROM observations WHERE deleted_at IS NULL",
-    );
-    f.push(&mut qb, OBS_YEAR, "");
-    qb.push(
+           SELECT author_id, substr({obs}, 1, 10) AS d, 1 AS is_obs
+           FROM observations WHERE deleted_at IS NULL"
+    ));
+    f.push(&mut qb, &OBS_YEAR, "");
+    qb.push(format!(
         " UNION ALL
-           SELECT v.author_id, substr(v.visited_at, 1, 10), 0
+           SELECT v.author_id, substr({visit}, 1, 10), 0
            FROM nest_visits v JOIN nests n ON n.id = v.nest_id
-           WHERE v.deleted_at IS NULL AND n.deleted_at IS NULL",
-    );
-    f.push(&mut qb, visit_year, "n.");
+           WHERE v.deleted_at IS NULL AND n.deleted_at IS NULL"
+    ));
+    f.push(&mut qb, &visit_year, "n.");
     qb.push(")");
     let (observers, observer_days, observations, visits): (i64, i64, i64, i64) =
         qb.build_query_as().fetch_one(pool).await?;

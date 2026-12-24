@@ -5,6 +5,7 @@
   import IconButton from '../../lib/ui/IconButton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import { createRecord, deleteRecord, newId } from './edit';
+  import { todayLocal as today } from '../entry/observation';
   import { createInlineEditor } from './inline.svelte';
   import { sortedVisits } from './lifecycle';
   import DateField from '../../lib/ui/DateField.svelte';
@@ -24,7 +25,6 @@
     apply: () => void onchanged(),
   });
 
-  const today = () => new Date().toISOString().slice(0, 10);
   let date = $state(today());
   let time = $state('');
   let eggs = $state('');

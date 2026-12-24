@@ -30,9 +30,25 @@ pub fn bound(s: &str, upper: bool) -> Option<String> {
     if valid_date(s) {
         let d = NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()?;
         let d = if upper { d.succ_opt()? } else { d };
-        return Some(format!("{}T00:00:00.000Z", d.format("%Y-%m-%d")));
+        return Some(fmt(paris_midnight(d)?));
     }
     normalize(s).map(|n| if upper { bump(&n) } else { n })
+}
+
+pub fn paris_midnight(d: NaiveDate) -> Option<DateTime<Utc>> {
+    let midnight = d.and_hms_opt(0, 0, 0)?.and_utc();
+    Some(midnight - Duration::hours(paris_offset_hours(midnight)))
+}
+
+pub fn paris_sql(col: &str) -> String {
+    let switch = |month: &str| {
+        format!("date(substr({col}, 1, 4) || '-{month}-01', 'weekday 0', '-7 days') || 'T01:00:00'")
+    };
+    format!(
+        "datetime({col}, CASE WHEN {col} >= {} AND {col} < {} THEN '+2 hours' ELSE '+1 hours' END)",
+        switch("04"),
+        switch("11")
+    )
 }
 
 pub fn bump(ts: &str) -> String {
@@ -70,4 +86,70 @@ pub fn paris_date(utc: DateTime<Utc>) -> NaiveDate {
 
 pub fn paris_day(ts: &str) -> Option<NaiveDate> {
     parse(ts).map(paris_date)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bare_date_bounds_the_paris_day_across_daylight_saving() {
+        for (day, lower, upper) in [
+            (
+                "2026-12-24",
+                "2026-12-23T23:00:00.000Z",
+                "2026-12-24T23:00:00.000Z",
+            ),
+            (
+                "2026-06-10",
+                "2026-06-09T22:00:00.000Z",
+                "2026-06-10T22:00:00.000Z",
+            ),
+            (
+                "2026-03-29",
+                "2026-03-28T23:00:00.000Z",
+                "2026-03-29T22:00:00.000Z",
+            ),
+            (
+                "2026-10-25",
+                "2026-10-24T22:00:00.000Z",
+                "2026-10-25T23:00:00.000Z",
+            ),
+            (
+                "2026-01-01",
+                "2025-12-31T23:00:00.000Z",
+                "2026-01-01T23:00:00.000Z",
+            ),
+        ] {
+            assert_eq!(bound(day, false).as_deref(), Some(lower), "{day}");
+            assert_eq!(bound(day, true).as_deref(), Some(upper), "{day}");
+        }
+        assert_eq!(
+            bound("2026-06-10T08:00:00+02:00", false).as_deref(),
+            Some("2026-06-10T06:00:00.000Z")
+        );
+        assert_eq!(
+            bound("2026-06-10T08:00:00Z", true).as_deref(),
+            Some("2026-06-10T08:00:00.001Z")
+        );
+        assert_eq!(bound("hier", false), None);
+    }
+
+    #[test]
+    fn paris_day_of_a_timestamp_matches_its_bounds() {
+        for ts in [
+            "2026-12-23T23:30:00.000Z",
+            "2026-06-09T22:30:00.000Z",
+            "2026-03-29T00:59:00.000Z",
+            "2026-03-29T01:00:00.000Z",
+            "2026-10-25T00:59:00.000Z",
+            "2026-10-25T01:00:00.000Z",
+            "2025-12-31T23:30:00.000Z",
+        ] {
+            let day = paris_day(ts).expect("day").to_string();
+            let lower = bound(&day, false).expect("lower");
+            let upper = bound(&day, true).expect("upper");
+            assert!(lower.as_str() <= ts && ts < upper.as_str(), "{ts} in {day}");
+        }
+    }
 }
