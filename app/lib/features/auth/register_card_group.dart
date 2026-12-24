@@ -9,6 +9,7 @@ import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../capture/media/capture_media.dart';
 import 'auth_keys.dart';
+import 'membership_card_upload.dart';
 import 'auth_widgets.dart';
 import 'membership_card_encode.dart';
 import 'membership_card_flow.dart';
@@ -33,7 +34,30 @@ class _RegisterCardGroupState extends ConsumerState<RegisterCardGroup> {
   bool _preparing = false;
   String? _error;
 
-  Future<void> _prepare(Future<DecodedPhoto?> Function() load) async {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _recoverLost());
+  }
+
+  Future<void> _recoverLost() async {
+    final source = ref.read(cardPhotoSourceProvider);
+    if (source is! LostPhotoRecovery) return;
+    try {
+      final lost = await (source as LostPhotoRecovery).recoverLost();
+      if (lost == null || !mounted || _jpeg != null) return;
+      await _prepare(() => decodePhoto(lost.bytes), origin: PhotoOrigin.camera);
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() => _error = cardPrepareErrorMessage(ref, e, origin: PhotoOrigin.camera));
+      }
+    }
+  }
+
+  Future<void> _prepare(
+    Future<DecodedPhoto?> Function() load, {
+    PhotoOrigin? origin,
+  }) async {
     setState(() {
       _preparing = true;
       _error = null;
@@ -49,14 +73,14 @@ class _RegisterCardGroupState extends ConsumerState<RegisterCardGroup> {
       });
       widget.onChanged(jpeg);
     } on Object catch (e) {
-      if (mounted) setState(() => _error = cardPrepareErrorMessage(e));
+      if (mounted) setState(() => _error = cardPrepareErrorMessage(ref, e, origin: origin));
     } finally {
       if (mounted) setState(() => _preparing = false);
     }
   }
 
   Future<void> _pick(PhotoOrigin origin) =>
-      _prepare(() => pickCardPhoto(ref, origin));
+      _prepare(() => pickCardPhoto(ref, origin), origin: origin);
 
   Future<void> _change() async {
     final origin = await chooseCardSource(

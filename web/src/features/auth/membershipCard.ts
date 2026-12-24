@@ -37,6 +37,9 @@ export function cardFailureMessage(error: unknown): string {
   if (error instanceof MediaEncodeError) {
     if (error.code === 'media_dimensions_too_small') return CARD_TEXT.tooSmall;
     if (error.code === 'media_too_large') return TOO_LARGE;
+    if (error.code === 'media_unsupported_format') return CARD_TEXT.unsupportedFormat;
+    if (error.code === 'media_empty') return CARD_TEXT.empty;
+    if (error.code === 'media_not_image') return CARD_TEXT.notImage;
     return CARD_TEXT.unreadable;
   }
   return OFFLINE;

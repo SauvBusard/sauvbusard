@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/session.dart';
-import '../../core/device/photo_source.dart';
+import '../../core/device/image_intake.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
@@ -14,6 +14,7 @@ import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../capture/media/capture_media.dart';
+import '../capture/media/image_intake_text.dart';
 import '../capture/media/video_error_text.dart';
 import '../capture/video_trim_screen.dart';
 import '../community/moderation.dart';
@@ -241,9 +242,21 @@ class NestBody extends ConsumerWidget {
     await ref.read(nestActionsProvider).ensureLocal(data);
     try {
       await ref.read(nestActionsProvider).addPhoto(data.nest.id, origin);
-    } on FormatException {
+    } on Object catch (e) {
+      if (!isIntakeError(e) && e is! FormatException) rethrow;
+      recordImageFailure(ref, e, origin: origin);
       if (context.mounted) {
-        SbToast.show(context, message: d.photo_error);
+        SbToast.show(
+          context,
+          message: isIntakeError(e)
+              ? imageIntakeText(
+                  intakeFromAny(e, origin: origin),
+                  origin: origin,
+                  cameraLabel: d.photo_source_camera,
+                  galleryLabel: d.photo_source_gallery,
+                )
+              : d.photo_error,
+        );
       }
     }
   }

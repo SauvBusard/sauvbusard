@@ -401,7 +401,21 @@ Inscription, groupe « Votre adhésion » placé avant « Vos engagements » (af
 | Actions sur l'aperçu | Retoucher · Changer |
 | Explication du bouton désactivé | Ajoutez votre carte d'adhérent et cochez les deux engagements pour continuer |
 | Image trop petite | Image trop petite : photographiez la carte de plus près. |
-| Image illisible | Impossible de lire cette image. Essayez une autre photo. |
+| Image illisible (app) | Impossible de lire cette image. Utilisez « {autre route} », ou choisissez une photo au format JPEG ou PNG. |
+| Format non pris en charge (app) | Impossible de lire cette image : son format n'est pas pris en charge par ce téléphone. Utilisez « {autre route} », ou choisissez une photo au format JPEG ou PNG. |
+| Fichier vide (app) | Impossible de lire cette image : le fichier reçu est vide. Reprenez la photo ou utilisez « {autre route} ». |
+| Document (app) | Ce fichier n'est pas une image (PDF, document…). Choisissez une photo ou une capture d'écran, ou utilisez « {autre route} ». |
+| Image trop volumineuse (app) | Cette image est trop volumineuse pour ce téléphone. Utilisez « {autre route} » avec une photo de plus faible résolution. |
+| Photo en ligne seulement (app) | Cette photo n'est pas encore sur le téléphone (elle est peut-être stockée en ligne). Ouvrez-la d'abord dans votre galerie pour la télécharger, puis réessayez, ou utilisez « {autre route} ». |
+| Appareil photo refusé (app) | L'accès à l'appareil photo est refusé. Autorisez-le dans les réglages du téléphone, ou utilisez « Choisir dans la galerie ». |
+| Aucun appareil photo (app) | Aucune application d'appareil photo n'est disponible sur ce téléphone. Utilisez « Choisir dans la galerie ». |
+| Sélecteur en échec (app) | La sélection de l'image a échoué. Réessayez, ou utilisez « {autre route} ». |
+| Image illisible (site) | Impossible de lire cette image. Essayez une photo JPEG ou PNG, ou une autre image. |
+| Format non pris en charge (site) | Impossible de lire cette image : ce navigateur ne gère pas ce format (HEIC, AVIF…). Exportez la photo en JPEG ou PNG, ou prenez la carte en photo avec l'appareil photo. |
+| Fichier vide (site) | Le fichier est vide. Choisissez une autre image. |
+| Document (site) | Ce fichier n'est pas une image (PDF, document…). Choisissez une photo ou une capture d'écran de votre carte. |
+
+« {autre route} » vaut « Choisir dans la galerie » quand l'image vient de l'appareil photo, « Prendre une photo » quand elle vient de la galerie. Dans les écrans de saisie d'observation, les libellés sont ceux de leurs propres boutons (« Appareil photo », « Galerie »). La raison technique de chaque échec (origine, cause, format détecté, décodeur, sans chemin ni nom de fichier) est gardée dans les 8 derniers diagnostics d'images de l'appareil et jointe au signalement « Bug » de l'écran Aide et retours (ligne « Images »).
 | Repli de compression (site) | Compression réduite sur ce navigateur (message existant) |
 
 Envoi après l'inscription (ligne d'état de l'écran des codes de secours) :

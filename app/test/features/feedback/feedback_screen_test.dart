@@ -105,4 +105,27 @@ void main() {
     expect(Uri.decodeFull(uri.toString()), isNot(contains('obs_alice')));
     expect(uri.queryParameters['body'], contains('<pseudo>'));
   });
+
+  test('les diagnostics d\'images sont joints au contexte technique', () {
+    final uri = buildFeedbackUri(
+      category: FeedbackCategory.bug,
+      description: 'Carte illisible',
+      context: {
+        ...feedbackContext(route: '/register'),
+        'images': '2026-12-24T10:30 gallery unsupportedFormat fmt=heic natif unsupportedFormat',
+      },
+    );
+    expect(
+      uri.queryParameters['body'],
+      contains('- Images : 2026-12-24T10:30 gallery unsupportedFormat fmt=heic natif unsupportedFormat'),
+    );
+    expect(
+      buildFeedbackUri(
+        category: FeedbackCategory.bug,
+        description: 'x',
+        context: feedbackContext(route: '/map'),
+      ).queryParameters['body'],
+      isNot(contains('- Images')),
+    );
+  });
 }

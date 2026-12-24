@@ -51,6 +51,8 @@ String _body(
     ..write('- Version : ${context['version']} (${context['build']})\n')
     ..write('- Plateforme : ${context['platform']} ${context['os']}\n')
     ..write('- Écran : ${context['screen']}\n');
+  final images = context['images'];
+  if (images != null && images.isNotEmpty) out.write('- Images : $images\n');
   return out.toString();
 }
 

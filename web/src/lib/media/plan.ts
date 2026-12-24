@@ -35,7 +35,14 @@ export const POSTER_DEFAULTS: PhotoOptions = {
   maxBytes: 307_200,
 };
 
-export type MediaEncodeErrorCode = 'media_too_large' | 'media_dimensions_too_small' | 'media_decode_failed' | 'media_encode_failed';
+export type MediaEncodeErrorCode =
+  | 'media_too_large'
+  | 'media_dimensions_too_small'
+  | 'media_decode_failed'
+  | 'media_encode_failed'
+  | 'media_unsupported_format'
+  | 'media_empty'
+  | 'media_not_image';
 
 export class MediaEncodeError extends Error {
   readonly code: MediaEncodeErrorCode;

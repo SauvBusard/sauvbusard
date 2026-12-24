@@ -9,7 +9,9 @@ const MESSAGES: Record<string, string> = {
   media_thumbnail_mismatch: 'La vignette ne correspond pas à l’image.',
   media_too_large: 'Fichier trop lourd, même après compression.',
   media_limit_reached: 'Nombre maximal de médias atteint pour cet élément.',
-  media_decode_failed: 'Ce fichier ne peut pas être lu comme une image.',
+  media_decode_failed: 'Ce fichier ne peut pas être lu comme une image. Essayez une photo JPEG ou PNG.',
+  media_empty: 'Le fichier est vide : choisissez une autre image.',
+  media_not_image: 'Ce fichier n’est pas une image (PDF, document…) : choisissez une photo ou une capture d’écran.',
   media_encode_failed: 'Le fichier n’a pas pu être préparé.',
   video_codec_unsupported: 'Codec vidéo non accepté : H.264 8 bits attendu.',
   video_extra_tracks: 'La vidéo ne doit contenir ni son ni autre piste.',
@@ -34,7 +36,10 @@ export const VIDEO_UNSUPPORTED_MESSAGE = 'Ajout de vidéo disponible dans l’ap
 export const COMPRESSION_REDUCED_MESSAGE = 'Compression réduite sur ce navigateur.';
 
 export function mediaErrorMessage(error: unknown): string {
-  if (error instanceof MediaEncodeError) return MESSAGES[error.code] ?? MESSAGES.media_encode_failed!;
+  if (error instanceof MediaEncodeError) {
+    if (error.code === 'media_unsupported_format' && /^(heic|avif):/.test(error.message)) return HEIC_MESSAGE;
+    return MESSAGES[error.code] ?? MESSAGES.media_encode_failed!;
+  }
   if (error instanceof ApiError) return MESSAGES[error.code] ?? error.problem?.detail ?? 'Envoi refusé par le serveur.';
   if (error instanceof DOMException && error.name === 'AbortError') return 'Opération annulée.';
   if (error instanceof Error && MESSAGES[error.message]) return MESSAGES[error.message]!;

@@ -2,9 +2,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sauvbusard/core/device/photo_source.dart';
 
 import 'support/harness.dart';
 import 'support/media_checks.dart';
+import 'support/odd_images.dart';
 import 'support/qa_step.dart';
 
 Future<void> addGalleryPhoto(WidgetTester tester, int index) async {
@@ -143,6 +145,32 @@ void main() {
       }
       final obs = await api.get(tester, '/api/v1/observations/${ids['OBS_ALICE_3']}') as Map<String, dynamic>;
       expect(obs['photos'], hasLength(6));
+    });
+    await qaStep(tester, 'P27.06', 'Photos atypiques de la galerie : acceptées ou refusées avec l\'autre route', () async {
+      await tapQa(tester, 'shell.nav.mine');
+      await tapQa(tester, 'capture.fab');
+      await waitFor(tester, byQa('capture.screen'));
+      var next = 0;
+      for (final photo in [transparentScreenshot(), exifRotatedJpeg()]) {
+        photoSource(tester).nextPhoto = photo;
+        await addGalleryPhoto(tester, next++);
+        await expectAbsent(tester, 'capture.photo.error');
+      }
+      for (final bad in [pdfDocument(), emptyFile()]) {
+        photoSource(tester).nextPhoto = bad;
+        await tapQa(tester, 'capture.photo.add');
+        await tapQa(tester, 'capture.photo.source.gallery');
+        await waitFor(tester, byQa('capture.photo.error'));
+        await expectTextIn(tester, 'capture.photo.error', contains('Appareil photo'));
+        await expectAbsent(tester, 'capture.photo.thumb.$next');
+      }
+      photoSource(tester).failNext = const ImageIntakeException(ImageIntakeReason.cameraDenied, detail: 'picker:camera_access_denied');
+      await tapQa(tester, 'capture.photo.add');
+      await tapQa(tester, 'capture.photo.source.camera');
+      await waitFor(tester, byQa('capture.photo.error'));
+      await expectTextIn(tester, 'capture.photo.error', contains('Galerie'));
+      await addGalleryPhoto(tester, next);
+      await expectAbsent(tester, 'capture.photo.error');
     });
     qaFinish();
   });
