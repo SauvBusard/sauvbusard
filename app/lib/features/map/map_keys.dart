@@ -10,6 +10,7 @@ abstract final class MapKeys {
   static const legendPanel = 'map.legend.panel';
   static const legendClose = 'map.legend.close';
   static const legendHandle = 'map.legend.handle';
+  static const legendSymbols = 'map.legend.symbols';
   static const layerNests = 'map.layer.nests';
   static const layerSectors = 'map.layer.sectors';
   static const periodAll = 'map.filter.period.all';

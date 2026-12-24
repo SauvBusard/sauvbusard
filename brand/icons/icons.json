@@ -4,7 +4,7 @@
     "sex_male", "sex_female", "sex_pair", "sex_immature", "sex_female_type", "sex_unknown",
     "breeding_0", "breeding_1", "breeding_2", "breeding_3", "breeding_4", "breeding_5", "breeding_6", "breeding_7", "breeding_8", "breeding_9",
     "status_suspected", "status_located", "status_marked", "status_protected", "status_fledged", "status_cleared", "status_failed_protected", "status_failed",
-    "egg", "chick", "wing_ruler", "wing_tag", "ring", "melanistic", "blur_cell", "drone", "farmer", "stake_fence", "harvest"
+    "egg", "chick", "nest_chick", "wing_ruler", "wing_tag", "ring", "melanistic", "blur_cell", "drone", "farmer", "stake_fence", "harvest"
   ],
   "illustrations": [
     "illus_field", "illus_harrier", "illus_flightline", "illus_nest", "illus_wait", "illus_bin", "illus_offline"

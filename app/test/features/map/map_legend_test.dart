@@ -51,6 +51,34 @@ Rect _sheetRect(WidgetTester tester) => tester.getRect(
 void main() {
   setUpAll(loadBundledFonts);
 
+  testWidgets('the legend explains the map symbols', (tester) async {
+    await _open(tester);
+    final symbols = qa(MapKeys.legendSymbols);
+    await tester.scrollUntilVisible(
+      symbols,
+      200,
+      scrollable: find
+          .descendant(
+            of: qa(MapKeys.legendPanel),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    for (final text in [
+      'Observation : un rond',
+      'Nid : un carré',
+      'Point jaune',
+      'Contour pointillé',
+    ]) {
+      expect(
+        find.descendant(of: symbols, matching: find.textContaining(text)),
+        findsOneWidget,
+        reason: text,
+      );
+    }
+    await _dispose(tester);
+  });
+
   testWidgets('swiping the header down closes the legend', (tester) async {
     await _open(tester);
     await tester.fling(_title, const Offset(0, 300), 1500);

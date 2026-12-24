@@ -178,8 +178,8 @@ Connecté `obs_alice`.
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Onglet Carte : marqueurs et regroupement | Logo « LPO Meurthe-et-Moselle, Meuse, Vosges, partenaire » visible dans la barre du haut, à droite du titre, sans texte ni bandeau supplémentaire ; marqueurs et regroupement | `shell.nav.map`, `map.view`, `app.partner_logo`, `map.count`, `map.cluster` |
-| 2 | Ouvrir la légende | Statuts de nid et espèces ; ni « Secteurs » (déplacé dans Calques) ni ligne de mailles floutées | `map.legend.toggle`, `map.legend.panel`, `map.layer.nest_status.<id>`, `map.layer.species.pygargus` |
+| 1 | Onglet Carte : marqueurs et regroupement | Logo « LPO Meurthe-et-Moselle, Meuse, Vosges, partenaire » visible dans la barre du haut, à droite du titre, sans texte ni bandeau supplémentaire ; observations en rond avec le rapace de l'espèce et sa lettre, nids en carré avec un poussin dans son nid (état en pictogramme dans le coin), regroupements | `shell.nav.map`, `map.view`, `app.partner_logo`, `map.count`, `map.cluster` |
+| 2 | Ouvrir la légende | Statuts de nid et espèces, chacun avec le même pictogramme que sur la carte ; section « Symboles » (observation, nid, regroupement, point jaune, contour pointillé) ; ni « Secteurs » (déplacé dans Calques) ni ligne de mailles floutées | `map.legend.toggle`, `map.legend.panel`, `map.legend.symbols`, `map.layer.nest_status.<id>`, `map.layer.species.pygargus` |
 | 3 | Décocher Busard cendré | Étape réussie | `map.layer.species.pygargus` |
 | 4 | Décocher les nids puis cocher Protégé | Étape réussie | `map.layer.nests`, `map.layer.nest_status.protected` |
 | 5 | Fermer la légende par la croix de son en-tête, « Calques » › « Détails de la carte » : activer Secteurs, « OK » | Légende fermée, bouton « Filtres » revenu ; feuille « Type de carte » ; « Détails de la carte » ; polygone et nom « Secteur Nord (test) » sur la carte | `map.legend.close`, `map.legend.toggle`, `map.layers`, `map.layers.sheet`, `map.layer.sectors`, `map.layers.close` |
