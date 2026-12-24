@@ -82,7 +82,7 @@ void main() {
       await expectTextIn(
         tester,
         'capture.behaviour.option.5',
-        allOf(contains('Passage de proie'), contains('Le mâle apporte une proie')),
+        allOf(contains('Passage de proie'), isNot(contains('Le mâle apporte une proie'))),
       );
       await expectTextIn(tester, 'capture.behaviour.option.8', contains('Nid avec poussins'));
       await tapQa(tester, 'capture.behaviour.option.5');
