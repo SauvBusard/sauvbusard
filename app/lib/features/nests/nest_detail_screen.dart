@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/session.dart';
 import '../../core/device/image_intake.dart';
+import '../../core/device/photo_failure.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
@@ -242,20 +243,22 @@ class NestBody extends ConsumerWidget {
     await ref.read(nestActionsProvider).ensureLocal(data);
     try {
       await ref.read(nestActionsProvider).addPhoto(data.nest.id, origin);
-    } on Object catch (e) {
-      if (!isIntakeError(e) && e is! FormatException) rethrow;
-      recordImageFailure(ref, e, origin: origin);
+    } on Object catch (e, stack) {
+      final failure = recordImageFailure(
+        ref,
+        e,
+        origin: origin,
+        stage: PhotoStage.pick,
+        stack: stack,
+      );
       if (context.mounted) {
         SbToast.show(
           context,
-          message: isIntakeError(e)
-              ? imageIntakeText(
-                  intakeFromAny(e, origin: origin),
-                  origin: origin,
-                  cameraLabel: d.photo_source_camera,
-                  galleryLabel: d.photo_source_gallery,
-                )
-              : d.photo_error,
+          message: photoFailureText(
+            failure,
+            cameraLabel: d.photo_source_camera,
+            galleryLabel: d.photo_source_gallery,
+          ),
         );
       }
     }
