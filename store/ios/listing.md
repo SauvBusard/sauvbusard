@@ -55,9 +55,8 @@ Données collectées, toutes « liées à l'identité de l'utilisateur », final
 | Contenu utilisateur | Autre contenu (observations, nids, notes, votes, recommandations, signalements, utilisateurs masqués) | Fonctionnalités de l'app |
 | Identifiants | ID utilisateur | Fonctionnalités de l'app |
 | Identifiants | ID de l'appareil (jeton APNs des notifications « nouvelle demande d'inscription », comptes administrateurs seulement, jamais utilisé pour le suivi) | Fonctionnalités de l'app |
-| Diagnostics | Autres données de diagnostic (retour « Signaler un problème » : contexte technique et journal désensibilisé, envoyés seulement à la demande de la personne) | Fonctionnalités de l'app |
 
-Non collectés : adresse e-mail, téléphone, contacts, historique de navigation ou de recherche, données d'utilisation, données de plantage automatiques, achats, données financières, santé.
+Non collectés : adresse e-mail, téléphone, diagnostics (le retour « Signaler un problème » ouvre GitHub dans le navigateur, rien n'est reçu par nos serveurs), contacts, historique de navigation ou de recherche, données d'utilisation, données de plantage automatiques, achats, données financières, santé.
 
 Points de vigilance :
 
