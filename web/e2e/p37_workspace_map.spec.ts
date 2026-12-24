@@ -56,6 +56,7 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await T(page, 'ws.tab.nests').click()
     const row = T(page, `grid.row.${ids.nestBruno}`)
     await expect(row).toBeVisible()
+    await expect(row.locator('svg.mark').first()).toBeVisible()
     await row.hover()
     await expect(T(page, 'ws.map')).toHaveAttribute('data-hover-id', ids.nestBruno)
   })

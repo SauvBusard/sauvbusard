@@ -492,12 +492,13 @@ void main() {
   });
 
   group('markers', () {
-    testWidgets('species badge shows the abbreviation at 36 and the letter at 24', (tester) async {
+    testWidgets('species badge draws the silhouette with its letter from 32 up', (tester) async {
       await pumpHarness(
         tester,
         const Row(children: [SbSpeciesBadge(species: 'cyaneus'), SbSpeciesBadge(species: 'cyaneus', size: 24)]),
       );
-      expect(find.text('BSM'), findsOneWidget);
+      expect(find.byType(SbIcon), findsNWidgets(2));
+      expect(find.text('BSM'), findsNothing);
       expect(find.text('S'), findsOneWidget);
     });
 
