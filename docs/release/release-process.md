@@ -18,7 +18,7 @@ gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main
 
 Variante : `-f bump=minor`, ou `-f version=X.Y.Z`.
 
-4. L'exécution commence par la QA complète (`qa.yml`, niveau `full`) : tout échec bloque les builds. Puis Android (Linux) et iOS (macOS) attendent l'approbation `release` : « Review deployments » > cocher `release` > « Approve and deploy ».
+4. L'exécution commence par la QA complète (`qa.yml`, niveau `full`) : tout échec bloque les builds. Puis Android (Linux) et iOS (macOS) démarrent, sans approbation.
 5. Surveiller : `gh run watch -R SauvBusard/sauvbusard`. Les résumés des travaux « Android » et « iOS » listent version, tailles, SHA-256, signataire, permissions, profil iOS et son expiration. Un échec de vérification (permission inattendue, signature de debug, URL de l'API absente, profil expiré) arrête la release avant tout envoi.
 6. Vérifier les artefacts (section suivante), fusionner la PR de la source SideStore, promouvoir dans les stores.
 
@@ -125,4 +125,4 @@ Défauts trouvés et corrigés par la répétition : le build échouait (AGP ref
 
 Serveur (`dry_run=true`, sans envoi) : `https://github.com/SauvBusard/sauvbusard/actions/runs/51151229538`, vert (`linux/amd64` et `linux/arm64`).
 
-iOS : pas encore exécutée. Elle exige `main` (secrets de l'environnement `release`), un seul exécuteur macOS, et l'approbation `release` : `gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main -f dry_run=true -f platforms=ios`.
+iOS : pas encore exécutée. Elle exige `main` (secrets de l'environnement `release`), un seul exécuteur macOS : `gh workflow run release-apps.yml -R SauvBusard/sauvbusard --ref main -f dry_run=true -f platforms=ios`.
