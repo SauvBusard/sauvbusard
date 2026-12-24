@@ -66,11 +66,12 @@ Uri buildFeedbackUri({
   required String description,
   String steps = '',
   required Map<String, String> context,
+  Iterable<String> names = const [],
 }) {
-  var desc = sanitizeText(description).trim();
-  var how = sanitizeText(steps).trim();
+  var desc = sanitizeText(description, names: names).trim();
+  var how = sanitizeText(steps, names: names).trim();
   final first = desc.split('\n').first;
-  final title = _clip(sanitizeLine(first), feedbackMaxTitleChars);
+  final title = _clip(sanitizeLine(first, names: names), feedbackMaxTitleChars);
   var uri = _uri(category, title, _body(category, desc, how, context));
   while (uri.toString().length > feedbackMaxUrlChars) {
     if (how.isNotEmpty) {
