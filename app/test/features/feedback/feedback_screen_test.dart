@@ -93,4 +93,16 @@ void main() {
     expect(uri.toString().length, lessThanOrEqualTo(feedbackMaxUrlChars));
     expect(uri.queryParameters['body'], contains('## Contexte technique'));
   });
+
+  test('le pseudonyme de la personne connectée est masqué dans le titre et le corps', () {
+    final uri = buildFeedbackUri(
+      category: FeedbackCategory.bug,
+      description: 'Carte blanche, vu par obs_alice',
+      steps: 'obs_alice ouvre la carte',
+      context: feedbackContext(route: '/map'),
+      names: ['obs_alice'],
+    );
+    expect(Uri.decodeFull(uri.toString()), isNot(contains('obs_alice')));
+    expect(uri.queryParameters['body'], contains('<pseudo>'));
+  });
 }
