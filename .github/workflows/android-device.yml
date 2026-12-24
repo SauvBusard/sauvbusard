@@ -49,7 +49,7 @@ jobs:
       - name: System packages
         run: |
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update
-          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y --no-install-recommends imagemagick libheif-examples
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 install -y --no-install-recommends imagemagick libheif-examples libheif-plugin-x265 libheif-plugin-aomenc
       - name: Prepare Flutter project
         working-directory: app
         run: |
