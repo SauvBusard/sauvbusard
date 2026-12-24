@@ -7,6 +7,7 @@
   import IconButton from '../../lib/ui/IconButton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import { createRecord, deleteRecord, newId } from './edit';
+  import { todayLocal as today } from '../entry/observation';
   import { createInlineEditor } from './inline.svelte';
   import { chickAge, sortedChicks } from './lifecycle';
   import { chickColumns, tableHeight } from './subtables';
@@ -25,7 +26,6 @@
     apply: () => void onchanged(),
   });
 
-  const today = () => new Date().toISOString().slice(0, 10);
   let ring = $state('');
   let sex = $state('?');
   let weight = $state('');

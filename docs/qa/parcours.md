@@ -1389,8 +1389,31 @@ Tests de `server/tests/history.rs` ; seed minimal.
 | 13 | Base en migration `0021` (observation, nid avec déplacements, visite, photo, vidéo en cours d'envoi, journée de terrain, événements admin dont `user_staff_changed` et `content_updated` sur une journée), migration `0022` ; puis une écriture sans contexte et une mise à jour technique | Une version 1 `initial` par élément (`system`, sans compte, date = `updated_at`), aucune pour la vidéo en cours ; déplacements gardés en tableau ; journal conservé et ses actions toutes encore acceptées (dont `content_reverted`, `content_bulk_reverted`) ; écriture sans contexte : version 2 attribuée à `updated_by` ; `seq` et secteur seuls : aucune version ; aucune violation de clé étrangère | `migration_0022_starts_every_item_with_an_initial_version` |
 | 14 | Journée de terrain : création, modification des kilomètres, corbeille ; un autre membre lit l'historique ; une autre journée prend la même date ; l'admin revient à la version 1 ; la journée gênante part en corbeille, nouveau retour ; effacement (anonymisation) de l'autrice | Versions `create`, `update` (« Kilomètres : 30 → 55 », `app`) ; 403 pour l'autre membre ; 409 `field_day_exists` ; puis 200, kilomètres rétablis, version `revert` de l'admin ; après effacement, plus aucun motif ni id de l'autrice dans les versions | `field_days_are_versioned_revertable_and_forget_their_notes` |
 | 15 | Écriture par un jeton personnel en écriture ; modification par un admin de l'observation d'un autre membre | Versions attribuées à l'autrice avec le canal `token`, puis à l'admin (rôle `admin`, jamais `system`) ; aucun contexte resté ouvert | `token_writes_and_admin_edits_are_attributed_to_their_author` |
-| 16 | Filtre de date « 24/12/2026 » et « depuis le » d'une annulation en masse, pour un changement fait à 00 h 20, heure de Paris (23 h 20 UTC la veille) | Le jour couvre minuit à minuit heure de Paris, été comme hiver : le changement apparaît | `a_day_filter_covers_the_paris_day` (test unitaire de `server/src/history/labels.rs`) |
+| 16 | Filtre de date « 24/12/2026 » et « depuis le » d'une annulation en masse, pour un changement fait à 00 h 20, heure de Paris (23 h 20 UTC la veille) | Le jour couvre minuit à minuit heure de Paris, été comme hiver : le changement apparaît | `a_bare_date_bounds_the_paris_day_across_daylight_saving` (test unitaire de `server/src/domain/time.rs`, partagé par tous les filtres de date, voir P73) |
 
+
+### P72 Jours entiers à l'heure de Paris — web
+
+Une date seule (filtre « du / au », année, journal, statistiques, « depuis le ») désigne un jour de minuit à minuit, heure de Paris, été comme hiver ; un horodatage complet est pris tel quel. Les observations sont créées par l'API à des heures fixes : aucun lien avec l'heure du test.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Deux observations d'`obs_alice` : 09/06/2026 23 h 30 et 10/06/2026 00 h 30 (heure de Paris) ; Mes observations filtrées du 10/06/2026 au 10/06/2026 | Seule l'observation de 00 h 30 est listée | `grid.row.<id>` |
+| 2 | Même liste filtrée au 09/06/2026 | Seule l'observation de 23 h 30 est listée | `grid.row.<id>` |
+
+### P73 Jours entiers à l'heure de Paris — serveur
+
+Tests de `server/src/domain/time.rs`, `server/tests/paris_days.rs` et tests unitaires de l'app et du site ; observations créées à heure fixe.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Bornes d'une date seule autour des changements d'heure (29/03, 25/10, 1er janvier) ; un horodatage reste inchangé | Minuit de Paris converti en UTC (23 h ou 22 h la veille) ; jour de Paris d'un horodatage compris dans ses bornes | `a_bare_date_bounds_the_paris_day_across_daylight_saving`, `paris_day_of_a_timestamp_matches_its_bounds` (`server/src/domain/time.rs`) |
+| 2 | Liste des observations : `from`/`to` et `year` pour des observations à 00 h 30 en hiver, en été et la nuit du Nouvel An | Chacune sous son jour de Paris, pas la veille ; celle du 1er janvier dans l'année 2026 | `observation_dates_and_years_mean_paris_days` (`server/tests/paris_days.rs`) |
+| 3 | Médias filtrés par la date de leur observation | Le jour de Paris de l'observation | `media_follow_the_paris_day_of_their_observation` |
+| 4 | Statistiques d'effort de l'année 2026 avec une observation à 00 h 30 le 1er janvier | Comptée en janvier 2026, absente de décembre 2025 | `effort_statistics_count_the_paris_month_and_year` |
+| 5 | Journal d'administration et journal des téléchargements filtrés au 24/12/2026 pour une ligne de 00 h 30 | Listée le 24, pas le 23 | `admin_journals_filter_on_paris_days` |
+| 6 | Carte de l'app : période « du / au » sur un seul jour et saison courante, observations à 00 h 30 en été, en hiver et la nuit du Nouvel An | Chaque observation sous son jour de Paris ; la saison 2026 commence à minuit de Paris le 1er janvier | `days and seasons are Paris ones, summer and winter` (`app/test/features/map/map_models_test.dart`) |
+| 7 | Site : jour de Paris d'un instant (préréglage « 30 derniers jours », date du jour des formulaires) | 23 h 30 UTC le 23/12 donne le 24/12 | `parisDay` (`web/src/lib/export/filename.test.ts`) |
 
 ## 2. Clés transverses
 
@@ -1503,6 +1526,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Journées de terrain : commune de départ, carte du jour, estimation des km (avec et sans commune), saisie, hors ligne, doublon, covoiturage passager non compté, corbeille, totaux de saison, effort par secteur (coordinateur, admin), statut salarié, export CSV, confidentialité | P68, P69 |
 | Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |
 | Historique des modifications (versions immuables écrites par la base dans la même transaction), comparaison, retour à une version (admin), dernières modifications, annulation en masse des modifications d'un membre, anonymisation à l'effacement du compte | P65, P66, P71 |
+| Dates : une date seule désigne un jour entier à l'heure de Paris (listes, année, médias, statistiques, journaux, historique, saison par défaut) | P72, P73, P71 |
 | Retours d'utilisation (signaler un problème, donner un avis) : formulaire, capture masquée, journal technique désensibilisé, aperçu du ticket public, file hors ligne de l'app, ticket GitHub public anonymisé, pièces jointes vérifiées par un administrateur avant publication, liste administrateur | P61, P62 |
 | Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, feuilles « km », « Synthèse_action » et « Résumé_mission_rapace » remplies par les journées de terrain), import versionné du modèle par un administrateur, N° d'intervenant national (compte et administration) | P63 |
 | App : export au format national (Excel) réservé aux manageurs de données (Nids › menu, secteur ou tous, saison, partage du fichier `.xlsx` ou `.zip`, sans modèle, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |

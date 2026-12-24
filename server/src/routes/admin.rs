@@ -114,7 +114,7 @@ pub async fn list_sectors(
     let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM sectors ORDER BY name, id")
         .fetch_all(&mut *conn)
         .await?;
-    let season = state.clock.now().year();
+    let season = time::paris_date(state.clock.now()).year();
     let counts = season_counts(&mut conn, season).await?;
     let mut features = Vec::new();
     for id in ids {
@@ -203,7 +203,7 @@ pub async fn create_sector(
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     insert_sector(&mut tx, &id, &data, &time::now()).await?;
     geo::recompute_sectors(&mut tx).await?;
-    let season = state.clock.now().year();
+    let season = time::paris_date(state.clock.now()).year();
     let f = feature(&mut tx, &id, season, None)
         .await?
         .unwrap_or(Value::Null);
@@ -232,13 +232,13 @@ pub async fn put_sector(
     require_admin(&actor)?;
     let data = parse_sector(&body)?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let season = state.clock.now().year();
+    let season = time::paris_date(state.clock.now()).year();
     if feature(&mut tx, &id, season, None).await?.is_none() {
         return Err(ApiError::not_found());
     }
     insert_sector(&mut tx, &id, &data, &time::now()).await?;
     geo::recompute_sectors(&mut tx).await?;
-    let season = state.clock.now().year();
+    let season = time::paris_date(state.clock.now()).year();
     let f = feature(&mut tx, &id, season, None)
         .await?
         .unwrap_or(Value::Null);

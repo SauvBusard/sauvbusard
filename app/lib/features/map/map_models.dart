@@ -235,7 +235,30 @@ class VisibleMap {
   final List<MapNest> nests;
 }
 
-DateTime dayStart(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+int parisOffsetHours(DateTime instant) {
+  final utc = instant.toUtc();
+  DateTime switchAt(int month) {
+    var d = DateTime.utc(utc.year, month + 1, 0);
+    while (d.weekday != DateTime.sunday) {
+      d = d.subtract(const Duration(days: 1));
+    }
+    return DateTime.utc(d.year, d.month, d.day, 1);
+  }
+
+  return !utc.isBefore(switchAt(3)) && utc.isBefore(switchAt(10)) ? 2 : 1;
+}
+
+DateTime parisMidnight(int year, int month, int day) {
+  final midnight = DateTime.utc(year, month, day);
+  return midnight.subtract(Duration(hours: parisOffsetHours(midnight)));
+}
+
+DateTime dayStart(DateTime d) => parisMidnight(d.year, d.month, d.day);
+
+int parisYear(DateTime instant) {
+  final utc = instant.toUtc();
+  return utc.add(Duration(hours: parisOffsetHours(utc))).year;
+}
 
 ({DateTime? from, DateTime? to}) periodBounds(MapFilters f, DateTime now) {
   switch (f.period) {
@@ -244,11 +267,17 @@ DateTime dayStart(DateTime d) => DateTime.utc(d.year, d.month, d.day);
     case MapPeriod.d30:
       return (from: now.toUtc().subtract(const Duration(days: 30)), to: null);
     case MapPeriod.season:
-      return (from: DateTime.utc(now.year), to: DateTime.utc(now.year + 1));
+      final year = parisYear(now);
+      return (
+        from: parisMidnight(year, 1, 1),
+        to: parisMidnight(year + 1, 1, 1),
+      );
     case MapPeriod.range:
       return (
         from: f.from == null ? null : dayStart(f.from!),
-        to: f.to == null ? null : dayStart(f.to!).add(const Duration(days: 1)),
+        to: f.to == null
+            ? null
+            : parisMidnight(f.to!.year, f.to!.month, f.to!.day + 1),
       );
   }
 }
@@ -268,9 +297,10 @@ VisibleMap applyFilters(MapData data, MapFilters filters, DateTime now) {
     for (final n in data.nests)
       if (!filters.hiddenSpecies.contains(n.species) &&
           filters.nestStatuses.contains(n.status) &&
-          (from == null || n.seasonYear >= from.year) &&
+          (from == null || n.seasonYear >= parisYear(from)) &&
           (to == null ||
-              n.seasonYear <= to.subtract(const Duration(days: 1)).year))
+              n.seasonYear <=
+                  parisYear(to.subtract(const Duration(milliseconds: 1)))))
         n,
   ];
   return VisibleMap(observations: observations, nests: nests);
