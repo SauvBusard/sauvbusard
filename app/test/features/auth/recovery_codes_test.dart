@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
-import 'package:sauvbusard/core/device/file_sharer.dart';
+import 'package:sauvbusard/core/device/file_saver.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/features/auth/auth_keys.dart';
 import 'package:sauvbusard/features/auth/recovery_codes_view.dart';
@@ -106,8 +106,24 @@ void main() {
   testWidgets('share saves a text file with the codes', (tester) async {
     final a = await openCodes(tester);
     await press(tester, AuthKeys.recoveryCodesShare);
-    final sharer = a.container(tester).read(fileSharerProvider) as FakeFileSharer;
-    expect(sharer.shared, ['sauvbusard-codes-de-secours.txt']);
+    final sharer = a.container(tester).read(fileSaverProvider) as FakeFileSaver;
+    expect(sharer.saved, ['sauvbusard-codes-de-secours.txt']);
+    await disposeApp(tester);
+  });
+
+  testWidgets('share cancelled shows nothing, failure offers a retry', (tester) async {
+    final a = await openCodes(tester);
+    final saver = a.container(tester).read(fileSaverProvider) as FakeFileSaver;
+    saver.cancel = true;
+    await press(tester, AuthKeys.recoveryCodesShare);
+    expect(saver.saved, isEmpty);
+    expect(qa('file.saved'), findsNothing);
+    expect(qa('file.save_failed'), findsNothing);
+    saver
+      ..cancel = false
+      ..failure = StateError('disk');
+    await press(tester, AuthKeys.recoveryCodesShare);
+    expect(qa('file.save_failed'), findsOneWidget);
     await disposeApp(tester);
   });
 

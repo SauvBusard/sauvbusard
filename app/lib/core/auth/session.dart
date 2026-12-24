@@ -155,7 +155,6 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void> _wipeCommunityData() async {
     await ref.read(appDatabaseProvider).wipeCommunityCache();
-    await ref.read(fileSharerProvider).purge();
   }
 
   Future<void> membershipDenied() async {

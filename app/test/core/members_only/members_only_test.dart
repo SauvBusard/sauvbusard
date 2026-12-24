@@ -1,6 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,8 +12,6 @@ import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/auth/token_manager.dart';
 import 'package:sauvbusard/core/auth/token_store.dart';
 import 'package:sauvbusard/core/db/database.dart';
-import 'package:sauvbusard/core/device/file_sharer.dart';
-import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/features/map/map_providers.dart';
 import 'package:sauvbusard/features/stats/stats_models.dart';
 import 'package:sauvbusard/features/stats/stats_repository.dart';
@@ -97,15 +93,6 @@ Future<Map<String, int>> _counts(AppDatabase db) async => {
       'sectors': (await db.kvDao.referenceCacheEntry(sectorsCacheKey)) == null ? 0 : 1,
       'reference': (await db.kvDao.referenceCacheEntry('reference')) == null ? 0 : 1,
     };
-
-class _PurgeSpy extends FakeFileSharer {
-  _PurgeSpy() : super(null);
-
-  int purges = 0;
-
-  @override
-  Future<void> purge() async => purges++;
-}
 
 void main() {
   late AppDatabase db;
@@ -240,11 +227,9 @@ void main() {
               queuedAt: now,
             ),
           );
-      final spy = _PurgeSpy();
       final container = ProviderContainer(
         overrides: [
           ...testOverrides(db),
-          fileSharerProvider.overrideWithValue(spy),
           dioProvider.overrideWithValue(
             buildDio('http://test/api/v1')..httpClientAdapter = FakeAdapter((o) async => ok({})),
           ),
@@ -263,7 +248,6 @@ void main() {
         'reference': 1,
       });
       expect(await db.outboxDao.count(), 1);
-      expect(spy.purges, greaterThan(0));
     });
 
     test('switching account wipes every cached row before the new member sees data', () async {
@@ -312,19 +296,6 @@ void main() {
       expect(container.read(sessionProvider), isA<SessionBlocked>());
       expect((await _counts(db))['stats'], 0);
       expect((await _counts(db))['observations'], 0);
-    });
-  });
-
-  group('shared export files', () {
-    test('purge removes the shared exports folder', () async {
-      final tmp = await Directory.systemTemp.createTemp('sb_share');
-      addTearDown(() => tmp.delete(recursive: true));
-      final sharer = SharePlusFileSharer(tempDir: () async => tmp);
-      final dir = Directory('${tmp.path}/sb_exports')..createSync();
-      File('${dir.path}/observations.csv').writeAsBytesSync(Uint8List.fromList([49]));
-      await sharer.purge();
-      expect(dir.existsSync(), isFalse);
-      await sharer.purge();
     });
   });
 }
