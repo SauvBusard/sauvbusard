@@ -1,5 +1,5 @@
 import type { Theme } from './palette';
-import { nestPaint } from './palette';
+import { BADGE, CHIP, DOT, GLYPH_ORIGIN, GLYPH_SCALE, MARKER_BOX, STRIKE, nestMarker, observationMarker, type Marker } from './pictos';
 
 const RATIO = 2;
 const FONT = '"IBM Plex Sans Variable", system-ui, sans-serif';
@@ -17,52 +17,73 @@ function pixels(c: HTMLCanvasElement): ImageData {
   return c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
 }
 
-function roundedSquare(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, r: number): void {
-  ctx.beginPath();
-  ctx.roundRect(x, y, size, size, r);
-}
-
 export const IMAGE_OPTIONS = { pixelRatio: RATIO };
 
-export function nestIcon(status: string, theme: Theme): ImageData {
-  const p = nestPaint(status, theme);
-  const size = 22;
-  const [c, ctx] = canvas(size, size);
-  const pad = 3;
-  const inner = size - pad * 2;
-  ctx.lineJoin = 'round';
-  roundedSquare(ctx, pad - 1, pad - 1, inner + 2, 4.5);
-  ctx.fillStyle = theme === 'light' ? 'rgba(255,255,255,0.96)' : 'rgba(15,26,33,0.96)';
+export function markerIcon(m: Marker): ImageData {
+  const [c, ctx] = canvas(MARKER_BOX, MARKER_BOX);
+  const ctr = BADGE.c;
+  const o = ctr - BADGE.side / 2;
+  const outline = (grow: number) => {
+    ctx.beginPath();
+    if (m.badge === 'circle') ctx.arc(ctr, ctr, BADGE.r + grow, 0, Math.PI * 2);
+    else ctx.roundRect(o - grow, o - grow, BADGE.side + grow * 2, BADGE.side + grow * 2, BADGE.radius + grow);
+  };
+  outline(1.6);
+  ctx.fillStyle = m.halo;
   ctx.fill();
-  const hollow = p.shape.startsWith('hollow');
-  const struck = p.shape === 'struck' || p.shape === 'hollow-struck';
-  roundedSquare(ctx, pad + 1, pad + 1, inner - 2, 3.5);
-  if (!hollow) {
-    ctx.fillStyle = p.fill;
-    ctx.fill();
-  } else if (p.shape === 'hollow-dashed') {
-    ctx.fillStyle = theme === 'light' ? '#ffffff' : p.fill;
-    ctx.fill();
-  }
-  ctx.strokeStyle = p.stroke;
-  ctx.lineWidth = p.shape === 'hollow' || p.shape === 'hollow-struck' ? 2.4 : 1.6;
-  if (p.shape === 'hollow-dashed') ctx.setLineDash([3, 2.4]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  if (p.shape === 'filled-dot') {
-    ctx.beginPath();
-    ctx.arc(size / 2, size / 2, 2.4, 0, Math.PI * 2);
-    ctx.fillStyle = p.glyph;
-    ctx.fill();
-  }
-  if (struck) {
-    ctx.beginPath();
-    ctx.moveTo(pad + 3, size - pad - 3);
-    ctx.lineTo(size - pad - 3, pad + 3);
-    ctx.strokeStyle = hollow ? p.stroke : p.glyph;
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
+  outline(0);
+  ctx.fillStyle = m.fill;
+  ctx.fill();
+  if (m.strokeWidth) {
+    ctx.strokeStyle = m.stroke;
+    ctx.lineWidth = m.strokeWidth;
+    if (m.dash) ctx.setLineDash(m.dash);
     ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.save();
+  ctx.translate(GLYPH_ORIGIN, GLYPH_ORIGIN);
+  ctx.scale(GLYPH_SCALE, GLYPH_SCALE);
+  ctx.fillStyle = m.glyph;
+  for (const d of m.shapes.solid) ctx.fill(new Path2D(d));
+  ctx.lineCap = 'round';
+  for (const cut of m.shapes.cuts) {
+    const p = new Path2D(cut.d);
+    if (cut.w) {
+      ctx.strokeStyle = m.cut;
+      ctx.lineWidth = cut.w;
+      ctx.stroke(p);
+    } else {
+      ctx.fillStyle = m.cut;
+      ctx.fill(p);
+    }
+  }
+  ctx.restore();
+  if (m.strike) {
+    ctx.strokeStyle = m.strike;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.stroke(new Path2D(STRIKE));
+  }
+  if (m.dot) {
+    ctx.beginPath();
+    ctx.arc(DOT.x, DOT.y, DOT.r, 0, Math.PI * 2);
+    ctx.fillStyle = m.dot;
+    ctx.fill();
+  }
+  if (m.letter) {
+    ctx.beginPath();
+    ctx.arc(CHIP.x, CHIP.y, CHIP.r, 0, Math.PI * 2);
+    ctx.fillStyle = m.halo;
+    ctx.fill();
+    ctx.strokeStyle = m.letter.color;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.font = `700 9px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = m.letter.color;
+    ctx.fillText(m.letter.text, CHIP.x, CHIP.y + 0.4);
   }
   return pixels(c);
 }
@@ -104,7 +125,8 @@ export function resolveMissing(id: string): ImageData | null {
     if (!text || (theme !== 'light' && theme !== 'dark')) return null;
     return textIcon(text, { color: theme === 'light' ? '#0F1A21' : '#F3EEDC', halo: theme === 'light' ? 'rgba(255,255,255,0.92)' : 'rgba(15,26,33,0.92)', size: 12 });
   }
-  if (kind === 'nest' && a && (b === 'light' || b === 'dark')) return nestIcon(a, b);
+  if (kind === 'nest' && a && (b === 'light' || b === 'dark')) return markerIcon(nestMarker(a, b));
+  if (kind === 'obs' && a && (b === 'light' || b === 'dark')) return markerIcon(observationMarker(a, b));
   if (kind === 'count' && a && (b === 'light' || b === 'dark')) {
     return textIcon(a, { color: b === 'light' ? '#ffffff' : '#0F1A21', size: 12 });
   }
