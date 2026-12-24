@@ -18,6 +18,7 @@ async function logout(page: import('@playwright/test').Page) {
 
 test('P54 Données réservées aux membres validés @web-mock', async ({ page, context, mock, step }) => {
   test.setTimeout(240_000)
+  mock.state.users.find((u: { key: string }) => u.key === 'alice').role = 'data_manager'
   const requested: string[] = []
   page.on('request', (r) => {
     if (/\/(sample-)?snapshot\//.test(new URL(r.url()).pathname)) requested.push(r.url())
@@ -191,6 +192,7 @@ test('P54 Jetons d’accès @web-mock', async ({ page, context, mock, step }) =>
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   let secret = ''
   const alice = () => mock.state.users.find((u: { key: string }) => u.key === 'alice')
+  alice().role = 'data_manager'
 
   await step('P54.20', 'Section vide, état sans jeton', async () => {
     await signIn(page, 'obs_alice', { next: '/compte/securite' })

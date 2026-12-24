@@ -53,7 +53,7 @@ async fn migration_0003_keeps_seeded_data_and_foreign_keys() {
     assert_eq!(users.len(), 3);
     assert!(users.iter().all(|u| u.3 == "active" && u.4 == "Nom Fictif"));
     assert_eq!(users[0].1, "Admin_Test");
-    assert_eq!(users[2].2, "coordinator");
+    assert_eq!(users[2].2, "confirmed_observer");
 
     let columns: Vec<String> = sqlx::query_scalar("SELECT name FROM pragma_table_info('users')")
         .fetch_all(&pool)

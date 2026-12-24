@@ -6,6 +6,7 @@ import { expect } from '@playwright/test'
 import { apiUrl, password } from './seed'
 
 export const TOTP_SECRET = 'QABUSARDQAFAKE2FAQABUSARDQAFAKE2'
+export const TOTP_SECRET_EMMA = 'QABUSARDQAGESTIONQABUSARDQAFAKE2'
 export const runDir = process.env.QA_RUN_DIR ?? join(process.cwd(), 'artifacts', 'local')
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'

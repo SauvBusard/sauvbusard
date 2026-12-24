@@ -63,6 +63,7 @@ class _StatsExportsState extends ConsumerState<StatsExports> {
   Widget build(BuildContext context) {
     final sb = context.sb;
     final e = t.stats.exports;
+    final allowed = ref.watch(currentUserProvider)?.isDataManager ?? false;
     return QaId(
       StatsKeys.exportsTitle,
       child: SbCard(
@@ -78,29 +79,36 @@ class _StatsExportsState extends ConsumerState<StatsExports> {
               child: Text(e.notice, style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted)),
             ),
             const SizedBox(height: 12),
-            SbButton(
-              label: e.observations,
-              kind: SbButtonKind.outline,
-              expanded: true,
-              leading: const Icon(Icons.file_download_outlined),
-              loading: _busy == 'observations.csv',
-              onPressed: _busy != null
-                  ? null
-                  : () => _export('/exports/observations.csv', 'observations.csv', dated: true),
-              qaKey: StatsKeys.exportObservations,
-            ),
-            const SizedBox(height: 8),
-            SbButton(
-              label: e.nests,
-              kind: SbButtonKind.outline,
-              expanded: true,
-              leading: const Icon(Icons.file_download_outlined),
-              loading: _busy == 'nests.csv',
-              onPressed: _busy != null
-                  ? null
-                  : () => _export('/exports/nests.csv', 'nests.csv', dated: false),
-              qaKey: StatsKeys.exportNests,
-            ),
+            if (!allowed)
+              QaId(
+                StatsKeys.exportsReserved,
+                child: Text(e.reserved, style: sb.text.bodySmall),
+              ),
+            if (allowed) ...[
+              SbButton(
+                label: e.observations,
+                kind: SbButtonKind.outline,
+                expanded: true,
+                leading: const Icon(Icons.file_download_outlined),
+                loading: _busy == 'observations.csv',
+                onPressed: _busy != null
+                    ? null
+                    : () => _export('/exports/observations.csv', 'observations.csv', dated: true),
+                qaKey: StatsKeys.exportObservations,
+              ),
+              const SizedBox(height: 8),
+              SbButton(
+                label: e.nests,
+                kind: SbButtonKind.outline,
+                expanded: true,
+                leading: const Icon(Icons.file_download_outlined),
+                loading: _busy == 'nests.csv',
+                onPressed: _busy != null
+                    ? null
+                    : () => _export('/exports/nests.csv', 'nests.csv', dated: false),
+                qaKey: StatsKeys.exportNests,
+              ),
+            ],
           ],
         ),
       ),

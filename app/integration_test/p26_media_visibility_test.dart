@@ -127,14 +127,14 @@ void main() {
     });
 
     await qaStep(tester, 'P26.06', 'Exports : aucune URL de média', () async {
-      final alice = QaApi();
-      await alice.login(tester, 'obs_alice');
+      final exporter = QaApi();
+      await exporter.login(tester, 'admin_sans2fa');
       for (final path in [
         '/api/v1/exports/observations.csv',
         '/api/v1/exports/observations.geojson',
         '/api/v1/exports/nests.csv',
       ]) {
-        final response = await alice.send(tester, 'GET', path);
+        final response = await exporter.send(tester, 'GET', path);
         expect(response.status, 200, reason: path);
         final text = utf8.decode(response.bytes).toLowerCase();
         expect(text, isNot(contains('video')), reason: path);

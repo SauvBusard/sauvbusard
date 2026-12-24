@@ -13,6 +13,7 @@ const readClipboard = (page: import('@playwright/test').Page) => page.evaluate((
 test('P55 Aide IA pour le SQL @web-mock', async ({ page, context, mock, step }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   let guide = ''
+  mock.state.users.find((u: { key: string }) => u.key === 'alice').role = 'data_manager'
   let generatedAt = ''
 
   await step('P55.01', 'Page réservée aux membres, accessible depuis l’analyse', async () => {

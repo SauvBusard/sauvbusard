@@ -104,7 +104,8 @@
     "nests": "Bordereau des nids (CSV)",
     "hint": "Données réservées aux membres validés : observateurs pseudonymisés.",
     "notice": "Usage de conservation uniquement : ne partagez pas les positions des nids.",
-    "error": "Export impossible"
+    "error": "Export impossible",
+    "reserved": "Exports nationaux réservés aux manageurs de données. Demandez à un administrateur si vous en avez besoin."
   },
   "heading": "Statistiques",
   "sections": {

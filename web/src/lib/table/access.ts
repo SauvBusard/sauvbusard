@@ -1,15 +1,16 @@
+import { gradeAtLeast } from '../session/grades';
 import type { Me, Role } from '../session/types';
 
 export interface Viewer {
   id: string;
   role: Role;
   sectorIds: string[];
-  mfa?: boolean;
+  mfaSession?: boolean;
 }
 
 export function viewerOf(me: Me | null | undefined): Viewer | null {
   if (!me || me.status !== 'active') return null;
-  return { id: me.id, role: me.role, sectorIds: me.coordinator_sector_ids ?? [], mfa: me.mfa_session };
+  return { id: me.id, role: me.role, sectorIds: me.coordinator_sector_ids ?? [], mfaSession: me.mfa_session === true };
 }
 
 export interface Owned {
@@ -25,37 +26,33 @@ export function isAuthor(v: Viewer | null, r: Pick<Owned, 'author_id'>): boolean
 }
 
 export function coordinatesSector(v: Viewer | null, r: Pick<Owned, 'sector_id'>): boolean {
-  return !!v && v.role === 'coordinator' && !!r.sector_id && v.sectorIds.includes(r.sector_id);
+  return !!v && !!r.sector_id && v.sectorIds.includes(r.sector_id);
 }
 
 export function isAdminViewer(v: Viewer | null): boolean {
   return v?.role === 'admin';
 }
 
-export function editsAnyContent(v: Viewer | null): boolean {
-  return isAdminViewer(v);
-}
-
-export function canEditAnyContent(v: Viewer | null): boolean {
-  return editsAnyContent(v) && v?.mfa === true;
+export function canManageContent(v: Viewer | null): boolean {
+  return !!v && v.mfaSession === true && gradeAtLeast(v.role, 'data_manager');
 }
 
 export function canEditObservation(v: Viewer | null, r: Pick<Owned, 'author_id'>): boolean {
-  return isAuthor(v, r) || canEditAnyContent(v);
+  return isAuthor(v, r) || canManageContent(v);
 }
 
 export function canTrashObservation(v: Viewer | null, r: Pick<Owned, 'author_id'>): boolean {
-  return canEditObservation(v, r);
+  return isAuthor(v, r) || canManageContent(v);
 }
 
 export function needsAdminMfa(v: Viewer | null, foreign: number): boolean {
-  return foreign > 0 && editsAnyContent(v) && v?.mfa !== true;
+  return foreign > 0 && gradeAtLeast(v, 'data_manager') && v?.mfaSession !== true;
 }
 
 export const ADMIN_MFA_REASON = 'Double authentification requise pour modifier ou mettre à la corbeille le contenu des autres membres';
 
 export function canEditNest(v: Viewer | null, r: Owned): boolean {
-  return isAuthor(v, r) || canEditAnyContent(v) || coordinatesSector(v, r);
+  return isAuthor(v, r) || canManageContent(v) || coordinatesSector(v, r);
 }
 
 export function canTrashNest(v: Viewer | null, r: Owned): boolean {
@@ -63,11 +60,15 @@ export function canTrashNest(v: Viewer | null, r: Owned): boolean {
 }
 
 export function canSeeFarmerContact(v: Viewer | null, r: Owned): boolean {
-  return isAuthor(v, r) || isAdminViewer(v) || coordinatesSector(v, r);
+  return isAuthor(v, r) || canManageContent(v) || coordinatesSector(v, r);
 }
 
 export function canExportExactSheet(v: Viewer | null): boolean {
   return v !== null;
+}
+
+export function canExportSectorSheet(v: Viewer | null, r: Pick<Owned, 'sector_id'>): boolean {
+  return gradeAtLeast(v, 'data_manager') || coordinatesSector(v, r);
 }
 
 export function allowedTransitions(
@@ -77,7 +78,7 @@ export function allowedTransitions(
   all: string[],
 ): string[] {
   if (!canEditNest(v, nest)) return [];
-  if (canEditAnyContent(v) || coordinatesSector(v, nest)) return all.filter((s) => s !== nest.status);
+  if (canManageContent(v) || coordinatesSector(v, nest)) return all.filter((s) => s !== nest.status);
   return (graph[nest.status] ?? []).filter((s) => s !== nest.status);
 }
 
@@ -123,6 +124,7 @@ export interface NestPermissions {
   trash: boolean;
   farmerContact: boolean;
   exactSheet: boolean;
+  sectorSheet: boolean;
   authorHidden: boolean;
 }
 
@@ -135,6 +137,7 @@ export function nestPermissions(nest: Owned & { author_hidden: boolean }, viewer
     trash: canTrashNest(viewer, nest),
     farmerContact: canSeeFarmerContact(viewer, nest),
     exactSheet: canExportExactSheet(viewer),
+    sectorSheet: canExportSectorSheet(viewer, nest),
     authorHidden: nest.author_hidden,
   };
 }

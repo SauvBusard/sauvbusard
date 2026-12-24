@@ -1,6 +1,8 @@
-import { ApiError } from './problem';
+import { ApiError, isGradeRefusal } from './problem';
 import { authApi, CHANNEL_NAME, isChallenge, LOCK_NAME, type LoginResult, type Transport } from './client';
 import type { Gate, Me, RecoverRequest, RegisterRequest, TokenPair } from './types';
+
+export type SignOutReason = 'logout' | 'expired' | 'other_tab' | 'grade_refused';
 
 export type SessionStatus = 'unknown' | 'anonymous' | 'authenticated';
 
@@ -31,7 +33,7 @@ export interface SessionDeps {
   clearTimer?: (handle: unknown) => void;
   hasUnsavedWork?: () => boolean;
   onChange?: (snapshot: SessionSnapshot) => void;
-  onSignedOut?: (reason: 'logout' | 'expired' | 'other_tab') => void;
+  onSignedOut?: (reason: SignOutReason) => void;
 }
 
 export const REFRESH_AT = 0.8;
@@ -198,6 +200,10 @@ export class SessionManager {
       return this.deps.transport.fetch(input, { ...init, headers, credentials: 'omit' });
     };
     const response = await send();
+    if (response.status === 403 && this.token && (await this.refusedByGrade(response))) {
+      this.signOut('grade_refused');
+      return response;
+    }
     if (response.status !== 401 || !this.token) return response;
     const code = await response
       .clone()
@@ -210,6 +216,14 @@ export class SessionManager {
       return response;
     }
     return send();
+  }
+
+  private refusedByGrade(response: Response): Promise<boolean> {
+    return response
+      .clone()
+      .json()
+      .then((b: { code?: string; required_grade?: string }) => b.code === 'grade_insufficient' && b.required_grade === 'confirmed_observer')
+      .catch(() => false);
   }
 
   dispose(): void {
@@ -226,6 +240,10 @@ export class SessionManager {
       } catch (e) {
         if (e instanceof ApiError && e.status === 0) {
           if (this.snapshot.status === 'unknown') this.setState({ status: 'anonymous', me: null });
+          return false;
+        }
+        if (isGradeRefusal(e)) {
+          this.signOut('grade_refused');
           return false;
         }
         const wasSignedIn = this.snapshot.status === 'authenticated';
@@ -278,7 +296,7 @@ export class SessionManager {
     this.setState({ status: 'authenticated', me: this.snapshot.me, reauth: true });
   }
 
-  private signOut(reason: 'logout' | 'expired' | 'other_tab', silent = false): void {
+  private signOut(reason: SignOutReason, silent = false): void {
     const wasSignedIn = this.snapshot.status === 'authenticated';
     this.token = null;
     this.expiresAt = 0;
@@ -287,7 +305,7 @@ export class SessionManager {
     this.flushReauth(false);
     if (wasSignedIn) clearUserStorage(globalThis.localStorage ?? null);
     this.setState({ status: 'anonymous', me: null });
-    if (wasSignedIn && !silent) this.deps.onSignedOut?.(reason);
+    if ((wasSignedIn && !silent) || reason === 'grade_refused') this.deps.onSignedOut?.(reason);
   }
 
   private setState(next: SessionSnapshot): void {

@@ -176,12 +176,13 @@ async fn field_days(
     Query(p): Query<Params>,
 ) -> ApiResult<Json<Value>> {
     let own_sectors = match actor.role {
-        Role::Observer => return Err(ApiError::forbidden("forbidden")),
-        Role::Coordinator => Some(actor.sectors.clone()),
         Role::Admin => {
             actor.require_admin_session()?;
             None
         }
+        Role::DataManager => None,
+        Role::ConfirmedObserver if !actor.sectors.is_empty() => Some(actor.sectors.clone()),
+        _ => return Err(ApiError::forbidden("forbidden")),
     };
     Ok(Json(
         queries::field_days(

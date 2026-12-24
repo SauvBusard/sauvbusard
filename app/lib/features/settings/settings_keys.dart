@@ -12,6 +12,7 @@ abstract final class SettingsKeys {
   static const about = 'settings.about';
   static const exportData = 'settings.export_data';
   static const deleteAccount = 'settings.delete_account';
+  static const profileGrade = 'settings.profile.grade';
   static const publicProfile = 'settings.public_profile';
   static const editProfile = 'settings.edit_profile';
   static const editProfilePseudonym = 'settings.edit_profile.pseudonym';

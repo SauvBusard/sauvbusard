@@ -732,3 +732,46 @@ describe('expiry with unsaved work', () => {
     expect(r.signedOut).toEqual(['expired']);
   });
 });
+
+describe('grade refusal', () => {
+  const refusal = () => json(403, { type: 't', title: 't', status: 403, code: 'grade_insufficient', required_grade: 'confirmed_observer' });
+
+  it('keeps the login refusal readable by the page and adopts no session', async () => {
+    const r = rig({ '/auth/login': refusal });
+    await expect(r.manager.login('terrain', 'pw')).rejects.toMatchObject({ status: 403, code: 'grade_insufficient', problem: { required_grade: 'confirmed_observer' } });
+    expect(r.manager.state.status).toBe('unknown');
+    expect(r.manager.accessToken).toBeNull();
+  });
+
+  it('signs out locally when a call answers grade_insufficient for the site', async () => {
+    storage.setItem('sb.u.draft', 'x');
+    const r = rig({ '/auth/login': () => json(200, pair('u1', 'old')), '/api/x': refusal });
+    await r.manager.login('a', 'b');
+    const res = await r.manager.authorizedFetch(`${API}/api/x`);
+    expect(res.status).toBe(403);
+    expect(r.manager.state).toEqual({ status: 'anonymous', me: null });
+    expect(r.manager.accessToken).toBeNull();
+    expect(r.signedOut).toEqual(['grade_refused']);
+    expect(storage.getItem('sb.u.draft')).toBeNull();
+    expect(r.fetch.calls.some((c) => c.path === '/auth/logout')).toBe(false);
+  });
+
+  it('keeps the session when the missing grade is a higher one', async () => {
+    const r = rig({
+      '/auth/login': () => json(200, pair('u1', 'old')),
+      '/api/x': () => json(403, { type: 't', title: 't', status: 403, code: 'grade_insufficient', required_grade: 'data_manager' }),
+    });
+    await r.manager.login('a', 'b');
+    const res = await r.manager.authorizedFetch(`${API}/api/x`);
+    expect(res.status).toBe(403);
+    expect(r.manager.state.status).toBe('authenticated');
+    expect(r.signedOut).toEqual([]);
+  });
+
+  it('signs out with the grade reason when a refresh is refused, even at startup', async () => {
+    const r = rig({ '/auth/refresh': refusal });
+    expect(await r.manager.resume()).toBe(false);
+    expect(r.manager.state).toEqual({ status: 'anonymous', me: null });
+    expect(r.signedOut).toEqual(['grade_refused']);
+  });
+});

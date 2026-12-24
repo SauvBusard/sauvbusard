@@ -22,8 +22,8 @@ const row = (over: Partial<NestRow> = {}): NestRow =>
     ...over,
   }) as NestRow;
 
-const chloe: Viewer = { id: 'c', role: 'coordinator', sectorIds: ['nord'] };
-const alice: Viewer = { id: 'a', role: 'observer', sectorIds: [] };
+const chloe: Viewer = { id: 'c', role: 'confirmed_observer', sectorIds: ['nord'] };
+const alice: Viewer = { id: 'a', role: 'confirmed_observer', sectorIds: [] };
 
 describe('nest columns', () => {
   const cols = nestColumns(() => chloe);

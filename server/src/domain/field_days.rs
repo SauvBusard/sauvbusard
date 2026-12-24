@@ -1,4 +1,4 @@
-use super::actor::{Actor, Role};
+use super::actor::Actor;
 use super::observations::{
     Outcome, Precondition, keep_moderated_trash, next_version, own_trash_stamp, parse_object,
     with_current_stamp,
@@ -64,7 +64,7 @@ pub fn guard_visible(
 ) -> Result<(), ApiError> {
     if visible_to(actor, author, sector) {
         Ok(())
-    } else if actor.is_admin() {
+    } else if actor.edits_any_content() {
         Err(ApiError::forbidden("mfa_enrolment_required"))
     } else {
         Err(ApiError::not_found())
@@ -390,9 +390,9 @@ pub async fn fetch(
     qb.push(" WHERE f.deleted_at IS NULL");
     if q.mine {
         qb.push(" AND f.author_id = ").push_bind(actor.id.clone());
-    } else if !actor.admin_session() {
+    } else if !actor.manages_content() {
         qb.push(" AND (f.author_id = ").push_bind(actor.id.clone());
-        if actor.role == Role::Coordinator && !actor.sectors.is_empty() {
+        if actor.role.can_hold_sectors() && !actor.sectors.is_empty() {
             qb.push(" OR f.sector_id IN (");
             let mut sep = qb.separated(", ");
             for s in &actor.sectors {

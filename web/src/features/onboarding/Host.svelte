@@ -5,6 +5,7 @@
   import { layout } from '../../app/layout.svelte';
   import { panel } from '../../app/panel';
   import { navigate, router } from '../../app/router.svelte';
+  import { gradeAtLeast } from '../../lib/session/grades';
   import { session } from '../../lib/session/index.svelte';
   import { hasLeavingWork } from '../../lib/session/unsaved';
   import { modals, toast } from '../../lib/ui/toasts.svelte';
@@ -34,7 +35,7 @@
   const shell = $derived(session.status === 'authenticated' && (session.gate === null || session.gate === 'pending'));
   const chapters = $derived(env ? CHAPTERS.filter((c) => allowed(c, env.viewer)) : []);
   const fresh = $derived(newChapters(onboarding.data, chapters));
-  const facts = $derived({ totpEnabled: session.me?.totp_enabled === true });
+  const facts = $derived({ totpEnabled: session.me?.totp_enabled === true, sql: gradeAtLeast(session.me, 'data_manager') });
   const done = $derived(doneTasks(onboarding.data, facts));
   const tracking = $derived(onboarding.auto && !!viewer?.approved && !onboarding.data.dismissed && !progress(onboarding.data, facts).complete);
 

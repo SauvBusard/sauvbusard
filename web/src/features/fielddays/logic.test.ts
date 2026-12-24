@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { csvUrl } from './api';
+import type { Me } from '../../lib/session/types';
+import { canSeeEffort } from './access';
 import { dayCount, duplicateMessage, rowTotals, seasonLine, yearsFrom } from './logic';
 
 describe('field day lists', () => {
@@ -40,5 +42,18 @@ describe('field day lists', () => {
   it('lists the seasons newest first and always the current one', () => {
     expect(yearsFrom(2026, [{ year: 2024 }, { year: null }, { year: 2025 }])).toEqual([2026, 2025, 2024]);
     expect(yearsFrom(2026, [])).toEqual([2026]);
+  });
+});
+
+describe('effort page access', () => {
+  const me = (role: Me['role'], sectors: string[] = []) => ({ role, coordinator_sector_ids: sectors }) as unknown as Me;
+
+  it('opens to sector responsibles and data managers only', () => {
+    expect(canSeeEffort(null)).toBe(false);
+    expect(canSeeEffort(me('observer', ['s1']))).toBe(false);
+    expect(canSeeEffort(me('confirmed_observer'))).toBe(false);
+    expect(canSeeEffort(me('confirmed_observer', ['s1']))).toBe(true);
+    expect(canSeeEffort(me('data_manager'))).toBe(true);
+    expect(canSeeEffort(me('admin'))).toBe(true);
   });
 });

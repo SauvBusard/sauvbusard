@@ -11,6 +11,12 @@ describe('labels du compte', () => {
     expect(eventLabel(event({ kind: 'token_write', token_name: 'assistant MCP', token_action: 'create', target_type: 'nest_visit' }))).toBe('Modification via jeton personnel « assistant MCP » (création : visite de nid)');
   });
 
+  it('affiche le grade reçu lors d’un changement ou d’une validation', () => {
+    expect(eventLabel(event({ kind: 'role_changed', role: 'data_manager' }))).toBe('Rôle modifié : Manageur de données');
+    expect(eventLabel(event({ kind: 'approved', role: 'observer' }))).toBe('Compte validé : Observateur');
+    expect(eventLabel(event({ kind: 'role_changed' }))).toBe('Rôle modifié');
+  });
+
   it('compte les événements postérieurs à la dernière lecture', () => {
     const list = [event({ at: '2026-12-03T00:00:00Z' }), event({ at: '2026-12-01T10:00:00Z' })];
     expect(newEventCount(list, '2026-12-02T00:00:00Z')).toBe(1);

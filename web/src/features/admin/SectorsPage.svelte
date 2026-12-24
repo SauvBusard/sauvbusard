@@ -6,6 +6,7 @@
   import XIcon from '@lucide/svelte/icons/x';
   import { href } from '../../app/router.svelte';
   import { invalidate, useQuery } from '../../lib/data';
+  import { GRADE_LABEL } from '../../lib/session/grades';
   import Badge from '../../lib/ui/Badge.svelte';
   import Banner from '../../lib/ui/Banner.svelte';
   import Button from '../../lib/ui/Button.svelte';
@@ -34,8 +35,8 @@
     (signal) => getSectors(signal),
   );
   const coordinators = useQuery(
-    () => 'admin/users?role=coordinator',
-    async (signal) => (await getUsers({ role: 'coordinator', limit: 500, sort: 'pseudonym' }, signal)).items,
+    () => 'admin/users?responsables',
+    async (signal) => (await getUsers({ status: 'active', limit: 500, sort: 'pseudonym' }, signal)).items.filter((u) => u.coordinator_sector_ids.length),
   );
 
   const features = $derived(sectors.data?.features ?? []);
@@ -159,20 +160,18 @@
   let candidate = $state<string | null>(null);
   let coordBusy = $state(false);
   let coordError = $state<string | null>(null);
-  let lastSector = $state<{ user: AdminUser; sectorIds: string[] } | null>(null);
 
   const liveFor = $derived(coordFor ? (features.find((f) => f.id === coordFor!.id) ?? coordFor) : null);
   const options = $derived(
     candidates
-      .filter((u) => u.role !== 'admin' && !(liveFor?.properties.coordinator_pseudonyms ?? []).includes(u.pseudonym))
-      .map((u) => ({ value: u.id, label: u.pseudonym, hint: u.role === 'coordinator' ? 'Coordinateur' : 'Observateur' })),
+      .filter((u) => u.role !== 'observer' && !(liveFor?.properties.coordinator_pseudonyms ?? []).includes(u.pseudonym))
+      .map((u) => ({ value: u.id, label: u.pseudonym, hint: GRADE_LABEL[u.role] })),
   );
 
   async function openCoordinators(f: SectorFeature) {
     coordFor = f;
     coordOpen = true;
     coordError = null;
-    lastSector = null;
     candidate = null;
     try {
       candidates = (await getUsers({ status: 'active', limit: 500, sort: 'pseudonym' })).items;
@@ -187,10 +186,10 @@
     coordError = null;
     try {
       const user = await getUser(candidate);
-      await setRole(user.id, 'coordinator', [...new Set([...user.coordinator_sector_ids, coordFor.id])]);
+      await setRole(user.id, user.role, [...new Set([...user.coordinator_sector_ids, coordFor.id])]);
       candidate = null;
       await invalidate('admin');
-      toast(`${user.pseudonym} est coordinateur du secteur ${coordFor.properties.name}.`, { tone: 'success' });
+      toast(`${user.pseudonym} est responsable du secteur ${coordFor.properties.name}.`, { tone: 'success' });
     } catch (e) {
       coordError = adminMessage(e);
     } finally {
@@ -209,27 +208,7 @@
     try {
       const user = await getUser(known.id);
       const rest = user.coordinator_sector_ids.filter((id) => id !== coordFor!.id);
-      if (rest.length === 0) {
-        lastSector = { user, sectorIds: rest };
-        return;
-      }
-      await setRole(user.id, 'coordinator', rest);
-      await invalidate('admin');
-    } catch (e) {
-      coordError = adminMessage(e);
-    } finally {
-      coordBusy = false;
-    }
-  }
-
-  async function finishRemoval(role: 'coordinator' | 'observer') {
-    if (!lastSector) return;
-    coordBusy = true;
-    coordError = null;
-    try {
-      await setRole(lastSector.user.id, role, lastSector.sectorIds);
-      toast(role === 'observer' ? `${lastSector.user.pseudonym} est redevenu observateur.` : `${lastSector.user.pseudonym} reste coordinateur sans secteur.`, { tone: 'success' });
-      lastSector = null;
+      await setRole(user.id, user.role, rest);
       await invalidate('admin');
     } catch (e) {
       coordError = adminMessage(e);
@@ -252,7 +231,7 @@
   {:else if !sectors.data}
     <Skeleton variant="rows" rows={5} />
   {:else if features.length === 0}
-    <EmptyState title="Aucun secteur" text="Importez un fichier GeoJSON de polygones pour créer les secteurs des coordinateurs.">
+    <EmptyState title="Aucun secteur" text="Importez un fichier GeoJSON de polygones pour créer les secteurs des responsables.">
       {#snippet action()}<Button variant="primary" icon={UploadIcon} onclick={() => (importOpen = true)}>Importer un GeoJSON</Button>{/snippet}
     </EmptyState>
   {:else}
@@ -266,7 +245,7 @@
       <div class="sb-table-wrap">
         <table class="sb-table" aria-label="Secteurs">
           <thead>
-            <tr><th>Nom</th><th>Coordinateurs</th><th class="num">{seasonHeader(features)}</th><th><span class="sr-only">Actions</span></th></tr>
+            <tr><th>Nom</th><th>Responsables</th><th class="num">{seasonHeader(features)}</th><th><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             {#each features as f (f.id)}
@@ -300,7 +279,7 @@
                 <td class="num tnum" data-testid={TID.sectors.seasonCount(f.id)}>{seasonCount(f)}</td>
                 <td class="act">
                   <span class="row-actions">
-                    <IconButton icon={UsersIcon} label="Coordinateurs de {f.properties.name}" size="sm" onclick={() => openCoordinators(f)} testid={TID.sectors.coordinators(f.id)} />
+                    <IconButton icon={UsersIcon} label="Responsables de {f.properties.name}" size="sm" onclick={() => openCoordinators(f)} testid={TID.sectors.coordinators(f.id)} />
                     <IconButton icon={PencilIcon} label="Renommer {f.properties.name}" size="sm" onclick={() => startRename(f)} testid={TID.sectors.rename(f.id)} />
                     <IconButton
                       icon={Trash2Icon}
@@ -358,7 +337,7 @@
   bind:this={removeDialog}
   bind:open={removeOpen}
   title="Supprimer le secteur {removing?.properties.name ?? ''}"
-  consequence="Les observations et les nids de ce secteur n’auront plus de secteur et ses coordinateurs perdront leur accès exact à ce secteur. La suppression du secteur est irréversible : il faudra réimporter son polygone."
+  consequence="Les observations et les nids de ce secteur n’auront plus de secteur et ses responsables perdront leur accès exact à ce secteur. La suppression du secteur est irréversible : il faudra réimporter son polygone."
   confirmLabel="Supprimer le secteur"
   danger
   typed={removing?.properties.name}
@@ -367,10 +346,10 @@
   onconfirm={confirmRemove}
 />
 
-<Dialog bind:open={coordOpen} title="Coordinateurs de {liveFor?.properties.name ?? ''}" description="Un coordinateur suit et modifie les nids de ses secteurs et voit les contacts des agriculteurs." width={520} busy={coordBusy}>
+<Dialog bind:open={coordOpen} title="Responsables de {liveFor?.properties.name ?? ''}" description="Un responsable de secteur suit et modifie les nids de ses secteurs et voit les contacts des agriculteurs. Il faut un grade au moins égal à observateur confirmé." width={520} busy={coordBusy}>
   <div class="coord" data-testid="{TID.sectors.coordinators(liveFor?.id ?? '')}.dialog">
     <div class="add">
-      <Combobox label="Ajouter un coordinateur" bind:value={candidate} {options} placeholder="Pseudonyme d’un compte actif" testid={TID.sectors.coordinatorAdd(liveFor?.id ?? '')} />
+      <Combobox label="Ajouter un responsable" bind:value={candidate} {options} placeholder="Pseudonyme d’un compte actif" testid={TID.sectors.coordinatorAdd(liveFor?.id ?? '')} />
       <Button variant="primary" disabled={!candidate} loading={coordBusy} onclick={addCoordinator} testid="{TID.sectors.coordinators(liveFor?.id ?? '')}.submit">Ajouter</Button>
     </div>
     <ul class="current">
@@ -380,18 +359,9 @@
           <IconButton icon={XIcon} label="Retirer {p}" size="sm" disabled={coordBusy} onclick={() => removeCoordinator(p)} testid={TID.sectors.coordinatorRemove(liveFor?.id ?? '', p)} />
         </li>
       {:else}
-        <li class="muted">Aucun coordinateur pour ce secteur.</li>
+        <li class="muted">Aucun responsable pour ce secteur.</li>
       {/each}
     </ul>
-    {#if lastSector}
-      <Banner tone="warning">
-        {lastSector.user.pseudonym} n’aurait plus aucun secteur. Il peut rester coordinateur sans secteur ou redevenir observateur.
-        {#snippet action()}
-          <Button size="sm" disabled={coordBusy} onclick={() => finishRemoval('coordinator')}>Rester coordinateur</Button>
-          <Button size="sm" variant="primary" disabled={coordBusy} onclick={() => finishRemoval('observer')}>Redevenir observateur</Button>
-        {/snippet}
-      </Banner>
-    {/if}
     {#if coordError}<p class="adm-danger" role="alert">{coordError}</p>{/if}
   </div>
   {#snippet footer()}

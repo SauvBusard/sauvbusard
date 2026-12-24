@@ -190,7 +190,7 @@
         <section data-testid={TID.panelFarmerContact}>
           <h3>Contact agriculteur</h3>
           <p class="contact">{nest.farmer_contact}</p>
-          <p class="help muted">Donnée personnelle : visible de l’auteur, des coordinateurs du secteur et des administrateurs.</p>
+          <p class="help muted">Donnée personnelle : visible de l’auteur, des responsables du secteur et des gestionnaires de contenu.</p>
         </section>
       {/if}
 

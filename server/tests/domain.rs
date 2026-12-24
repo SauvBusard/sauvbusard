@@ -344,12 +344,12 @@ async fn admin_sets_roles_and_sectors() {
         .put(
             &format!("/admin/users/{BOB}/role"),
             ADMIN,
-            json!({"role": "coordinator", "sector_ids": [SECTOR]}),
+            json!({"role": "confirmed_observer", "sector_ids": [SECTOR]}),
         )
         .await;
     assert_eq!(
         (s, v["role"].as_str()),
-        (StatusCode::OK, Some("coordinator"))
+        (StatusCode::OK, Some("confirmed_observer"))
     );
     let (_, me) = app.get("/me", BOB).await;
     assert_eq!(me["coordinator_sector_ids"], json!([SECTOR]));

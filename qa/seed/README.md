@@ -31,6 +31,13 @@ Les nids du seed n'utilisent jamais la commune `54528` (réservée à P12 pour l
 
 Chaque compte a un `status` (`active` sauf indication). Pas de champ `email`.
 
+Grades (`docs/architecture.md` §6) : les comptes `obs_*` actifs ou suspendus et `coord_chloe` sont `confirmed_observer` (`coord_chloe` est responsable du secteur `SECTOR_NORD`) ; les comptes `pending` et `rejected` sont `observer` (comme une inscription) ; `admin_dan` et `admin_sans2fa` sont `admin` ; deux comptes servent P74 :
+
+| Pseudonyme | Grade | Particularité |
+|---|---|---|
+| `obs_terrain` | `observer` | application seulement : le site refuse sa session web |
+| `gest_emma` | `data_manager` | 2FA active (secret ci-dessous) : site complet, corrige le contenu des autres |
+
 | Pseudonyme | État | Particularité |
 |---|---|---|
 | `obs_attente` | `pending` | créé la veille, note « Bénévole fictif du groupe local » |
@@ -51,6 +58,7 @@ Les dates relatives (`obs_attente*`, `obs_refuse`, `obs_suspendu`) se calculent 
 
 ### Secrets QA (fictifs, jamais utilisés ailleurs)
 
+- `gest_emma` : 2FA active, secret TOTP base32 `QABUSARDQAGESTIONQABUSARDQAFAKE2` (mêmes paramètres que `admin_dan`).
 - `admin_dan` : 2FA active, secret TOTP base32 `QABUSARDQAFAKE2FAQABUSARDQAFAKE2` (`users[].totp_secret`, 20 octets, SHA-1, 6 chiffres, pas de 30 s, horloge réelle). Code courant : RFC 6238 sur ce secret ; le harnais le calcule.
 - `obs_alice`, `obs_bruno` : 10 codes de secours chacun, format `xxxx-xxxx-xxxx` (base32 minuscule), dans `users[].recovery_codes`, dérivés de `sha256("recovery:<pseudonyme>:<i>")` donc stables. Ils ne sont pas dans `ids.json`, qui ne contient que des identifiants.
 

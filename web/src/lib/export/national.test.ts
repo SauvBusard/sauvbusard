@@ -18,19 +18,19 @@ import {
 const me = (patch: Partial<Me>): Me => ({ role: 'observer', status: 'active', mfa_session: false, ...patch }) as Me;
 
 describe('canExportNationalXlsx', () => {
-  it('allows coordinators and admins in a 2FA session only', () => {
-    expect(canExportNationalXlsx(me({ role: 'coordinator' }))).toBe(true);
+  it('allows data managers and admins in a 2FA session only', () => {
+    expect(canExportNationalXlsx(me({ role: 'data_manager' }))).toBe(true);
     expect(canExportNationalXlsx(me({ role: 'admin', mfa_session: true }))).toBe(true);
     expect(canExportNationalXlsx(me({ role: 'admin', mfa_session: false }))).toBe(false);
     expect(canExportNationalXlsx(me({ role: 'observer' }))).toBe(false);
-    expect(canExportNationalXlsx(me({ role: 'coordinator', status: 'pending' }))).toBe(false);
+    expect(canExportNationalXlsx(me({ role: 'data_manager', status: 'pending' }))).toBe(false);
     expect(canExportNationalXlsx(null)).toBe(false);
   });
 
   it('explains why the export is hidden', () => {
     expect(nationalExportBlockedReason(me({ role: 'observer' }))).toBe(NATIONAL_RESERVED);
     expect(nationalExportBlockedReason(me({ role: 'admin' }))).toBe(NATIONAL_MFA);
-    expect(nationalExportBlockedReason(me({ role: 'coordinator' }))).toBeNull();
+    expect(nationalExportBlockedReason(me({ role: 'data_manager' }))).toBeNull();
   });
 });
 

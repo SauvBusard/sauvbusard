@@ -1,6 +1,7 @@
 use super::util::*;
 use crate::app::AppState;
 use crate::auth::extract::AuthUser;
+use crate::domain::actor::Role;
 use crate::domain::store::{photo_json, video_json};
 use crate::error::{ApiError, ApiResult};
 use crate::moderation::guard::media_visible;
@@ -132,6 +133,7 @@ pub async fn list(
     AuthUser(actor): AuthUser,
     Query(p): Query<Params>,
 ) -> ApiResult<Json<Value>> {
+    actor.require_grade(Role::ConfirmedObserver)?;
     let kind = match p.get("type").map(String::as_str) {
         None => None,
         Some(k @ ("photo" | "video")) => Some(k.to_string()),

@@ -229,7 +229,7 @@
         {#if can.transition && targets.length}
           <TransitionMenu nestId={id} {targets} onchanged={refresh} />
         {/if}
-        {#if can.exactSheet}
+        {#if can.sectorSheet}
           <Button icon={DownloadIcon} loading={exporting} onclick={() => void exportExact()} testid={TID.exportExact}>Bordereau exact (CSV)</Button>
         {/if}
         <Menu items={moreItems} label="Plus d’actions" testid={TID.more}>

@@ -1,3 +1,5 @@
+import { gradeLabel } from '../../lib/session/grades';
+
 export type SecurityEventKind =
   | 'registered'
   | 'approved'
@@ -33,6 +35,7 @@ export interface SecurityEvent {
   target_id?: string | null;
   token_name?: string | null;
   token_action?: 'create' | 'update' | 'trash' | 'restore' | 'status' | null;
+  role?: string | null;
 }
 
 export const EVENT_LABELS: Record<SecurityEventKind, string> = {
@@ -100,6 +103,7 @@ export function eventLabel(event: SecurityEvent): string {
     return `${base} « ${event.token_name ?? '?'} »${what ? ` (${what})` : ''}`;
   }
   if (event.reason) return `${base} (${REASON_LABELS[event.reason] ?? event.reason})`;
+  if (event.role && (event.kind === 'role_changed' || event.kind === 'approved')) return `${base} : ${gradeLabel(event.role)}`;
   return base;
 }
 

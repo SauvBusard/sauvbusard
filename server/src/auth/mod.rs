@@ -12,6 +12,7 @@ pub mod token;
 pub use session::{issue_pair, logout, refresh};
 
 use crate::app::AppState;
+use crate::domain::actor::Role;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult, FieldError};
 use accounts::{
@@ -60,7 +61,7 @@ pub async fn me_json(
     .await?;
     let role: String = u.get("role");
     let totp_enabled = u.get::<i64, _>("totp_enabled") == 1;
-    let sectors: Vec<String> = if role == "coordinator" {
+    let sectors: Vec<String> = if Role::parse(&role).can_hold_sectors() {
         sqlx::query_scalar(
             "SELECT sector_id FROM sector_coordinators WHERE user_id = ? ORDER BY sector_id",
         )
@@ -164,6 +165,22 @@ pub async fn me_json(
         })),
         "national_volunteer_id": u.get::<Option<String>, _>("national_volunteer_id"),
     }))
+}
+
+pub fn web_grade(role: Role) -> ApiResult<()> {
+    if role < Role::ConfirmedObserver {
+        Err(ApiError::grade_insufficient(Role::ConfirmedObserver))
+    } else {
+        Ok(())
+    }
+}
+
+pub fn check_web_grade(kind: SessionKind, role: &str, status: &str) -> ApiResult<()> {
+    if kind == SessionKind::Web && status == "active" {
+        web_grade(Role::parse(role))
+    } else {
+        Ok(())
+    }
 }
 
 fn throttle(state: &AppState, ip: &str, scope: &str) -> ApiResult<()> {
@@ -408,6 +425,7 @@ pub async fn login(
     {
         return Err(err);
     }
+    check_web_grade(req.session, &user.role, &user.status)?;
     let id = user.id.clone();
     let locked: Option<String> =
         sqlx::query_scalar("SELECT mfa_locked_until FROM users WHERE id = ?")
@@ -468,6 +486,18 @@ pub async fn login_mfa(
         return Err(ApiError::unauthorized("mfa_invalid"));
     };
     if let Some(err) = blocked_for(&mut tx, &user_id, &user.get::<String, _>("status")).await? {
+        state.challenges.finish(&req.mfa_token);
+        return Err(err);
+    }
+    if let Err(err) = check_web_grade(
+        if web {
+            SessionKind::Web
+        } else {
+            SessionKind::App
+        },
+        &user.get::<String, _>("role"),
+        &user.get::<String, _>("status"),
+    ) {
         state.challenges.finish(&req.mfa_token);
         return Err(err);
     }
@@ -598,6 +628,11 @@ pub async fn recover(
     if let Some(err) = blocked_for(&mut tx, &user_id, &user.get::<String, _>("status")).await? {
         return Err(err);
     }
+    check_web_grade(
+        req.session,
+        &user.get::<String, _>("role"),
+        &user.get::<String, _>("status"),
+    )?;
     let hash = password::hash(req.new_password)
         .await
         .map_err(ApiError::internal)?;

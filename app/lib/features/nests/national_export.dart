@@ -19,7 +19,7 @@ import 'nests_keys.dart';
 const xlsxMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 bool canExportNationalXlsx(Me? me) =>
-    me != null && (me.role == 'coordinator' || (me.role == 'admin' && me.mfaSession));
+    me != null && (me.role == 'data_manager' || (me.role == 'admin' && me.mfaSession));
 
 enum NationalExportScope { sector, all }
 

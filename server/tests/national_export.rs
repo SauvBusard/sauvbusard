@@ -106,7 +106,7 @@ fn code(b: &[u8]) -> String {
 }
 
 async fn with_template() -> TestApp {
-    let app = TestApp::seeded().await;
+    let app = seeded().await;
     let (s, v) = upload(&app, &app.token(ADMIN), &fixture::workbook()).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     app
@@ -165,7 +165,7 @@ fn full_nest(id: &str) -> Value {
 
 #[tokio::test]
 async fn template_upload_requires_an_admin_session_and_the_national_sheets() {
-    let app = TestApp::seeded().await;
+    let app = seeded().await;
     let wb = fixture::workbook();
     let (s, v) = upload(&app, &app.token(ALICE), &wb).await;
     assert_eq!(
@@ -233,7 +233,7 @@ async fn template_upload_requires_an_admin_session_and_the_national_sheets() {
 
 #[tokio::test]
 async fn export_is_reserved_to_data_managers_and_needs_a_template() {
-    let app = TestApp::seeded().await;
+    let app = seeded().await;
     let (s, v) = app.get("/exports/national-template", COORD).await;
     assert_eq!(
         (s, v["code"].as_str()),
@@ -979,7 +979,7 @@ async fn official_template_round_trip() {
         return;
     };
     let bytes = std::fs::read(path).expect("template");
-    let app = TestApp::seeded().await;
+    let app = seeded().await;
     let (s, v) = upload(&app, &app.token(ADMIN), &bytes).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     let (s, _, _, b) = export(&app, ADMIN, "?season=2026").await;
@@ -1096,4 +1096,14 @@ async fn official_template_round_trip() {
             count_validations(&tpl.xml(&f))
         );
     }
+}
+
+async fn seeded() -> TestApp {
+    let app = TestApp::seeded().await;
+    sqlx::query("UPDATE users SET role = 'data_manager' WHERE id = ?")
+        .bind(COORD)
+        .execute(&app.state.pool)
+        .await
+        .expect("grade");
+    app
 }

@@ -2,7 +2,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/db/daos.dart';
+import 'package:sauvbusard/features/history/history_screen.dart';
 import 'package:sauvbusard/features/history/history_keys.dart';
 import 'package:sauvbusard/features/observations/observations_keys.dart';
 
@@ -110,6 +112,27 @@ class _Server {
 }
 
 void main() {
+  test('history opens for its author, a sector responsible and data managers', () {
+    Me as(String role, {List<String> sectors = const []}) => Me(
+      id: testUser.id,
+      pseudonym: testUser.pseudonym,
+      displayName: null,
+      role: role,
+      locale: 'fr',
+      createdAt: null,
+      coordinatorSectorIds: sectors,
+      acceptedPrivacyPolicyVersion: '2026-12-01',
+      consentRequired: false,
+    );
+    const other = '018f0000-0000-7000-8000-0000000000ff';
+    expect(canOpenHistory(as('observer'), testUser.id), isTrue);
+    expect(canOpenHistory(as('confirmed_observer'), other), isFalse);
+    expect(canOpenHistory(as('confirmed_observer', sectors: ['s-1']), other), isTrue);
+    expect(canOpenHistory(as('data_manager'), other), isTrue);
+    expect(canOpenHistory(as('admin'), other), isTrue);
+    expect(canOpenHistory(null, other), isFalse);
+  });
+
   late AppDatabase db;
   late _Server server;
 

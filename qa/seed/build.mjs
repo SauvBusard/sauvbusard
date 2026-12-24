@@ -57,6 +57,7 @@ const plusHours = (s, h) => iso(new Date(new Date(s).getTime() + h * 3600e3))
 
 const PASSWORD = 'Busard-QA-2026!'
 const TOTP_SECRET_DAN = 'QABUSARDQAFAKE2FAQABUSARDQAFAKE2'
+const TOTP_SECRET_EMMA = 'QABUSARDQAGESTIONQABUSARDQAFAKE2'
 const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567'
 const argAfter = (flag) => (process.argv.includes(flag) ? process.argv[process.argv.indexOf(flag) + 1] : null)
 const outDir = argAfter('--out') ?? here
@@ -73,17 +74,17 @@ const users = []
 function user(key, pseudonym, role, extra = {}) {
   users.push({ id: id(key), pseudonym, password: PASSWORD, role, status: 'active', ...extra })
 }
-user('USER_ALICE', 'obs_alice', 'observer', { created_at: '2026-04-16T08:00:00Z', recovery_codes: recoveryCodes('obs_alice'), national_volunteer_id: '9001' })
-user('USER_BRUNO', 'obs_bruno', 'observer', { created_at: '2026-01-10T08:00:00Z', recovery_codes: recoveryCodes('obs_bruno') })
-user('USER_CHLOE', 'coord_chloe', 'coordinator', { created_at: '2026-01-05T08:00:00Z', national_volunteer_id: '9002' })
+user('USER_ALICE', 'obs_alice', 'confirmed_observer', { created_at: '2026-04-16T08:00:00Z', recovery_codes: recoveryCodes('obs_alice'), national_volunteer_id: '9001' })
+user('USER_BRUNO', 'obs_bruno', 'confirmed_observer', { created_at: '2026-01-10T08:00:00Z', recovery_codes: recoveryCodes('obs_bruno') })
+user('USER_CHLOE', 'coord_chloe', 'confirmed_observer', { created_at: '2026-01-05T08:00:00Z', national_volunteer_id: '9002' })
 user('USER_DAN', 'admin_dan', 'admin', { created_at: '2026-01-05T08:00:00Z', totp_secret: TOTP_SECRET_DAN, staff: true })
-user('USER_NOVICE', 'obs_novice', 'observer')
-user('USER_ANCIEN', 'obs_ancien', 'observer', { created_at: '2025-02-01T08:00:00Z', consent_version: '2025-01-01' })
-user('USER_PARTANT', 'obs_partant', 'observer', { created_at: '2025-12-01T08:00:00Z' })
-user('USER_PARTANT2', 'obs_partant2', 'observer', { created_at: '2025-12-01T08:00:00Z' })
-user('USER_EXTRA1', 'obs_extra_1', 'observer', { created_at: '2025-03-01T08:00:00Z' })
-user('USER_EXTRA2', 'obs_extra_2', 'observer', { created_at: '2025-03-01T08:00:00Z' })
-user('USER_EXTRA3', 'obs_extra_3', 'observer', { created_at: '2025-03-01T08:00:00Z' })
+user('USER_NOVICE', 'obs_novice', 'confirmed_observer')
+user('USER_ANCIEN', 'obs_ancien', 'confirmed_observer', { created_at: '2025-02-01T08:00:00Z', consent_version: '2025-01-01' })
+user('USER_PARTANT', 'obs_partant', 'confirmed_observer', { created_at: '2025-12-01T08:00:00Z' })
+user('USER_PARTANT2', 'obs_partant2', 'confirmed_observer', { created_at: '2025-12-01T08:00:00Z' })
+user('USER_EXTRA1', 'obs_extra_1', 'confirmed_observer', { created_at: '2025-03-01T08:00:00Z' })
+user('USER_EXTRA2', 'obs_extra_2', 'confirmed_observer', { created_at: '2025-03-01T08:00:00Z' })
+user('USER_EXTRA3', 'obs_extra_3', 'confirmed_observer', { created_at: '2025-03-01T08:00:00Z' })
 
 const sectors = [
   {
@@ -438,10 +439,10 @@ user('USER_ATTENTE', 'obs_attente', 'observer', { status: 'pending', registratio
 user('USER_ATTENTE2', 'obs_attente2', 'observer', { status: 'pending', registration_note: 'Bénévole fictif, présenté par le groupe local', created_at: daysAgo(2) })
 user('USER_ATTENTE_VIEUX', 'obs_attente_vieux', 'observer', { status: 'pending', created_at: daysAgo(20) })
 user('USER_REFUSE', 'obs_refuse', 'observer', { status: 'rejected', status_reason: 'Compte de test refusé', status_changed_at: daysAgo(3), created_at: daysAgo(5) })
-user('USER_SUSPENDU', 'obs_suspendu', 'observer', { status: 'suspended', status_reason: 'Compte de test suspendu', status_changed_at: daysAgo(10), created_at: '2026-03-01T08:00:00Z' })
-user('USER_TEMOIN1', 'obs_temoin1', 'observer', { created_at: '2026-03-02T08:00:00Z' })
-user('USER_TEMOIN2', 'obs_temoin2', 'observer', { created_at: '2026-03-02T08:00:00Z' })
-user('USER_REGLES', 'obs_regles', 'observer', { created_at: '2026-03-03T08:00:00Z', terms_version: '2026-01-01' })
+user('USER_SUSPENDU', 'obs_suspendu', 'confirmed_observer', { status: 'suspended', status_reason: 'Compte de test suspendu', status_changed_at: daysAgo(10), created_at: '2026-03-01T08:00:00Z' })
+user('USER_TEMOIN1', 'obs_temoin1', 'confirmed_observer', { created_at: '2026-03-02T08:00:00Z' })
+user('USER_TEMOIN2', 'obs_temoin2', 'confirmed_observer', { created_at: '2026-03-02T08:00:00Z' })
+user('USER_REGLES', 'obs_regles', 'confirmed_observer', { created_at: '2026-03-03T08:00:00Z', terms_version: '2026-01-01' })
 
 const photos = [
   {
@@ -497,7 +498,7 @@ user('USER_OBS_CARTE_DEMANDEE', 'obs_carte_demandee', 'observer', {
     requested_at: daysAgo(2)
   }
 })
-user('USER_OBS_CARTE_ACTIVE', 'obs_carte_active', 'observer', {
+user('USER_OBS_CARTE_ACTIVE', 'obs_carte_active', 'confirmed_observer', {
   created_at: daysAgo(450),
   membership_card: {
     state: 'submitted',
@@ -507,7 +508,7 @@ user('USER_OBS_CARTE_ACTIVE', 'obs_carte_active', 'observer', {
     verified_by: dan
   }
 })
-user('USER_OBS_CARTE_EXPIREE', 'obs_carte_expiree', 'observer', {
+user('USER_OBS_CARTE_EXPIREE', 'obs_carte_expiree', 'confirmed_observer', {
   created_at: daysAgo(100),
   membership_card: {
     state: 'verified',
@@ -517,6 +518,8 @@ user('USER_OBS_CARTE_EXPIREE', 'obs_carte_expiree', 'observer', {
     verified_by: dan
   }
 })
+user('USER_TERRAIN', 'obs_terrain', 'observer', { created_at: '2026-03-04T08:00:00Z' })
+user('USER_EMMA', 'gest_emma', 'data_manager', { created_at: '2026-01-06T08:00:00Z', totp_secret: TOTP_SECRET_EMMA })
 
 const fieldDays = []
 function fieldDay(key, author, day, mode, km, durationMin, sectorKey, notes, createdAt) {

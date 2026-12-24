@@ -299,9 +299,26 @@ async fn public_nest_csv_is_exact_and_never_personal() {
 }
 
 #[tokio::test]
-async fn exact_nest_export_is_open_to_every_member_and_audited_as_export() {
+async fn exact_nest_export_is_a_national_export_audited_as_export() {
     let app = app().await;
     let path = "/api/v1/exports/nests.csv?exact=true";
+    let (status, _, v) = app
+        .send(Method::GET, path, Some(&app.token(BOB)), None)
+        .await;
+    assert_eq!(
+        (status, v["code"].as_str(), v["required_grade"].as_str()),
+        (
+            StatusCode::FORBIDDEN,
+            Some("grade_insufficient"),
+            Some("data_manager")
+        )
+    );
+    sqlx::query("UPDATE users SET role = 'data_manager' WHERE id IN (?, ?)")
+        .bind(BOB)
+        .bind(COORD)
+        .execute(&app.state.pool)
+        .await
+        .expect("grade");
     let (status, _, _) = app.send(Method::GET, path, None, None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 

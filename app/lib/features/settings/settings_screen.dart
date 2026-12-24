@@ -10,6 +10,7 @@ import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/db/app_prefs.dart';
 import '../../core/push/push_controller.dart';
+import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
 import '../../core/ui/share_feedback.dart';
 import '../../core/ui/ui.dart';
@@ -300,6 +301,26 @@ class _Header extends StatelessWidget {
         ),
       ],
     );
+    final grade = QaId(
+      SettingsKeys.profileGrade,
+      child: Semantics(
+        container: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              t.settings.grade_title(grade: roleLabel(user.role)),
+              style: sb.text.label,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              roleDescription(user.role),
+              style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted),
+            ),
+          ],
+        ),
+      ),
+    );
     final profile = Align(
       alignment: Alignment.centerLeft,
       child: SbButton(
@@ -315,7 +336,7 @@ class _Header extends StatelessWidget {
       child: stacked
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [avatar, const SizedBox(height: 12), identity, const SizedBox(height: 12), profile],
+              children: [avatar, const SizedBox(height: 12), identity, const SizedBox(height: 12), grade, const SizedBox(height: 12), profile],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,6 +348,8 @@ class _Header extends StatelessWidget {
                     Expanded(child: identity),
                   ],
                 ),
+                const SizedBox(height: 12),
+                grade,
                 const SizedBox(height: 12),
                 profile,
               ],

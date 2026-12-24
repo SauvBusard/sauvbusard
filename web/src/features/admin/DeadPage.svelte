@@ -123,7 +123,7 @@
   const whenLabel = $derived(kind === 'inactive' ? 'Dernière activité' : kind === 'pending_stale' ? 'Inscrit le' : 'Actif depuis');
   const columns = $derived<ColumnDef<AdminUser>[]>([
     col('pseudonym', 'Pseudonyme', 200, (u) => u.pseudonym, { rich: true }),
-    col('role', 'Rôle', 130, (u) => ROLE_LABEL[u.role]),
+    col('role', 'Grade', 130, (u) => ROLE_LABEL[u.role]),
     col('status', 'État', 100, (u) => STATUS_LABEL[u.status]),
     col('when', whenLabel, 130, (u) => (kind === 'inactive' ? u.last_seen_at : kind === 'pending_stale' ? u.created_at : (u.status_changed_at ?? u.created_at)), { text: when }),
     col('observations', 'Observ.', 90, (u) => u.observation_count, { align: 'end', text: (u) => formatInt(u.observation_count) }),

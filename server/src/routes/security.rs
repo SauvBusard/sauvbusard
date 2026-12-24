@@ -194,6 +194,9 @@ pub async fn security_events(
                         event[key] = Value::String(v);
                     }
                 }
+                if r.get::<Option<String>, _>("target_type").as_deref() == Some("grade") {
+                    event["role"] = event["target_id"].clone();
+                }
                 event
             })
             .collect(),

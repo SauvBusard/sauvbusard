@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sauvbusard/app/router.dart';
+import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/app_prefs.dart';
 import 'package:sauvbusard/core/db/database.dart';
@@ -73,6 +74,34 @@ void main() {
     expect(find.text("Journal d'accès"), findsNothing);
     await disposeApp(tester);
   });
+
+  for (final grade in const {
+    'observer': ('Observateur', 'Application mobile uniquement'),
+    'confirmed_observer': ('Observateur confirmé', 'Application + site web de base'),
+    'data_manager': ('Manageur de données', 'Application + site complet'),
+    'admin': ('Administrateur', 'Tout, y compris comptes'),
+  }.entries) {
+    testWidgets('Moi shows the grade ${grade.key} with what it gives', (tester) async {
+      await tallScreen(tester);
+      final user = Me(
+        id: testUser.id,
+        pseudonym: testUser.pseudonym,
+        displayName: null,
+        role: grade.key,
+        locale: 'fr',
+        createdAt: null,
+        coordinatorSectorIds: const [],
+        acceptedPrivacyPolicyVersion: '2026-12-01',
+        consentRequired: false,
+      );
+      final app = appFor(session: SessionSignedIn(user));
+      await app.open(tester, '/settings');
+      expect(qa(SettingsKeys.profileGrade), findsOneWidget);
+      expect(find.text('Votre grade : ${grade.value.$1}'), findsOneWidget);
+      expect(find.textContaining(grade.value.$2), findsOneWidget);
+      await disposeApp(tester);
+    });
+  }
 
   testWidgets('theme choice persists and sun mode always forces the light theme', (tester) async {
     await tallScreen(tester);

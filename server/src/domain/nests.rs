@@ -292,7 +292,7 @@ pub async fn write_with(
         old_deleted = row.get("deleted_at");
         let author: Option<String> = row.get("author_id");
         let sector: Option<String> = row.get("sector_id");
-        if actor.guard_any_content(author.as_deref())? {
+        if actor.guard_foreign_content(author.as_deref(), sector.as_deref())? {
             foreign_admin = Some(author.clone());
         }
         if !actor.can_edit(author.as_deref(), sector.as_deref()) {
@@ -498,7 +498,10 @@ pub async fn soft_delete(state: &AppState, actor: &Actor, id: &str) -> ApiResult
         return Err(ApiError::not_found());
     };
     let author = row.get::<Option<String>, _>("author_id");
-    let foreign_admin = actor.guard_any_content(author.as_deref())?;
+    let foreign_admin = actor.guard_foreign_content(
+        author.as_deref(),
+        row.get::<Option<String>, _>("sector_id").as_deref(),
+    )?;
     if !actor.can_edit(
         author.as_deref(),
         row.get::<Option<String>, _>("sector_id").as_deref(),
@@ -647,7 +650,7 @@ pub async fn write_child_with(
             return Err(ApiError::invalid("nest_id", "cannot be changed"));
         }
         let author: Option<String> = row.get("author_id");
-        if actor.guard_any_content(author.as_deref())? {
+        if actor.guard_foreign_content(author.as_deref(), p_sector.as_deref())? {
             foreign_admin = Some(author.clone());
         }
         if !actor.is_author(author.as_deref()) && !actor.can_edit_in(p_sector.as_deref()) {
@@ -766,7 +769,10 @@ pub async fn soft_delete_child(
         return Err(ApiError::not_found());
     };
     let author = row.get::<Option<String>, _>("author_id");
-    let foreign_admin = actor.guard_any_content(author.as_deref())?;
+    let foreign_admin = actor.guard_foreign_content(
+        author.as_deref(),
+        row.get::<Option<String>, _>("sector_id").as_deref(),
+    )?;
     if !actor.is_author(author.as_deref())
         && !actor.can_edit_in(row.get::<Option<String>, _>("sector_id").as_deref())
     {

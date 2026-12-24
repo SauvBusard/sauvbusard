@@ -1,6 +1,7 @@
 import { api, apiUrl } from '../../lib/api';
 import { authorizedFetch } from '../../lib/session/index.svelte';
 import { ApiError, readProblem } from '../../lib/session/problem';
+import { GRADE_LABEL } from '../../lib/session/grades';
 import type { MembershipCard, MembershipCardReason, MembershipCardState, Role } from '../../lib/session/types';
 
 export type AccountStatus = 'pending' | 'active' | 'rejected' | 'suspended';
@@ -151,15 +152,15 @@ export const getTrash = (query: Record<string, string | number | null | undefine
 export const getUsers = (query: Record<string, string | number | null | undefined>, signal?: AbortSignal) =>
   api<Page<AdminUser>>('/admin/users', { query, signal });
 export const getUser = (id: string, signal?: AbortSignal) => api<AdminUser>(`/admin/users/${id}`, { signal });
-export const setStatus = (id: string, status: 'active' | 'rejected' | 'suspended', reason?: string | null) =>
-  api<AdminUser>(`/admin/users/${id}/status`, { method: 'PUT', body: { status, reason: reason || null } });
+export const setStatus = (id: string, status: 'active' | 'rejected' | 'suspended', reason?: string | null, role?: Role) =>
+  api<AdminUser>(`/admin/users/${id}/status`, { method: 'PUT', body: { status, reason: reason || null, ...(role ? { role } : {}) } });
 export const setRole = (id: string, role: Role, sectorIds?: string[]) =>
-  api<unknown>(`/admin/users/${id}/role`, { method: 'PUT', body: { role, sector_ids: role === 'coordinator' ? (sectorIds ?? []) : undefined } });
+  api<unknown>(`/admin/users/${id}/role`, { method: 'PUT', body: { role, sector_ids: role === 'observer' ? undefined : (sectorIds ?? []) } });
 export const issueResetCode = (id: string) => api<ResetCode>(`/admin/users/${id}/reset-code`, { method: 'POST' });
 export const resetTotp = (id: string) => api<void>(`/admin/users/${id}/2fa`, { method: 'DELETE' });
 export const eraseUser = (id: string, mode: 'anonymise' | 'delete') => api<void>(`/admin/users/${id}`, { method: 'DELETE', query: { mode } });
-export const bulkUsers = (action: BulkAction, userIds: string[], reason?: string | null) =>
-  api<BulkResponse>('/admin/users/bulk', { method: 'POST', body: { action, user_ids: userIds, reason: reason || null } });
+export const bulkUsers = (action: BulkAction, userIds: string[], reason?: string | null, role?: Role) =>
+  api<BulkResponse>('/admin/users/bulk', { method: 'POST', body: { action, user_ids: userIds, reason: reason || null, ...(role ? { role } : {}) } });
 export const verifyMembershipCard = (id: string) => api<AdminUser>(`/admin/users/${id}/membership-card/verify`, { method: 'POST' });
 export const requestMembershipCard = (id: string, reason: MembershipCardReason) =>
   api<AdminUser>(`/admin/users/${id}/membership-card/request`, { method: 'POST', body: { reason } });
@@ -195,7 +196,7 @@ export const STATUS_TONE: Record<AccountStatus, 'neutral' | 'info' | 'success' |
   rejected: 'danger',
   suspended: 'danger',
 };
-export const ROLE_LABEL: Record<Role, string> = { observer: 'Observateur', coordinator: 'Coordinateur', admin: 'Administrateur' };
+export const ROLE_LABEL = GRADE_LABEL;
 export const TYPE_LABEL: Record<TrashType, string> = {
   observation: 'Observation',
   nest: 'Nid',

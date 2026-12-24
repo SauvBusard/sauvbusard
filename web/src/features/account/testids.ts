@@ -5,6 +5,9 @@ export const TID = {
   volunteerId: 'account.national_volunteer_id',
   pseudonym: 'account.pseudonym',
   save: 'account.save',
+  grade: 'account.profile.grade',
+  gradeDescription: 'account.profile.grade.description',
+  sectors: 'account.profile.sectors',
   profileLink: 'account.profile_link',
   password: {
     current: 'account.password.current',

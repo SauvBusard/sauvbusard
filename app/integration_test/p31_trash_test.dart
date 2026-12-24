@@ -122,17 +122,21 @@ void main() {
           '/api/v1/observations/$first',
         );
         expect(status, 404);
-        final csv = await bruno.send(
+        final exporter = QaApi();
+        await exporter.login(tester, 'admin_sans2fa');
+        final csv = await exporter.send(
           tester,
           'GET',
           '/api/v1/exports/observations.csv',
         );
+        expect(csv.status, 200);
         expect(String.fromCharCodes(csv.bytes), isNot(contains(first)));
-        final geo = await bruno.send(
+        final geo = await exporter.send(
           tester,
           'GET',
           '/api/v1/exports/observations.geojson',
         );
+        expect(geo.status, 200);
         expect(String.fromCharCodes(geo.bytes), isNot(contains(first)));
       },
     );

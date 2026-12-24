@@ -4,10 +4,10 @@ import { auditDetail, detailSummary, humanise } from './auditDetail';
 
 describe('auditDetail', () => {
   it('labels known keys and translates values', () => {
-    const lines = auditDetail({ from_role: 'observer', role: 'coordinator', mode: 'anonymise', reason: 'Doublon' });
+    const lines = auditDetail({ from_role: 'observer', role: 'data_manager', mode: 'anonymise', reason: 'Doublon' });
     expect(lines.map((l) => [l.label, l.value])).toEqual([
       ['Ancien rôle', 'Observateur'],
-      ['Rôle', 'Coordinateur'],
+      ['Rôle', 'Manageur de données'],
       ['Mode', 'Anonymisation'],
       ['Motif', 'Doublon'],
     ]);

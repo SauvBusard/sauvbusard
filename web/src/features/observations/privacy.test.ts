@@ -4,9 +4,9 @@ import { stripSensitiveObservation } from '../../lib/table/access';
 import { obsRow } from './fixtures';
 import { observationView, project } from './privacy';
 
-const alice: Viewer = { id: 'alice', role: 'observer', sectorIds: [] };
-const bruno: Viewer = { id: 'bruno', role: 'observer', sectorIds: [] };
-const dan: Viewer = { id: 'dan', role: 'admin', sectorIds: [], mfa: true };
+const alice: Viewer = { id: 'alice', role: 'confirmed_observer', sectorIds: [] };
+const bruno: Viewer = { id: 'bruno', role: 'confirmed_observer', sectorIds: [] };
+const dan: Viewer = { id: 'dan', role: 'admin', sectorIds: [], mfaSession: true };
 
 describe('observation view', () => {
   it('shows everything to the author of an exact record', () => {
@@ -36,9 +36,10 @@ describe('observation view', () => {
     expect(observationView(rec, bruno)).toMatchObject({ showUnderReview: false, showNotes: false });
   });
 
-  it('lets an admin with a 2FA session edit and trash, and neither without it', () => {
+  it('lets a content manager with a 2FA session edit and trash, and nobody without it', () => {
     expect(observationView(obsRow(), dan)).toMatchObject({ canTrash: true, canEdit: true });
-    expect(observationView(obsRow(), { ...dan, mfa: false })).toMatchObject({ canTrash: false, canEdit: false });
+    expect(observationView(obsRow(), { ...dan, mfaSession: false })).toMatchObject({ canTrash: false, canEdit: false });
+    expect(observationView(obsRow(), { id: 'e', role: 'data_manager', sectorIds: [], mfaSession: true })).toMatchObject({ canTrash: true, canEdit: true });
   });
 
   it('keeps notes of a sensitive raw record and empties those of a hidden author', () => {

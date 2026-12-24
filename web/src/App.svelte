@@ -4,7 +4,7 @@
   import { documentTitle, safeNext } from './app/match';
   import { layout } from './app/layout.svelte';
   import type { NavContext } from './app/nav';
-  import { goTargets } from './app/nav';
+  import { goTargets, requiredGrade } from './app/nav';
   import Forbidden from './app/Forbidden.svelte';
   import NotFound from './app/NotFound.svelte';
   import Palette from './app/Palette.svelte';
@@ -21,9 +21,10 @@
   import DeletionGate from './features/auth/gates/DeletionGate.svelte';
   import MfaRequiredGate from './features/auth/gates/MfaRequiredGate.svelte';
   import NarrowGate from './features/auth/gates/NarrowGate.svelte';
-  import PendingGate from './features/auth/gates/PendingGate.svelte';
   import TermsGate from './features/auth/gates/TermsGate.svelte';
   import { manager, session } from './lib/session/index.svelte';
+  import { gradeAtLeast } from './lib/session/grades';
+  import { matchPath, compile } from './app/match';
   import { isTypingTarget, matchesCombo } from './lib/ui/keys';
   import Toaster from './lib/ui/Toaster.svelte';
   import BookmarkIcon from '@lucide/svelte/icons/bookmark';
@@ -86,7 +87,7 @@
     | { kind: 'bare' }
     | { kind: 'home' }
     | { kind: 'gate'; gate: 'consent' | 'terms' | 'deletion' }
-    | { kind: 'shell'; content: 'page' | 'pending' | 'mfa' | 'forbidden' | 'narrow' | 'notfound' | 'wait' };
+    | { kind: 'shell'; content: 'page' | 'pending' | 'mfa' | 'forbidden' | 'grade' | 'narrow' | 'notfound' | 'wait' };
 
   const view = $derived.by<View>(() => {
     if (!def || !match) return { kind: 'shell', content: 'notfound' };
@@ -105,16 +106,14 @@
     if (def.access !== 'public') {
       if (session.status === 'unknown') return { kind: 'shell', content: 'wait' };
       if (!authed) {
-        const reason = session.signedOutReason === 'expired' ? '&raison=expiree' : '';
+        const reason = session.signedOutReason === 'expired' ? '&raison=expiree' : session.signedOutReason === 'grade_refused' ? '&raison=grade' : '';
         return { kind: 'redirect', to: `/connexion?suite=${encodeURIComponent(`${router.path}${router.search}`)}${reason}` };
       }
       const gate = session.gate;
       if (gate === 'consent' || gate === 'terms' || gate === 'deletion') return { kind: 'gate', gate };
       if (gate === 'pending' && !def.allowWhenBlocked) return { kind: 'shell', content: 'pending' };
-      if (def.access === 'admin') {
-        if (session.me?.role !== 'admin') return { kind: 'shell', content: 'forbidden' };
-        if (!session.me.mfa_session) return { kind: 'shell', content: 'mfa' };
-      }
+      if (!gradeAtLeast(session.me, requiredGrade(def))) return { kind: 'shell', content: requiredGrade(def) === 'admin' ? 'forbidden' : 'grade' };
+      if (def.access === 'admin' && !session.me!.mfa_session) return { kind: 'shell', content: 'mfa' };
     }
     if (layout.phone && !def.narrowOk && !narrowContinue) return { kind: 'shell', content: 'narrow' };
     return { kind: 'shell', content: 'page' };
@@ -180,6 +179,13 @@
 
   const NEW_FROM: Record<string, string> = { '/carte': '/observations/nouvelle', '/observations': '/observations/nouvelle', '/nids': '/nids/nouveau' };
 
+  const compiled = compile(ROUTES);
+
+  function canOpen(path: string): boolean {
+    const target = matchPath(compiled, path)?.def;
+    return !!target && gradeAtLeast(session.me, requiredGrade(target));
+  }
+
   let pendingG = false;
   let gTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -221,7 +227,7 @@
     } else if (e.key === '[' && view.kind === 'shell') {
       e.preventDefault();
       shell?.toggleSidebar();
-    } else if (e.key === 'n' && member && view.kind === 'shell' && NEW_FROM[router.path]) {
+    } else if (e.key === 'n' && member && view.kind === 'shell' && NEW_FROM[router.path] && canOpen(NEW_FROM[router.path]!)) {
       e.preventDefault();
       navigate(NEW_FROM[router.path]!);
     }
@@ -254,11 +260,13 @@
     {#if view.content === 'page' && match}
       <RouteView {match} onready={onPageReady} />
     {:else if view.content === 'pending'}
-      <StateScreen><PendingGate /></StateScreen>
+      <StateScreen>{#await import('./features/auth/gates/PendingGate.svelte') then { default: PendingGate }}<PendingGate />{/await}</StateScreen>
     {:else if view.content === 'mfa'}
       <StateScreen><MfaRequiredGate /></StateScreen>
     {:else if view.content === 'forbidden'}
       <StateScreen><Forbidden /></StateScreen>
+    {:else if view.content === 'grade' && def && session.me}
+      <StateScreen>{#await import('./app/GradeInsufficient.svelte') then { default: GradeInsufficient }}<GradeInsufficient required={requiredGrade(def)} current={session.me.role} />{/await}</StateScreen>
     {:else if view.content === 'narrow'}
       <StateScreen><NarrowGate oncontinue={() => (narrowContinue = true)} /></StateScreen>
     {:else if view.content === 'notfound'}

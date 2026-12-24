@@ -2,7 +2,7 @@ use super::util::*;
 use crate::app::AppState;
 use crate::auth::accounts::{self, admin_event, event, issue_reset_code, reset_totp};
 use crate::auth::extract::{ApiJson, AuthUser};
-use crate::domain::actor::Actor;
+use crate::domain::actor::{Actor, Role};
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult};
 use axum::Json;
@@ -57,7 +57,7 @@ async fn user_json(
 ) -> Result<Value, sqlx::Error> {
     let id: String = r.get("id");
     let role: String = r.get("role");
-    let sectors: Vec<String> = if role == "coordinator" {
+    let sectors: Vec<String> = if Role::parse(&role).can_hold_sectors() {
         sqlx::query_scalar(
             "SELECT sector_id FROM sector_coordinators WHERE user_id = ? ORDER BY sector_id",
         )
@@ -120,7 +120,11 @@ pub async fn list(
         "status",
         &["pending", "active", "rejected", "suspended"],
     )?;
-    let role = list_of(&p, "role", &["observer", "coordinator", "admin"])?;
+    let role = list_of(
+        &p,
+        "role",
+        &["observer", "confirmed_observer", "data_manager", "admin"],
+    )?;
     let dead = list_of(&p, "dead", &["inactive", "pending_stale", "never_synced"])?;
     if status.len() > 1 || role.len() > 1 || dead.len() > 1 {
         return Err(ApiError::invalid("status", "a single value is expected"));
@@ -263,7 +267,7 @@ pub(super) fn not_on_oneself(actor: &Actor, id: &str) -> ApiResult<()> {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Decision {
-    Approve,
+    Approve(Role),
     Reject,
     Suspend,
     Reactivate,
@@ -291,7 +295,7 @@ pub(crate) async fn apply_decision(
         .await?
         .ok_or_else(ApiError::not_found)?;
     let allowed = match decision {
-        Decision::Approve => current == "pending" || current == "rejected",
+        Decision::Approve(_) => current == "pending" || current == "rejected",
         Decision::Reject => current == "pending",
         Decision::Suspend => current == "active",
         Decision::Reactivate => current == "suspended",
@@ -303,12 +307,24 @@ pub(crate) async fn apply_decision(
         ));
     }
     let mut detail = json!({ "reason": reason });
-    if decision == Decision::Approve {
+    if let Decision::Approve(grade) = decision {
         let outcome = super::membership_card::approve(conn, actor, id, card_required, at).await?;
         detail["membership_card"] = json!(outcome);
+        detail["role"] = json!(grade.as_str());
+        sqlx::query("UPDATE users SET role = ? WHERE id = ?")
+            .bind(grade.as_str())
+            .bind(id)
+            .execute(&mut *conn)
+            .await?;
+        if !grade.can_hold_sectors() {
+            sqlx::query("DELETE FROM sector_coordinators WHERE user_id = ?")
+                .bind(id)
+                .execute(&mut *conn)
+                .await?;
+        }
     }
     let (status, kept_reason, account_kind, admin_action) = match decision {
-        Decision::Approve => ("active", None, "approved", "user_approved"),
+        Decision::Approve(_) => ("active", None, "approved", "user_approved"),
         Decision::Reject => ("rejected", reason, "rejected", "user_rejected"),
         Decision::Suspend => ("suspended", reason, "suspended", "user_suspended"),
         Decision::Reactivate => ("active", None, "reactivated", "user_reactivated"),
@@ -340,7 +356,13 @@ pub(crate) async fn apply_decision(
             )
             .await?
         }
-        None => event(&mut *conn, id, account_kind, Some(&actor.id), at).await?,
+        None => match decision {
+            Decision::Approve(grade) => {
+                accounts::grade_event(&mut *conn, id, account_kind, &actor.id, at, grade.as_str())
+                    .await?
+            }
+            _ => event(&mut *conn, id, account_kind, Some(&actor.id), at).await?,
+        },
     }
     admin_event(
         &mut *conn,
@@ -380,6 +402,22 @@ async fn decide(
     Ok(())
 }
 
+fn grade_of(body: &Value) -> ApiResult<Option<Role>> {
+    match body.get("role") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_str()
+            .and_then(Role::from_code)
+            .map(Some)
+            .ok_or_else(|| {
+                ApiError::invalid(
+                    "role",
+                    "must be observer, confirmed_observer, data_manager or admin",
+                )
+            }),
+    }
+}
+
 pub async fn set_status(
     State(state): State<AppState>,
     AuthUser(actor): AuthUser,
@@ -397,9 +435,18 @@ pub async fn set_status(
         .fetch_optional(&state.pool)
         .await?;
     let target = target.ok_or_else(ApiError::not_found)?;
+    let grade = grade_of(&body)?;
     let decision = match body.get("status").and_then(Value::as_str) {
-        Some("active") if target == "suspended" => Decision::Reactivate,
-        Some("active") => Decision::Approve,
+        Some("active") if target == "suspended" && grade.is_none() => Decision::Reactivate,
+        Some("active") if target != "suspended" => {
+            Decision::Approve(grade.unwrap_or(Role::Observer))
+        }
+        Some(_) if grade.is_some() => {
+            return Err(ApiError::invalid(
+                "role",
+                "only allowed when approving a pending or rejected account",
+            ));
+        }
         Some("rejected") => Decision::Reject,
         Some("suspended") => Decision::Suspend,
         _ => {
@@ -581,11 +628,18 @@ pub async fn bulk(
         Some(_) => return Err(ApiError::invalid("reason", "must be a string")),
     };
     clean_reason(reason)?;
+    let grade = grade_of(&body)?;
+    if grade.is_some() && action != "approve" {
+        return Err(ApiError::invalid("role", "only allowed with approve"));
+    }
     let mut seen = std::collections::HashSet::new();
     let mut results = Vec::new();
     for id in ids.into_iter().filter(|i| seen.insert(i.clone())) {
         let done = match action {
-            "approve" => decide(&state, &actor, &id, Decision::Approve, None).await,
+            "approve" => {
+                let grade = grade.unwrap_or(Role::Observer);
+                decide(&state, &actor, &id, Decision::Approve(grade), None).await
+            }
             "reject" => decide(&state, &actor, &id, Decision::Reject, reason).await,
             "suspend" => decide(&state, &actor, &id, Decision::Suspend, reason).await,
             "reactivate" => decide(&state, &actor, &id, Decision::Reactivate, None).await,

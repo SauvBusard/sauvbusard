@@ -37,10 +37,10 @@ class AdminRepository {
     (d) => AdminUser.fromJson(d as Map<String, dynamic>),
   );
 
-  Future<AdminUser> setStatus(String id, String status, {String? reason}) => _api.put(
+  Future<AdminUser> setStatus(String id, String status, {String? reason, String? role}) => _api.put(
     '/admin/users/$id/status',
     (d) => AdminUser.fromJson(d as Map<String, dynamic>),
-    body: {'status': status, 'reason': (reason == null || reason.isEmpty) ? null : reason},
+    body: {'status': status, 'reason': (reason == null || reason.isEmpty) ? null : reason, 'role': ?role},
   );
 
   Future<AdminUser> verifyCard(String id) => _api.post(
@@ -52,7 +52,7 @@ class AdminRepository {
       _api.put(
         '/admin/users/$id/role',
         (_) {},
-        body: {'role': role, 'sector_ids': ?(role == 'coordinator' ? sectorIds : null)},
+        body: {'role': role, 'sector_ids': ?(role != 'observer' ? sectorIds : null)},
       );
 
   Future<List<AdminSector>> sectors() => _api.get('/sectors', (d) {

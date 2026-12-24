@@ -70,7 +70,7 @@ test('politique de sécurité du contenu : accueil, analyse, atelier SQL', async
     await page.goto('/');
     await expect(page.locator('#app > *').first()).toBeVisible();
 
-    await signIn(page, 'obs_alice', '/analyse');
+    await signIn(page, 'gest_emma', '/analyse', TOTP);
     await expect(T(page, 'analysis.screen')).toBeVisible();
     await expect(T(page, 'analysis.tile.pairs_observed').locator('.value')).toHaveText(/^\d+$/);
     await expect(T(page, 'analysis.chart.phenology')).toBeVisible();

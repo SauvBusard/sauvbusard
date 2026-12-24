@@ -1,5 +1,6 @@
 {
   "title": "Moi",
+  "grade_title": "Votre grade : $grade",
   "logout": "Se déconnecter",
   "remember_last": "Mémoriser mes derniers choix",
   "remember_last_hint": "Espèce, sexe et comportement de la dernière saisie",
@@ -141,6 +142,7 @@
       "mfa_disabled": "Double authentification désactivée",
       "mfa_reset_by_admin": "Double authentification réinitialisée par un administrateur",
       "role_changed": "Votre rôle a changé",
+      "role_changed_to": "Grade modifié : $role",
       "deletion_requested": "Suppression du compte demandée",
       "deletion_cancelled": "Suppression du compte annulée",
       "content_moderated": "Un de vos contenus a été retiré par la modération"
@@ -164,7 +166,8 @@
     "mfa_disabled": "La double authentification a été désactivée le $date",
     "suspended": "Votre compte a été suspendu le $date",
     "content_moderated": "Un de vos contenus a été retiré par la modération le $date",
-    "role_changed": "Votre rôle a changé le $date"
+    "role_changed": "Votre rôle a changé le $date",
+    "role_changed_to": "Grade modifié : $role, le $date"
   },
   "reports": {
     "title": "Mes signalements",

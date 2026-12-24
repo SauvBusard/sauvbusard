@@ -9,6 +9,7 @@ export const routes: RouteDef[] = [
     title: 'Atelier SQL',
     crumbs: [{ label: 'Analyse', path: '/analyse' }, { label: 'Atelier SQL' }],
     access: 'user',
+    grade: 'data_manager',
     snapshot: true,
     nav: { group: 'analysis', icon: TerminalIcon, order: 80, testid: TID.nav, goKey: 's' },
   },

@@ -62,6 +62,11 @@ async fn position_views_are_not_audited_and_audit_lists_exports_only() {
         .unwrap();
     assert_eq!(stored, 0);
 
+    sqlx::query("UPDATE users SET role = 'data_manager' WHERE id = ?")
+        .bind(BOB)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
     let (s, _) = app.get("/exports/nests.csv?year=2026", BOB).await;
     assert_eq!(s, StatusCode::OK);
     let (_, v) = app.get("/admin/audit", ADMIN).await;

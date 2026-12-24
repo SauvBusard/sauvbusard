@@ -126,10 +126,10 @@ void main() {
       expect(canSeeFarmerContact(_me(), _nest(author: 'other')), isFalse);
     });
 
-    test('a coordinator sees it only in their own sector', () {
+    test('a sector responsible sees it only in their own sector', () {
       final nest = _nest(author: 'other', sector: 's1');
-      expect(canSeeFarmerContact(_me(role: 'coordinator', sectors: ['s1']), nest), isTrue);
-      expect(canSeeFarmerContact(_me(role: 'coordinator', sectors: ['s2']), nest), isFalse);
+      expect(canSeeFarmerContact(_me(role: 'confirmed_observer', sectors: ['s1']), nest), isTrue);
+      expect(canSeeFarmerContact(_me(role: 'confirmed_observer', sectors: ['s2']), nest), isFalse);
     });
 
     test('no contact, no visibility; signed out sees nothing', () {

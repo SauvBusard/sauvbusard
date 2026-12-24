@@ -11,9 +11,9 @@ import 'admin_keys.dart';
 import 'admin_models.dart';
 import 'admin_repository.dart';
 
-const adminRoleCodes = ['observer', 'coordinator', 'admin'];
+const adminRoleCodes = ['observer', 'confirmed_observer', 'data_manager', 'admin'];
 
-bool roleNeedsSectors(String role) => role == 'coordinator';
+bool roleNeedsSectors(String role) => role != 'observer';
 
 class AdminRoleControl extends ConsumerStatefulWidget {
   const AdminRoleControl({super.key, required this.user, required this.onSaved});
@@ -121,6 +121,8 @@ class _AdminRoleControlState extends ConsumerState<AdminRoleControl> {
               for (final code in adminRoleCodes) SbChoice(value: code, label: roleLabel(code)),
             ],
           ),
+          const SizedBox(height: 4),
+          Text(roleDescription(_role), style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted)),
           if (roleNeedsSectors(_role)) ...[
             const SizedBox(height: 16),
             Text(r.sectors, style: sb.text.label),
@@ -143,7 +145,7 @@ class _AdminRoleControlState extends ConsumerState<AdminRoleControl> {
                     ),
                 ],
               ),
-          ] else if (widget.user.role == 'coordinator' && widget.user.coordinatorSectorIds.isNotEmpty)
+          ] else if (roleNeedsSectors(widget.user.role) && widget.user.coordinatorSectorIds.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(r.removed_sectors, style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted)),

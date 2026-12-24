@@ -321,6 +321,23 @@ pub async fn refresh(
         tx.commit().await?;
         return Err(err);
     }
+    if row.get::<i64, _>("web") == 1
+        && let Err(err) = super::check_web_grade(
+            super::SessionKind::Web,
+            &user.get::<String, _>("role"),
+            &user.get::<String, _>("status"),
+        )
+    {
+        sqlx::query(
+            "UPDATE refresh_tokens SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL",
+        )
+        .bind(&at)
+        .bind(&family_id)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        return Err(err);
+    }
     if !within_grace {
         sqlx::query("UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ?")
             .bind(&at)

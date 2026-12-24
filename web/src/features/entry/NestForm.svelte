@@ -363,7 +363,7 @@
             <RadioGroup label="Accord" bind:value={draft.farmerAgreement} options={toOptions(ref.farmer_agreements)} size="sm" testid={TID.nest.farmerAgreement} />
             <DateField label="Date du contact" bind:value={draft.farmerContactedOn} />
           </div>
-          <TextField label="Coordonnées de l’agriculteur" bind:value={draft.farmerContact} error={errors.farmerContact} help="Donnée personnelle : visible du responsable du nid et des coordinateurs seulement, jamais exportée." autocomplete="off" testid={TID.nest.farmerContact} />
+          <TextField label="Coordonnées de l’agriculteur" bind:value={draft.farmerContact} error={errors.farmerContact} help="Donnée personnelle : visible du responsable du nid et des responsables de secteur seulement, jamais exportée." autocomplete="off" testid={TID.nest.farmerContact} />
         </section>
 
         <section aria-labelledby="s-rem">

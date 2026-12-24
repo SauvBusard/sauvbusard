@@ -7,7 +7,8 @@ export function memberSince(value: string): string {
 
 export const ROLE_LABELS: Record<string, string> = {
   observer: 'Observateur',
-  coordinator: 'Coordinateur',
+  confirmed_observer: 'Observateur confirmé',
+  data_manager: 'Manageur de données',
   admin: 'Administrateur',
 };
 

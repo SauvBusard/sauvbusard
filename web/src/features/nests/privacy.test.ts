@@ -3,11 +3,11 @@ import type { Viewer } from '../../lib/table/access';
 import { nestPermissions, nestView } from './privacy';
 import type { NestDetailRecord } from './types';
 
-const alice: Viewer = { id: 'a', role: 'observer', sectorIds: [] };
-const bruno: Viewer = { id: 'b', role: 'observer', sectorIds: [] };
-const chloe: Viewer = { id: 'c', role: 'coordinator', sectorIds: ['nord'] };
-const other: Viewer = { id: 'o', role: 'coordinator', sectorIds: ['sud'] };
-const dan: Viewer = { id: 'd', role: 'admin', sectorIds: [], mfa: true };
+const alice: Viewer = { id: 'a', role: 'confirmed_observer', sectorIds: [] };
+const bruno: Viewer = { id: 'b', role: 'confirmed_observer', sectorIds: [] };
+const chloe: Viewer = { id: 'c', role: 'confirmed_observer', sectorIds: ['nord'] };
+const other: Viewer = { id: 'o', role: 'confirmed_observer', sectorIds: ['sud'] };
+const dan: Viewer = { id: 'd', role: 'admin', sectorIds: [], mfaSession: true };
 
 const nest = (over: Record<string, unknown> = {}) =>
   ({

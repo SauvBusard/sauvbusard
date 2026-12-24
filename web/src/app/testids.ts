@@ -42,6 +42,7 @@ export const SHELL = {
   panelResize: 'panel.resize',
   notFound: 'app.not_found',
   forbidden: 'admin.forbidden',
+  gradeInsufficient: 'shell.grade_insufficient',
   loading: 'app.loading',
   error: 'app.error',
 } as const;

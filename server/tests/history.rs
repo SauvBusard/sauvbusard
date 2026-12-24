@@ -116,7 +116,7 @@ async fn every_mutation_path_writes_a_version_with_its_actor_and_channel() {
     let update = &list["items"][2];
     assert_eq!(update["actor_id"], ALICE);
     assert_eq!(update["actor_pseudonym"], "alice_test");
-    assert_eq!(update["actor_role"], "observer");
+    assert_eq!(update["actor_role"], "confirmed_observer");
     assert_eq!(update["via"], "app");
     assert_eq!(update["summary"], "Effectif : 1 → 3");
     assert_eq!(update["changes"][0]["field"], "count");
@@ -139,7 +139,7 @@ async fn every_mutation_path_writes_a_version_with_its_actor_and_channel() {
     assert_eq!(s, StatusCode::OK, "{v}");
     let list = versions(&app, &format!("/nests/{NEST}"), COORD).await;
     let top = &list["items"][0];
-    assert_eq!(top["actor_role"], "coordinator");
+    assert_eq!(top["actor_role"], "confirmed_observer");
     assert_eq!(top["summary"], "Œufs : — → 5");
     assert!(
         !list.to_string().contains("agriculteur-fictif"),
@@ -387,7 +387,7 @@ async fn a_revert_needs_the_current_version_in_if_match() {
 }
 
 #[tokio::test]
-async fn only_an_admin_with_a_2fa_session_may_revert() {
+async fn only_content_managers_with_a_2fa_session_may_revert() {
     let app = TestApp::seeded().await;
     let path = format!("/nests/{NEST}");
     let mut nest = app.get(&path, ALICE).await.1;
@@ -416,6 +416,49 @@ async fn only_an_admin_with_a_2fa_session_may_revert() {
         (StatusCode::FORBIDDEN, json!("mfa_enrolment_required"))
     );
     assert_eq!(versions(&app, &path, ALICE).await["current_version"], 2);
+
+    sqlx::query("UPDATE users SET role = 'data_manager', totp_secret = 'secret', totp_enabled_at = '2026-01-01T00:00:00.000Z' WHERE id = ?")
+        .bind(BOB)
+        .execute(&app.state.pool)
+        .await
+        .expect("grade");
+    let (s, v) = revert(
+        &app,
+        &path,
+        1,
+        Some(2),
+        BOB,
+        Some(app.token_without_mfa(BOB)),
+    )
+    .await;
+    assert_eq!(
+        (s, v["code"].clone()),
+        (StatusCode::FORBIDDEN, json!("mfa_enrolment_required"))
+    );
+    let with_2fa = sauvbusard_server::auth::token::issue_access(
+        common::SECRET.as_bytes(),
+        BOB,
+        "data_manager",
+        true,
+        "",
+        900,
+    )
+    .expect("token");
+    let (s, v) = revert(&app, &path, 1, Some(2), BOB, Some(with_2fa.clone())).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(versions(&app, &path, ALICE).await["current_version"], 3);
+    let (s, _, v) = app
+        .send_h(
+            Method::POST,
+            "/api/v1/admin/versions/bulk-revert",
+            &[("authorization", format!("Bearer {with_2fa}").as_str())],
+            Some(json!({"actor_id": ALICE, "since": app.state.clock.stamp(), "dry_run": true, "reason": "Essai"})),
+        )
+        .await;
+    assert_eq!(
+        (s, v["code"].clone()),
+        (StatusCode::FORBIDDEN, json!("forbidden"))
+    );
 }
 
 #[tokio::test]
@@ -1039,6 +1082,11 @@ async fn field_days_are_versioned_revertable_and_forget_their_notes() {
 #[tokio::test]
 async fn token_writes_and_admin_edits_are_attributed_to_their_author() {
     let app = TestApp::seeded().await;
+    sqlx::query("UPDATE users SET role = 'data_manager' WHERE id = ?")
+        .bind(ALICE)
+        .execute(&app.state.pool)
+        .await
+        .expect("grade");
     let (s, v) = app
         .post(
             "/me/tokens",

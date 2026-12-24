@@ -4,9 +4,10 @@ import {
   allowedTransitions,
   authorLabel,
   canEditNest,
+  canEditObservation,
+  canManageContent,
   canExportExactSheet,
   canSeeFarmerContact,
-  canEditObservation,
   canTrashNest,
   canTrashObservation,
   needsAdminMfa,
@@ -18,10 +19,47 @@ import {
   type Viewer,
 } from './access';
 
-const alice: Viewer = { id: 'a', role: 'observer', sectorIds: [] };
-const chloe: Viewer = { id: 'c', role: 'coordinator', sectorIds: ['nord'] };
-const dan: Viewer = { id: 'd', role: 'admin', sectorIds: [], mfa: true };
+const alice: Viewer = { id: 'a', role: 'confirmed_observer', sectorIds: [] };
+const chloe: Viewer = { id: 'c', role: 'confirmed_observer', sectorIds: ['nord'] };
+const dan: Viewer = { id: 'd', role: 'admin', sectorIds: [], mfaSession: true };
+const emma: Viewer = { id: 'e', role: 'data_manager', sectorIds: [], mfaSession: true };
+const emmaNo2fa: Viewer = { ...emma, mfaSession: false };
+const terrain: Viewer = { id: 't', role: 'observer', sectorIds: [], mfaSession: false };
 const nest = (over: Partial<Owned> = {}): Owned => ({ author_id: 'b', sector_id: 'nord', ...over });
+
+describe('content management', () => {
+  it('needs a grade of data manager or more and a 2FA session', () => {
+    expect(canManageContent(emma)).toBe(true);
+    expect(canManageContent(dan)).toBe(true);
+    expect(canManageContent(emmaNo2fa)).toBe(false);
+    expect(canManageContent({ ...dan, mfaSession: false })).toBe(false);
+    expect(canManageContent(chloe)).toBe(false);
+    expect(canManageContent(alice)).toBe(false);
+    expect(canManageContent(null)).toBe(false);
+  });
+  it('lets a data manager edit, trash and read the contact of other members content', () => {
+    expect(canEditObservation(emma, { author_id: 'b' })).toBe(true);
+    expect(canEditObservation(emmaNo2fa, { author_id: 'b' })).toBe(false);
+    expect(canEditObservation(alice, { author_id: 'b' })).toBe(false);
+    expect(canTrashObservation(emma, { author_id: 'b' })).toBe(true);
+    expect(canEditNest(emma, nest())).toBe(true);
+    expect(canTrashNest(emma, nest())).toBe(true);
+    expect(canSeeFarmerContact(emma, nest())).toBe(true);
+    expect(canSeeFarmerContact(emmaNo2fa, nest())).toBe(false);
+    expect(canExportExactSheet(emma)).toBe(true);
+    expect(allowedTransitions(emma, { ...nest(), status: 'protected' }, {}, ['a', 'b', 'protected'])).toEqual(['a', 'b']);
+  });
+  it('gives sector rights to any non observer grade that holds the sector, without 2FA', () => {
+    const manager: Viewer = { id: 'm', role: 'data_manager', sectorIds: ['nord'], mfaSession: false };
+    expect(canEditNest(manager, nest())).toBe(true);
+    expect(canSeeFarmerContact(manager, nest())).toBe(true);
+    expect(canEditNest(manager, nest({ sector_id: 'sud' }))).toBe(false);
+  });
+  it('refuses an observer', () => {
+    expect(canEditNest(terrain, nest())).toBe(false);
+    expect(canSeeFarmerContact(terrain, nest())).toBe(false);
+  });
+});
 
 describe('farmer contact', () => {
   it('is visible to author, sector coordinator and admin', () => {
@@ -69,26 +107,27 @@ describe('permissions', () => {
     expect(allowedTransitions(chloe, { ...mine, author_id: 'b' }, graph, all)).toHaveLength(7);
     expect(allowedTransitions(alice, { ...mine, author_id: 'b' }, graph, all)).toEqual([]);
   });
-  it('trashes observations by author or admin only', () => {
+  it('trashes observations by author or content manager only', () => {
     expect(canTrashObservation(alice, { author_id: 'a' })).toBe(true);
     expect(canTrashObservation(alice, { author_id: 'b' })).toBe(false);
     expect(canTrashObservation(dan, { author_id: 'b' })).toBe(true);
     expect(canTrashObservation(chloe, { author_id: 'b' })).toBe(false);
-    expect(canTrashObservation({ ...dan, mfa: false }, { author_id: 'b' })).toBe(false);
-    expect(canTrashObservation({ ...dan, mfa: false }, { author_id: 'd' })).toBe(true);
+    expect(canTrashObservation({ ...dan, mfaSession: false }, { author_id: 'b' })).toBe(false);
+    expect(canTrashObservation({ ...dan, mfaSession: false }, { author_id: 'd' })).toBe(true);
   });
 
   it('asks an admin without a 2FA session to enable it before trashing others', () => {
-    expect(needsAdminMfa({ ...dan, mfa: false }, 1)).toBe(true);
-    expect(needsAdminMfa({ ...dan, mfa: false }, 0)).toBe(false);
+    expect(needsAdminMfa({ ...dan, mfaSession: false }, 1)).toBe(true);
+    expect(needsAdminMfa({ ...dan, mfaSession: false }, 0)).toBe(false);
     expect(needsAdminMfa(dan, 1)).toBe(false);
     expect(needsAdminMfa(alice, 1)).toBe(false);
+    expect(needsAdminMfa(emmaNo2fa, 1)).toBe(true);
     expect(canEditObservation(dan, { author_id: 'b' })).toBe(true);
-    expect(canEditObservation({ ...dan, mfa: false }, { author_id: 'b' })).toBe(false);
+    expect(canEditObservation({ ...dan, mfaSession: false }, { author_id: 'b' })).toBe(false);
     expect(canEditObservation(chloe, { author_id: 'b' })).toBe(false);
-    expect(canEditNest({ ...dan, mfa: false }, nest({ author_id: 'b' }))).toBe(false);
+    expect(canEditNest({ ...dan, mfaSession: false }, nest({ author_id: 'b' }))).toBe(false);
     expect(canEditNest(dan, nest({ author_id: 'b' }))).toBe(true);
-    expect(viewerOf({ id: 'd', role: 'admin', status: 'active', mfa_session: true } as Me)?.mfa).toBe(true);
+    expect(viewerOf({ id: 'd', role: 'admin', status: 'active', mfa_session: true } as Me)?.mfaSession).toBe(true);
   });
   it('counts foreign items of a selection', () => {
     const rows = [nest({ author_id: 'a' }), nest({ author_id: 'b' })];

@@ -34,6 +34,7 @@ const FORBIDDEN_MESSAGES: Record<string, string> = {
   account_rejected: "Inscription refusée : ce compte n'a pas accès aux données.",
   account_suspended: "Compte suspendu : l'accès aux données est coupé. Contactez un administrateur.",
   account_deletion_pending: "Suppression du compte en cours : l'accès aux données est coupé.",
+  grade_insufficient: "Grade insuffisant : les données du site sont réservées aux observateurs confirmés et plus. Demandez à un administrateur de relever votre grade.",
 };
 
 async function authFailure(response: Response): Promise<AuthError> {

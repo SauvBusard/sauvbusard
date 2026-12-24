@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG, chapterForPath, chaptersFor, viewerOf } from './catalog';
+import { CATALOG, chapterForPath, chaptersFor, viewerOf, type Viewer } from './catalog';
 import { CHAPTERS, routeAt, stepsFor } from './chapters';
-import { TASKS, progress, showDock } from './checklist';
+import { TASKS, progress, showDock, tasksFor } from './checklist';
 import { emptyStore, markTask } from './state';
 
-const member = { role: 'observer' as const, approved: true };
+const member = { role: 'confirmed_observer' as const, approved: true };
+const manager = { role: 'data_manager' as const, approved: true };
 const admin = { role: 'admin' as const, approved: true };
 const pending = { role: 'observer' as const, approved: false };
 
@@ -72,12 +73,29 @@ describe('textes des étapes', () => {
     expect(stepsFor(account, { viewer: member, compact: false }).map((s) => s.id)).toContain('trash');
   });
 
+  it('la visite de l’analyse saute les pages réservées aux manageurs de données', () => {
+    const analysis = CHAPTERS.find((c) => c.id === 'analysis')!;
+    const ids = (viewer: Viewer) => stepsFor(analysis, { viewer, compact: false }).map((s) => s.id);
+    expect(ids(member)).toEqual(['filters', 'tiles', 'charts']);
+    expect(ids(manager)).toEqual(['filters', 'tiles', 'charts', 'sql', 'saved', 'exports', 'ai', 'ai_guide']);
+    expect(ids(admin)).toEqual(ids(manager));
+  });
+
   it('seul le chapitre de saisie est un exercice', () => {
     expect(CHAPTERS.filter((c) => c.practice).map((c) => c.id)).toEqual(['entry']);
   });
 });
 
 describe('premiers pas', () => {
+  it('ne demande pas l’atelier SQL à un grade qui n’y a pas accès', () => {
+    expect(tasksFor({ totpEnabled: false, sql: false }).map((t) => t.id)).not.toContain('sql');
+    expect(tasksFor({ totpEnabled: false, sql: true }).map((t) => t.id)).toContain('sql');
+    let s = { ...emptyStore(), welcomed: true };
+    for (const t of tasksFor({ totpEnabled: false, sql: false })) s = markTask(s, t.id);
+    expect(progress(s, { totpEnabled: false, sql: false }).complete).toBe(true);
+    expect(progress(s, { totpEnabled: false }).complete).toBe(false);
+  });
+
   it('se cochent, comptent la 2FA déjà active et disparaissent une fois finis ou masqués', () => {
     let s = { ...emptyStore(), welcomed: true };
     expect(progress(s, { totpEnabled: true }).done).toBe(1);

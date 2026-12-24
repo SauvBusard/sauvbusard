@@ -29,6 +29,7 @@ pub struct ApiError {
     pub last_edit: Option<Box<(String, Option<String>)>>,
     pub retry_after: Option<u64>,
     pub upload_offset: Option<u64>,
+    pub required_grade: Option<crate::domain::actor::Role>,
 }
 
 pub type ApiResult<T> = Result<T, ApiError>;
@@ -61,6 +62,7 @@ fn title(code: &str) -> &'static str {
         "mfa_invalid" => "Invalid two-factor code",
         "mfa_locked" => "Two-factor authentication locked",
         "mfa_enrolment_required" => "Two-factor session required",
+        "grade_insufficient" => "Grade insufficient",
         "recovery_invalid" => "Invalid recovery code",
         "recovery_locked" => "Recovery locked",
         "registration_closed" => "Registration closed",
@@ -99,6 +101,7 @@ impl ApiError {
             last_edit: None,
             retry_after: None,
             upload_offset: None,
+            required_grade: None,
         }
     }
 
@@ -113,6 +116,12 @@ impl ApiError {
 
     pub fn forbidden(code: &'static str) -> Self {
         Self::new(StatusCode::FORBIDDEN, code)
+    }
+
+    pub fn grade_insufficient(required: crate::domain::actor::Role) -> Self {
+        let mut e = Self::forbidden("grade_insufficient");
+        e.required_grade = Some(required);
+        e
     }
 
     pub fn not_found() -> Self {
@@ -196,6 +205,9 @@ impl ApiError {
         }
         if let Some(r) = &self.server_record {
             o.insert("server_record".into(), (**r).clone());
+        }
+        if let Some(g) = self.required_grade {
+            o.insert("required_grade".into(), json!(g.as_str()));
         }
         if let Some((at, by)) = self.last_edit.as_deref() {
             o.insert("updated_at".into(), json!(at));

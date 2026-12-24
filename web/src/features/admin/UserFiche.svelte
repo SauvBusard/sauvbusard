@@ -1,7 +1,7 @@
 <script lang="ts">
   import CopyIcon from '@lucide/svelte/icons/copy';
   import KeyRoundIcon from '@lucide/svelte/icons/key-round';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { loadReference, reference } from '../../app/reference.svelte';
   import { useQuery } from '../../lib/data';
   import { manager, session } from '../../lib/session/index.svelte';
@@ -12,7 +12,6 @@
   import ErrorState from '../../lib/ui/ErrorState.svelte';
   import { formatBytes, formatDateTime, formatInt, formatRelative } from '../../lib/ui/format';
   import RadioGroup from '../../lib/ui/RadioGroup.svelte';
-  import Select from '../../lib/ui/Select.svelte';
   import Switch from '../../lib/ui/Switch.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { VOLUNTEER_ID_HELP, VOLUNTEER_ID_LABEL, volunteerIdError } from '../account/volunteer';
@@ -20,9 +19,10 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
+  import { GRADE_LABEL } from '../../lib/session/grades';
   import type { Role } from '../../lib/session/types';
+  import GradeSelect from './GradeSelect.svelte';
   import {
-    ROLE_LABEL,
     STATUS_LABEL,
     STATUS_TONE,
     adminMessage,
@@ -71,7 +71,8 @@
   );
 
   let user = $state<AdminUser | null>(null);
-  let role = $state<string>('observer');
+  let role = $state<Role>('observer');
+  let approveRole = $state<Role>('observer');
   let sectorIds = $state<string[]>([]);
   let volunteerId = $state('');
   let width = $state(480);
@@ -101,14 +102,22 @@
 
   $effect(() => {
     const data = query.data;
-    if (data && data.id === id) adopt(data);
+    if (data && data.id === id) untrack(() => adopt(data));
   });
 
   function adopt(next: AdminUser) {
+    const prev = user;
     user = next;
-    role = next.role as string;
-    sectorIds = [...next.coordinator_sector_ids];
-    volunteerId = next.national_volunteer_id ?? '';
+    if (!prev || !roleEdited(prev)) {
+      role = next.role;
+      sectorIds = [...next.coordinator_sector_ids];
+    }
+    if (!prev || approveRole === prev.role) approveRole = next.role;
+    if (!prev || volunteerId.trim() === (prev.national_volunteer_id ?? '')) volunteerId = next.national_volunteer_id ?? '';
+  }
+
+  function roleEdited(base: AdminUser): boolean {
+    return role !== base.role || [...sectorIds].sort().join() !== [...base.coordinator_sector_ids].sort().join();
   }
 
   onMount(() => void loadReference());
@@ -119,7 +128,7 @@
   const sectors = $derived<SectorFeature[]>(sectorsQuery.data?.features ?? []);
   const sectorName = (sid: string) => sectors.find((s) => s.id === sid)?.properties.name ?? 'Secteur inconnu';
   const roleDirty = $derived(
-    !!user && (role !== user.role || (role === 'coordinator' && [...sectorIds].sort().join() !== [...user.coordinator_sector_ids].sort().join())),
+    !!user && (role !== user.role || (role !== 'observer' && [...sectorIds].sort().join() !== [...user.coordinator_sector_ids].sort().join())),
   );
 
   $effect(() => {
@@ -145,7 +154,7 @@
   }
 
   async function decide(status: 'active' | 'rejected' | 'suspended', dialog?: { close: () => void }) {
-    const next = await run(() => setStatus(id, status, reason.trim()), dialog);
+    const next = await run(() => setStatus(id, status, reason.trim(), status === 'active' && user && user.status !== 'suspended' ? approveRole : undefined), dialog);
     if (!next) return;
     adopt(next);
     onchange(next);
@@ -196,14 +205,19 @@
 
   async function saveRole() {
     if (!user) return;
-    const done = await run(() => setRole(id, role as Role, sectorIds));
-    if (done === undefined && error) return;
-    const fresh = await getUser(id).catch(() => null);
-    if (fresh) {
-      adopt(fresh);
-      onchange(fresh);
-    }
-    toast('Rôle mis à jour.', { tone: 'success' });
+    const saved = await run(async () => {
+      await setRole(id, role, sectorIds);
+      const fresh = await getUser(id).catch(() => null);
+      if (fresh) {
+        adopt(fresh);
+        role = fresh.role;
+        sectorIds = [...fresh.coordinator_sector_ids];
+      }
+      return { fresh };
+    });
+    if (!saved) return;
+    if (saved.fresh) onchange(saved.fresh);
+    toast('Grade mis à jour.', { tone: 'success' });
   }
 
   const volunteerError = $derived(volunteerIdError(volunteerId));
@@ -313,31 +327,25 @@
       </section>
 
       <section>
-        <h3>Rôle et secteurs</h3>
+        <h3>Grade et secteurs</h3>
         {#if self}
-          <p>{ROLE_LABEL[user.role]}</p>
+          <p data-testid={TID.user.gradeSelf}>{GRADE_LABEL[user.role]}</p>
         {:else}
-          <Select
-            label="Rôle"
-            bind:value={role}
-            options={(['observer', 'coordinator', 'admin'] as Role[]).map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
-            testid={TID.user.role}
-            disabled={busy}
-          />
-          {#if role === 'coordinator'}
+          <GradeSelect bind:value={role} label="Grade" testid={TID.user.role} disabled={busy} />
+          {#if role !== 'observer'}
             <fieldset class="sectors" data-testid={TID.user.sectors}>
-              <legend>Secteurs coordonnés</legend>
+              <legend>Secteurs dont il est responsable</legend>
               {#each sectors as s (s.id)}
                 <Checkbox checked={sectorIds.includes(s.id)} label={s.properties.name} onchange={() => toggleSector(s.id)} />
               {:else}
                 <p class="muted">Aucun secteur défini.</p>
               {/each}
             </fieldset>
-          {:else if user.role === 'coordinator' && user.coordinator_sector_ids.length}
+          {:else if user.coordinator_sector_ids.length}
             <p class="muted">Secteurs retirés à l’enregistrement : {user.coordinator_sector_ids.map(sectorName).join(', ')}.</p>
           {/if}
           <div class="row">
-            <Button size="sm" variant="primary" disabled={!roleDirty || busy} onclick={saveRole} testid={TID.user.roleSave}>Enregistrer le rôle</Button>
+            <Button size="sm" variant="primary" disabled={!roleDirty || busy} onclick={saveRole} testid={TID.user.roleSave}>Enregistrer le grade</Button>
           </div>
         {/if}
         {#if self && user.coordinator_sector_ids.length}<p class="muted">{user.coordinator_sector_ids.map(sectorName).join(', ')}</p>{/if}
@@ -388,6 +396,9 @@
         <section class="actions">
           <h3>Actions</h3>
           <div class="buttons">
+            {#if user.status === 'pending' || user.status === 'rejected'}
+              <GradeSelect bind:value={approveRole} label="Grade à l’attribution" testid={TID.user.approveGrade} disabled={busy} />
+            {/if}
             {#if user.status === 'pending'}
               <span title={blocked ? APPROVE_BLOCKED : undefined}>
                 <Button variant="primary" size="sm" disabled={busy || blocked} onclick={() => decide('active')} testid={TID.user.approve}>Valider</Button>

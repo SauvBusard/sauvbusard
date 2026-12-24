@@ -5,6 +5,7 @@ import '../../core/api/models.dart';
 import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/qa/qa_id.dart';
+import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'security_banner.dart';
@@ -19,8 +20,11 @@ final securityEventsProvider = FutureProvider.autoDispose<List<SecurityEvent>>(
   retry: (_, _) => null,
 );
 
-String securityEventLabel(String kind) {
+String securityEventLabel(String kind, [String? role]) {
   final kinds = t.settings.journal.kinds;
+  if (kind == 'role_changed' && role != null && role.isNotEmpty) {
+    return kinds.role_changed_to(role: roleLabel(role));
+  }
   return switch (kind) {
     'registered' => kinds.registered,
     'approved' => kinds.approved,
@@ -179,7 +183,7 @@ class _EventRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = securityEventLabel(event.kind);
+    final label = securityEventLabel(event.kind, event.role);
     final mentionsAdmin = event.kind.endsWith('_by_admin') || event.kind == 'reset_code_issued';
     final reason = securityEventReason(event.reason);
     final lines = [

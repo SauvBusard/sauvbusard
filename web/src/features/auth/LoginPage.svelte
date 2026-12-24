@@ -3,6 +3,7 @@
   import { safeNext } from '../../app/match';
   import { href, navigate, router } from '../../app/router.svelte';
   import { ApiError, manager, problemMessage } from '../../lib/session/index.svelte';
+  import { isGradeRefusal } from '../../lib/session/problem';
   import Button from '../../lib/ui/Button.svelte';
   import Checkbox from '../../lib/ui/Checkbox.svelte';
   import AccountHint from '../../lib/ui/AccountHint.svelte';
@@ -10,6 +11,7 @@
   import TextField from '../../lib/ui/TextField.svelte';
   import AuthCard from './AuthCard.svelte';
   import ErrorLine from './ErrorLine.svelte';
+  import GradeRefused from './GradeRefused.svelte';
   import { TID } from './testids';
 
   let step = $state<'password' | 'mfa'>('password');
@@ -20,12 +22,14 @@
   let recovery = $state(false);
   let mfaToken = '';
   let busy = $state(false);
+  let refusedNow = $state(false);
   let error = $state<string | null>(null);
   let passwordInput = $state<HTMLInputElement>();
   let loginInput = $state<HTMLInputElement>();
   let codeInput = $state<HTMLInputElement>();
 
   const next = safeNext(new URLSearchParams(router.search).get('suite'));
+  const refused = $derived(refusedNow || new URLSearchParams(router.search).get('raison') === 'grade');
   const expired = $derived(new URLSearchParams(router.search).get('raison') === 'expiree');
 
   function done() {
@@ -50,6 +54,10 @@
         queueMicrotask(() => codeInput?.focus());
       } else done();
     } catch (err) {
+      if (isGradeRefusal(err)) {
+        refusedNow = true;
+        return;
+      }
       error = problemMessage(err);
       password = '';
       queueMicrotask(() => passwordInput?.focus());
@@ -73,6 +81,10 @@
       await manager.loginMfa(mfaToken, recovery ? value : value.replace(/\s/g, ''));
       done();
     } catch (err) {
+      if (isGradeRefusal(err)) {
+        refusedNow = true;
+        return;
+      }
       error = err instanceof ApiError && err.status === 401 && err.code !== 'mfa_invalid' ? 'Le délai de connexion a expiré : recommencez.' : problemMessage(err);
       if (err instanceof ApiError && err.status === 401 && err.code !== 'mfa_invalid') back();
       code = '';
@@ -90,8 +102,10 @@
   }
 </script>
 
-{#if step === 'password'}
-  <AuthCard title="Connexion" lead="Espace de travail des bénévoles et coordinateurs." testid={TID.login.screen}>
+{#if refused}
+  <GradeRefused />
+{:else if step === 'password'}
+  <AuthCard title="Connexion" lead="Espace de travail des bénévoles et responsables de secteur." testid={TID.login.screen}>
     <form onsubmit={submitPassword} novalidate>
       {#if expired}<p class="note">Votre session a expiré : reconnectez-vous pour continuer.</p>{/if}
       <ErrorLine message={error} />

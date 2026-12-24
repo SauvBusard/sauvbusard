@@ -43,7 +43,7 @@ test('P45 Rôles, accès réservé aux membres vérifiés et accès au bureau @w
     expect(mock.snapshotCalls).toEqual([])
   })
 
-  await step('P45.02', 'Observateur : /admin refusé, aucun JS d’administration', async () => {
+  await step('P45.02', 'Observateur confirmé : /admin refusé, aucun JS d’administration', async () => {
     await signIn(page, 'obs_alice')
     scripts.length = 0
     await page.goto('/admin')
@@ -52,7 +52,7 @@ test('P45 Rôles, accès réservé aux membres vérifiés et accès au bureau @w
   })
 
   const nest = mock.state.nests.find((n: { id: string }) => n.id === ids.nestBruno)
-  await step('P45.03', 'Observateur : le lieu-dit d’un nid trouve le nid', async () => {
+  await step('P45.03', 'Observateur confirmé : le lieu-dit d’un nid trouve le nid', async () => {
     await page.goto('/carte')
     await page.keyboard.press('Control+k')
     await T(page, 'palette.input').pressSequentially(nest.lieu_dit)
@@ -61,7 +61,7 @@ test('P45 Rôles, accès réservé aux membres vérifiés et accès au bureau @w
     await logout(page)
   })
 
-  await step('P45.04', 'Coordinatrice : le lieu-dit trouve le nid', async () => {
+  await step('P45.04', 'Responsable de secteur : le lieu-dit trouve le nid', async () => {
     await signIn(page, 'coord_chloe', { next: '/carte' })
     await page.keyboard.press('Control+k')
     await T(page, 'palette.input').pressSequentially(nest.lieu_dit)
@@ -69,13 +69,13 @@ test('P45 Rôles, accès réservé aux membres vérifiés et accès au bureau @w
     await page.keyboard.press('Escape')
   })
 
-  await step('P45.05', 'Coordinatrice : nid hors secteur exact, sans contact', async () => {
+  await step('P45.05', 'Responsable de secteur : nid hors secteur exact, sans contact', async () => {
     const outside = foreignFor('nests')[0] as Rec & { national_code: string }
     await page.goto(`/nids/${outside.id}`)
     await expect(T(page, 'nest.screen')).toContainText(outside.national_code)
     await expect(T(page, 'nest.screen')).toContainText(outside.lieu_dit!)
     await expect(T(page, 'minimap')).toHaveAttribute('aria-label', 'Position exacte du nid')
-    await expect(T(page, 'nest.export_exact')).toBeVisible()
+    await expect(T(page, 'nest.export_exact')).toHaveCount(0)
     await expect(T(page, 'nest.farmer_contact')).toHaveCount(0)
     await expect(T(page, 'nest.edit')).toHaveCount(0)
   })

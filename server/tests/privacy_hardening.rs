@@ -138,7 +138,7 @@ async fn public_export_bounds_are_whole_paris_days() {
     o["observed_at"] = json!("2026-05-20T14:37:00+02:00");
     let (s, _) = app.post("/observations", BOB, o).await;
     assert_eq!(s, StatusCode::CREATED);
-    let member = app.token(BOB);
+    let member = app.token(ADMIN);
     let mut seen = Vec::new();
     for from in [
         "2026-05-20T14:36:00%2B02:00",

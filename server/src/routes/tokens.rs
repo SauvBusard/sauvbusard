@@ -2,6 +2,7 @@ use crate::app::AppState;
 use crate::auth::accounts::confirm_identity;
 use crate::auth::extract::{ApiJson, AuthUser, MeUser};
 use crate::auth::pat;
+use crate::domain::actor::Role;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult, FieldError};
 use axum::Json;
@@ -83,6 +84,7 @@ pub async fn create(
     AuthUser(actor): AuthUser,
     ApiJson(req): ApiJson<CreateReq>,
 ) -> ApiResult<Response> {
+    actor.require_grade(Role::DataManager)?;
     super::security::throttle(&state, &actor.id)?;
     let name = req.name.trim().to_string();
     let days = req.expires_in_days.unwrap_or(DEFAULT_DAYS);

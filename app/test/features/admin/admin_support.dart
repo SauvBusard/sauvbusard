@@ -89,7 +89,7 @@ class AdminServer {
       userOf('u-pending-2', 'obs_sans_carte', card: 'missing'),
       userOf('u-active', 'obs_alice', status: 'active', card: 'verified'),
       userOf('u-suspended', 'obs_suspendu', status: 'suspended', reason: 'Test'),
-      userOf('u-coord', 'coord_chloe', status: 'active', role: 'coordinator', card: 'not_required'),
+      userOf('u-coord', 'coord_chloe', status: 'active', role: 'confirmed_observer', card: 'not_required'),
     ];
   }
 
@@ -154,11 +154,12 @@ class AdminServer {
           final data = options.data as Map;
           user['status'] = data['status'];
           user['status_reason'] = data['reason'];
+          if (data['role'] != null) user['role'] = data['role'];
           return (status: 200, body: user);
         case ('PUT', '/role'):
           final data = options.data as Map;
           user['role'] = data['role'];
-          user['coordinator_sector_ids'] = data['role'] == 'coordinator' ? data['sector_ids'] : <String>[];
+          user['coordinator_sector_ids'] = data['role'] == 'observer' ? <String>[] : data['sector_ids'];
           return (status: 204, body: null);
         case ('POST', '/membership-card/verify'):
           user['membership_card'] = cardOf('verified', verifiedBy: 'admin_dan');

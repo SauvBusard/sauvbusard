@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/device/file_sharer.dart';
 import 'package:sauvbusard/core/device/providers.dart';
+import 'package:sauvbusard/core/api/models.dart';
+import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/features/stats/stats_keys.dart';
 
 import '../map/map_test_support.dart';
@@ -345,7 +347,12 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final sharer = _CapturingSharer();
     await tester.pumpWidget(
-      appWith(db, _api, extra: [fileSharerProvider.overrideWithValue(sharer)]),
+      appWith(
+        db,
+        _api,
+        session: const SessionSignedIn(_manager),
+        extra: [fileSharerProvider.overrideWithValue(sharer)],
+      ),
     );
     await settle(tester);
     await tapKey(tester, 'shell.nav.stats');
@@ -438,6 +445,15 @@ void main() {
     await settle(tester);
     await tapKey(tester, 'shell.nav.stats');
     await reveal(tester, StatsKeys.exportsNotice);
+    expect(qa(StatsKeys.exportObservations), findsNothing);
+    expect(qa(StatsKeys.exportNests), findsNothing);
+    expect(
+      find.descendant(
+        of: qa(StatsKeys.exportsReserved),
+        matching: find.textContaining('réservés aux manageurs de données'),
+      ),
+      findsOneWidget,
+    );
     expect(
       find.descendant(
         of: qa(StatsKeys.exportsNotice),
@@ -466,10 +482,11 @@ void main() {
             );
           }
           if (o.path == '/me') {
-            return (status: 200, body: {...testUser.toJson(), 'status': 'active'});
+            return (status: 200, body: {..._manager.toJson(), 'status': 'active'});
           }
           return _api(o);
         },
+        session: const SessionSignedIn(_manager),
         extra: [fileSharerProvider.overrideWithValue(sharer)],
       ),
     );
@@ -482,3 +499,15 @@ void main() {
     await disposeApp(tester);
   });
 }
+
+const _manager = Me(
+  id: '018f0000-0000-7000-8000-000000000009',
+  pseudonym: 'gest_emma',
+  displayName: null,
+  role: 'data_manager',
+  locale: 'fr',
+  createdAt: null,
+  coordinatorSectorIds: [],
+  acceptedPrivacyPolicyVersion: '2026-12-01',
+  consentRequired: false,
+);

@@ -7,6 +7,7 @@ import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/db/db_provider.dart';
 import '../../core/device/providers.dart';
+import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'settings_keys.dart';
@@ -45,6 +46,8 @@ String securityBannerMessage(SecurityEvent event) {
     'mfa_disabled' => b.mfa_disabled(date: date),
     'suspended' => b.suspended(date: date),
     'content_moderated' => b.content_moderated(date: date),
+    _ when event.kind == 'role_changed' && (event.role ?? '').isNotEmpty =>
+      b.role_changed_to(role: roleLabel(event.role!), date: date),
     _ => b.role_changed(date: date),
   };
 }

@@ -1,5 +1,6 @@
 import type { Component } from 'svelte';
-import type { Me } from '../lib/session/types';
+import { gradeAtLeast } from '../lib/session/grades';
+import type { Me, Role } from '../lib/session/types';
 import type { SidebarGroup, SidebarItem } from '../lib/ui/Sidebar.svelte';
 import { SHELL } from './testids';
 import type { NavCount, NavGroup, RouteDef } from './types';
@@ -34,14 +35,17 @@ export interface PinnedView {
   icon: Component;
 }
 
+export function requiredGrade(def: RouteDef): Role {
+  return def.grade ?? (def.access === 'admin' ? 'admin' : 'confirmed_observer');
+}
+
 export function canSee(def: RouteDef, ctx: NavContext): boolean {
   if (def.redirect) return false;
   if (def.access === 'public') return true;
   if (!ctx.me) return false;
   if (ctx.blocked && !def.allowWhenBlocked) return false;
-  if (def.access === 'admin') return ctx.me.role === 'admin';
-  if (def.roles && !def.roles.includes(ctx.me.role)) return false;
-  return true;
+  if (def.allow && !def.allow(ctx.me)) return false;
+  return gradeAtLeast(ctx.me, requiredGrade(def));
 }
 
 function isActive(def: RouteDef, path: string): boolean {
