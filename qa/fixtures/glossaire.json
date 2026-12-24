@@ -285,7 +285,7 @@
       "CGT": {
         "label": "Cage-traîneau",
         "code": "CGT",
-        "help": "Cage grillagée posée sur le nid."
+        "help": "Protection complémentaire : cage sur patins posée sur le nid, que l'on peut faire glisser avec le nid pour l'éloigner de la zone à moissonner."
       },
       "CAG": {
         "label": "Cage sans fond ou carré grillagé (avant moisson)",
@@ -295,7 +295,7 @@
       "SA": {
         "label": "Système anti-verse",
         "code": "SA",
-        "help": "Dispositif du protocole national. Précisez dans les remarques si besoin."
+        "help": "Protection complémentaire : dispositif qui maintient debout les tiges autour du nid pour qu'elles ne se couchent pas dessus."
       },
       "DEG": {
         "label": "Nid déplacé et grillagé",
@@ -355,7 +355,7 @@
         "help": "Les œufs ont été comptés sur place."
       },
       "DED": {
-        "label": "Nombre déduit (ex. d'après les poussins)",
+        "label": "Nombre déduit (d'après les poussins, les coquilles…)",
         "code": "",
         "help": "Le nombre d'œufs est estimé sans les avoir vus."
       }
@@ -419,25 +419,25 @@
       "1": {
         "label": "Vu en période de nidification",
         "code": "1",
-        "help": "Oiseau observé pendant la saison de reproduction, dans un milieu favorable.",
+        "help": "Observation pendant la période de reproduction, dans un milieu favorable.",
         "group": "possible"
       },
       "2": {
         "label": "Parade ou défense du territoire",
         "code": "2",
-        "help": "Vols de parade, poursuites, oiseau qui défend un secteur.",
+        "help": "Comportement territorial : parade, poursuites, défense d'un secteur.",
         "group": "probable"
       },
       "3": {
         "label": "Cris d'alarme, oiseau agité",
         "code": "3",
-        "help": "Alarme ou comportement agité qui suggère un nid tout proche.",
+        "help": "Cris d'alarme ou autre comportement agité suggérant la présence d'un nid.",
         "group": "probable"
       },
       "4": {
         "label": "Construction du nid",
         "code": "4",
-        "help": "Transport de brindilles ou d'herbes, construction du nid.",
+        "help": "Transport de matériel (brindilles, herbes), construction du nid.",
         "group": "probable"
       },
       "5": {
@@ -449,25 +449,25 @@
       "6": {
         "label": "Adulte se posant sur un nid",
         "code": "6",
-        "help": "Un adulte rejoint un nid et s'y pose.",
+        "help": "Adulte gagnant un nid : il le rejoint et s'y pose.",
         "group": "certain"
       },
       "7": {
         "label": "Nid avec œufs",
         "code": "7",
-        "help": "Au moins un œuf vu dans le nid.",
+        "help": "Nid avec œuf(s) : au moins un œuf vu.",
         "group": "certain"
       },
       "8": {
         "label": "Nid avec poussins",
         "code": "8",
-        "help": "Au moins un poussin vu dans le nid.",
+        "help": "Nid avec poussin(s) : au moins un poussin vu.",
         "group": "certain"
       },
       "9": {
         "label": "Jeune volant",
         "code": "9",
-        "help": "Jeune de l'année qui vole déjà (nid non visité).",
+        "help": "Jeune de l'année qui vole déjà (juvénile volant).",
         "group": "certain"
       }
     }
