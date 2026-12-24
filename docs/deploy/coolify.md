@@ -129,6 +129,22 @@ Le premier build compile le serveur Rust, le module jpegli WebAssembly (image `e
 
 La CI (`ci.yml`, jobs `docker-compose` et `docker-build`) valide `docker-compose.yml` et construit les deux images quand `deploy/**`, un Dockerfile, le compose ou un fichier de verrouillage change, avant la fusion sur `main`.
 
+### 5 bis. Pendant un déploiement : coupure et mesure
+
+Coolify 4.7 ne sait pas faire de mise à jour progressive (rolling update) pour une ressource « Docker Compose » : `ApplicationDeploymentJob::rolling_update()` ne sert qu'aux ressources Dockerfile, image et Nixpacks. Pour un compose, la séquence est fixe : construction de toutes les images (l'ancienne pile continue de servir), puis arrêt de **tous** les anciens conteneurs (`docker stop --time=<délai Coolify>` puis `docker rm`, un par un), puis `docker compose up -d`. Chaque déploiement donne de nouveaux noms de conteneur (suffixe horodaté) : les six services sont recréés, même pour un changement qui ne touche qu'un service. Il n'existe pas de réglage pour garder un service en place ni pour démarrer le nouveau avant d'arrêter l'ancien ; la « Custom Start Command » remplace seulement `docker compose up -d`, après l'arrêt. Une vraie absence de coupure est donc impossible ici sans changer de mode de déploiement (par exemple un compose géré hors Coolify). Deux réplicas du serveur sont de toute façon exclus : SQLite n'a qu'un écrivain, et Litestream une seule source.
+
+Traefik n'envoie du trafic qu'aux conteneurs dont la sonde est `healthy` (un conteneur `starting` est ignoré, d'où la page « 503 This site is not available at the moment » de Coolify). La coupure va donc de l'arrêt de l'ancien conteneur à la première sonde réussie du nouveau. Ce qui la réduit, dans le dépôt :
+
+- **Arrêt immédiat** : le serveur traite `SIGTERM` (il n'écoutait que `SIGINT`, donc, comme PID 1, il ignorait `docker stop` et Docker le tuait au bout du délai de Coolify, 30 s par défaut). Il termine les requêtes en cours, attend au plus 10 s (`SHUTDOWN_DRAIN`) les connexions restantes, ferme le pool SQLite et sort. Les envois de vidéo interrompus reprennent côté app.
+- **Sonde rapide** : `start_interval: 1s` pendant `start_period` (Docker Engine 25 ou plus) sur `s3`, `server`, `backup` et `web`. Sans lui, la première sonde n'a lieu qu'après un `interval` entier (30 s pour `server`, 15 s pour `web`, 10 s pour `s3`), et la chaîne `s3` puis `s3-init` puis `db-restore` puis `server` cumulait ces attentes (environ une minute). `start_period` a été élargi pour que le démarrage lent d'une base à migrer ne compte pas comme échec.
+- **`s3-init`** réessaie chaque seconde au lieu de deux.
+
+Coupure attendue : `web` quelques secondes (création du conteneur puis première sonde à 1 s), `server` de l'ordre de 10 à 15 secondes (démarrage de Garage, `s3-init`, `db-restore`, migrations, première sonde). Le site et l'API ne sont pas coupés pour la même durée. Le site statique, une fois chargé dans le navigateur, continue de fonctionner : les requêtes de données qui échouent (réseau, 502, 503, 504) sont rejouées automatiquement (2, 4, 8, 16 puis 30 s, six fois au plus, uniquement en ligne et seulement pour les listes affichées), l'ancienne donnée reste affichée, et un 502, 503 ou 504 au renouvellement de session ne déconnecte plus. L'app mobile travaille hors ligne et synchronise ensuite.
+
+Réglage Coolify facultatif : **Advanced**, **Stop grace period** à 15 secondes. Il ne change rien tant que le serveur sort immédiatement sur `SIGTERM` ; il borne seulement l'attente d'un service qui ne répondrait plus.
+
+Mesurer : lancer `deploy/measure-downtime.sh 240` depuis un poste avant de déclencher le déploiement (une requête par seconde sur `https://bird.bb-bbb.com/healthz` et `https://api-bird.bb-bbb.com/api/v1/health`, `SITE_URL` et `API_URL` pour changer les cibles). Il affiche l'heure et le code HTTP de chaque sonde puis, à la fin, la durée approximative de coupure de chaque hôte. Comparer avec les journaux du déploiement dans Coolify (lignes « Removing old containers » puis « New container started »).
+
 ## 6. Premier démarrage
 
 1. **Deploy**. Suivre les logs : `s3-init` affiche `layout applied`, `key imported`, `bucket … ready` puis se termine ; `db-restore` affiche `no matching backups found` (base neuve) ; `server` devient sain.

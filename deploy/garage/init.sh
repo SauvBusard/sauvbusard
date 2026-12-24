@@ -9,8 +9,8 @@ retry() {
   n=0
   until "$@" >/dev/null 2>&1; do
     n=$((n + 1))
-    [ "$n" -ge 60 ] && { echo "giving up: $*" >&2; return 1; }
-    sleep 2
+    [ "$n" -ge 120 ] && { echo "giving up: $*" >&2; return 1; }
+    sleep 1
   done
 }
 
