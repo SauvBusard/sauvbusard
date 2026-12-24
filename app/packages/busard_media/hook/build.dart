@@ -109,6 +109,7 @@ void main(List<String> args) async {
       language: Language.cpp,
       std: 'c++17',
       cppLinkStdLib: targetOS == OS.android ? 'c++_static' : null,
+      libraries: const ['m'],
       optimizationLevel: OptimizationLevel.o2,
       trackDependencies: false,
       sources: [
