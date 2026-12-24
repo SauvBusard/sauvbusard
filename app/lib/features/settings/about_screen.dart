@@ -11,6 +11,8 @@ import 'settings_keys.dart';
 import 'settings_page.dart';
 
 const _emblemAsset = 'assets/brand/emblem.png';
+const _buildName = String.fromEnvironment('FLUTTER_BUILD_NAME', defaultValue: 'dev');
+const _buildNumber = String.fromEnvironment('FLUTTER_BUILD_NUMBER', defaultValue: '0');
 
 class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
@@ -49,6 +51,15 @@ class AboutScreen extends ConsumerWidget {
               t.shell.app_name,
               textAlign: TextAlign.center,
               style: sb.text.headline,
+            ),
+            const SizedBox(height: 4),
+            QaId(
+              SettingsKeys.aboutVersion,
+              child: Text(
+                s.version(version: '$_buildName ($_buildNumber)'),
+                textAlign: TextAlign.center,
+                style: sb.text.caption.copyWith(color: sb.colors.inkMuted),
+              ),
             ),
             const SizedBox(height: 16),
             Text(s.about_body, style: sb.text.body),

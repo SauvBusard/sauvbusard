@@ -311,10 +311,11 @@ void main() {
       expect(count, greaterThanOrEqualTo(5));
     });
 
-    await qaStep(tester, 'P33.20', 'À propos : contact publié', () async {
+    await qaStep(tester, 'P33.20', 'À propos : version de l\'app et contact publié', () async {
       await tapQa(tester, 'shell.nav.settings');
       await tapQa(tester, 'settings.about');
       await waitFor(tester, byQa('about.screen'));
+      await expectTextIn(tester, 'about.version', matches(RegExp(r'Version \S+ \(\d+\)')));
       await expectTextIn(tester, 'about.support_contact', contains('support@example.test'));
     });
     qaFinish();
