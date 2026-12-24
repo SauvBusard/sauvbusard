@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
-import '../../core/ui/share_feedback.dart';
+import '../../core/ui/save_feedback.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'png_export.dart';
@@ -355,7 +355,7 @@ class _StatsCardState extends ConsumerState<StatsCard> {
       ),
     );
     if (bytes == null || !mounted) return;
-    await shareFile(
+    await saveFile(
       context,
       ref,
       filename: 'stats-${widget.def.name}-${widget.year}.png',

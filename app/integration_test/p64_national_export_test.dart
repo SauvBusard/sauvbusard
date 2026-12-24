@@ -61,9 +61,9 @@ void main() {
       await waitFor(tester, byQa('nests.national_export.sector.$sector'));
       await tapQa(tester, 'nests.national_export.sector.$sector');
       await tapQa(tester, 'nests.national_export.submit');
-      await waitFor(tester, byQa('share.done'));
-      await expectTextIn(tester, 'share.done', contains('nids_2026.xlsx'));
-      expect(fileSharer(tester).shared, contains('nids_2026.xlsx'));
+      await waitFor(tester, byQa('file.saved'));
+      await expectTextIn(tester, 'file.saved', contains('nids_2026.xlsx'));
+      expect(fileSaver(tester).saved, contains('nids_2026.xlsx'));
       final file = await waitSharedFile(tester, 'nids_2026.xlsx');
       final bytes = file.readAsBytesSync();
       expect(bytes.sublist(0, 2), [0x50, 0x4B]);
@@ -81,7 +81,7 @@ void main() {
     });
 
     await qaStep(tester, 'P64.06', 'Saison sans nid', () async {
-      final before = fileSharer(tester).shared.length;
+      final before = fileSaver(tester).saved.length;
       await waitToastGone(tester);
       await revealQa(tester, 'stats.export_national');
       await tapQa(tester, 'stats.export_national');
@@ -89,7 +89,7 @@ void main() {
       await enterQa(tester, 'nests.national_export.season', '1999');
       await tapQa(tester, 'nests.national_export.submit');
       await expectTextIn(tester, 'nests.national_export.error', contains('Aucun nid pour ces critères.'));
-      expect(fileSharer(tester).shared.length, before);
+      expect(fileSaver(tester).saved.length, before);
     });
 
     await qaStep(tester, 'P64.07', 'Hors ligne', () async {

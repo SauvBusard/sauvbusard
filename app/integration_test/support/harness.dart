@@ -19,7 +19,7 @@ import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/device/clock.dart';
 import 'package:sauvbusard/core/device/connectivity_service.dart';
 import 'package:sauvbusard/core/device/external_navigator.dart';
-import 'package:sauvbusard/core/device/file_sharer.dart';
+import 'package:sauvbusard/core/device/file_saver.dart';
 import 'package:sauvbusard/core/device/location_service.dart';
 import 'package:sauvbusard/core/device/offline_http_client.dart';
 import 'package:sauvbusard/core/device/photo_source.dart';
@@ -105,8 +105,8 @@ RecordingExternalNavigator externalNavigator(WidgetTester tester) =>
     readProvider(tester, externalNavigatorProvider)
         as RecordingExternalNavigator;
 
-FakeFileSharer fileSharer(WidgetTester tester) =>
-    readProvider(tester, fileSharerProvider) as FakeFileSharer;
+FakeFileSaver fileSaver(WidgetTester tester) =>
+    readProvider(tester, fileSaverProvider) as FakeFileSaver;
 
 FakePhotoSource photoSource(WidgetTester tester) =>
     readProvider(tester, photoSourceProvider) as FakePhotoSource;

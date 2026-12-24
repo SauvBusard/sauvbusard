@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show ScaffoldMessenger, ScaffoldMessengerState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/db/database.dart';
-import 'package:sauvbusard/core/device/file_sharer.dart';
+import 'package:sauvbusard/core/device/file_saver.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/auth/session.dart';
@@ -13,20 +13,18 @@ import 'package:sauvbusard/features/stats/stats_keys.dart';
 
 import '../map/map_test_support.dart';
 
-class _CapturingSharer implements FileSharer {
+class _CapturingSharer implements FileSaver {
   final files = <String, Uint8List>{};
 
   @override
-  Future<void> shareBytes({
+  Future<bool> saveBytes({
     required String filename,
     required Uint8List bytes,
     required String mimeType,
   }) async {
     files[filename] = bytes;
+    return true;
   }
-
-  @override
-  Future<void> purge() async => files.clear();
 }
 
 Map<String, dynamic> _totals({int pairs = 12, int success = 5, double? rate = 0.625}) => {
@@ -351,7 +349,7 @@ void main() {
         db,
         _api,
         session: const SessionSignedIn(_manager),
-        extra: [fileSharerProvider.overrideWithValue(sharer)],
+        extra: [fileSaverProvider.overrideWithValue(sharer)],
       ),
     );
     await settle(tester);
@@ -487,7 +485,7 @@ void main() {
           return _api(o);
         },
         session: const SessionSignedIn(_manager),
-        extra: [fileSharerProvider.overrideWithValue(sharer)],
+        extra: [fileSaverProvider.overrideWithValue(sharer)],
       ),
     );
     await settle(tester);

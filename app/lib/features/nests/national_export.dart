@@ -11,7 +11,7 @@ import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
-import '../../core/ui/share_feedback.dart';
+import '../../core/ui/save_feedback.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'nests_keys.dart';
@@ -209,8 +209,13 @@ class _NationalExportSheetState extends ConsumerState<NationalExportSheet> {
       );
       if (!mounted) return;
       final navigator = Navigator.of(context);
-      await shareFile(context, ref, filename: file.filename, bytes: file.bytes, mimeType: file.mimeType);
-      if (navigator.canPop()) navigator.pop();
+      final saved = await saveFile(context, ref, filename: file.filename, bytes: file.bytes, mimeType: file.mimeType);
+      if (!mounted) return;
+      if (saved && navigator.canPop()) {
+        navigator.pop();
+      } else {
+        setState(() => _busy = false);
+      }
     } on ApiException catch (e) {
       if (isMembershipDenial(e)) {
         await ref.read(sessionProvider.notifier).membershipDenied();
