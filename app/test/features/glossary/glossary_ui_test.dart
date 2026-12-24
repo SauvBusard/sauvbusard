@@ -167,7 +167,7 @@ void main() {
     expect(_texts(tester, qa('${NestsKeys.formLayingCode}.option.OBS')), ['Œufs vus et comptés']);
     expect(
       _texts(tester, qa('${NestsKeys.formLayingCode}.option.DED')),
-      ['Nombre déduit (ex. d\'après les poussins)'],
+      ['Nombre déduit (d\'après les poussins, les coquilles…)'],
     );
     await disposeApp(tester);
   });

@@ -15,7 +15,7 @@
   "help_glossary": "Voir le glossaire",
   "laying_code_labels(map)": {
     "OBS": "Œufs vus et comptés",
-    "DED": "Nombre déduit (ex. d'après les poussins)"
+    "DED": "Nombre déduit (d'après les poussins, les coquilles…)"
   },
   "field_help(map)": {
     "sheet_type": "« Nid » dès que vous avez vu au moins un œuf ou un poussin. Sinon « Couple cantonné » : un couple reste sur le même secteur (parades, apports de proies), mais aucun œuf ni poussin n'a été vu.",
@@ -175,9 +175,9 @@
     "habitat.ROS": "",
     "habitat.AUT": "",
     "protection_method.NON": "Rien n'a été posé ni fait.",
-    "protection_method.CGT": "Cage grillagée posée sur le nid.",
+    "protection_method.CGT": "Protection complémentaire : cage sur patins posée sur le nid, que l'on peut faire glisser avec le nid pour l'éloigner de la zone à moissonner.",
     "protection_method.CAG": "Grillage posé autour du nid avant la moisson ; la machine contourne le carré.",
-    "protection_method.SA": "Dispositif du protocole national. Précisez dans les remarques si besoin.",
+    "protection_method.SA": "Protection complémentaire : dispositif qui maintient debout les tiges autour du nid pour qu'elles ne se couchent pas dessus.",
     "protection_method.DEG": "Le nid est déplacé de quelques mètres, puis entouré de grillage.",
     "protection_method.DEP": "Le nid est déplacé de quelques mètres, hors du passage de la machine.",
     "protection_method.JAL": "Piquets plantés près du nid pour le repérer, sans enclos.",
@@ -200,15 +200,15 @@
     "date_precision.before": "",
     "date_precision.after": "",
     "breeding_index.0": "Observation en dehors de la saison de reproduction.",
-    "breeding_index.1": "Oiseau observé pendant la saison de reproduction, dans un milieu favorable.",
-    "breeding_index.2": "Vols de parade, poursuites, oiseau qui défend un secteur.",
-    "breeding_index.3": "Alarme ou comportement agité qui suggère un nid tout proche.",
-    "breeding_index.4": "Transport de brindilles ou d'herbes, construction du nid.",
+    "breeding_index.1": "Observation pendant la période de reproduction, dans un milieu favorable.",
+    "breeding_index.2": "Comportement territorial : parade, poursuites, défense d'un secteur.",
+    "breeding_index.3": "Cris d'alarme ou autre comportement agité suggérant la présence d'un nid.",
+    "breeding_index.4": "Transport de matériel (brindilles, herbes), construction du nid.",
     "breeding_index.5": "Le mâle apporte une proie et la passe à la femelle, souvent en vol.",
-    "breeding_index.6": "Un adulte rejoint un nid et s'y pose.",
-    "breeding_index.7": "Au moins un œuf vu dans le nid.",
-    "breeding_index.8": "Au moins un poussin vu dans le nid.",
-    "breeding_index.9": "Jeune de l'année qui vole déjà (nid non visité)."
+    "breeding_index.6": "Adulte gagnant un nid : il le rejoint et s'y pose.",
+    "breeding_index.7": "Nid avec œuf(s) : au moins un œuf vu.",
+    "breeding_index.8": "Nid avec poussin(s) : au moins un poussin vu.",
+    "breeding_index.9": "Jeune de l'année qui vole déjà (juvénile volant)."
   },
   "term_names(map)": {
     "cantonne": "Couple cantonné",

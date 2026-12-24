@@ -187,7 +187,7 @@ test('P40 Fiche de nid au bureau @web-mock', async ({ page, mock, step, context 
 
   await step('P40.13', 'Fiche complète : comptage des œufs en deux choix clairs, aide sous chaque champ', async () => {
     await expect(T(page, 'nest.form.laying_code.OBS').locator('xpath=..')).toContainText('Œufs vus et comptés')
-    await expect(T(page, 'nest.form.laying_code.DED').locator('xpath=..')).toContainText('Nombre déduit (ex. d\'après les poussins)')
+    await expect(T(page, 'nest.form.laying_code.DED').locator('xpath=..')).toContainText('Nombre déduit (d\'après les poussins, les coquilles…)')
     const form = T(page, 'nest.form')
     await expect(form).not.toContainText(/\b(OBS|DED)\b/)
     await expect(form).toContainText('Nombre d\'œufs : comment le savez-vous ?')

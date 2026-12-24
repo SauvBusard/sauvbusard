@@ -33,7 +33,7 @@ describe('form spec', () => {
     expect(HARVEST_PRECISIONS.map((c) => c.label_fr)).toEqual(['Date exacte', 'Moisson avant cette date', 'Moisson après cette date']);
     expect(LAYING_CODES).toEqual([
       { code: 'OBS', label_fr: 'Œufs vus et comptés' },
-      { code: 'DED', label_fr: "Nombre déduit (ex. d'après les poussins)" },
+      { code: 'DED', label_fr: "Nombre déduit (d'après les poussins, les coquilles…)" },
     ]);
   });
 });
