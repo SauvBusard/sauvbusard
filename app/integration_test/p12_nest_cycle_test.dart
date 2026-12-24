@@ -499,6 +499,11 @@ void main() {
       () async {
         await tapQa(tester, nestKey);
         await waitFor(tester, byQa('nest_detail.screen'));
+        photoSource(tester).failNextWith = StateError('défaut simulé');
+        await tapQa(tester, 'nest_detail.photo.add');
+        await tapQa(tester, 'nest_detail.photo.source.gallery');
+        await waitFor(tester, byQa('nest_detail.toast'));
+        await expectTextIn(tester, 'nest_detail.toast', contains('Code : pick-StateError'));
         await tapQa(tester, 'nest_detail.photo.add');
         await tapQa(tester, 'nest_detail.photo.source.gallery');
         await revealQa(tester, 'nest_detail.photo.0');

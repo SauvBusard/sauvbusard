@@ -52,6 +52,13 @@ class BusardMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventC
                 )
             }
             "transcode" -> transcoder.transcode(TranscodeRequest.from(call), result)
+            "deviceInfo" -> result.success(
+                mapOf(
+                    "model" to "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+                    "os" to "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+                    "abis" to android.os.Build.SUPPORTED_ABIS.joinToString(","),
+                ),
+            )
             "cancel" -> {
                 transcoder.cancel()
                 result.success(null)

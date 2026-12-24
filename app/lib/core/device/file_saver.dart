@@ -36,6 +36,7 @@ class FakeFileSaver implements FileSaver {
 
   final String? artifactsDir;
   final List<String> saved = [];
+  Uint8List? lastBytes;
   bool cancel = false;
   Object? failure;
 
@@ -49,6 +50,7 @@ class FakeFileSaver implements FileSaver {
     if (error != null) throw error;
     if (cancel) return false;
     saved.add(filename);
+    lastBytes = bytes;
     final dir = artifactsDir;
     if (dir != null) {
       final target = Directory('$dir/files');

@@ -6,6 +6,10 @@ import 'package:busard_media/busard_media.dart';
 import 'package:flutter/services.dart';
 
 import '../db/daos.dart';
+import '../diagnostics/diagnostic_journal.dart';
+import '../diagnostics/scrub.dart';
+
+export '../diagnostics/scrub.dart' show scrubDiagnostic;
 
 enum PhotoOrigin { camera, gallery }
 
@@ -128,13 +132,6 @@ ImageIntakeException intakeFromPickerError(Object error, PhotoOrigin origin) {
   );
 }
 
-final _pathLike = RegExp(r'(file://)?/[^\s,;)\]]+');
-
-String scrubDiagnostic(String text) {
-  final clean = text.replaceAll(_pathLike, '<chemin>').replaceAll(RegExp(r'\s+'), ' ');
-  return clean.length > 200 ? '${clean.substring(0, 200)}…' : clean;
-}
-
 class PickedPhoto {
   const PickedPhoto({required this.bytes, required this.name, this.decoder = 'raw'});
 
@@ -156,6 +153,7 @@ class PhotoIntake {
       Duration(milliseconds: 2000),
     ],
     this.onDiagnostic,
+    this.onTrace,
     this.wait = Future.delayed,
   });
 
@@ -164,6 +162,7 @@ class PhotoIntake {
   final int maxRawBytes;
   final List<Duration> retryDelays;
   final DiagnosticSink? onDiagnostic;
+  final DiagnosticSink? onTrace;
   final Future<void> Function(Duration delay) wait;
 
   static const _rasterFormats = {'jpeg', 'png', 'webp', 'gif', 'bmp', 'tiff'};
@@ -215,6 +214,9 @@ class PhotoIntake {
     ImageNormalizeException? nativeError;
     try {
       final image = await normalizer.normalize(path, maxLongSide: maxLongSide);
+      onTrace?.call(
+        'intake ok fmt=$format size=$length ${image.sourceWidth}x${image.sourceHeight} -> ${image.width}x${image.height} out=${image.bytes.length} decoder=${image.decoder}',
+      );
       return PickedPhoto(bytes: image.bytes, name: name, decoder: image.decoder);
     } on ImageNormalizeException catch (e) {
       nativeError = e;
@@ -249,13 +251,14 @@ class PhotoIntake {
 }
 
 class ImageDiagnostics {
-  ImageDiagnostics(this._kv, {DateTime Function()? now}) : _now = now ?? DateTime.now;
+  ImageDiagnostics(this._kv, {DateTime Function()? now, this._journal}) : _now = now ?? DateTime.now;
 
   static const prefKey = 'diag_images';
   static const maxEntries = 8;
 
   final KvDao _kv;
   final DateTime Function() _now;
+  final DiagnosticJournal? _journal;
 
   Future<List<String>> recent() async {
     final raw = await _kv.pref(prefKey);
@@ -272,6 +275,7 @@ class ImageDiagnostics {
     final list = [...await recent(), '$stamp ${scrubDiagnostic(entry)}'];
     final kept = list.length > maxEntries ? list.sublist(list.length - maxEntries) : list;
     await _kv.setPref(prefKey, jsonEncode(kept));
+    await _journal?.record('image', entry);
   }
 
   Future<void> recordFailure(ImageIntakeException e) => record(e.summary);

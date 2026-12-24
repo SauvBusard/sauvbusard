@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:busard_media/busard_media.dart';
+
 import '../../app/app_config.dart';
+import '../diagnostics/diagnostic_journal.dart';
+import '../diagnostics/fake_device_info.dart';
 import '../db/db_provider.dart';
 import 'clock.dart';
 import 'connectivity_service.dart';
@@ -32,14 +36,27 @@ final locationServiceProvider = Provider<LocationService>((ref) {
   return const GeolocatorLocationService();
 });
 
+final diagnosticJournalProvider = Provider<DiagnosticJournal>(
+  (ref) => DiagnosticJournal(ref.watch(kvDaoProvider)),
+);
+
+final deviceInfoProvider = Provider<DeviceInfoSource>((ref) {
+  if (ref.watch(appConfigProvider).fakeDevice) return const FakeDeviceInfo();
+  return const MethodChannelDeviceInfo();
+});
+
 final imageDiagnosticsProvider = Provider<ImageDiagnostics>(
-  (ref) => ImageDiagnostics(ref.watch(kvDaoProvider)),
+  (ref) => ImageDiagnostics(
+    ref.watch(kvDaoProvider),
+    journal: ref.watch(diagnosticJournalProvider),
+  ),
 );
 
 final photoIntakeProvider = Provider<PhotoIntake>((ref) {
   final diagnostics = ref.watch(imageDiagnosticsProvider);
   return PhotoIntake(
     onDiagnostic: (entry) => unawaited(diagnostics.record(entry)),
+    onTrace: (entry) => unawaited(ref.read(diagnosticJournalProvider).record('image', entry)),
   );
 });
 

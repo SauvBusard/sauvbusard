@@ -69,6 +69,8 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     onVideoProgress: (id, progress) =>
         ref.read(videoUploadProgressProvider.notifier).update(id, progress),
     onTermsRequired: () => ref.read(sessionProvider.notifier).refreshMe(),
+    onDiagnostic: (entry) =>
+        unawaited(ref.read(diagnosticJournalProvider).record('sync', entry)),
   );
   ref.onDispose(service.dispose);
   return service;

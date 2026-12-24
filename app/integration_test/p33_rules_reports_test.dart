@@ -318,6 +318,22 @@ void main() {
       await expectTextIn(tester, 'about.version', matches(RegExp(r'Version \S+ \(\d+\)')));
       await expectTextIn(tester, 'about.support_contact', contains('support@example.test'));
     });
+
+    await qaStep(tester, 'P33.21', 'À propos : export du journal de diagnostic', () async {
+      final before = fileSaver(tester).saved.length;
+      await tapQa(tester, 'about.diagnostic_export');
+      await waitFor(tester, byQa('file.saved'));
+      expect(fileSaver(tester).saved.length, before + 1);
+      expect(fileSaver(tester).saved.last, matches(RegExp(r'^sauvbusard-diagnostic-\d{8}-\d{4}\.txt$')));
+      final text = String.fromCharCodes(fileSaver(tester).lastBytes!);
+      expect(text, contains('Version :'));
+      expect(text, contains('Appareil :'));
+    });
+
+    await qaStep(tester, 'P33.22', 'À propos : copie du journal de diagnostic', () async {
+      await tapQa(tester, 'about.diagnostic_copy');
+      await waitFor(tester, byQa('diagnostic.copied'));
+    });
     qaFinish();
   });
 }

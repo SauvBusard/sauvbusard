@@ -49,6 +49,11 @@ abstract final class SettingsKeys {
   static const aboutLicenses = 'about.licenses';
   static const aboutVersion = 'about.version';
   static const aboutSupportContact = 'about.support_contact';
+  static const diagnosticExport = 'about.diagnostic_export';
+  static const diagnosticCopy = 'about.diagnostic_copy';
+  static const diagnosticCopied = 'diagnostic.copied';
+  static const diagnosticSheetExport = 'diagnostic.sheet.export';
+  static const diagnosticSheetCopy = 'diagnostic.sheet.copy';
 
   static const deleteScreen = 'delete.screen';
   static const deleteModeAnonymise = 'delete.mode.anonymise';

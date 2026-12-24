@@ -102,7 +102,7 @@ Format : n° | action humaine | résultat visible attendu | clé(s). « (test) �
 |---|---|---|---|
 | 1 | Mauvais mot de passe | « Pseudonyme ou mot de passe incorrect » | `auth.error` |
 | 2 | Bon mot de passe | Pseudonyme et mot de passe dans un même groupe d'autoremplissage, indices `username` et `password` ; étape réussie | `auth.login.password`, `auth.login.email`, `auth.login.submit`, `shell.nav.map` |
-| 3 | Se connecter avec un compte à re-consentir | Étape réussie | `consent.screen` |
+| 3 | Se déconnecter : « Diagnostic » sur l'écran de connexion exporte le journal avant toute connexion ; se connecter avec un compte à re-consentir | Fichier `sauvbusard-diagnostic-*.txt` enregistré (`file.saved`), puis « Journal copié » ; étape réussie | `auth.login.diagnostic`, `diagnostic.sheet.export`, `diagnostic.sheet.copy`, `diagnostic.copied`, `file.saved`, `consent.screen` |
 | 4 | Accepter la nouvelle politique | `consent.screen` absent | `consent.accept`, `shell.nav.map` |
 
 ### P03 Saisie complète avec photo retouchée — app
@@ -248,7 +248,7 @@ Connecté `obs_alice`.
 | 14 | Valeur inhabituelle : 12 œufs | « Valeur inhabituelle » | `nest_form.eggs_count`, `nest_form.warning`, `nest_form.save` |
 | 14b | Puces de saut, dates vides, aile hors table | « Non renseignée » ; « Hors de la table » | `nest_form.species`, `nest_form.pair_found_on`, `nest_form.eggs_count`, `nest_form.chicks_max`, `nest_form.protection_method`, `nest_form.male_identity`, `nest_form.farmer_agreement`, `nest_form.remarks`, `nest_form.jump.<id>`, `nest_form.jump.dates`, `nest_form.nest_found_on`, `nest_form.jump.farmer`, `nest_detail.chick.add`, `chick_form.screen`, `chick_form.wing_mm`, `chick_form.age_preview`, `nest_detail.screen` |
 | 15 | Filtres de la liste des nids | Étape réussie | `shell.nav.nests`, `nests.filter.all`, `nests.filter.<id>`, `nests.filter.active`, `nests.filtered_empty`, `nests.filter.done` |
-| 16 | Photo de nid : ajouter puis supprimer | « Photo mise à la corbeille » | `nest_detail.screen`, `nest_detail.photo.add`, `nest_detail.photo.source.gallery`, `nest_detail.photo.0`, `nest_detail.photo.0.delete`, `nest_detail.photo.confirm`, `nest_detail.toast` |
+| 16 | Photo de nid : un échec inattendu affiche l'étape et « Code : pick-StateError », puis ajouter puis supprimer | « Code : pick-StateError » ; « Photo mise à la corbeille » | `nest_detail.screen`, `nest_detail.photo.add`, `nest_detail.photo.source.gallery`, `nest_detail.photo.0`, `nest_detail.photo.0.delete`, `nest_detail.photo.confirm`, `nest_detail.toast` |
 | 16b | Photo de nid : annuler la suppression | Étape réussie | `nest_detail.undo`, `nest_detail.photo.0` |
 | 17 | Visite : supprimer puis annuler | Étape réussie | `nest_detail.visit.0`, `nest_detail.visit.delete.0`, `nest_detail.item_delete.confirm`, `nest_detail.undo` |
 
@@ -453,6 +453,8 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 4 | API : formats et dimensions refusés | Étape réussie | — |
 | 5 | Six photos au plus | « 6 photos maximum » ; `capture.photo.add` absent | `capture.fab`, `capture.screen`, `capture.photo.limit`, `capture.save`, `capture.saved` |
 | 6 | Galerie : capture PNG à zone transparente et JPEG pivoté par EXIF acceptés ; PDF et fichier vide refusés ; appareil photo refusé | Vignettes ajoutées sans message ; pour le PDF et le fichier vide `capture.photo.error` propose « Appareil photo » et rien n'est ajouté ; pour l'appareil refusé il propose « Galerie » ; une photo de la galerie s'ajoute ensuite | `shell.nav.mine`, `capture.fab`, `capture.screen`, `capture.photo.add`, `capture.photo.source.gallery`, `capture.photo.source.camera`, `capture.photo.error`, `capture.photo.thumb.0` |
+| 7 | Échec inattendu du sélecteur | `capture.photo.error` : « La sélection de la photo a échoué » et « Code : pick-StateError », jamais la seule phrase « Cette photo n'a pas pu être lue » | `capture.photo.add`, `capture.photo.source.gallery`, `capture.photo.error` |
+| 8 | Le journal de diagnostic garde l'étape et le type d'erreur | Entrée `pick-StateError`, aucun chemin de fichier | — |
 
 ### P28 Validation de compte — app
 
@@ -559,6 +561,8 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 18 | API : 21e signalement refusé | Étape réussie | — |
 | 19 | Administrateur : bandeau de signalements | Étape réussie | `admin.reports_banner` |
 | 20 | À propos : version de l'app et contact publié | « Version » suivie du numéro et du build ; « support@example.test » | `shell.nav.settings`, `settings.about`, `about.screen`, `about.version`, `about.support_contact` |
+| 21 | À propos : exporter le journal de diagnostic | Fichier `sauvbusard-diagnostic-AAAAMMJJ-HHMM.txt` enregistré (version, appareil) ; `file.saved` | `about.diagnostic_export`, `file.saved` |
+| 22 | À propos : copier le journal de diagnostic | « Journal copié » | `about.diagnostic_copy`, `diagnostic.copied` |
 
 ### P52 Carte d'adhérent LPO — app
 
@@ -566,7 +570,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 |---|---|---|---|
 | 1 | Inscription sans carte : création impossible | Étape réussie | `auth.login.screen`, `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.consent`, `auth.register.rules`, `auth.register.card`, `auth.register.submit` |
 | 2 | Prendre la carte en photo | Étape réussie | `auth.register.card.camera`, `auth.register.card.preview`, `auth.register.submit` |
-| 2b | Image refusée par le téléphone (HEIC) choisie dans la galerie | « son format n'est pas pris en charge » et « Prendre une photo » proposé ; l'aperçu précédent et le bouton « Créer mon compte » restent | `auth.register.card.change`, `auth.register.card.gallery`, `auth.register.card.error`, `auth.register.card.preview`, `auth.register.submit` |
+| 2b | Image refusée par le téléphone (HEIC) choisie dans la galerie | « son format n'est pas pris en charge », « Prendre une photo » proposé et « Code : pick-unsupportedFormat » ; lien « Diagnostic » ; l'aperçu précédent et le bouton « Créer mon compte » restent | `auth.register.card.change`, `auth.register.card.gallery`, `auth.register.card.error`, `auth.register.card.preview`, `auth.register.submit`, `auth.register.card.diagnostic` |
 | 2c | Reprendre avec l'appareil | Message effacé, aperçu | `auth.register.card.change`, `auth.register.card.camera`, `auth.register.card.error`, `auth.register.card.preview` |
 | 2d | Galerie : capture PNG à zone transparente, JPEG pivoté par EXIF, PDF, fichier vide | PNG et JPEG acceptés (aperçu, aucun message) ; PDF « n'est pas une image » ; fichier vide « le fichier reçu est vide » ; l'appareil photo rétablit l'aperçu | `auth.register.card.change`, `auth.register.card.gallery`, `auth.register.card.camera`, `auth.register.card.error`, `auth.register.card.preview` |
 | 3 | Retoucher : pivoter puis terminer | Étape réussie | `auth.register.card.edit`, `photo_editor.rotate`, `photo_editor.done`, `auth.register.card.preview` |
@@ -1669,6 +1673,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : aide IA pour le SQL réservée aux membres, guide copiable, exemples ouverts dans l'éditeur, copie de l'erreur, configurations MCP, `/llms.txt`, `/llms-full.txt`, `/ai/schema.json` | P55 |
 | Serveur MCP local : jeton personnel, schéma, coordonnées exactes, requête SQL en lecture seule, modification de ses données avec aperçu, confirmation et `etag`, refus d'un jeton en lecture seule, corbeille et restauration, révocation et purge du cache (manuel) | P58 |
 | Carte d'adhérent LPO : envoi à l'inscription et après, retouche, états, visionneuse administrateur, validation refusée sans carte, demande de nouvelle carte, remplacement, vérification, bandeau, confidentialité, effacement avec le compte | P01, P28, P36, P51, P52 |
+| Échec de photo nommé par étape avec ligne « Code », journal de diagnostic exporté ou copié (À propos, écran de connexion, inscription) ; la chaîne image complète tourne aussi en build release sur émulateur Android API 26 et 34 (job « Android device », `.github/workflows/android-device.yml`) | P02, P12, P27, P33, P52 |
 | Réception des images sur tout appareil : décodeur de la plateforme puis moteur puis Dart, HEIC, AVIF, WebP, PNG transparent, EXIF, CMYK, document ou fichier vide nommés avec l'autre route, diagnostic joint au signalement (app) ; décodage navigateur, repli `<img>`, reconnaissance au contenu (site) | P27, P41, P51, P52 |
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
 | Journées de terrain : commune de départ, carte du jour, estimation des km (avec et sans commune), saisie, hors ligne, doublon, covoiturage passager non compté, corbeille, totaux de saison, effort par secteur (coordinateur, admin), statut salarié, export CSV, confidentialité | P68, P69 |

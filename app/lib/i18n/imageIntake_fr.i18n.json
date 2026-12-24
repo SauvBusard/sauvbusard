@@ -9,5 +9,12 @@
   "not_downloaded": "Cette photo n'est pas encore sur le téléphone (elle est peut-être stockée en ligne). Ouvrez-la d'abord dans votre galerie pour la télécharger, puis réessayez, ou utilisez « $other ».",
   "camera_denied": "L'accès à l'appareil photo est refusé. Autorisez-le dans les réglages du téléphone, ou utilisez « $other ».",
   "no_camera": "Aucune application d'appareil photo n'est disponible sur ce téléphone. Utilisez « $other ».",
-  "picker_failed": "La sélection de l'image a échoué. Réessayez, ou utilisez « $other »."
+  "picker_failed": "La sélection de l'image a échoué. Réessayez, ou utilisez « $other ».",
+  "stage_pick": "La sélection de la photo a échoué. Réessayez, ou utilisez « $other ».",
+  "stage_read": "Le fichier de la photo n'a pas pu être lu. Réessayez, ou utilisez « $other ».",
+  "stage_decode": "Cette photo n'a pas pu être décodée. Réessayez, ou utilisez « $other ».",
+  "stage_edit": "La retouche de la photo a échoué. Réessayez sans la modifier, ou utilisez « $other ».",
+  "stage_encode": "La photo n'a pas pu être préparée pour l'envoi. Réessayez, ou utilisez « $other ».",
+  "stage_save": "La photo n'a pas pu être enregistrée sur le téléphone. Vérifiez l'espace de stockage, puis réessayez.",
+  "code": "Code : $code"
 }

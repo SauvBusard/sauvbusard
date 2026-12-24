@@ -3,15 +3,18 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/device/photo_failure.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'capture_keys.dart';
 import 'media/capture_media.dart';
+import 'media/image_intake_text.dart';
 
 const brightnessRange = 50.0;
 const _minCropFraction = 0.1;
@@ -26,8 +29,8 @@ ColorFilter brightnessFilter(double percent) {
   ]);
 }
 
-class _EditJob {
-  const _EditJob({
+class PhotoEditJob {
+  const PhotoEditJob({
     required this.photo,
     this.turns = 0,
     this.crop,
@@ -40,7 +43,7 @@ class _EditJob {
   final double brightness;
 }
 
-DecodedPhoto _applyEdits(_EditJob job) {
+DecodedPhoto applyPhotoEdits(PhotoEditJob job) {
   var image = img.Image.fromBytes(
     width: job.photo.width,
     height: job.photo.height,
@@ -86,16 +89,16 @@ Future<ui.Image> _imageOf(DecodedPhoto photo) {
   return completer.future;
 }
 
-class PhotoEditorScreen extends StatefulWidget {
+class PhotoEditorScreen extends ConsumerStatefulWidget {
   const PhotoEditorScreen({super.key, required this.source});
 
   final DecodedPhoto source;
 
   @override
-  State<PhotoEditorScreen> createState() => _PhotoEditorScreenState();
+  ConsumerState<PhotoEditorScreen> createState() => _PhotoEditorScreenState();
 }
 
-class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
+class _PhotoEditorScreenState extends ConsumerState<PhotoEditorScreen> {
   late DecodedPhoto _photo = widget.source;
   ui.Image? _image;
   int _turns = 0;
@@ -104,6 +107,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
   bool _cropping = false;
   bool _busy = false;
   bool _failed = false;
+  String? _failureCode;
   Rect _crop = const Rect.fromLTRB(0.1, 0.1, 0.9, 0.9);
 
   @override
@@ -118,8 +122,24 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
     super.dispose();
   }
 
+  void _fail(Object error, StackTrace stack) {
+    final failure = recordImageFailure(ref, error, stage: PhotoStage.edit, stack: stack);
+    if (mounted) {
+      setState(() {
+        _failed = true;
+        _failureCode = failure.code;
+      });
+    }
+  }
+
   Future<void> _show(DecodedPhoto photo) async {
-    final image = await _imageOf(photo);
+    final ui.Image image;
+    try {
+      image = await _imageOf(photo);
+    } on Object catch (e, stack) {
+      _fail(e, stack);
+      return;
+    }
     if (!mounted) {
       image.dispose();
       return;
@@ -132,15 +152,15 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
     old?.dispose();
   }
 
-  Future<DecodedPhoto?> _run(_EditJob job) async {
+  Future<DecodedPhoto?> _run(PhotoEditJob job) async {
     setState(() {
       _busy = true;
       _failed = false;
     });
     try {
-      return await compute(_applyEdits, job);
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      return await compute(applyPhotoEdits, job);
+    } catch (e, stack) {
+      _fail(e, stack);
       return null;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -151,7 +171,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
 
   Future<void> _bakeTurns() async {
     if (_turns == 0) return;
-    final result = await _run(_EditJob(photo: _photo, turns: _turns));
+    final result = await _run(PhotoEditJob(photo: _photo, turns: _turns));
     if (result == null || !mounted) return;
     await _show(result);
     if (mounted) setState(() => _turns = 0);
@@ -169,7 +189,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
       return;
     }
     final result = await _run(
-      _EditJob(
+      PhotoEditJob(
         photo: _photo,
         crop: [_crop.left, _crop.top, _crop.right, _crop.bottom],
       ),
@@ -185,7 +205,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
       return;
     }
     final result = await _run(
-      _EditJob(photo: _photo, turns: _turns, brightness: _brightness),
+      PhotoEditJob(photo: _photo, turns: _turns, brightness: _brightness),
     );
     if (result != null && mounted) context.pop(result);
   }
@@ -310,7 +330,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
               Padding(
                 padding: EdgeInsets.fromLTRB(sb.margin, 8, sb.margin, 0),
                 child: Text(
-                  t.photoEditor.error,
+                  '${t.photoEditor.error}\n${t.imageIntake.code(code: _failureCode ?? 'edit-Error')}',
                   style: sb.text.bodySmall.copyWith(
                     color: const Color(0xFFFFB4AB),
                   ),

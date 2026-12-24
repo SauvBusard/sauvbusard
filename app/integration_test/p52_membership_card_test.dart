@@ -61,6 +61,8 @@ void main() {
       await waitFor(tester, byQa('auth.register.card.error'));
       await expectTextIn(tester, 'auth.register.card.error', contains('son format n\'est pas pris en charge'));
       await expectTextIn(tester, 'auth.register.card.error', contains('Prendre une photo'));
+      await expectTextIn(tester, 'auth.register.card.error', contains('Code : pick-unsupportedFormat'));
+      await revealQa(tester, 'auth.register.card.diagnostic');
       await revealQa(tester, 'auth.register.card.preview');
       expect(await enabled(tester, 'auth.register.submit'), isTrue);
     });
