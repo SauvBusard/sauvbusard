@@ -9,6 +9,7 @@ import '../core/auth/session.dart';
 import '../core/brand/partner_logo.dart';
 import '../core/device/providers.dart';
 import '../core/sync/sync_engine.dart';
+import '../core/update/in_app_updater.dart';
 import '../core/ui/offline_strip.dart';
 import '../core/ui/sync_status_chip.dart';
 import '../core/ui/ui.dart';
@@ -32,6 +33,9 @@ abstract final class ShellKeys {
   static const adminPendingBanner = 'shell.admin_pending_banner';
   static const adminReportsBanner = 'admin.reports_banner';
   static const adminBannerDismiss = 'shell.admin_banner.dismiss';
+  static const updateReady = 'shell.update_ready';
+  static const updateRestart = 'shell.update_restart';
+  static const updateDismiss = 'shell.update_dismiss';
 }
 
 const _tabPaths = ['/map', '/mine', '/nests', '/stats'];
@@ -82,6 +86,14 @@ class _AppShellState extends ConsumerState<AppShell> {
   bool _adminDismissed = false;
 
   bool get _onMap => widget.location == '/map';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(appUpdateReadyProvider.notifier).check();
+    });
+  }
 
   @override
   void dispose() {
@@ -177,6 +189,24 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
+  SbNotice? _updateNotice() {
+    if (!ref.watch(appUpdateReadyProvider)) return null;
+    final controller = ref.read(appUpdateReadyProvider.notifier);
+    return SbNotice(
+      message: t.shell.update_ready,
+      kind: SbNoticeKind.success,
+      qaKey: ShellKeys.updateReady,
+      action: SbNoticeAction(
+        label: t.shell.update_restart,
+        onTap: controller.restart,
+        qaKey: ShellKeys.updateRestart,
+      ),
+      onDismiss: controller.dismiss,
+      dismissLabel: t.shell.update_later,
+      dismissQaKey: ShellKeys.updateDismiss,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final online = ref.watch(onlineProvider).value ?? true;
@@ -232,7 +262,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ],
                 ),
                 SbNoticeStack(
-                  notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _adminNotice(user)],
+                  notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _updateNotice(), _adminNotice(user)],
                 ),
                 if (_onMap) const FirstStepsBanner(),
                 Expanded(child: widget.child),

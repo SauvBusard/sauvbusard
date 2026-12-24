@@ -74,3 +74,5 @@ L'APK des GitHub Releases est signé avec la clé d'envoi du projet. Si l'app es
 ## Mises à jour
 
 Obtainium vérifie périodiquement les nouvelles releases et propose la mise à jour. Les préversions (release marquée « pre-release ») sont ignorées tant que « Inclure les préversions » est désactivé.
+
+Les mises à jour intégrées à l'app (API In-App Updates de Google Play) ne concernent que l'installation depuis Google Play : avec Obtainium, elles sont ignorées sans message.
