@@ -114,7 +114,7 @@ Connecté `obs_alice`.
 | 1 | Ouvrir « + Observation » | « GPS » ; « 10:00 » | `capture.fab`, `capture.screen`, `capture.location.summary`, `capture.datetime` |
 | 2 | Espèce : Busard cendré | « Busard cendré » | `capture.species`, `capture.species.option.pygargus` |
 | 3 | Sexe : Mâle | « Mâle » | `capture.sex`, `capture.sex.option.male` |
-| 4 | Comportement : le champ compact affiche le choix courant ; le toucher ouvre une feuille avec la liste groupée (« Passage de proie » avec sa description, « Nid avec poussins ») ; un toucher choisit « Passage de proie » et ferme la feuille | « Passage de proie · 5 » dans le champ, jamais le numéro seul ; « Observation sensible : visible des seuls membres vérifiés » | `capture.behaviour`, `capture.behaviour.sheet`, `capture.sensitive_hint`, `capture.behaviour.option.5`, `capture.behaviour.option.8` |
+| 4 | Comportement : le champ compact affiche le choix courant ; le toucher ouvre une feuille avec la liste groupée (« Passage de proie », « Nid avec poussins », libellés seuls sans description) ; un toucher choisit « Passage de proie » et ferme la feuille | « Passage de proie · 5 » dans le champ, jamais le numéro seul ; « Observation sensible : visible des seuls membres vérifiés » | `capture.behaviour`, `capture.behaviour.sheet`, `capture.sensitive_hint`, `capture.behaviour.option.5`, `capture.behaviour.option.8` |
 | 5 | Marquage : Lu | Étape réussie | `capture.tag_status`, `capture.wing_tag_code`, `capture.ring_number`, `capture.tag_status.option.read` |
 | 6 | Saisir marque r12 et bague FRP-0001 | Étape réussie | `capture.wing_tag_code`, `capture.ring_number` |
 | 7 | Mélanique et effectif 3 | Étape réussie | `capture.melanistic`, `capture.count.inc`, `capture.count` |

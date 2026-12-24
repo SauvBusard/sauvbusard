@@ -224,7 +224,7 @@ void main() {
     final five = _texts(tester, qa('${CaptureKeys.behaviour}.option.5'));
     expect(five.first, 'Passage de proie');
     expect(five.last, '5');
-    expect(five.length, 3);
+    expect(five, ['Passage de proie', '5']);
     expect(_texts(tester, qa('${CaptureKeys.behaviour}.option.none')).first, 'Hors période de nidification');
     await tester.tap(qa('${CaptureKeys.behaviour}.option.7'));
     await settle(tester);

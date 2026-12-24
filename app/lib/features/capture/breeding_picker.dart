@@ -137,7 +137,6 @@ class _Row extends StatelessWidget {
     final c = sb.colors;
     final fg = selected ? c.onSelected : c.ink;
     final muted = selected ? c.onSelected : c.inkMuted;
-    final help = breedingHelp(index);
     final row = SbPressable(
       onTap: onTap,
       haptic: true,
@@ -163,14 +162,7 @@ class _Row extends StatelessWidget {
             SbIcon(sbBreedingIcon(index) ?? SbIcons.speciesUnknown, size: 28, color: fg),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(breedingLabel(index), style: sb.text.label.copyWith(color: fg)),
-                  if (help.isNotEmpty)
-                    Text(help, style: sb.text.bodySmall.copyWith(color: muted)),
-                ],
-              ),
+              child: Text(breedingLabel(index), style: sb.text.label.copyWith(color: fg)),
             ),
             const SizedBox(width: 8),
             if (index >= codes.sensitiveBreedingIndex)
