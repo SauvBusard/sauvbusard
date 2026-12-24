@@ -77,15 +77,15 @@ Vérifier : `https://github.com/SauvBusard/sauvbusard/rules` liste le ruleset `m
 
 Vérifier : le menu affiche « GitHub Actions ». Le site public (`site/`) est publié par le workflow « Pages » à l'adresse `https://sauvbusard.github.io/sauvbusard/`.
 
-## 6. Environnement `release` (avec approbation)
+## 6. Environnement `release` (sans approbation)
 
 1. Ouvrir `https://github.com/SauvBusard/sauvbusard/settings/environments/new`.
 2. Nom : `release`. « Configure environment ».
-3. Cocher « Required reviewers », saisir `basilelt`, « Save protection rules ». Décocher « Prevent self-review » (le propriétaire est le seul relecteur).
+3. Ne pas cocher « Required reviewers » : le propriétaire est le seul à lancer les releases, une approbation ne ferait qu'envoyer des notifications.
 4. « Deployment branches and tags » : « Selected branches and tags » > « Add deployment branch or tag rule » > `main`.
 5. Ajouter les secrets et variables d'environnement (étape 7).
 
-Chaque lancement d'un workflow de release attendra l'approbation : onglet Actions > l'exécution > « Review deployments » > cocher `release` > « Approve and deploy ».
+Un workflow de release lancé depuis `main` démarre sans approbation ; l'environnement reste réservé à la branche `main`.
 
 ## 7. Secrets et variables
 
