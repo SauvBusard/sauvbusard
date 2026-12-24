@@ -150,6 +150,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            app/android/**/*.gradle*
+            app/android/**/gradle-wrapper.properties
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -216,8 +220,18 @@ jobs:
         working-directory: app
         run: |
           flags=(--release --build-name="$VERSION" --build-number="$BUILD_NUMBER" --dart-define=BUSARD_API_URL="$API_BASE_URL")
-          flutter build appbundle "${flags[@]}"
-          flutter build apk "${flags[@]}"
+          set -o pipefail
+          build() {
+            flutter build appbundle "${flags[@]}" && flutter build apk "${flags[@]}"
+          }
+          for attempt in 1 2 3; do
+            build 2>&1 | tee "$RUNNER_TEMP/build.log" && break
+            if [ "$attempt" -eq 3 ] || ! grep -qE 'HTTP 429|Too Many Requests|Read timed out|Connection reset' "$RUNNER_TEMP/build.log"; then
+              exit 1
+            fi
+            echo "::warning::transient network error resolving dependencies, retry $attempt"
+            sleep $((attempt * 60))
+          done
 
       - name: Collect artifacts
         working-directory: app/build/app/outputs
