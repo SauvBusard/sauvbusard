@@ -58,6 +58,7 @@ dependencies:
   intl: ^0.20.3
   crypto: ^3.0.8
   video_player: ^2.14.1
+  in_app_update: ^5.0.0
 
 dev_dependencies:
   flutter_test:

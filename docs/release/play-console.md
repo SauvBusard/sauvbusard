@@ -76,3 +76,13 @@ Vérifier : lancer « Release — apps » avec `play_track=internal` ; l'étape 
 ## 6. Promotion
 
 « Tests internes » > « Promouvoir la release » > « Tests fermés » ou « Production ». Pour un compte développeur personnel récent, Google peut exiger un test fermé avec un minimum de testeurs pendant une durée minimale avant la production : suivre ce que la console affiche (non vérifié ici). Avant la première production : relire la fiche, les captures et la déclaration de sécurité des données avec le propriétaire, puis « Envoyer pour examen ».
+
+## 7. Mises à jour dans l'app (In-App Updates)
+
+L'app interroge l'API In-App Updates de Google Play une fois au démarrage, après connexion. Si une version plus récente est disponible pour le testeur, Google Play propose la mise à jour ; elle se télécharge en arrière-plan (flux « flexible ») puis l'app affiche « Mise à jour prête » avec « Redémarrer ». Si Play signale une priorité de mise à jour de 4 ou plus, le flux « immédiat » (plein écran) est utilisé.
+
+- Déclencheur : un `versionCode` supérieur à celui installé, publié sur la piste à laquelle le testeur est inscrit (tests internes, fermés ou production). Une release encore en brouillon ou non déployée n'est pas proposée. La priorité (0 à 5) se règle par release via l'API Google Play Developer (`inAppUpdatePriority`), pas dans la console ; sans réglage elle vaut 0.
+- Délai : Google Play met parfois plusieurs heures à propager une nouvelle version ; ouvrir la fiche de l'app dans le Play Store accélère la prise en compte.
+- Impossible à tester sur une version installée autrement (APK GitHub, Obtainium, débogage, build QA) : l'API échoue, l'app l'ignore sans rien afficher. Le seul test réel est : installer la version N depuis la piste interne, publier N+1 sur la même piste, rouvrir l'app.
+- Obtainium et SideStore gardent leur propre mécanisme (voir `docs/install/`).
+
