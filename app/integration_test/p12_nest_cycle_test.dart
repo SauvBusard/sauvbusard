@@ -172,7 +172,7 @@ void main() {
       await expectTextIn(
         tester,
         'nest_form.laying_code.option.DED',
-        contains('Nombre déduit (ex. d\'après les poussins)'),
+        contains('Nombre déduit (d\'après les poussins, les coquilles…)'),
       );
       const bare = {
         'NID',

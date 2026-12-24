@@ -90,9 +90,9 @@ Règles d'affichage : libellé courant en premier ; dans les formulaires de nid,
 | Code stocké | Avant (app) | Avant (site) | Nouveau libellé | Code affiché en petit | Aide |
 |---|---|---|---|---|---|
 | `NON` | Pas d'intervention | Pas d'intervention | Aucune protection | NON | Rien n'a été posé ni fait. |
-| `CGT` | Cage-traîneau | Cage-traîneau | Cage-traîneau | CGT | Cage grillagée posée sur le nid. |
+| `CGT` | Cage-traîneau | Cage-traîneau | Cage-traîneau | CGT | Protection complémentaire : cage sur patins posée sur le nid, que l'on peut faire glisser avec le nid pour l'éloigner de la zone à moissonner. |
 | `CAG` | Cage sans fond | Cage sans fond / carré grillagé avant moisson | Cage sans fond ou carré grillagé (avant moisson) | CAG | Grillage posé autour du nid avant la moisson ; la machine contourne le carré. |
-| `SA` | Système anti-verse | Système anti-verse | Système anti-verse | SA | Dispositif du protocole national. Précisez dans les remarques si besoin. |
+| `SA` | Système anti-verse | Système anti-verse | Système anti-verse | SA | Protection complémentaire : dispositif qui maintient debout les tiges autour du nid pour qu'elles ne se couchent pas dessus. |
 | `DEG` | Déplacement + grillage | Déplacement + grillage | Nid déplacé et grillagé | DEG | Le nid est déplacé de quelques mètres, puis entouré de grillage. |
 | `DEP` | Déplacement | Déplacement | Nid déplacé | DEP | Le nid est déplacé de quelques mètres, hors du passage de la machine. |
 | `JAL` | Jalons | Jalons | Jalons seuls | JAL | Piquets plantés près du nid pour le repérer, sans enclos. |
@@ -109,7 +109,7 @@ Règles d'affichage : libellé courant en premier ; dans les formulaires de nid,
 | Code stocké | Avant (app) | Avant (site) | Nouveau libellé | Code affiché en petit | Aide |
 |---|---|---|---|---|---|
 | `OBS` | OBS | Observé | Œufs vus et comptés | — | Les œufs ont été comptés sur place. |
-| `DED` | DED | Déduit | Nombre déduit (ex. d'après les poussins) | — | Le nombre d'œufs est estimé sans les avoir vus. |
+| `DED` | DED | Déduit | Nombre déduit (d'après les poussins, les coquilles…) | — | Le nombre d'œufs est estimé sans les avoir vus. |
 
 ## Bague ou marque (adultes) (`adult_identity`)
 
@@ -144,15 +144,15 @@ Avant : sélecteur à numéros 0 à 9, sens visible seulement via « ? » (app :
 | Code stocké | Avant (app) | Avant (app, court) | Nouveau libellé | Code affiché en petit | Groupe | Aide |
 |---|---|---|---|---|---|---|
 | `0` | Hors reproduction | Hors reproduction | Hors période de nidification | 0 | none | Observation en dehors de la saison de reproduction. |
-| `1` | Observation pendant la période de reproduction dans un milieu favorable | Milieu favorable | Vu en période de nidification | 1 | possible | Oiseau observé pendant la saison de reproduction, dans un milieu favorable. |
-| `2` | Comportement territorial (parade) | Parade | Parade ou défense du territoire | 2 | probable | Vols de parade, poursuites, oiseau qui défend un secteur. |
-| `3` | Cris d'alarme ou autre comportement agité suggérant la présence d'un nid | Cris d'alarme | Cris d'alarme, oiseau agité | 3 | probable | Alarme ou comportement agité qui suggère un nid tout proche. |
-| `4` | Transport de matériel, construction de nid | Construction de nid | Construction du nid | 4 | probable | Transport de brindilles ou d'herbes, construction du nid. |
+| `1` | Observation pendant la période de reproduction dans un milieu favorable | Milieu favorable | Vu en période de nidification | 1 | possible | Observation pendant la période de reproduction, dans un milieu favorable. |
+| `2` | Comportement territorial (parade) | Parade | Parade ou défense du territoire | 2 | probable | Comportement territorial : parade, poursuites, défense d'un secteur. |
+| `3` | Cris d'alarme ou autre comportement agité suggérant la présence d'un nid | Cris d'alarme | Cris d'alarme, oiseau agité | 3 | probable | Cris d'alarme ou autre comportement agité suggérant la présence d'un nid. |
+| `4` | Transport de matériel, construction de nid | Construction de nid | Construction du nid | 4 | probable | Transport de matériel (brindilles, herbes), construction du nid. |
 | `5` | Passage de proie | Passage de proie | Passage de proie | 5 | certain | Le mâle apporte une proie et la passe à la femelle, souvent en vol. |
-| `6` | Adulte gagnant un nid | Adulte gagnant un nid | Adulte se posant sur un nid | 6 | certain | Un adulte rejoint un nid et s'y pose. |
-| `7` | Nid avec œuf(s) | Nid avec œuf(s) | Nid avec œufs | 7 | certain | Au moins un œuf vu dans le nid. |
-| `8` | Nid avec poussin(s) | Nid avec poussin(s) | Nid avec poussins | 8 | certain | Au moins un poussin vu dans le nid. |
-| `9` | Juvénile volant (pour nid non visité) | Juvénile volant | Jeune volant | 9 | certain | Jeune de l'année qui vole déjà (nid non visité). |
+| `6` | Adulte gagnant un nid | Adulte gagnant un nid | Adulte se posant sur un nid | 6 | certain | Adulte gagnant un nid : il le rejoint et s'y pose. |
+| `7` | Nid avec œuf(s) | Nid avec œuf(s) | Nid avec œufs | 7 | certain | Nid avec œuf(s) : au moins un œuf vu. |
+| `8` | Nid avec poussin(s) | Nid avec poussin(s) | Nid avec poussins | 8 | certain | Nid avec poussin(s) : au moins un poussin vu. |
+| `9` | Juvénile volant (pour nid non visité) | Juvénile volant | Jeune volant | 9 | certain | Jeune de l'année qui vole déjà (juvénile volant). |
 
 ## Autres mots
 
@@ -169,10 +169,12 @@ Avant : sélecteur à numéros 0 à 9, sens visible seulement via « ? » (app :
 | `insee` | Code INSEE | Code officiel à 5 caractères de la commune, utilisé par la base nationale. Il apparaît en petit sur la fiche, pour les experts. |
 | `table_cebc` | Table d'âge (CEBC Chizé) | Table de croissance du Centre d'études biologiques de Chizé : elle relie la longueur de l'aile pliée à l'âge du poussin. |
 
-## À confirmer avec le responsable
+## Décisions
 
-- `CGT` Cage-traîneau et `SA` Système anti-verse : aide volontairement générale, le fonctionnement exact n'est pas décrit dans les sources du dépôt.
-- `date_precision` `before` / `after` : lu comme « la moisson a eu lieu avant / après la date notée ».
-- `laying_code` `DED` : « déduit » lu comme « nombre d'œufs estimé sans les avoir vus (d'après les poussins, les coquilles…) ».
-- Indice de nidification : regroupement possible (1), probable (2 à 4), certaine (5 à 9) repris des codes atlas (le passage de proie compte comme un nourrissage) ; 0 = hors nidification.
-- `release_site` : aucun code national abrégé connu, rien n'est affiché en petit.
+Arrêtées le 2026-12-24 d'après les listes du classeur national.
+
+- `CGT` Cage-traîneau et `SA` Système anti-verse : protections complémentaires de la liste nationale (à côté des jalons, de la bande-abri, de la clôture électrique, des bottes de paille…). Cage-traîneau : cage sur patins posée sur le nid, que l'on peut faire glisser avec le nid pour l'éloigner de la zone à moissonner. Système anti-verse : dispositif qui maintient debout les tiges autour du nid pour qu'elles ne se couchent pas dessus.
+- `date_precision` (liste nationale Exacte / Avant / Apres) : « Date exacte », « Moisson avant cette date » (déjà moissonné à cette date), « Moisson après cette date » (encore sur pied à cette date).
+- `laying_code` (liste nationale OBS / DED) : `DED` = « Nombre déduit (d'après les poussins, les coquilles…) ».
+- Indice de nidification : possible (1), probable (2 à 4), certaine (5 à 9), comme les codes de l'atlas européen (transport de proie, adulte gagnant un nid, œufs, poussins, jeune volant = certaine ; construction du nid = probable) ; 0 = hors nidification. Chaque description reprend le libellé national 1 à 9.
+- `release_site` : le classeur national n'a pas d'abréviation, rien n'est affiché en petit.
