@@ -2878,7 +2878,10 @@ paths:
     post:
       tags: [admin]
       operationId: createSector
-      description: Admin. Recomputes `sector_id` of all observations and nests.
+      description: |
+        Admin with a 2FA session. Recomputes `sector_id` of all observations and nests. Send either `source` (the zone is built by the server as the union of drawn shapes,
+        départements and communes) or a ready `geometry` (GeoJSON import). Overlapping sectors: the one created first keeps the shared nests and observations.
+        Communes need `geo.api.gouv.fr` : 503 `geo_unavailable` when it does not answer.
       requestBody:
         required: true
         content:
@@ -2892,6 +2895,91 @@ paths:
               schema: { $ref: '#/components/schemas/SectorFeature' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/GeoUnavailable' }
+
+  /sectors/preview:
+    post:
+      tags: [admin]
+      operationId: previewSector
+      description: |
+        Admin with a 2FA session. Computes the zone of a `source` without saving: resulting geometry, area, nests and observations that would belong to the sector
+        (after the overlap rule), and the other sectors it overlaps. `sector_id` is the sector being edited (its own rank is kept).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              properties:
+                source: { $ref: '#/components/schemas/SectorSource' }
+                sector_id: { type: [string, 'null'] }
+      responses:
+        '200':
+          description: Preview
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SectorPreview' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/GeoUnavailable' }
+
+  /sectors/departements:
+    get:
+      tags: [admin]
+      operationId: listSectorDepartements
+      description: Admin with a 2FA session. The 96 métropolitan départements that can make a sector (official boundary embedded with the server).
+      responses:
+        '200':
+          description: Départements sorted by code
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, name, region_name]
+                      properties:
+                        code: { type: string }
+                        name: { type: string }
+                        region_name: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /sectors/communes:
+    get:
+      tags: [admin]
+      operationId: searchSectorCommunes
+      description: |
+        Admin with a 2FA session. Searches communes by name or by 5-digit postal code (`geo.api.gouv.fr`, called by the server; at most 20 results, empty below 2 characters).
+        503 `geo_unavailable` when the service does not answer.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Communes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, name, postal_codes]
+                      properties:
+                        code: { type: string, description: INSEE code }
+                        name: { type: string }
+                        postal_codes: { type: array, items: { type: string } }
+                        departement_code: { type: [string, 'null'] }
+                        departement_name: { type: [string, 'null'] }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/GeoUnavailable' }
 
   /sectors/{id}:
     parameters:
@@ -2899,7 +2987,9 @@ paths:
     put:
       tags: [admin]
       operationId: putSector
-      description: Admin. Recomputes sector membership.
+      description: |
+        Admin with a 2FA session. With `source` or `geometry`: replaces the zone and recomputes sector membership (the sector keeps its rank for the overlap rule).
+        With `name` only: renames, nothing else changes.
       requestBody:
         required: true
         content:
@@ -2912,6 +3002,8 @@ paths:
             application/geo+json:
               schema: { $ref: '#/components/schemas/SectorFeature' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/GeoUnavailable' }
     delete:
       tags: [admin]
       operationId: deleteSector
@@ -3580,6 +3672,11 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Invalid:
       description: Validation failed (`validation`, `invalid_transition`, `consent_version_mismatch`, `too_many_changes`), details in `errors`
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    GeoUnavailable:
+      description: '`geo_unavailable`: the boundary service (`geo.api.gouv.fr`) does not answer; `detail` is a French sentence for the admin'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -5097,10 +5194,65 @@ components:
         coordinates: { type: array }
     SectorInput:
       type: object
-      required: [name, geometry]
+      required: [name]
+      description: '`source` wins over `geometry`; on PUT, `name` alone renames.'
       properties:
         name: { type: string, maxLength: 128 }
         geometry: { $ref: '#/components/schemas/GeoJsonPolygon' }
+        source: { $ref: '#/components/schemas/SectorSource' }
+    SectorSource:
+      type: object
+      description: How the zone is built (the sector zone is the union of the parts). In requests only `code` of départements and communes is read; names come back from the official data.
+      properties:
+        drawn:
+          type: array
+          maxItems: 50
+          description: Drawn shapes, each a ring of at least 3 `[lon, lat]` points (not repeated at the end)
+          items:
+            type: array
+            minItems: 3
+            maxItems: 5000
+            items: { type: array, items: { type: number }, minItems: 2, maxItems: 2 }
+        departements:
+          type: array
+          items: { $ref: '#/components/schemas/CodeName' }
+        communes:
+          type: array
+          maxItems: 300
+          items: { $ref: '#/components/schemas/CodeName' }
+        imported:
+          description: Geometry imported from a GeoJSON file
+          oneOf:
+            - { $ref: '#/components/schemas/GeoJsonPolygon' }
+            - { type: 'null' }
+    CodeName:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    SectorPreview:
+      type: object
+      required: [geometry, source, zone_label, area_km2, nest_count, observation_count, overlaps]
+      properties:
+        geometry: { $ref: '#/components/schemas/GeoJsonPolygon' }
+        source: { $ref: '#/components/schemas/SectorSource' }
+        zone_label: { type: string }
+        area_km2: { type: number }
+        nest_count: { type: integer, description: 'Non-deleted nests that would belong to the sector (after the overlap rule)' }
+        observation_count: { type: integer }
+        overlaps:
+          type: array
+          items:
+            type: object
+            required: [id, name, area_km2, other_wins, nest_count, observation_count]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              area_km2: { type: number }
+              other_wins: { type: boolean, description: 'True when the other sector was created first and keeps the shared part' }
+              nest_count: { type: integer, description: 'Nests in the shared part' }
+              observation_count: { type: integer }
     SectorFeature:
       type: object
       required: [type, id, geometry, properties]
@@ -5110,7 +5262,7 @@ components:
         geometry: { $ref: '#/components/schemas/GeoJsonPolygon' }
         properties:
           type: object
-          required: [name, coordinator_pseudonyms, season_year, season_nest_count]
+          required: [name, coordinator_pseudonyms, season_year, season_nest_count, zone_label]
           properties:
             name: { type: string }
             season_year: { type: integer, description: 'Current season: year of the server clock in Europe/Paris time' }
@@ -5118,6 +5270,12 @@ components:
             coordinator_pseudonyms:
               type: array
               items: { type: string }
+            zone_label: { type: string, description: 'Plain-language zone, for example « Département : Meuse + Communes : Nancy, Toul » or « Zone importée (GeoJSON) »' }
+            source:
+              description: Admin only. How the zone was built; null for an imported GeoJSON.
+              oneOf:
+                - { $ref: '#/components/schemas/SectorSource' }
+                - { type: 'null' }
     SectorCollection:
       type: object
       required: [type, features]

@@ -1,6 +1,7 @@
 import { api } from '../../lib/api';
 import { GRADE_LABEL } from '../../lib/session/grades';
 import type { MembershipCard, MembershipCardReason, MembershipCardState, Role } from '../../lib/session/types';
+import type { Geometry, ZoneSource } from './zone';
 
 export type AccountStatus = 'pending' | 'active' | 'rejected' | 'suspended';
 export type DeadKind = 'inactive' | 'pending_stale' | 'never_synced';
@@ -128,8 +129,48 @@ export interface AuditEntry {
 export interface SectorFeature {
   type: 'Feature';
   id: string;
-  geometry: { type: 'Polygon'; coordinates: number[][][] };
-  properties: { name: string; coordinator_pseudonyms: string[]; season_year: number; season_nest_count: number };
+  geometry: Geometry;
+  properties: {
+    name: string;
+    coordinator_pseudonyms: string[];
+    season_year: number;
+    season_nest_count: number;
+    zone_label: string;
+    source?: ZoneSource | null;
+  };
+}
+
+export interface ZoneOverlap {
+  id: string;
+  name: string;
+  area_km2: number;
+  other_wins: boolean;
+  nest_count: number;
+  observation_count: number;
+}
+
+export interface ZonePreview {
+  geometry: Geometry;
+  source: ZoneSource;
+  zone_label: string;
+  area_km2: number;
+  nest_count: number;
+  observation_count: number;
+  overlaps: ZoneOverlap[];
+}
+
+export interface DepartementItem {
+  code: string;
+  name: string;
+  region_name: string;
+}
+
+export interface CommuneItem {
+  code: string;
+  name: string;
+  postal_codes: string[];
+  departement_code: string | null;
+  departement_name: string | null;
 }
 
 export interface SectorCollection {
@@ -166,9 +207,14 @@ export const setNationalVolunteerId = (id: string, value: string | null) =>
   api<AdminUser>(`/admin/users/${id}/national-volunteer-id`, { method: 'PUT', body: { national_volunteer_id: value } });
 export type { MembershipCardReason, MembershipCardState };
 export const getSectors = (signal?: AbortSignal) => api<SectorCollection>('/sectors', { signal });
-export const createSector = (name: string, geometry: SectorFeature['geometry']) => api<SectorFeature>('/sectors', { method: 'POST', body: { name, geometry } });
-export const putSector = (id: string, name: string, geometry: SectorFeature['geometry']) =>
-  api<SectorFeature>(`/sectors/${id}`, { method: 'PUT', body: { name, geometry } });
+export const createSector = (name: string, geometry: Geometry) => api<SectorFeature>('/sectors', { method: 'POST', body: { name, geometry } });
+export const createZoneSector = (name: string, source: ZoneSource) => api<SectorFeature>('/sectors', { method: 'POST', body: { name, source } });
+export const putZoneSector = (id: string, name: string, source: ZoneSource) => api<SectorFeature>(`/sectors/${id}`, { method: 'PUT', body: { name, source } });
+export const renameSector = (id: string, name: string) => api<SectorFeature>(`/sectors/${id}`, { method: 'PUT', body: { name } });
+export const previewZone = (source: ZoneSource, sectorId: string | null, signal?: AbortSignal) =>
+  api<ZonePreview>('/sectors/preview', { method: 'POST', body: { source, sector_id: sectorId }, signal });
+export const getDepartements = (signal?: AbortSignal) => api<{ items: DepartementItem[] }>('/sectors/departements', { signal });
+export const searchCommunes = (q: string, signal?: AbortSignal) => api<{ items: CommuneItem[] }>('/sectors/communes', { query: { q }, signal });
 export const deleteSector = (id: string) => api<void>(`/sectors/${id}`, { method: 'DELETE' });
 export const restoreTrash = (type: TrashType, id: string) => api<unknown>(`/trash/${type}/${id}/restore`, { method: 'POST' });
 export const purgeTrash = (type: TrashType, id: string) => api<void>(`/trash/${type}/${id}`, { method: 'DELETE' });
@@ -181,6 +227,7 @@ export function adminMessage(error: unknown): string {
   if (code === 'forbidden') return 'Action refusée : vous ne pouvez pas agir sur votre propre compte.';
   if (code === 'membership_card_missing') return 'Impossible de valider : la carte d’adhérent n’a pas été envoyée.';
   if (code === 'validation') return (error as Error).message && (error as Error).message !== 'HTTP 422' ? (error as Error).message : 'Cette action n’est pas possible dans l’état actuel.';
+  if (code === 'geo_unavailable') return 'Le service des contours officiels (geo.api.gouv.fr) ne répond pas. Réessayez dans un instant, ou dessinez la zone sur la carte.';
   if (code === 'not_found') return 'Élément introuvable : il a peut-être déjà été traité.';
   if (code === 'network') return 'Connexion impossible au serveur.';
   return 'Une erreur est survenue. Réessayez.';
