@@ -1,1 +1,1 @@
-Première version : saisie hors ligne avec photos et courtes vidéos, carte communautaire, fiches de nid, statistiques. Compte par pseudonyme validé par un administrateur, signalement et masquage.
+Corrections et améliorations. Le détail de chaque version est publié sur la page des versions du projet.
