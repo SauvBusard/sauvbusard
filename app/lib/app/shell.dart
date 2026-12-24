@@ -218,7 +218,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ? Column(
               children: [
                 SbAppBar(
-                  title: t.shell.app_name,
+                  titleWidget: const _BrandTitle(),
                   actions: [
                     TutorialHelpButton(location: widget.location),
                     chip,
@@ -231,7 +231,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                     ),
                   ],
                 ),
-                const PartnerLogo(height: 44, band: true),
                 SbNoticeStack(
                   notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _adminNotice(user)],
                 ),
@@ -254,6 +253,53 @@ class _AppShellState extends ConsumerState<AppShell> {
                 onLongPress: () => context.push('/capture?repeat=1'),
               ),
             ),
+    );
+  }
+}
+
+class _BrandTitle extends StatelessWidget {
+  const _BrandTitle();
+
+  static const _logoHeight = 30.0;
+  static const _logoWidth = _logoHeight * 550 / 252 + 16;
+  static const _gap = 10.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = SbAppBar.titleStyle(context);
+    final name = t.shell.app_name;
+    const logo = PartnerLogo(height: _logoHeight, band: true);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: name, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final nameWidth = painter.width;
+        painter.dispose();
+        if (constraints.maxWidth < 0.75 * (nameWidth + _gap + _logoWidth)) {
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(fit: BoxFit.scaleDown, child: logo),
+          );
+        }
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(name, maxLines: 1, style: style),
+                const SizedBox(width: _gap),
+                logo,
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
