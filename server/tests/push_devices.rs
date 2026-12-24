@@ -270,7 +270,12 @@ async fn admins_register_list_refresh_and_remove_push_devices() {
         keys.sort();
         assert_eq!(keys, ["created_at", "id", "last_used_at", "platform"]);
     }
-    assert!(!list.iter().any(|d| d.to_string().contains("abc")));
+    let fcm = fcm_token("abcfcm", 1);
+    let apns = upper.to_ascii_lowercase();
+    assert!(!list.iter().any(|d| {
+        let d = d.to_string();
+        d.contains(&fcm) || d.contains(&apns)
+    }));
     assert!(list.iter().any(|d| d["platform"] == "fcm"));
 
     let up_id = up["id"].as_str().unwrap();
@@ -332,7 +337,7 @@ async fn admins_register_list_refresh_and_remove_push_devices() {
             ),
         ]
     );
-    assert!(!events.to_string().contains("abcdef"));
+    assert!(!events.to_string().contains(&upper.to_ascii_lowercase()));
 }
 
 #[tokio::test]
