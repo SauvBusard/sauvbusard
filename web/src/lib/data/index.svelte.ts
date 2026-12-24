@@ -51,7 +51,12 @@ export interface QueryOptions {
   keepPrevious?: boolean;
 }
 
-export const cache = new QueryCache({ now: () => Date.now() });
+const TRANSIENT_STATUS = [0, 502, 503, 504];
+
+export const cache = new QueryCache({
+  now: () => Date.now(),
+  isTransient: (e) => e instanceof ApiError && TRANSIENT_STATUS.includes(e.status) && (typeof navigator === 'undefined' || navigator.onLine !== false),
+});
 
 export function useQuery<T>(key: () => string | null, fetcher: Fetcher<T>, options: QueryOptions = {}): QueryState<T> {
   const tick = $state({ n: 0 });

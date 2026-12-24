@@ -265,6 +265,20 @@ describe('resume', () => {
     expect(r.signedOut).toEqual([]);
   });
 
+  it.each([502, 503, 504])('a %i while signed in (deploy in progress) keeps the session', async (status) => {
+    let down = false;
+    const r = rig({
+      '/auth/refresh': () => (down ? json(status, { type: 't', title: 't', status }) : json(200, pair('u1'))),
+    });
+    await r.manager.resume();
+    storage.setItem('sb.u.draft', 'x');
+    down = true;
+    expect(await r.manager.refresh()).toBe(false);
+    expect(r.manager.state.status).toBe('authenticated');
+    expect(r.signedOut).toEqual([]);
+    expect(storage.getItem('sb.u.draft')).toBe('x');
+  });
+
   it('a 401 while signed in signs out with reason expired and clears sb.u keys only', async () => {
     let revoked = false;
     const r = rig({
