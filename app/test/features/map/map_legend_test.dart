@@ -79,6 +79,28 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('filter tiles draw the pictogram of the map', (tester) async {
+    await _open(tester);
+    final scrollable = find
+        .descendant(of: qa(MapKeys.legendPanel), matching: find.byType(Scrollable))
+        .first;
+    for (final code in codes.species) {
+      final tile = qa(MapKeys.layerSpecies(code));
+      await tester.scrollUntilVisible(tile, 200, scrollable: scrollable);
+      final badge = find.descendant(of: tile, matching: find.byType(SbSpeciesBadge));
+      expect(badge, findsOneWidget, reason: code);
+      expect(tester.widget<SbSpeciesBadge>(badge).species, code);
+    }
+    for (final status in codes.nestStatuses) {
+      final tile = qa(MapKeys.layerNestStatus(status));
+      await tester.scrollUntilVisible(tile, 200, scrollable: scrollable);
+      final badge = find.descendant(of: tile, matching: find.byType(SbNestBadge));
+      expect(badge, findsOneWidget, reason: status);
+      expect(tester.widget<SbNestBadge>(badge).status, status);
+    }
+    await _dispose(tester);
+  });
+
   testWidgets('swiping the header down closes the legend', (tester) async {
     await _open(tester);
     await tester.fling(_title, const Offset(0, 300), 1500);

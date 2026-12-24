@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'sb_base.dart';
 import 'sb_icon_data.dart';
+import 'sb_icon_set.dart';
 import 'sb_theme.dart';
 import 'tokens.dart';
 
@@ -93,6 +94,46 @@ class SbDashedBox extends StatelessWidget {
   }
 }
 
+const _badgeWhite = Color(0xFFFFFFFF);
+
+class _SpeciesLetter extends StatelessWidget {
+  const _SpeciesLetter({required this.species, required this.onColor});
+
+  final String? species;
+  final bool onColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final token = SbSpecies.of(species);
+    return Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: onColor ? _badgeWhite : token.fill,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: onColor ? context.sb.colors.ink : _badgeWhite,
+          width: 1.5,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: _fixedText(
+        Text(
+          token.letter,
+          maxLines: 1,
+          style: TextStyle(
+            fontFamily: sbFontFamily,
+            fontSize: 12,
+            height: 1,
+            fontWeight: FontWeight.w800,
+            color: onColor ? token.fill : _badgeWhite,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class SbSpeciesBadge extends StatelessWidget {
   const SbSpeciesBadge({
     super.key,
@@ -111,65 +152,71 @@ class SbSpeciesBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final token = SbSpecies.of(species);
     final sb = context.sb;
-    final large = size >= 36;
-    final text = large ? token.abbr : token.letter;
-    final bigSize = sb.isSun && size == 36 ? 44.0 : size;
+    final token = SbSpecies.of(species);
+    final box = sb.isSun && size == 36 ? 44.0 : size;
     return Semantics(
       label: semanticLabel,
       image: true,
       excludeSemantics: semanticLabel != null,
-      child: SizedBox(
-        width: bigSize,
-        height: bigSize,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: token.fill,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFFFFFFF), width: 2),
-                  boxShadow: [BoxShadow(color: sb.colors.ink, spreadRadius: 1, blurRadius: 0)],
-                ),
-                alignment: Alignment.center,
-                child: _fixedText(
-                  Text(
-                    text,
-                    maxLines: 1,
-                    style: sb.text.labelSmall.copyWith(
-                      color: const Color(0xFFFFFFFF),
-                      fontWeight: FontWeight.w700,
-                      fontSize: large ? (bigSize >= 40 ? 14 : 13) : 13,
-                      height: 1,
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: box,
+          height: box,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: token.fill,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _badgeWhite, width: 2),
+                    boxShadow: [
+                      BoxShadow(color: sb.colors.ink, spreadRadius: 1),
+                    ],
+                  ),
+                  child: Center(
+                    child: SbIcon(
+                      sbSpeciesIcon(species),
+                      size: box * 0.8,
+                      color: _badgeWhite,
                     ),
                   ),
                 ),
               ),
-            ),
-            if (unsynced)
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _DashedRingPainter(color: sb.colors.ink, width: 2, dash: 3, gap: 3),
-                ),
-              ),
-            if (own)
-              Positioned(
-                top: -2,
-                right: -2,
-                child: Container(
-                  width: 11,
-                  height: 11,
-                  decoration: BoxDecoration(
-                    color: sb.colors.accent,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: sb.colors.ink, width: 1.5),
+              if (unsynced)
+                Positioned.fill(
+                  child: SbDashedBox(
+                    color: sb.colors.ink,
+                    width: 2,
+                    radius: box / 2,
+                    dash: 3,
+                    gap: 3,
                   ),
                 ),
-              ),
-          ],
+              if (box >= 32)
+                Positioned(
+                  right: -5,
+                  bottom: -5,
+                  child: _SpeciesLetter(species: species, onColor: true),
+                ),
+              if (own)
+                Positioned(
+                  top: -2,
+                  left: -2,
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: sb.colors.accent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: sb.colors.ink, width: 1.5),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -199,76 +246,81 @@ class SbNestBadge extends StatelessWidget {
     final isFinal = status == 'fledged_cleared' || status == 'failed';
     final base = sb.isSun && size == 36 ? 44.0 : size;
     final s = reduceFinal && isFinal ? base * 0.8 : base;
-    final radius = s * 0.22;
-    final hasSpecies = species != null && size >= 36;
-    Widget body = Container(
-      width: s,
-      height: s,
-      decoration: BoxDecoration(
-        color: token.fill,
-        borderRadius: BorderRadius.circular(radius),
-        border: token.border != null && !token.dashed
-            ? Border.all(color: token.border!, width: 1)
-            : null,
-      ),
-      alignment: Alignment.center,
-      child: SbIcon(sbStatusIcon(status), size: s * 0.6, color: token.glyph),
-    );
-    if (token.dashed) {
-      body = SizedBox(
-        width: s,
-        height: s,
-        child: SbDashedBox(
-          color: token.border!,
-          width: 2,
-          radius: radius,
-          fill: token.fill,
-          child: Center(
-            child: SbIcon(sbStatusIcon(status), size: s * 0.6, color: token.glyph),
-          ),
-        ),
-      );
-    }
+    final radius = s * 0.24;
+    final glyph = SbIcon(SbIcons.nestChick, size: s * 0.74, color: token.glyph);
+    final Widget body = token.dashed
+        ? SizedBox(
+            width: s,
+            height: s,
+            child: SbDashedBox(
+              color: token.border!,
+              width: 2,
+              radius: radius,
+              fill: token.fill,
+              child: Center(child: glyph),
+            ),
+          )
+        : Container(
+            width: s,
+            height: s,
+            decoration: BoxDecoration(
+              color: token.fill,
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(
+                color: token.border ?? _badgeWhite,
+                width: token.border == null ? 1.5 : 1,
+              ),
+              boxShadow: [BoxShadow(color: sb.colors.ink, spreadRadius: 1)],
+            ),
+            alignment: Alignment.center,
+            child: glyph,
+          );
+    final offset = -5 - (base - s) / 2;
     return Semantics(
       label: semanticLabel,
       image: true,
       excludeSemantics: semanticLabel != null,
-      child: SizedBox(
-        width: base,
-        height: base,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            body,
-            if (hasSpecies)
-              Positioned(
-                right: -4 - (base - s) / 2,
-                bottom: -4 - (base - s) / 2,
-                child: Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: SbSpecies.of(species).fill,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFFFFFFF), width: 1.5),
-                  ),
-                  alignment: Alignment.center,
-                  child: _fixedText(
-                    Text(
-                      SbSpecies.of(species).letter,
-                      style: const TextStyle(
-                        fontFamily: sbFontFamily,
-                        fontSize: 13,
-                        height: 1,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFFFFFFF),
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: base,
+          height: base,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              body,
+              if (base >= 32)
+                Positioned(
+                  left: offset,
+                  top: offset,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: token.fill,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: token.border ?? _badgeWhite,
+                        width: 1.5,
                       ),
+                      boxShadow: [BoxShadow(color: sb.colors.ink)],
+                    ),
+                    alignment: Alignment.center,
+                    child: SbIcon(
+                      sbStatusIcon(status),
+                      size: 13,
+                      color: token.glyph,
                     ),
                   ),
                 ),
-              ),
-          ],
+              if (species != null && base >= 32)
+                Positioned(
+                  right: offset,
+                  bottom: offset,
+                  child: _SpeciesLetter(species: species, onColor: false),
+                ),
+            ],
+          ),
         ),
       ),
     );

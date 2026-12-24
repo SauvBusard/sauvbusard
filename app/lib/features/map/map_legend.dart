@@ -9,7 +9,6 @@ import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'map_keys.dart';
-import 'map_pins.dart';
 import 'map_providers.dart';
 
 const legendHalfSize = 0.55;
@@ -337,7 +336,7 @@ class _LegendBody extends ConsumerWidget {
                 qaKey: MapKeys.layerSpecies(code),
                 label: speciesLabel(code),
                 on: !filters.hiddenSpecies.contains(code),
-                leading: ObservationPin(species: code, size: 36),
+                leading: SbSpeciesBadge(species: code, size: 36),
                 onTap: () => notifier.toggleSpecies(code),
               ),
           ]),
@@ -354,7 +353,7 @@ class _LegendBody extends ConsumerWidget {
                 qaKey: MapKeys.layerNestStatus(status),
                 label: nestStatusLabel(status),
                 on: filters.nestStatuses.contains(status),
-                leading: NestPin(
+                leading: SbNestBadge(
                   status: status,
                   size: 36,
                   reduceFinal: false,
@@ -421,11 +420,11 @@ class _SymbolsList extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _SymbolRow(
-            symbol: const ObservationPin(species: 'pygargus'),
+            symbol: const SbSpeciesBadge(species: 'pygargus'),
             text: t.map.legend.symbol_observation,
           ),
           _SymbolRow(
-            symbol: const NestPin(
+            symbol: const SbNestBadge(
               status: 'protected',
               species: 'pygargus',
               reduceFinal: false,
@@ -452,7 +451,7 @@ class _SymbolsList extends StatelessWidget {
             text: t.map.legend.symbol_own,
           ),
           _SymbolRow(
-            symbol: const ObservationPin(
+            symbol: const SbSpeciesBadge(
               species: 'unknown',
               size: 28,
               unsynced: true,

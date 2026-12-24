@@ -14,7 +14,7 @@
 <div class="legend" data-testid={testid}>
   {#if layers.has('obs')}
     <section aria-labelledby="lg-obs">
-      <h3 id="lg-obs">Observation <span>rapace observé, couleur et lettre = espèce</span></h3>
+      <h3 id="lg-obs">Observation <span>rapace observé, silhouette, couleur et lettre = espèce</span></h3>
       <ul>
         {#each SPECIES_CODES as code (code)}
           <li>
