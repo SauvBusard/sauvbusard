@@ -29,8 +29,8 @@ ColorFilter brightnessFilter(double percent) {
   ]);
 }
 
-class _EditJob {
-  const _EditJob({
+class PhotoEditJob {
+  const PhotoEditJob({
     required this.photo,
     this.turns = 0,
     this.crop,
@@ -43,7 +43,7 @@ class _EditJob {
   final double brightness;
 }
 
-DecodedPhoto _applyEdits(_EditJob job) {
+DecodedPhoto applyPhotoEdits(PhotoEditJob job) {
   var image = img.Image.fromBytes(
     width: job.photo.width,
     height: job.photo.height,
@@ -152,13 +152,13 @@ class _PhotoEditorScreenState extends ConsumerState<PhotoEditorScreen> {
     old?.dispose();
   }
 
-  Future<DecodedPhoto?> _run(_EditJob job) async {
+  Future<DecodedPhoto?> _run(PhotoEditJob job) async {
     setState(() {
       _busy = true;
       _failed = false;
     });
     try {
-      return await compute(_applyEdits, job);
+      return await compute(applyPhotoEdits, job);
     } catch (e, stack) {
       _fail(e, stack);
       return null;
@@ -171,7 +171,7 @@ class _PhotoEditorScreenState extends ConsumerState<PhotoEditorScreen> {
 
   Future<void> _bakeTurns() async {
     if (_turns == 0) return;
-    final result = await _run(_EditJob(photo: _photo, turns: _turns));
+    final result = await _run(PhotoEditJob(photo: _photo, turns: _turns));
     if (result == null || !mounted) return;
     await _show(result);
     if (mounted) setState(() => _turns = 0);
@@ -189,7 +189,7 @@ class _PhotoEditorScreenState extends ConsumerState<PhotoEditorScreen> {
       return;
     }
     final result = await _run(
-      _EditJob(
+      PhotoEditJob(
         photo: _photo,
         crop: [_crop.left, _crop.top, _crop.right, _crop.bottom],
       ),
@@ -205,7 +205,7 @@ class _PhotoEditorScreenState extends ConsumerState<PhotoEditorScreen> {
       return;
     }
     final result = await _run(
-      _EditJob(photo: _photo, turns: _turns, brightness: _brightness),
+      PhotoEditJob(photo: _photo, turns: _turns, brightness: _brightness),
     );
     if (result != null && mounted) context.pop(result);
   }

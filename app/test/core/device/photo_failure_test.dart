@@ -56,7 +56,7 @@ void main() {
     test('stage wrapper carries the stage and the cause', () async {
       final wrapped = await photoStage<int>(PhotoStage.save, () async => throw StateError('db')).then<Object>((_) => 0, onError: (Object e) => e);
       expect(wrapped, isA<PhotoStageError>());
-      expect(classifyPhotoFailure(wrapped as Object, PhotoStage.pick).code, 'save-StateError');
+      expect(classifyPhotoFailure(wrapped, PhotoStage.pick).code, 'save-StateError');
       final again = await photoStage<int>(PhotoStage.pick, () async => throw wrapped).then<Object>((_) => 0, onError: (Object e) => e);
       expect(identical(again, wrapped), isTrue);
     });

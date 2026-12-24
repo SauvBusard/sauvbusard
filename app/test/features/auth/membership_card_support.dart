@@ -52,7 +52,7 @@ class ScriptedPhotoSource implements PhotoSource {
     origins.add(origin);
     final step = steps.removeAt(0);
     if (step is ImageIntakeException) throw step.withOrigin(origin);
-    if (step is Exception) throw step;
+    if (step is Exception || step is Error) throw step!;
     return PickedPhoto(bytes: step! as Uint8List, name: 'card.jpg');
   }
 }
