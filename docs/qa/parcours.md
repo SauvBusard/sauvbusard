@@ -557,7 +557,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 17 | Hors ligne : le masquage est mis en attente puis envoyé | Étape réussie | `obs_detail.author`, `shell.nav.map`, `profile.screen`, `profile.more`, `profile.block`, `block.confirm`, `profile.blocked`, `profile.unblock` |
 | 18 | API : 21e signalement refusé | Étape réussie | — |
 | 19 | Administrateur : bandeau de signalements | Étape réussie | `admin.reports_banner` |
-| 20 | À propos : contact publié | « support@example.test » | `shell.nav.settings`, `settings.about`, `about.screen`, `about.support_contact` |
+| 20 | À propos : version de l'app et contact publié | « Version » suivie du numéro et du build ; « support@example.test » | `shell.nav.settings`, `settings.about`, `about.screen`, `about.version`, `about.support_contact` |
 
 ### P52 Carte d'adhérent LPO — app
 

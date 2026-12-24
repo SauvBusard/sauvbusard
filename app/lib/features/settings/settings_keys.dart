@@ -47,6 +47,7 @@ abstract final class SettingsKeys {
   static const trash = 'settings.trash';
   static const aboutScreen = 'about.screen';
   static const aboutLicenses = 'about.licenses';
+  static const aboutVersion = 'about.version';
   static const aboutSupportContact = 'about.support_contact';
 
   static const deleteScreen = 'delete.screen';
