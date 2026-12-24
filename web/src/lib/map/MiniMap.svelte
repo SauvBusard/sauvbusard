@@ -4,7 +4,7 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { onMount } from 'svelte';
   import { resolvedTheme } from '../../app/prefs.svelte';
-  import { nestPaint, speciesPaint } from './palette';
+  import { marker as markerFor, markerSvg } from './pictos';
   import { basemapStyle } from './style';
 
   let {
@@ -36,16 +36,8 @@
   function markElement(): HTMLElement {
     const el = document.createElement('div');
     el.className = 'sb-mini-mark';
-    if (kind === 'nest') {
-      const p = nestPaint(code, theme);
-      const hollow = p.shape.startsWith('hollow');
-      el.innerHTML = `<svg width="26" height="26" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="3" fill="${hollow ? 'var(--surface)' : p.fill}" stroke="${p.stroke}" stroke-width="${hollow ? 2 : 1.4}"${p.shape === 'hollow-dashed' ? ' stroke-dasharray="2.4 1.8"' : ''}/></svg>`;
-      el.style.filter = 'drop-shadow(0 1px 2px rgba(15,26,33,.45))';
-    } else {
-      const color = speciesPaint(code, theme);
-      el.innerHTML = `<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="${color}" stroke="#fff" stroke-width="2.5"/></svg>`;
-      el.style.filter = 'drop-shadow(0 1px 2px rgba(15,26,33,.45))';
-    }
+    el.innerHTML = markerSvg(markerFor(kind, code, theme), 34);
+    el.style.filter = 'drop-shadow(0 1px 2px rgba(15,26,33,.45))';
     return el;
   }
 

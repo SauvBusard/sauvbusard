@@ -557,7 +557,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 17 | Hors ligne : le masquage est mis en attente puis envoyé | Étape réussie | `obs_detail.author`, `shell.nav.map`, `profile.screen`, `profile.more`, `profile.block`, `block.confirm`, `profile.blocked`, `profile.unblock` |
 | 18 | API : 21e signalement refusé | Étape réussie | — |
 | 19 | Administrateur : bandeau de signalements | Étape réussie | `admin.reports_banner` |
-| 20 | À propos : contact publié | « support@example.test » | `shell.nav.settings`, `settings.about`, `about.screen`, `about.support_contact` |
+| 20 | À propos : version de l'app et contact publié | « Version » suivie du numéro et du build ; « support@example.test » | `shell.nav.settings`, `settings.about`, `about.screen`, `about.version`, `about.support_contact` |
 
 ### P52 Carte d'adhérent LPO — app
 
@@ -647,10 +647,10 @@ Connectée `coord_chloe` (coordinatrice de `SECTOR_NORD`).
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Ouvrir `/carte` | Carte (disques d'observations colorés par espèce, losanges de nids), tableau à onglets Observations / Nids, compteurs | `ws.map`, `ws.table`, `ws.tab.observations`, `ws.tab.nests`, `ws.count` |
+| 1 | Ouvrir `/carte` | Carte (pictogrammes : rapace par espèce, couleur et lettre, pour les observations ; poussin au nid, couleur et trait de statut, pour les nids), tableau à onglets Observations / Nids, compteurs | `ws.map`, `ws.table`, `ws.tab.observations`, `ws.tab.nests`, `ws.count` |
 | 2 | Glisser le séparateur de 200 px vers la gauche ; recharger | Carte plus étroite, URL `partage=` modifiée, rapport conservé au rechargement | `ws.split` |
-| 3 | Onglet Nids ; survoler la ligne `NEST_BRUNO` | Halo sur le losange (`data-hover-id` du conteneur de carte = `NEST_BRUNO`) | `ws.tab.nests`, `grid.row.<id>`, `ws.map` |
-| 4 | Cliquer à la souris le losange d'un autre nid du secteur (position donnée par `__sbQa.map.project`) | Ligne sélectionnée et amenée dans la zone visible ; panneau du nid : position exacte, contact agriculteur ; URL `fiche=` | `ws.map`, `grid.row.<id>`, `panel.nest`, `panel.precision`, `panel.farmer_contact` |
+| 3 | Onglet Nids ; survoler la ligne `NEST_BRUNO` | Halo sur le pictogramme du nid (`data-hover-id` du conteneur de carte = `NEST_BRUNO`) | `ws.tab.nests`, `grid.row.<id>`, `ws.map` |
+| 4 | Cliquer à la souris le pictogramme d'un autre nid du secteur (position donnée par `__sbQa.map.project`) | Ligne sélectionnée et amenée dans la zone visible ; panneau du nid : position exacte, contact agriculteur ; URL `fiche=` | `ws.map`, `grid.row.<id>`, `panel.nest`, `panel.precision`, `panel.farmer_contact` |
 | 5 | `Ctrl+clic` sur `NEST_BRUNO` | 2 éléments sélectionnés, barre d'actions « 2 sélectionnés » (`ws.selection.count`) | `ws.selection.count`, `ws.actions` |
 | 6 | `Maj+glisser` un rectangle autour de `SECTOR_NORD` | La sélection = nids du rectangle ; cases cochées dans le tableau | `ws.selection.count`, `grid.row.<id>` |
 | 7 | Barre de filtres : « + » > Espèce > Busard cendré ; Statut > Protégé | Tableau et carte filtrés ; compteur mis à jour ; URL `esp=pygargus&statut=protected` | `filters.add`, `filters.option.<code>`, `filters.chip.species`, `filters.chip.status`, `ws.count` |
@@ -663,6 +663,7 @@ Connectée `coord_chloe` (coordinatrice de `SECTOR_NORD`).
 | 14 | `/carte?esp=pygargus&statut=protected&fond=ortho`, recharger ; effacer les filtres ; retour arrière puis avance du navigateur | Puces, compteur et fond conservés au rechargement ; l'URL perd `esp` à l'effacement, le retour arrière rétablit la puce, l'avance la retire | `filters.chip.species`, `filters.chip.status`, `ws.count`, `filters.clear` |
 | 15 | (test) Après l'étape 1, carte stable | Aucun avertissement console « Image … could not be loaded » : icônes de nids et étiquettes fournies avant le rendu des tuiles | `ws.map` |
 | 16 | « Légende » puis la croix de son en-tête ; rouvrir, `Échap` ; rouvrir, clic hors de la légende | La croix est au-dessus du contenu, sans le chevaucher ; chaque action ferme la légende ; la croix rend le focus au bouton « Légende » | `ws.legend.toggle`, `ws.legend`, `ws.legend.close`, `ws.count` |
+| 17 | « Légende » : lire les sections Observation et Nid | 6 pictogrammes d'espèces (« Busard cendré », « Busard Saint-Martin », « Busard des roseaux », « Busard pâle », « Busard de Maillard », « Indéterminé ») et 8 de statuts de nid (« Nid supposé » à « Nid en échec ») avec leur libellé, tous issus des mêmes définitions que les marqueurs de la carte ; `Échap` la ferme | `ws.legend.toggle`, `ws.legend` |
 
 ### P38 Tableaux denses et vues enregistrées — web
 

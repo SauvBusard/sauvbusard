@@ -3,4 +3,4 @@ export { default as MapLegend } from './MapLegend.svelte';
 export * from './types';
 export * from './geo';
 export * from './labels';
-export { default as NestMark } from './NestMark.svelte';
+export { default as MarkerIcon } from './MarkerIcon.svelte';
