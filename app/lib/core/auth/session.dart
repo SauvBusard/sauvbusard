@@ -10,7 +10,6 @@ import '../api/models.dart';
 import '../api/problem.dart';
 import '../db/db_provider.dart';
 import '../device/providers.dart';
-import '../log/app_log.dart';
 import '../reference/reference_repository.dart';
 import 'token_manager.dart';
 import 'token_store.dart';
@@ -101,7 +100,6 @@ final dioProvider = Provider<Dio>((ref) {
   final config = ref.watch(appConfigProvider);
   final dio = buildDio(config.apiRoot);
   dio.interceptors
-    ..add(AppLogInterceptor())
     ..add(ref.watch(offlineHttpClientProvider))
     ..add(AuthInterceptor(tokens: ref.watch(tokenManagerProvider), dio: dio));
   return dio;

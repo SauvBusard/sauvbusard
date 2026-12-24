@@ -31,7 +31,6 @@ export interface Me {
   deletion_due_at: string | null;
   pending_approvals: number | null;
   open_reports: number | null;
-  pending_feedback_media?: number | null;
   accepted_terms_version: string | null;
   terms_required: boolean;
   membership_card: MembershipCard;

@@ -5,7 +5,7 @@
   import MessageSquareWarningIcon from '@lucide/svelte/icons/message-square-warning';
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
   import { navigate } from '../../app/router.svelte';
-  import { feedbackEnabled, openFeedback } from '../feedback/bus.svelte';
+  import { openFeedback } from '../feedback/bus.svelte';
   import { FB } from '../feedback/testids';
   import { gradeAtLeast } from '../../lib/session/grades';
   import { session } from '../../lib/session/index.svelte';
@@ -93,20 +93,18 @@
   {#if checklistHere}
     <section class="first" aria-label="Premiers pas"><Checklist compact onaction={() => (open = false)} /></section>
   {/if}
-  {#if feedbackEnabled()}
-    <div class="feedback">
-      <span>Un problème, une idée, une question ?</span>
-      <Button
-        size="sm"
-        icon={MessageSquareWarningIcon}
-        onclick={() => {
-          open = false;
-          openFeedback();
-        }}
-        testid={FB.open}>Signaler un problème ou donner un avis</Button
-      >
-    </div>
-  {/if}
+  <div class="feedback">
+    <span>Un problème ou une idée ?</span>
+    <Button
+      size="sm"
+      icon={MessageSquareWarningIcon}
+      onclick={() => {
+        open = false;
+        openFeedback();
+      }}
+      testid={FB.open}>Signaler un problème ou donner un avis</Button
+    >
+  </div>
   <p class="keys">Cette fenêtre s’ouvre avec <Kbd keys="h" /> ; pendant une visite, <Kbd keys="ArrowLeft" /> <Kbd keys="ArrowRight" /> naviguent et <Kbd keys="Escape" /> quitte.</p>
   {#snippet footer()}
     <Button variant="quiet" onclick={() => (confirmReset = true)} testid={TOUR.reset}>Réinitialiser</Button>
