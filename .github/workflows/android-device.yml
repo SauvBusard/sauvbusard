@@ -2,8 +2,7 @@ name: Android device
 
 on:
   workflow_call:
-  push:
-    branches: [fix/android-photo-real-device]
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -40,6 +40,7 @@ on:
       - 'mcp/clients.json'
       - '.github/actions/**'
       - '.github/workflows/qa.yml'
+      - '.github/workflows/android-device.yml'
   push:
     branches: [main]
     paths:
@@ -52,6 +53,7 @@ on:
       - 'mcp/clients.json'
       - '.github/actions/**'
       - '.github/workflows/qa.yml'
+      - '.github/workflows/android-device.yml'
 
 concurrency:
   group: qa-${{ github.ref }}-${{ inputs.target }}-${{ inputs.scenario }}-${{ inputs.tier || (contains(github.event.pull_request.labels.*.name, 'qa-full') && 'full' || 'smoke') }}
@@ -114,6 +116,7 @@ jobs:
               - 'mcp/clients.json'
               - '.github/actions/**'
               - '.github/workflows/qa.yml'
+              - '.github/workflows/android-device.yml'
       - uses: ./.github/actions/qa-node
       - run: pnpm -C qa test
       - id: matrix
@@ -519,6 +522,11 @@ jobs:
           path: qa/artifacts/shard/
           retention-days: 7
           if-no-files-found: warn
+
+  android-device:
+    needs: plan
+    if: needs.plan.outputs.app == 'true' && needs.plan.outputs.tier == 'full' && inputs.scenario == ''
+    uses: ./.github/workflows/android-device.yml
 
   report:
     needs: [plan, server, site, app-bundle, app-bundled, app, web, web-mock]

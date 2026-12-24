@@ -254,6 +254,7 @@ class NestBody extends ConsumerWidget {
       if (context.mounted) {
         SbToast.show(
           context,
+          qaKey: NestsKeys.toast,
           message: photoFailureText(
             failure,
             cameraLabel: d.photo_source_camera,

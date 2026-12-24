@@ -97,6 +97,7 @@ class FakePhotoSource implements PhotoSource {
   int pickCount = 0;
   bool cancelNext = false;
   ImageIntakeException? failNext;
+  Object? failNextWith;
   PickedPhoto? nextPhoto;
 
   @override
@@ -106,6 +107,11 @@ class FakePhotoSource implements PhotoSource {
     if (cancelNext) {
       cancelNext = false;
       return null;
+    }
+    final unexpected = failNextWith;
+    if (unexpected != null) {
+      failNextWith = null;
+      throw unexpected;
     }
     final failure = failNext;
     if (failure != null) {

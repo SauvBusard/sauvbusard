@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/device/photo_source.dart';
+import 'package:sauvbusard/core/device/providers.dart';
 
 import 'support/harness.dart';
 import 'support/media_checks.dart';
@@ -171,6 +172,23 @@ void main() {
       await expectTextIn(tester, 'capture.photo.error', contains('Galerie'));
       await addGalleryPhoto(tester, next);
       await expectAbsent(tester, 'capture.photo.error');
+    });
+
+    await qaStep(tester, 'P27.07', 'Échec inattendu : message de l\'étape et ligne de code', () async {
+      photoSource(tester).failNextWith = StateError('défaut simulé');
+      await tapQa(tester, 'capture.photo.add');
+      await tapQa(tester, 'capture.photo.source.gallery');
+      await waitFor(tester, byQa('capture.photo.error'));
+      await expectTextIn(tester, 'capture.photo.error', contains('La sélection de la photo a échoué'));
+      await expectTextIn(tester, 'capture.photo.error', contains('Code : pick-StateError'));
+      await expectTextIn(tester, 'capture.photo.error', isNot(contains('Cette photo n\'a pas pu être lue')));
+    });
+
+    await qaStep(tester, 'P27.08', 'Le journal de diagnostic garde l\'étape et le type, sans nom de fichier', () async {
+      final entries = await tester.runAsync(() => readProvider(tester, diagnosticJournalProvider).entries());
+      final journal = entries!.join('\n');
+      expect(journal, contains('pick-StateError'));
+      expect(journal, isNot(contains('/')));
     });
     qaFinish();
   });
