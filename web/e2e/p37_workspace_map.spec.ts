@@ -60,7 +60,7 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await expect(T(page, 'ws.map')).toHaveAttribute('data-hover-id', ids.nestBruno)
   })
 
-  await step('P37.04', 'Clic sur un losange', async () => {
+  await step('P37.04', 'Clic sur un pictogramme', async () => {
     const sector = fixtures.ids.sectors.nord
     const candidate = mock.state.nests.find((n: { sector_id: string; id: string; deleted_at: string | null; farmer_contact: string | null }) => n.sector_id === sector && !n.deleted_at && n.id !== ids.nestBruno && n.farmer_contact)
     target = candidate.id
@@ -75,7 +75,7 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await page.mouse.move(pos.x, pos.y)
     await expect(T(page, 'ws.map')).toHaveAttribute('data-hover-id', target)
     await settled(page)
-    expect(await project(page, target), 'le losange a bougé avant le clic').toMatchObject({ x: pos.x, y: pos.y })
+    expect(await project(page, target), 'le pictogramme a bougé avant le clic').toMatchObject({ x: pos.x, y: pos.y })
     await page.mouse.click(pos.x, pos.y)
     await expect(T(page, `grid.row.${target}`)).toHaveAttribute('aria-selected', 'true')
     await expect(T(page, `grid.row.${target}`)).toBeInViewport()
@@ -213,6 +213,19 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await expect(T(page, 'ws.legend')).toBeVisible()
     await T(page, 'ws.count').click()
     await expect(T(page, 'ws.legend')).toHaveCount(0)
+  })
+
+  await step('P37.17', 'Légende : un pictogramme par espèce et par statut de nid', async () => {
+    await T(page, 'ws.legend.toggle').click()
+    const legend = T(page, 'ws.legend')
+    await expect(legend).toBeVisible()
+    await expect(legend.locator('svg.mark')).toHaveCount(14)
+    for (const name of ['Busard cendré', 'Busard Saint-Martin', 'Busard des roseaux', 'Busard pâle', 'Busard de Maillard', 'Indéterminé', 'Nid supposé', 'Jalonné', 'Protégé en échec', 'Nid en échec']) {
+      await expect(legend).toContainText(name)
+    }
+    await expect(legend).toContainText('poussin au nid')
+    await page.keyboard.press('Escape')
+    await expect(legend).toHaveCount(0)
   })
 
   await step('P37.14', 'Paramètres d’URL conservés au rechargement et à la navigation', async () => {

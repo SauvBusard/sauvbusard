@@ -78,7 +78,10 @@
   const ink = $derived(basemap === 'ortho' ? '#ffffff' : theme === 'dark' ? '#F3EEDC' : INK);
   const outline = $derived(basemap === 'ortho' ? INK : theme === 'dark' ? '#16252E' : '#ffffff');
   const clusterFill = $derived(theme === 'dark' ? '#6FCFA6' : '#14503F');
-  const sizeKey = (e: MapEntity) => (e.kind === 'nest' ? 13 : 10);
+  const sizeKey = (e: MapEntity) => (e.kind === 'nest' ? 15 : 14);
+  const ringRadius = (extra: number) =>
+    ['interpolate', ['linear'], ['zoom'], 5, ['+', ['*', ['get', 'r'], 0.7], extra], 10, ['+', ['*', ['get', 'r'], 0.9], extra], 15, ['+', ['*', ['get', 'r'], 1.15], extra]] as ExpressionSpecification;
+  const ICON_SIZE = ['interpolate', ['linear'], ['zoom'], 5, 0.7, 10, 0.9, 15, 1.15] as ExpressionSpecification;
 
   const raw = (key: string) => key.slice(2);
 
@@ -230,14 +233,14 @@
     });
     m.addLayer({
       id: 'obs-circle',
-      type: 'circle',
+      type: 'symbol',
       source: 'obs',
       filter: ['!', ['has', 'point_count']],
-      paint: {
-        'circle-color': speciesMatch(theme) as ExpressionSpecification,
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 4, 10, 6, 14, 8] as ExpressionSpecification,
-        'circle-stroke-color': outline,
-        'circle-stroke-width': 1.5,
+      layout: {
+        'icon-image': ['concat', 'obs|', ['get', 'code'], '|', theme] as ExpressionSpecification,
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'icon-size': ICON_SIZE,
       },
     });
     clusterLayers('obs', 'obs');
@@ -250,7 +253,7 @@
         'icon-image': ['concat', 'nest|', ['get', 'code'], '|', theme] as ExpressionSpecification,
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 11, 1, 15, 1.2] as ExpressionSpecification,
+        'icon-size': ICON_SIZE,
       },
     });
     clusterLayers('nests', 'nests');
@@ -259,7 +262,7 @@
       type: 'circle',
       source: 'hover-pts',
       paint: {
-        'circle-radius': ['+', ['get', 'r'], 5] as ExpressionSpecification,
+        'circle-radius': ringRadius(5),
         'circle-color': GOLD,
         'circle-opacity': 0.4,
         'circle-stroke-color': GOLD,
@@ -271,7 +274,7 @@
       type: 'circle',
       source: 'sel-pts',
       paint: {
-        'circle-radius': ['+', ['get', 'r'], 2] as ExpressionSpecification,
+        'circle-radius': ringRadius(2),
         'circle-color': 'rgba(0,0,0,0)',
         'circle-stroke-color': GOLD,
         'circle-stroke-width': 3,

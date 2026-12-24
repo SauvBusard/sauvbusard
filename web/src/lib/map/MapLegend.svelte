@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { resolvedTheme } from '../../app/prefs.svelte';
   import { NEST_STATUS_NAMES, SPECIES_NAMES } from './labels';
-  import NestMark from './NestMark.svelte';
-  import { DENSITY_RAMP, NEST_STATUSES, speciesPaint } from './palette';
+  import MarkerIcon from './MarkerIcon.svelte';
+  import { DENSITY_RAMP, NEST_STATUSES, SPECIES_CODES } from './palette';
   import type { MapLayerId } from './types';
 
   let {
@@ -10,20 +9,16 @@
     testid,
   }: { layers: ReadonlySet<MapLayerId>; testid?: string } = $props();
 
-  const theme = $derived(resolvedTheme());
-  const species = ['pygargus', 'cyaneus', 'aeruginosus', 'macrourus', 'maillardi', 'unknown'];
 </script>
 
 <div class="legend" data-testid={testid}>
   {#if layers.has('obs')}
     <section aria-labelledby="lg-obs">
-      <h3 id="lg-obs">Observation <span>disque, couleur = espèce</span></h3>
+      <h3 id="lg-obs">Observation <span>rapace observé, couleur et lettre = espèce</span></h3>
       <ul>
-        {#each species as code (code)}
+        {#each SPECIES_CODES as code (code)}
           <li>
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="8" cy="8" r="6" fill={speciesPaint(code, theme)} stroke="var(--surface)" stroke-width="1.5" />
-            </svg>
+            <MarkerIcon kind="observation" {code} />
             {SPECIES_NAMES[code]}
           </li>
         {/each}
@@ -32,11 +27,11 @@
   {/if}
   {#if layers.has('nids')}
     <section aria-labelledby="lg-nest">
-      <h3 id="lg-nest">Nid <span>carré arrondi, couleur = statut</span></h3>
+      <h3 id="lg-nest">Nid <span>poussin au nid, couleur et trait = statut</span></h3>
       <ul>
         {#each NEST_STATUSES as code (code)}
           <li>
-            <NestMark status={code} />
+            <MarkerIcon kind="nest" {code} />
             {NEST_STATUS_NAMES[code]}
           </li>
         {/each}
