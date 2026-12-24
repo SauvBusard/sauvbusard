@@ -3,7 +3,9 @@ use crate::auth::{accounts, password, valid_password, valid_pseudonym};
 use crate::config::{Cli, Command, Config};
 use crate::{db, photos, retention, routes, seed, snapshot};
 use std::error::Error;
+use std::future::Future;
 use std::net::SocketAddr;
+use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 type BoxResult = Result<(), Box<dyn Error>>;
@@ -176,18 +178,58 @@ async fn serve(config: Config) -> BoxResult {
     state.push.log_status();
     snapshot::spawn_scheduler(state.clone());
     retention::spawn_daily(state.clone());
+    let pool = state.pool.clone();
     let app = routes::app(state);
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     tracing::info!(%addr, "listening");
-    axum::serve(
+    serve_until(listener, app, shutdown_signal(), SHUTDOWN_DRAIN).await?;
+    pool.close().await;
+    tracing::info!("stopped");
+    Ok(())
+}
+
+pub const SHUTDOWN_DRAIN: Duration = Duration::from_secs(10);
+
+pub async fn serve_until(
+    listener: tokio::net::TcpListener,
+    app: axum::Router,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+    drain: Duration,
+) -> std::io::Result<()> {
+    let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
+    let serving = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
     .with_graceful_shutdown(async {
-        let _ = tokio::signal::ctrl_c().await;
-    })
-    .await?;
-    Ok(())
+        let _ = stop_rx.await;
+    });
+    let serving = std::future::IntoFuture::into_future(serving);
+    tokio::pin!(serving);
+    tokio::select! {
+        r = &mut serving => r,
+        () = shutdown => {
+            let _ = stop_tx.send(());
+            if tokio::time::timeout(drain, &mut serving).await.is_err() {
+                tracing::warn!(?drain, "connections still open after the drain delay, exiting");
+            }
+            Ok(())
+        }
+    }
+}
+
+async fn shutdown_signal() {
+    use tokio::signal::unix::{SignalKind, signal};
+    let (Ok(mut term), Ok(mut int)) = (
+        signal(SignalKind::terminate()),
+        signal(SignalKind::interrupt()),
+    ) else {
+        return std::future::pending().await;
+    };
+    tokio::select! {
+        _ = term.recv() => tracing::info!("SIGTERM received, draining"),
+        _ = int.recv() => tracing::info!("SIGINT received, draining"),
+    }
 }
 
 async fn healthcheck(config: &Config) -> BoxResult {

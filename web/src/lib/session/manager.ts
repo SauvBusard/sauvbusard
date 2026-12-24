@@ -238,7 +238,7 @@ export class SessionManager {
         this.adopt(pair, false);
         return true;
       } catch (e) {
-        if (e instanceof ApiError && e.status === 0) {
+        if (e instanceof ApiError && (e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504)) {
           if (this.snapshot.status === 'unknown') this.setState({ status: 'anonymous', me: null });
           return false;
         }
