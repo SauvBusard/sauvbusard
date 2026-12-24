@@ -1290,13 +1290,13 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
 
     if (p === '/sectors/departements' && method === 'GET') {
       if (!admin()) return;
-      return json(200, { items: DEPARTEMENTS.map((d) => ({ code: d.code, name: d.name, region_name: d.region_name })) });
+      return json(200, { items: DEPARTEMENTS.filter((d) => state.territory.includes(d.code)).map((d) => ({ code: d.code, name: d.name, region_name: d.region_name })) });
     }
     if (p === '/sectors/communes' && method === 'GET') {
       if (!admin()) return;
       if (state.geoDown) return problem(503, 'geo_unavailable');
       const term = norm(q.get('q') ?? '');
-      const hits = PLACES.filter((pl) => (/^\d{5}$/.test(term) ? `${pl[2]}000` === term : term.length >= 2 && norm(pl[0]).includes(term)));
+      const hits = PLACES.filter((pl) => state.territory.includes(pl[2])).filter((pl) => (/^\d{5}$/.test(term) ? `${pl[2]}000` === term : term.length >= 2 && norm(pl[0]).includes(term)));
       return json(200, { items: hits.map((pl) => ({ code: pl[1], name: pl[0], postal_codes: [`${pl[2]}000`], departement_code: pl[2], departement_name: DEPARTEMENTS.find((d) => d.code === pl[2])?.name ?? null })) });
     }
     if (p === '/sectors/preview' && method === 'POST') {
@@ -1522,6 +1522,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       for (let i = 0; i < ring.length - 1; i++) a += ring[i][0] * 111.32 * Math.cos((lat0 * Math.PI) / 180) * ring[i + 1][1] * 110.57 - ring[i + 1][0] * 111.32 * Math.cos((lat0 * Math.PI) / 180) * ring[i][1] * 110.57;
       return sum + Math.abs(a) / 2;
     }, 0);
+  const outsideZone = () => ({ status: 422, code: 'outside_territory', more: { detail: `Hors du territoire suivi : ${territoryLabel(state.territory)}` } });
   function resolveZone(source) {
     const invalid = (message) => ({ status: 422, code: 'validation', more: { errors: [{ field: 'source', message }] } });
     const polys = [];
@@ -1534,6 +1535,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     for (const d of source.departements ?? []) {
       const ref = DEPARTEMENTS.find((x) => x.code === d.code);
       if (!ref || !DEP_BOX[d.code]) return { error: invalid(`unknown departement ${d.code}`) };
+      if (!state.territory.includes(ref.code)) return { error: outsideZone() };
       deps.push({ code: ref.code, name: ref.name });
       polys.push(rect(DEP_BOX[d.code]));
     }
@@ -1543,6 +1545,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       for (const c of source.communes) {
         const pl = PLACES.find((x) => x[1] === c.code);
         if (!pl) return { error: invalid(`unknown commune ${c.code}`) };
+        if (!state.territory.includes(pl[2])) return { error: outsideZone() };
         coms.push({ code: pl[1], name: pl[0] });
         polys.push(rect([pl[4] - 0.04, pl[3] - 0.03, pl[4] + 0.04, pl[3] + 0.03]));
       }

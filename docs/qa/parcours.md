@@ -1514,6 +1514,7 @@ Décision du propriétaire du 2026-12-24 : le site ne propose par défaut que Me
 | 14 | `admin_dan` : analyse | Pas de filtre « Région », départements du territoire seulement ; « Périmètre : Hors territoire » ne propose que le 88 | `filters.departement`, `filters.region`, `filters.outside` |
 | 15 | Rétablir 54, 55 et 88 | Territoire d'origine rétabli | `admin.territory.dep.88`, `admin.territory.save`, `admin.confirm` |
 | 16 | Serveur réel : `admin_dan` réduit le territoire à 54 et 55, filtre « Hors territoire » sur les nids, rétablit 54, 55 et 88 | Les nids des Vosges sont retrouvés avec le filtre, la liste par défaut reste complète, territoire rétabli | `admin.territory.dep.88`, `admin.territory.save`, `admin.confirm`, `filters.option.add.outside`, `grid.rowcount` |
+| 17 | Éditeur de secteur (mode département, mode communes) | Seuls 54, 55 et 88 sont proposés ; « metz » ne donne aucune commune, « nancy » oui ; un département ou une commune hors territoire est refusé par le serveur (422 `outside_territory`, message du territoire, P82.9) | `admin.sectors.editor.dep.<code>`, `admin.sectors.editor.com.result.<insee>` |
 
 ### P81 Territoire suivi — app
 
@@ -1547,6 +1548,7 @@ Tests de `server/tests/territory.rs`.
 | 6 | `PUT /admin/territory` avec une liste vide, puis avec un département inconnu | 422 `validation` ; territoire inchangé | `the_territory_needs_at_least_one_known_departement` |
 | 7 | Aperçu `GET /admin/territory?departements=54,55` avec un nid et une observation à Épinal, puis `PUT` | L'aperçu compte les éléments qui tomberaient hors du territoire sans rien enregistrer ni journaliser ; l'enregistrement trie les codes, `reference` suit, `territory_updated` (cible `territory`) est journalisé, les éléments existants restent | `the_preview_counts_what_would_fall_outside_and_the_change_is_audited` |
 | 8 | Territoire réduit à 54 et 55 : listes `territory=in`, `out`, valeur inconnue ; statistiques par défaut, `all` et `out` | `in` + `out` = liste complète, l'élément de 88 est dans `out` ; valeur inconnue 422 ; statistiques par défaut sans l'élément, `all` = défaut + `out` | `lists_and_stats_split_inside_and_outside` |
+| 9 | Secteur : départements proposés, puis zone par département `57` et par commune `57463`, puis territoire étendu à la Moselle | 3 départements (54, 55, 88) proposés ; refus 422 `outside_territory` avec le message du territoire ; après extension, 4 départements et création acceptée | `sector_zones_only_offer_and_accept_the_followed_territory` |
 
 ## 2. Clés transverses
 

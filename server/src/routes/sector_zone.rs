@@ -145,10 +145,21 @@ pub fn imported_label() -> String {
     label(0, &[], &[], true)
 }
 
+async fn territory_codes(state: &AppState) -> ApiResult<Vec<String>> {
+    let mut conn = state.pool.acquire().await?;
+    Ok(crate::domain::territory::active(&mut conn).await?)
+}
+
+fn outside(codes: &[String]) -> ApiError {
+    ApiError::code(StatusCode::UNPROCESSABLE_ENTITY, "outside_territory")
+        .detail(crate::domain::territory::message(codes))
+}
+
 pub async fn resolve(state: &AppState, source: &Value) -> ApiResult<Zone> {
     if !source.is_object() {
         return Err(invalid("source must be an object"));
     }
+    let territory = territory_codes(state).await?;
     let (drawn_raw, drawn_polys) = drawn_of(source)?;
     let drawn_count = drawn_polys.len();
     let mut parts = vec![drawn_polys];
@@ -158,6 +169,9 @@ pub async fn resolve(state: &AppState, source: &Value) -> ApiResult<Zone> {
             .iter()
             .find(|d| d.code == code)
             .ok_or_else(|| invalid(&format!("unknown departement {code}")))?;
+        if !crate::domain::territory::contains(&territory, Some(&d.code)) {
+            return Err(outside(&territory));
+        }
         parts.push(shape::polygons_of(&d.geometry));
         dep_list.push((d.code.clone(), d.name.clone()));
     }
@@ -166,6 +180,12 @@ pub async fn resolve(state: &AppState, source: &Value) -> ApiResult<Zone> {
         return Err(invalid("too many communes"));
     }
     let mut com_list: Vec<(String, String)> = Vec::new();
+    for code in &com_codes {
+        let dep = crate::domain::territory::departement_of_insee(code);
+        if !crate::domain::territory::contains(&territory, dep.as_deref()) {
+            return Err(outside(&territory));
+        }
+    }
     if !com_codes.is_empty() {
         let found = communes::boundaries(&state.pool, &state.config.geo_api_url, &com_codes)
             .await
@@ -305,12 +325,14 @@ pub async fn preview(
 }
 
 pub async fn departements(
-    State(_): State<AppState>,
+    State(state): State<AppState>,
     AuthUser(actor): AuthUser,
 ) -> ApiResult<Json<Value>> {
     actor.require_admin_session()?;
+    let territory = territory_codes(&state).await?;
     let mut items: Vec<Value> = geo::departements()
         .iter()
+        .filter(|d| territory.contains(&d.code))
         .map(|d| json!({ "code": d.code, "name": d.name, "region_name": d.region_name }))
         .collect();
     items.sort_by(|a, b| a["code"].as_str().cmp(&b["code"].as_str()));
@@ -331,5 +353,14 @@ pub async fn commune_search(
     let items = communes::search(&state.config.geo_api_url, q.q.as_deref().unwrap_or(""))
         .await
         .map_err(commune_error)?;
+    let territory = territory_codes(&state).await?;
+    let items: Vec<Value> = items
+        .into_iter()
+        .filter(|c| {
+            c["departement_code"]
+                .as_str()
+                .is_some_and(|d| territory.iter().any(|t| t == d))
+        })
+        .collect();
     Ok(Json(json!({ "items": items })))
 }

@@ -3,6 +3,7 @@ import { test as realTest, expect as realExpect } from './support/step'
 import { test, expect, T, TOTP, signIn } from './support/mock'
 import { freshTotp, login } from './support/real'
 import { tid } from './support/web'
+import { editor, mode, openEditor } from './support/sectorEditor'
 
 type Rec = { id: string; departement_code: string; deleted_at: string | null }
 
@@ -197,6 +198,21 @@ test('P80 Territoire suivi : administration, listes et saisie @web-mock', async 
     await T(page, 'admin.confirm').click()
     await expect(T(page, 'admin.territory.current')).toContainText('Meurthe-et-Moselle, Meuse, Vosges')
     expect(mock.state.territory).toEqual(['54', '55', '88'])
+  })
+
+  await step('P80.17', 'Éditeur de secteur : départements et communes du territoire seulement, refus d’un code hors territoire', async () => {
+    await page.goto('/admin/secteurs')
+    await openEditor(page)
+    await mode(page, 'dep')
+    await expect(editor(page, 'dep.54')).toBeVisible()
+    await expect(editor(page, 'dep.88')).toBeVisible()
+    await expect(editor(page, 'dep.57')).toHaveCount(0)
+    await expect(editor(page, 'dep.75')).toHaveCount(0)
+    await mode(page, 'com')
+    await editor(page, 'com.search').fill('metz')
+    await expect(page.locator('[data-testid^="admin.sectors.editor.com.result."]')).toHaveCount(0)
+    await editor(page, 'com.search').fill('nancy')
+    await expect(editor(page, 'com.result.54395')).toBeVisible()
   })
 })
 

@@ -263,5 +263,53 @@ async fn zone_endpoints_are_admin_with_two_factor_only() {
     }
     let (s, v) = app.get("/sectors/departements", ADMIN).await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(v["items"].as_array().unwrap().len(), 96);
+    assert_eq!(v["items"].as_array().unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn sector_zones_only_offer_and_accept_the_followed_territory() {
+    let geo = fake_geo().await;
+    let app = app_with(&geo).await;
+    let (_, v) = app.get("/sectors/departements", ADMIN).await;
+    let codes: Vec<&str> = v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["code"].as_str().unwrap())
+        .collect();
+    assert_eq!(codes, ["54", "55", "88"]);
+    for source in [
+        json!({ "departements": [{ "code": "57" }] }),
+        json!({ "communes": [{ "code": "57463" }] }),
+    ] {
+        let (s, v) = app
+            .post(
+                "/sectors",
+                ADMIN,
+                json!({ "name": "Hors", "source": source }),
+            )
+            .await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+        assert_eq!(v["code"], "outside_territory");
+        assert_eq!(
+            v["detail"],
+            "Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges"
+        );
+    }
+    app.put(
+        "/admin/territory",
+        ADMIN,
+        json!({ "departements": ["54", "55", "88", "57"] }),
+    )
+    .await;
+    let (_, v) = app.get("/sectors/departements", ADMIN).await;
+    assert_eq!(v["items"].as_array().unwrap().len(), 4);
+    let (s, v) = app
+        .post(
+            "/sectors",
+            ADMIN,
+            json!({ "name": "Moselle", "source": { "departements": [{ "code": "57" }] } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
 }

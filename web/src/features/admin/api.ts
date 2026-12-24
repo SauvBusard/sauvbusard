@@ -241,6 +241,7 @@ export function adminMessage(error: unknown): string {
   if (code === 'geo_unavailable') return 'Le service des contours officiels (geo.api.gouv.fr) ne répond pas. Réessayez dans un instant, ou dessinez la zone sur la carte.';
   if (code === 'not_found') return 'Élément introuvable : il a peut-être déjà été traité.';
   if (code === 'network') return 'Connexion impossible au serveur.';
+  if (code === 'outside_territory') return `${(error as { problem?: { detail?: string } }).problem?.detail ?? 'Hors du territoire suivi'}. Choisissez des départements ou des communes du territoire, ou étendez-le dans « Territoire suivi ».`;
   return 'Une erreur est survenue. Réessayez.';
 }
 
