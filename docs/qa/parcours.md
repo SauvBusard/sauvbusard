@@ -840,16 +840,29 @@ Joue la matrice du §4 ; chaque ligne de la matrice renvoie à une étape ici ou
 
 ### P47 Secteurs et responsables — web
 
-Connecté `admin_dan` (session 2FA). Fichier `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid du seed d'`obs_alice`).
+Connecté `admin_dan` (session 2FA). Fichier `qa/fixtures/secteur_sud.geojson` (polygone fictif contenant un nid du seed d'`obs_alice`). Un secteur est une zone qui se définit de trois façons combinables : dessin sur la carte, départements (contour officiel embarqué avec le serveur), communes (contours officiels IGN demandés par le serveur à `geo.api.gouv.fr`, gardés en cache). Étapes 1 à 12 sur `web-mock` ; étapes 20 à 24 sur `web` (serveur réel, service des contours simulé par `qa/fake-geo.mjs`, indépendant du réseau).
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | « Secteurs » | Carte avec `SECTOR_NORD`, liste : nom, responsables (`coord_chloe`), nids de la saison | `admin.nav.sectors`, `admin.sectors.map`, `admin.sectors.row.<id>` |
-| 2 | « Importer un GeoJSON » : déposer `secteur_sud.geojson`, propriété du nom `nom`, « Enregistrer » | Aperçu sur la carte, puis secteur « Sud » listé | `admin.sectors.import`, `admin.sectors.import.name_property`, `admin.sectors.import.save` |
-| 3 | Responsables du secteur Sud : ajouter `obs_bruno` | (test) Bruno garde son grade `confirmed_observer` avec ce secteur ; (test) Bruno voit le contact agriculteur du nid d'Alice du secteur Sud | `admin.sectors.coordinators.<id>` |
-| 4 | Renommer « Sud » en « Sud fictif » ; puis « Supprimer », confirmer | Liste à jour ; (test) le nid n'a plus de secteur | `admin.sectors.rename.<id>`, `admin.sectors.delete.<id>`, `admin.confirm` |
-| 5 | « Utilisateurs » > fiche `obs_bruno` > grade « Observateur » | Grade mis à jour, secteurs vidés | `admin.user.role` |
-| 6 | « Journal » | `sector_created`, `sector_updated`, `sector_deleted`, `role_changed` par `admin_dan` | `admin.audit.row.0` |
+| 1 | « Secteurs » | Carte avec `SECTOR_NORD`, liste : nom, zone (« Zone importée (GeoJSON) » pour un secteur sans définition), responsables (`coord_chloe`), nids de la saison | `admin.nav.sectors`, `admin.sectors.map`, `admin.sectors.row.<id>`, `admin.sectors.row.<id>.zone` |
+| 2 | « Nouveau secteur », nom « Dessin Nancy » (« Créer le secteur » inactif tant que la zone est vide) ; « Dessiner une forme », quatre clics sur la carte, « Fermer la forme » | Superficie en km² ; nids et observations rattachés ; avis de chevauchement avec « Toulois et Lorraine centrale » (secteur plus ancien : il garde ses nids) | `admin.sectors.create`, `admin.sectors.editor.screen`, `admin.sectors.editor.name`, `admin.sectors.editor.map`, `admin.sectors.editor.draw`, `admin.sectors.editor.close`, `admin.sectors.editor.area`, `admin.sectors.editor.nests`, `admin.sectors.editor.observations`, `admin.sectors.editor.overlap.<id>`, `admin.sectors.editor.no_overlap`, `admin.sectors.editor.save` |
+| 3 | Glisser un point ; cliquer le « + » d'un côté ; au clavier, Suppr sur un point ; « Annuler » ; « Retirer » dans la liste des points | Le point bouge, la forme passe à 5 puis 4 points, « Annuler » revient à 5, puis 4 ; chaque point est un bouton ciblable avec nom accessible | `admin.sectors.editor.points`, `admin.sectors.editor.vertex.<forme>.<point>`, `admin.sectors.editor.mid.<forme>.<côté>`, `admin.sectors.editor.undo`, `admin.sectors.editor.point.<forme>.<point>.remove`, `admin.sectors.editor.center_point`, `admin.sectors.editor.clear`, `admin.sectors.editor.shape.<forme>.remove` |
+| 4 | « Créer le secteur » | Retour à la liste ; secteur « Dessin Nancy » dont la zone est « Zone dessinée » | `admin.sectors.editor.save` |
+| 5 | « Nouveau secteur » « Vosges entières », « Choisir des départements », chercher « 88 », cocher Vosges | Liste filtrée ; pastille « Département Vosges (88) » ; avis de chevauchement avec « Vôge et plaine des Vosges » ; zone « Département : Vosges » après enregistrement | `admin.sectors.editor.mode.dep`, `admin.sectors.editor.dep.search`, `admin.sectors.editor.dep.<code>`, `admin.sectors.editor.chip.dep.<code>` |
+| 6 | « Nouveau secteur » « Nancy et Toul », « Choisir des communes », chercher « nancy » puis le code postal « 54000 », ajouter Nancy et Toul ; service des contours indisponible puis rétabli | Résultats avec codes postaux et département ; pastilles par commune ; sans le service, message « Le service des contours officiels (geo.api.gouv.fr) ne répond pas… », « Créer le secteur » inactif, « Réessayer » rétablit la zone ; zone « Communes : Nancy, Toul » | `admin.sectors.editor.mode.com`, `admin.sectors.editor.com.search`, `admin.sectors.editor.com.result.<code>`, `admin.sectors.editor.com.add.<code>`, `admin.sectors.editor.com.error`, `admin.sectors.editor.chip.com.<code>`, `admin.sectors.editor.error`, `admin.sectors.editor.retry` |
+| 7 | « Modifier la zone » de « Vosges entières » : département coché ; ajouter la commune Épinal ; puis « Modifier la zone » de « Dessin Nancy » | Même mode que lors de la création (pastille et case cochée) ; zone « Département : Vosges + Commune : Épinal » ; la forme dessinée est reprise avec ses points modifiables | `admin.sectors.edit.<id>`, `admin.sectors.editor.back`, `admin.sectors.editor.chip.drawn.all`, `admin.sectors.editor.basemap.<plan|ortho>`, `admin.sectors.editor.cancel`, `admin.sectors.editor.mode` |
+| 8 | « Avancé : importer un fichier GeoJSON » : déposer `secteur_sud.geojson`, propriété du nom `nom`, « Enregistrer » | Le bouton d'import n'est visible qu'une fois la section dépliée ; aperçu sur la carte, puis secteur « Sud » listé | `admin.sectors.advanced`, `admin.sectors.import`, `admin.sectors.import.name_property`, `admin.sectors.import.save` |
+| 9 | Responsables du secteur Sud : ajouter `obs_bruno` | (test) Bruno garde son grade `confirmed_observer` avec ce secteur ; (test) Bruno voit le contact agriculteur du nid d'Alice du secteur Sud | `admin.sectors.coordinators.<id>` |
+| 10 | Renommer « Sud » en « Sud fictif » (et « Vosges entières » en « Vosges 2 ») ; puis « Supprimer » « Sud fictif », confirmer | Liste à jour, zone de « Vosges 2 » inchangée ; (test) le nid n'a plus de secteur | `admin.sectors.rename.<id>`, `admin.sectors.delete.<id>`, `admin.confirm` |
+| 11 | « Utilisateurs » > fiche `obs_bruno` > grade « Observateur » | Grade mis à jour, secteurs vidés | `admin.user.role` |
+| 12 | « Journal » | `sector_created`, `sector_updated`, `sector_deleted`, `role_changed` par `admin_dan` | `admin.audit.row.0` |
+| 20 | Serveur réel : communes Nancy et Laxou (recherche par nom et par code postal, contours du service simulé) | Nids et observations égaux au calcul du seed ; zone « Communes : Nancy, Laxou » | `admin.sectors.editor.com.add.<code>` |
+| 21 | Serveur réel : « Nouveau secteur », dessiner un rectangle à l'ouest de Nancy, « Créer le secteur » | Nids et observations annoncés égaux à ceux du seed dans ce rectangle ; aucun chevauchement ; zone « Zone dessinée » | `admin.sectors.editor.nests`, `admin.sectors.editor.observations`, `admin.sectors.editor.no_overlap` |
+| 22 | Serveur réel : départements Meurthe-et-Moselle puis Vosges (contours officiels embarqués) | Superficie ; avis de chevauchement avec « Secteur Nord (test) » ; zone « Départements : Meurthe-et-Moselle, Vosges » | `admin.sectors.editor.dep.<code>`, `admin.sectors.editor.overlap.<id>` |
+| 23 | Serveur réel : « Modifier la zone » du secteur de communes ; recherche sans résultat ; département Meuse coché ; « Annuler » | Mode d'origine (pastilles Nancy et Laxou) ; « Aucune commune trouvée. » ; rien d'enregistré | `admin.sectors.editor.chip.com.<code>`, `admin.sectors.editor.cancel` |
+| 24 | Serveur réel : supprimer les secteurs créés | La liste revient à son état initial (les nids reprennent leur secteur d'origine) | `admin.sectors.delete.<id>` |
+
+Autres clés : `admin.sectors.editor.com.add.<code>` (bouton « Ajouter » ou « Retirer » d'un résultat), `admin.sectors.editor.composition` (liste des pastilles de la zone), `admin.sectors.editor.summary` (superficie et avis), `admin.sectors.editor.chip.<type>.<code>.remove` (croix d'une pastille). Couvert par les tests serveur (`server/tests/sector_zone.rs`) et non par ce scénario : union de contours voisins en une seule forme, cache des contours (aucun appel réseau la seconde fois), 503 `geo_unavailable` et 422 pour une commune inconnue, combinaison des trois façons, renommage sans toucher à la définition, accès réservé à l'administrateur en session 2FA, `source` absente de la liste des non-administrateurs.
 
 ### P48 Sessions actives, conflit, corbeille, journal des téléchargements, fiche exacte, quota — web
 
@@ -1228,7 +1241,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P44 | `p44_reports.spec.ts` | `web-mock` | automatisé |
 | P45 | `p45_roles.spec.ts` | `web-mock` | automatisé |
 | P46 | `p46_a11y.spec.ts` | `web-mock` | automatisé ; le zoom 200 % est émulé par une fenêtre de 720 x 450 ; le thème sombre est contrôlé par les ratios de contraste des jetons |
-| P47 | `p47_sectors.spec.ts` | `web-mock` | automatisé |
+| P47 | `p47_sectors.spec.ts` | `web-mock` (étapes 1 à 12), `web` (étapes 20 à 24) | automatisé ; le serveur réel interroge le service des contours simulé `qa/fake-geo.mjs` |
 | P48 | `p48_server_fields.spec.ts` | `web-mock` | automatisé |
 | P49 | `p49_session_guards.spec.ts` | `web-mock` | automatisé ; `step.bug` P49.4b |
 | P50 | `p50_exact_sheet.spec.ts` | `web` | automatisé |
@@ -1551,7 +1564,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Corbeille : annulation, restauration, propagation aux appareils, effacement définitif, vider | P31, P32 |
 | Suppression de compte : délai de grâce, annulation, effacement immédiat | P31 |
 | Administration web : comptes, validations au clavier, comptes morts, stockage, état, corbeille en lot, journal, anciennes routes | P32 |
-| Secteurs et responsables de secteur (import GeoJSON) | P47 |
+| Secteurs (dessin sur la carte, départements, communes, chevauchement, réouverture dans le même mode, import GeoJSON avancé) et responsables de secteur | P47 |
 | Grades (observateur, observateur confirmé, manageur de données, administrateur) : refus du site aux observateurs, menus et pages par grade, correction du contenu d'autrui par un manageur en 2FA, choix du grade à la validation et dans la fiche, journal, migration des anciens rôles, grade dans le profil de l'app | P74 |
 | Sessions actives (liste, révocation, autres sessions, session courante) | P48 |
 | Conflit de version avec nom du dernier éditeur | P39, P48 |

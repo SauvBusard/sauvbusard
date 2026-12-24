@@ -166,6 +166,8 @@ pub struct Config {
     pub fcm_base_url: Option<String>,
     #[arg(long, env = "FCM_TOKEN_URL")]
     pub fcm_token_url: Option<String>,
+    #[arg(long, env = "GEO_API_URL", default_value = "https://geo.api.gouv.fr")]
+    pub geo_api_url: String,
 }
 
 impl Config {

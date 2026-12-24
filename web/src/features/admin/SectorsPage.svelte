@@ -1,5 +1,7 @@
 <script lang="ts">
   import PencilIcon from '@lucide/svelte/icons/pencil';
+  import PentagonIcon from '@lucide/svelte/icons/pentagon';
+  import PlusIcon from '@lucide/svelte/icons/plus';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
   import UploadIcon from '@lucide/svelte/icons/upload';
   import UsersIcon from '@lucide/svelte/icons/users';
@@ -21,9 +23,10 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
-  import { adminMessage, createSector, deleteSector, getSectors, getUser, getUsers, putSector, setRole, type AdminUser, type SectorFeature } from './api';
+  import { adminMessage, createSector, deleteSector, getSectors, getUser, getUsers, renameSector, setRole, type AdminUser, type SectorFeature } from './api';
   import Confirm from './Confirm.svelte';
   import { GeoJsonError, MAX_NAME, nameFor, parseGeoJson, type Candidate, type ParsedGeoJson } from './geojson';
+  import SectorEditor from './SectorEditor.svelte';
   import SectorMap from './SectorMap.svelte';
   import { seasonCount, seasonHeader } from './season';
   import { TID } from './testids';
@@ -43,6 +46,7 @@
   const byPseudonym = $derived(new Map((coordinators.data ?? []).map((u) => [u.pseudonym, u])));
   let selected = $state<string | null>(null);
 
+  let editor = $state<{ sector: SectorFeature | null } | null>(null);
   let importOpen = $state(false);
   let parsed = $state<ParsedGeoJson | null>(null);
   let fileError = $state<string | null>(null);
@@ -120,7 +124,7 @@
     }
     renameBusy = true;
     try {
-      await putSector(f.id, name, f.geometry);
+      await renameSector(f.id, name);
       editing = null;
       await invalidate('admin');
       toast('Secteur renommé.', { tone: 'success' });
@@ -219,10 +223,13 @@
 </script>
 
 <section class="adm-page" data-testid={TID.sectors.screen}>
+  {#if editor}
+    <SectorEditor sectors={features} editing={editor.sector} onclose={() => (editor = null)} />
+  {:else}
   <PageHead title="Secteurs">
-    {sectors.data ? `${formatInt(features.length)} secteur${features.length > 1 ? 's' : ''} · ` : ''}Les secteurs se créent par import GeoJSON.
+    {sectors.data ? `${formatInt(features.length)} secteur${features.length > 1 ? 's' : ''} · ` : ''}Un secteur est une zone : dessinée sur la carte, ou formée de départements ou de communes.
     {#snippet actions()}
-      <Button variant="primary" icon={UploadIcon} onclick={() => (importOpen = true)} testid={TID.sectors.import}>Importer un GeoJSON</Button>
+      <Button variant="primary" icon={PlusIcon} onclick={() => (editor = { sector: null })} testid={TID.sectors.create}>Nouveau secteur</Button>
     {/snippet}
   </PageHead>
 
@@ -231,8 +238,8 @@
   {:else if !sectors.data}
     <Skeleton variant="rows" rows={5} />
   {:else if features.length === 0}
-    <EmptyState title="Aucun secteur" text="Importez un fichier GeoJSON de polygones pour créer les secteurs des responsables.">
-      {#snippet action()}<Button variant="primary" icon={UploadIcon} onclick={() => (importOpen = true)}>Importer un GeoJSON</Button>{/snippet}
+    <EmptyState title="Aucun secteur" text="Créez un secteur en dessinant sa zone sur la carte, ou en choisissant des départements ou des communes.">
+      {#snippet action()}<Button variant="primary" icon={PlusIcon} onclick={() => (editor = { sector: null })}>Nouveau secteur</Button>{/snippet}
     </EmptyState>
   {:else}
     <div class="split">
@@ -265,6 +272,7 @@
                     </form>
                   {:else}
                     <button class="rowlink" onclick={() => (selected = f.id)}>{f.properties.name}</button>
+                    <div class="zone muted" data-testid={TID.sectors.zoneLabel(f.id)}>{f.properties.zone_label}</div>
                   {/if}
                 </td>
                 <td>
@@ -279,6 +287,7 @@
                 <td class="num tnum" data-testid={TID.sectors.seasonCount(f.id)}>{seasonCount(f)}</td>
                 <td class="act">
                   <span class="row-actions">
+                    <IconButton icon={PentagonIcon} label="Modifier la zone de {f.properties.name}" size="sm" onclick={() => (editor = { sector: f })} testid={TID.sectors.edit(f.id)} />
                     <IconButton icon={UsersIcon} label="Responsables de {f.properties.name}" size="sm" onclick={() => openCoordinators(f)} testid={TID.sectors.coordinators(f.id)} />
                     <IconButton icon={PencilIcon} label="Renommer {f.properties.name}" size="sm" onclick={() => startRename(f)} testid={TID.sectors.rename(f.id)} />
                     <IconButton
@@ -300,6 +309,13 @@
         </table>
       </div>
     </div>
+  {/if}
+
+  <details class="advanced" data-testid={TID.sectors.advanced}>
+    <summary>Avancé : importer un fichier GeoJSON</summary>
+    <p class="muted">Pour reprendre des polygones préparés dans un autre logiciel. Chaque polygone du fichier devient un secteur ; vous pourrez ensuite en ajuster la zone sur la carte.</p>
+    <Button icon={UploadIcon} onclick={() => (importOpen = true)} testid={TID.sectors.import}>Importer un GeoJSON</Button>
+  </details>
   {/if}
 </section>
 
@@ -372,7 +388,7 @@
 <style>
   .split {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--space-4);
     align-items: start;
   }
@@ -382,7 +398,23 @@
     }
   }
   .name {
-    min-width: 12ch;
+    min-width: 16ch;
+  }
+  .zone {
+    font: var(--text-sm);
+  }
+  .advanced {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface);
+  }
+  .advanced summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .advanced p {
+    margin: var(--space-2) 0;
   }
   .coords {
     display: flex;

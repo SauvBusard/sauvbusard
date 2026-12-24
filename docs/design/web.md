@@ -235,7 +235,7 @@ Mesurés par `web/scripts/size.mjs` (taille brotli des morceaux du manifeste Vit
 | Morceau carte (MapLibre + couches) | ≤ 260 Kio brotli, chargé sur `/carte`, `/observations`, `/nids`, fiches, analyse |
 | Morceau graphes (Observable Plot) | ≤ 110 Kio brotli, chargé sur l'analyse et l'onglet graphe SQL |
 | Morceau éditeur SQL (CodeMirror) | ≤ 140 Kio brotli, chargé sur `/sql` seulement |
-| Morceau administration | ≤ 60 Kio brotli, jamais téléchargé par un non-admin |
+| Morceau administration | ≤ 70 Kio brotli (60 avant l'éditeur interactif de secteurs, +10 pour le dessin, les départements et les communes), jamais téléchargé par un non-admin |
 | DuckDB-WASM | chargé seulement par l'analyse et l'atelier SQL (inchangé) |
 | jpegli | `jpegli.wasm` ≤ 250 Kio brotli (contrat), au premier import de photo |
 | Mediabunny | ≤ 120 Kio brotli, au premier import de vidéo |
