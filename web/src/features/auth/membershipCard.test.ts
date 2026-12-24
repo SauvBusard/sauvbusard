@@ -79,7 +79,11 @@ describe('error table', () => {
 
   it('maps local preparation failures', () => {
     expect(cardFailureMessage(new MediaEncodeError('media_dimensions_too_small'))).toBe('Image trop petite : photographiez la carte de plus près.');
-    expect(cardFailureMessage(new MediaEncodeError('media_decode_failed'))).toBe('Impossible de lire cette image. Essayez une autre photo.');
+    expect(cardFailureMessage(new MediaEncodeError('media_decode_failed'))).toBe('Impossible de lire cette image. Essayez une photo JPEG ou PNG, ou une autre image.');
+    expect(cardFailureMessage(new MediaEncodeError('media_unsupported_format'))).toContain('HEIC');
+    expect(cardFailureMessage(new MediaEncodeError('media_unsupported_format'))).toContain('JPEG ou PNG');
+    expect(cardFailureMessage(new MediaEncodeError('media_empty'))).toBe('Le fichier est vide. Choisissez une autre image.');
+    expect(cardFailureMessage(new MediaEncodeError('media_not_image'))).toContain('PDF');
     expect(cardFailureMessage(new MediaEncodeError('media_too_large'))).toContain('Image trop lourde');
     expect(cardFailureMessage(new ApiError(429, { type: '', title: '', status: 429, code: 'rate_limited' }))).toContain('Trop d’envois');
   });

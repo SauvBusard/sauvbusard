@@ -89,7 +89,7 @@ export function admit(files: File[], remaining: Remaining): Admission {
   let overflowVideos = 0;
   for (const file of files) {
     const kind = classifyFile(file);
-    if (kind === 'photo') {
+    if (kind === 'photo' || kind === 'heic') {
       if (photos > 0) {
         photos--;
         accepted.push({ file, kind });

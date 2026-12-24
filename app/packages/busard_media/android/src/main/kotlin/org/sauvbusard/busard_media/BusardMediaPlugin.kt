@@ -13,6 +13,7 @@ class BusardMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventC
     private lateinit var methods: MethodChannel
     private lateinit var progress: EventChannel
     private lateinit var transcoder: VideoTranscoder
+    private val images = ImageNormalizer()
     private val main = Handler(Looper.getMainLooper())
     private val io: ExecutorService = Executors.newSingleThreadExecutor()
     private var sink: EventChannel.EventSink? = null
@@ -43,6 +44,13 @@ class BusardMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventC
                     call.argument<Int>("height")!!,
                 )
             }
+            "normalizeImage" -> background(result) {
+                images.normalize(
+                    call.argument<String>("path")!!,
+                    call.argument<Int>("maxLongSide")!!,
+                    call.argument<Int>("quality")!!,
+                )
+            }
             "transcode" -> transcoder.transcode(TranscodeRequest.from(call), result)
             "cancel" -> {
                 transcoder.cancel()
@@ -69,6 +77,8 @@ class BusardMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventC
                 main.post { result.error(e.code, e.message, null) }
             } catch (e: Exception) {
                 main.post { result.error("unsupportedInput", e.message, null) }
+            } catch (e: Throwable) {
+                main.post { result.error("encoderFailed", e.javaClass.simpleName, null) }
             }
         }
     }

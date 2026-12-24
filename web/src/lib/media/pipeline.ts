@@ -1,14 +1,26 @@
 import { drawableContext, type JpegBackend } from './backends';
 import { contractViolation, inspectJpeg } from './jpeg';
+import { sniffBlob } from './sniff';
 import { encodeWithinCap, MediaEncodeError, planPhoto, qualityLadder, type PhotoOptions, type Size } from './plan';
 import type { EncodedImage, EncodedPhoto } from './protocol';
 
-async function decodeOriented(file: Blob): Promise<ImageBitmap> {
+export async function decodeOriented(file: Blob): Promise<ImageBitmap> {
+  const format = await sniffBlob(file);
+  if (format === 'empty') throw new MediaEncodeError('media_empty', 'empty file');
+  if (format === 'pdf' || format === 'text') throw new MediaEncodeError('media_not_image', format);
+  let failure: unknown;
   try {
     return await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch (err) {
-    throw new MediaEncodeError('media_decode_failed', String(err));
+    failure = err;
   }
+  try {
+    return await createImageBitmap(file);
+  } catch (err) {
+    failure = err;
+  }
+  const code = format === 'heic' || format === 'avif' ? 'media_unsupported_format' : 'media_decode_failed';
+  throw new MediaEncodeError(code, `${format}: ${String(failure)}`);
 }
 
 async function resized(source: ImageBitmap, size: Size): Promise<ImageBitmap> {

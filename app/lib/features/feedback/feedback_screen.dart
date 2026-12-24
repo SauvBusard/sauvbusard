@@ -36,11 +36,16 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
       setState(() => _error = t.feedback.description_required);
       return;
     }
+    final images = await ref.read(imageDiagnosticsProvider).recent();
+    if (!mounted) return;
     final uri = buildFeedbackUri(
       category: _category,
       description: _description.text,
       steps: _steps.text,
-      context: feedbackContext(route: ref.read(feedbackRouteProvider)),
+      context: {
+        ...feedbackContext(route: ref.read(feedbackRouteProvider)),
+        if (images.isNotEmpty) 'images': images.join(' | '),
+      },
       names: [if (ref.read(currentUserProvider)?.pseudonym case final String p) p],
     );
     final opened = await ref.read(externalNavigatorProvider).open(uri);

@@ -1,0 +1,13 @@
+{
+  "other_camera": "Prendre une photo",
+  "other_gallery": "Choisir dans la galerie",
+  "unreadable": "Impossible de lire cette image. Utilisez « $other », ou choisissez une photo au format JPEG ou PNG.",
+  "unsupported_format": "Impossible de lire cette image : son format n'est pas pris en charge par ce téléphone. Utilisez « $other », ou choisissez une photo au format JPEG ou PNG.",
+  "empty": "Impossible de lire cette image : le fichier reçu est vide. Reprenez la photo ou utilisez « $other ».",
+  "not_image": "Ce fichier n'est pas une image (PDF, document…). Choisissez une photo ou une capture d'écran, ou utilisez « $other ».",
+  "too_large": "Cette image est trop volumineuse pour ce téléphone. Utilisez « $other » avec une photo de plus faible résolution.",
+  "not_downloaded": "Cette photo n'est pas encore sur le téléphone (elle est peut-être stockée en ligne). Ouvrez-la d'abord dans votre galerie pour la télécharger, puis réessayez, ou utilisez « $other ».",
+  "camera_denied": "L'accès à l'appareil photo est refusé. Autorisez-le dans les réglages du téléphone, ou utilisez « $other ».",
+  "no_camera": "Aucune application d'appareil photo n'est disponible sur ce téléphone. Utilisez « $other ».",
+  "picker_failed": "La sélection de l'image a échoué. Réessayez, ou utilisez « $other »."
+}

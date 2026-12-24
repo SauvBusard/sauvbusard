@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
+import '../../core/device/image_intake.dart';
 import '../../core/device/photo_source.dart';
 import '../../core/device/providers.dart';
 import '../../i18n/strings.g.dart';
@@ -133,35 +134,44 @@ String cardUploadErrorMessage(Object? error) {
   return (error.status ?? 0) >= 500 ? e.network : e.generic;
 }
 
-class TransientPhotoSource implements PhotoSource {
+class TransientPhotoSource implements PhotoSource, LostPhotoRecovery {
   TransientPhotoSource({
     Future<XFile?> Function(PhotoOrigin origin)? pickFile,
     Future<Directory> Function()? temporaryDirectory,
-  }) : _pickFile = pickFile ?? _pickWithPicker,
-       _temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory;
+    PhotoIntake? intake,
+    ImagePicker? picker,
+  }) : _pickFile = pickFile ?? ((origin) => _pickWithPicker(picker ?? ImagePicker(), origin)),
+       _picker = picker,
+       _temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory,
+       _intake = intake ?? PhotoIntake();
 
   final Future<XFile?> Function(PhotoOrigin origin) _pickFile;
   final Future<Directory> Function() _temporaryDirectory;
+  final PhotoIntake _intake;
+  final ImagePicker? _picker;
 
-  static Future<XFile?> _pickWithPicker(PhotoOrigin origin) =>
-      ImagePicker().pickImage(
+  static Future<XFile?> _pickWithPicker(ImagePicker picker, PhotoOrigin origin) =>
+      picker.pickImage(
         source: origin == PhotoOrigin.camera
             ? ImageSource.camera
             : ImageSource.gallery,
-        maxWidth: 4096,
-        maxHeight: 4096,
+        requestFullMetadata: false,
       );
 
   @override
-  Future<PickedPhoto?> pick(PhotoOrigin origin) async {
-    final file = await _pickFile(origin);
-    if (file == null) return null;
-    try {
-      return PickedPhoto(bytes: await file.readAsBytes(), name: file.name);
-    } finally {
-      await _discard(file.path);
-    }
-  }
+  Future<PickedPhoto?> pick(PhotoOrigin origin) => pickAndNormalize(
+    pickFile: _pickFile,
+    intake: _intake,
+    origin: origin,
+    discard: _discard,
+  );
+
+  @override
+  Future<PickedPhoto?> recoverLost() => recoverLostPhoto(
+    picker: _picker ?? ImagePicker(),
+    intake: _intake,
+    discard: _discard,
+  );
 
   Future<void> _discard(String path) async {
     if (kIsWeb) return;
@@ -182,5 +192,5 @@ final cardPhotoSourceProvider = Provider<PhotoSource>((ref) {
   if (ref.watch(appConfigProvider).fakeDevice) {
     return ref.watch(photoSourceProvider);
   }
-  return TransientPhotoSource();
+  return TransientPhotoSource(intake: ref.watch(photoIntakeProvider));
 });

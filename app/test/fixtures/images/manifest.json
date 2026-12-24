@@ -1,0 +1,74 @@
+{
+  "baseline.jpg": {
+    "format": "jpeg",
+    "width": 96,
+    "height": 64
+  },
+  "progressive.jpg": {
+    "format": "jpeg",
+    "width": 96,
+    "height": 64
+  },
+  "cmyk.jpg": {
+    "format": "jpeg",
+    "width": 96,
+    "height": 64
+  },
+  "gray.jpg": {
+    "format": "jpeg",
+    "width": 96,
+    "height": 64
+  },
+  "exif_rotated.jpg": {
+    "format": "jpeg",
+    "width": 64,
+    "height": 96,
+    "orientation": 6
+  },
+  "png_alpha.png": {
+    "format": "png",
+    "width": 96,
+    "height": 64,
+    "alpha": true
+  },
+  "webp.webp": {
+    "format": "webp",
+    "width": 96,
+    "height": 64
+  },
+  "heic.heic": {
+    "format": "heic",
+    "width": 96,
+    "height": 64
+  },
+  "avif.avif": {
+    "format": "avif",
+    "width": 96,
+    "height": 64
+  },
+  "bmp.bmp": {
+    "format": "bmp",
+    "width": 96,
+    "height": 64
+  },
+  "ultrahdr.jpg": {
+    "format": "jpeg",
+    "width": 96,
+    "height": 64
+  },
+  "truncated.jpg": {
+    "format": "jpeg",
+    "truncated": true
+  },
+  "empty.bin": {
+    "format": "empty"
+  },
+  "document.pdf": {
+    "format": "pdf"
+  },
+  "huge_dimensions.png": {
+    "format": "png",
+    "width": 16000,
+    "height": 16000
+  }
+}

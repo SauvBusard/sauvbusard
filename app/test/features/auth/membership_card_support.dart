@@ -41,6 +41,22 @@ class StubPhotoSource implements PhotoSource {
   }
 }
 
+class ScriptedPhotoSource implements PhotoSource {
+  ScriptedPhotoSource(this.steps);
+
+  final List<Object?> steps;
+  final origins = <PhotoOrigin>[];
+
+  @override
+  Future<PickedPhoto?> pick(PhotoOrigin origin) async {
+    origins.add(origin);
+    final step = steps.removeAt(0);
+    if (step is ImageIntakeException) throw step.withOrigin(origin);
+    if (step is Exception) throw step;
+    return PickedPhoto(bytes: step! as Uint8List, name: 'card.jpg');
+  }
+}
+
 class CardServer {
   CardServer({this.required = true, this.status = 'pending', Map<String, dynamic>? card})
     : card = card ?? cardJson();

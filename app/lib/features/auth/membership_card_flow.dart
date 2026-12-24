@@ -2,10 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/device/photo_source.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../../core/device/image_intake.dart';
 import '../capture/media/capture_media.dart';
+import '../capture/media/image_intake_text.dart';
 import 'membership_card_upload.dart';
 
 Future<PhotoOrigin?> chooseCardSource(
@@ -50,9 +51,12 @@ Future<DecodedPhoto?> pickCardPhoto(WidgetRef ref, PhotoOrigin origin) async {
 Future<DecodedPhoto?> editCardPhoto(BuildContext context, DecodedPhoto photo) =>
     context.push<DecodedPhoto>('/photo-editor', extra: photo);
 
-String cardPrepareErrorMessage(Object error) => error is PhotoTooSmallException
-    ? t.auth.register.card_too_small
-    : t.auth.register.card_unreadable;
+String cardPrepareErrorMessage(WidgetRef ref, Object error, {PhotoOrigin? origin}) {
+  if (error is PhotoTooSmallException) return t.auth.register.card_too_small;
+  recordImageFailure(ref, error, origin: origin);
+  if (!isIntakeError(error)) return t.auth.register.card_unreadable;
+  return imageIntakeText(intakeFromAny(error, origin: origin), origin: origin);
+}
 
 String cardReasonLabel(String? reason) => switch (reason) {
   'unreadable' => t.auth.card.reasons.unreadable,

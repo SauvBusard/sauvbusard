@@ -66,14 +66,14 @@ describe('CardPrep states', () => {
       }),
     });
     await decode.prep.pick(file());
-    expect(decode.prep.error).toBe('Impossible de lire cette image. Essayez une autre photo.');
+    expect(decode.prep.error).toBe('Impossible de lire cette image. Essayez une photo JPEG ou PNG, ou une autre image.');
     const other = setup({
       encode: vi.fn(async () => {
         throw new Error('boom');
       }),
     });
     await other.prep.pick(file());
-    expect(other.prep.error).toBe('Impossible de lire cette image. Essayez une autre photo.');
+    expect(other.prep.error).toBe('Impossible de lire cette image. Essayez une photo JPEG ou PNG, ou une autre image.');
   });
 
   it('recovers from an error with another file', async () => {

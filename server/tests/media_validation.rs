@@ -175,6 +175,10 @@ fn other_codings_and_broken_files_are_refused() {
     let cases: Vec<(&str, Vec<u8>)> = vec![
         ("empty", Vec::new()),
         ("png", b"\x89PNG\r\n\x1a\n0000000000".to_vec()),
+        ("heic", b"\0\0\0\x18ftypheic\0\0\0\0mif1heic".to_vec()),
+        ("avif", b"\0\0\0\x1cftypavif\0\0\0\0mif1avif".to_vec()),
+        ("webp", b"RIFF\x10\0\0\0WEBPVP8 ".to_vec()),
+        ("pdf", b"%PDF-1.4\n%%EOF\n".to_vec()),
         ("truncated", PHOTO[..PHOTO.len() / 2].to_vec()),
         ("no eoi", PHOTO[..PHOTO.len() - 2].to_vec()),
         ("arithmetic", patch(PHOTO, &sof[..2], 1, 0xC9)),

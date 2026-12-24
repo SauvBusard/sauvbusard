@@ -84,7 +84,7 @@ class _MembershipCardSenderState extends ConsumerState<MembershipCardSender> {
       setState(() => _preparing = false);
       unawaited(_controller.send(jpeg));
     } on Object catch (e) {
-      if (mounted) setState(() => _prepareError = cardPrepareErrorMessage(e));
+      if (mounted) setState(() => _prepareError = cardPrepareErrorMessage(ref, e, origin: origin));
     } finally {
       if (mounted && _preparing) setState(() => _preparing = false);
     }

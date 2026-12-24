@@ -1,5 +1,6 @@
 import { test, expect, T, signIn } from './support/mock'
 import { makeMedia } from './support/media'
+import { oddFile, renamedAsJpg } from './support/oddImages'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -82,8 +83,7 @@ test('P41 Médias au bureau @web-mock', async ({ page, mock, step }) => {
   })
 
   await step('P41.05', 'HEIC refusé', async () => {
-    test.skip(!media.heic, 'aucun encodeur HEIC local')
-    await drop().setInputFiles(media.heic!)
+    await drop().setInputFiles(oddFile('heic.heic'))
     await expect(T(page, 'upload.item.1.error')).toContainText('Format HEIC non pris en charge par ce navigateur')
     await expect(T(page, 'upload.item.2')).toHaveCount(0)
   })
@@ -121,5 +121,15 @@ test('P41 Médias au bureau @web-mock', async ({ page, mock, step }) => {
     await expect(page.locator('[data-testid^="library.item."]')).toHaveCount(count - 1)
     await T(page, 'toast.undo').click()
     await expect(page.locator('[data-testid^="library.item."]')).toHaveCount(count)
+  })
+
+  await step('P41.12', 'Formats atypiques : PNG transparent, EXIF, CMYK acceptés ; PDF et fichier vide reconnus au contenu', async () => {
+    await page.goto(`/observations/${target.id}/modifier`)
+    await drop().setInputFiles([oddFile('png_alpha.png'), oddFile('exif_rotated.jpg'), oddFile('cmyk.jpg')])
+    for (const i of [0, 1, 2]) await expect(T(page, `upload.item.${i}.status`)).toContainText('Prêt', { timeout: 60_000 })
+    await drop().setInputFiles(renamedAsJpg(join(dir, 'odd'), 'document.pdf', 'carte.jpg'))
+    await expect(T(page, 'upload.item.3.error')).toContainText('n’est pas une image')
+    await drop().setInputFiles(renamedAsJpg(join(dir, 'odd'), 'empty.bin', 'vide.jpg'))
+    await expect(T(page, 'upload.item.4.error')).toContainText('Le fichier est vide')
   })
 })

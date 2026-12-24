@@ -1,3 +1,4 @@
+import { rasterizeWithImg } from './imgFallback';
 import { MediaEncodeError, PHOTO_DEFAULTS, type PhotoOptions } from './plan';
 import type { EncodedPhoto, EncoderName, WorkerRequest, WorkerResponse } from './protocol';
 
@@ -15,6 +16,7 @@ export interface PhotoEncoderConfig {
   wasmUrl: string;
   forceFallback: boolean;
   createWorker: () => WorkerLike;
+  rasterize?: (blob: Blob, maxLongSide: number) => Promise<Blob>;
 }
 
 export interface PixelsInput {
@@ -124,13 +126,24 @@ export function createPhotoEncoder(config: PhotoEncoderConfig): PhotoEncoder {
 
   return {
     async encodePhoto(file, options, signal) {
-      const response = await submit(
-        { type: 'photo', id: nextId++, file, options: { ...PHOTO_DEFAULTS, ...options } },
-        [],
-        signal,
-      );
-      if (response.type !== 'photo') throw new MediaEncodeError('media_encode_failed', 'unexpected response');
-      return response.photo;
+      const merged = { ...PHOTO_DEFAULTS, ...options };
+      const run = async (source: Blob): Promise<EncodedPhoto> => {
+        const response = await submit({ type: 'photo', id: nextId++, file: source, options: merged }, [], signal);
+        if (response.type !== 'photo') throw new MediaEncodeError('media_encode_failed', 'unexpected response');
+        return response.photo;
+      };
+      try {
+        return await run(file);
+      } catch (e) {
+        if (!(e instanceof MediaEncodeError) || e.code !== 'media_decode_failed' || !config.rasterize) throw e;
+        let alternative: Blob;
+        try {
+          alternative = await config.rasterize(file, merged.maxLongSide);
+        } catch {
+          throw e;
+        }
+        return run(alternative);
+      }
     },
     async encodePixels(input, signal) {
       const response = await submit({ type: 'pixels', id: nextId++, ...input }, [input.pixels], signal);
@@ -159,6 +172,7 @@ export function photoEncoder(overrides: Partial<PhotoEncoderConfig> = {}): Photo
   const encoder = createPhotoEncoder({
     wasmUrl: new URL(`${import.meta.env.BASE_URL}jpegli/jpegli.mjs`, globalThis.location.href).href,
     forceFallback: import.meta.env.VITE_FORCE_JPEG_FALLBACK === 'true',
+    rasterize: rasterizeWithImg,
     createWorker: () =>
       new Worker(new URL('./jpeg.worker.ts', import.meta.url), { type: 'module', name: 'jpeg-encoder' }) as WorkerLike,
     ...overrides,
