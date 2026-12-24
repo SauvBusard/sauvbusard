@@ -7,7 +7,6 @@ pub mod db;
 pub mod domain;
 pub mod error;
 pub mod exports;
-pub mod feedback;
 pub mod geo;
 pub mod history;
 pub mod media;

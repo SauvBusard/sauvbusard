@@ -17,7 +17,7 @@
   import GraduationCapIcon from '@lucide/svelte/icons/graduation-cap';
   import { openTutorial, startTutorial } from '../features/onboarding/bus.svelte';
   import MessageSquareWarningIcon from '@lucide/svelte/icons/message-square-warning';
-  import { feedbackEnabled, openFeedback } from '../features/feedback/bus.svelte';
+  import { openFeedback } from '../features/feedback/bus.svelte';
   import { chaptersFor, viewerOf } from '../features/onboarding/catalog';
   import { api, search, type SearchHit } from '../lib/api';
   import { isAdmin, problemMessage, session } from '../lib/session/index.svelte';
@@ -134,7 +134,7 @@
       { id: 'shortcuts', label: 'Afficher les raccourcis', icon: KeyboardIcon, shortcut: '?', run: onshortcuts },
       session.me && { id: 'help', label: 'Aide et tutoriels', icon: CircleQuestionMarkIcon, shortcut: 'h', run: openTutorial },
       session.me && { id: 'glossary', label: 'Glossaire', icon: CircleQuestionMarkIcon, run: () => navigate('/glossaire') },
-      session.me && feedbackEnabled() && { id: 'feedback', label: 'Signaler un problème ou donner un avis', icon: MessageSquareWarningIcon, run: openFeedback },
+      session.me && { id: 'feedback', label: 'Signaler un problème ou donner un avis', icon: MessageSquareWarningIcon, run: openFeedback },
       ...chaptersFor(viewerOf(session.me, !!session.gate)).map((c) => ({ id: `tour_${c.id}`, label: `Tutoriel : ${c.title}`, icon: GraduationCapIcon, run: () => startTutorial(c.id) })),
     ].filter(Boolean) as { id: string; label: string; icon: Component; shortcut?: string; run: () => void }[],
   );

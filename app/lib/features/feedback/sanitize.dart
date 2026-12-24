@@ -1,8 +1,5 @@
 import 'dart:convert';
 
-import '../../core/log/app_log.dart' show similarityKey;
-
-const feedbackMaxLines = 300;
 const feedbackMaxLineChars = 500;
 
 class _Rule {
@@ -146,40 +143,6 @@ List<String> _splitLines(String raw) {
 
 String sanitizeLine(String raw, {Iterable<String> names = const []}) =>
     _line(raw, _nameRules(names));
-
-final _repeat = RegExp(r' \(×(\d+)\)$');
-List<String> collapseRepeats(Iterable<String> lines) {
-  final texts = <String>[];
-  final keys = <String>[];
-  final counts = <int>[];
-  for (final l in lines) {
-    final m = _repeat.firstMatch(l);
-    final text = m == null ? l : l.substring(0, m.start);
-    final count = m == null ? 1 : int.tryParse(m.group(1)!) ?? 1;
-    final key = similarityKey(text);
-    if (keys.isNotEmpty && keys.last == key) {
-      counts[counts.length - 1] += count;
-    } else {
-      texts.add(text);
-      keys.add(key);
-      counts.add(count);
-    }
-  }
-  return [
-    for (var i = 0; i < texts.length; i++)
-      counts[i] > 1 ? '${texts[i]} (×${counts[i]})' : texts[i],
-  ];
-}
-
-String sanitizeLogs(String raw, {Iterable<String> names = const []}) {
-  final rules = _nameRules(names);
-  final lines = _splitLines(raw);
-  final start = lines.length > feedbackMaxLines
-      ? lines.length - feedbackMaxLines
-      : 0;
-  return collapseRepeats([for (final l in lines.skip(start)) _line(l, rules)])
-      .join('\n');
-}
 
 String sanitizeText(String raw, {Iterable<String> names = const []}) {
   final rules = _nameRules(names);

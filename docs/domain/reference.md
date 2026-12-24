@@ -570,35 +570,25 @@ L'acceptation est versionnée séparément de la politique de confidentialité (
 
 ## Retours d'utilisation (signaler un problème, donner un avis)
 
-Tout compte connecté (actif ou en attente de validation, pour pouvoir signaler un problème d'inscription ; jamais un visiteur anonyme ni un compte en délai de suppression) peut envoyer un retour depuis l'app ou le site. Le serveur le transforme en ticket (issue) **public** du dépôt du projet `SauvBusard/sauvbusard`. Tout ce qui part vers GitHub doit donc être sûr pour le public **avant** publication : aucun pseudonyme, aucune position, aucun code de nid ou de commune, aucun identifiant ; le serveur désensibilise le texte (règles ci-dessous, il fait foi), la capture de l'app est masquée par construction et les photos et vidéos jointes attendent la vérification d'un administrateur. L'app et le site ne parlent jamais à GitHub : seul le serveur détient le jeton (`FEEDBACK_GITHUB_TOKEN`, architecture.md §8). Sans jeton, la fonction est coupée : `GET /reference` renvoie `feedback_enabled: false`, les clients masquent l'entrée et `POST /feedback` répond 503 `feedback_unavailable`.
+Décision du propriétaire : les retours passent par le compte GitHub personnel de la personne, via une redirection vers la page web de GitHub ; on sort de l'app (ou du site). Le serveur n'intervient pas : il ne reçoit, ne stocke ni ne relaie aucun retour, ne détient aucun jeton GitHub et n'expose aucune route de retour. Le formulaire de l'app et du site prérempli l'adresse `https://github.com/SauvBusard/sauvbusard/issues/new` (paramètres `title`, `body`, `labels`) et l'ouvre dans le navigateur du système ; la personne relit, complète, joint elle-même ses photos et vidéos, puis envoie avec son propre compte. Le ticket étant **public**, rien de personnel ne doit être prérempli.
 
 | Règle | Valeur |
 |---|---|
-| Catégories (`category`) | `bug` (« Bug »), `idea` (« Idée ou amélioration »), `question` (« Question ») |
-| Origine (`surface`) | `app` ou `site` |
-| Description | obligatoire, 1 à 5 000 caractères après suppression des espaces de début et de fin |
-| Étapes pour reproduire (`steps`) | facultatives, 2 000 caractères au plus |
-| Identifiant (`id`) | UUID produit par le client ; renvoyer le même identifiant (file d'attente hors ligne, réponse perdue) rend le même numéro sans créer de second ticket |
-| Médias | pièces jointes `media` : 3 photos JPEG et 1 vidéo MP4 au plus (sur le site, la capture d'écran est une de ces photos) ; plus, dans l'app, une capture masquée `screenshot` au plus (refusée pour `site` : 422), mêmes règles et plafonds que les médias d'observation (« Médias » : jpegli sur l'appareil, côté long ≤ 2048 px, ≤ 1 536 Kio ; vidéo H.264 ≤ 1080p, 1 à 30 s, ≤ 16 Mio) ; métadonnées retirées par le serveur ; aucun nom de fichier d'origine conservé |
-| Capture d'écran de l'app (`screenshot`) | prise sur une image sûre : pendant la capture, l'app active le masque de confidentialité (`privacyMask`) qui remplace les tuiles de carte et toutes les couches de marqueurs ou de positions par un motif neutre portant « carte masquée », et masque les champs qui affichent des coordonnées ou des codes ; la personne voit l'image exacte avant l'envoi ; publiée directement |
-| Pièces jointes (`media`, et capture du site) | jamais publiées directement : gardées en privé par le serveur ; le ticket indique « N pièce(s) jointe(s) en attente de vérification. » ; un administrateur (2FA) les regarde dans le tableau de bord puis « Publier » (le fichier est publié et le ticket modifié pour l'afficher) ou « Refuser » (fichier supprimé) ; non vérifiées au bout de 30 jours : supprimées par la purge quotidienne |
-| Journal technique (`logs`) | facultatif (case « Joindre le journal technique », cochée par défaut), 256 Kio reçus au plus ; désensibilisé par le client puis de nouveau par le serveur (règles ci-dessous) ; 300 dernières lignes, 500 caractères par ligne, 40 000 caractères au plus dans le ticket (fin conservée) |
-| Contexte technique (`context`) | objet JSON, clés retenues seulement : `app_version`, `build`, `platform`, `os_version`, `device_class`, `screen`, `locale`, `theme`, `sun_mode`, `network`, `route` ; chaînes de 120 caractères au plus, désensibilisées comme le journal ; `route` est le modèle de route (`/nests/:id`), jamais une adresse avec des identifiants |
-| Taille de la requête | 22 Mio au plus (413 `payload_too_large`) |
-| Limite | 5 retours par compte et par heure, 20 par 24 h (429 `rate_limited`, en-tête `Retry-After`) |
-| Ticket | titre `[app] Bug : <60 premiers caractères de la description désensibilisée>` (`[site]`, `Idée`, `Question`) ; étiquettes `feedback`, plus `bug`, `enhancement` ou `question` selon la catégorie, plus `app` ou `site` (créées par GitHub au premier usage) ; corps en sections « Description », « Étapes pour reproduire » (si fournies), « Contexte technique », « Journal technique » (bloc repliable `<details>`), « Médias » ; auteur désigné par une empreinte opaque `Auteur : r-<12 caractères hexadécimaux>` (HMAC du compte avec la clé dérivée de `ACCOUNT_SECRETS_KEY`), jamais par son pseudonyme |
-| Médias publiés | jamais sur `main` : branche orpheline `feedback-media` (créée par le serveur si absente), chemin `<aaaa>/<mm>/<id du retour>/<n>.jpg` ou `.mp4`, cités dans le corps par `https://github.com/SauvBusard/sauvbusard/raw/feedback-media/<chemin>` : images affichées, vidéo en lien |
-| Aperçu | `POST /feedback/preview` rend le titre, le corps et les étiquettes exacts qui seront publiés (mêmes règles, rien n'est envoyé à GitHub) ; hors ligne, l'app montre sa propre désensibilisation avec « Aperçu approximatif hors ligne : le serveur applique les mêmes règles avant publication. » |
-| Réponse | 201 `{reference, url}` (numéro et lien du ticket public) |
-| Après envoi | « Merci ! Retour n° {reference} envoyé. » et lien « Voir le ticket » |
-| Hors ligne (app) | le retour et ses médias sont gardés dans la file locale et envoyés aux déclencheurs de synchronisation habituels (retour du réseau, ouverture, bouton) ; « Retour enregistré : il sera envoyé dès le retour du réseau. » |
-| Tableau de bord | pastille sur « Retours » dans la barre latérale du site : nombre de pièces jointes en attente (`Me.pending_feedback_media`, administrateurs seulement) |
-| Suivi par l'association | tables serveur `feedback_reports` (identifiant, compte, numéro, lien, corps publié sans médias, catégorie, origine, date) et `feedback_media` (état `pending`, `approved`, `rejected`, `expired`) visibles des seuls administrateurs (« Retours » du tableau de bord, seul endroit où l'empreinte `r-…` est reliée à un pseudonyme) ; effacées avec le compte ; lignes de plus de 12 mois purgées |
-| Effacement | la suppression du compte efface nos lignes et les pièces jointes en attente ; le ticket public est déjà anonyme et reste ; un fichier publié est retiré sur demande (procédure dans `docs/deploy/coolify.md`) |
+| Dépôt | une seule constante par code : app `feedbackRepo` (`app/lib/features/feedback/feedback_url.dart`), site `config.codeUrl` (`web/src/app/config.ts`, `VITE_CODE_URL`) |
+| Accès | l'app : Réglages › Aide, appui long sur l'aide (?) ; le site : Aide et tutoriels, palette de commandes (compte connecté) ; aucune dépendance de la fonction au serveur |
+| Catégories | `bug` (« Bug », étiquette `bug`), `idea` (« Idée ou amélioration », étiquette `enhancement`) |
+| Description | obligatoire (sinon rien ne s'ouvre), 5 000 caractères au plus ; étapes pour reproduire facultatives, 2 000 caractères au plus |
+| Titre | `[app] Bug : <80 premiers caractères de la première ligne désensibilisée>` ; `[site]` pour le site ; `Idée ou amélioration` pour une idée |
+| Étiquettes (`labels`) | `feedback`, `bug` ou `enhancement`, `app` ou `site` ; GitHub ne les applique qu'aux personnes qui ont le droit de trier les tickets, sinon il les ignore |
+| Corps (`body`) | sections « Description », « Étapes pour reproduire » (si fournies), « Contexte technique » : type, version et numéro de build, plateforme et version du système, écran (modèle de route, jamais une adresse avec des identifiants) |
+| Jamais dans l'adresse | pseudonyme, nom affiché, e-mail, identifiant de compte, coordonnées, secteur, identifiants ou codes de nid et d'observation, jetons, journal technique, capture d'écran |
+| Texte saisi | désensibilisé par le client avant de partir (règles ci-dessous) ; le titre aussi |
+| Longueur | adresse complète de 6 000 caractères au plus : les étapes sont raccourcies d'abord, puis la description, par coupe en fin de texte |
+| Médias | joints par la personne sur la page GitHub ; l'app et le site ne transmettent aucune photo ni vidéo |
 
-### Désensibilisation (journal, contexte, description, étapes)
+### Désensibilisation du texte saisi
 
-Appliquée ligne par ligne, dans cet ordre, à l'identique par l'app (`app/lib/features/feedback/sanitize.dart`), le site (`web/src/features/feedback/sanitize.ts`) et le serveur (`server/src/feedback/sanitize.rs`), contrôlée par le jeu partagé `qa/fixtures/feedback/sanitize.json`. Fins de ligne `\r\n` ramenées à `\n` ; seules les 300 dernières lignes sont gardées, chacune tronquée à 500 points de code avant les règles. Après les règles, les lignes consécutives semblables sont regroupées. Deux lignes sont semblables si elles sont identiques une fois les durées `N ms` remplacées par `0 ms`, les couleurs `#rgb…`, `rgb()`, `rgba()`, `hsl()`, `hsla()` par `#` et les autres nombres par `0`, sauf dans la partie requête `<méthode> <route> <statut>` (statut à 3 chiffres ou `réseau`), gardée telle quelle : un `500` ne se cache jamais derrière un `200`, et le niveau (`I`, `W`, `E`, `D`) est toujours comparé. Elles sont regroupées en une seule, la première, suivie de ` (×N)` ; un compteur ` (×N)` déjà présent en fin de ligne est additionné. Les tampons de l'app et du site regroupent de même à l'écriture, pour que des avertissements répétés (cartographie) ne remplissent pas les 300 lignes. Le journal ne contient de toute façon jamais de corps de requête ou de réponse : une requête y est notée par sa méthode, son modèle de route, son statut et sa durée.
+Appliquée ligne par ligne, dans cet ordre, à l'identique par l'app (`app/lib/features/feedback/sanitize.dart`) et le site (`web/src/features/feedback/sanitize.ts`), contrôlée par le jeu partagé `qa/fixtures/feedback/sanitize.json`. Fins de ligne `\r\n` ramenées à `\n` ; la première ligne (titre et contexte) est tronquée à 500 points de code avant les règles.
 
 | # | Motif (expression régulière, `i` = insensible à la casse) | Remplacement |
 |---|---|---|
@@ -638,25 +628,18 @@ Appliquée ligne par ligne, dans cet ordre, à l'identique par l'app (`app/lib/f
 | 34 | `@[A-Za-z][A-Za-z0-9_.-]+` | `@<pseudo>` |
 | 35 | pour chaque nom connu de 3 caractères ou plus (le plus long d'abord) : `(^\|[^\p{L}\p{N}_])<nom échappé>([^\p{L}\p{N}_]\|$)` (i, Unicode), appliqué deux fois | `$1<pseudo>$2` |
 
-`\b` est la limite de mot ASCII (`[A-Za-z0-9_]`) et `\d` un chiffre ASCII dans les trois langages ; `.` ne traverse pas une fin de ligne. Noms connus : le pseudonyme de l'auteur côté client ; côté serveur, les pseudonymes et noms affichés de **tous** les comptes. Les règles 9 à 13 et 20 à 31 visent les positions (décimales à point ou virgule, degrés-minutes-secondes, `geo:`, adresses de carte avec `@lat,lon` ou `/zoom/lat/lon`, paires Lambert-93 ou UTM, `x=`/`y=`) et les codes (code national de nid `26CP10175A`, code INSEE `54395`, `2A004`, codes locaux en clé-valeur). Le ticket étant **public**, la description, les étapes et le titre passent par les mêmes règles en mode « texte » (ni coupe à 300 lignes ni troncature à 500 points de code) ; le serveur fait foi. Avant l'envoi, la personne voit le journal et le contexte exacts qui partiront (aperçu dépliable) et peut décocher « Joindre le journal technique » ou retirer la capture.
+`\b` est la limite de mot ASCII (`[A-Za-z0-9_]`) et `\d` un chiffre ASCII dans les deux langages ; `.` ne traverse pas une fin de ligne. Noms connus : le pseudonyme et le nom affiché de la personne connectée. Les règles 9 à 13 et 20 à 31 visent les positions (décimales à point ou virgule, degrés-minutes-secondes, `geo:`, adresses de carte avec `@lat,lon` ou `/zoom/lat/lon`, paires Lambert-93 ou UTM, `x=`/`y=`) et les codes (code national de nid `26CP10175A`, code INSEE `54395`, `2A004`, codes locaux en clé-valeur).
 
 ### Textes des clients (app et site)
 
 | Élément | Texte |
 |---|---|
-| Entrée | « Signaler un problème ou donner un avis » (app : Réglages › Aide, et menu de l'accueil ; site : Aide et tutoriels, palette de commandes) |
-| Titre du formulaire | « Signaler un problème ou donner un avis » |
-| Catégorie | « Bug », « Idée ou amélioration », « Question » |
+| Entrée | « Signaler un problème ou donner un avis » (app : Réglages › Aide, et appui long sur l'aide ; site : Aide et tutoriels, palette de commandes) |
+| Catégorie | « Bug », « Idée ou amélioration » |
 | Champs | « Que se passe-t-il ? » (description), « Étapes pour reproduire (facultatif) » |
-| Capture | « Joindre une capture de l'écran » ; app : « La carte, les positions et les codes de nids sont masqués sur la capture. » (carte remplacée par « carte masquée ») ; « Retirer la capture » |
-| Médias | « Ajouter une photo », « Ajouter une vidéo » (3 photos et 1 vidéo au plus) ; « Les photos et vidéos jointes seront vérifiées par un administrateur avant publication. » |
-| Journal | case « Joindre le journal technique » ; « Voir ce qui sera envoyé » (titre et corps exacts du ticket public) |
-| Avant « Envoyer » | « Ce retour sera publié publiquement sur GitHub (sans votre pseudonyme ni positions). Les photos et vidéos jointes seront vérifiées par un administrateur avant publication. » |
-| Bouton | « Envoyer » |
-| Confirmation | « Merci ! Retour n° {reference} envoyé. » ; lien « Voir le ticket » |
-| Hors ligne | « Retour enregistré : il sera envoyé dès le retour du réseau. » |
-| Fonction coupée | « L'envoi de retours n'est pas activé sur ce serveur. » |
-| Limite | « Trop de retours envoyés : réessayez plus tard. » |
+| Notice avant de quitter | app : « Vous allez quitter l'application : le ticket s'ouvre sur GitHub, prérempli, et vous l'envoyez avec votre propre compte GitHub. Il sera public. N'y mettez ni noms, ni lieux précis, ni position de nid. Les photos ou vidéos se joignent sur GitHub : elles ne doivent pas permettre de localiser un nid. » ; site : même texte avec « le site » |
+| Bouton | « Continuer sur GitHub » |
+| Description vide | « Décrivez le problème ou votre idée. » (app), « Décrivez d'abord le problème ou l'idée. » (site) |
 
 ## Synthèse annuelle par zone (bilan « Mission rapaces »)
 

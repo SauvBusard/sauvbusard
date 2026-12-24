@@ -273,17 +273,3 @@ class Prefs extends Table {
   @override
   Set<Column> get primaryKey => {key};
 }
-
-class FeedbackOutbox extends Table {
-  TextColumn get id => text()();
-  TextColumn get category => text()();
-  TextColumn get description => text()();
-  TextColumn get steps => text().nullable()();
-  TextColumn get context => text()();
-  TextColumn get logs => text().nullable()();
-  TextColumn get media => text()();
-  DateTimeColumn get createdAt => dateTime()();
-
-  @override
-  Set<Column> get primaryKey => {id};
-}

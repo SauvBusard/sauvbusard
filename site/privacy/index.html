@@ -66,12 +66,10 @@
 
 <h2 id="retours">3 ter. Signaler un problème ou donner un avis</h2>
 <ul>
-<li>Depuis Réglages › Aide de l'application ou l'aide du site, vous pouvez envoyer un retour : votre texte, un contexte technique (version de l'application, système, type d'appareil, taille d'écran, langue, thème, réseau, écran ouvert sans identifiant) et, si vous le souhaitez, une capture de l'écran, des photos, une courte vidéo et le journal technique.</li>
-<li><strong>Ce retour est publié publiquement</strong> comme ticket du dépôt public du projet chez GitHub Inc. (États-Unis, transfert encadré par le Data Privacy Framework et des clauses contractuelles types). Avant l'envoi, vous voyez exactement le titre et le texte qui seront publiés ; vous pouvez décocher le journal et retirer la capture.</li>
-<li>Avant publication, le serveur retire de votre texte, du contexte et du journal : pseudonymes et noms de tous les comptes, coordonnées sous toutes leurs formes, codes de nids et de communes, adresses, téléphones, emails, jetons, mots de passe, identifiants et contacts d'agriculteurs. Votre pseudonyme n'y figure jamais : seule une empreinte opaque permet à un administrateur de retrouver l'auteur dans l'application. Le journal reste en mémoire sur votre appareil et n'est jamais envoyé sans votre action.</li>
-<li>La capture de l'application est prise sur un écran masqué : la carte et les positions sont remplacées par « carte masquée ».</li>
-<li>Les photos et vidéos jointes (et la capture du site) sont débarrassées de leurs métadonnées, dont la position GPS, puis gardées en privé sur notre serveur : un administrateur les vérifie avant de les publier, ou les supprime. Sans décision, elles sont supprimées au bout de 30 jours.</li>
-<li>Si vous supprimez votre compte, nos informations sur vos retours sont effacées ; les tickets publiés, déjà anonymes, restent en ligne. Sur demande, nous retirons un fichier publié ou expurgeons un ticket cité par son numéro.</li>
+<li>Depuis Réglages › Aide de l'application ou l'aide du site, vous pouvez signaler un problème ou proposer une idée. Vous quittez alors l'application (ou le site) : la page « nouveau ticket » de GitHub s'ouvre dans votre navigateur, préremplie, et vous l'envoyez avec <strong>votre propre compte GitHub</strong>.</li>
+<li><strong>Le ticket est public</strong> : il apparaît dans le dépôt public du projet chez GitHub Inc. (États-Unis), selon les conditions de GitHub. Ne mettez ni noms, ni lieux précis, ni position de nid ; les photos et vidéos que vous y joignez vous-même ne doivent pas permettre de localiser un nid.</li>
+<li>Le texte prérempli vient de ce que vous avez écrit, débarrassé sur votre appareil des coordonnées, codes de nids et de communes, emails, téléphones, jetons, mots de passe, identifiants et contacts d'agriculteurs, plus un contexte technique limité à la version de l'application, la plateforme, le système et l'écran ouvert. Votre pseudonyme n'y figure pas.</li>
+<li>Nos serveurs ne reçoivent ni ne conservent rien de votre retour. Vous pouvez modifier ou supprimer votre ticket depuis votre compte GitHub.</li>
 </ul>
 
 <h2>4. Qui voit quoi</h2>
@@ -110,7 +108,7 @@
 <tr><td>Acceptation des règles de la communauté</td><td>Durée du compte</td></tr>
 <tr><td>Journaux de sécurité et de téléchargement</td><td>1 an</td></tr>
 <tr><td>Jeton d'accès personnel</td><td>Jusqu'à son expiration (1 à 365 jours, 90 par défaut) ou sa révocation, puis 30 jours. Tous vos jetons sont révoqués quand vous changez ou récupérez votre mot de passe, si votre compte est suspendu ou refusé et quand vous demandez sa suppression.</td></tr>
-<tr><td>Retour d'utilisation</td><td>Le ticket public, anonyme, reste tant qu'il est utile. Photos et vidéos non vérifiées : 30 jours ; refusées : supprimées aussitôt. Le lien entre votre compte et vos retours est effacé après 12 mois ou avec votre compte ; sur demande, nous retirons un fichier publié ou expurgeons un ticket cité par son numéro.</td></tr>
+<tr><td>Retour d'utilisation</td><td>Rien n'est conservé par nos soins ; le ticket public dépend de GitHub et de votre compte GitHub</td></tr>
 <tr><td>Identifiant de notification d'un administrateur</td><td>Jusqu'à la déconnexion ou la désactivation des notifications ; effacé aussi à la perte du rôle d'administrateur, à la suspension, au changement ou à la récupération du mot de passe, à la demande de suppression du compte, et quand le service de notification le déclare invalide</td></tr>
 <tr><td>Historique des modifications</td><td>Aussi longtemps que l'élément concerné ; effacé avec lui (fin de la corbeille, « Supprimer définitivement », suppression du compte avec ses observations). À la suppression de votre compte, votre identité est retirée de l'historique.</td></tr>
 <tr><td>Sauvegardes</td><td>30 jours : une donnée effacée peut y subsister jusqu'à 30 jours, sans être réutilisée, sauf restauration après un sinistre</td></tr>
@@ -146,7 +144,7 @@
 <li>Les fonds de carte sont fournis par l'IGN (Géoplateforme) et OpenFreeMap, qui reçoivent votre adresse IP et la zone affichée, sans compte ni cookie.</li>
 <li>Notifications des administrateurs : sur iPhone, elles passent par le service de notification d'Apple (APNs), qui reçoit l'identifiant du téléphone et le message, sans donnée personnelle ; sur Android, par Firebase Cloud Messaging de Google, qui reçoit de même l'identifiant du téléphone et le message, sans donnée personnelle. L'application n'utilise de Firebase que l'envoi de notifications, sans mesure d'audience ni rapport de plantage.</li>
 <li>Ce site est hébergé par GitHub Pages, qui reçoit l'adresse IP des visiteurs.</li>
-<li>Les retours d'utilisation que vous envoyez sont publiés, anonymisés, dans le dépôt public du projet chez GitHub Inc. (voir 3 ter).</li>
+<li>Les retours d'utilisation que vous choisissez de publier le sont depuis votre propre compte GitHub, dans le dépôt public du projet chez GitHub Inc. (voir 3 ter).</li>
 <li>Assistant d'IA (serveur MCP), si vous en branchez un : les données que vous consultez avec lui, positions exactes comprises, et celles que vous lui faites écrire sont transmises au fournisseur d'IA que vous avez choisi (Anthropic pour Claude, OpenAI pour Codex, Mistral…), sous votre responsabilité et avec votre propre compte chez ce fournisseur, qui applique sa propre politique. L'association ne leur transmet rien elle-même.</li>
 <li>Lorsque vous utilisez « Rejoindre », l'itinéraire s'ouvre dans l'application de navigation de votre choix, qui applique sa propre politique.</li>
 </ul>

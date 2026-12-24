@@ -78,6 +78,3 @@ class AuthInterceptor extends Interceptor {
 }
 
 Options anonymousOptions() => Options(extra: {_anonymousKey: true});
-
-Options singleAttemptOptions({Duration? sendTimeout}) =>
-    Options(extra: {_retriedKey: true}, sendTimeout: sendTimeout);

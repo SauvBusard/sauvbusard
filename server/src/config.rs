@@ -148,20 +148,6 @@ pub struct Config {
     pub media_url_ttl_s: u64,
     #[arg(long, env = "LITESTREAM_METRICS_URL")]
     pub litestream_metrics_url: Option<String>,
-    #[arg(long, env = "FEEDBACK_GITHUB_TOKEN", hide_env_values = true)]
-    pub feedback_github_token: Option<String>,
-    #[arg(
-        long,
-        env = "FEEDBACK_GITHUB_REPO",
-        default_value = "SauvBusard/sauvbusard"
-    )]
-    pub feedback_github_repo: String,
-    #[arg(
-        long,
-        env = "FEEDBACK_GITHUB_API",
-        default_value = "https://api.github.com"
-    )]
-    pub feedback_github_api: String,
     #[arg(long, env = "APNS_KEY_P8", hide_env_values = true)]
     pub apns_key_p8: Option<String>,
     #[arg(long, env = "APNS_KEY_ID")]
@@ -231,12 +217,6 @@ impl Config {
             .as_deref()
             .filter(|c| !c.is_empty())
             .unwrap_or(&self.privacy_contact_email)
-    }
-
-    pub fn feedback_enabled(&self) -> bool {
-        self.feedback_github_token
-            .as_deref()
-            .is_some_and(|t| !t.is_empty())
     }
 
     pub fn jwt_secret_bytes(&self) -> &[u8] {

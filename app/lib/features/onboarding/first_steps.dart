@@ -404,7 +404,7 @@ class TutorialHelpButton extends ConsumerWidget {
                 .startChapter(chapter, fromStart: true);
           }
         },
-        onLongPress: () => openFeedbackOrExplain(context, ref),
+        onLongPress: () => openFeedback(context, ref),
         radius: 24,
         semanticLabel: t.tutorial.help,
         excludeChildSemantics: true,

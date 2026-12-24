@@ -1,5 +1,5 @@
 {
-  "description": "Jeu partagé de désensibilisation (serveur Rust, app Dart, site TS). Chaque implémentation doit produire exactement `expected` à partir de `input` avec la liste `names`. `mode` absent ou `logs` : journal (300 dernières lignes, 500 points de code par ligne) ; `text` : description et étapes (ni troncature ni coupe). Règles : docs/domain/reference.md, section « Retours d'utilisation ».",
+  "description": "Jeu partagé de désensibilisation du texte saisi avant de quitter l'app ou le site (app Dart, site TS). Chaque implémentation doit produire exactement `expected` pour `input`, ligne par ligne, avec la liste `names` des pseudonymes connus.",
   "names": [
     "Busard_Lorrain",
     "Zoé Exemple",
@@ -300,44 +300,12 @@
     {
       "name": "texte long non tronqué en mode text",
       "input": "mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot",
-      "expected": "mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot",
-      "mode": "text"
+      "expected": "mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot mot"
     },
     {
       "name": "description avec position et pseudo",
       "input": "Le nid de Zoé Exemple à 48.69214, 6.18432 n'apparaît plus\nÉtape 2 : ouvrir 26CP10175A",
-      "expected": "Le nid de <pseudo> à <coord> n'apparaît plus\nÉtape 2 : ouvrir <code>",
-      "mode": "text"
-    },
-    {
-      "name": "lignes répétées regroupées (nombres et couleurs ignorés)",
-      "input": "12:00:01.000 W console Style property fill-color #ff0000 unsupported\n12:00:02.500 W console Style property fill-color #00ff00 unsupported\n12:00:03.000 W console Style property fill-color rgb(1, 2, 3) unsupported\n12:00:04.000 I GET /api/v1/nests 200 12 ms\n12:00:05.000 E GET /api/v1/nests 503 15 ms",
-      "expected": "12:00:01.000 W console Style property fill-color #ff0000 unsupported (×3)\n12:00:04.000 I GET /api/v1/nests 200 12 ms\n12:00:05.000 E GET /api/v1/nests 503 15 ms"
-    },
-    {
-      "name": "compteur déjà présent additionné",
-      "input": "12:00:01.000 W console tuile manquante 14/8/5 (×4)\n12:00:09.000 W console tuile manquante 14/8/6",
-      "expected": "12:00:01.000 W console tuile manquante 14/8/5 (×5)"
-    },
-    {
-      "name": "répétitions non consécutives conservées",
-      "input": "12:00:01.000 W console avertissement 1\n12:00:02.000 I démarrage\n12:00:03.000 W console avertissement 2",
-      "expected": "12:00:01.000 W console avertissement 1\n12:00:02.000 I démarrage\n12:00:03.000 W console avertissement 2"
-    },
-    {
-      "name": "statut HTTP différent jamais regroupé",
-      "input": "12:00:01.000 I GET /api/v1/nests 200 31 ms\n12:00:02.000 I GET /api/v1/nests 500 12 ms\n12:00:03.000 W GET /api/v1/nests 404 9 ms\n12:00:04.000 W GET /api/v1/nests 403 9 ms",
-      "expected": "12:00:01.000 I GET /api/v1/nests 200 31 ms\n12:00:02.000 I GET /api/v1/nests 500 12 ms\n12:00:03.000 W GET /api/v1/nests 404 9 ms\n12:00:04.000 W GET /api/v1/nests 403 9 ms"
-    },
-    {
-      "name": "même requête, durées différentes regroupées",
-      "input": "12:00:01.000 I GET /api/v1/nests 200 31 ms\n12:00:02.000 I GET /api/v1/nests 200 45 ms\n12:00:03.000 I POST /api/v1/nests 200 45 ms",
-      "expected": "12:00:01.000 I GET /api/v1/nests 200 31 ms (×2)\n12:00:03.000 I POST /api/v1/nests 200 45 ms"
-    },
-    {
-      "name": "niveau différent jamais regroupé",
-      "input": "12:00:01.000 W console tuile absente\n12:00:02.000 E console tuile absente",
-      "expected": "12:00:01.000 W console tuile absente\n12:00:02.000 E console tuile absente"
+      "expected": "Le nid de <pseudo> à <coord> n'apparaît plus\nÉtape 2 : ouvrir <code>"
     }
   ]
 }

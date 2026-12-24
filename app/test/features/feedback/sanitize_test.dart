@@ -17,24 +17,11 @@ void main() {
       final item = c as Map<String, dynamic>;
       test(item['name'], () {
         expect(
-          item['mode'] == 'text'
-              ? sanitizeText(item['input'] as String, names: names)
-              : sanitizeLogs(item['input'] as String, names: names),
+          sanitizeText(item['input'] as String, names: names),
           item['expected'],
         );
       });
     }
-  });
-
-  test('garde les 300 dernières lignes', () {
-    final raw = [
-      for (var i = 0; i < 400; i++)
-        'ligne $i ${i.isOdd ? 'impaire' : 'paire'}\n',
-    ].join();
-    final lines = sanitizeLogs(raw).split('\n');
-    expect(lines, hasLength(feedbackMaxLines));
-    expect(lines.first, 'ligne 100 paire');
-    expect(lines.last, 'ligne 399 impaire');
   });
 
   test('tronque les lignes longues', () {
@@ -52,7 +39,7 @@ void main() {
 12:00:00.006 I https://tile.example.test/a/b.png?token=abc&lat=48.1
 12:00:00.007 I farmer_contact = 'M. Dupont, 3 rue X'
 ''';
-    final out = sanitizeLogs(raw, names: ['camille']);
+    final out = sanitizeText(raw, names: ['camille']);
     for (final leak in [
       'eyJ',
       'sb=1',

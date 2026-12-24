@@ -1,4 +1,3 @@
-export const MAX_LINES = 300;
 export const MAX_LINE_CHARS = 500;
 
 const RULES: [RegExp, string][] = [
@@ -77,38 +76,4 @@ export function sanitizeText(raw: string, names: readonly string[] = []): string
   return splitLines(raw)
     .map((l) => rules(l, byName))
     .join('\n');
-}
-
-const REPEAT = / \(×(\d+)\)$/;
-
-const REQUEST = /\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \S+ (?:[0-9]{3}|réseau)/;
-
-export function similarityKey(line: string): string {
-  const s = line.replace(/\b[0-9]+ ms\b/g, '0 ms').replace(/#[0-9A-Fa-f]{3,8}\b|(?:rgba?|hsla?|RGBA?|HSLA?)\([^)]*\)/g, '#');
-  const numbers = (t: string) => t.replace(/[0-9]+/g, '0');
-  const m = REQUEST.exec(s);
-  return m ? numbers(s.slice(0, m.index)) + m[0] + numbers(s.slice(m.index + m[0].length)) : numbers(s);
-}
-
-export function collapseRepeats(lines: readonly string[]): string[] {
-  const out: { text: string; key: string; count: number }[] = [];
-  for (const l of lines) {
-    const m = REPEAT.exec(l);
-    const text = m ? l.slice(0, m.index) : l;
-    const count = m ? Number(m[1]) || 1 : 1;
-    const key = similarityKey(text);
-    const last = out[out.length - 1];
-    if (last && last.key === key) last.count += count;
-    else out.push({ text, key, count });
-  }
-  return out.map((e) => (e.count > 1 ? `${e.text} (×${e.count})` : e.text));
-}
-
-export function sanitizeLogs(raw: string, names: readonly string[] = []): string {
-  const byName = nameRules(names);
-  return collapseRepeats(
-    splitLines(raw)
-      .slice(-MAX_LINES)
-      .map((l) => line(l, byName)),
-  ).join('\n');
 }

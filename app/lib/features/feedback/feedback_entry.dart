@@ -1,39 +1,41 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/api/models.dart' show Reference;
-import '../../core/reference/reference_repository.dart';
+import '../../app/router.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'feedback_keys.dart';
-import 'feedback_launch.dart';
 
-List<Widget> feedbackSettingsRow(BuildContext context, WidgetRef ref) {
-  final reference = ref.watch(referenceProvider).value;
-  if (!feedbackEnabled(reference?.raw)) return const [];
-  return [
-    SbListRow(
-      qaKey: FeedbackKeys.entry,
-      leading: const Icon(Icons.feedback_outlined),
-      title: t.feedback.entry,
-      subtitle: t.feedback.entry_hint,
-      chevron: true,
-      onTap: () => openFeedback(context, ref),
-    ),
-  ];
+class FeedbackRouteNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void set(String value) => state = value;
 }
 
-Future<void> openFeedbackOrExplain(BuildContext context, WidgetRef ref) async {
-  Reference? reference;
+final feedbackRouteProvider = NotifierProvider<FeedbackRouteNotifier, String>(
+  FeedbackRouteNotifier.new,
+);
+
+List<Widget> feedbackSettingsRow(BuildContext context, WidgetRef ref) => [
+  SbListRow(
+    qaKey: FeedbackKeys.entry,
+    leading: const Icon(Icons.feedback_outlined),
+    title: t.feedback.entry,
+    subtitle: t.feedback.entry_hint,
+    chevron: true,
+    onTap: () => openFeedback(context, ref),
+  ),
+];
+
+Future<void> openFeedback(BuildContext context, WidgetRef ref) async {
+  var route = '';
   try {
-    reference = await ref.read(referenceProvider.future);
+    route = ref.read(routerProvider).routerDelegate.currentConfiguration.fullPath;
   } on Object {
-    reference = null;
+    route = '';
   }
-  if (!context.mounted) return;
-  if (!feedbackEnabled(reference?.raw)) {
-    SbToast.show(context, message: t.feedback.disabled, qaKey: FeedbackKeys.disabled);
-    return;
-  }
-  await openFeedback(context, ref);
+  ref.read(feedbackRouteProvider.notifier).set(route);
+  await context.push('/settings/feedback');
 }

@@ -6,7 +6,6 @@ import 'package:flutter/semantics.dart';
 import 'app/app.dart';
 import 'app/app_config.dart';
 import 'core/device/providers.dart';
-import 'core/log/app_log.dart';
 import 'i18n/strings.g.dart';
 
 export 'app/app_config.dart';
@@ -17,7 +16,6 @@ Future<void> runBusard({
   List<Override> overrides = const [],
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
-  installAppLog();
   if (config.qaMode) {
     SemanticsBinding.instance.ensureSemantics();
   }

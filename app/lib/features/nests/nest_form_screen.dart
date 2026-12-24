@@ -561,30 +561,26 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
               : null,
           onChanged: (v) => update(() => draft.seasonYear = int.tryParse(v) ?? 0),
         ),
-        PrivacyMask(
-          child: FormText(
-            qaKey: NestsKeys.formLocalCode,
-            label: f.local_code,
-            value: draft.localCode,
-            mono: true,
-            helpId: 'local_code',
-            helper: _places.isAuto(PlaceField.localCode, draft.localCode)
-                ? t.places.local_code_auto
-                : null,
-            onChanged: (v) => update(() => draft.localCode = v),
-          ),
+        FormText(
+          qaKey: NestsKeys.formLocalCode,
+          label: f.local_code,
+          value: draft.localCode,
+          mono: true,
+          helpId: 'local_code',
+          helper: _places.isAuto(PlaceField.localCode, draft.localCode)
+              ? t.places.local_code_auto
+              : null,
+          onChanged: (v) => update(() => draft.localCode = v),
         ),
-        PrivacyMask(
-          child: CommuneField(
-            gazetteer: gazetteer,
-            insee: draft.communeInsee,
-            commune: commune,
-            auto: _places.isAuto(PlaceField.commune, draft.communeInsee),
-            onPick: (v) => update(() {
-              draft.communeInsee = v;
-              _places.markEdited(PlaceField.commune);
-            }),
-          ),
+        CommuneField(
+          gazetteer: gazetteer,
+          insee: draft.communeInsee,
+          commune: commune,
+          auto: _places.isAuto(PlaceField.commune, draft.communeInsee),
+          onPick: (v) => update(() {
+            draft.communeInsee = v;
+            _places.markEdited(PlaceField.commune);
+          }),
         ),
         FormText(
           qaKey: NestsKeys.formLieuDit,

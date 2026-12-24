@@ -6,7 +6,7 @@ export const SHELL = {
   sidebarGroup: (group: 'field' | 'analysis' | 'admin') => `sidebar.group.${group}`,
   sidebarItem: (item: string) => `sidebar.item.${item}`,
   sidebarView: (id: string) => `sidebar.view.${id}`,
-  sidebarCount: (count: 'approvals' | 'reports' | 'feedback' | 'trash') => `sidebar.count.${count}`,
+  sidebarCount: (count: 'approvals' | 'reports' | 'trash') => `sidebar.count.${count}`,
   sidebarLogin: 'sidebar.login',
   sidebarShortcuts: 'sidebar.shortcuts',
   sidebarTheme: 'sidebar.theme',
