@@ -17,6 +17,7 @@ pub mod photos;
 pub mod push_devices;
 pub mod reports;
 pub mod search;
+pub mod sector_zone;
 pub mod security;
 pub mod system;
 pub mod tokens;
@@ -251,6 +252,9 @@ pub fn api(state: &AppState) -> Router<AppState> {
             "/sectors",
             get(admin::list_sectors).post(admin::create_sector),
         )
+        .route("/sectors/preview", post(sector_zone::preview))
+        .route("/sectors/departements", get(sector_zone::departements))
+        .route("/sectors/communes", get(sector_zone::commune_search))
         .route(
             "/sectors/{id}",
             put(admin::put_sector).delete(admin::delete_sector),

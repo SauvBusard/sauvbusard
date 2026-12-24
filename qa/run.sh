@@ -7,6 +7,7 @@ free_port() {
   node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'
 }
 API_PORT="${QA_API_PORT:-$(free_port)}"
+GEO_PORT="${QA_GEO_PORT:-$(free_port)}"
 WEB_PORT="${QA_WEB_PORT:-$(free_port)}"
 API_URL="http://127.0.0.1:$API_PORT"
 profile="${QA_SERVER_PROFILE:-release}"
@@ -128,6 +129,7 @@ server_env() {
   export PRIVACY_CONTACT_EMAIL=privacy@example.test
   export SUPPORT_CONTACT=support@example.test
   export CORS_ORIGINS="http://127.0.0.1:$WEB_PORT"
+  export GEO_API_URL="http://127.0.0.1:$GEO_PORT"
   export RUST_LOG="${RUST_LOG:-info,tower_http::trace::on_response=debug}"
 }
 
@@ -370,7 +372,21 @@ csp_stage() {
   return "${PIPESTATUS[0]}"
 }
 
+start_fake_geo() {
+  node "$QA/fake-geo.mjs" "$GEO_PORT" >>"$run_dir/geo.log" 2>&1 &
+  pids+=("$!")
+  for _ in $(seq 1 40); do
+    if curl -fsS "http://127.0.0.1:$GEO_PORT/communes?nom=nancy" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.25
+  done
+  echo "fake geo service on $GEO_PORT did not start" >&2
+  return 1
+}
+
 target_web() {
+  start_fake_geo
   fresh_server web
   mkdir -p "$tmp/db-web/snapshot"
   if [[ -n "${QA_SNAPSHOT_DIR:-}" ]]; then

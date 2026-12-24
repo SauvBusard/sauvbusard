@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import zlib from 'node:zlib';
 import {
-  BASE_NOW, DEPARTEMENTS, FAKE_FARMER_CONTACTS, PASSWORD, SECTORS, TABLES, TOTP,
+  BASE_NOW, DEPARTEMENTS, FAKE_FARMER_CONTACTS, PASSWORD, PLACES, SECTORS, TABLES, TOTP,
   depOf, buildAudit, buildData, buildEvents, buildReports, buildUsers, buildViews, chickAgeDays, nationalCode, sectorOf, uid,
 } from './fixtures.js';
 import { accessTokenOf, isSnapshotUrl, snapshotHandler, tokenRoutes } from './snapshot.js';
@@ -511,7 +511,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
 
     if (p === '/health') return json(200, { status: 'ok', version: '0.9.0-qa', db: 'ok' });
     if (p === '/reference') return json(200, referenceBody());
-    if (p === '/sectors' && method === 'GET') return send(200, sectorCollection(), {}, 'application/geo+json');
+    if (p === '/sectors' && method === 'GET') return send(200, sectorCollection(current?.role === 'admin'), {}, 'application/geo+json');
 
     if (p === '/auth/login' && method === 'POST') {
       const u = state.users.find((x) => x.pseudonym === body?.login);
@@ -1267,12 +1267,32 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       return json(200, adminUser(u));
     }
 
+    if (p === '/sectors/departements' && method === 'GET') {
+      if (!admin()) return;
+      return json(200, { items: DEPARTEMENTS.map((d) => ({ code: d.code, name: d.name, region_name: d.region_name })) });
+    }
+    if (p === '/sectors/communes' && method === 'GET') {
+      if (!admin()) return;
+      if (state.geoDown) return problem(503, 'geo_unavailable');
+      const term = norm(q.get('q') ?? '');
+      const hits = PLACES.filter((pl) => (/^\d{5}$/.test(term) ? `${pl[2]}000` === term : term.length >= 2 && norm(pl[0]).includes(term)));
+      return json(200, { items: hits.map((pl) => ({ code: pl[1], name: pl[0], postal_codes: [`${pl[2]}000`], departement_code: pl[2], departement_name: DEPARTEMENTS.find((d) => d.code === pl[2])?.name ?? null })) });
+    }
+    if (p === '/sectors/preview' && method === 'POST') {
+      if (!admin()) return;
+      const zone = resolveZone(body.source);
+      if (zone.error) return problem(zone.error.status, zone.error.code, undefined, zone.error.more);
+      return json(200, previewOf(zone, body.sector_id ?? null));
+    }
     if (p === '/sectors' && method === 'POST') {
       if (!admin()) return;
-      const s = { id: newId(9), name: body.name, geometry: body.geometry, box: bboxOf(body.geometry) };
+      const zone = body.source ? resolveZone(body.source) : null;
+      if (zone?.error) return problem(zone.error.status, zone.error.code, undefined, zone.error.more);
+      const geometry = zone ? zone.geometry : body.geometry;
+      const s = { id: newId(9), name: body.name, geometry, box: bboxOf(geometry), source: zone ? { ...zone.source, label: zone.label } : null };
       SECTORS_STATE.push(s);
-      event('sector_created', 'sector', s.id, { name: s.name });
-      return send(201, sectorFeature(s), {}, 'application/geo+json');
+      event('sector_created', 'sector', s.id, { name: s.name, ...(zone ? { zone: zone.label } : {}) });
+      return send(201, sectorFeature(s, true), {}, 'application/geo+json');
     }
     if ((m = /^\/sectors\/([^/]+)$/.exec(p))) {
       if (!admin()) return;
@@ -1284,9 +1304,17 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
         return noContent();
       }
       if (method === 'PUT') {
-        Object.assign(s, { name: body.name, geometry: body.geometry, box: bboxOf(body.geometry) });
-        event('sector_updated', 'sector', s.id, { name: s.name });
-        return send(200, sectorFeature(s), {}, 'application/geo+json');
+        if (!body.source && !body.geometry) {
+          s.name = body.name;
+          event('sector_updated', 'sector', s.id, { name: s.name, renamed: true });
+          return send(200, sectorFeature(s, true), {}, 'application/geo+json');
+        }
+        const zone = body.source ? resolveZone(body.source) : null;
+        if (zone?.error) return problem(zone.error.status, zone.error.code, undefined, zone.error.more);
+        const geometry = zone ? zone.geometry : body.geometry;
+        Object.assign(s, { name: body.name, geometry, box: bboxOf(geometry), source: zone ? { ...zone.source, label: zone.label } : null });
+        event('sector_updated', 'sector', s.id, { name: s.name, ...(zone ? { zone: zone.label } : {}) });
+        return send(200, sectorFeature(s, true), {}, 'application/geo+json');
       }
     }
 
@@ -1422,11 +1450,105 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     const ys = pts.map((c) => c[1]);
     return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   }
-  function sectorFeature(s) {
-    return { type: 'Feature', id: s.id, geometry: s.geometry, properties: { name: s.name, season_year: 2026, season_nest_count: state.nests.filter((n) => !n.deleted_at && n.sector_id === s.id && n.season_year === 2026).length, coordinator_pseudonyms: state.users.filter((u) => u.coordinator_sector_ids.includes(s.id)).map((u) => u.pseudonym) } };
+  function sectorFeature(s, withSource) {
+    const properties = { name: s.name, season_year: 2026, season_nest_count: state.nests.filter((n) => !n.deleted_at && n.sector_id === s.id && n.season_year === 2026).length, coordinator_pseudonyms: state.users.filter((u) => u.coordinator_sector_ids.includes(s.id)).map((u) => u.pseudonym), zone_label: s.source?.label ?? 'Zone importée (GeoJSON)' };
+    if (withSource) {
+      const { label, ...rest } = s.source ?? {};
+      properties.source = s.source ? rest : null;
+    }
+    return { type: 'Feature', id: s.id, geometry: s.geometry, properties };
   }
-  function sectorCollection() {
-    return { type: 'FeatureCollection', features: SECTORS_STATE.map(sectorFeature) };
+  function sectorCollection(withSource) {
+    return { type: 'FeatureCollection', features: SECTORS_STATE.map((s) => sectorFeature(s, withSource)) };
+  }
+  const norm = (t) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+  const DEP_BOX = { 54: [5.43, 48.37, 7.0, 49.55], 55: [4.88, 48.4, 5.9, 49.6], 88: [5.4, 47.8, 7.2, 48.6] };
+  const rect = (b) => [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]];
+  const polysOf = (g) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates);
+  const geomOf = (polys) => (polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : { type: 'MultiPolygon', coordinates: polys });
+  const inRing = (ring, x, y) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i];
+      const [xj, yj] = ring[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const inGeom = (g, x, y) => polysOf(g).some((poly) => inRing(poly[0], x, y) && !poly.slice(1).some((h) => inRing(h, x, y)));
+  const areaKm2 = (g) =>
+    polysOf(g).reduce((sum, poly) => {
+      const ring = poly[0];
+      const lat0 = ring.reduce((a, c) => a + c[1], 0) / ring.length;
+      let a = 0;
+      for (let i = 0; i < ring.length - 1; i++) a += ring[i][0] * 111.32 * Math.cos((lat0 * Math.PI) / 180) * ring[i + 1][1] * 110.57 - ring[i + 1][0] * 111.32 * Math.cos((lat0 * Math.PI) / 180) * ring[i][1] * 110.57;
+      return sum + Math.abs(a) / 2;
+    }, 0);
+  function resolveZone(source) {
+    const invalid = (message) => ({ status: 422, code: 'validation', more: { errors: [{ field: 'source', message }] } });
+    const polys = [];
+    const drawn = source.drawn ?? [];
+    for (const pts of drawn) {
+      if (!Array.isArray(pts) || pts.length < 3) return { error: invalid('a shape needs 3 to 5000 points') };
+      polys.push([[...pts, pts[0]]]);
+    }
+    const deps = [];
+    for (const d of source.departements ?? []) {
+      const ref = DEPARTEMENTS.find((x) => x.code === d.code);
+      if (!ref || !DEP_BOX[d.code]) return { error: invalid(`unknown departement ${d.code}`) };
+      deps.push({ code: ref.code, name: ref.name });
+      polys.push(rect(DEP_BOX[d.code]));
+    }
+    const coms = [];
+    if ((source.communes ?? []).length) {
+      if (state.geoDown) return { error: { status: 503, code: 'geo_unavailable' } };
+      for (const c of source.communes) {
+        const pl = PLACES.find((x) => x[1] === c.code);
+        if (!pl) return { error: invalid(`unknown commune ${c.code}`) };
+        coms.push({ code: pl[1], name: pl[0] });
+        polys.push(rect([pl[4] - 0.04, pl[3] - 0.03, pl[4] + 0.04, pl[3] + 0.03]));
+      }
+    }
+    if (source.imported) polys.push(...polysOf(source.imported));
+    if (!polys.length) return { error: invalid('the zone is empty') };
+    const names = (list) => list.map((x) => x.name).join(', ');
+    const parts = [];
+    if (drawn.length) parts.push(drawn.length === 1 ? 'Zone dessinée' : `${drawn.length} zones dessinées`);
+    if (deps.length) parts.push(deps.length <= 3 ? `${deps.length === 1 ? 'Département' : 'Départements'} : ${names(deps)}` : `${deps.length} départements`);
+    if (coms.length) parts.push(coms.length <= 3 ? `${coms.length === 1 ? 'Commune' : 'Communes'} : ${names(coms)}` : `${coms.length} communes`);
+    if (source.imported) parts.push('Zone importée (GeoJSON)');
+    const geometry = geomOf(polys);
+    return { geometry, label: parts.join(' + '), source: { drawn, departements: deps, communes: coms, imported: source.imported ?? null } };
+  }
+  function previewOf(zone, sectorId) {
+    const own = sectorId ? SECTORS_STATE.findIndex((x) => x.id === sectorId) : -1;
+    const box = bboxOf(zone.geometry);
+    const points = [...state.nests.filter((n) => !n.deleted_at).map((n) => ({ nest: true, lat: n.lat, lon: n.lon })), ...state.observations.filter((o) => !o.deleted_at).map((o) => ({ nest: false, lat: o.lat, lon: o.lon }))].filter((pt) => inGeom(zone.geometry, pt.lon, pt.lat));
+    const overlaps = [];
+    const older = [];
+    SECTORS_STATE.forEach((other, idx) => {
+      if (idx === own) return;
+      const x0 = Math.max(box[0], other.box[0]);
+      const y0 = Math.max(box[1], other.box[1]);
+      const x1 = Math.min(box[2], other.box[2]);
+      const y1 = Math.min(box[3], other.box[3]);
+      if (x0 >= x1 || y0 >= y1) return;
+      const N = 60;
+      let hit = 0;
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const x = x0 + ((i + 0.5) * (x1 - x0)) / N;
+        const y = y0 + ((j + 0.5) * (y1 - y0)) / N;
+        if (inGeom(zone.geometry, x, y) && inGeom(other.geometry, x, y)) hit++;
+      }
+      const wins = own < 0 || idx < own;
+      if (wins) older.push(other);
+      if (!hit) return;
+      const common = ((x1 - x0) * 111.32 * Math.cos((y0 * Math.PI) / 180) * (y1 - y0) * 110.57 * hit) / (N * N);
+      const inside = points.filter((pt) => inGeom(other.geometry, pt.lon, pt.lat));
+      overlaps.push({ id: other.id, name: other.name, area_km2: Math.round(common * 1000) / 1000, other_wins: wins, nest_count: inside.filter((pt) => pt.nest).length, observation_count: inside.filter((pt) => !pt.nest).length });
+    });
+    const mine = points.filter((pt) => !older.some((o) => inGeom(o.geometry, pt.lon, pt.lat)));
+    return { geometry: zone.geometry, source: zone.source, zone_label: zone.label, area_km2: Math.round(areaKm2(zone.geometry) * 100) / 100, nest_count: mine.filter((pt) => pt.nest).length, observation_count: mine.filter((pt) => !pt.nest).length, overlaps };
   }
   const daysSince = (iso) => (BASE_NOW - Date.parse(iso)) / 86400000;
   function isInactive(u) {

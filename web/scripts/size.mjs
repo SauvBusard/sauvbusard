@@ -54,7 +54,7 @@ const rows = [
   { name: 'Carte (MapLibre)', budget: 260, size: total(files(byName('vendor-map'), 'js')) },
   { name: 'Graphes (Plot)', budget: 110, size: total(files(byName('vendor-charts'), 'js')) },
   { name: 'Éditeur SQL (CodeMirror)', budget: 140, size: total(files(byName('vendor-sql-editor'), 'js')) },
-  { name: 'Administration', budget: 60, size: total(files(adminOnly, 'js')) },
+  { name: 'Administration', budget: 70, size: total(files(adminOnly, 'js')) },
   { name: 'Mediabunny', budget: 120, size: total(files(byName('vendor-mediabunny'), 'js')) },
 ];
 
