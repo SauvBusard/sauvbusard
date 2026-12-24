@@ -46,7 +46,7 @@ on:
           - alpha
           - internal
           - none
-        default: internal
+        default: alpha
       upload_testflight:
         description: Upload the signed IPA to TestFlight (ignored by a dry run)
         required: true
