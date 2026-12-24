@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sauvbusard/core/device/photo_source.dart';
 
 import 'support/harness.dart';
+import 'support/odd_images.dart';
 import 'support/qa_step.dart';
 
 void main() {
@@ -45,6 +47,57 @@ void main() {
       await tapQa(tester, 'auth.register.card.camera');
       await revealQa(tester, 'auth.register.card.preview');
       expect(await enabled(tester, 'auth.register.submit'), isTrue);
+    });
+
+    await qaStep(tester, 'P52.02b', 'Image illisible : message avec l\'autre route, la carte précédente reste', () async {
+      photoSource(tester).failNext = const ImageIntakeException(
+        ImageIntakeReason.unsupportedFormat,
+        format: 'heic',
+        detail: 'natif unsupportedFormat',
+      );
+      await tapQa(tester, 'auth.register.card.change');
+      await tapQa(tester, 'auth.register.card.gallery');
+      await cardPickSettled(tester);
+      await waitFor(tester, byQa('auth.register.card.error'));
+      await expectTextIn(tester, 'auth.register.card.error', contains('son format n\'est pas pris en charge'));
+      await expectTextIn(tester, 'auth.register.card.error', contains('Prendre une photo'));
+      await revealQa(tester, 'auth.register.card.preview');
+      expect(await enabled(tester, 'auth.register.submit'), isTrue);
+    });
+
+    await qaStep(tester, 'P52.02c', 'Reprendre avec l\'appareil : message effacé, aperçu', () async {
+      await tapQa(tester, 'auth.register.card.change');
+      await tapQa(tester, 'auth.register.card.camera');
+      await cardPickSettled(tester);
+      await expectAbsent(tester, 'auth.register.card.error');
+      await revealQa(tester, 'auth.register.card.preview');
+    });
+
+    await qaStep(tester, 'P52.02d', 'Formats atypiques : capture PNG transparente et JPEG pivoté acceptés, PDF et fichier vide nommés', () async {
+      for (final photo in [transparentScreenshot(), exifRotatedJpeg()]) {
+        photoSource(tester).nextPhoto = photo;
+        await tapQa(tester, 'auth.register.card.change');
+        await tapQa(tester, 'auth.register.card.gallery');
+      await cardPickSettled(tester);
+        await expectAbsent(tester, 'auth.register.card.error');
+        await revealQa(tester, 'auth.register.card.preview');
+      }
+      photoSource(tester).nextPhoto = pdfDocument();
+      await tapQa(tester, 'auth.register.card.change');
+      await tapQa(tester, 'auth.register.card.gallery');
+      await cardPickSettled(tester);
+      await waitFor(tester, byQa('auth.register.card.error'));
+      await expectTextIn(tester, 'auth.register.card.error', contains('n\'est pas une image'));
+      photoSource(tester).nextPhoto = emptyFile();
+      await tapQa(tester, 'auth.register.card.change');
+      await tapQa(tester, 'auth.register.card.gallery');
+      await cardPickSettled(tester);
+      await expectTextIn(tester, 'auth.register.card.error', contains('le fichier reçu est vide'));
+      await tapQa(tester, 'auth.register.card.change');
+      await tapQa(tester, 'auth.register.card.camera');
+      await cardPickSettled(tester);
+      await expectAbsent(tester, 'auth.register.card.error');
+      await revealQa(tester, 'auth.register.card.preview');
     });
 
     await qaStep(tester, 'P52.03', 'Retoucher : pivoter puis terminer', () async {

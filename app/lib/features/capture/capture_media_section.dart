@@ -14,6 +14,7 @@ import '../observations/photo_image.dart';
 import 'capture_controller.dart';
 import 'capture_keys.dart';
 import 'media/capture_media.dart';
+import 'media/image_intake_text.dart';
 import 'media/video_error_text.dart';
 import 'video_trim_screen.dart';
 
@@ -29,6 +30,26 @@ class CaptureMediaSection extends ConsumerStatefulWidget {
 
 class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
   bool _busyPhoto = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _recoverLost());
+  }
+
+  Future<void> _recoverLost() async {
+    final source = ref.read(photoSourceProvider);
+    if (source is! LostPhotoRecovery) return;
+    try {
+      final lost = await (source as LostPhotoRecovery).recoverLost();
+      if (lost == null || !mounted) return;
+      await _handlePicked(lost, PhotoOrigin.camera);
+    } on Object catch (e) {
+      if (!mounted) return;
+      recordImageFailure(ref, e, origin: PhotoOrigin.camera);
+      _controller.setPhotoError(photoErrorCode(e, PhotoOrigin.camera));
+    }
+  }
 
   CaptureFormController get _controller =>
       ref.read(captureFormProvider(widget.editId).notifier);
@@ -77,8 +98,20 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
       gallery: PhotoOrigin.gallery,
     );
     if (origin == null || !mounted) return;
-    final picked = await ref.read(photoSourceProvider).pick(origin);
+    final PickedPhoto? picked;
+    try {
+      picked = await ref.read(photoSourceProvider).pick(origin);
+    } on Object catch (e) {
+      if (!mounted) return;
+      recordImageFailure(ref, e, origin: origin);
+      _controller.setPhotoError(photoErrorCode(e, origin));
+      return;
+    }
     if (picked == null || !mounted) return;
+    await _handlePicked(picked, origin);
+  }
+
+  Future<void> _handlePicked(PickedPhoto picked, PhotoOrigin origin) async {
     _controller.setPhotoError(null);
     setState(() => _busyPhoto = true);
     try {
@@ -96,8 +129,10 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
       await _controller.addPhoto(encoded);
     } on PhotoTooSmallException {
       if (mounted) _controller.setPhotoError('too_small');
-    } catch (_) {
-      if (mounted) _controller.setPhotoError('failed');
+    } catch (e) {
+      if (!mounted) return;
+      recordImageFailure(ref, e, origin: origin);
+      _controller.setPhotoError(photoErrorCode(e, origin));
     } finally {
       if (mounted) setState(() => _busyPhoto = false);
     }
@@ -277,7 +312,12 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
             child: SbNotice(
               message: photoError == 'too_small'
                   ? t.capture.photo_too_small
-                  : t.capture.photo_failed,
+                  : photoIntakeText(
+                          photoError,
+                          cameraLabel: t.capture.photo_camera,
+                          galleryLabel: t.capture.photo_gallery,
+                        ) ??
+                        t.capture.photo_failed,
               kind: SbNoticeKind.error,
               icon: Icons.error_outline_rounded,
               qaKey: CaptureKeys.photoError,

@@ -452,6 +452,7 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 3 | API : EXIF GPS retiré, données entropiques identiques | Étape réussie | — |
 | 4 | API : formats et dimensions refusés | Étape réussie | — |
 | 5 | Six photos au plus | « 6 photos maximum » ; `capture.photo.add` absent | `capture.fab`, `capture.screen`, `capture.photo.limit`, `capture.save`, `capture.saved` |
+| 6 | Galerie : capture PNG à zone transparente et JPEG pivoté par EXIF acceptés ; PDF et fichier vide refusés ; appareil photo refusé | Vignettes ajoutées sans message ; pour le PDF et le fichier vide `capture.photo.error` propose « Appareil photo » et rien n'est ajouté ; pour l'appareil refusé il propose « Galerie » ; une photo de la galerie s'ajoute ensuite | `shell.nav.mine`, `capture.fab`, `capture.screen`, `capture.photo.add`, `capture.photo.source.gallery`, `capture.photo.source.camera`, `capture.photo.error`, `capture.photo.thumb.0` |
 
 ### P28 Validation de compte — app
 
@@ -565,6 +566,9 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 |---|---|---|---|
 | 1 | Inscription sans carte : création impossible | Étape réussie | `auth.login.screen`, `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.consent`, `auth.register.rules`, `auth.register.card`, `auth.register.submit` |
 | 2 | Prendre la carte en photo | Étape réussie | `auth.register.card.camera`, `auth.register.card.preview`, `auth.register.submit` |
+| 2b | Image refusée par le téléphone (HEIC) choisie dans la galerie | « son format n'est pas pris en charge » et « Prendre une photo » proposé ; l'aperçu précédent et le bouton « Créer mon compte » restent | `auth.register.card.change`, `auth.register.card.gallery`, `auth.register.card.error`, `auth.register.card.preview`, `auth.register.submit` |
+| 2c | Reprendre avec l'appareil | Message effacé, aperçu | `auth.register.card.change`, `auth.register.card.camera`, `auth.register.card.error`, `auth.register.card.preview` |
+| 2d | Galerie : capture PNG à zone transparente, JPEG pivoté par EXIF, PDF, fichier vide | PNG et JPEG acceptés (aperçu, aucun message) ; PDF « n'est pas une image » ; fichier vide « le fichier reçu est vide » ; l'appareil photo rétablit l'aperçu | `auth.register.card.change`, `auth.register.card.gallery`, `auth.register.card.camera`, `auth.register.card.error`, `auth.register.card.preview` |
 | 3 | Retoucher : pivoter puis terminer | Étape réussie | `auth.register.card.edit`, `photo_editor.rotate`, `photo_editor.done`, `auth.register.card.preview` |
 | 4 | Envoi de la carte en échec : codes affichés, réessayer | « n'a pas pu être envoyée » | `auth.register.submit`, `auth.recovery_codes.screen`, `auth.recovery_codes.card_retry`, `auth.recovery_codes.card_status` |
 | 5 | Continuer : écran d'attente avec la carte à envoyer | « Il reste à envoyer votre carte » | `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `pending.status`, `pending.card.status` |
@@ -575,6 +579,9 @@ Préparation (test) : `obs_bruno` envoie une photo et une vidéo sur `OBS_BRUNO_
 | 10 | Envoyer la nouvelle carte depuis le bandeau | « Envoyée le » ; `shell.card_banner` absent | `shell.card_banner.send`, `membership_card.screen`, `membership_card.replace.confirm`, `membership_card.gallery`, `membership_card.status` |
 | 11 | Voir ma carte | `membership_card.viewer.error` absent | `shell.nav.settings`, `settings.membership_card`, `membership_card.screen`, `membership_card.replace`, `membership_card.replace.confirm`, `membership_card.replace.cancel`, `membership_card.view`, `membership_card.viewer`, `membership_card.viewer.close` |
 | 12 | Politique de confidentialité : section carte | Étape réussie | `settings.privacy_policy`, `privacy.screen` |
+| 13 | (appareils réels) Carte prise ou choisie en HEIC, AVIF, WebP, JPEG Ultra HDR, capture PNG, photo de 50 à 200 Mpx, élément Google Photos en ligne seulement, appareil photo refusé, application tuée pendant la prise de vue | Aperçu prêt, ou message précis avec l'autre route ; la photo prise avant la mort de l'application est reprise à l'ouverture du formulaire ; le diagnostic apparaît dans « Images » du signalement | `auth.register.card.camera`, `auth.register.card.gallery`, `auth.register.card.preview`, `auth.register.card.error` |
+
+Non automatisé : 13 (décodeurs de la plateforme Android `ImageDecoder` et `BitmapFactory`, iOS ImageIO, mort du processus : seulement sur appareil ; le corpus `app/test/fixtures/images/` couvre les décodeurs du moteur et de Dart, `test/core/device/image_intake_test.dart`).
 
 ### P34 Modération dans l'administration — web
 
@@ -746,6 +753,7 @@ Connectée `obs_alice`. Étapes 6 à 8 dans le projet `web-chrome`. Fichiers : `
 | 9 | Pendant un nouvel envoi de photo, cliquer « Carte » dans la barre latérale | Confirmation du navigateur avant de quitter (`beforeunload`) ; « Rester » garde l'envoi | `sidebar.item.map` |
 | 10 | Déposer 7 images d'un coup | « 6 photos maximum » ; seules les places restantes sont prises | `upload.limit` |
 | 11 | `/medias`, filtre « Mes médias » ; cocher une photo, « Corbeille », puis « Annuler » | Grille groupée par jour ; photo retirée puis revenue | `library.grid`, `library.filter.mine`, `library.item.<id>`, `library.trash`, `toast.undo` |
+| 12 | Déposer `png_alpha.png`, `exif_rotated.jpg`, `cmyk.jpg` (corpus `app/test/fixtures/images/`), puis un PDF et un fichier vide renommés en `.jpg` | Les trois images sont « Prêt » ; le PDF « Ce fichier n'est pas une image » et le fichier vide « Le fichier est vide » (reconnus au contenu, pas à l'extension) | `upload.dropzone`, `upload.item.0.status`, `upload.item.1.status`, `upload.item.2.status`, `upload.item.3.error`, `upload.item.4.error` |
 
 ### P42 Analyse avancée — web
 
@@ -910,6 +918,7 @@ Cible `web` (serveur réel, `REGISTRATION_REQUIRES_MEMBERSHIP_CARD=true` par dé
 |---|---|---|---|
 | 1 | `/inscription` : pseudonyme `qa_carte_<run>`, mot de passe, les deux cases cochées, sans carte | « Créer mon compte » désactivé ; explication « Ajoutez votre carte d'adhérent et cochez les deux engagements pour continuer » | `auth.register.card`, `auth.register.submit`, `auth.register.submit.hint` |
 | 2 | (test) Choisir `membership_card_tiny.jpg` | « Image trop petite : photographiez la carte de plus près. » ; pas d'aperçu ; bouton désactivé | `auth.register.card.input`, `auth.register.card.error` |
+| 2b | (test) Choisir `heic.heic`, `document.pdf`, `empty.bin`, puis `png_alpha.png` (corpus `app/test/fixtures/images/`) | HEIC : « ce navigateur ne gère pas ce format » ; PDF : « n'est pas une image » ; fichier vide : « Le fichier est vide » ; PNG à zone transparente : aperçu, aucun message ; dans les trois premiers cas pas d'aperçu et le bouton reste désactivé | `auth.register.card.input`, `auth.register.card.error`, `auth.register.card.preview`, `auth.register.submit` |
 | 3 | Choisir `membership_card.jpg` ; « Retoucher », pivoter, terminer | Aperçu d'abord en paysage puis en portrait (taille naturelle de l'image mesurée), « Carte prête à l'envoi », bouton actif | `auth.register.card.preview`, `auth.register.card.edit`, `editor.screen`, `editor.rotate`, `editor.preview`, `editor.done` |
 | 4 | « Créer mon compte » ; (test) `page.route` coupe `PUT /me/membership-card` en 503 | Les 10 codes de secours s'affichent ; « Votre carte n'a pas pu être envoyée. Vous pourrez la renvoyer depuis l'écran suivant. » et « Réessayer » | `auth.recovery_codes.screen`, `auth.recovery_codes.list`, `auth.recovery_codes.card_status`, `auth.recovery_codes.card_retry` |
 | 5 | Noter les codes, « Continuer » | Écran d'attente : « Il reste à envoyer votre carte d'adhérent LPO : un administrateur ne peut pas valider votre compte sans elle. », « Envoyer ma carte » ; (test) `GET /me` : carte `missing` | `gate.pending`, `gate.pending.card.status`, `gate.pending.card.pick` |
@@ -1589,6 +1598,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : aide IA pour le SQL réservée aux membres, guide copiable, exemples ouverts dans l'éditeur, copie de l'erreur, configurations MCP, `/llms.txt`, `/llms-full.txt`, `/ai/schema.json` | P55 |
 | Serveur MCP local : jeton personnel, schéma, coordonnées exactes, requête SQL en lecture seule, modification de ses données avec aperçu, confirmation et `etag`, refus d'un jeton en lecture seule, corbeille et restauration, révocation et purge du cache (manuel) | P58 |
 | Carte d'adhérent LPO : envoi à l'inscription et après, retouche, états, visionneuse administrateur, validation refusée sans carte, demande de nouvelle carte, remplacement, vérification, bandeau, confidentialité, effacement avec le compte | P01, P28, P36, P51, P52 |
+| Réception des images sur tout appareil : décodeur de la plateforme puis moteur puis Dart, HEIC, AVIF, WebP, PNG transparent, EXIF, CMYK, document ou fichier vide nommés avec l'autre route, diagnostic joint au signalement (app) ; décodage navigateur, repli `<img>`, reconnaissance au contenu (site) | P27, P41, P51, P52 |
 | Tutoriel de l'app : bienvenue, visite guidée par chapitres, saisie d'exercice jamais envoyée, « Premiers pas », rejouer et réinitialiser | P57 |
 | Journées de terrain : commune de départ, carte du jour, estimation des km (avec et sans commune), saisie, hors ligne, doublon, covoiturage passager non compté, corbeille, totaux de saison, effort par secteur (coordinateur, admin), statut salarié, export CSV, confidentialité | P68, P69 |
 | Notifications d'inscription des administrateurs (app) : activation, permission, version sans Firebase, jeton renouvelé, appui sur la notification, désactivation, déconnexion, réservé aux administrateurs | P60 |

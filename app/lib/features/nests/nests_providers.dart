@@ -13,8 +13,8 @@ import '../../core/auth/session.dart';
 import '../../core/db/daos.dart';
 import '../../core/db/database.dart';
 import '../../core/db/db_provider.dart';
+import '../../core/device/image_intake.dart';
 import '../../core/device/photo_pipeline.dart';
-import '../../core/device/photo_source.dart';
 import '../../core/device/providers.dart';
 import '../../core/reference/codes.dart' as codes;
 import '../../core/sync/media_repository.dart';
@@ -469,7 +469,20 @@ class NestActions {
   Future<bool> addPhoto(String nestId, PhotoOrigin origin) async {
     final picked = await _ref.read(photoSourceProvider).pick(origin);
     if (picked == null) return false;
-    final processed = await compressForUpload(picked.bytes);
+    final ProcessedPhoto processed;
+    try {
+      processed = await compressForUpload(picked.bytes);
+    } on FormatException catch (e) {
+      final format = sniffImageFormat(picked.bytes);
+      throw ImageIntakeException(
+        format == 'heic' || format == 'avif'
+            ? ImageIntakeReason.unsupportedFormat
+            : ImageIntakeReason.unreadable,
+        format: format,
+        detail: scrubDiagnostic(e.message),
+        origin: origin,
+      );
+    }
     await _db.into(_db.photosLocal).insert(
           PhotosLocalCompanion.insert(
             id: const Uuid().v7(),

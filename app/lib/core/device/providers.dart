@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_config.dart';
+import '../db/db_provider.dart';
 import 'clock.dart';
 import 'connectivity_service.dart';
 import 'external_navigator.dart';
 import 'file_saver.dart';
+import 'image_intake.dart';
 import 'location_service.dart';
 import 'offline_http_client.dart';
 import 'photo_assistant.dart';
@@ -28,9 +32,20 @@ final locationServiceProvider = Provider<LocationService>((ref) {
   return const GeolocatorLocationService();
 });
 
+final imageDiagnosticsProvider = Provider<ImageDiagnostics>(
+  (ref) => ImageDiagnostics(ref.watch(kvDaoProvider)),
+);
+
+final photoIntakeProvider = Provider<PhotoIntake>((ref) {
+  final diagnostics = ref.watch(imageDiagnosticsProvider);
+  return PhotoIntake(
+    onDiagnostic: (entry) => unawaited(diagnostics.record(entry)),
+  );
+});
+
 final photoSourceProvider = Provider<PhotoSource>((ref) {
   if (ref.watch(appConfigProvider).fakeDevice) return FakePhotoSource();
-  return ImagePickerPhotoSource();
+  return ImagePickerPhotoSource(intake: ref.watch(photoIntakeProvider));
 });
 
 final connectivityProvider = Provider<ConnectivityService>((ref) {

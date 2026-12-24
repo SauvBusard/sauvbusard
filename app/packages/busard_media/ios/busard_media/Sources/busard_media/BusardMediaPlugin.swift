@@ -3,6 +3,7 @@ import UIKit
 
 public final class BusardMediaPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   private let transcoder = VideoTranscoder()
+  private let images = ImageNormalizer()
   private var sink: FlutterEventSink?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
@@ -26,6 +27,12 @@ public final class BusardMediaPlugin: NSObject, FlutterPlugin, FlutterStreamHand
           try fileURL(args["path"]), atMs: try intArg(args["atMs"]), width: try intArg(args["width"]),
           height: try intArg(args["height"]))
         return FlutterStandardTypedData(bytes: data)
+      }
+    case "normalizeImage":
+      run(result) {
+        try self.images.normalize(
+          path: try fileURL(args["path"]).path, maxLongSide: try intArg(args["maxLongSide"]),
+          quality: Double(try intArg(args["quality"])) / 100)
       }
     case "transcode":
       run(result) {

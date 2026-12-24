@@ -7,6 +7,7 @@ import { BASE_NOW } from './support/mock/fixtures.js'
 import { tid } from './support/web'
 import { ids, password } from './support/seed'
 import { runDir } from './support/real'
+import { oddFile } from './support/oddImages'
 import { adminLogin, api, call, cardBytes, cardFile, hasExif, isJpeg, multipart, putCard, sessionToken, storedCards, token } from './support/card'
 
 const webUrl = process.env.QA_WEB_URL ?? 'http://127.0.0.1:18789'
@@ -85,6 +86,22 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
     await expect(tid(user, 'auth.register.card.error')).toHaveText('Image trop petite : photographiez la carte de plus près.')
     await expect(tid(user, 'auth.register.card.preview')).toHaveCount(0)
     await expect(tid(user, 'auth.register.submit')).toBeDisabled()
+  })
+
+  await step('P51.02b', 'Formats atypiques : HEIC, PDF et fichier vide nommés, PNG transparent accepté', async () => {
+    const input = tid(user, 'auth.register.card.input')
+    const error = tid(user, 'auth.register.card.error')
+    await input.setInputFiles(oddFile('heic.heic'))
+    await expect(error).toContainText('ce navigateur ne gère pas ce format')
+    await expect(tid(user, 'auth.register.card.preview')).toHaveCount(0)
+    await input.setInputFiles(oddFile('document.pdf'))
+    await expect(error).toContainText('n’est pas une image')
+    await input.setInputFiles(oddFile('empty.bin'))
+    await expect(error).toContainText('Le fichier est vide')
+    await expect(tid(user, 'auth.register.submit')).toBeDisabled()
+    await input.setInputFiles(oddFile('png_alpha.png'))
+    await expect(tid(user, 'auth.register.card.preview')).toBeVisible()
+    await expect(error).toHaveCount(0)
   })
 
   await step('P51.03', 'Carte choisie, retouchée (pivotée) : aperçu prêt', async () => {

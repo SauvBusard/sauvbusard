@@ -1,6 +1,6 @@
 import { uuidv7 } from '../../features/entry/ids';
 import { blurScore, isBlurry } from './blur';
-import { COMPRESSION_REDUCED_MESSAGE, HEIC_MESSAGE, mediaErrorMessage, VIDEO_UNSUPPORTED_MESSAGE } from './errors';
+import { COMPRESSION_REDUCED_MESSAGE, mediaErrorMessage, VIDEO_UNSUPPORTED_MESSAGE } from './errors';
 import { photoEncoder, type EncodedPhoto } from './encoder';
 import { admit, DEFAULT_LIMITS, limitMessage, type MediaLimits, type Remaining } from './limits';
 import { isIdentity, NO_EDIT, renderEdit, type PhotoEdit } from './imageEdit';
@@ -134,9 +134,8 @@ export class MediaQueue {
     const adm = admit(files, this.#available());
     this.notice = limitMessage(this.#photoMax(), adm);
     for (const { file, kind } of adm.accepted) {
-      if (kind === 'heic') this.#push('photo', file, 'error', HEIC_MESSAGE);
-      else if (kind === 'unsupported') this.#push('photo', file, 'error', mediaErrorMessage(new Error('media_unsupported_format')));
-      else if (kind === 'photo') void this.#track(this.#preparePhoto(this.#push('photo', file, 'preparing')));
+      if (kind === 'unsupported') this.#push('photo', file, 'error', mediaErrorMessage(new Error('media_unsupported_format')));
+      else if (kind === 'photo' || kind === 'heic') void this.#track(this.#preparePhoto(this.#push('photo', file, 'preparing')));
       else void this.#track(this.#prepareVideo(this.#push('video', file, 'preparing')));
     }
   }

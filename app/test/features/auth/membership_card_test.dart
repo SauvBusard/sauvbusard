@@ -9,6 +9,7 @@ import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/auth/token_store.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/db/db_provider.dart';
+import 'package:sauvbusard/core/device/photo_source.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/features/auth/auth_keys.dart';
 import 'package:sauvbusard/features/auth/membership_card_upload.dart';
@@ -138,7 +139,60 @@ void main() {
       final app = signedOut();
       await app.open(tester, '/register');
       await prepareCard(tester);
-      expect(find.text('Impossible de lire cette image. Essayez une autre photo.'), findsOneWidget);
+      expect(find.textContaining('Impossible de lire cette image.'), findsOneWidget);
+      expect(find.textContaining('« Prendre une photo »'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('a refused image names the cause, offers the other route and leaves a diagnostic', (tester) async {
+      await bigSurface(tester);
+      final scripted = ScriptedPhotoSource([
+        const ImageIntakeException(ImageIntakeReason.unsupportedFormat, format: 'heic', detail: 'natif unsupportedFormat'),
+        drawnCard(),
+      ]);
+      photos = StubPhotoSource(drawnCard());
+      server = CardServer();
+      final app = server.app(
+        db,
+        session: const SessionSignedOut(),
+        extra: [photoSourceProvider.overrideWithValue(scripted)],
+      );
+      await app.open(tester, '/register');
+      await press(tester, AuthKeys.registerCardGallery);
+      await settle(tester);
+      expect(find.textContaining('son format n\'est pas pris en charge'), findsOneWidget);
+      expect(find.textContaining('« Prendre une photo »'), findsOneWidget);
+      expect(qa(AuthKeys.registerCardPreview), findsNothing);
+      final recent = await tester.runAsync(() => app.container(tester).read(imageDiagnosticsProvider).recent());
+      expect(recent!.single, endsWith('gallery unsupportedFormat fmt=heic natif unsupportedFormat'));
+      await press(tester, AuthKeys.registerCardCamera);
+      await settle(tester);
+      expect(scripted.origins, [PhotoOrigin.gallery, PhotoOrigin.camera]);
+      expect(qa(AuthKeys.registerCardPreview), findsOneWidget);
+      expect(find.textContaining('Impossible de lire'), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('a denied camera points to the gallery, a plugin failure never says the image is unreadable', (tester) async {
+      await bigSurface(tester);
+      final scripted = ScriptedPhotoSource([
+        const ImageIntakeException(ImageIntakeReason.cameraDenied, detail: 'picker:camera_access_denied'),
+        const ImageIntakeException(ImageIntakeReason.notDownloaded, detail: 'picker:missing_valid_image_uri'),
+      ]);
+      final app = server.app(
+        db,
+        session: const SessionSignedOut(),
+        extra: [photoSourceProvider.overrideWithValue(scripted)],
+      );
+      await app.open(tester, '/register');
+      await press(tester, AuthKeys.registerCardCamera);
+      await settle(tester);
+      expect(find.textContaining('L\'accès à l\'appareil photo est refusé'), findsOneWidget);
+      expect(find.textContaining('« Choisir dans la galerie »'), findsOneWidget);
+      await press(tester, AuthKeys.registerCardGallery);
+      await settle(tester);
+      expect(find.textContaining('pas encore sur le téléphone'), findsOneWidget);
+      expect(find.textContaining('« Prendre une photo »'), findsOneWidget);
       await disposeApp(tester);
     });
 

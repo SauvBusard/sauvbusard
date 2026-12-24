@@ -4,11 +4,14 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:busard_media/busard_media.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/device/image_intake.dart';
 import '../../../core/device/providers.dart';
 import 'fake_video_platform.dart';
 
@@ -87,27 +90,121 @@ Future<DecodedPhoto> resizePhoto(DecodedPhoto photo, int maxLongSide) async {
   return _fromImage(scaled);
 }
 
+const dartDecodePixelCap = 24000000;
+
+void flattenAlphaOnWhite(Uint8List rgba) {
+  var opaque = true;
+  for (var i = 3; i < rgba.length; i += 4) {
+    if (rgba[i] != 255) {
+      opaque = false;
+      break;
+    }
+  }
+  if (opaque) return;
+  for (var i = 0; i < rgba.length; i += 4) {
+    final a = rgba[i + 3];
+    if (a == 255) continue;
+    for (var c = 0; c < 3; c++) {
+      rgba[i + c] = (rgba[i + c] * a + 255 * (255 - a) + 127) ~/ 255;
+    }
+    rgba[i + 3] = 255;
+  }
+}
+
+Future<DecodedPhoto> _decodeWithEngine(Uint8List bytes, int maxLongSide) async {
+  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+  try {
+    final descriptor = await ui.ImageDescriptor.encoded(buffer);
+    try {
+      final long = math.max(descriptor.width, descriptor.height);
+      final scale = long > maxLongSide ? maxLongSide / long : 1.0;
+      final codec = await descriptor.instantiateCodec(
+        targetWidth: descriptor.width >= descriptor.height && scale < 1
+            ? maxLongSide
+            : null,
+        targetHeight: descriptor.height > descriptor.width && scale < 1
+            ? maxLongSide
+            : null,
+      );
+      try {
+        final frame = await codec.getNextFrame();
+        return await _fromImage(frame.image);
+      } finally {
+        codec.dispose();
+      }
+    } finally {
+      descriptor.dispose();
+    }
+  } finally {
+    buffer.dispose();
+  }
+}
+
+typedef DartDecodeResult = ({Uint8List? rgba, int width, int height, String? error, bool tooLarge});
+
+DartDecodeResult decodePhotoWithDart(({Uint8List bytes, int maxLongSide}) args) {
+  DartDecodeResult failure(String error, {bool tooLarge = false}) =>
+      (rgba: null, width: 0, height: 0, error: error, tooLarge: tooLarge);
+  try {
+    final decoder = img.findDecoderForData(args.bytes);
+    if (decoder == null) return failure('format inconnu');
+    final info = decoder.startDecode(args.bytes);
+    if (info != null && info.width * info.height > dartDecodePixelCap) {
+      return failure('${info.width}x${info.height}', tooLarge: true);
+    }
+    final decoded = decoder.decode(args.bytes);
+    if (decoded == null) return failure('décodage impossible');
+    var image = img.bakeOrientation(decoded);
+    if (math.max(image.width, image.height) > args.maxLongSide) {
+      image = image.width >= image.height
+          ? img.copyResize(image, width: args.maxLongSide)
+          : img.copyResize(image, height: args.maxLongSide);
+    }
+    final rgba = image
+        .convert(format: img.Format.uint8, numChannels: 4)
+        .getBytes(order: img.ChannelOrder.rgba);
+    flattenAlphaOnWhite(rgba);
+    return (rgba: rgba, width: image.width, height: image.height, error: null, tooLarge: false);
+  } on Object catch (e) {
+    return failure('${e.runtimeType}');
+  }
+}
+
 Future<DecodedPhoto> decodePhoto(
   Uint8List bytes, {
   int maxLongSide = 2048,
 }) async {
-  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-  final descriptor = await ui.ImageDescriptor.encoded(buffer);
-  final long = math.max(descriptor.width, descriptor.height);
-  final scale = long > maxLongSide ? maxLongSide / long : 1.0;
-  final codec = await descriptor.instantiateCodec(
-    targetWidth: descriptor.width >= descriptor.height && scale < 1
-        ? maxLongSide
-        : null,
-    targetHeight: descriptor.height > descriptor.width && scale < 1
-        ? maxLongSide
-        : null,
+  final format = sniffImageFormat(bytes);
+  if (bytes.isEmpty) {
+    throw const ImageIntakeException(ImageIntakeReason.empty, detail: 'size=0');
+  }
+  if (format == 'pdf' || format == 'text') {
+    throw ImageIntakeException(ImageIntakeReason.notAnImage, format: format);
+  }
+  Object? engineError;
+  try {
+    final photo = await _decodeWithEngine(bytes, maxLongSide);
+    flattenAlphaOnWhite(photo.rgba);
+    return await resizePhoto(photo, maxLongSide);
+  } on Object catch (e) {
+    engineError = e;
+  }
+  final dart = await compute(decodePhotoWithDart, (bytes: bytes, maxLongSide: maxLongSide));
+  final rgba = dart.rgba;
+  if (rgba != null) {
+    return DecodedPhoto(rgba: rgba, width: dart.width, height: dart.height);
+  }
+  final detail = scrubDiagnostic('moteur ${engineError.runtimeType}; dart ${dart.error}');
+  if (dart.tooLarge) {
+    throw ImageIntakeException(ImageIntakeReason.tooLarge, format: format, detail: detail);
+  }
+  throw ImageIntakeException(
+    format == 'heic' || format == 'avif'
+        ? ImageIntakeReason.unsupportedFormat
+        : ImageIntakeReason.unreadable,
+    format: format,
+    detail: detail,
   );
-  final frame = await codec.getNextFrame();
-  codec.dispose();
-  descriptor.dispose();
-  buffer.dispose();
-  return resizePhoto(await _fromImage(frame.image), maxLongSide);
 }
 
 Future<EncodedPhoto> encodePhoto(DecodedPhoto photo) async {
