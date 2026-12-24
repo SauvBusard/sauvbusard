@@ -104,15 +104,6 @@ pub async fn me_json(
     } else {
         None
     };
-    let pending_feedback_media: Option<i64> = if role == "admin" {
-        Some(
-            sqlx::query_scalar("SELECT COUNT(*) FROM feedback_media WHERE status = 'pending'")
-                .fetch_one(&mut *conn)
-                .await?,
-        )
-    } else {
-        None
-    };
     let accepted_terms: Option<String> = sqlx::query_scalar(
         "SELECT terms_version FROM terms_acceptances WHERE user_id = ? ORDER BY accepted_at DESC, terms_version DESC LIMIT 1",
     )
@@ -150,7 +141,6 @@ pub async fn me_json(
         "deletion_due_at": u.get::<Option<String>, _>("deletion_due_at"),
         "pending_approvals": pending_approvals,
         "open_reports": open_reports,
-        "pending_feedback_media": pending_feedback_media,
         "accepted_terms_version": accepted_terms,
         "terms_required": !terms_current,
         "video_bytes_used": video_bytes,

@@ -239,9 +239,8 @@ class _NestCard extends StatelessWidget {
   String _title() {
     final n = entry.nest;
     final place = [
-      if (n.localCode != null && n.localCode!.isNotEmpty)
-        PrivacyCapture.text(n.localCode!),
-      if (n.lieuDit != null && n.lieuDit!.isNotEmpty) PrivacyCapture.text(n.lieuDit!),
+      if (n.localCode != null && n.localCode!.isNotEmpty) n.localCode!,
+      if (n.lieuDit != null && n.lieuDit!.isNotEmpty) n.lieuDit!,
     ].join(' · ');
     return place.isEmpty ? t.nests.list.unnamed : place;
   }

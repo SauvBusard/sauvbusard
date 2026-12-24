@@ -59,9 +59,8 @@ Types de données collectées (cocher uniquement ceux-ci ; aucune adresse e-mail
 | Photos et vidéos | Vidéos (courtes, sans son) | Oui | Non | Non | Fonctionnalités de l'app |
 | Identifiants d'appareil ou autres ID | Identifiants d'appareil ou autres ID (jeton Firebase Cloud Messaging des notifications « nouvelle demande d'inscription », comptes administrateurs seulement, acheminé par Google en sous-traitant, jamais utilisé pour le suivi) | Oui | Non | Non (administrateurs qui activent les notifications) | Fonctionnalités de l'app |
 | Activité dans l'app | Autre contenu généré par les utilisateurs (observations, nids, notes, votes, recommandations, signalements, utilisateurs masqués) | Oui | Non | Non | Fonctionnalités de l'app, sécurité et prévention de la fraude (modération) |
-| Infos et performances de l'app | Autres données de diagnostic (retour « Signaler un problème » : contexte technique et journal désensibilisé, envoyés seulement à la demande de la personne, vus avant l'envoi ; publié anonymisé sur le dépôt GitHub public du projet, sans pseudonyme ni position) | Oui | Non | Non | Analyses (correction des défauts) |
 
-Non collectés : adresse e-mail, messages, contacts, historique de navigation, journaux de plantage automatiques, données financières. Le mot de passe (conservé sous forme d'empreinte), les codes de secours et le secret de double authentification facultative (chiffré) ne sont ni lisibles ni partagés ; ils servent à l'authentification et n'ont pas de type dédié dans le formulaire.
+Non collectés : adresse e-mail, diagnostics (le retour « Signaler un problème » ouvre GitHub dans le navigateur, rien n'est reçu par nos serveurs), messages, contacts, historique de navigation, journaux de plantage automatiques, données financières. Le mot de passe (conservé sous forme d'empreinte), les codes de secours et le secret de double authentification facultative (chiffré) ne sont ni lisibles ni partagés ; ils servent à l'authentification et n'ont pas de type dédié dans le formulaire.
 
 Points de vigilance, à trancher par le propriétaire avant de valider :
 

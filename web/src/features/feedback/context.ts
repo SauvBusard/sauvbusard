@@ -4,16 +4,10 @@ export interface ContextEnv {
   version: string;
   userAgent: string;
   platformHint: string | null;
-  width: number;
-  height: number;
-  dpr: number;
-  locale: string;
-  theme: string;
-  online: boolean;
   route: string | null;
 }
 
-export type FeedbackContext = Record<string, string>;
+export type FeedbackContext = Record<'version' | 'platform' | 'os' | 'screen', string>;
 
 const OS: [RegExp, string][] = [
   [/Windows NT 10/, 'Windows 10+'],
@@ -46,21 +40,12 @@ export function osVersion(ua: string, platformHint: string | null): string {
   return browser ? `${os}, ${browser}` : os;
 }
 
-export function deviceClass(width: number): 'phone' | 'tablet' | 'desktop' {
-  return width < 600 ? 'phone' : width < 1024 ? 'tablet' : 'desktop';
-}
-
 export function buildContext(env: ContextEnv, names: readonly string[] = []): FeedbackContext {
   const raw: FeedbackContext = {
-    app_version: env.version,
+    version: env.version,
     platform: 'web',
-    os_version: osVersion(env.userAgent, env.platformHint),
-    device_class: deviceClass(env.width),
-    screen: `${env.width}x${env.height}@${Math.round(env.dpr * 100) / 100}`,
-    locale: env.locale,
-    theme: env.theme,
-    network: env.online ? 'online' : 'offline',
-    route: env.route ?? 'inconnue',
+    os: osVersion(env.userAgent, env.platformHint),
+    screen: env.route ?? 'inconnu',
   };
-  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, sanitizeLine(v, names).slice(0, 120)]));
+  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, sanitizeLine(v, names).slice(0, 120)])) as FeedbackContext;
 }

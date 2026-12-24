@@ -196,7 +196,6 @@ class SettingsScreen extends ConsumerWidget {
                 chevron: true,
                 onTap: () => context.push('/settings/tutorial'),
               ),
-              ...feedbackSettingsRow(context, ref),
               SbListRow(
                 qaKey: SettingsKeys.glossary,
                 leading: const Icon(Icons.menu_book_outlined),
@@ -205,6 +204,7 @@ class SettingsScreen extends ConsumerWidget {
                 chevron: true,
                 onTap: () => context.push('/settings/glossary'),
               ),
+              ...feedbackSettingsRow(context, ref),
               SbListRow(
                 qaKey: SettingsKeys.privacyPolicy,
                 leading: const Icon(Icons.privacy_tip_outlined),
