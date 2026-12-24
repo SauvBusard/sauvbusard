@@ -11,7 +11,7 @@ void main() {
   for (final size in const [Size(320, 640), Size(360, 640)]) {
     for (final scale in const [1.0, 2.0]) {
       testWidgets(
-        'partner logo sits under the bar without overlap on ${size.width.toInt()}x${size.height.toInt()} x$scale',
+        'partner logo sits in the bar next to the title without overlap on ${size.width.toInt()}x${size.height.toInt()} x$scale',
         (tester) async {
           final db = memoryDatabase();
           addTearDown(db.close);
@@ -26,14 +26,15 @@ void main() {
           expect(tester.takeException(), isNull);
           final logo = tester.getRect(qa(partnerLogoQaKey));
           final bar = tester.getRect(find.byType(SbAppBar));
-          expect(logo.top, greaterThanOrEqualTo(bar.bottom));
+          expect(bar.contains(logo.topLeft) && bar.contains(logo.bottomRight), isTrue);
           expect(logo.left, greaterThanOrEqualTo(0));
-          expect(logo.right, lessThanOrEqualTo(size.width));
-          expect(tester.getRect(find.byType(PartnerLogo)).height, lessThanOrEqualTo(56));
-          expect(logo.height, greaterThanOrEqualTo(44));
-          final text = tester.getRect(find.text('En partenariat avec la LPO Meurthe-et-Moselle, Meuse, Vosges'));
-          expect(text.left, greaterThanOrEqualTo(logo.right));
-          expect(text.right, lessThanOrEqualTo(size.width));
+          expect(find.textContaining('En partenariat'), findsNothing);
+          final title = find.text('SauvBusard');
+          if (title.evaluate().isNotEmpty) {
+            expect(logo.left, greaterThanOrEqualTo(tester.getRect(title).right));
+          }
+          expect(logo.height, greaterThanOrEqualTo(22));
+          expect(tester.getRect(find.byType(SbNoticeStack)).top, bar.bottom);
           for (final key in ['shell.sync_now', ShellKeys.navSettings]) {
             expect(logo.overlaps(tester.getRect(qa(key))), isFalse, reason: key);
           }
