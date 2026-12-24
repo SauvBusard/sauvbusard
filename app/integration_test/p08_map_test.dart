@@ -80,8 +80,8 @@ void main() {
       for (final label in ['Busard cendré', 'Busard Saint-Martin', 'Busard des roseaux', 'Busard pâle', 'Busard de Maillard', 'Busard indéterminé']) {
         expect(legend, contains(label));
       }
-      for (final abbr in ['BC', 'BSM', 'BDR', 'BP', 'BM', 'B?']) {
-        expect(legend, contains(abbr));
+      for (final symbol in ['Symboles', 'poussin dans son nid', 'Point jaune', 'pas encore envoyée']) {
+        expect(legend, contains(symbol));
       }
 
     });

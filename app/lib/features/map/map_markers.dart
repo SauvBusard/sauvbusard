@@ -9,6 +9,7 @@ import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'map_keys.dart';
 import 'map_models.dart';
+import 'map_pins.dart';
 import 'map_providers.dart';
 
 const markerBox = 48.0;
@@ -104,7 +105,7 @@ Widget itemBadge(
 }) {
   final o = item.observation;
   if (o != null) {
-    return SbSpeciesBadge(
+    return ObservationPin(
       species: o.species,
       size: size,
       own: own,
@@ -112,7 +113,7 @@ Widget itemBadge(
     );
   }
   final n = item.nest!;
-  return SbNestBadge(status: n.status, species: n.species, size: size);
+  return NestPin(status: n.status, species: n.species, size: size);
 }
 
 Marker exactMarker(

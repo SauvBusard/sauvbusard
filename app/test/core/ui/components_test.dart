@@ -566,7 +566,7 @@ void main() {
 
   group('icons', () {
     test('every icon of the contract builds non empty paths', () {
-      expect(SbIcons.all.length, 47);
+      expect(SbIcons.all.length, 49);
       for (final icon in SbIcons.all.values) {
         expect(icon.paths, isNotEmpty, reason: icon.name);
         expect(icon.builtPaths.every((p) => p.computeMetrics().isNotEmpty), isTrue, reason: icon.name);

@@ -31,6 +31,12 @@
     "reset": "Tout réinitialiser",
     "species": "Espèces",
     "nests": "Nids",
+    "symbols": "Symboles",
+    "symbol_observation": "Observation : un rond, avec le rapace vu et la lettre de son espèce",
+    "symbol_nest": "Nid : un carré, avec un poussin dans son nid ; le pictogramme en haut à gauche donne l'état",
+    "symbol_group": "Plusieurs éléments proches : le chiffre les compte, l'anneau montre les espèces",
+    "symbol_own": "Point jaune : votre saisie",
+    "symbol_unsynced": "Contour pointillé : saisie pas encore envoyée",
     "sectors": "Secteurs"
   },
   "filter": {
