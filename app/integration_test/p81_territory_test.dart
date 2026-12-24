@@ -5,6 +5,11 @@ import 'support/qa_step.dart';
 
 const _territory = 'Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges';
 
+({double lat, double lon}) _coords(WidgetTester tester) {
+  final parts = textIn(tester, 'location_picker.coords').split(',').map((e) => double.parse(e.trim())).toList();
+  return (lat: parts[0], lon: parts[1]);
+}
+
 void main() {
   initBinding();
 
@@ -50,9 +55,22 @@ void main() {
       expect(byQa('territory.outside'), findsNothing);
       await tapQa(tester, 'capture.location.edit_on_map');
       await waitFor(tester, byQa('location_picker.map'));
-      for (var i = 0; i < 60; i++) {
-        await tester.drag(byQa('location_picker.map'), const Offset(-120, 120));
-        await tester.pump(const Duration(milliseconds: 300));
+      const target = (lat: 49.058, lon: 5.992);
+      var c = _coords(tester);
+      await tester.drag(byQa('location_picker.map'), const Offset(-200, 0));
+      await tester.pump(const Duration(milliseconds: 300));
+      var n = _coords(tester);
+      final perPxLon = (n.lon - c.lon) / 200;
+      await tester.drag(byQa('location_picker.map'), const Offset(0, 200));
+      await tester.pump(const Duration(milliseconds: 300));
+      final perPxLat = (_coords(tester).lat - n.lat) / 200;
+      for (var i = 0; i < 400; i++) {
+        c = _coords(tester);
+        if ((target.lat - c.lat).abs() < 0.0015 && (target.lon - c.lon).abs() < 0.0015) break;
+        final dx = (-(target.lon - c.lon) / perPxLon).clamp(-250.0, 250.0);
+        final dy = ((target.lat - c.lat) / perPxLat).clamp(-250.0, 250.0);
+        await tester.drag(byQa('location_picker.map'), Offset(dx, dy));
+        await tester.pump(const Duration(milliseconds: 100));
       }
       await tapQa(tester, 'location_picker.confirm');
       await waitFor(tester, byQa('capture.screen'));
@@ -78,8 +96,10 @@ void main() {
     });
 
     await qaStep(tester, 'P81.06', 'Le filtre Département des stats ne liste que le territoire', () async {
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 3 && byQa('shell.nav.stats').evaluate().isEmpty; i++) {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
       await tapQa(tester, 'shell.nav.stats');
       await waitFor(tester, byQa('stats.screen'));
       await tapQa(tester, 'stats.filter.area');

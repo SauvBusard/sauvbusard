@@ -1523,7 +1523,7 @@ Décision du propriétaire du 2026-12-24 (`docs/architecture.md`, « Territoire 
 |---|---|---|---|
 | 1 | `GET /reference` | `territory.departements = [54, 55, 88]`, `label_fr = « Meurthe-et-Moselle, Meuse, Vosges »` | — |
 | 2 | `POST /observations` à Paris (48.8566, 2.3522) | 422, code `outside_territory`, détail « Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges » | — |
-| 3 | Saisie rapide, « Ajuster sur la carte », glisser la carte jusqu'en Moselle, valider | Avant l'enregistrement : « Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges. Le serveur refusera cette fiche : corrigez la position avant d'enregistrer. » | `capture.location.edit_on_map`, `location_picker.map`, `location_picker.confirm`, `territory.outside` |
+| 3 | Saisie rapide, « Ajuster sur la carte », glisser la carte jusqu'à Gorze (Moselle, 49.058, 5.992), valider | Avant l'enregistrement : « Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges. Le serveur refusera cette fiche : corrigez la position avant d'enregistrer. » | `capture.location.edit_on_map`, `location_picker.map`, `location_picker.confirm`, `territory.outside` |
 | 4 | « Ma position » | L'avertissement disparaît | `capture.location.retry`, `territory.outside` (absent) |
 | 5 | Nouveau nid, Commune : taper « metz » puis « toul » | Metz (Moselle, hors territoire) absente, Toul proposée | `nests.new`, `nest_form.commune`, `nest_form.commune.search`, `nest_form.commune.option.<insee>` |
 | 6 | Statistiques, filtre Département | 54, 55 et 88 seulement | `stats.filter.area`, `stats.filter.area.option.<code>` |
