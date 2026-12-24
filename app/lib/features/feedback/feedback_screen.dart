@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/auth/session.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/ui/ui.dart';
@@ -40,6 +41,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
       description: _description.text,
       steps: _steps.text,
       context: feedbackContext(route: ref.read(feedbackRouteProvider)),
+      names: [if (ref.read(currentUserProvider)?.pseudonym case final String p) p],
     );
     final opened = await ref.read(externalNavigatorProvider).open(uri);
     if (!mounted) return;
