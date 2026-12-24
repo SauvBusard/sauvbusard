@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/reference/codes.dart' as codes;
 import 'package:sauvbusard/core/ui/ui.dart';
-import 'package:sauvbusard/features/map/map_pins.dart';
 
 import '../../core/ui/ui_test_support.dart';
 
@@ -38,10 +37,10 @@ Widget _sheet(bool photo) => SizedBox(
       padding: const EdgeInsets.all(8),
       child: Column(
         children: [
-          _row([for (final s in codes.species) ObservationPin(species: s)]),
+          _row([for (final s in codes.species) SbSpeciesBadge(species: s)]),
           _row([
-            const ObservationPin(species: 'pygargus', own: true),
-            const ObservationPin(species: 'cyaneus', unsynced: true),
+            const SbSpeciesBadge(species: 'pygargus', own: true),
+            const SbSpeciesBadge(species: 'cyaneus', unsynced: true),
             const SbClusterBubble(
               count: 12,
               distribution: {'pygargus': 7, 'cyaneus': 3, 'aeruginosus': 2},
@@ -50,7 +49,7 @@ Widget _sheet(bool photo) => SizedBox(
           ]),
           _row([
             for (final s in codes.nestStatuses)
-              NestPin(status: s, species: 'pygargus'),
+              SbNestBadge(status: s, species: 'pygargus'),
           ]),
         ],
       ),
@@ -65,7 +64,7 @@ void main() {
     for (final photo in [false, true]) {
       for (final scale in [1.0, 2.0]) {
         final name =
-            'map_pins_${photo ? 'photo' : 'plan'}_${mode.name}_x${scale.toStringAsFixed(0)}';
+            'badges_${photo ? 'photo' : 'plan'}_${mode.name}_x${scale.toStringAsFixed(0)}';
         testWidgets('golden $name', (tester) async {
           await pumpHarness(
             tester,

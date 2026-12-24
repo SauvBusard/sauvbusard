@@ -112,27 +112,6 @@ class _PatternPainter extends CustomPainter {
       old.pattern != pattern || old.color != color || old.mark != mark;
 }
 
-class PatternSwatch extends StatelessWidget {
-  const PatternSwatch({super.key, required this.species, this.size = 20});
-
-  final String? species;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final sb = context.sb;
-    final token = SbSpecies.of(species);
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _PatternPainter(
-        token.pattern,
-        sb.speciesColor(species),
-        sb.onSpecies(species).withValues(alpha: 0.7),
-      ),
-    );
-  }
-}
-
 Widget clampedText(BuildContext context, Widget child) =>
     MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child);
 
@@ -169,7 +148,7 @@ class HBarsChart extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         if (item.species != null) ...[
-                          PatternSwatch(species: item.species, size: 16),
+                          SbSpeciesBadge(species: item.species, size: 24),
                           const SizedBox(width: 8),
                         ],
                         Expanded(

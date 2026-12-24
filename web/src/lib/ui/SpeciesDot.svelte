@@ -1,5 +1,5 @@
 <script lang="ts">
-  import brand from '../../styles/brand.json';
+  import MarkerIcon from '../map/MarkerIcon.svelte';
 
   const NAMES: Record<string, string> = {
     pygargus: 'Busard cendré',
@@ -22,19 +22,13 @@
     testid?: string;
   } = $props();
 
-  const species = $derived((brand.species as Record<string, { light: string; dark: string }>)[code] ?? brand.species.unknown);
   const name = $derived(label ?? NAMES[code] ?? NAMES.unknown!);
 </script>
 
 <span class="species" data-testid={testid}>
-  <span
-    class="dot"
-    style:--sp-light={species.light}
-    style:--sp-dark={species.dark}
-    role={nameless ? 'img' : undefined}
-    aria-label={nameless ? name : undefined}
-    aria-hidden={nameless ? undefined : true}
-  ></span>
+  <span class="icon" role={nameless ? 'img' : undefined} aria-label={nameless ? name : undefined} aria-hidden={nameless ? undefined : true}>
+    <MarkerIcon kind="observation" {code} size={24} />
+  </span>
   {#if !nameless}<span class="name">{name}</span>{/if}
 </span>
 
@@ -45,16 +39,9 @@
     gap: var(--space-2);
     min-width: 0;
   }
-  .dot {
+  .icon {
+    display: inline-flex;
     flex: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--sp-light);
-    box-shadow: 0 0 0 1px var(--surface);
-  }
-  :global([data-theme='dark']) .dot {
-    background: var(--sp-dark);
   }
   .name {
     overflow: hidden;
