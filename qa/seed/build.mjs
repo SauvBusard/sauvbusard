@@ -541,7 +541,7 @@ fieldDay('FIELD_DAY_BRUNO_2', 'USER_BRUNO', '2026-06-11', 'carpool_passenger', 4
 fieldDay('FIELD_DAY_CHLOE_1', 'USER_CHLOE', '2026-06-12', 'bike', 15, 120, 'SECTOR_NORD', '', '2026-06-12T18:00:00Z')
 fieldDay('FIELD_DAY_DAN_1', 'USER_DAN', '2026-05-20', 'car', 120, 480, null, '', '2026-05-20T18:00:00Z')
 
-const dataset = { users, sectors, observations, nests, nest_visits: nestVisits, nest_chicks: nestChicks, votes, endorsements, photos, reports, field_days: fieldDays, national_template: 'fixture' }
+const dataset = { users, sectors, observations, nests, nest_visits: nestVisits, nest_chicks: nestChicks, votes, endorsements, photos, reports, field_days: fieldDays }
 
 mkdirSync(outDir, { recursive: true })
 writeFileSync(join(outDir, 'dataset.json'), JSON.stringify(dataset, null, 2) + '\n')

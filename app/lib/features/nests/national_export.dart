@@ -129,7 +129,6 @@ String nationalExportError(ApiException e) {
   final x = t.nests.national_export;
   if (e.isNetwork) return t.common.error_network;
   return switch (e.code) {
-    'national_template_missing' => x.template_missing,
     'national_export_empty' => x.empty,
     'national_export_forbidden' || 'mfa_enrolment_required' => x.forbidden,
     _ => x.error,

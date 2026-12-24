@@ -730,11 +730,10 @@ Demande du propriétaire du 2026-12-23 : exporter les fiches de nid dans le clas
 
 | Règle | Valeur |
 |---|---|
-| Source | classeur national officiel (`.xlsx`, version 2026_V0 à ce jour), **jamais dans le dépôt** : il contient la liste nationale des intervenants (données personnelles) |
-| Import | un administrateur en session 2FA, page « Modèle Excel national » du tableau de bord, une fois par saison ; 20 Mio au plus ; chaque import est une nouvelle version (les précédentes sont gardées), la dernière sert aux exports |
-| Contrôle | archive Office Open XML contenant les feuilles `Données`, `bordereaux_de_nid`, `Commune`, `Département`, `fiche_nid_N1` à `fiche_nid_N30` ; sinon 422 `national_template_invalid` (feuilles manquantes nommées) |
-| Stockage | stockage privé des médias, servi à personne ; les feuilles `Feuil1` et `intervenants` ne sont ni lues, ni journalisées, ni modifiées |
-| Sans modèle | 409 `national_template_missing` ; clients : « Aucun modèle national importé : demandez à un administrateur. » |
+| Source | classeur national officiel (`.xlsx`, version 2026_V0), livré avec le serveur dans `server/assets/national-template.xlsx` après épuration (décision du propriétaire du 2026-12-24) : aucun import, aucune page d'administration |
+| Épuration | les feuilles `Feuil1` et `intervenants` ne gardent que leurs lignes d'en-tête (liste nationale des intervenants vidée) ; commentaires, dessins, images, propriétés du document (auteur, société, étiquette de confidentialité), chaîne de calcul et valeurs en cache des formules texte retirés ; formules, styles, validations et plages nommées conservés |
+| Conséquence | les formules `RECHERCHEV` des fiches qui affichent le nom d'après le numéro d'intervenant retombent sur une cellule vide (`SIERREUR`) ; le numéro écrit reste celui du compte (`national_volunteer_id`) |
+| Mise à jour | remplacer le fichier de `server/assets/` (épuré de la même façon : aucune donnée personnelle) ; les exports ne dépendent d'aucune base ni d'aucun stockage |
 
 ### Remplissage
 

@@ -27,9 +27,6 @@ export function buildState(opts = {}) {
     views: opts.empty ? [] : buildViews(users),
     events: opts.empty ? [] : buildEvents(users, data),
     audit: opts.empty ? [] : buildAudit(users, data),
-    nationalTemplates: opts.empty
-      ? []
-      : [{ id: uid(10, 1), version: 1, filename: 'modele_national_2026.xlsx', bytes: 2_048_000, template_year: 2026, uploaded_at: new Date(BASE_NOW - 5 * 86400000).toISOString(), uploaded_by: users.find((u) => u.role === 'admin')?.id ?? null }],
     votes: {},
     uploads: {},
     videos: [],
@@ -1116,26 +1113,6 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       u.national_volunteer_id = v;
       return json(200, adminUser(u));
     }
-    if (p === '/admin/national-template') {
-      if (!admin()) return;
-      const templateJson = (t) => ({ id: t.id, version: t.version, filename: t.filename, bytes: t.bytes, template_year: t.template_year, uploaded_at: t.uploaded_at });
-      if (method === 'GET') {
-        const versions = [...state.nationalTemplates].sort((a, b) => b.version - a.version);
-        return json(200, { current: versions[0] ? templateJson(versions[0]) : null, versions: versions.map((t) => ({ ...templateJson(t), uploaded_by_pseudonym: byId(t.uploaded_by)?.pseudonym ?? null })) });
-      }
-      if (method === 'PUT') {
-        const { files } = parseMultipart(req.postDataBuffer(), ct);
-        const file = files.file;
-        if (!file) return problem(422, 'validation', undefined, { errors: [{ field: 'file', message: 'required' }] });
-        if (file.length > 20 * 1024 * 1024) return problem(413, 'payload_too_large');
-        if (file[0] !== 0x50 || file[1] !== 0x4b) return problem(422, 'national_template_invalid', 'Feuilles manquantes : Données, bordereaux_de_nid, Commune, Département, fiche_nid_N1 à fiche_nid_N30');
-        const head = req.postDataBuffer().toString('latin1');
-        const filename = /filename="([^"]+)"/.exec(head)?.[1] ?? 'modele.xlsx';
-        const t = { id: newId(10), version: state.nationalTemplates.length + 1, filename, bytes: file.length, template_year: 2026, uploaded_at: now(), uploaded_by: current.id };
-        state.nationalTemplates.push(t);
-        return json(201, templateJson(t));
-      }
-    }
     if ((m = /^\/admin\/users\/([^/]+)\/reset-code$/.exec(p)) && method === 'POST') {
       if (!admin()) return;
       const u = byId(m[1]);
@@ -1329,15 +1306,9 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (q.get('sector_id')) items = items.filter((n) => n.sector_id === q.get('sector_id'));
       return csv('nids.csv', ['id', 'code_national', 'espece', 'annee', 'statut', 'lat', 'lon', 'commune_insee', 'lieu_dit', 'oeufs', 'poussins_max', 'envolés'], items.map((n) => [n.id, n.national_code, n.species, n.season_year, n.status, n.lat, n.lon, n.commune_insee, n.lieu_dit, n.eggs_count, n.chicks_max, n.fledged_total]));
     }
-    if (p === '/exports/national-template' || p === '/exports/nests.xlsx') {
+    if (p === '/exports/nests.xlsx') {
       if (!auth()) return;
       if (!(current.role === 'data_manager' || (isAdmin(current) && current.totp_enabled && current.mfaSession !== false))) return problem(403, isAdmin(current) ? 'mfa_enrolment_required' : 'national_export_forbidden');
-      const latest = [...state.nationalTemplates].sort((a, b) => b.version - a.version)[0];
-      if (p === '/exports/national-template') {
-        if (!latest) return problem(404, 'national_template_missing');
-        return json(200, { id: latest.id, version: latest.version, filename: latest.filename, bytes: latest.bytes, template_year: latest.template_year, uploaded_at: latest.uploaded_at });
-      }
-      if (!latest) return problem(409, 'national_template_missing');
       const season = Number(q.get('season') ?? new Date(BASE_NOW).getUTCFullYear());
       const scope = q.get('scope') ?? 'all';
       if (!['sector', 'all'].includes(scope) || (scope === 'sector' && !q.get('sector_id'))) return problem(422, 'validation', undefined, { errors: [{ field: 'sector_id', message: 'required' }] });

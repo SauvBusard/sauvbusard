@@ -12,8 +12,15 @@ import 'package:sauvbusard/core/device/file_sharer.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/features/nests/national_export.dart';
 import 'package:sauvbusard/features/nests/nests_keys.dart';
+import 'package:sauvbusard/features/stats/stats_keys.dart';
+import 'package:sauvbusard/features/stats/stats_exports.dart';
+import 'package:sauvbusard/features/stats/stats_models.dart';
+import 'package:sauvbusard/i18n/strings.g.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sauvbusard/core/ui/ui.dart' show SbMode;
 
 import '../map/map_test_support.dart';
+import '../../core/ui/ui_test_support.dart';
 
 const _sector = '018f0000-0000-7000-8000-0000000000aa';
 
@@ -102,24 +109,30 @@ Future<(_Adapter, FakeFileSharer)> _pump(
   final adapter = _Adapter(export);
   final dio = buildDio('http://test.local')..httpClientAdapter = adapter;
   final sharer = FakeFileSharer(null);
+  LocaleSettings.setLocale(AppLocale.fr);
   await tester.pumpWidget(
-    testApp(
-      db,
-      session: SessionSignedIn(user),
-      overrides: [
-        dioProvider.overrideWithValue(dio),
-        fileSharerProvider.overrideWithValue(sharer),
-      ],
+    TranslationProvider(
+      child: ProviderScope(
+        overrides: [
+          ...testOverrides(db, session: SessionSignedIn(user)),
+          dioProvider.overrideWithValue(dio),
+          fileSharerProvider.overrideWithValue(sharer),
+        ],
+        child: MaterialApp(
+          theme: themeFor(SbMode.light),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: StatsExports(filters: StatsFilters(year: 2026))),
+          ),
+        ),
+      ),
     ),
   );
   await settle(tester);
-  await tapKey(tester, 'shell.nav.nests');
   return (adapter, sharer);
 }
 
 Future<void> _open(WidgetTester tester) async {
-  await tapKey(tester, NestsKeys.menu);
-  await tapKey(tester, NestsKeys.nationalExport);
+  await tapKey(tester, StatsKeys.exportNational);
   expect(qa(NestsKeys.nationalExportSheet), findsOneWidget);
 }
 
@@ -160,16 +173,15 @@ void main() {
     );
   });
 
-  testWidgets('observer has no export menu', (tester) async {
+  testWidgets('observer has no national export', (tester) async {
     await _pump(tester, db, _user('observer'), _xlsx);
-    expect(qa(NestsKeys.menu), findsNothing);
-    expect(qa(NestsKeys.nationalExport), findsNothing);
+    expect(qa(StatsKeys.exportNational), findsNothing);
     await disposeApp(tester);
   });
 
-  testWidgets('admin without 2FA has no export menu', (tester) async {
+  testWidgets('admin without 2FA has no national export', (tester) async {
     await _pump(tester, db, _user('admin'), _xlsx);
-    expect(qa(NestsKeys.menu), findsNothing);
+    expect(qa(StatsKeys.exportNational), findsNothing);
     await disposeApp(tester);
   });
 
@@ -221,7 +233,6 @@ void main() {
   });
 
   for (final (status, code, text) in [
-    (409, 'national_template_missing', 'Aucun modèle national importé : demandez à un administrateur.'),
     (404, 'national_export_empty', 'Aucun nid pour ces critères.'),
     (403, 'national_export_forbidden', 'Réservé aux manageurs de données et aux administrateurs.'),
   ]) {

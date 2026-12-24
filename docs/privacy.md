@@ -48,7 +48,7 @@ Le consentement enregistré (`consents`, version de politique) prouve l'informat
 | Nids | `nests` | tout compte actif (membre vérifié par sa carte d'adhérent LPO) | positions exactes dans les exports ; commune et lieu-dit seulement dans le bordereau exact |
 | Contact agriculteur | `nest_farmer_contacts` | auteur du nid, responsables du secteur, manageurs de données et admins en session 2FA | jamais dans le snapshot ni les CSV ; dans le classeur national seulement pour ces mêmes personnes |
 | N° d'intervenant national | `users.national_volunteer_id` (facultatif) | la personne, admins | classeur national seulement (manageurs de données et admins) ; dans son export RGPD |
-| Modèle Excel national | stockage objet, préfixe `national-templates/`, table `national_templates` | admins (import) ; jamais servi | jamais ; seules les feuilles de saisie sont réécrites dans les exports, la liste des intervenants est recopiée telle quelle |
+| Modèle Excel national | livré avec le serveur (`server/assets/national-template.xlsx`), épuré : liste des intervenants vidée | personne (aucun import) | jamais ; seules les feuilles de saisie sont réécrites dans les exports |
 | Photos | stockage objet, sans EXIF, XMP, ICC ni autre métadonnée | comptes actifs (validés) | jamais |
 | Vidéos et leurs affiches | stockage objet, MP4 sans son, sans boîtes de métadonnées ni dates | comptes actifs (validés) | jamais |
 | Acceptation des règles de la communauté | `terms_acceptances` | l'utilisateur, admins | jamais |
