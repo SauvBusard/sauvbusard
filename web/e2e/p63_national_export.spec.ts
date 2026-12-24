@@ -102,6 +102,9 @@ mockTest('P63 Export au format national (Excel), cas simulés @web-mock', async 
 
   await step('P63.04', 'N° d’intervenant national : compte et fiche administrateur', async () => {
     await page.goto('/compte')
+    await mockLogout(page)
+    await signIn(page, 'admin_dan', { code: TOTP })
+    await page.goto('/compte')
     await T(page, 'account.national_volunteer_id').fill('12a')
     await mockExpect(T(page, 'account.save')).toBeDisabled()
     await T(page, 'account.national_volunteer_id').fill('4321')
@@ -156,6 +159,8 @@ test('P63 Export au format national (Excel) sur le serveur réel @web', async ({
   })
 
   await step('P63.12', 'Journées de terrain du secteur dans les feuilles « km », « Synthèse_action » et « Résumé_mission_rapace »', async () => {
+    await login(page, 'admin_dan', { code: await freshTotp() })
+    await expect(tid(page, 'topbar.account')).toBeVisible()
     const auth = async () => {
       const res = await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'coord_chloe', password }) })
       return { authorization: `Bearer ${(await res.json()).access_token}` }
