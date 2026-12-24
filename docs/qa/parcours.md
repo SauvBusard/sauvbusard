@@ -179,7 +179,7 @@ Connecté `obs_alice`.
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Onglet Carte : marqueurs et regroupement | Logo « LPO Meurthe-et-Moselle, Meuse, Vosges, partenaire » visible dans la barre du haut, à droite du titre, sans texte ni bandeau supplémentaire ; observations en rond avec le rapace de l'espèce et sa lettre, nids en carré avec un poussin dans son nid (état en pictogramme dans le coin), regroupements | `shell.nav.map`, `map.view`, `app.partner_logo`, `map.count`, `map.cluster` |
-| 2 | Ouvrir la légende | Statuts de nid et espèces, chacun avec le même pictogramme que sur la carte ; section « Symboles » (observation, nid, regroupement, point jaune, contour pointillé) ; ni « Secteurs » (déplacé dans Calques) ni ligne de mailles floutées | `map.legend.toggle`, `map.legend.panel`, `map.legend.symbols`, `map.layer.nest_status.<id>`, `map.layer.species.pygargus` |
+| 2 | Ouvrir la légende | Statuts de nid et espèces, chacun avec exactement le même pictogramme que sur la carte (rapace en silhouette par espèce avec sa lettre, poussin dans un carré dont le trait et la pastille expriment le statut), repris à l'identique dans les listes Saisies et Nids, les fiches et la légende de Stats ; section « Symboles » (observation, nid, regroupement, point jaune, contour pointillé) ; ni « Secteurs » (déplacé dans Calques) ni ligne de mailles floutées | `map.legend.toggle`, `map.legend.panel`, `map.legend.symbols`, `map.layer.nest_status.<id>`, `map.layer.species.pygargus` |
 | 3 | Décocher Busard cendré | Étape réussie | `map.layer.species.pygargus` |
 | 4 | Décocher les nids puis cocher Protégé | Étape réussie | `map.layer.nests`, `map.layer.nest_status.protected` |
 | 5 | Fermer la légende par la croix de son en-tête, « Calques » › « Détails de la carte » : activer Secteurs, « OK » | Légende fermée, bouton « Filtres » revenu ; feuille « Type de carte » ; « Détails de la carte » ; polygone et nom « Secteur Nord (test) » sur la carte | `map.legend.close`, `map.legend.toggle`, `map.layers`, `map.layers.sheet`, `map.layer.sectors`, `map.layers.close` |
@@ -658,9 +658,9 @@ Connectée `coord_chloe` (coordinatrice de `SECTOR_NORD`).
 
 | # | Action | Attendu | testid |
 |---|---|---|---|
-| 1 | Ouvrir `/carte` | Carte (pictogrammes : rapace par espèce, couleur et lettre, pour les observations ; poussin au nid, couleur et trait de statut, pour les nids), tableau à onglets Observations / Nids, compteurs | `ws.map`, `ws.table`, `ws.tab.observations`, `ws.tab.nests`, `ws.count` |
+| 1 | Ouvrir `/carte` | Carte (pictogrammes, repris dans le tableau et les fiches : rapace par espèce, couleur et lettre, pour les observations ; poussin au nid, couleur et trait de statut, pour les nids), tableau à onglets Observations / Nids, compteurs | `ws.map`, `ws.table`, `ws.tab.observations`, `ws.tab.nests`, `ws.count` |
 | 2 | Glisser le séparateur de 200 px vers la gauche ; recharger | Carte plus étroite, URL `partage=` modifiée, rapport conservé au rechargement | `ws.split` |
-| 3 | Onglet Nids ; survoler la ligne `NEST_BRUNO` | Halo sur le pictogramme du nid (`data-hover-id` du conteneur de carte = `NEST_BRUNO`) | `ws.tab.nests`, `grid.row.<id>`, `ws.map` |
+| 3 | Onglet Nids ; survoler la ligne `NEST_BRUNO` | La ligne montre le pictogramme du nid (poussin) ; halo sur le pictogramme du nid (`data-hover-id` du conteneur de carte = `NEST_BRUNO`) | `ws.tab.nests`, `grid.row.<id>`, `ws.map` |
 | 4 | Cliquer à la souris le pictogramme d'un autre nid du secteur (position donnée par `__sbQa.map.project`) | Ligne sélectionnée et amenée dans la zone visible ; panneau du nid : position exacte, contact agriculteur ; URL `fiche=` | `ws.map`, `grid.row.<id>`, `panel.nest`, `panel.precision`, `panel.farmer_contact` |
 | 5 | `Ctrl+clic` sur `NEST_BRUNO` | 2 éléments sélectionnés, barre d'actions « 2 sélectionnés » (`ws.selection.count`) | `ws.selection.count`, `ws.actions` |
 | 6 | `Maj+glisser` un rectangle autour de `SECTOR_NORD` | La sélection = nids du rectangle ; cases cochées dans le tableau | `ws.selection.count`, `grid.row.<id>` |
