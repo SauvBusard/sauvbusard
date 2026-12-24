@@ -1304,6 +1304,21 @@ Décision du propriétaire du 2026-12-23 (`docs/architecture.md` §6). Comptes `
 | 11 | `obs_terrain` : carte, puis Réglages | Carte et réglages utilisables | `shell.nav.map`, `map.count`, `settings.security` |
 | 12 | `obs_terrain` : Statistiques, carte « Télécharger les données » | « Exports nationaux réservés aux manageurs de données » ; aucun bouton d'export CSV | `shell.nav.stats`, `stats.exports.reserved`, `stats.export_csv.observations` (absent), `stats.export_csv.nests` (absent) |
 
+### P75 Mise à jour depuis Google Play — app
+
+Android installé depuis Google Play seulement (API In-App Updates, flux « flexible »). Les builds QA, GitHub, Obtainium, débogage, web, iOS et Linux ne font rien : l'API est ignorée sans message.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Aucune mise à jour disponible, ouvrir l'app connecté | Aucun bandeau de mise à jour ; démarrage non retardé | `shell.update_ready` (absent) |
+| 2 | Une version plus récente est publiée sur la piste du testeur, ouvrir l'app | Google Play propose la mise à jour ; après acceptation elle se télécharge en arrière-plan sans interrompre une saisie | — |
+| 3 | Téléchargement terminé | Bandeau « Mise à jour prête » avec « Redémarrer » | `shell.update_ready`, `shell.update_restart` |
+| 4 | « Redémarrer » | L'app s'installe et redémarre sur la nouvelle version | `shell.update_restart` |
+| 5 | « Plus tard » | Le bandeau disparaît ; il revient au prochain démarrage tant que la mise à jour n'est pas installée | `shell.update_dismiss` |
+| 6 | Erreur de l'API (app installée hors Google Play, hors ligne) | Aucun bandeau, aucun message | `shell.update_ready` (absent) |
+
+Non automatisé : 1, 2, 3, 4, 5, 6 (flux Google Play réel, vérifiable seulement par un testeur de la piste interne ; comportement du bandeau couvert par `app/test/core/update/in_app_updater_test.dart`).
+
 ### P74 Grades — serveur
 
 Tests de `server/tests/grades.rs`.
@@ -1581,6 +1596,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Retours d'utilisation (signaler un problème, donner un avis) : formulaire, notice avant de quitter, texte désensibilisé, redirection vers la page « nouveau ticket » de GitHub (titre, corps, étiquettes, 6 000 caractères au plus, aucune donnée personnelle) | P61, P62 |
 | Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, aucun nid, feuilles « km », « Synthèse_action » et « Résumé_mission_rapace » remplies par les journées de terrain), modèle national épuré livré avec le serveur, N° d'intervenant national (compte et administration) | P63 |
 | App : export au format national (Excel) réservé aux manageurs de données (Statistiques › Télécharger les données, secteur ou tous, saison, partage du fichier `.xlsx` ou `.zip`, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |
+| Mise à jour depuis Google Play (API In-App Updates, flux flexible, bandeau « Mise à jour prête », sans effet hors Google Play) | P75 |
 | Administration dans l'app : entrée réservée aux administrateurs, explication sans session 2FA, validations (compteur, carte, approbation, refus avec motif, validation bloquée sans carte), utilisateurs (recherche, suspension, réactivation, rôle et secteurs), hors ligne, aucune action sur soi, appui sur la notification | P60, P70 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.

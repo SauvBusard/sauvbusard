@@ -21,5 +21,8 @@
   "admin_reports_many": "$count signalements",
   "card_banner": "Un administrateur demande une nouvelle carte d'adhérent : $reason.",
   "card_banner_send": "Envoyer",
-  "card_banner_later": "Plus tard"
+  "card_banner_later": "Plus tard",
+  "update_ready": "Mise à jour prête",
+  "update_restart": "Redémarrer",
+  "update_later": "Plus tard"
 }
