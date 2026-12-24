@@ -58,7 +58,8 @@ Le workflow « Pages » publie `site/` (accueil, politique de confidentialité, 
 | `dry_run` | décoché par défaut (publication) ; coché : répétition sans rien publier |
 | `platforms` | `all` (obligatoire pour publier), `android` ou `ios` |
 | `run_qa` | réservé à la répétition ; la QA complète est toujours exécutée quand `dry_run=false` |
-| `play_track` | `alpha` (par défaut : envoi sur Google Play, canal de test fermé), `internal` (tests internes ; ignoré avec un avertissement tant que le secret `PLAY_SERVICE_ACCOUNT_JSON` manque) ou `none` |
+| `notes` | notes de version affichées aux testeurs sur Google Play (500 caractères au plus) ; vide : texte générique |
+| `play_track` | `alpha` (par défaut : envoi sur Google Play en tests internes, puis promotion vers le canal de test fermé), `internal` (tests internes ; ignoré avec un avertissement tant que le secret `PLAY_SERVICE_ACCOUNT_JSON` manque) ou `none` |
 | `upload_testflight` | coché : envoi du build signé à TestFlight |
 | `github_release` | coché : création de la GitHub Release `vX.Y.Z` et de la PR de la source SideStore |
 | `prerelease` | coché : release marquée « pre-release » (ignorée par Obtainium par défaut) |

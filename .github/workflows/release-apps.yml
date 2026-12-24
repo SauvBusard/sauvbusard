@@ -19,6 +19,11 @@ on:
           - minor
           - major
         default: patch
+      notes:
+        description: Release notes shown to testers on Google Play (French, 500 characters at most)
+        required: false
+        type: string
+        default: ""
       dry_run:
         description: Dry run, build and sign but publish nothing (no release, no tag, no store upload)
         required: true
@@ -270,6 +275,7 @@ jobs:
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           PLAY_TRACK: ${{ inputs.play_track }}
+          RELEASE_NOTES: ${{ inputs.notes }}
           PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS }}
           AAB_PATH: ${{ github.workspace }}/dist/SauvBusard-${{ needs.version.outputs.version }}.aab
         run: |
@@ -278,6 +284,9 @@ jobs:
             exit 0
           fi
           [ -n "$PLAY_RELEASE_STATUS" ] || unset PLAY_RELEASE_STATUS
+          if [ -n "$RELEASE_NOTES" ]; then
+            printf '%s\n' "${RELEASE_NOTES:0:500}" > "$GITHUB_WORKSPACE/store/android/fr-FR/changelogs/$BUILD_NUMBER.txt"
+          fi
           bundle exec fastlane deploy
 
   ios:
