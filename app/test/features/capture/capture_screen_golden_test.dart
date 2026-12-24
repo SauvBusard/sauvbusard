@@ -16,6 +16,7 @@ import 'package:sauvbusard/core/device/location_service.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/capture/capture_controller.dart';
+import 'package:sauvbusard/features/capture/capture_keys.dart';
 import 'package:sauvbusard/features/capture/capture_screen.dart';
 import 'package:sauvbusard/features/capture/media/capture_media.dart';
 import 'package:sauvbusard/i18n/strings.g.dart';
@@ -55,6 +56,7 @@ Future<void> _golden(
   List<Override> overrides = const [],
   Future<void> Function(ProviderContainer container)? setup,
   bool scrollToEnd = false,
+  bool sheet = false,
 }) async {
   await loadBundledFonts();
   LocaleSettings.setLocale(AppLocale.fr);
@@ -95,9 +97,13 @@ Future<void> _golden(
     scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
     await tester.pump(const Duration(milliseconds: 100));
   }
+  if (sheet) {
+    await tester.tap(find.byKey(const ValueKey<String>(CaptureKeys.behaviour)));
+    await _settle(tester);
+  }
   expect(tester.takeException(), isNull);
   await expectLater(
-    find.byKey(key),
+    sheet ? find.byType(MaterialApp) : find.byKey(key),
     matchesGoldenFile('goldens/capture_$name.png'),
   );
   await tester.pumpWidget(const SizedBox());
@@ -115,6 +121,9 @@ void main() {
       c.read(captureFormProvider(null).notifier);
 
   for (final mode in SbMode.values) {
+    testWidgets('golden behaviour sheet ${mode.name}', (tester) async {
+      await _golden(tester, db, 'behaviour_sheet_${mode.name}', mode: mode, sheet: true);
+    }, skip: skip);
     for (final scale in [1.0, 2.0]) {
       final suffix = '${mode.name}_x${scale.toStringAsFixed(0)}';
       testWidgets('golden default $suffix', (tester) async {

@@ -10,7 +10,7 @@ describe('describeFilters', () => {
       { ...emptyFilters(), esp: ['pygargus', 'cineraceus'], annee: 2026, du: '2026-04-01', au: '2026-07-31', indice: '3', mes: true, q: 'ferme' },
       { esp: { pygargus: 'Busard cendré' } },
     );
-    expect(lines).toEqual(['Espèces : Busard cendré, cineraceus', 'Saison 2026', expect.stringMatching(/^Du 01\/04\/2026 au 31\/07\/2026$/), 'Indice de reproduction ≥ 3', 'Mes données', 'Recherche « ferme »']);
+    expect(lines).toEqual(['Espèces : Busard cendré, cineraceus', 'Saison 2026', expect.stringMatching(/^Du 01\/04\/2026 au 31\/07\/2026$/), 'Comportement : cris d’alarme ou plus (indice 3 et plus)', 'Mes données', 'Recherche « ferme »']);
     expect(describeFilters(emptyFilters())).toEqual([]);
   });
 });

@@ -33,8 +33,8 @@ export interface FullReference {
 let pending: Promise<FullReference> | null = null;
 
 export function loadFullReference(): Promise<FullReference> {
-  pending ??= api<FullReference>('/reference').then(
-    (r) => ({ ...r, media_limits: { ...DEFAULT_LIMITS, ...r.media_limits } }),
+  pending ??= Promise.all([api<FullReference>('/reference'), import('../../lib/glossary')]).then(
+    ([r, glossary]) => ({ ...glossary.plainReference(r), media_limits: { ...DEFAULT_LIMITS, ...r.media_limits } }),
     (e) => {
       pending = null;
       throw e;

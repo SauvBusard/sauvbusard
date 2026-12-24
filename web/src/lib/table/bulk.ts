@@ -1,3 +1,4 @@
+import { fieldLabel } from '../glossary';
 import type { BatchOperation, BatchResult, BatchStatus } from '../data';
 import type { Schema } from '../api/types';
 import { fullReference } from './reference.svelte';
@@ -36,18 +37,18 @@ export const BATCH_FIELDS: Record<BulkKind, BatchField[]> = {
     { key: 'sex', label: 'Sexe', kind: 'select', options: refOptions((r) => r.sexes) },
     {
       key: 'breeding_index',
-      label: 'Indice de nidification',
+      label: 'Comportement',
       kind: 'select',
-      options: () => (fullReference.value?.breeding_indices ?? []).map((b) => ({ value: String(b.code), label: `${b.code} – ${b.label_fr}` })),
+      options: () => (fullReference.value?.breeding_indices ?? []).map((b) => ({ value: String(b.code), label: `${b.label_fr} · ${b.code}` })),
     },
-    { key: 'melanistic', label: 'Mélanique', kind: 'boolean' },
+    { key: 'melanistic', label: fieldLabel('melanistic'), kind: 'boolean' },
     { key: 'count', label: 'Effectif', kind: 'integer', min: 1, max: 999 },
   ],
   nests: [
-    { key: 'habitat', label: 'Culture', kind: 'select', options: refOptions((r) => r.habitats) },
-    { key: 'protection_method', label: 'Méthode de protection', kind: 'select', options: refOptions((r) => r.protection_methods) },
+    { key: 'habitat', label: fieldLabel('habitat'), kind: 'select', options: refOptions((r) => r.habitats) },
+    { key: 'protection_method', label: fieldLabel('protection_method'), kind: 'select', options: refOptions((r) => r.protection_methods) },
     { key: 'farmer_agreement', label: 'Accord de l’agriculteur', kind: 'select', options: refOptions((r) => r.farmer_agreements) },
-    { key: 'stakes', label: 'Jalonnement', kind: 'boolean' },
+    { key: 'stakes', label: fieldLabel('stakes'), kind: 'boolean' },
   ],
 };
 

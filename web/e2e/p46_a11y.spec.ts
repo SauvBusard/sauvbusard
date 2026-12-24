@@ -188,4 +188,40 @@ test('P46 Clavier seul, accessibilité, largeurs, thème @web-mock', async ({ pa
     await expect(page).toHaveURL(new RegExp(`/observations/${id}/modifier`))
     await page.unroute(held)
   })
+
+  await step('P46.12', 'Aide « ? » et glossaire : contrastes clair et sombre, 390 px, 200 %', async () => {
+    const rgb = (text: string) => (text.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number)
+    const contrast = async () => {
+      const pair = await T(page, 'glossary.popover').evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, fg: getComputedStyle(el.querySelector('p')!).color }))
+      expect(ratio(rgb(pair.fg), rgb(pair.bg))).toBeGreaterThanOrEqual(4.5)
+    }
+    const open = async () => {
+      await page.goto('/nids/nouveau')
+      await expect(T(page, 'glossary.help.nest_type').or(T(page, 'gate.narrow'))).toBeVisible()
+      if (await T(page, 'gate.narrow').isVisible()) await T(page, 'gate.narrow.continue').click()
+      await T(page, 'glossary.help.nest_type').click()
+      await expect(T(page, 'glossary.popover')).toBeVisible()
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open()
+    await contrast()
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+    await contrast()
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open()
+    const box = (await T(page, 'glossary.popover').boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
+    await page.keyboard.press('Escape')
+    await noOverflow()
+    await page.goto('/glossaire')
+    await expect(T(page, 'glossary.screen')).toBeVisible()
+    await noOverflow()
+    await page.setViewportSize({ width: 720, height: 450 })
+    await page.goto('/glossaire')
+    await expect(T(page, 'glossary.screen')).toBeVisible()
+    await noOverflow()
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
 })

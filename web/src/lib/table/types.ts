@@ -36,6 +36,7 @@ export interface ColumnDef<R> {
   searchable?: boolean;
   exportable?: boolean;
   unit?: string;
+  tip?: string;
   value: (row: R) => string | number | null;
   text: (row: R) => string;
   csv?: (row: R) => string;

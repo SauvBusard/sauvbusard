@@ -118,4 +118,82 @@ test('P40 Fiche de nid au bureau @web-mock', async ({ page, mock, step, context 
     for (const contact of fixtures.farmerContacts) expect(text).not.toContain(contact)
     await other.close()
   })
+
+  await step('P40.10', 'Formulaire de nouveau nid : libellés clairs, codes en petit', async () => {
+    await page.goto('/nids/nouveau')
+    await expect(T(page, 'entry.nest.screen')).toBeVisible()
+    const couple = T(page, 'entry.nest.sheet_type.CPL').locator('xpath=..')
+    await expect(couple).toContainText('Couple cantonné (sans œufs ni poussins)')
+    await expect(couple.locator('.hint')).toHaveText('CPL')
+    await expect(T(page, 'entry.nest.sheet_type').getByText('CPL', { exact: true })).toHaveCount(1)
+    for (const id of ['entry.nest.nest_type', 'entry.nest.protection_method', 'entry.nest.habitat']) {
+      await T(page, id).click()
+      const options = page.locator(`[data-testid^="${id}.option."]`)
+      await expect(options.first()).toBeVisible()
+      const count = await options.count()
+      expect(count, id).toBeGreaterThan(3)
+      for (let i = 0; i < count; i++) {
+        const code = (await options.nth(i).getAttribute('data-testid'))!.split('.option.')[1]!
+        const label = (await options.nth(i).locator('.opt-label').innerText()).trim()
+        expect(label.toLowerCase(), `${id} ${code}`).not.toBe(code.toLowerCase())
+        expect(label.length, `${id} ${code}`).toBeGreaterThan(code.length)
+      }
+      if (id === 'entry.nest.nest_type') {
+        await expect(T(page, `${id}.option.hack`)).toContainText('Élevage au taquet')
+        await expect(T(page, `${id}.option.hack`).locator('.hint')).toHaveText('Taquet')
+        await expect(T(page, `${id}.option.care_center`)).toContainText('Centre de soins')
+        await expect(T(page, `${id}.option.care_center`).locator('.hint')).toHaveText('CDS')
+      }
+      await page.keyboard.press('Escape')
+    }
+    await expect(T(page, 'entry.nest.habitat').locator('xpath=ancestor::div[contains(@class,"field")][1]')).toContainText('Type de culture')
+    await expect(page.locator('[data-testid="entry.nest.screen"]')).not.toContainText('Milieu de nidification')
+  })
+
+  await step('P40.11', '« ? » du type de nid : explication du taquet, clavier', async () => {
+    const help = T(page, 'glossary.help.nest_type')
+    await expect(help).toHaveAttribute('aria-label', 'Aide : Type de nid')
+    await help.focus()
+    await page.keyboard.press('Enter')
+    const popover = T(page, 'glossary.popover')
+    await expect(popover).toBeVisible()
+    await expect(popover).toContainText('Élevage au taquet')
+    await expect(popover).toContainText('Jeunes placés sur une structure d\'élevage en plein air')
+    await expect(T(page, 'glossary.popover.open')).toHaveText('Voir le glossaire')
+    await page.keyboard.press('Escape')
+    await expect(popover).toHaveCount(0)
+    await expect(help).toBeFocused()
+    await help.click()
+    await expect(help).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Escape')
+    await expect(help).toBeFocused()
+  })
+
+  await step('P40.12', 'Fiche d’un nid : type de culture, code INSEE discret', async () => {
+    await page.goto(`/nids/${ids.nestBruno}`)
+    await expect(T(page, 'nest.screen')).toBeVisible()
+    await expect(T(page, 'nest.screen')).toContainText('Type de culture')
+    await expect(T(page, 'nest.screen')).toContainText(/INSEE \d{5}/)
+    await expect(T(page, 'nest.screen')).not.toContainText('Commune (INSEE)')
+    await T(page, 'nest.tab.form').click()
+    await expect(T(page, 'nest.form.habitat')).toBeVisible()
+    await expect(T(page, 'nest.form')).toContainText('Type de culture')
+    expect(await T(page, 'nest.form').locator('label, legend').allInnerTexts()).not.toContain('Culture')
+    await expect(T(page, 'glossary.help.habitat')).toBeVisible()
+    await T(page, 'glossary.help.protection_method').click()
+    await expect(T(page, 'glossary.popover')).toContainText('Cage-traîneau')
+    await page.keyboard.press('Escape')
+  })
+
+  await step('P40.13', 'Fiche complète : comptage des œufs en deux choix clairs, aide sous chaque champ', async () => {
+    await expect(T(page, 'nest.form.laying_code.OBS').locator('xpath=..')).toContainText('Œufs vus et comptés')
+    await expect(T(page, 'nest.form.laying_code.DED').locator('xpath=..')).toContainText('Nombre déduit (ex. d\'après les poussins)')
+    const form = T(page, 'nest.form')
+    await expect(form).not.toContainText(/\b(OBS|DED)\b/)
+    await expect(form).toContainText('Nombre d\'œufs : comment le savez-vous ?')
+    await expect(form).toContainText('Jalons : piquets plantés près du nid')
+    await expect(form).toContainText('Date de la moisson')
+    await expect(form).toContainText('Cause de l\'échec')
+    for (const text of await form.locator('label, legend').allInnerTexts()) expect(text.trim(), text).not.toMatch(/^(NID|CPL|OBS|DED|CDS|CAG)$/)
+  })
 })

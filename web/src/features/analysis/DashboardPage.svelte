@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fieldLabel } from '../../lib/glossary';
   import Tile from '../../lib/ui/Tile.svelte';
   import { liveQuery } from '../../lib/opendata/liveQuery.svelte';
   import { PHENOLOGY_LABELS, phenologySql, protectionSql, rateBySql, sampleSql, yearlyObservationsSql, yearlyTilesSql, FINISHED, type PhenologyMeasure } from '../../lib/opendata/queries';
@@ -92,9 +93,9 @@
 
   const habitatSpec = $derived(
     rateChartSpec({
-      title: 'Succès par culture',
+      title: `Succès par ${fieldLabel('habitat').toLowerCase()}`,
       subtitle: subtitleOf(filters, snapshot.catalog, [{ label: 'nids terminés', value: habitats.rows.reduce((s, r) => s + r.finished, 0) }], generated),
-      firstColumn: 'Culture',
+      firstColumn: fieldLabel('habitat'),
       items: rateItems(habitats.rows.map((r) => ({ key: r.key, label: codeLabel('habitat', r.key), k: r.successes, n: r.finished }))),
       selected: scope.cross.habitat ?? null,
     }),
@@ -102,9 +103,9 @@
 
   const protectionSpec = $derived(
     pairedRateChartSpec({
-      title: 'Protection contre absence d’intervention, à culture égale',
+      title: `Protection contre absence d’intervention, à ${fieldLabel('habitat').toLowerCase()} égal`,
       subtitle: subtitleOf(filters, snapshot.catalog, [{ label: 'nids terminés', value: protection.rows.reduce((s, r) => s + r.nests, 0) }], generated),
-      firstColumn: 'Culture',
+      firstColumn: fieldLabel('habitat'),
       withLabel: 'Protégé',
       withoutLabel: 'Sans intervention',
       items: protection.rows.map((r) => ({ label: codeLabel('habitat', r.habitat), group: r.protected ? ('with' as const) : ('without' as const), k: r.successes, n: r.nests })),

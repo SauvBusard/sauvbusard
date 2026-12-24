@@ -258,7 +258,7 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await expect(tid(page, 'topbar.account')).toBeVisible()
     await page.goto('/observations')
     await tid(page, `grid.check.${foreign}`).check()
-    await expect(tid(page, `grid.cell.${foreign}.breeding_index`)).toHaveText('–')
+    await expect(tid(page, `grid.cell.${foreign}.breeding_index`)).toHaveText('Hors période de nidification · 0')
     await expect(tid(page, 'ws.actions.trash')).toBeDisabled()
     await tid(page, 'ws.actions.trash').hover({ force: true })
     await expect(page.getByRole('tooltip').filter({ hasText: 'Double authentification requise' })).toBeVisible()

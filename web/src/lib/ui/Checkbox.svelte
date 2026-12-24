@@ -1,12 +1,14 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLInputAttributes } from 'svelte/elements';
+  import HelpTip from '../glossary/LazyHelpTip.svelte';
 
   let {
     checked = $bindable(false),
     indeterminate = false,
     label,
     help,
+    tip,
     error,
     required = false,
     testid,
@@ -17,6 +19,7 @@
     indeterminate?: boolean;
     label?: string;
     help?: string;
+    tip?: string;
     error?: string | null;
     required?: boolean;
     testid?: string;
@@ -25,7 +28,7 @@
   const id = $props.id();
 </script>
 
-<div class={["check", { invalid: !!error }]}>
+<div class={["check", { invalid: !!error, tipped: !!tip }]}>
   <input
     {id}
     type="checkbox"
@@ -42,6 +45,7 @@
         class="sr-only"> (obligatoire)</span
       >{/if}
   </label>
+  {#if tip}<HelpTip field={tip} />{/if}
   {#if help}<p class="help" id="{id}-help">{help}</p>{/if}
   {#if error}<p class="error" id="{id}-error">{error}</p>{/if}
 </div>
@@ -52,6 +56,13 @@
     grid-template-columns: 16px 1fr;
     column-gap: var(--space-2);
     align-items: start;
+  }
+  .tipped {
+    grid-template-columns: 16px max-content 1fr;
+    align-items: center;
+  }
+  .tipped input {
+    margin: 0;
   }
   input {
     appearance: none;

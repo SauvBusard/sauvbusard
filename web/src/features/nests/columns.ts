@@ -1,3 +1,4 @@
+import { fieldLabel } from '../../lib/glossary';
 import { authorLabel, canEditNest, type Viewer } from '../../lib/table/access';
 import { fullReference, labelOf, speciesLabel } from '../../lib/table/reference.svelte';
 import { sectorName } from '../../lib/table/sectors.svelte';
@@ -52,8 +53,8 @@ export function nestColumns(getViewer: () => Viewer | null): ColumnDef<NestRow>[
     },
     {
       key: 'habitat',
-      label: 'Culture',
-      width: 130,
+      label: fieldLabel('habitat'),
+      width: 150,
       defaultVisible: true,
       priority: 2,
       searchable: true,

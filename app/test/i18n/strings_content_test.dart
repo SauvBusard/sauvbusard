@@ -33,4 +33,16 @@ void main() {
       }
     }
   });
+
+  test('no string claims that a position is blurred', () {
+    final pattern = RegExp(r'flout|brouill|position (approximative|décalée|dégradée)', caseSensitive: false);
+    final photo = RegExp(r'photo|carte illisible|floue');
+    for (final file in _json()) {
+      for (final line in file.readAsLinesSync()) {
+        if (pattern.hasMatch(line)) {
+          expect(photo.hasMatch(line), isTrue, reason: '${file.path}: $line');
+        }
+      }
+    }
+  });
 }

@@ -9,6 +9,7 @@ abstract final class CaptureKeys {
   static const species = 'capture.species';
   static const sex = 'capture.sex';
   static const behaviour = 'capture.behaviour';
+  static const behaviourSheet = 'capture.behaviour.sheet';
   static const tagStatus = 'capture.tag_status';
   static const wingTagCode = 'capture.wing_tag_code';
   static const ringNumber = 'capture.ring_number';
@@ -27,7 +28,6 @@ abstract final class CaptureKeys {
   static const savedView = 'capture.saved.view';
   static const repeatLast = 'capture.repeat_last';
   static const speciesMore = 'capture.species.more';
-  static const behaviourHelp = 'capture.behaviour.help';
   static const photoLimit = 'capture.photo.limit';
   static const videoAdd = 'capture.video.add';
   static const videoSourceCamera = 'capture.video.source.camera';

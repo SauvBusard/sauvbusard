@@ -1,5 +1,8 @@
 <script lang="ts">
+  import HelpTip from '../../lib/glossary/HelpTip.svelte';
+  import { provideHelpTip } from '../../lib/glossary/tipContext';
   import { trackUnsaved } from '../../lib/session/useUnsaved.svelte';
+  import { codeHint, fieldHelp, fieldLabel, glossaryOptions, type ListId } from '../../lib/glossary';
   import { fieldMessage, problemMessage } from '../../lib/session/problem';
   import { onMount, tick, untrack } from 'svelte';
   import { navigate } from '../../app/router.svelte';
@@ -35,6 +38,8 @@
   import { distanceLabel, loadGazetteer, type Gazetteer } from './places';
   import { loadFullReference, toOptions, type FullReference } from './refdata';
   import { TID } from './testids';
+
+  provideHelpTip(HelpTip);
 
   let ref = $state<FullReference | null>(null);
   let loadError = $state<Error | null>(null);
@@ -234,12 +239,13 @@
 
   const transitions = $derived(ref ? toOptions(ref.nest_statuses) : []);
   const speciesOptions = $derived((ref?.species ?? []).map((s) => ({ value: s.code, label: s.label_fr, hint: s.map_abbr })));
-  const habitatOptions = $derived((ref?.habitats ?? []).map((h) => ({ value: h.code, label: h.label_fr })));
-  const precisions = [
-    { value: 'exact', label: 'Exacte' },
-    { value: 'before', label: 'Avant' },
-    { value: 'after', label: 'Après' },
-  ];
+  const withHint = (list: ListId, items: { code: string; label_fr: string }[] | undefined) =>
+    (items ?? []).map((c) => ({ value: c.code, label: c.label_fr, hint: codeHint(list, c.code) || undefined }));
+  const sheetOptions = $derived(withHint('sheet_type', ref?.sheet_types));
+  const nestTypeOptions = $derived(withHint('nest_type', ref?.nest_types));
+  const habitatOptions = $derived(withHint('habitat', ref?.habitats));
+  const protectionOptions = $derived(withHint('protection_method', ref?.protection_methods));
+  const precisions = glossaryOptions('date_precision', ['exact', 'before', 'after']);
 </script>
 
 <svelte:window {onkeydown} />
@@ -272,12 +278,12 @@
             <Combobox label="Espèce" bind:value={draft.species} options={speciesOptions} required error={errors.species} testid={TID.nest.species} />
             <NumberField label="Saison" bind:value={draft.season} min={1990} max={2100} step={1} required error={errors.season} testid={TID.nest.season} />
           </div>
-          <RadioGroup label="Type de fiche" bind:value={draft.sheetType} options={toOptions(ref.sheet_types)} size="sm" testid={TID.nest.sheetType} />
+          <RadioGroup label={fieldLabel('sheet_type')} tip="sheet_type" help={fieldHelp('sheet_type')} bind:value={draft.sheetType} options={sheetOptions} size="sm" testid={TID.nest.sheetType} />
           <div class="two">
-            <Select label="Type de nid" bind:value={draft.nestType} options={toOptions(ref.nest_types)} testid={TID.nest.nestType} />
-            <Select label="Statut" bind:value={draft.status} options={transitions} testid={TID.nest.status} />
+            <Combobox label={fieldLabel('nest_type')} tip="nest_type" help={fieldHelp('nest_type')} bind:value={draft.nestType} options={nestTypeOptions} clearable={false} testid={TID.nest.nestType} />
+            <Select label={fieldLabel('status')} tip="status" help={fieldHelp('status')} bind:value={draft.status} options={transitions} testid={TID.nest.status} />
           </div>
-          <TextField label="Code local" bind:value={draft.localCode} error={errors.localCode} help={isAuto(auto, 'localCode', draft.localCode) ? 'Proposé automatiquement : commune, année, numéro. Modifiable.' : 'Libre, propre au responsable de secteur.'} testid={TID.nest.localCode} />
+          <TextField label={fieldLabel('local_code')} tip="local_code" bind:value={draft.localCode} error={errors.localCode} help={isAuto(auto, 'localCode', draft.localCode) ? 'Proposé automatiquement : commune, année, numéro. Modifiable.' : fieldHelp('local_code')} testid={TID.nest.localCode} />
         </section>
 
         <section aria-labelledby="s-loc">
@@ -290,7 +296,7 @@
           {#if draft.position && gazetteer}
             <PlaceSummary insee={draft.commune} differs={placeDiffers(auto, draft) ? auto.place : null} outOfArea={auto.outOfArea} {searching} error={onlineError} onfill={() => fill(true)} ononline={searchOnline} testid={TID.nest.place} />
           {/if}
-          <Combobox label="Milieu de nidification" bind:value={draft.habitat} options={habitatOptions} testid={TID.nest.habitat} />
+          <Combobox label={fieldLabel('habitat')} tip="habitat" help={fieldHelp('habitat')} bind:value={draft.habitat} options={habitatOptions} testid={TID.nest.habitat} />
         </section>
 
         <section aria-labelledby="s-dates">
@@ -301,19 +307,19 @@
             <DateField label="Première visite" bind:value={draft.firstVisitOn} name="firstVisitOn" />
             <DateField label="Ponte estimée" bind:value={draft.layingEstimatedOn} name="layingEstimatedOn" />
             <DateField label="Envol" bind:value={draft.fledgingOn} name="fledgingOn" />
-            <DateField label="Moisson" bind:value={draft.harvestOn} name="harvestOn" />
+            <DateField label={fieldLabel('harvest_on')} help={fieldHelp('harvest_on')} bind:value={draft.harvestOn} name="harvestOn" />
           </div>
-          <RadioGroup label="Précision de la date de moisson" bind:value={draft.harvestPrecision} options={precisions} size="sm" />
+          <RadioGroup label={fieldLabel('harvest_precision')} tip="harvest_precision" help={fieldHelp('harvest_precision')} bind:value={draft.harvestPrecision} options={precisions} size="sm" />
         </section>
 
         <section aria-labelledby="s-brood">
           <h2 id="s-brood">Ponte et jeunes</h2>
           <div class="three">
-            <NumberField label="Œufs" bind:value={draft.eggsCount} min={0} step={1} error={errors.eggsCount} />
-            <NumberField label="Poussins (max)" bind:value={draft.chicksMax} min={0} step={1} error={errors.chicksMax} />
+            <NumberField label="Nombre d’œufs" bind:value={draft.eggsCount} min={0} step={1} error={errors.eggsCount} />
+            <NumberField label="Poussins (maximum)" bind:value={draft.chicksMax} min={0} step={1} error={errors.chicksMax} />
             <div class="drone">
-              <Switch label="Drone utilisé" bind:checked={draft.droneUsed} />
-              {#if draft.droneUsed}<NumberField label="Survols" bind:value={draft.droneFlights} min={0} step={1} error={errors.droneFlights} />{/if}
+              <Switch label={fieldLabel('drone_used')} tip="drone_used" help={fieldHelp('drone_used')} bind:checked={draft.droneUsed} />
+              {#if draft.droneUsed}<NumberField label={fieldLabel('drone_flights')} tip="drone_flights" help={fieldHelp('drone_flights')} bind:value={draft.droneFlights} min={0} step={1} error={errors.droneFlights} />{/if}
             </div>
           </div>
           <p class="note">Les visites, poussins et effectifs détaillés se complètent ensuite sur la fiche du nid.</p>
@@ -322,12 +328,12 @@
         <section aria-labelledby="s-prot">
           <h2 id="s-prot">Protection</h2>
           <div class="two">
-            <Select label="Méthode" bind:value={draft.protectionMethod} options={toOptions(ref.protection_methods)} testid={TID.nest.protection} />
-            <Switch label="Jalons posés" bind:checked={draft.stakes} />
+            <Combobox label={fieldLabel('protection_method')} tip="protection_method" help={fieldHelp('protection_method')} bind:value={draft.protectionMethod} options={protectionOptions} clearable={false} testid={TID.nest.protection} />
+            <Switch label={fieldLabel('stakes')} tip="stakes" help={fieldHelp('stakes')} bind:checked={draft.stakes} />
           </div>
           <div class="two">
-            <DateField label="Pose" bind:value={draft.protectionInstalledOn} error={errors.dates} />
-            <DateField label="Dépose" bind:value={draft.protectionRemovedOn} />
+            <DateField label={fieldLabel('protection_installed_on')} help={fieldHelp('protection_installed_on')} bind:value={draft.protectionInstalledOn} error={errors.dates} />
+            <DateField label={fieldLabel('protection_removed_on')} help={fieldHelp('protection_removed_on')} bind:value={draft.protectionRemovedOn} />
           </div>
         </section>
 
@@ -336,17 +342,17 @@
           <div class="adults">
             <fieldset>
               <legend>Mâle</legend>
-              <Select label="Identité" bind:value={draft.maleIdentity} options={toOptions(ref.adult_identities)} />
-              <TextField label="Marque (aile gauche d’abord)" bind:value={draft.maleTag} error={errors.maleTag} />
+              <Select label={fieldLabel('adult_identity')} tip="adult_identity#male" help={fieldHelp('adult_identity')} bind:value={draft.maleIdentity} options={toOptions(ref.adult_identities)} />
+              <TextField label={fieldLabel('tag_code')} tip="tag_code#male" help={fieldHelp('tag_code')} bind:value={draft.maleTag} error={errors.maleTag} />
               <TextField label="Bague" bind:value={draft.maleRing} error={errors.maleRing} />
-              <Checkbox bind:checked={draft.maleMelanistic} label="Mélanique" />
+              <Checkbox bind:checked={draft.maleMelanistic} label={fieldLabel('melanistic')} tip="melanistic#male" help={fieldHelp('melanistic')} />
             </fieldset>
             <fieldset>
               <legend>Femelle</legend>
-              <Select label="Identité" bind:value={draft.femaleIdentity} options={toOptions(ref.adult_identities)} />
-              <TextField label="Marque (aile gauche d’abord)" bind:value={draft.femaleTag} error={errors.femaleTag} />
+              <Select label={fieldLabel('adult_identity')} tip="adult_identity#female" help={fieldHelp('adult_identity')} bind:value={draft.femaleIdentity} options={toOptions(ref.adult_identities)} />
+              <TextField label={fieldLabel('tag_code')} tip="tag_code#female" help={fieldHelp('tag_code')} bind:value={draft.femaleTag} error={errors.femaleTag} />
               <TextField label="Bague" bind:value={draft.femaleRing} error={errors.femaleRing} />
-              <Checkbox bind:checked={draft.femaleMelanistic} label="Mélanique" />
+              <Checkbox bind:checked={draft.femaleMelanistic} label={fieldLabel('melanistic')} tip="melanistic#female" help={fieldHelp('melanistic')} />
             </fieldset>
           </div>
         </section>
@@ -368,7 +374,7 @@
       </div>
       <aside class="mapcol" aria-label="Carte de pointage">
         <PointMap value={draft.position} onpick={(p: Coordinates) => (draft.position = p)} testid={TID.nest.map} label="Carte : cliquez pour placer le nid" />
-        <p class="legend">Un clic place le point, le marqueur se déplace. Un nid est toujours une donnée sensible : sa position exacte est réservée aux membres vérifiés.</p>
+        <p class="legend">Un clic place le point, le marqueur se déplace. Position exacte, visible seulement des membres validés.</p>
       </aside>
     </div>
 
@@ -396,10 +402,12 @@
   }
   .fields {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
   }
   section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
     padding-top: var(--space-3);
     border-top: 1px solid var(--border);
@@ -414,7 +422,7 @@
   }
   .two {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--space-3);
   }
   .three {
@@ -429,7 +437,7 @@
   }
   .adults {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--space-4);
   }
   fieldset {

@@ -13,7 +13,6 @@
     "filter_season": "Cette saison",
     "filters_label": "Filtrer les saisies",
     "title_line": "$species · $sex · $count",
-    "index": "indice $index",
     "photos(plural)": {
       "one": "$n photo",
       "other": "$n photos"
@@ -54,7 +53,7 @@
     "tag_status": "Marquage",
     "wing_tag": "Marque alaire",
     "ring": "Bague",
-    "melanistic": "Mélanique",
+    "melanistic": "Plumage sombre (mélanique)",
     "count": "Effectif",
     "date": "Date",
     "notes": "Notes",

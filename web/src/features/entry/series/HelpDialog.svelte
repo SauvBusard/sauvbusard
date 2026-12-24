@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { breedingGroups } from '../../../lib/glossary';
   import Button from '../../../lib/ui/Button.svelte';
   import Dialog from '../../../lib/ui/Dialog.svelte';
   import { TAG_STATUS_HELP } from '../../../lib/table/tagstatus';
@@ -12,7 +13,7 @@
     ['Latitude, Longitude', 'degrés décimaux, virgule ou point', 'obligatoire (ou « Placer sur la carte »)'],
     ['Espèce', 'nom français ou code (pygargus, cyaneus…)', 'défaut : indéterminé'],
     ['Sexe/âge', 'Mâle, Femelle, Couple, Immature, Type femelle, Indéterminé', 'défaut : indéterminé'],
-    ['Indice', 'chiffre de 0 à 9', 'défaut : 1'],
+    ['Indice', `chiffre de 0 à 9 : ${breedingGroups().flatMap((g) => g.items).map((i) => `${i.code} ${i.label.toLowerCase()}`).join(', ')}`, 'défaut : 1'],
     ['Marquage', TAG_STATUS_HELP, 'défaut : indéterminé'],
     ['Marque', 'code de marque alaire, gardé si le marquage est « Marque lue »', 'facultatif'],
     ['Effectif', 'entier de 1 à 999', 'défaut : 1'],

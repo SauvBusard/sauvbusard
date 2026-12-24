@@ -81,7 +81,6 @@
     "exact": "Position exacte",
     "nest": "Nid",
     "count": "Effectif : $count",
-    "index": "indice $index",
     "season": "saison $year"
   },
   "join": {

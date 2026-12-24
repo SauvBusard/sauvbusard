@@ -14,6 +14,7 @@ import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../glossary/field_help.dart';
 import 'chick_age_gauge.dart';
 import 'form_widgets.dart';
 import 'nest_rules.dart';
@@ -286,7 +287,13 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
               onChanged: (v) => setState(() => _ring = v),
             ),
             const SizedBox(height: 24),
-            SbGroupHeader(label: t.nests.form_ui.wing_group),
+            Row(
+              children: [
+                Expanded(child: SbGroupHeader(label: t.nests.form_ui.wing_group)),
+                const FieldHelpButton(qaKey: NestsKeys.chickWingMm, fieldId: 'wing_mm'),
+              ],
+            ),
+            const FieldHelpText(fieldId: 'wing_mm'),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

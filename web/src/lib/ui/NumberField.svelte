@@ -8,6 +8,7 @@
     unit,
     required = false,
     help,
+    tip,
     error,
     hideLabel = false,
     testid,
@@ -19,6 +20,7 @@
     unit?: string;
     required?: boolean;
     help?: string;
+    tip?: string;
     error?: string | null;
     hideLabel?: boolean;
     testid?: string;
@@ -32,7 +34,7 @@
   }
 </script>
 
-<Field {id} {label} {required} {help} {error} {hideLabel} {testid}>
+<Field {id} {label} {tip} {required} {help} {error} {hideLabel} {testid}>
   {#snippet children({ describedby, invalid })}
     <div class={['control', { invalid, disabled }]}>
       <input

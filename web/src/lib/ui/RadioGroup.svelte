@@ -8,6 +8,7 @@
     size = 'md',
     required = false,
     help,
+    tip,
     error,
     hideLabel = false,
     testid,
@@ -15,10 +16,11 @@
   }: {
     label: string;
     value?: string;
-    options: { value: string; label: string; disabled?: boolean }[];
+    options: { value: string; label: string; hint?: string; disabled?: boolean }[];
     size?: 'sm' | 'md';
     required?: boolean;
     help?: string;
+    tip?: string;
     error?: string | null;
     hideLabel?: boolean;
     testid?: string;
@@ -28,7 +30,7 @@
   const id = $props.id();
 </script>
 
-<Field {id} {label} {required} {help} {error} {hideLabel} {testid}>
+<Field {id} {label} {tip} {required} {help} {error} {hideLabel} {testid}>
   {#snippet children({ describedby, invalid })}
     <div
       {id}
@@ -50,7 +52,7 @@
             disabled={disabled || option.disabled}
             data-testid={testid ? `${testid}.${option.value}` : undefined}
           />
-          <span>{option.label}</span>
+          <span>{option.label}{#if option.hint}<small class="hint">{option.hint}</small>{/if}</span>
         </label>
       {/each}
     </div>
@@ -136,7 +138,43 @@
     background: var(--border);
     color: var(--text-muted);
   }
+  .hint {
+    margin-inline-start: var(--space-2);
+    font: var(--text-xs);
+    font-weight: 400;
+    opacity: 0.75;
+  }
   .invalid span {
     border-color: var(--danger);
+  }
+  @media (max-width: 520px) {
+    .group {
+      display: grid;
+      justify-self: stretch;
+    }
+    .segment {
+      margin-left: 0;
+      margin-top: -1px;
+    }
+    .segment:first-child {
+      margin-top: 0;
+    }
+    span,
+    .sm span {
+      height: auto;
+      min-height: var(--control-h-sm);
+      padding-block: var(--space-1);
+      white-space: normal;
+    }
+    .segment:first-child span,
+    .segment:last-child span {
+      border-radius: 0;
+    }
+    .segment:first-child:not(:only-child) span {
+      border-radius: var(--radius-control) var(--radius-control) 0 0;
+    }
+    .segment:last-child:not(:only-child) span {
+      border-radius: 0 0 var(--radius-control) var(--radius-control);
+    }
   }
 </style>

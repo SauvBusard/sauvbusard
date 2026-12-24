@@ -12,6 +12,7 @@ import '../../core/reference/labels.dart';
 import '../../core/sync/sync_engine.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../glossary/glossary_data.dart';
 import 'mine_models.dart';
 import 'observation_actions.dart';
 import 'observations_keys.dart';
@@ -340,7 +341,7 @@ class _MineRow extends StatelessWidget {
     );
     final meta = [
       SbFormat.time(local),
-      m.index(index: o.breedingIndex),
+      breedingLine(o.breedingIndex),
       if (entry.photoCount > 0) m.photos(n: entry.photoCount),
     ].join(' · ');
     final sensitive = o.sensitive || o.breedingIndex >= 3;

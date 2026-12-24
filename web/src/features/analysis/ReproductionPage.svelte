@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fieldLabel } from '../../lib/glossary';
   import { liveQuery } from '../../lib/opendata/liveQuery.svelte';
   import { DRONE_DIM, MOVES_DIM, agreementSql, lossesSql, productivitySql } from '../../lib/opendata/queries.repro';
   import { FINISHED, protectionSql, rateBySql, type CrossKey } from '../../lib/opendata/queries';
@@ -58,8 +59,8 @@
   const methodLabel = (k: string) => codeLabel('protection_method', k);
   const habitatLabel = (k: string) => codeLabel('habitat', k);
 
-  const habitatSpec = $derived(successSpec('Succès par culture', 'Culture', habitats.rows, habitatLabel, scope.cross.habitat ?? null));
-  const methodSpec = $derived(successSpec('Succès par méthode de protection', 'Méthode', methods.rows, methodLabel));
+  const habitatSpec = $derived(successSpec(`Succès par ${fieldLabel('habitat').toLowerCase()}`, fieldLabel('habitat'), habitats.rows, habitatLabel, scope.cross.habitat ?? null));
+  const methodSpec = $derived(successSpec('Succès par méthode de protection', fieldLabel('protection_method'), methods.rows, methodLabel));
   const depSpec = $derived(successSpec('Succès par département', 'Département', deps.rows, departementLabel, scope.cross.departement ?? null));
   const sectorSpec = $derived(successSpec('Succès par secteur', 'Secteur', sectors.rows, sectorName));
   const movesSpec = $derived(successSpec('Déplacements du nid et succès', 'Déplacements', moves.rows, movesLabel));
@@ -67,9 +68,9 @@
 
   const protectionSpec = $derived(
     pairedRateChartSpec({
-      title: 'Protection contre absence d’intervention, à culture égale',
+      title: `Protection contre absence d’intervention, à ${fieldLabel('habitat').toLowerCase()} égal`,
       subtitle: subtitleOf(filters, cat, [{ label: 'nids terminés', value: protection.rows.reduce((s, r) => s + r.nests, 0) }], generated),
-      firstColumn: 'Culture',
+      firstColumn: fieldLabel('habitat'),
       withLabel: 'Protégé',
       withoutLabel: 'Sans intervention',
       items: protection.rows.map((r) => ({ label: habitatLabel(r.habitat), group: r.protected ? ('with' as const) : ('without' as const), k: r.successes, n: r.nests })),

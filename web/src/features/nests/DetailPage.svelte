@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { communeNameOf } from './commune';
   import { sectorName } from '../../lib/table/sectors.svelte';
   import { untrack } from 'svelte';
   import CopyIcon from '@lucide/svelte/icons/copy';
@@ -14,6 +15,8 @@
   import { api, apiUrl } from '../../lib/api';
   import { EXACT_SHEET_CONFIRM, exactSheetError, exactSheetUrl } from './exactSheet';
   import { useQuery } from '../../lib/data';
+  import { fieldLabel } from '../../lib/glossary';
+  import ListValue from '../../lib/glossary/ListValue.svelte';
   import { lightboxItems, openLightbox } from '../../lib/media';
   import { downloadBlob } from '../../lib/export/download';
   import { authorizedFetch, session } from '../../lib/session/index.svelte';
@@ -60,6 +63,14 @@
   );
   const nest = $derived(query.data ? nestView(query.data, viewer) : null);
   const can = $derived(nest ? nestPermissions(nest, viewer) : null);
+  let communeName = $state<string | null>(null);
+  $effect(() => {
+    const insee = nest?.commune_insee ?? null;
+    communeName = null;
+    void communeNameOf(insee).then((name) => {
+      if ((nest?.commune_insee ?? null) === insee) communeName = name;
+    });
+  });
   const events = $derived(nest ? buildTimeline(nest) : []);
   const warnings = $derived(nest ? nestWarnings(nest as unknown as Record<string, unknown>) : []);
   const ref = $derived(fullReference.value);
@@ -203,10 +214,10 @@
         </div>
         <p class="meta">
           <SpeciesDot code={nest.species} />
-          <span>· {labelOf(ref?.nest_types, nest.nest_type)}{nest.local_code ? ` · local ${nest.local_code}` : ''}</span>
+          <span>· <ListValue list="nest_type" code={nest.nest_type} />{#if nest.sheet_type === 'CPL'} · <ListValue list="sheet_type" code={nest.sheet_type} />{/if}{nest.local_code ? ` · ${fieldLabel('local_code').toLowerCase()} ${nest.local_code}` : ''}</span>
         </p>
         <p class="meta muted">
-          {nest.lieu_dit ?? 'Lieu-dit inconnu'}{nest.commune_insee ? ` (${nest.commune_insee})` : ''} ·
+          {nest.lieu_dit ?? 'Lieu-dit inconnu'}{#if communeName} · {communeName}{/if}{#if nest.commune_insee} <small class="insee">INSEE {nest.commune_insee}</small>{/if} ·
           Dép. {nest.departement_code ?? '–'}{nest.sector_id ? ` · ${sectorName(nest.sector_id)}` : ''} · Saison {nest.season_year} · auteur {nestAuthor(nest)}
         </p>
         <p class="next" data-testid={TID.nextAction}><span class="muted">Action conseillée</span> {nextAction(nest.status)}</p>
@@ -243,8 +254,8 @@
               <ChicksTable nestId={id} species={nest.species} chicks={nest.chicks} canEdit={can.addChildren} onchanged={refresh} />
             {:else if value === 'protection'}
               <dl class="facts" data-testid={TID.protection}>
-                <dt>Méthode</dt><dd>{labelOf(ref?.protection_methods, nest.protection_method)}</dd>
-                <dt>Jalonné</dt><dd>{nest.stakes ? 'Oui' : 'Non'}</dd>
+                <dt>{fieldLabel('protection_method')}</dt><dd><ListValue list="protection_method" code={nest.protection_method} /></dd>
+                <dt>{fieldLabel('stakes')}</dt><dd>{nest.stakes ? 'Oui' : 'Non'}</dd>
                 <dt>Posée le</dt><dd class="tnum">{formatDate(nest.protection_installed_on)}</dd>
                 <dt>Retirée le</dt><dd class="tnum">{formatDate(nest.protection_removed_on)}</dd>
                 <dt>Déplacements</dt><dd class="tnum">{nest.protection_moves.length ? `${nest.protection_moves.join(', ')} m (total ${formatInt(nest.protection_moves_total_m)} m)` : 'Aucun'}</dd>
@@ -308,7 +319,7 @@
           <dl class="facts">
             <dt>Accord agriculteur</dt>
             <dd>{labelOf(ref?.farmer_agreements, nest.farmer_agreement)}{nest.farmer_contacted_on ? ` · contacté le ${formatDate(nest.farmer_contacted_on)}` : ''}</dd>
-            <dt>Culture</dt><dd>{nest.habitat ? labelOf(ref?.habitats, nest.habitat) : '–'}</dd>
+            <dt>{fieldLabel('habitat')}</dt><dd><ListValue list="habitat" code={nest.habitat} /></dd>
             <dt>Ponte</dt><dd class="tnum">{fact(nest.eggs_count)} œuf(s) · non éclos {fact(nest.eggs_unhatched)}</dd>
             <dt>Jeunes</dt><dd class="tnum">max {fact(nest.chicks_max)} · envol {fact(nest.fledged_total)}</dd>
             {#if nest.fledged_before_harvest !== null || nest.fledged_after_harvest !== null}
@@ -355,6 +366,9 @@
   }
   h1 {
     font: var(--title-md);
+  }
+  .insee {
+    font: var(--text-xs);
   }
   .meta {
     display: flex;

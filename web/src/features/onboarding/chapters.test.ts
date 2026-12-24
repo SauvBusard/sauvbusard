@@ -44,6 +44,15 @@ describe('textes des étapes', () => {
     }
   });
 
+  it('nomme les champs du nid en clair et renvoie vers l’aide', () => {
+    const entry = CHAPTERS.find((c) => c.id === 'entry')!;
+    const nest = entry.steps.find((s) => s.id === 'nest')!;
+    expect(nest.body).toContain('type de culture');
+    expect(nest.body).toContain('type de nid');
+    const basics = CHAPTERS.find((c) => c.id === 'basics')!;
+    expect(basics.steps.find((s) => s.id === 'help')!.body).toContain('glossaire');
+  });
+
   it('ne présente jamais les données comme publiques', () => {
     for (const c of CHAPTERS) for (const s of c.steps) expect(`${s.title} ${s.body}`, `${c.id}.${s.id}`).not.toMatch(/ouvert(es)? à tous|publique|sans compte/i);
   });

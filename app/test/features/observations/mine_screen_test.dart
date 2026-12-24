@@ -80,7 +80,7 @@ void main() {
     expect(find.text('10 JUIN'), findsOneWidget);
     expect(find.text('Busard cendré · Mâle · 3'), findsOneWidget);
     expect(find.text('Erreur, toucher pour corriger'), findsOneWidget);
-    expect(find.textContaining('indice 5'), findsOneWidget);
+    expect(find.textContaining('Passage de proie · 5'), findsOneWidget);
     expect(qa(ObservationsKeys.mineItem('A')), findsOneWidget);
     expect(
       tester

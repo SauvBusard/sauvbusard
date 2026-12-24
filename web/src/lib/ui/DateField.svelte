@@ -28,6 +28,7 @@
     value = $bindable(''),
     required = false,
     help,
+    tip,
     error,
     hideLabel = false,
     testid,
@@ -42,6 +43,7 @@
     value?: string;
     required?: boolean;
     help?: string;
+    tip?: string;
     error?: string | null;
     hideLabel?: boolean;
     testid?: string;
@@ -209,7 +211,7 @@
   });
 </script>
 
-<Field {id} {label} {required} {help} error={message} {hideLabel} {testid}>
+<Field {id} {label} {tip} {required} {help} error={message} {hideLabel} {testid}>
   {#snippet children({ describedby, invalid: fieldInvalid })}
     <div class="wrap" bind:this={root} role="presentation" onkeydown={onRootKey} onfocusout={(e) => {
       if (open && root && e.relatedTarget instanceof Node && !root.contains(e.relatedTarget)) open = false;

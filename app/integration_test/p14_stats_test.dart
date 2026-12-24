@@ -63,7 +63,7 @@ void main() {
         'phenology': 'Phénologie',
         'areas': 'Zones',
         'species': 'Espèce',
-        'habitats': 'Cultures',
+        'habitats': 'Types de culture',
         'protections': 'Protections',
         'years': 'Années',
         'effort': 'Effort',

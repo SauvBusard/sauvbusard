@@ -26,7 +26,7 @@
   "charts": {
     "phenology": "Phénologie (semaines ISO)",
     "areas": "Zones",
-    "habitats": "Cultures d'accueil",
+    "habitats": "Types de culture",
     "protections": "Protections",
     "years": "Années",
     "effort": "Effort (activité mensuelle)",
@@ -61,7 +61,7 @@
     "messages": {
       "phenology": "Nombre par semaine, du premier au dernier relevé",
       "areas": "Nids suivis par département",
-      "habitats": "Nids suivis par culture d'accueil",
+      "habitats": "Nids suivis par type de culture",
       "protections": "Nids suivis par mode de protection",
       "years": "Jeunes à l'envol par saison",
       "effort": "Observations par mois",

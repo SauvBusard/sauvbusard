@@ -18,15 +18,15 @@ export function describeFilters(filters: Partial<Filters>, labels: FilterLabels 
   };
   list('esp', 'Espèces');
   list('statut', 'Statuts');
-  list('culture', 'Cultures');
+  list('culture', 'Types de culture');
   list('protection', 'Protections');
   list('accord', 'Accords');
   if (filters.annee) out.push(`Saison ${filters.annee}`);
   if (filters.du && filters.au) out.push(`Du ${formatDate(filters.du)} au ${formatDate(filters.au)}`);
   else if (filters.du) out.push(`Depuis le ${formatDate(filters.du)}`);
   else if (filters.au) out.push(`Jusqu’au ${formatDate(filters.au)}`);
-  if (filters.indice === '3') out.push('Indice de reproduction ≥ 3');
-  if (filters.indice === '0') out.push('Hors reproduction');
+  if (filters.indice === '3') out.push('Comportement : cris d’alarme ou plus (indice 3 et plus)');
+  if (filters.indice === '0') out.push('Comportement : hors période de nidification (indice 0)');
   if (filters.dep) out.push(`Département ${filters.dep}`);
   if (filters.reg) out.push(`Région ${filters.reg}`);
   if (filters.marque) out.push(`Marque ${filters.marque}`);

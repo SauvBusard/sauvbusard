@@ -270,7 +270,7 @@ void main() {
     const titles = {
       'phenology': 'Phénologie (semaines ISO)',
       'areas': 'Zones',
-      'habitats': "Cultures d'accueil",
+      'habitats': 'Types de culture',
       'protections': 'Protections',
       'years': 'Années',
       'effort': 'Effort (activité mensuelle)',

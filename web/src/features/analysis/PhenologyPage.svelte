@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fieldLabel } from '../../lib/glossary';
   import Switch from '../../lib/ui/Switch.svelte';
   import Select from '../../lib/ui/Select.svelte';
   import { liveQuery } from '../../lib/opendata/liveQuery.svelte';
@@ -58,7 +59,7 @@
     rateChartSpec({
       title: 'Part des nids dont la moisson précède l’envol',
       subtitle: subtitleOf(filters, snapshot.catalog, [{ label: 'nids avec dates d’envol et de moisson', value: harvest.rows.reduce((s, r) => s + r.nests, 0) }], generated),
-      firstColumn: 'Culture',
+      firstColumn: fieldLabel('habitat'),
       items: harvestItems,
       xLabel: 'Part des nids, intervalle de Wilson à 95 %',
       names: { k: 'Moisson avant envol', n: 'Nids (n)', rate: 'Part' },
@@ -94,7 +95,7 @@
     <section class="card">
       <h2>Fenêtre entre l’envol et la moisson</h2>
       <p class="muted">Médiane de la durée entre la date d’envol et la date de moisson. Un nombre négatif signifie une moisson avant l’envol. Nids dont les deux dates sont connues, {formatInt(harvest.rows.reduce((s, r) => s + r.nests, 0))} au total.</p>
-      <StatTable columns={['Culture', 'Nids', 'Médiane envol → moisson (jours)', 'Moisson avant envol', 'Part']} rows={medianRows} testid="analysis.harvest_window.table" caption="Fenêtre entre l’envol et la moisson" />
+      <StatTable columns={[fieldLabel('habitat'), 'Nids', 'Médiane envol → moisson (jours)', 'Moisson avant envol', 'Part']} rows={medianRows} testid="analysis.harvest_window.table" caption="Fenêtre entre l’envol et la moisson" />
     </section>
   </div>
 </AnalysisPage>
