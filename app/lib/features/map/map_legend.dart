@@ -9,6 +9,7 @@ import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'map_keys.dart';
+import 'map_pins.dart';
 import 'map_providers.dart';
 
 const legendHalfSize = 0.55;
@@ -336,7 +337,7 @@ class _LegendBody extends ConsumerWidget {
                 qaKey: MapKeys.layerSpecies(code),
                 label: speciesLabel(code),
                 on: !filters.hiddenSpecies.contains(code),
-                leading: SbSpeciesBadge(species: code, size: 36),
+                leading: ObservationPin(species: code, size: 36),
                 onTap: () => notifier.toggleSpecies(code),
               ),
           ]),
@@ -353,7 +354,7 @@ class _LegendBody extends ConsumerWidget {
                 qaKey: MapKeys.layerNestStatus(status),
                 label: nestStatusLabel(status),
                 on: filters.nestStatuses.contains(status),
-                leading: SbNestBadge(
+                leading: NestPin(
                   status: status,
                   size: 36,
                   reduceFinal: false,
@@ -361,6 +362,8 @@ class _LegendBody extends ConsumerWidget {
                 onTap: () => notifier.toggleNestStatus(status),
               ),
           ]),
+          _SectionTitle(t.map.legend.symbols),
+          const _SymbolsList(),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
@@ -371,6 +374,90 @@ class _LegendBody extends ConsumerWidget {
               leading: const Icon(Icons.refresh_rounded),
               onPressed: () => ref.read(remoteMapProvider.notifier).refresh(),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SymbolRow extends StatelessWidget {
+  const _SymbolRow({required this.symbol, required this.text});
+
+  final Widget symbol;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 52,
+              child: Center(child: ExcludeSemantics(child: symbol)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: sb.text.bodySmall)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SymbolsList extends StatelessWidget {
+  const _SymbolsList();
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    return QaId(
+      MapKeys.legendSymbols,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SymbolRow(
+            symbol: const ObservationPin(species: 'pygargus'),
+            text: t.map.legend.symbol_observation,
+          ),
+          _SymbolRow(
+            symbol: const NestPin(
+              status: 'protected',
+              species: 'pygargus',
+              reduceFinal: false,
+            ),
+            text: t.map.legend.symbol_nest,
+          ),
+          _SymbolRow(
+            symbol: const SbClusterBubble(
+              count: 3,
+              distribution: {'pygargus': 2, 'cyaneus': 1},
+            ),
+            text: t.map.legend.symbol_group,
+          ),
+          _SymbolRow(
+            symbol: Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: sb.colors.accent,
+                shape: BoxShape.circle,
+                border: Border.all(color: sb.colors.ink, width: 1.5),
+              ),
+            ),
+            text: t.map.legend.symbol_own,
+          ),
+          _SymbolRow(
+            symbol: const ObservationPin(
+              species: 'unknown',
+              size: 28,
+              unsynced: true,
+            ),
+            text: t.map.legend.symbol_unsynced,
           ),
         ],
       ),
