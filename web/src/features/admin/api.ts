@@ -219,6 +219,17 @@ export const deleteSector = (id: string) => api<void>(`/sectors/${id}`, { method
 export const restoreTrash = (type: TrashType, id: string) => api<unknown>(`/trash/${type}/${id}/restore`, { method: 'POST' });
 export const purgeTrash = (type: TrashType, id: string) => api<void>(`/trash/${type}/${id}`, { method: 'DELETE' });
 
+export interface TerritoryView {
+  departements: string[];
+  label_fr: string;
+  outside: { nests: number; observations: number };
+  current: { departements: string[]; label_fr: string };
+}
+
+export const getTerritory = (departements?: string[], signal?: AbortSignal) =>
+  api<TerritoryView>('/admin/territory', { query: departements ? { departements: departements.join(',') } : {}, signal });
+export const putTerritory = (departements: string[]) => api<TerritoryView>('/admin/territory', { method: 'PUT', body: { departements } });
+
 export const BULK_PAGE = 200;
 
 export function adminMessage(error: unknown): string {
@@ -276,6 +287,7 @@ export const EVENT_LABEL: Record<string, string> = {
   membership_card_viewed: 'a consulté la carte d’adhérent de',
   membership_card_verified: 'a vérifié la carte d’adhérent de',
   membership_card_requested: 'a demandé une nouvelle carte à',
+  territory_updated: 'a modifié le territoire suivi',
 };
 export const EVENT_SHORT: Record<string, string> = {
   user_approved: 'Compte validé',
@@ -295,5 +307,6 @@ export const EVENT_SHORT: Record<string, string> = {
   sector_deleted: 'Secteur supprimé',
   report_dismissed: 'Signalement sans suite',
   report_actioned: 'Signalement traité',
+  territory_updated: 'Territoire suivi modifié',
 };
-export const TARGET_LABEL: Record<string, string> = { user: 'Compte', sector: 'Secteur', ...TYPE_LABEL };
+export const TARGET_LABEL: Record<string, string> = { user: 'Compte', sector: 'Secteur', territory: 'Territoire suivi', ...TYPE_LABEL };

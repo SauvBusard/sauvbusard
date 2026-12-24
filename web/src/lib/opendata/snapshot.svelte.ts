@@ -4,6 +4,7 @@ import { failureOf, messageOf, snapshotFetch, SnapshotAccessError, type AccessFa
 import { session } from '../session/index.svelte';
 import { config } from '../../app/config';
 import type { SnapshotManifest } from './schema';
+import { loadFullReference } from '../table/reference.svelte';
 
 export interface Option {
   value: string;
@@ -15,6 +16,9 @@ export interface Catalog {
   species: Option[];
   regions: Option[];
   departements: (Option & { region: string })[];
+  outsideRegions: Option[];
+  outsideDepartements: (Option & { region: string })[];
+  territory: string[];
   sectors: Option[];
   codes: Record<string, Record<string, string>>;
 }
@@ -130,15 +134,26 @@ async function loadCatalog(): Promise<Catalog> {
     'SELECT DISTINCT departement_code AS code FROM (SELECT departement_code FROM observations UNION ALL SELECT departement_code FROM nests) WHERE departement_code IS NOT NULL',
   );
   const usedCodes = new Set(used.map((r) => r.code));
+  const territory = (await loadFullReference())?.territory?.departements ?? [];
   const withData = deps.filter((d) => usedCodes.has(d.code));
-  const listed = withData.length ? withData : deps;
-  const regions = new Map<string, string>();
-  for (const d of listed) regions.set(d.region_code, d.region_name);
+  const inside = (d: { code: string }) => territory.length === 0 || territory.includes(d.code);
+  const pool = withData.length ? withData : deps;
+  const listed = pool.filter(inside);
+  const outsideListed = territory.length ? withData.filter((d) => !inside(d)) : [];
+  const regionsOf = (list: typeof deps) => {
+    const regions = new Map<string, string>();
+    for (const d of list) regions.set(d.region_code, d.region_name);
+    return [...regions].map(([value, label]) => ({ value, label }));
+  };
+  const depsOf = (list: typeof deps) => list.map((d) => ({ value: d.code, label: `${d.code} ${d.name}`, region: d.region_code }));
   return {
     years: years.map((r) => r.y),
     species: species.map((s) => ({ value: s.code, label: s.label_fr })),
-    regions: [...regions].map(([value, label]) => ({ value, label })),
-    departements: listed.map((d) => ({ value: d.code, label: `${d.code} ${d.name}`, region: d.region_code })),
+    regions: regionsOf(listed),
+    departements: depsOf(listed),
+    outsideRegions: regionsOf(outsideListed),
+    outsideDepartements: depsOf(outsideListed),
+    territory,
     sectors: (snapshot.sectorsGeo?.features ?? [])
       .map((f) => ({ value: String(f.properties?.id ?? ''), label: String(f.properties?.name ?? f.properties?.id ?? '') }))
       .filter((o) => o.value)
@@ -147,9 +162,18 @@ async function loadCatalog(): Promise<Catalog> {
   };
 }
 
+export function catalogDepartements(outside: boolean): Catalog['departements'] {
+  return (outside ? snapshot.catalog?.outsideDepartements : snapshot.catalog?.departements) ?? [];
+}
+
+export function catalogRegions(outside: boolean): Option[] {
+  return (outside ? snapshot.catalog?.outsideRegions : snapshot.catalog?.regions) ?? [];
+}
+
 export function departementLabel(code: string | null): string {
   if (code === null) return '-';
-  return snapshot.catalog?.departements.find((d) => d.value === code)?.label ?? code;
+  const c = snapshot.catalog;
+  return c?.departements.find((d) => d.value === code)?.label ?? c?.outsideDepartements.find((d) => d.value === code)?.label ?? code;
 }
 
 export function codeLabel(list: string, code: string | null): string {

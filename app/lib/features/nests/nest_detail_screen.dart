@@ -8,6 +8,8 @@ import '../../core/device/photo_source.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
+import '../../core/reference/territory.dart';
+import '../../core/sync/sync_service.dart' show outsideTerritoryCode;
 import '../../core/ui/sync_status_chip.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
@@ -320,7 +322,46 @@ class NestBody extends ConsumerWidget {
                 false) &&
         canOpenHistory(me, nest.authorId);
 
+    final syncError = data.syncError;
     final sections = <Widget>[
+      if (syncError != null)
+        SbCard(
+          tone: SbTone.danger,
+          qaKey: NestsKeys.detailSyncError,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                d.sync_error_title,
+                style: sb.text.label.copyWith(color: sb.colors.onDangerContainer),
+              ),
+              Text(
+                d.sync_error(
+                  message: syncError == outsideTerritoryCode
+                      ? t.places.refused(
+                          territory: ref.watch(territoryProvider).label,
+                        )
+                      : syncError,
+                ),
+                style: sb.text.bodySmall.copyWith(
+                  color: sb.colors.onDangerContainer,
+                ),
+              ),
+              if (editable) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SbButton(
+                    qaKey: NestsKeys.detailSyncErrorEdit,
+                    label: t.common.edit,
+                    kind: SbButtonKind.dangerOutline,
+                    onPressed: () => _openForm(context, ref, '$base/edit'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       NestHeader(data: data, now: now),
       NestMapCard(nest: nest),
       NestLifecycleCard(data: data),

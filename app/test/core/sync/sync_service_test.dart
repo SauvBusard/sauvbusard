@@ -720,6 +720,39 @@ void main() {
     expect(row.deletedAt, isNull);
   });
 
+  test('an outside_territory refusal keeps the local row with its code', () async {
+    final h = _Harness((h, options) async {
+      if (options.uri.path.endsWith('/sync/push')) {
+        return (
+          status: 200,
+          body: {
+            'results': [
+              {
+                'entity': 'field_day',
+                'id': _dayId,
+                'status': 'invalid',
+                'error': {
+                  ..._problem(422, 'outside_territory'),
+                  'detail': 'Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges',
+                },
+              },
+            ],
+          },
+        );
+      }
+      return _emptyPull();
+    });
+    addTearDown(h.dispose);
+    await h.db.fieldDaysDao.saveLocal(_fieldDay(), now: DateTime.utc(2026, 6, 15, 9));
+
+    await h.service.syncNow();
+
+    expect(await h.db.outboxDao.count(), 0);
+    final row = (await h.db.fieldDaysDao.byId(_dayId))!;
+    expect(row.syncError, outsideTerritoryCode);
+    expect(row.deletedAt, isNull);
+  });
+
   test('pull applies field days and keeps pending local edits', () async {
     final h = _Harness((h, options) async {
       return (

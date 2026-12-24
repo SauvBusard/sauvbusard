@@ -1,5 +1,6 @@
 import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
 import HexagonIcon from '@lucide/svelte/icons/hexagon';
+import MapIcon from '@lucide/svelte/icons/map';
 import HouseIcon from '@lucide/svelte/icons/house';
 import HistoryIcon from '@lucide/svelte/icons/history';
 import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
@@ -56,6 +57,15 @@ export const routes: RouteDef[] = [
     access: 'admin',
     narrowOk: false,
     nav: { group: 'admin', icon: HexagonIcon, order: 60, label: 'Secteurs', testid: TID.nav.sectors },
+  },
+  {
+    path: '/admin/territoire',
+    load: () => import('./TerritoryPage.svelte'),
+    title: 'Territoire suivi',
+    crumbs: [{ label: 'Administration', path: '/admin' }, { label: 'Territoire suivi' }],
+    access: 'admin',
+    narrowOk: false,
+    nav: { group: 'admin', icon: MapIcon, order: 65, label: 'Territoire suivi', testid: TID.nav.territory },
   },
   {
     path: '/admin/stockage',

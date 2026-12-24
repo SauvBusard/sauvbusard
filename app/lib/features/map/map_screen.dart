@@ -15,6 +15,7 @@ import '../../core/ui/map_tiles.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../auth/members_only_notice.dart';
+import '../../core/reference/territory.dart';
 import '../capture/location_picker_screen.dart' show defaultMapCenter;
 import '../field_days/field_day_card.dart';
 import '../field_days/field_day_estimate.dart' show localDay;
@@ -66,6 +67,20 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   void initState() {
     super.initState();
     unawaited(_locate(move: false));
+    ref.listenManual(territoryBoundsProvider, (_, _) => _fitTerritory());
+  }
+
+  bool _mapReady = false;
+  bool _fitted = false;
+
+  void _fitTerritory() {
+    if (_fitted || !_mapReady) return;
+    final bounds = ref.read(territoryBoundsProvider);
+    if (bounds == null) return;
+    _fitted = true;
+    _controller.fitCamera(
+      CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(24)),
+    );
   }
 
   @override
@@ -232,6 +247,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 initialZoom: 9,
                 minZoom: 3,
                 maxZoom: 19,
+                onMapReady: () {
+                  _mapReady = true;
+                  _fitTerritory();
+                },
                 backgroundColor: c.surfaceSunken,
                 onTap: (_, _) {
                   if (_selected != null) _select(null);

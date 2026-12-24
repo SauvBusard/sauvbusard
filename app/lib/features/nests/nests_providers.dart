@@ -153,6 +153,7 @@ Future<NestDetailData?> _loadLocal(AppDatabase db, String id) async {
     chicks: [for (final c in chicks) ChickView.fromRow(c)],
     history: parseHistory(nest.statusHistory),
     local: true,
+    syncError: nest.syncError,
   );
 }
 

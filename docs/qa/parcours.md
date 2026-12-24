@@ -1492,6 +1492,62 @@ Tests de `server/src/domain/time.rs`, `server/tests/paris_days.rs` et tests unit
 | 6 | Carte de l'app : période « du / au » sur un seul jour et saison courante, observations à 00 h 30 en été, en hiver et la nuit du Nouvel An | Chaque observation sous son jour de Paris ; la saison 2026 commence à minuit de Paris le 1er janvier | `days and seasons are Paris ones, summer and winter` (`app/test/features/map/map_models_test.dart`) |
 | 7 | Site : jour de Paris d'un instant (préréglage « 30 derniers jours », date du jour des formulaires) | 23 h 30 UTC le 23/12 donne le 24/12 | `parisDay` (`web/src/lib/export/filename.test.ts`) |
 
+### P80 Territoire suivi — web
+
+Décision du propriétaire du 2026-12-24 : le site ne propose par défaut que Meurthe-et-Moselle, Meuse et Vosges ; un administrateur en session 2FA étend ou réduit le territoire (`docs/architecture.md`). Comptes `admin_dan` (2FA), `gest_emma` (2FA), `obs_alice`. Les étapes 1 à 15 tournent sur la doublure (`@web-mock`, fiches des Vosges devenues « hors territoire » une fois le territoire réduit à 54 et 55, saisies à Rozérieulles, en Moselle) ; l'étape 16 tourne sur le serveur réel.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `admin_dan` : « Territoire suivi » dans l'administration | Territoire actuel « Meurthe-et-Moselle, Meuse, Vosges », 54 coché, Moselle non cochée, « Enregistrer » désactivé | `admin.nav.territory`, `admin.territory.screen`, `admin.territory.current`, `admin.territory.dep.54`, `admin.territory.save` |
+| 2 | Chercher « mar » puis « 88 » | Marne et Haute-Marne seules, puis Vosges seules | `admin.territory.search`, `admin.territory.dep.51` |
+| 3 | Décocher les Vosges | Nombre de nids et d'observations qui sortiraient du territoire, mention « Rien n'est supprimé », « Enregistrer » actif | `admin.territory.outside`, `admin.territory.save` |
+| 4 | Décocher Meuse puis Meurthe-et-Moselle | Le dernier département reste coché et grisé ; il en faut au moins un | `admin.territory.selected`, `admin.territory.dep.55` |
+| 5 | Confirmer | Territoire « Meurthe-et-Moselle, Meuse » ; aucune fiche supprimée ; (test) `PUT /admin/territory`, événement `territory_updated` visible sur l'accueil de l'administration | `admin.territory.save`, `admin.confirm.dialog`, `admin.confirm`, `toast`, `admin.summary.events` |
+| 6 | Liste des nids, ajouter un filtre | Département : seulement 54 et 55 ; pas de filtre « Région » (une seule région) | `filters.add`, `filters.option.54`, `filters.option.88` |
+| 7 | Ajouter « Hors territoire » aux nids puis aux observations | Les fiches des Vosges, jamais masquées par défaut ; (test) `territory=out` | `filters.option.add.outside`, `filters.chip.outside`, `grid.rowcount` |
+| 8 | `obs_alice` puis `gest_emma` : ajouter un filtre ; `obs_alice` sur `/admin/territoire` | Pas de « Hors territoire » pour l'observatrice confirmée, présent pour le manageur ; page réservée aux administrateurs | `filters.option.add.outside`, `admin.forbidden` |
+| 9 | Nouveau nid, position à Rozérieulles, puis position à Toul | Avertissement « Hors du territoire suivi : Meurthe-et-Moselle, Meuse » avant l'enregistrement, qui disparaît à Toul | `entry.nest.position`, `entry.nest.outside_territory` |
+| 10 | Enregistrer le nid hors territoire | Message du serveur en français, avec la marche à suivre ; (test) 422 `outside_territory`, rien d'enregistré | `entry.nest.save`, `entry.nest.errors` |
+| 11 | Nouvelle observation à Rozérieulles, puis enregistrer | Avertissement puis refus en français ; (test) 422 `outside_territory`, rien d'enregistré | `entry.obs.position`, `entry.obs.outside_territory` |
+| 12 | Commune d'un nid : taper « epin » puis « nancy » | Épinal (Vosges, hors territoire) absente, Nancy proposée | `entry.nest.commune`, `entry.nest.commune.option.54395` |
+| 13 | Carte | Vue initiale ajustée au territoire (et non à la France) | `ws.map` |
+| 14 | `admin_dan` : analyse | Pas de filtre « Région », départements du territoire seulement ; « Périmètre : Hors territoire » ne propose que le 88 | `filters.departement`, `filters.region`, `filters.outside` |
+| 15 | Rétablir 54, 55 et 88 | Territoire d'origine rétabli | `admin.territory.dep.88`, `admin.territory.save`, `admin.confirm` |
+| 16 | Serveur réel : `admin_dan` réduit le territoire à 54 et 55, filtre « Hors territoire » sur les nids, rétablit 54, 55 et 88 | Les nids des Vosges sont retrouvés avec le filtre, la liste par défaut reste complète, territoire rétabli | `admin.territory.dep.88`, `admin.territory.save`, `admin.confirm`, `filters.option.add.outside`, `grid.rowcount` |
+
+### P81 Territoire suivi — app
+
+Décision du propriétaire du 2026-12-24 (`docs/architecture.md`, « Territoire suivi »). `obs_alice`, GPS factice `48.68000, 5.89000` (Toul), serveur QA réel dont le territoire est 54, 55 et 88. L'app garde le territoire avec la référence hors ligne (54, 55 et 88 par défaut) ; la reconnaissance du département hors ligne vient des communes embarquées (`assets/geodata/places.bin`, communes voisines comprises). Une fiche enregistrée hors du territoire reste sur l'appareil si le serveur la refuse (`outside_territory`) : bloc d'erreur sur la fiche et dans la file d'envoi, avec « Modifier » ou la suppression.
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | `GET /reference` | `territory.departements = [54, 55, 88]`, `label_fr = « Meurthe-et-Moselle, Meuse, Vosges »` | — |
+| 2 | `POST /observations` à Paris (48.8566, 2.3522) | 422, code `outside_territory`, détail « Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges » | — |
+| 3 | Saisie rapide, « Ajuster sur la carte », glisser la carte jusqu'en Moselle, valider | Avant l'enregistrement : « Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges. Le serveur refusera cette fiche : corrigez la position avant d'enregistrer. » | `capture.location.edit_on_map`, `location_picker.map`, `location_picker.confirm`, `territory.outside` |
+| 4 | « Ma position » | L'avertissement disparaît | `capture.location.retry`, `territory.outside` (absent) |
+| 5 | Nouveau nid, Commune : taper « metz » puis « toul » | Metz (Moselle, hors territoire) absente, Toul proposée | `nests.new`, `nest_form.commune`, `nest_form.commune.search`, `nest_form.commune.option.<insee>` |
+| 6 | Statistiques, filtre Département | 54, 55 et 88 seulement | `stats.filter.area`, `stats.filter.area.option.<code>` |
+| 7 | Carte | Vue initiale ajustée au territoire (et non à la France) | `map.view` |
+| 8 | `gest_emma` : onglet Nids | Filtre « Hors territoire » présent pour un manageur de données, absent pour `obs_alice` ; les fiches hors territoire ne sont jamais masquées à leur auteur | `nests.filter.outside`, `nests.item.<id>` |
+| 9 | Hors ligne, fiche hors territoire enregistrée sur l'appareil (position que l'app ne peut pas vérifier), réseau rétabli | Le serveur refuse ; la fiche reste sur l'appareil, « Cette fiche n'a pas pu être envoyée » avec « Hors du territoire suivi : … Corrigez la position ou supprimez la fiche. », bouton « Modifier » ; elle apparaît avec la même explication dans la file d'envoi | `nest_detail.sync_error`, `nest_detail.sync_error.edit`, `obs_detail.sync_error`, `obs_detail.sync_error.edit`, `sync.queue.item.<id>` |
+
+Non automatisé : 7, 8, 9 (couverts par des tests de widgets : `app/test/features/map/map_screen_test.dart` pour la vue de la carte, `app/test/features/nests/territory_nests_test.dart` pour le filtre « Hors territoire », `app/test/core/sync/sync_service_test.dart` pour le refus à la synchro ; un point hors de la zone connue ne se règle pas au doigt sur l'émulateur).
+
+### P82 Territoire suivi — serveur
+
+Tests de `server/tests/territory.rs`.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `GET /reference` sur une base neuve | `territory.departements` = `["54","55","88"]`, `label_fr` « Meurthe-et-Moselle, Meuse, Vosges », liste complète des départements conservée | `the_reference_lists_the_default_territory` |
+| 2 | Création d'un nid et d'une observation à Paris, puis d'un nid à Épinal | Paris : 422 `outside_territory`, détail « Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges », rien d'enregistré ; Épinal : 201 | `a_nest_or_observation_outside_the_territory_is_refused` |
+| 3 | Même observation hors territoire dans un `POST /batch` | `status: invalid`, `error.code: outside_territory`, détail du territoire | `a_refused_item_comes_back_invalid_in_a_sync_batch` |
+| 4 | Observation à Épinal, territoire réduit à 54 et 55, remarque modifiée, puis position déplacée à Paris | Modification acceptée et fiche toujours lisible (département 88) ; déplacement : 422 `outside_territory` nommant « Meurthe-et-Moselle, Meuse » | `existing_items_outside_stay_editable_until_their_position_moves_elsewhere` |
+| 5 | `GET` et `PUT /admin/territory` par un observateur confirmé, puis par un administrateur | 403 ; 200 avec les trois départements | `only_an_admin_session_reads_or_changes_the_territory` |
+| 6 | `PUT /admin/territory` avec une liste vide, puis avec un département inconnu | 422 `validation` ; territoire inchangé | `the_territory_needs_at_least_one_known_departement` |
+| 7 | Aperçu `GET /admin/territory?departements=54,55` avec un nid et une observation à Épinal, puis `PUT` | L'aperçu compte les éléments qui tomberaient hors du territoire sans rien enregistrer ni journaliser ; l'enregistrement trie les codes, `reference` suit, `territory_updated` (cible `territory`) est journalisé, les éléments existants restent | `the_preview_counts_what_would_fall_outside_and_the_change_is_audited` |
+| 8 | Territoire réduit à 54 et 55 : listes `territory=in`, `out`, valeur inconnue ; statistiques par défaut, `all` et `out` | `in` + `out` = liste complète, l'élément de 88 est dans `out` ; valeur inconnue 422 ; statistiques par défaut sans l'élément, `all` = défaut + `out` | `lists_and_stats_split_inside_and_outside` |
+
 ## 2. Clés transverses
 
 `shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `file.saved`, `file.save_failed`, `file.save_failed.retry`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
@@ -1611,6 +1667,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Web : export au format national (Excel) réservé aux manageurs de données (secteur ou tous, saison, fichier `.xlsx` ou `.zip`, aucun nid, feuilles « km », « Synthèse_action » et « Résumé_mission_rapace » remplies par les journées de terrain), modèle national épuré livré avec le serveur, N° d'intervenant national (compte et administration) | P63 |
 | App : export au format national (Excel) réservé aux manageurs de données (Statistiques › Télécharger les données, secteur ou tous, saison, enregistrement du fichier `.xlsx` ou `.zip`, aucun nid, hors ligne), N° d'intervenant national dans le profil | P64 |
 | Mise à jour depuis Google Play (API In-App Updates, flux flexible, bandeau « Mise à jour prête », sans effet hors Google Play) | P75 |
+| Territoire suivi (départements 54, 55 et 88 par défaut, extension par un administrateur) : refus hors territoire, données existantes conservées, filtre « Hors territoire », statistiques, avertissement avant l'enregistrement, saisie refusée à la synchro gardée sur l'appareil | P80, P81, P82 |
 | Administration dans l'app : entrée réservée aux administrateurs, explication sans session 2FA, validations (compteur, carte, approbation, refus avec motif, validation bloquée sans carte), utilisateurs (recherche, suspension, réactivation, rôle et secteurs), hors ligne, aucune action sur soi, appui sur la notification | P60, P70 |
 
 Toute nouvelle fonctionnalité ajoute une ligne ici et au moins une étape.
