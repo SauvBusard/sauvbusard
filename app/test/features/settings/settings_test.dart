@@ -322,6 +322,10 @@ void main() {
       matching: find.text('support@example.test'),
     );
     expect(row, findsOneWidget);
+    expect(
+      find.descendant(of: qa(SettingsKeys.aboutVersion), matching: find.textContaining(RegExp(r'^Version \S+ \(\d+\)$'))),
+      findsOneWidget,
+    );
     expect(find.text('privacy@example.test'), findsNothing);
     await disposeApp(tester);
   });
