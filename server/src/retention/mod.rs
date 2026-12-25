@@ -13,6 +13,7 @@ const AUDIT_DAYS: i64 = 365;
 const PENDING_ACCOUNT_DAYS: i64 = 30;
 const REJECTED_ACCOUNT_DAYS: i64 = 30;
 const SECURITY_EVENT_DAYS: i64 = 365;
+const ADMIN_NOTIFICATION_DAYS: i64 = 90;
 const ORPHAN_CARD_GRACE_HOURS: i64 = 1;
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -35,6 +36,7 @@ pub struct Report {
     pub account_events: u64,
     pub admin_events: u64,
     pub reports: u64,
+    pub admin_notifications: u64,
     pub membership_cards: u64,
     pub orphan_membership_cards: u64,
 }
@@ -244,6 +246,13 @@ pub async fn purge_at(
         .await
         .map_err(e)?
         .rows_affected();
+    report.admin_notifications =
+        sqlx::query("DELETE FROM admin_notifications WHERE created_at < ?")
+            .bind(before(ADMIN_NOTIFICATION_DAYS))
+            .execute(&mut *tx)
+            .await
+            .map_err(e)?
+            .rows_affected();
     let due: Vec<(String, String)> = sqlx::query_as(
         "SELECT id, deletion_mode FROM users WHERE deletion_due_at IS NOT NULL AND deletion_due_at <= ?",
     )

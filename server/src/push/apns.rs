@@ -1,3 +1,4 @@
+use super::Sent;
 use crate::config::{ApnsEnv, Config};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -10,12 +11,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const PRODUCTION: &str = "https://api.push.apple.com";
 const SANDBOX: &str = "https://api.sandbox.push.apple.com";
 const TOKEN_TTL: Duration = Duration::from_secs(50 * 60);
-
-pub enum ApnsOutcome {
-    Delivered,
-    Gone,
-    Failed,
-}
 
 pub struct Apns {
     key: EncodingKey,
@@ -145,9 +140,9 @@ impl Apns {
         *self.cached.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
-    pub async fn send(&self, device_token: &str, payload: &Value) -> ApnsOutcome {
+    pub async fn send(&self, device_token: &str, payload: &Value, collapse_id: &str) -> Sent {
         let Some(jwt) = self.provider_token() else {
-            return ApnsOutcome::Failed;
+            return Sent::failed(None, "token_refused");
         };
         let res = self
             .http
@@ -156,7 +151,7 @@ impl Apns {
             .header("apns-topic", &self.topic)
             .header("apns-push-type", "alert")
             .header("apns-priority", "10")
-            .header("apns-collapse-id", "registrations")
+            .header("apns-collapse-id", collapse_id)
             .header(reqwest::header::CONTENT_TYPE, "application/json")
             .body(payload.to_string())
             .send()
@@ -165,24 +160,27 @@ impl Apns {
             Ok(r) => r,
             Err(e) => {
                 tracing::warn!(error = %e.without_url(), "APNs unreachable");
-                return ApnsOutcome::Failed;
+                return Sent::failed(None, "unreachable");
             }
         };
         let status = res.status().as_u16();
         if status == 200 {
-            return ApnsOutcome::Delivered;
+            return Sent::delivered(status);
         }
         let reason = reason(res).await;
+        let kept = (!reason.is_empty()).then(|| reason.clone());
         match (status, reason.as_str()) {
-            (410, _) | (400, "BadDeviceToken" | "DeviceTokenNotForTopic") => ApnsOutcome::Gone,
+            (410, _) | (400, "BadDeviceToken" | "DeviceTokenNotForTopic") => {
+                Sent::gone(status, kept)
+            }
             (403, "ExpiredProviderToken" | "InvalidProviderToken") => {
                 self.forget_provider_token();
                 tracing::warn!(reason = %reason, "APNs refused the provider token");
-                ApnsOutcome::Failed
+                Sent::refused(status, kept)
             }
             _ => {
                 tracing::warn!(status, reason = %reason, "APNs refused the notification");
-                ApnsOutcome::Failed
+                Sent::refused(status, kept)
             }
         }
     }
