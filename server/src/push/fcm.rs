@@ -1,4 +1,5 @@
 use super::apns::pem_der;
+use super::{Kind, Sent, TEST_BODY, TITLE, alert_body, message_route};
 use crate::config::Config;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -14,12 +15,6 @@ pub const SCOPE: &str = "https://www.googleapis.com/auth/firebase.messaging";
 const GRANT: &str = "urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer";
 const ASSERTION_TTL: u64 = 3600;
 const REFRESH_MARGIN: Duration = Duration::from_secs(300);
-
-pub enum FcmOutcome {
-    Delivered,
-    Gone,
-    Failed,
-}
 
 #[derive(Deserialize)]
 pub struct ServiceAccount {
@@ -117,13 +112,13 @@ pub fn sign_assertion(
     jsonwebtoken::encode(&header, &claims, key)
 }
 
-pub fn message(token: &str, title: &str, body: &str, route: &str, pending: i64) -> Value {
+fn registration_message(token: &str, pending: i64) -> Value {
     serde_json::json!({
         "message": {
             "token": token,
-            "notification": { "title": title, "body": body },
+            "notification": { "title": TITLE, "body": alert_body(pending) },
             "data": {
-                "route": route,
+                "route": super::ROUTE,
                 "type": "registration_pending",
                 "pending": pending.to_string(),
             },
@@ -134,6 +129,48 @@ pub fn message(token: &str, title: &str, body: &str, route: &str, pending: i64) 
             },
         }
     })
+}
+
+fn admin_message(token: &str, id: &str, title: &str, body: &str) -> Value {
+    serde_json::json!({
+        "message": {
+            "token": token,
+            "notification": { "title": title, "body": body },
+            "data": {
+                "type": "admin_message",
+                "route": message_route(id),
+                "notification_id": id,
+            },
+            "android": {
+                "priority": "high",
+                "collapse_key": id,
+                "notification": { "tag": format!("message-{id}"), "channel_id": "admin_messages" },
+            },
+        }
+    })
+}
+
+fn test_message(token: &str) -> Value {
+    serde_json::json!({
+        "message": {
+            "token": token,
+            "notification": { "title": TITLE, "body": TEST_BODY },
+            "data": { "type": "test", "route": super::TEST_ROUTE },
+            "android": {
+                "priority": "high",
+                "collapse_key": "test",
+                "notification": { "tag": "test", "channel_id": "admin_messages" },
+            },
+        }
+    })
+}
+
+pub fn message(token: &str, kind: &Kind) -> Value {
+    match kind {
+        Kind::RegistrationPending { pending } => registration_message(token, *pending),
+        Kind::AdminMessage { id, title, body } => admin_message(token, id, title, body),
+        Kind::Test => test_message(token),
+    }
 }
 
 fn unix_now() -> u64 {
@@ -159,6 +196,17 @@ fn token_is_rejected(status: u16, body: &Value) -> bool {
         }
         _ => false,
     }
+}
+
+fn error_reason(body: &Value) -> Option<String> {
+    let error = &body["error"];
+    error["details"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find_map(|d| d["errorCode"].as_str())
+        .or_else(|| error["status"].as_str())
+        .map(str::to_string)
 }
 
 impl Fcm {
@@ -261,9 +309,9 @@ impl Fcm {
         *self.cached.lock().await = None;
     }
 
-    pub async fn send(&self, message: &Value) -> FcmOutcome {
+    pub async fn send(&self, message: &Value) -> Sent {
         let Some(access) = self.access_token().await else {
-            return FcmOutcome::Failed;
+            return Sent::failed(None, "token_refused");
         };
         let res = self
             .http
@@ -277,26 +325,27 @@ impl Fcm {
             Ok(r) => r,
             Err(e) => {
                 tracing::warn!(error = %e.without_url(), "FCM unreachable");
-                return FcmOutcome::Failed;
+                return Sent::failed(None, "unreachable");
             }
         };
         let status = res.status().as_u16();
         if status == 200 {
-            return FcmOutcome::Delivered;
+            return Sent::delivered(status);
         }
         let body: Value =
             serde_json::from_slice(&res.bytes().await.unwrap_or_default()).unwrap_or(Value::Null);
+        let reason = error_reason(&body);
         if token_is_rejected(status, &body) {
-            return FcmOutcome::Gone;
+            return Sent::gone(status, reason);
         }
         if status == 401 {
             self.forget_access_token().await;
         }
         tracing::warn!(
             status,
-            reason = %body["error"]["status"].as_str().unwrap_or(""),
+            reason = %reason.as_deref().unwrap_or(""),
             "FCM refused the notification"
         );
-        FcmOutcome::Failed
+        Sent::refused(status, reason)
     }
 }

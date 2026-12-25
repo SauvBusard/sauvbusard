@@ -130,5 +130,47 @@
     "loading": "Chargement de la carte…",
     "not_found": "Aucune carte n'est stockée pour ce compte.",
     "failed": "Impossible d'afficher la carte."
+  },
+  "messages": {
+    "title": "Messages aux membres",
+    "entry": "Messages aux membres",
+    "entry_hint": "Envoyer une notification à tous ou à certains grades",
+    "intro": "Messages envoyés par les administrateurs, conservés 90 jours.",
+    "new_message": "Nouveau message",
+    "empty": "Aucun message envoyé",
+    "empty_hint": "Les messages envoyés aux membres apparaîtront ici.",
+    "more": "Afficher la suite",
+    "author": "Par $author",
+    "author_deleted": "Compte supprimé",
+    "audience_all": "Tout le monde",
+    "audience_grades": "Grades : $grades",
+    "status(map)": {
+      "sending": "Envoi en cours",
+      "sent": "Envoyé",
+      "interrupted": "Interrompu"
+    },
+    "counts": "$accounts comptes, $targeted appareils visés, $delivered remis, $failed en échec",
+    "form": {
+      "title": "Nouveau message",
+      "title_label": "Titre",
+      "body_label": "Message",
+      "audience": "Destinataires",
+      "hint": "Pas de donnée personnelle, ni position ou code de nid.",
+      "preview": "Aperçu"
+    },
+    "preview": {
+      "title": "Confirmer l'envoi",
+      "counts": "Ce message sera envoyé à $accounts comptes ($devices appareils).",
+      "send": "Envoyer",
+      "cancel": "Annuler"
+    },
+    "errors": {
+      "duplicate": "Ce message a déjà été envoyé dans les dernières 24 heures.",
+      "rate_limited": "Un message vient d'être envoyé. Patientez une minute avant d'en envoyer un autre.",
+      "validation": "Le titre (60 caractères au plus) et le message (300 caractères au plus) sont obligatoires, sans caractère spécial.",
+      "network": "Connexion impossible au serveur.",
+      "mfa": "La double authentification est requise pour envoyer un message.",
+      "generic": "Le message n'a pas pu être envoyé. Réessayez."
+    }
   }
 }

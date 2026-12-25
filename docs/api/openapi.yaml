@@ -631,55 +631,147 @@ paths:
     get:
       tags: [me]
       operationId: listPushDevices
-      description: |
-        The caller's push devices, newest first, never the token or endpoint. Admin accounts only (active, approved): 403 `forbidden` for any other role.
+      description: The caller's push devices, newest first, never the token. Every active account.
       responses:
-        '200':
-          description: Devices
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/PushDevice' }
+        '200': { description: Devices, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PushDevice' } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [me]
       operationId: registerPushDevice
       description: |
-        Registers the device of an admin for the native notification "new registration awaiting validation" (owner decision 2026-12-23,
-        docs/architecture.md §8.9). Admin accounts only (active, approved; no 2FA session required): 403 `forbidden` for any other role.
-        `apns`: the APNs device token, 64 to 200 hexadecimal characters (stored lowercase). `fcm`: the Firebase Cloud Messaging registration token,
-        100 to 4096 characters among `A-Z a-z 0-9 _ : -`. Anything else: 422 `validation`, field `token`.
-        Upsert on (`platform`, `token`): the caller's own token again returns 200 with the same device, `app_version` and `last_used_at` refreshed;
-        a token held by another account is moved to the caller as a new device (201, new id; security event `push_device_removed` on the former holder).
+        Registers the caller's phone for push notifications (owner decision 2026-12-25: every active member, any grade, no 2FA session).
+        `apns`: 64 to 200 hexadecimal characters (stored lowercase). `fcm`: 100 to 4096 characters among `A-Z a-z 0-9 _ : -`. Otherwise 422 `validation`, field `token`.
+        Upsert on (`platform`, `token`): own token again 200 same device (`app_version`, `last_used_at` refreshed); a token held by another account moves to the caller (201, new id; `push_device_removed` on the former holder).
         At most 10 devices per account: 409 `device_limit_reached`. Security event `push_device_registered` (target `push_device`).
-        Devices are deleted with every session (password change or recovery, admin 2FA reset, suspension, rejection, deletion request),
-        when the role stops being admin, when the account is erased, and when the push service answers that the token is gone
-        (APNs 410 or 400 `BadDeviceToken` / `DeviceTokenNotForTopic`; FCM 404 `UNREGISTERED` or 400 `INVALID_ARGUMENT` on `message.token`).
-        Event: each registration (POST /auth/register, which always creates a `pending` account) sends asynchronously, after the response, one
-        notification to every device of every active admin, at most one per device per 60 seconds (see webhooks `registrationPendingApns` and
-        `registrationPendingFcm`). The content carries no personal data, only the number of pending accounts.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/PushDeviceInput' }
+        Devices are deleted with every session (password change or recovery, admin 2FA reset, suspension, rejection, deletion request), when the account is erased, and when the push service answers that the token is gone
+        (APNs 410 or 400 `BadDeviceToken` / `DeviceTokenNotForTopic`; FCM 404 `UNREGISTERED` or 400 `INVALID_ARGUMENT` on `message.token`). A grade change keeps them.
+        What is sent: webhooks `pushApns` and `pushFcm`; recipients filtered by /me/notification-preferences.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PushDeviceInput' } } } }
       responses:
-        '200':
-          description: Already registered by the caller; refreshed
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PushDevice' }
-        '201':
-          description: Registered
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PushDevice' }
+        '200': { description: 'Already registered by the caller; refreshed', content: { application/json: { schema: { $ref: '#/components/schemas/PushDevice' } } } }
+        '201': { description: Registered, content: { application/json: { schema: { $ref: '#/components/schemas/PushDevice' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Invalid' }
+
+  /me/push-devices/test:
+    post:
+      tags: [me]
+      operationId: testPushDevices
+      description: |
+        Sends the test notification (type `test`) synchronously to every device of the caller, ignoring preferences and the 60 s registration window, and returns one result per device.
+        A `gone` device is deleted. No device: 409 `no_push_device`. At most one call per account per 30 s: 429 `rate_limited` with `Retry-After`.
+      responses:
+        '200': { description: Per-device outcome, content: { application/json: { schema: { $ref: '#/components/schemas/PushTestResult' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /me/notification-preferences:
+    get:
+      tags: [me]
+      operationId: getNotificationPreferences
+      description: Account-wide notification kinds the caller is eligible for, each `true` unless turned off. `registrations` is present for admins only; `messages` for everyone.
+      responses:
+        '200': { description: Preferences, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreferences' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [me]
+      operationId: patchNotificationPreferences
+      description: |
+        Changes some kinds; returns all of them. Unknown key, non-boolean value, empty body, or `registrations` from a non-admin: 422 `validation` (field = key).
+        A stored `registrations` choice survives a grade change but is ignored and not returned while the account is not admin.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreferencesPatch' } } } }
+      responses:
+        '200': { description: Preferences, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreferences' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /me/notifications:
+    get:
+      tags: [me]
+      operationId: listMyNotifications
+      description: Administrator messages addressed to the caller (audience at send time) in the last 90 days, newest first, whatever the caller's preferences. No author.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200': { description: Messages, content: { application/json: { schema: { $ref: '#/components/schemas/MemberNotificationList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /me/notifications/{id}:
+    get:
+      tags: [me]
+      operationId: getMyNotification
+      description: One message of /me/notifications. 404 if not addressed to the caller or older than 90 days.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: Message, content: { application/json: { schema: { $ref: '#/components/schemas/MemberNotification' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/notifications:
+    get:
+      tags: [admin]
+      operationId: adminListNotifications
+      description: Messages sent by administrators (kept 90 days), newest first. Admin with a 2FA session.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: Page, content: { application/json: { schema: { $ref: '#/components/schemas/AdminNotificationPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    post:
+      tags: [admin]
+      operationId: adminSendNotification
+      description: |
+        Stores and sends a message to the active accounts of the audience (status `active`, no deletion pending), resolved now and stored as recipients.
+        Sending is asynchronous after the response (status `sending`, then `sent`; `interrupted` if the server stopped before the end); the push goes to every device of recipients whose `messages` preference is on (webhooks `pushApns`, `pushFcm`) and the counts are updated as devices answer.
+        Idempotent on `id`: an existing id returns 200 with the stored message, before any other check.
+        Same title, text and audience as a non-interrupted message of the last 24 h: 409 `notification_duplicate`. Less than 60 s after the author's previous message: 429 `rate_limited` (`Retry-After`).
+        Validation (422 `validation`): `id` UUID; `title` 1 to 60 characters after trimming, no control character; `body` 1 to 300 characters after trimming, line feeds allowed, no other control character;
+        `audience` `all` (with `grades` absent or empty) or `grades` (1 to 4 distinct grade codes). Must not contain personal data or nest locations (clients say so).
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminNotificationInput' } } } }
+      responses:
+        '200': { description: Already sent with this id, content: { application/json: { schema: { $ref: '#/components/schemas/AdminNotification' } } } }
+        '202': { description: 'Stored, sending', content: { application/json: { schema: { $ref: '#/components/schemas/AdminNotification' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /admin/notifications/preview:
+    post:
+      tags: [admin]
+      operationId: adminPreviewNotification
+      description: Counts for the confirmation step, nothing stored or sent. Same audience rules as POST /admin/notifications (422 `validation`).
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdminNotificationAudience' } } } }
+      responses:
+        '200': { description: Counts, content: { application/json: { schema: { $ref: '#/components/schemas/AdminNotificationPreview' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /admin/push/status:
+    get:
+      tags: [admin]
+      operationId: adminPushStatus
+      description: Read-only push diagnostics. Last outcomes are kept in memory since the server start (`since`). Never a token.
+      responses:
+        '200': { description: Status, content: { application/json: { schema: { $ref: '#/components/schemas/PushStatus' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /me/push-devices/{id}:
     delete:
@@ -3023,7 +3115,7 @@ paths:
       description: |
         Changes the grade and the sector responsibility. Admin with a 2FA session. An observer cannot hold sectors (422 on a non-empty `sector_ids`).
         Records the security event `role_changed` with the new grade (`role` in GET /me/security-events) and the admin event `role_changed`
-        (`detail`: `role`, `previous_role`, `sector_ids`). Leaving `admin` removes the push devices.
+        (`detail`: `role`, `previous_role`, `sector_ids`). Push devices are kept.
       requestBody:
         required: true
         content:
@@ -3519,38 +3611,50 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
 
 webhooks:
-  registrationPendingApns:
+  pushApns:
     post:
-      operationId: registrationPendingApns
+      operationId: pushApns
       description: |
         Sent by the server to Apple APNs (`POST https://api.push.apple.com/3/device/{token}`, `api.sandbox.push.apple.com` when `APNS_ENV=sandbox`)
         over HTTP/2 with `authorization: bearer <ES256 JWT>` (header `alg` ES256 and `kid` = `APNS_KEY_ID`; claims `iss` = `APNS_TEAM_ID`, `iat`;
-        renewed every 50 minutes), `apns-topic` = `APNS_TOPIC`, `apns-push-type: alert`, `apns-priority: 10`, `apns-collapse-id: registrations`.
+        renewed every 50 minutes), `apns-topic` = `APNS_TOPIC`, `apns-push-type: alert`, `apns-priority: 10`.
+        `apns-collapse-id`: `registrations` (registration), the notification id (admin message) or `test` (test).
+        Body: one of the three schemas. Registration alerts go to admins whose `registrations` preference is on, at most one per device per 60 s (a failed send does not count);
+        admin messages go to recipients whose `messages` preference is on; the test goes to the caller's devices. Messages and tests are never coalesced.
       security: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RegistrationPendingApns' }
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/RegistrationPendingApns'
+                - $ref: '#/components/schemas/AdminMessageApns'
+                - $ref: '#/components/schemas/PushTestApns'
       responses:
         '200': { description: Accepted by APNs }
         '400': { description: '`BadDeviceToken` or `DeviceTokenNotForTopic`: the device is deleted' }
         '410': { description: '`Unregistered`: the device is deleted' }
-  registrationPendingFcm:
+  pushFcm:
     post:
-      operationId: registrationPendingFcm
+      operationId: pushFcm
       description: |
         Sent by the server to Firebase Cloud Messaging HTTP v1 (`POST https://fcm.googleapis.com/v1/projects/{project_id}/messages:send`,
         `project_id` from `FCM_SERVICE_ACCOUNT_JSON`) with `authorization: Bearer <OAuth 2.0 access token>`. The access token comes from the
         service account: JWT bearer grant (RS256, `kid` = `private_key_id`; claims `iss` = `client_email`, `scope`
         `https://www.googleapis.com/auth/firebase.messaging`, `aud` = `token_uri`, `iat`, `exp` = `iat` + 3600) posted to
         `https://oauth2.googleapis.com/token`, cached until 5 minutes before it expires, dropped on 401. No redirect is followed.
+        Body: one of the three schemas, with the same audience and frequency rules as `pushApns`.
       security: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RegistrationPendingFcm' }
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/RegistrationPendingFcm'
+                - $ref: '#/components/schemas/AdminMessageFcm'
+                - $ref: '#/components/schemas/PushTestFcm'
       responses:
         '200': { description: Accepted by FCM }
         '400': { description: '`INVALID_ARGUMENT` with a field violation on `message.token`: the device is deleted; other 400 keep it' }
@@ -3916,6 +4020,133 @@ components:
         platform: { type: string, enum: [apns, fcm] }
         token: { type: string, maxLength: 4096, description: 'apns: 64 to 200 hexadecimal characters; fcm: FCM registration token, 100 to 4096 characters among A-Z a-z 0-9 _ : -' }
         app_version: { type: string, maxLength: 32 }
+    PushOutcome: { type: string, enum: [delivered, gone, failed, disabled], description: 'disabled = the service of this platform is not configured on the server' }
+    PushTestResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [device_id, platform, outcome, reason]
+            properties:
+              device_id: { type: string, format: uuid }
+              platform: { type: string, enum: [apns, fcm] }
+              outcome: { $ref: '#/components/schemas/PushOutcome' }
+              reason: { type: [string, 'null'], description: 'APNs `reason`, FCM `errorCode` or else `error.status`, `unreachable`, `token_refused`, `service_disabled`; null when delivered' }
+    NotificationPreferences:
+      type: object
+      required: [messages]
+      additionalProperties: false
+      properties:
+        registrations: { type: boolean, description: Admins only }
+        messages: { type: boolean }
+    NotificationPreferencesPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        registrations: { type: boolean }
+        messages: { type: boolean }
+    Grade: { type: string, enum: [observer, confirmed_observer, data_manager, admin] }
+    AdminNotificationAudience:
+      type: object
+      required: [audience]
+      properties:
+        audience: { type: string, enum: [all, grades] }
+        grades: { type: array, items: { $ref: '#/components/schemas/Grade' }, maxItems: 4, uniqueItems: true }
+    AdminNotificationInput:
+      allOf:
+        - $ref: '#/components/schemas/AdminNotificationAudience'
+        - type: object
+          required: [id, title, body]
+          properties:
+            id: { type: string, format: uuid }
+            title: { type: string, minLength: 1, maxLength: 60 }
+            body: { type: string, minLength: 1, maxLength: 300 }
+    AdminNotificationPreview:
+      type: object
+      required: [targeted_accounts, devices_targeted]
+      properties:
+        targeted_accounts: { type: integer, minimum: 0 }
+        devices_targeted: { type: integer, minimum: 0, description: Devices of targeted accounts whose messages preference is on }
+    AdminNotification:
+      type: object
+      required: [id, title, body, audience, grades, author_id, author_pseudonym, created_at, status, targeted_accounts, devices_targeted, devices_delivered, devices_failed, completed_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string }
+        audience: { type: string, enum: [all, grades] }
+        grades: { type: array, items: { $ref: '#/components/schemas/Grade' }, description: Empty for all }
+        author_id: { type: [string, 'null'], format: uuid, description: Null once the author account is erased }
+        author_pseudonym: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        status: { type: string, enum: [sending, sent, interrupted] }
+        targeted_accounts: { type: integer }
+        devices_targeted: { type: integer, description: Set when sending starts }
+        devices_delivered: { type: integer }
+        devices_failed: { type: integer, description: 'failed, gone or service not configured' }
+        completed_at: { type: [string, 'null'], format: date-time }
+    AdminNotificationPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminNotification' } }
+        next_cursor: { type: [string, 'null'] }
+    MemberNotification:
+      type: object
+      required: [id, title, body, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    MemberNotificationList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MemberNotification' } }
+    PushDelivery:
+      type: object
+      required: [at, kind, outcome, http_status, reason]
+      properties:
+        at: { type: string, format: date-time }
+        kind: { type: string, enum: [registration_pending, admin_message, test] }
+        outcome: { type: string, enum: [delivered, gone, failed] }
+        http_status: { type: [integer, 'null'] }
+        reason: { type: [string, 'null'] }
+    PushServiceStatus:
+      type: object
+      required: [configured, disabled_reason, devices, last, last_failure]
+      properties:
+        configured: { type: boolean }
+        disabled_reason: { type: [string, 'null'], description: Server configuration message when not configured }
+        devices: { type: integer }
+        last: { oneOf: [ { $ref: '#/components/schemas/PushDelivery' }, { type: 'null' } ] }
+        last_failure: { oneOf: [ { $ref: '#/components/schemas/PushDelivery' }, { type: 'null' } ] }
+    PushStatus:
+      type: object
+      required: [since, accounts_with_devices, apns, fcm]
+      properties:
+        since: { type: string, format: date-time }
+        accounts_with_devices: { type: integer }
+        apns:
+          allOf:
+            - $ref: '#/components/schemas/PushServiceStatus'
+            - type: object
+              required: [environment, topic]
+              properties:
+                environment: { type: string, enum: [production, sandbox] }
+                topic: { type: string }
+        fcm:
+          allOf:
+            - $ref: '#/components/schemas/PushServiceStatus'
+            - type: object
+              required: [project_id]
+              properties:
+                project_id: { type: [string, 'null'] }
     RegistrationPendingApns:
       type: object
       required: [aps, route, type, pending]
@@ -3970,6 +4201,110 @@ components:
                   properties:
                     tag: { type: string, const: registrations }
                     channel_id: { type: string, const: admin_registrations }
+    AdminMessageApns:
+      type: object
+      required: [aps, type, route, notification_id]
+      properties:
+        aps:
+          type: object
+          required: [alert, sound, thread-id]
+          properties:
+            alert:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string }
+                body: { type: string }
+            sound: { type: string, const: default }
+            thread-id: { type: string, const: messages }
+        type: { type: string, const: admin_message }
+        route: { type: string, description: '`/messages/<notification id>`' }
+        notification_id: { type: string, format: uuid }
+    PushTestApns:
+      type: object
+      required: [aps, type, route]
+      properties:
+        aps:
+          type: object
+          required: [alert, sound, thread-id]
+          properties:
+            alert:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string, const: SauvBusard }
+                body: { type: string, const: 'Notification de test : ce téléphone reçoit bien les notifications SauvBusard.' }
+            sound: { type: string, const: default }
+            thread-id: { type: string, const: test }
+        type: { type: string, const: test }
+        route: { type: string, const: /settings }
+    AdminMessageFcm:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: object
+          required: [token, notification, data, android]
+          properties:
+            token: { type: string }
+            notification:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string }
+                body: { type: string }
+            data:
+              type: object
+              required: [type, route, notification_id]
+              properties:
+                type: { type: string, const: admin_message }
+                route: { type: string, description: '`/messages/<notification id>`' }
+                notification_id: { type: string, format: uuid }
+            android:
+              type: object
+              required: [priority, collapse_key, notification]
+              properties:
+                priority: { type: string, const: high }
+                collapse_key: { type: string, description: The notification id }
+                notification:
+                  type: object
+                  required: [tag, channel_id]
+                  properties:
+                    tag: { type: string, description: '`message-<notification id>`' }
+                    channel_id: { type: string, const: admin_messages }
+    PushTestFcm:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: object
+          required: [token, notification, data, android]
+          properties:
+            token: { type: string }
+            notification:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string, const: SauvBusard }
+                body: { type: string, const: 'Notification de test : ce téléphone reçoit bien les notifications SauvBusard.' }
+            data:
+              type: object
+              required: [type, route]
+              properties:
+                type: { type: string, const: test }
+                route: { type: string, const: /settings }
+            android:
+              type: object
+              required: [priority, collapse_key, notification]
+              properties:
+                priority: { type: string, const: high }
+                collapse_key: { type: string, const: test }
+                notification:
+                  type: object
+                  required: [tag, channel_id]
+                  properties:
+                    tag: { type: string, const: test }
+                    channel_id: { type: string, const: admin_messages }
     SecurityEvent:
       type: object
       required: [kind, at, by_admin]
@@ -4610,6 +4945,26 @@ components:
           type: array
           description: Saved views of the desktop web application
           items: { $ref: '#/components/schemas/SavedView' }
+        notification_preferences:
+          type: object
+          description: 'Stored choices by kind (`registrations`, `messages`), `true` or `false`; a kind never changed is absent'
+          additionalProperties: { type: boolean }
+        push_devices:
+          type: array
+          items: { $ref: '#/components/schemas/PushDevice' }
+        admin_notifications_authored:
+          type: array
+          description: Administrator messages written by the user (kept 90 days)
+          items:
+            type: object
+            required: [id, title, body, audience, grades, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              title: { type: string }
+              body: { type: string }
+              audience: { type: string, enum: [all, grades] }
+              grades: { type: array, items: { $ref: '#/components/schemas/Grade' } }
+              created_at: { type: string, format: date-time }
 
     SyncMeta:
       type: object

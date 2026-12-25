@@ -8,19 +8,29 @@
   import ErrorState from '../../lib/ui/ErrorState.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { formatDateTime, formatRelative } from '../../lib/ui/format';
-  import { adminMessage, getHealth } from './api';
+  import { adminMessage, getHealth, getPushStatus, type PushDelivery } from './api';
   import { TID } from './testids';
   import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
   const health = useQuery(() => 'admin/health', (s) => getHealth(s));
+  const push = useQuery(() => 'admin/push-status', (s) => getPushStatus(s));
+
+  const KIND: Record<PushDelivery['kind'], string> = { registration_pending: 'inscription', admin_message: 'message', test: 'test' };
+  const OUTCOME: Record<PushDelivery['outcome'], string> = { delivered: 'remise', gone: 'appareil disparu', failed: 'échec' };
+  const describe = (d: PushDelivery) => `${formatDateTime(d.at)}, ${KIND[d.kind]}, ${OUTCOME[d.outcome]}${d.http_status ? `, HTTP ${d.http_status}` : ''}${d.reason ? `, ${d.reason}` : ''}`;
+
+  function refresh() {
+    void health.refresh();
+    void push.refresh();
+  }
 </script>
 
 <section class="adm-page" data-testid={TID.health.screen}>
   <PageHead title="État du serveur" lead="Lecture seule : aucune commande n’est disponible depuis le site.">
     {#snippet actions()}
       {#if health.updatedAt}<span class="muted tnum">Relevé à {formatDateTime(health.updatedAt)}</span>{/if}
-      <Button icon={RotateCwIcon} loading={health.loading} onclick={() => health.refresh()} testid={TID.health.refresh}>Rafraîchir</Button>
+      <Button icon={RotateCwIcon} loading={health.loading} onclick={refresh} testid={TID.health.refresh}>Rafraîchir</Button>
     {/snippet}
   </PageHead>
 
@@ -70,6 +80,29 @@
           <p class="n">Les métriques de sauvegarde ne sont pas configurées ou injoignables (<span class="mono">LITESTREAM_METRICS_URL</span>). Cela ne signifie pas que la sauvegarde est arrêtée.</p>
         {/if}
       </article>
+      <article class="card wide" data-testid={TID.health.push}>
+        <h2>Notifications push</h2>
+        {#if push.data}
+          {@const ps = push.data}
+          <p class="n">{ps.accounts_with_devices} compte{ps.accounts_with_devices > 1 ? 's ont' : ' a'} au moins un appareil. Derniers résultats conservés depuis le démarrage du serveur ({formatDateTime(ps.since)}).</p>
+          <div class="services">
+            {#each [{ id: TID.health.pushApns, name: 'APNs (iPhone)', s: ps.apns, detail: `Environnement ${ps.apns.environment}, sujet ${ps.apns.topic}` }, { id: TID.health.pushFcm, name: 'FCM (Android)', s: ps.fcm, detail: ps.fcm.project_id ? `Projet ${ps.fcm.project_id}` : 'Projet inconnu' }] as svc (svc.id)}
+              <div class="svc" data-testid={svc.id}>
+                <p class="v">{#if svc.s.configured}<CircleCheckIcon size={18} class="ok" aria-hidden="true" />{:else}<CircleXIcon size={18} class="ko" aria-hidden="true" />{/if}{svc.name}</p>
+                <p class="n">{svc.s.configured ? 'Configuré' : `Non configuré${svc.s.disabled_reason ? ` : ${svc.s.disabled_reason}` : ''}`}</p>
+                <p class="n">{svc.detail}</p>
+                <p class="n">{svc.s.devices} appareil{svc.s.devices > 1 ? 's' : ''}</p>
+                <p class="n">Dernier envoi : {svc.s.last ? describe(svc.s.last) : 'aucun'}</p>
+                <p class="n">Dernier échec : {svc.s.last_failure ? describe(svc.s.last_failure) : 'aucun'}</p>
+              </div>
+            {/each}
+          </div>
+        {:else if push.error}
+          <p class="n">{adminMessage(push.error)}</p>
+        {:else}
+          <Skeleton variant="rows" rows={2} />
+        {/if}
+      </article>
     </div>
   {:else}
     <Skeleton variant="rows" rows={6} />
@@ -95,6 +128,18 @@
   }
   .card.wide {
     grid-column: span 3;
+  }
+  .services {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-2);
+  }
+  .svc {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   h2 {
     font: var(--text-sm);
@@ -131,6 +176,9 @@
     }
     .card.wide {
       grid-column: span 2;
+    }
+    .services {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

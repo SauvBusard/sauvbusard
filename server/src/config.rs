@@ -86,7 +86,7 @@ pub struct Config {
     pub snapshot_interval_h: u64,
     #[arg(long, env = "SNAPSHOT_SALT", hide_env_values = true)]
     pub snapshot_salt: Option<String>,
-    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-24")]
+    #[arg(long, env = "PRIVACY_POLICY_VERSION", default_value = "2026-12-25")]
     pub privacy_policy_version: String,
     #[arg(long, env = "ACCESS_TOKEN_TTL_S", default_value_t = 900)]
     pub access_token_ttl_s: u64,
