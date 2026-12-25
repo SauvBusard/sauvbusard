@@ -29,6 +29,7 @@ void main() {
       await waitFor(tester, byQa('admin.screen'));
       await tapQa(tester, 'admin.messages');
       await waitFor(tester, byQa('admin.messages.screen'));
+      await revealQa(tester, 'admin.messages.empty');
       await revealQa(tester, 'admin.messages.new');
     });
 
