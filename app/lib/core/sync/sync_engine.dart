@@ -35,7 +35,7 @@ final syncPhaseProvider = NotifierProvider<SyncPhaseNotifier, SyncPhase>(
 final syncAutoStartProvider = Provider<bool>((ref) => true);
 
 final syncDebounceProvider = Provider<Duration>(
-  (ref) => const Duration(seconds: 1),
+  (ref) => const Duration(seconds: 5),
 );
 
 void showSyncNotice(SyncNotice notice) {
