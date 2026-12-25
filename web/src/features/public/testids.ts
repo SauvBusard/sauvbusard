@@ -15,5 +15,6 @@ export const TID = {
     rulesVersion: 'legal.rules.version',
     privacyScreen: 'legal.privacy.screen',
     aboutScreen: 'legal.about.screen',
+    aboutAppStore: 'legal.about.app_store',
   },
 } as const;
