@@ -17,6 +17,8 @@ class SauvBusardMessagingService : FirebaseMessagingService() {
             message.notification?.title ?: message.data["title"],
             body,
             message.data["route"],
+            message.data["type"],
+            message.data["notification_id"],
         )
     }
 }

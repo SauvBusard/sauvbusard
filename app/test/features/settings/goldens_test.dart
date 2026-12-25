@@ -16,7 +16,9 @@ import 'package:sauvbusard/features/settings/about_screen.dart';
 import 'package:sauvbusard/features/settings/blocked_screen.dart';
 import 'package:sauvbusard/features/settings/delete_account_screen.dart';
 import 'package:sauvbusard/features/settings/edit_profile_screen.dart';
-import 'package:sauvbusard/features/settings/push_settings_row.dart';
+import 'package:sauvbusard/features/notifications/notifications_models.dart';
+import 'package:sauvbusard/features/notifications/notifications_repository.dart';
+import 'package:sauvbusard/features/notifications/notifications_section.dart';
 import 'package:sauvbusard/features/settings/security_journal_screen.dart';
 import 'package:sauvbusard/features/settings/security_screen.dart';
 import 'package:sauvbusard/features/settings/settings_keys.dart';
@@ -101,6 +103,19 @@ class _Case {
   final PushState? push;
 }
 
+class _NoApi implements ApiClient {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FixedPrefsRepository extends NotificationsRepository {
+  _FixedPrefsRepository() : super(_NoApi());
+
+  @override
+  Future<NotificationPreferences> preferences() async =>
+      const NotificationPreferences(registrations: true, messages: false);
+}
+
 class _FixedPush extends PushController {
   _FixedPush(this.fixed);
 
@@ -110,10 +125,7 @@ class _FixedPush extends PushController {
   PushState build() => fixed;
 }
 
-Widget _pushRow() => _page(
-  t.settings.title,
-  SettingsGroup(title: t.settings.section_admin, children: const [PushSettingsRow()]),
-);
+Widget _pushRow() => _page(t.settings.title, const NotificationsSection());
 
 class _FixedPrefs extends AppPrefs {
   _FixedPrefs(this.fixed);
@@ -416,6 +428,7 @@ void main() {
                   dioProvider.overrideWithValue(dio),
                   syncStatusProvider.overrideWith((ref) => Stream.value(0)),
                   if (c.prefs != null) appPrefsProvider.overrideWith(() => _FixedPrefs(c.prefs!)),
+                  if (c.push != null) notificationsRepositoryProvider.overrideWithValue(_FixedPrefsRepository()),
                   if (c.push != null) pushControllerProvider.overrideWith(() => _FixedPush(c.push!)),
                 ],
                 child: RepaintBoundary(
