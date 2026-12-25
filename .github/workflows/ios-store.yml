@@ -1,0 +1,90 @@
+name: iOS — TestFlight groups and App Store review
+
+run-name: iOS store ${{ inputs.version }} (${{ inputs.build }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version X.Y.Z of a build already uploaded to App Store Connect
+        required: true
+        type: string
+      build:
+        description: Build number of that upload
+        required: true
+        type: string
+      notes:
+        description: Release notes shown on TestFlight and the App Store (French, 500 characters at most)
+        required: false
+        type: string
+        default: ""
+      review:
+        description: Submit the version for App Store review after the TestFlight groups
+        required: true
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      build:
+        required: true
+        type: string
+      notes:
+        required: false
+        type: string
+        default: ""
+      review:
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-store
+  cancel-in-progress: false
+
+jobs:
+  store:
+    name: TestFlight groups and App Store review
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment: release
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+      BUILD_NUMBER: ${{ inputs.build }}
+      BUNDLE_GEMFILE: ${{ github.workspace }}/app/ios/fastlane/Gemfile
+      APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_API_KEY_P8_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
+      TESTFLIGHT_GROUPS: ${{ vars.TESTFLIGHT_GROUPS || 'Equipe,Famille' }}
+      RELEASE_NOTES: ${{ inputs.notes }}
+    steps:
+      - name: Validate inputs
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be X.Y.Z"; exit 1; }
+          [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo "build must be a positive integer"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: ruby
+          bundler-cache: true
+
+      - name: Send the build to the TestFlight groups
+        working-directory: app/ios
+        run: bundle exec fastlane distribute
+
+      - name: Submit for App Store review
+        if: ${{ inputs.review }}
+        working-directory: app/ios
+        run: bundle exec fastlane review

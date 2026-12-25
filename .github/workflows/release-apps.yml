@@ -20,7 +20,7 @@ on:
           - major
         default: patch
       notes:
-        description: Release notes shown to testers on Google Play (French, 500 characters at most)
+        description: Release notes shown on Google Play, TestFlight and the App Store (French, 500 characters at most)
         required: false
         type: string
         default: ""
@@ -54,6 +54,11 @@ on:
         default: alpha
       upload_testflight:
         description: Upload the signed IPA to TestFlight (ignored by a dry run)
+        required: true
+        type: boolean
+        default: true
+      app_store_review:
+        description: Send the build to both TestFlight groups and submit it for App Store review (needs upload_testflight, ignored by a dry run)
         required: true
         type: boolean
         default: true
@@ -404,6 +409,19 @@ jobs:
         run: |
           [ -z "$KEYCHAIN_PATH" ] || security delete-keychain "$KEYCHAIN_PATH" || true
           rm -rf "$HOME/Library/MobileDevice/Provisioning Profiles" "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/profile.mobileprovision"
+
+  ios-store:
+    name: TestFlight groups and App Store review
+    needs: [version, ios]
+    if: ${{ !cancelled() && needs.ios.result == 'success' && !inputs.dry_run && inputs.upload_testflight && inputs.app_store_review && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ios-store.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      build: ${{ needs.version.outputs.build }}
+      notes: ${{ inputs.notes }}
+    secrets: inherit
 
   package:
     name: Checksums and SideStore source
