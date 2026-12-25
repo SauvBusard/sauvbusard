@@ -75,7 +75,7 @@ void main() {
       await _launch(tester);
       final ready = File('$_dir/server-ready');
       final serverDeadline = DateTime.now().add(const Duration(minutes: 6));
-      while (!ready.existsSync() && !File('$_dir/server-failed').existsSync() && DateTime.now().isBefore(serverDeadline)) {
+      while (!ready.existsSync() && DateTime.now().isBefore(serverDeadline)) {
         await tester.pump(const Duration(milliseconds: 500));
       }
       expect(ready.existsSync(), isTrue, reason: 'serveur local');
@@ -107,13 +107,16 @@ void main() {
         await api.login(tester, 'admin_dan');
         await waitFor(tester, byQa('shell.push_invite'), timeout: _slow);
         await tapQa(tester, 'shell.push_invite.enable');
-        final deadline = DateTime.now().add(const Duration(seconds: 150));
+        final deadline = DateTime.now().add(const Duration(seconds: 100));
         var status = readProvider(tester, pushControllerProvider).status;
         while (!_finalStates.contains(status) && DateTime.now().isBefore(deadline)) {
           await tester.pump(const Duration(milliseconds: 200));
           status = readProvider(tester, pushControllerProvider).status;
         }
         _log('controller-status ${status.name}');
+        final granted = await tester.runAsync(platform.permission);
+        _log('permission ${granted?.name}');
+        expect(granted, PushPermission.granted, reason: 'la permission système n\'a pas été accordée');
         expect(status, isNot(PushStatus.permissionDenied), reason: 'la permission système n\'a pas été accordée');
         if (status == PushStatus.active) {
           final (code, body) = await api.raw(tester, 'GET', '/api/v1/me/push-devices');
@@ -125,7 +128,7 @@ void main() {
         } else if (tokenError.isNotEmpty) {
           _mark('token-status', 'token-error: $tokenError');
         } else if (status == PushStatus.registering || status == PushStatus.off) {
-          _mark('token-status', 'timeout: aucun jeton ni erreur en 150 s');
+          _mark('token-status', 'timeout: aucun jeton ni erreur en 100 s');
         } else {
           fail('état inattendu ${status.name} sans erreur de jeton');
         }
