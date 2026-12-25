@@ -27,7 +27,7 @@ Avec un identifiant Apple gratuit, l'app signée expire au bout de 7 jours. Side
 ## Limites
 
 - Un identifiant Apple gratuit limite le nombre d'apps actives et d'identifiants d'app créés par semaine (chiffres non vérifiés ici : voir la documentation de SideStore).
-- Pas de notifications push (SauvBusard n'en utilise pas).
+- Les notifications push ne fonctionnent pas dans un build re-signé par SideStore : l'application n'est plus signée avec l'identité Apple attendue par le serveur, et Apple refuse le jeton (`DeviceTokenNotForTopic`) ; ni messages des administrateurs ni demandes d'inscription, et le test de Réglages › Notifications le signale. Utiliser la version App Store ou TestFlight pour les recevoir.
 - Ne pas installer en parallèle la version TestFlight ou App Store : même identifiant `org.sauvbusard.app`, signatures différentes ; désinstaller l'une avant d'installer l'autre.
 - Les mises à jour de la source sont publiées par une pull request automatique après chaque release : la source reflète `main`.
 - L'iOS minimal indiqué dans la source est `15.0` (à confirmer à la première release).
