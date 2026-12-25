@@ -325,6 +325,7 @@ async fn admin_message_duplicates_and_bursts_are_refused() {
     let (s, _, v) = send(&app, message(4, "Titre", "Texte", public)).await;
     assert_eq!(s, StatusCode::ACCEPTED, "{v}");
 
+    app.state.push.flush().await;
     sqlx::query("UPDATE admin_notifications SET status = 'interrupted' WHERE id = ?")
         .bind(mid(1))
         .execute(&app.state.pool)
