@@ -70,6 +70,10 @@ final class PushDriverUITests: XCTestCase {
     log("ready")
     let deadline = Date().addingTimeInterval(2100)
     while Date() < deadline && !exists("stop") {
+      if !exists("watch-go") {
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "idle")], timeout: 1)
+        continue
+      }
       answerAlert()
       serveBanner()
       _ = springboard.alerts.firstMatch.waitForExistence(timeout: 1)

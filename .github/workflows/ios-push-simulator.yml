@@ -21,6 +21,7 @@ jobs:
     name: iPhone simulator push
     runs-on: xcode-27
     timeout-minutes: 40
+    environment: ios-simulator
     env:
       PUSHSIM_DIR: /tmp/pushsim
     steps:

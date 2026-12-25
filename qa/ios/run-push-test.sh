@@ -43,7 +43,7 @@ export PRIVACY_CONTACT_EMAIL=privacy@example.test
 export SUPPORT_CONTACT=support@example.test
 export CORS_ORIGINS="http://127.0.0.1:1"
 export GEO_API_URL="http://127.0.0.1:1"
-export RUST_LOG="${RUST_LOG:-info}"
+export RUST_LOG="info,tower_http::trace::on_response=debug"
 
 apns=false
 if [ -n "${APNS_KEY_P8_BASE64:-}" ] && [ -n "${APNS_KEY_ID:-}" ] && [ -n "${APNS_TEAM_ID:-}" ]; then
@@ -69,8 +69,8 @@ done
 curl -fsS "$api/api/v1/health" >/dev/null || { echo "server not healthy"; exit 1; }
 
 xcrun simctl spawn "$udid" log stream --level debug --style compact \
-  --predicate '(process IN {"Runner", "apsd", "usernoted", "SpringBoard", "UserNotificationCenter"} AND (eventMessage CONTAINS[c] "push" OR eventMessage CONTAINS[c] "token" OR eventMessage CONTAINS[c] "aps" OR eventMessage CONTAINS[c] "notification" OR eventMessage CONTAINS[c] "entitlement")) OR eventMessage CONTAINS[c] "flutter"' \
-  >"$out/simulator.log" 2>&1 &
+  --predicate '(process == "Runner") OR (process == "apsd" AND (eventMessage CONTAINS[c] "token" OR eventMessage CONTAINS[c] "cert" OR eventMessage CONTAINS[c] "failed" OR eventMessage CONTAINS[c] "presence")) OR (process == "SpringBoard" AND eventMessage CONTAINS[c] "SauvBusard")' \
+  2>&1 | head -c 30000000 >"$out/simulator.log" &
 pids+=("$!")
 
 TEST_RUNNER_PUSHSIM_DIR="$dir" xcodebuild test-without-building \
@@ -101,6 +101,23 @@ fi
 ) >"$out/flutter-test.log" 2>&1 &
 flutter_pid=$!
 pids+=("$flutter_pid")
+
+(
+  n=0
+  while [ ! -f "$dir/stop" ]; do
+    xcrun simctl io "$udid" screenshot "$out/shots/periodic-$(printf %03d "$n").png" >/dev/null 2>&1
+    n=$((n + 1))
+    sleep 60
+  done
+) &
+pids+=("$!")
+
+for _ in $(seq 1 1500); do
+  grep -q "Xcode build done" "$out/flutter-test.log" 2>/dev/null && break
+  kill -0 "$flutter_pid" 2>/dev/null || break
+  sleep 1
+done
+touch "$dir/watch-go"
 
 wait_for() {
   local file="$1" end=$((SECONDS + $2))
