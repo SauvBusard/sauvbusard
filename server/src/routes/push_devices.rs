@@ -1,6 +1,5 @@
 use crate::app::AppState;
 use crate::auth::extract::{ApiJson, AuthUser};
-use crate::domain::actor::Actor;
 use crate::error::{ApiError, ApiResult, FieldError};
 use crate::push::{self, MAX_DEVICES};
 use axum::Json;
@@ -12,14 +11,6 @@ use serde_json::{Value, json};
 use sqlx::{Row, SqliteConnection};
 
 const MAX_APP_VERSION: usize = 32;
-
-fn require_admin(actor: &Actor) -> ApiResult<()> {
-    if actor.is_admin() {
-        Ok(())
-    } else {
-        Err(ApiError::forbidden("forbidden"))
-    }
-}
 
 async fn device_event(
     conn: &mut SqliteConnection,
@@ -54,7 +45,6 @@ pub async fn list(
     State(state): State<AppState>,
     AuthUser(actor): AuthUser,
 ) -> ApiResult<Json<Value>> {
-    require_admin(&actor)?;
     let rows = sqlx::query(
         "SELECT id, platform, created_at, last_used_at FROM push_devices WHERE account_id = ? ORDER BY created_at DESC, id DESC",
     )
@@ -87,7 +77,6 @@ pub async fn register(
     AuthUser(actor): AuthUser,
     ApiJson(req): ApiJson<RegisterReq>,
 ) -> ApiResult<Response> {
-    require_admin(&actor)?;
     let token = req.token.trim().to_string();
     let mut errors = Vec::new();
     match req.platform.as_str() {
@@ -204,4 +193,34 @@ pub async fn remove(
     device_event(&mut tx, &actor.id, "push_device_removed", &id, &at).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn test(
+    State(state): State<AppState>,
+    AuthUser(actor): AuthUser,
+) -> ApiResult<Json<Value>> {
+    let owned: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM push_devices WHERE account_id = ?")
+        .bind(&actor.id)
+        .fetch_one(&state.pool)
+        .await?;
+    if owned == 0 {
+        return Err(ApiError::conflict("no_push_device"));
+    }
+    let now = state.clock.now();
+    state
+        .push
+        .claim_test(&actor.id, now)
+        .map_err(ApiError::rate_limited)?;
+    let results = state.push.send_test(&state.pool, &actor.id, now).await?;
+    Ok(Json(json!({
+        "results": results
+            .iter()
+            .map(|r| json!({
+                "device_id": r.device_id,
+                "platform": r.platform,
+                "outcome": r.outcome,
+                "reason": r.reason,
+            }))
+            .collect::<Vec<_>>(),
+    })))
 }

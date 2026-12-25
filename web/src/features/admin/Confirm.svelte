@@ -10,6 +10,7 @@
     title,
     consequence,
     confirmLabel = 'Confirmer',
+    confirmTestid = TID.confirm,
     danger = false,
     typed,
     busy = false,
@@ -22,6 +23,7 @@
     title: string;
     consequence: string;
     confirmLabel?: string;
+    confirmTestid?: string;
     danger?: boolean;
     typed?: string;
     busy?: boolean;
@@ -61,7 +63,7 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#snippet footer()}
     <Button variant="secondary" disabled={busy} onclick={() => dialog?.close()} testid="{TID.confirm}.cancel" data-autofocus={typed || children ? undefined : true}>Annuler</Button>
-    <Button variant={danger ? 'danger' : 'primary'} loading={busy} disabled={!ready} onclick={confirm} testid={TID.confirm}>{confirmLabel}</Button>
+    <Button variant={danger ? 'danger' : 'primary'} loading={busy} disabled={!ready} onclick={confirm} testid={confirmTestid}>{confirmLabel}</Button>
   {/snippet}
 </Dialog>
 {/if}

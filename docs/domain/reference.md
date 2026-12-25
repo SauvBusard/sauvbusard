@@ -309,23 +309,45 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 | `registration_closed` | 503 | inscriptions fermées par configuration |
 | `membership_card_missing` | 409 | validation d'un compte `pending` sans carte d'adhérent acceptable (état `missing` ou `requested`) alors que `REGISTRATION_REQUIRES_MEMBERSHIP_CARD` est actif |
 | `membership_card_not_expected` | 409 | envoi d'une carte par un compte qui n'en attend pas (état `not_required`, compte ni `pending` ni `active`) |
-| `device_limit_reached` | 409 | enregistrement d'un 11e appareil de notification push par un administrateur |
+| `device_limit_reached` | 409 | enregistrement d'un 11e appareil de notification push par un même compte |
+| `no_push_device` | 409 | test de notification sans appareil enregistré ; texte client « Aucun appareil n'est enregistré. Activez les notifications sur ce téléphone. » |
+| `notification_duplicate` | 409 | même message (titre, texte, public) envoyé dans les dernières 24 heures ; texte client « Ce message a déjà été envoyé dans les dernières 24 heures. » |
 
-### Notifications push des administrateurs
+### Notifications push
 
-Décision du propriétaire du 2026-12-23 : chaque nouvelle inscription (compte `pending`) prévient les administrateurs par une notification native sur leur téléphone. Mise en œuvre : `docs/architecture.md` §8.9.
+Décision du propriétaire du 2026-12-23 : chaque nouvelle inscription (compte `pending`) prévient les administrateurs par une notification native. Décision du 2026-12-25 : tout compte actif peut activer les notifications, et les administrateurs peuvent envoyer des messages aux membres. Mise en œuvre : `docs/architecture.md` §8.9.
 
 | Règle | Valeur |
 |---|---|
-| Qui | comptes `admin` `active` seulement (403 `forbidden` sinon) ; l'administrateur active les notifications depuis l'app mobile |
+| Qui | tout compte `active`, de tout grade, depuis l'app mobile (interrupteur « Sur ce téléphone ») ; pas de session 2FA |
 | Plateformes | `apns` (iOS, Apple Push Notification service) ; `fcm` (Android, Firebase Cloud Messaging) ; tous deux appelés directement par le serveur |
 | Jeton | `apns` : 64 à 200 caractères hexadécimaux ; `fcm` : jeton d'enregistrement FCM, 100 à 4096 caractères parmi `A-Z a-z 0-9 _ : -` ; sinon 422 `validation` (champ `token`) |
 | Nombre | 10 appareils par compte au plus (409 `device_limit_reached`) ; un même jeton n'appartient qu'à un compte (le dernier qui l'enregistre) |
-| Contenu | titre « SauvBusard », texte « Nouvelle demande d'inscription : N en attente » (N = comptes en attente), lien `/admin/accounts?status=pending` ; aucune donnée personnelle (ni pseudonyme ni carte) |
-| Toucher la notification | l'app s'ouvre sur l'écran « Validations » (administration de l'app, voir « Administration dans l'app ») ; toute autre route est ignorée |
-| Fréquence | au plus une notification par appareil et par 60 s ; une rafale d'inscriptions n'en envoie qu'une |
-| Effacement | à la déconnexion (l'app supprime l'appareil), à la perte du rôle admin, à la suspension, au refus, à la demande de suppression, au changement ou à la récupération du mot de passe, quand le service de notification déclare le jeton invalide, et avec le compte |
+| Types | `registration_pending` : administrateurs, préférence `registrations`, activée par défaut ; `admin_message` : tous les destinataires du message, préférence `messages`, activée par défaut ; `test` : le membre lui-même, sans tenir compte des préférences |
+| Préférences | par compte (tous ses appareils) ; une préférence absente vaut « activée » ; `registrations` n'existe que pour un administrateur |
+| Contenu `registration_pending` | titre « SauvBusard », texte « Nouvelle demande d'inscription : N en attente » (N = comptes en attente), lien `/admin/accounts?status=pending` ; aucune donnée personnelle (ni pseudonyme ni carte) |
+| Contenu `admin_message` | titre et texte de l'administrateur, lien `/messages/<id>`, `notification_id` = id du message |
+| Contenu `test` | titre « SauvBusard », texte « Notification de test : ce téléphone reçoit bien les notifications SauvBusard. », lien `/settings` |
+| Toucher la notification | inscription : l'app s'ouvre sur « Validations » (administrateur seulement) ; message : écran du message ; test : Paramètres ; toute autre route est ignorée |
+| Fréquence | inscriptions : au plus une par appareil et par 60 s, un envoi en échec ne compte pas ; messages et test : jamais regroupés ; test : un appel par compte et par 30 s |
+| Effacement | à la déconnexion (l'app supprime l'appareil), à la suspension, au refus, à la demande de suppression, au changement ou à la récupération du mot de passe, à la réinitialisation de la 2FA par un administrateur, quand le service de notification déclare le jeton invalide, et avec le compte ; un changement de grade ne supprime rien |
 | Journal de sécurité | `push_device_registered`, `push_device_removed` (cible `push_device`) |
+
+Diagnostics : `GET /admin/push/status` (administrateur avec session 2FA) et `POST /me/push-devices/test` (résultat par appareil : `delivered`, `gone`, `failed`, `disabled`).
+
+#### Messages des administrateurs
+
+| Règle | Valeur |
+|---|---|
+| Longueurs | titre 60 caractères au plus, texte 300 caractères au plus |
+| Public | tout le monde, ou un ou plusieurs grades (Observateur, Observateur confirmé, Manageur de données, Administrateur) ; comptes `active` sans suppression demandée, résolus à l'envoi |
+| Confirmation | aperçu avec le nombre de comptes et d'appareils (`POST /admin/notifications/preview`), puis confirmation |
+| Envoi | asynchrone après la réponse ; statuts `sending`, `sent`, `interrupted` (serveur arrêté pendant l'envoi, sans reprise) ; compteurs d'appareils visés, remis et en échec dans l'historique |
+| Idempotence | sur l'`id` choisi par le client |
+| Limites | doublon (même titre, texte et public) sur 24 h : 409 `notification_duplicate` ; un message par auteur et par minute : 429 `rate_limited` |
+| Conservation | 90 jours, purge quotidienne |
+| Lecture par les membres | `GET /me/notifications` : les messages reçus des 90 derniers jours, sans l'auteur, quelles que soient les préférences |
+| Interdit | donnée personnelle, position ou code de nid (rappel affiché sous le texte) |
 
 ### Carte d'adhérent LPO
 

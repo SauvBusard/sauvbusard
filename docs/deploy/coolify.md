@@ -98,15 +98,15 @@ Vérifier après le déploiement : au démarrage, le journal du serveur contient
 
 Attention : `SERVICE_PASSWORD_64_SNAPSHOTSALT` doit rester stable (changer le sel change tous les pseudonymes `observer_pid` publiés) ; `SERVICE_PASSWORD_64_JWT` invalide les sessions s'il change (les utilisateurs se reconnectent). `SERVICE_PASSWORD_S3KEY` / `SERVICE_PASSWORD_64_S3SECRET` : si l'un change, changer les deux (Garage ne permet pas de recréer une clé supprimée avec le même identifiant, et `s3-init` échoue volontairement si le secret diffère pour un identifiant existant). Les anciennes clés restent valables dans Garage, sans conséquence.
 
-### 4 ter. Notifications push des administrateurs
+### 4 ter. Notifications push
 
-Le serveur prévient les administrateurs de chaque nouvelle inscription (`docs/architecture.md` §8.9), directement et sans service intermédiaire dans la pile : iOS par Apple APNs, Android par Firebase Cloud Messaging (API HTTP v1). Aucun domaine ni conteneur supplémentaire.
+Le serveur prévient les administrateurs de chaque nouvelle inscription et achemine les messages des administrateurs aux membres qui les acceptent (`docs/architecture.md` §8.9), directement et sans service intermédiaire dans la pile : iOS par Apple APNs, Android par Firebase Cloud Messaging (API HTTP v1). Aucun domaine ni conteneur supplémentaire.
 
 - **Apple** : créer la clé APNs (voir `APNS_KEY_P8` ci-dessus ; une clé sert à toutes les apps de l'équipe, Apple ne la laisse télécharger qu'une fois).
 - **Firebase** : créer le projet « SauvBusard » dans la console Firebase, y ajouter l'app Android `org.sauvbusard.app` et télécharger `google-services.json` (pour le build de l'app), puis générer la clé du compte de service Firebase Admin (voir `FCM_SERVICE_ACCOUNT_JSON`). Le serveur l'échange contre un jeton d'accès OAuth 2.0 (portée `https://www.googleapis.com/auth/firebase.messaging`, gardé jusqu'à 5 minutes avant son expiration).
 - **Sauvegarde** : le fichier `.p8` (en base64), `APNS_KEY_ID`, `APNS_TEAM_ID` et la clé JSON Firebase (en base64) vont dans Infisical, dossier `/sauvbusard`, puis sont saisis dans Coolify ; redéployer. Clé compromise : la révoquer (Apple : **Keys** ; Google Cloud : **IAM**, **Comptes de service**, **Clés**), en créer une autre, mettre à jour Infisical et Coolify.
 
-Vérification : au démarrage, le journal du serveur contient `push enabled for APNs and FCM`, ou une ligne `push disabled` par service non configuré avec la raison.
+Vérification : au démarrage, le journal du serveur contient `push enabled for APNs and FCM`, ou une ligne `push disabled` par service non configuré avec la raison. En fonctionnement : Administration › État › « Notifications push » (site, administrateur avec 2FA) montre pour APNs et FCM la configuration (environnement et sujet, projet), le nombre d'appareils, le dernier envoi et le dernier échec avec son statut HTTP et sa raison (`SENDER_ID_MISMATCH` : `google-services.json` et `FCM_SERVICE_ACCOUNT_JSON` viennent de projets Firebase différents ; `DeviceTokenNotForTopic` : build iOS signé pour un autre identifiant d'application). Les derniers résultats sont gardés en mémoire depuis le démarrage. Puis, sur un téléphone : Réglages › Notifications › « Envoyer une notification de test ».
 
 Générer à la main une valeur équivalente (si on préfère saisir soi-même) :
 

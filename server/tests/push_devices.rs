@@ -1,236 +1,12 @@
 mod common;
 
-use axum::Router;
-use axum::body::Bytes;
-use axum::extract::{Request, State};
-use axum::http::Method;
-use axum::http::StatusCode;
-use axum::http::{StatusCode as Code, Version};
-use axum::response::{IntoResponse, Response};
+use axum::http::{Method, StatusCode, Version};
 use chrono::Duration;
+use common::push::*;
 use common::*;
-use http_body_util::BodyExt;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
+use sauvbusard_server::push::{Kind, apns_payload, fcm};
 use serde_json::{Value, json};
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-
-const KEY_P8: &str = include_str!("fixtures/apns_test_key.pem");
-const PUBLIC_KEY: &str =
-    "BAEPQdVGs7klyXje8XDqY1NIC1kuVNY2GO9/l9fHYLpZa04yw3+SXnT+LmAUbMemdMAkbJY4ni8zi7XLYsNYndw=";
-const FCM_ACCOUNT: &str = include_str!("fixtures/fcm_test_service_account.json");
-const FCM_PUBLIC_KEY: &str = include_str!("fixtures/fcm_test_public_key.b64");
-const FCM_SEND_PATH: &str = "/v1/projects/sauvbusard-test/messages:send";
-const KEY_ID: &str = "KEYID12345";
-const TEAM_ID: &str = "TEAM123456";
-
-#[derive(Clone, Debug)]
-struct Hit {
-    version: Version,
-    path: String,
-    headers: HashMap<String, String>,
-    raw: String,
-    body: Value,
-}
-
-#[derive(Clone, Default)]
-struct Fake {
-    hits: Arc<Mutex<Vec<Hit>>>,
-    token_hits: Arc<Mutex<Vec<Hit>>>,
-}
-
-impl Fake {
-    fn take(&self) -> Vec<Hit> {
-        std::mem::take(&mut *self.hits.lock().unwrap())
-    }
-
-    fn take_token_requests(&self) -> Vec<Hit> {
-        std::mem::take(&mut *self.token_hits.lock().unwrap())
-    }
-}
-
-fn pending_of(hit: &Hit) -> i64 {
-    match hit.body.get("message") {
-        Some(m) => m["data"]["pending"].as_str().unwrap().parse().unwrap(),
-        None => hit.body["pending"].as_i64().unwrap(),
-    }
-}
-
-async fn fake_handler(State(fake): State<Fake>, req: Request) -> Response {
-    let version = req.version();
-    let path = req.uri().path().to_string();
-    let headers = req
-        .headers()
-        .iter()
-        .map(|(k, v)| (k.as_str().to_string(), v.to_str().unwrap_or("").to_string()))
-        .collect();
-    let bytes: Bytes = req.into_body().collect().await.unwrap().to_bytes();
-    let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-    let log = if path == "/token" {
-        &fake.token_hits
-    } else {
-        &fake.hits
-    };
-    log.lock().unwrap().push(Hit {
-        version,
-        path: path.clone(),
-        headers,
-        raw: String::from_utf8_lossy(&bytes).to_string(),
-        body: body.clone(),
-    });
-    let device = path.strip_prefix("/3/device/").unwrap_or("");
-    let reason = |code: u16, reason: &str| {
-        (
-            Code::from_u16(code).unwrap(),
-            axum::Json(json!({ "reason": reason })),
-        )
-            .into_response()
-    };
-    if device.starts_with("dead") {
-        reason(410, "Unregistered")
-    } else if device.starts_with("bad0") {
-        reason(400, "BadDeviceToken")
-    } else if device.starts_with("deaf") {
-        reason(400, "DeviceTokenNotForTopic")
-    } else if device.starts_with("fee1") {
-        reason(400, "PayloadTooLarge")
-    } else if path == "/token" {
-        axum::Json(
-            json!({"access_token": "ya29.test-access", "expires_in": 3599, "token_type": "Bearer"}),
-        )
-        .into_response()
-    } else if path == FCM_SEND_PATH {
-        fcm_reply(body["message"]["token"].as_str().unwrap_or(""))
-    } else {
-        Code::OK.into_response()
-    }
-}
-
-fn fcm_reply(token: &str) -> Response {
-    let error = |code: u16, status: &str, details: Value| {
-        (
-            Code::from_u16(code).unwrap(),
-            axum::Json(json!({"error": {"code": code, "status": status, "message": "fake", "details": details}})),
-        )
-            .into_response()
-    };
-    if token.starts_with("gone404") {
-        error(
-            404,
-            "NOT_FOUND",
-            json!([{"@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", "errorCode": "UNREGISTERED"}]),
-        )
-    } else if token.starts_with("badtok") {
-        error(
-            400,
-            "INVALID_ARGUMENT",
-            json!([{"@type": "type.googleapis.com/google.rpc.BadRequest", "fieldViolations": [{"field": "message.token", "description": "Invalid registration token"}]}]),
-        )
-    } else if token.starts_with("badpay") {
-        error(
-            400,
-            "INVALID_ARGUMENT",
-            json!([{"@type": "type.googleapis.com/google.rpc.BadRequest", "fieldViolations": [{"field": "message.android.ttl"}]}]),
-        )
-    } else if token.starts_with("quota") {
-        error(
-            429,
-            "RESOURCE_EXHAUSTED",
-            json!([{"errorCode": "QUOTA_EXCEEDED"}]),
-        )
-    } else if token.starts_with("boom") {
-        error(503, "UNAVAILABLE", json!([]))
-    } else {
-        axum::Json(json!({"name": "projects/sauvbusard-test/messages/1"})).into_response()
-    }
-}
-
-async fn fake_server() -> (Fake, String) {
-    let fake = Fake::default();
-    let router = Router::new()
-        .fallback(fake_handler)
-        .with_state(fake.clone());
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
-    (fake, base)
-}
-
-async fn push_app(apns: bool) -> (TestApp, Fake, String) {
-    push_app_with(apns, apns).await
-}
-
-async fn push_app_with(apns: bool, fcm: bool) -> (TestApp, Fake, String) {
-    let (fake, base) = fake_server().await;
-    let key = format!("--apns-key-p8={KEY_P8}");
-    let base_arg = format!("--apns-base-url={base}");
-    let fcm_account = format!("--fcm-service-account-json={FCM_ACCOUNT}");
-    let fcm_base = format!("--fcm-base-url={base}");
-    let fcm_token_url = format!("--fcm-token-url={base}/token");
-    let mut args = vec![base_arg.as_str(), fcm_base.as_str(), fcm_token_url.as_str()];
-    if apns {
-        args.extend([
-            key.as_str(),
-            "--apns-key-id",
-            KEY_ID,
-            "--apns-team-id",
-            TEAM_ID,
-        ]);
-    }
-    if fcm {
-        args.push(fcm_account.as_str());
-    }
-    let app = TestApp::with_args(&args).await;
-    app.seed().await;
-    (app, fake, base)
-}
-
-fn fcm_token(prefix: &str, n: u32) -> String {
-    format!("{prefix}:{n:0>8}_{}", "A".repeat(140))
-}
-
-fn apns_token(prefix: &str, n: u32) -> String {
-    format!("{prefix}{:0>width$}", n, width = 64 - prefix.len())
-}
-
-async fn add_device(
-    app: &TestApp,
-    token: &str,
-    platform: &str,
-    value: &str,
-) -> (StatusCode, Value) {
-    let (s, _, v) = app
-        .bearer(
-            Method::POST,
-            "/me/push-devices",
-            token,
-            Some(json!({"platform": platform, "token": value, "app_version": "0.2.0"})),
-        )
-        .await;
-    (s, v)
-}
-
-async fn second_admin(app: &TestApp, pseudonym: &str) -> (String, String) {
-    let (id, session) = app.active_user(pseudonym).await;
-    sqlx::query("UPDATE users SET role = 'admin' WHERE id = ?")
-        .bind(&id)
-        .execute(&app.state.pool)
-        .await
-        .unwrap();
-    (id, session)
-}
-
-async fn devices_of(app: &TestApp, account: &str) -> i64 {
-    app.count(&format!(
-        "SELECT COUNT(*) FROM push_devices WHERE account_id = '{account}'"
-    ))
-    .await
-}
-
-async fn quiet(app: &TestApp, fake: &Fake) {
-    app.state.push.flush().await;
-    fake.take();
-}
 
 #[tokio::test]
 async fn admins_register_list_refresh_and_remove_push_devices() {
@@ -341,19 +117,22 @@ async fn admins_register_list_refresh_and_remove_push_devices() {
 }
 
 #[tokio::test]
-async fn only_active_admins_may_register_devices() {
+async fn every_active_member_may_register_devices() {
     let (app, _fake, _) = push_app(true).await;
     let body = json!({"platform": "apns", "token": apns_token("a", 1)});
     let (s, v) = app.post("/me/push-devices", ALICE, body.clone()).await;
-    assert_eq!(
-        (s, v["code"].as_str()),
-        (StatusCode::FORBIDDEN, Some("forbidden"))
-    );
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (s, v) = app
+        .post(
+            "/me/push-devices",
+            COORD,
+            json!({"platform": "fcm", "token": fcm_token("coord", 1)}),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
     let (s, v) = app.get("/me/push-devices", COORD).await;
-    assert_eq!(
-        (s, v["code"].as_str()),
-        (StatusCode::FORBIDDEN, Some("forbidden"))
-    );
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(v.as_array().unwrap().len(), 1);
     let (s, _, v) = app
         .anon(Method::POST, "/me/push-devices", Some(body.clone()))
         .await;
@@ -372,7 +151,7 @@ async fn only_active_admins_may_register_devices() {
         (s, v["code"].as_str()),
         (StatusCode::FORBIDDEN, Some("account_pending"))
     );
-    assert_eq!(app.count("SELECT COUNT(*) FROM push_devices").await, 0);
+    assert_eq!(app.count("SELECT COUNT(*) FROM push_devices").await, 2);
 }
 
 #[tokio::test]
@@ -675,7 +454,8 @@ async fn push_service_rejections_remove_devices() {
 }
 
 #[tokio::test]
-async fn devices_die_with_role_loss_suspension_password_change_and_deletion_request() {
+async fn devices_die_with_suspension_password_change_and_deletion_request_but_survive_a_grade_change()
+ {
     let (app, fake, _) = push_app(true).await;
     let mut admins = Vec::new();
     for name in [
@@ -701,7 +481,7 @@ async fn devices_die_with_role_loss_suspension_password_change_and_deletion_requ
         )
         .await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    assert_eq!(devices_of(&app, &admins[0].0).await, 0);
+    assert_eq!(devices_of(&app, &admins[0].0).await, 1);
 
     let (s, v) = app
         .put(
@@ -752,7 +532,7 @@ async fn devices_die_with_role_loss_suspension_password_change_and_deletion_requ
         .await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(devices_of(&app, &admins[4].0).await, 0);
-    assert_eq!(app.count("SELECT COUNT(*) FROM push_devices").await, 0);
+    assert_eq!(app.count("SELECT COUNT(*) FROM push_devices").await, 1);
 }
 
 #[tokio::test]
@@ -952,4 +732,295 @@ async fn migration_0015_keeps_the_security_journal() {
         .await
         .unwrap();
     assert_eq!(left, 0);
+}
+
+async fn patch_preferences(app: &TestApp, token: &str, body: Value) -> (StatusCode, Value) {
+    let (s, _, v) = app
+        .bearer(
+            Method::PATCH,
+            "/me/notification-preferences",
+            token,
+            Some(body),
+        )
+        .await;
+    (s, v)
+}
+
+#[tokio::test]
+async fn registration_alerts_skip_admins_who_turned_them_off() {
+    let (app, fake, _) = push_app(true).await;
+    let tokens = setup_two_admins(&app, &fake).await;
+    let (s, v) = patch_preferences(&app, &app.token(ADMIN), json!({"registrations": false})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    app.register("pref_un").await;
+    app.state.push.flush().await;
+    let paths: Vec<_> = fake.take().into_iter().map(|h| h.path).collect();
+    assert_eq!(paths, vec![format!("/3/device/{}", tokens[1])]);
+    patch_preferences(&app, &app.token(ADMIN), json!({"registrations": true})).await;
+    app.state.clock.advance(Duration::seconds(61));
+    app.register("pref_deux").await;
+    app.state.push.flush().await;
+    assert_eq!(fake.take().len(), 3);
+}
+
+#[tokio::test]
+async fn a_failed_registration_alert_does_not_hold_the_sixty_second_window() {
+    let (app, fake, _) = push_app(true).await;
+    let admin = app.token(ADMIN);
+    add_device(&app, &admin, "fcm", &fcm_token("boom", 1)).await;
+    quiet(&app, &fake).await;
+    app.register("echec_un").await;
+    app.state.push.flush().await;
+    assert_eq!(fake.take().len(), 1);
+    app.register("echec_deux").await;
+    app.state.push.flush().await;
+    assert_eq!(fake.take().len(), 1);
+}
+
+async fn run_test(app: &TestApp, token: &str) -> (StatusCode, axum::http::HeaderMap, Value) {
+    app.bearer(
+        Method::POST,
+        "/me/push-devices/test",
+        token,
+        Some(json!({})),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn push_test_reports_each_device_outcome() {
+    let (app, fake, _) = push_app(true).await;
+    let admin = app.token(ADMIN);
+    patch_preferences(
+        &app,
+        &admin,
+        json!({"registrations": false, "messages": false}),
+    )
+    .await;
+    let mut ids = Vec::new();
+    for (platform, token) in [
+        ("apns", apns_token("a1", 1)),
+        ("apns", apns_token("dead", 2)),
+        ("fcm", fcm_token("boom", 3)),
+        ("fcm", fcm_token("alive", 4)),
+    ] {
+        let (s, v) = add_device(&app, &admin, platform, &token).await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+        ids.push(v["id"].as_str().unwrap().to_string());
+    }
+    quiet(&app, &fake).await;
+    let (s, _, v) = run_test(&app, &admin).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let results = v["results"].as_array().unwrap();
+    let got: Vec<_> = results
+        .iter()
+        .map(|r| {
+            (
+                r["device_id"].as_str().unwrap().to_string(),
+                r["platform"].as_str().unwrap().to_string(),
+                r["outcome"].as_str().unwrap().to_string(),
+                r["reason"].as_str().map(str::to_string),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            (ids[0].clone(), "apns".into(), "delivered".into(), None),
+            (
+                ids[1].clone(),
+                "apns".into(),
+                "gone".into(),
+                Some("Unregistered".into())
+            ),
+            (
+                ids[2].clone(),
+                "fcm".into(),
+                "failed".into(),
+                Some("UNAVAILABLE".into())
+            ),
+            (ids[3].clone(), "fcm".into(), "delivered".into(), None),
+        ]
+    );
+    assert_eq!(devices_of(&app, ADMIN).await, 3);
+    let hits = fake.take();
+    assert_eq!(hits.len(), 4);
+    assert_eq!(hits[0].headers["apns-collapse-id"], "test");
+    assert_eq!(hits[0].body, apns_payload(&Kind::Test));
+    assert_eq!(
+        hits[3].body,
+        fcm::message(&fcm_token("alive", 4), &Kind::Test)
+    );
+
+    let (app, _fake, _) = push_app_with(false, false).await;
+    let admin = app.token(ADMIN);
+    let (_, v) = add_device(&app, &admin, "fcm", &fcm_token("off", 1)).await;
+    let (s, _, out) = run_test(&app, &admin).await;
+    assert_eq!(s, StatusCode::OK, "{out}");
+    assert_eq!(
+        out["results"],
+        json!([{
+            "device_id": v["id"],
+            "platform": "fcm",
+            "outcome": "disabled",
+            "reason": "service_disabled",
+        }])
+    );
+}
+
+#[tokio::test]
+async fn push_test_needs_a_device_and_is_rate_limited() {
+    let (app, fake, _) = push_app(true).await;
+    let alice = app.token(ALICE);
+    let (s, _, v) = run_test(&app, &alice).await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::CONFLICT, Some("no_push_device"))
+    );
+    let (s, _, v) = run_test(&app, &alice).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    add_device(&app, &alice, "apns", &apns_token("a", 1)).await;
+    quiet(&app, &fake).await;
+    let (s, _, v) = run_test(&app, &alice).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, headers, v) = run_test(&app, &alice).await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::TOO_MANY_REQUESTS, Some("rate_limited"))
+    );
+    let wait: u64 = headers["retry-after"].to_str().unwrap().parse().unwrap();
+    assert!((1..=30).contains(&wait));
+    let (s, _, _) = run_test(&app, &app.token(COORD)).await;
+    assert_eq!(s, StatusCode::CONFLICT);
+    app.state.clock.advance(Duration::seconds(31));
+    let (s, _, v) = run_test(&app, &alice).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(fake.take().len(), 2);
+}
+
+#[tokio::test]
+async fn push_status_reports_configuration_devices_and_last_outcomes() {
+    let (app, fake, _) = push_app(true).await;
+    let admin = app.token(ADMIN);
+    let (s, v) = app.get("/admin/push/status", ADMIN).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["since"].as_str().is_some());
+    assert_eq!(v["accounts_with_devices"], 0);
+    assert_eq!(v["apns"]["configured"], true);
+    assert_eq!(v["apns"]["disabled_reason"], Value::Null);
+    assert_eq!(v["apns"]["environment"], "production");
+    assert_eq!(v["apns"]["topic"], "org.sauvbusard.app");
+    assert_eq!(v["fcm"]["project_id"], "sauvbusard-test");
+    assert_eq!(v["apns"]["last"], Value::Null);
+    assert_eq!(v["fcm"]["last_failure"], Value::Null);
+
+    let token = apns_token("a1", 1);
+    add_device(&app, &admin, "apns", &token).await;
+    add_device(&app, &admin, "fcm", &fcm_token("boom", 2)).await;
+    quiet(&app, &fake).await;
+    run_test(&app, &admin).await;
+    let (_, v) = app.get("/admin/push/status", ADMIN).await;
+    assert_eq!(v["accounts_with_devices"], 1);
+    assert_eq!(v["apns"]["devices"], 1);
+    assert_eq!(v["fcm"]["devices"], 1);
+    assert_eq!(v["apns"]["last"]["kind"], "test");
+    assert_eq!(v["apns"]["last"]["outcome"], "delivered");
+    assert_eq!(v["apns"]["last"]["http_status"], 200);
+    assert_eq!(v["apns"]["last_failure"], Value::Null);
+    assert_eq!(v["fcm"]["last_failure"]["outcome"], "failed");
+    assert_eq!(v["fcm"]["last_failure"]["http_status"], 503);
+    assert_eq!(v["fcm"]["last_failure"]["reason"], "UNAVAILABLE");
+    assert!(!v.to_string().contains(&token));
+
+    let (s, v) = app.get("/admin/push/status", ALICE).await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::FORBIDDEN, Some("forbidden"))
+    );
+    let (s, _, v) = app
+        .bearer(
+            Method::GET,
+            "/admin/push/status",
+            &app.token_without_mfa(ADMIN),
+            None,
+        )
+        .await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::FORBIDDEN, Some("mfa_enrolment_required"))
+    );
+
+    let (app, _fake, _) = push_app_with(false, false).await;
+    let (_, v) = app.get("/admin/push/status", ADMIN).await;
+    assert_eq!(v["apns"]["configured"], false);
+    assert!(
+        v["apns"]["disabled_reason"]
+            .as_str()
+            .unwrap()
+            .contains("APNS_KEY_P8")
+    );
+    assert_eq!(v["fcm"]["configured"], false);
+    assert_eq!(v["fcm"]["project_id"], Value::Null);
+}
+
+#[test]
+fn payloads_carry_type_route_thread_and_channel() {
+    let id = "01900000-0000-7000-8000-000000000999";
+    let message = Kind::AdminMessage {
+        id: id.into(),
+        title: "Titre".into(),
+        body: "Texte\nsuite".into(),
+    };
+    assert_eq!(
+        apns_payload(&message),
+        json!({
+            "aps": {
+                "alert": {"title": "Titre", "body": "Texte\nsuite"},
+                "sound": "default",
+                "thread-id": "messages",
+            },
+            "type": "admin_message",
+            "route": format!("/messages/{id}"),
+            "notification_id": id,
+        })
+    );
+    assert_eq!(
+        fcm::message("tok", &message),
+        json!({"message": {
+            "token": "tok",
+            "notification": {"title": "Titre", "body": "Texte\nsuite"},
+            "data": {"type": "admin_message", "route": format!("/messages/{id}"), "notification_id": id},
+            "android": {
+                "priority": "high",
+                "collapse_key": id,
+                "notification": {"tag": format!("message-{id}"), "channel_id": "admin_messages"},
+            },
+        }})
+    );
+    let body = "Notification de test : ce téléphone reçoit bien les notifications SauvBusard.";
+    assert_eq!(
+        apns_payload(&Kind::Test),
+        json!({
+            "aps": {
+                "alert": {"title": "SauvBusard", "body": body},
+                "sound": "default",
+                "thread-id": "test",
+            },
+            "type": "test",
+            "route": "/settings",
+        })
+    );
+    assert_eq!(
+        fcm::message("tok", &Kind::Test),
+        json!({"message": {
+            "token": "tok",
+            "notification": {"title": "SauvBusard", "body": body},
+            "data": {"type": "test", "route": "/settings"},
+            "android": {
+                "priority": "high",
+                "collapse_key": "test",
+                "notification": {"tag": "test", "channel_id": "admin_messages"},
+            },
+        }})
+    );
 }

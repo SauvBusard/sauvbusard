@@ -13,6 +13,7 @@ pub mod media;
 pub mod media_common;
 pub mod membership_card;
 pub mod nests;
+pub mod notifications;
 pub mod observations;
 pub mod photos;
 pub mod push_devices;
@@ -78,6 +79,22 @@ pub fn api(state: &AppState) -> Router<AppState> {
             "/me/push-devices",
             get(push_devices::list).post(push_devices::register),
         )
+        .route("/me/push-devices/test", post(push_devices::test))
+        .route(
+            "/me/notification-preferences",
+            get(notifications::get_preferences).patch(notifications::patch_preferences),
+        )
+        .route("/me/notifications", get(notifications::list_mine))
+        .route("/me/notifications/{id}", get(notifications::get_mine))
+        .route(
+            "/admin/notifications",
+            get(notifications::admin_list).post(notifications::admin_send),
+        )
+        .route(
+            "/admin/notifications/preview",
+            post(notifications::admin_preview),
+        )
+        .route("/admin/push/status", get(notifications::push_status))
         .route(
             "/me/push-devices/{id}",
             axum::routing::delete(push_devices::remove),

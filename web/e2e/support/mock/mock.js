@@ -35,6 +35,8 @@ export function buildState(opts = {}) {
     clock: 0,
     seq: 100000,
     territory: ['54', '55', '88'],
+    adminNotifications: [],
+    notificationCooldown: false,
   };
   return state;
 }
@@ -64,6 +66,7 @@ export const fixtures = {
 };
 
 const problemTitle = {
+  notification_duplicate: 'Message déjà envoyé', rate_limited: 'Trop de requêtes',
   outside_territory: 'Hors du territoire suivi', unauthorized: 'Authentification requise', field_day_exists: 'Journée déjà saisie', forbidden: 'Accès refusé', not_found: 'Introuvable', stale: 'Version périmée', validation: 'Données invalides',
   invalid_credentials: 'Identifiants invalides', refresh_invalid: 'Session expirée', mfa_invalid: 'Code invalide', internal: 'Erreur interne',
   account_suspended: 'Compte suspendu', account_rejected: 'Compte refusé', account_pending: 'Compte en attente', account_suspended: 'Compte suspendu', token_limit_reached: 'Limite de jetons atteinte', pseudonym_taken: 'Pseudonyme déjà pris', invalid_transition: 'Transition interdite',
@@ -1180,6 +1183,67 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       if (q.get('entity_type') && q.get('entity_type') !== 'export') return problem(422, 'validation');
       items = items.filter((e) => e.entity_type === 'export');
       return json(200, page(items, 50));
+    }
+    if (p === '/admin/push/status' && method === 'GET') {
+      if (!admin()) return;
+      const delivery = (kind, outcome, status, reason, at) => ({ at: new Date(BASE_NOW - at * 60000).toISOString(), kind, outcome, http_status: status, reason });
+      return json(200, {
+        since: new Date(BASE_NOW - 3 * 86400000).toISOString(),
+        accounts_with_devices: 2,
+        apns: { configured: false, disabled_reason: 'APNS_KEY_PATH absent', devices: 1, last: null, last_failure: null, environment: 'production', topic: 'org.sauvbusard.app' },
+        fcm: { configured: true, disabled_reason: null, devices: 2, last: delivery('admin_message', 'delivered', 200, null, 5), last_failure: delivery('test', 'gone', 404, 'UNREGISTERED', 90), project_id: 'sauvbusard-qa' },
+      });
+    }
+    const audienceError = () => {
+      const grades = body?.grades ?? [];
+      if (body?.audience === 'all' && grades.length) return 'grades';
+      if (body?.audience === 'grades' && (!grades.length || grades.length > 4 || new Set(grades).size !== grades.length || !grades.every((g) => GRADES.includes(g)))) return 'grades';
+      if (body?.audience !== 'all' && body?.audience !== 'grades') return 'audience';
+      return null;
+    };
+    const audienceAccounts = () => state.users.filter((u) => u.status === 'active' && !u.deletion_due_at && (body.audience === 'all' || body.grades.includes(u.role)));
+    if (p === '/admin/notifications/preview' && method === 'POST') {
+      if (!admin()) return;
+      const bad = audienceError();
+      if (bad) return problem(422, 'validation', undefined, { errors: [{ field: bad, message: 'invalid' }] });
+      const accounts = audienceAccounts().length;
+      return json(200, { targeted_accounts: accounts, devices_targeted: accounts });
+    }
+    if (p === '/admin/notifications' && method === 'GET') {
+      if (!admin()) return;
+      for (const n of state.adminNotifications) {
+        if (n.status !== 'sending') continue;
+        if (!n.listed) {
+          n.listed = true;
+          continue;
+        }
+        n.status = 'sent';
+        n.devices_delivered = n.devices_targeted - 1;
+        n.devices_failed = 1;
+        n.completed_at = now();
+      }
+      return json(200, page(state.adminNotifications.map(({ listed, ...n }) => n), 50));
+    }
+    if (p === '/admin/notifications' && method === 'POST') {
+      if (!admin()) return;
+      const stored = state.adminNotifications.find((n) => n.id === body?.id);
+      if (stored) return json(200, stored);
+      const title = String(body?.title ?? '').trim();
+      const text = String(body?.body ?? '').trim();
+      const errors = [];
+      if (!/^[0-9a-f-]{36}$/i.test(String(body?.id ?? ''))) errors.push({ field: 'id', message: 'must be a UUID' });
+      if (!title || title.length > 60 || /[\u0000-\u001f\u007f]/.test(title)) errors.push({ field: 'title', message: 'invalid' });
+      if (!text || text.length > 300 || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(text)) errors.push({ field: 'body', message: 'invalid' });
+      if (audienceError()) errors.push({ field: 'audience', message: 'invalid' });
+      if (errors.length) return problem(422, 'validation', undefined, { errors });
+      const sameGrades = (a) => JSON.stringify([...(a ?? [])].sort());
+      if (state.adminNotifications.some((n) => n.status !== 'interrupted' && n.title === title && n.body === text && n.audience === body.audience && sameGrades(n.grades) === sameGrades(body.grades))) return problem(409, 'notification_duplicate');
+      if (state.notificationCooldown) return send(429, { type: 'about:blank', title: problemTitle.rate_limited, status: 429, code: 'rate_limited' }, { 'retry-after': '60' });
+      const accounts = audienceAccounts().length;
+      const created = { id: body.id, title, body: text, audience: body.audience, grades: body.audience === 'all' ? [] : body.grades, author_id: current.id, author_pseudonym: current.pseudonym, created_at: now(), status: 'sending', targeted_accounts: accounts, devices_targeted: accounts, devices_delivered: 0, devices_failed: 0, completed_at: null };
+      state.adminNotifications.unshift(created);
+      state.notificationCooldown = true;
+      return json(202, created);
     }
     if (p === '/admin/territory' && (method === 'GET' || method === 'PUT')) {
       if (!admin()) return;

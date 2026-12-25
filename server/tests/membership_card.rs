@@ -163,7 +163,7 @@ async fn reference_exposes_the_card_policy() {
     ])
     .unwrap();
     assert!(defaults.config.registration_requires_membership_card);
-    assert_eq!(defaults.config.privacy_policy_version, "2026-12-24");
+    assert_eq!(defaults.config.privacy_policy_version, "2026-12-25");
 
     let app = required_app().await;
     let (s, _, v) = app.anon(Method::GET, "/reference", None).await;

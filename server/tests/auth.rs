@@ -15,7 +15,7 @@ async fn register_records_consent_and_logs_in() {
     assert_eq!(body["user"]["consent_required"], false);
     assert_eq!(
         body["user"]["accepted_privacy_policy_version"],
-        "2026-12-24"
+        "2026-12-25"
     );
     let token = body["access_token"].as_str().unwrap().to_string();
 
@@ -24,7 +24,7 @@ async fn register_records_consent_and_logs_in() {
         .await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(consents.as_array().unwrap().len(), 1);
-    assert_eq!(consents[0]["privacy_policy_version"], "2026-12-24");
+    assert_eq!(consents[0]["privacy_policy_version"], "2026-12-25");
 
     let (s, _, me) = app
         .send(Method::GET, "/api/v1/me", Some(&token), None)
@@ -49,7 +49,7 @@ async fn register_rejects_bad_input_and_duplicates() {
         .anon(
             Method::POST,
             "/auth/register",
-            Some(json!({"pseudonym": "user_c", "password": "short", "accepted_privacy_policy_version": "2026-12-24", "accepted_terms_version": "2026-12-21"})),
+            Some(json!({"pseudonym": "user_c", "password": "short", "accepted_privacy_policy_version": "2026-12-25", "accepted_terms_version": "2026-12-21"})),
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
@@ -84,7 +84,7 @@ async fn policy_change_requires_new_consent() {
     assert_eq!(login["user"]["consent_required"], true);
     assert_eq!(
         login["user"]["accepted_privacy_policy_version"],
-        "2026-12-24"
+        "2026-12-25"
     );
     let token = login["access_token"].as_str().unwrap().to_string();
 
@@ -93,7 +93,7 @@ async fn policy_change_requires_new_consent() {
             Method::POST,
             "/api/v1/me/consents",
             Some(&token),
-            Some(json!({"privacy_policy_version": "2026-12-24"})),
+            Some(json!({"privacy_policy_version": "2026-12-25"})),
         )
         .await;
     assert_eq!(
@@ -438,7 +438,7 @@ async fn reference_and_health_are_public() {
         r["data_controller"],
         "LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO)"
     );
-    assert_eq!(r["privacy_policy_version"], "2026-12-24");
+    assert_eq!(r["privacy_policy_version"], "2026-12-25");
     assert!(r.get("blur_grid_m").is_none());
     assert_eq!(r["wing_age_table"].as_array().unwrap().len(), 25);
     assert_eq!(
