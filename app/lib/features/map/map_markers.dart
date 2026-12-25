@@ -7,12 +7,13 @@ import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import 'map_cluster.dart';
 import 'map_keys.dart';
 import 'map_models.dart';
 import 'map_providers.dart';
 
 const markerBox = 48.0;
-const clusterBox = 52.0;
+const clusterBox = 58.0;
 
 @immutable
 class MapItem {
@@ -51,8 +52,7 @@ class MapGroup {
 List<MapGroup> groupMapItems(VisibleMap visible) {
   final groups = <String, List<MapItem>>{};
   void add(MapItem item) {
-    final key =
-        '${item.lat.toStringAsFixed(5)},${item.lon.toStringAsFixed(5)}';
+    final key = '${item.lat.toStringAsFixed(5)},${item.lon.toStringAsFixed(5)}';
     groups.putIfAbsent(key, () => []).add(item);
   }
 
@@ -140,7 +140,7 @@ Marker exactMarker(
             behavior: HitTestBehavior.opaque,
             onTap: () => onStack(group),
             child: Center(
-              child: SbClusterBubble(
+              child: MapClusterBubble(
                 count: group.items.length,
                 distribution: distribution,
               ),
@@ -196,7 +196,7 @@ Widget clusterBuilder(BuildContext context, List<Marker> markers) {
       count += 1;
     }
   }
-  return SbClusterBubble(
+  return MapClusterBubble(
     count: count,
     distribution: distribution,
     semanticLabel: t.map.marker.cluster(count: count),

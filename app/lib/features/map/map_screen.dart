@@ -38,6 +38,17 @@ const _noAnimation = AnimationsOptions(
   spiderfy: Duration.zero,
 );
 
+const _softAnimation = AnimationsOptions(
+  zoom: Duration(milliseconds: 280),
+  fitBound: Duration(milliseconds: 280),
+  centerMarker: Duration.zero,
+  spiderfy: Duration.zero,
+  fadeInCurve: Curves.easeOutCubic,
+  fadeOutCurve: Curves.easeOutCubic,
+  clusterExpandCurve: Curves.easeOutCubic,
+  clusterCollapseCurve: Curves.easeOutCubic,
+);
+
 const _positionColor = Color(0xFF1D5E86);
 
 final mapTileLayerProvider = Provider<Widget Function(Basemap)>(
@@ -312,12 +323,16 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   child: MarkerClusterLayerWidget(
                     key: ObjectKey(markers),
                     options: MarkerClusterLayerOptions(
-                      maxClusterRadius: 60,
+                      maxClusterRadius: 48,
                       size: const Size(clusterBox, clusterBox),
                       alignment: Alignment.center,
                       padding: const EdgeInsets.all(40),
                       maxZoom: 19,
-                      animationsOptions: _noAnimation,
+                      animationsOptions:
+                          (MediaQuery.maybeDisableAnimationsOf(context) ??
+                              false)
+                          ? _noAnimation
+                          : _softAnimation,
                       markers: markers,
                       builder: clusterBuilder,
                     ),
@@ -325,15 +340,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 ),
                 if (fix != null) ...[
                   if (fix.accuracyM != null)
-                    CircleLayer(
-                      circles: [
-                        CircleMarker(
-                          point: LatLng(fix.lat, fix.lon),
-                          radius: fix.accuracyM!,
-                          useRadiusInMeter: true,
-                          color: _positionColor.withValues(alpha: 0.12),
-                        ),
-                      ],
+                    IgnorePointer(
+                      child: CircleLayer(
+                        circles: [
+                          CircleMarker(
+                            point: LatLng(fix.lat, fix.lon),
+                            radius: fix.accuracyM!,
+                            useRadiusInMeter: true,
+                            color: _positionColor.withValues(alpha: 0.12),
+                          ),
+                        ],
+                      ),
                     ),
                   MarkerLayer(
                     markers: [
@@ -341,13 +358,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         point: LatLng(fix.lat, fix.lon),
                         width: 20,
                         height: 20,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: _positionColor,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: const Color(0xFFFFFFFF),
-                              width: 3,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: _positionColor,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFFFFFFFF),
+                                width: 3,
+                              ),
                             ),
                           ),
                         ),
@@ -433,10 +452,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         ),
         if (_legendOpen)
           Positioned.fill(
-            child: MapLegendPanel(
-              countText: countText,
-              onClose: _closeLegend,
-            ),
+            child: MapLegendPanel(countText: countText, onClose: _closeLegend),
           ),
         if (remote.hasError && !remote.hasValue)
           Positioned(

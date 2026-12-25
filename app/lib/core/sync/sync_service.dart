@@ -114,14 +114,18 @@ class SyncService implements SyncEngine {
       _again = true;
       return running;
     }
-    return _running = _loop().whenComplete(() => _running = null);
+    return _running = _loop();
   }
 
   Future<void> _loop() async {
-    do {
-      _again = false;
-      await _runOnce();
-    } while (_again && !_disposed);
+    try {
+      do {
+        _again = false;
+        await _runOnce();
+      } while (_again && !_disposed);
+    } finally {
+      _running = null;
+    }
   }
 
   Future<void> _runOnce() async {

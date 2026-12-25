@@ -375,6 +375,29 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('a marker under my position dot still opens its popup', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final location = FakeLocationService(
+      position: const GeoFix(lat: 48.69, lon: 6.0, accuracyM: 8),
+    );
+    await tester.pumpWidget(
+      appWith(
+        db,
+        _online,
+        extra: [locationServiceProvider.overrideWithValue(location)],
+      ),
+    );
+    await settle(tester);
+    await tapKey(tester, MapKeys.myLocation);
+    await tester.tapAt(tester.getCenter(qa(MapKeys.view)));
+    await settle(tester);
+    expect(qa(MapKeys.popup), findsOneWidget);
+    await disposeApp(tester);
+  });
+
   testWidgets(
     'join screen shows distance, bearing and opens external navigation',
     (tester) async {

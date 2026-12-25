@@ -35,7 +35,7 @@ final syncPhaseProvider = NotifierProvider<SyncPhaseNotifier, SyncPhase>(
 final syncAutoStartProvider = Provider<bool>((ref) => true);
 
 final syncDebounceProvider = Provider<Duration>(
-  (ref) => const Duration(seconds: 5),
+  (ref) => const Duration(seconds: 1),
 );
 
 void showSyncNotice(SyncNotice notice) {
@@ -115,5 +115,14 @@ final syncCoordinatorProvider = Provider<void>((ref) {
 
 final syncStatusProvider = StreamProvider<int>((ref) {
   ref.watch(syncCoordinatorProvider);
-  return ref.watch(outboxDaoProvider).watchCount();
+  final db = ref.watch(appDatabaseProvider);
+  return db
+      .customSelect(
+        'SELECT (SELECT COUNT(*) FROM outbox) + '
+        '(SELECT COUNT(*) FROM photos_local WHERE uploaded_at IS NULL AND deleted_at IS NULL) + '
+        '(SELECT COUNT(*) FROM videos_local WHERE ready_at IS NULL AND deleted_at IS NULL) AS n',
+        readsFrom: {db.outbox, db.photosLocal, db.videosLocal},
+      )
+      .watchSingle()
+      .map((row) => row.read<int>('n'));
 });

@@ -76,10 +76,8 @@ class MapFiltersNotifier extends Notifier<MapFilters> {
     unawaited(ref.read(kvDaoProvider).setPref(prefMapBasemap, value.name));
   }
 
-  void reset() => state = MapFilters(
-    basemap: state.basemap,
-    sectors: state.sectors,
-  );
+  void reset() =>
+      state = MapFilters(basemap: state.basemap, sectors: state.sectors);
 }
 
 final mapFiltersProvider = NotifierProvider<MapFiltersNotifier, MapFilters>(
@@ -101,6 +99,12 @@ class RemoteMapNotifier extends AsyncNotifier<MapData> {
       if (previous?.value == false && next.value == true) refresh();
       if (previous?.value == true && next.value == false) showCached();
     });
+    var pending = 0;
+    final outbox = ref.read(outboxDaoProvider).watchCount().listen((count) {
+      if (pending > 0 && count == 0) refresh();
+      pending = count;
+    });
+    ref.onDispose(outbox.cancel);
     return _load();
   }
 
@@ -224,8 +228,9 @@ class RemoteMapNotifier extends AsyncNotifier<MapData> {
 
 final remoteMapProvider = AsyncNotifierProvider<RemoteMapNotifier, MapData>(
   RemoteMapNotifier.new,
-  retry: (count, error) =>
-      isMembershipDenial(error) ? null : ProviderContainer.defaultRetry(count, error),
+  retry: (count, error) => isMembershipDenial(error)
+      ? null
+      : ProviderContainer.defaultRetry(count, error),
 );
 
 final localMapObservationsProvider = StreamProvider<List<Observation>>(
@@ -236,6 +241,18 @@ final localMapNestsProvider = StreamProvider<List<Nest>>(
   (ref) => ref.watch(nestsDaoProvider).watchLiveNests(),
 );
 
+final locallyDeletedIdsProvider = StreamProvider<Set<String>>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final query = db.customSelect(
+    'SELECT id FROM observations WHERE deleted_at IS NOT NULL '
+    'UNION SELECT id FROM nests WHERE deleted_at IS NOT NULL',
+    readsFrom: {db.observations, db.nests},
+  );
+  return query.watch().map(
+    (rows) => {for (final r in rows) r.read<String>('id')},
+  );
+});
+
 final mapDataProvider = Provider<MapData>((ref) {
   final remote = ref.watch(remoteMapProvider).value ?? const MapData();
   final localObservations =
@@ -243,16 +260,18 @@ final mapDataProvider = Provider<MapData>((ref) {
   final localNests = ref.watch(localMapNestsProvider).value ?? const <Nest>[];
   final localObservationIds = {for (final o in localObservations) o.id};
   final localNestIds = {for (final n in localNests) n.id};
+  final deleted =
+      ref.watch(locallyDeletedIdsProvider).value ?? const <String>{};
   return MapData(
     observations: [
       for (final o in localObservations) MapObservation.fromRow(o),
       for (final o in remote.observations)
-        if (!localObservationIds.contains(o.id)) o,
+        if (!localObservationIds.contains(o.id) && !deleted.contains(o.id)) o,
     ],
     nests: [
       for (final n in localNests) MapNest.fromRow(n),
       for (final n in remote.nests)
-        if (!localNestIds.contains(n.id)) n,
+        if (!localNestIds.contains(n.id) && !deleted.contains(n.id)) n,
     ],
     sectors: remote.sectors,
     fetchedAt: remote.fetchedAt,

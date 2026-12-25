@@ -128,7 +128,7 @@ export function resolveMissing(id: string): ImageData | null {
   if (kind === 'nest' && a && (b === 'light' || b === 'dark')) return markerIcon(nestMarker(a, b));
   if (kind === 'obs' && a && (b === 'light' || b === 'dark')) return markerIcon(observationMarker(a, b));
   if (kind === 'count' && a && (b === 'light' || b === 'dark')) {
-    return textIcon(a, { color: b === 'light' ? '#ffffff' : '#0F1A21', size: 12 });
+    return textIcon(a, { color: b === 'light' ? '#ffffff' : '#0F1A21', size: 14 });
   }
   return null;
 }
