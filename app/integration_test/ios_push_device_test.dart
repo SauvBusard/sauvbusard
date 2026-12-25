@@ -152,11 +152,10 @@ void main() {
       });
 
       await qaStep(tester, 'IOSPUSH.03', 'Message d\'administrateur : appui, écran du message', () async {
-        final admin = await adminApi(tester);
         final id = uuid4();
         final title = 'Message iOS ${uniqueRun()}';
         final body = 'Texte du message $title';
-        final (status, _) = await admin.raw(tester, 'POST', '/api/v1/admin/notifications', json: {
+        final (status, _) = await api.raw(tester, 'POST', '/api/v1/admin/notifications', json: {
           'id': id,
           'title': title,
           'body': body,
