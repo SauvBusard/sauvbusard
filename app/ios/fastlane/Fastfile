@@ -87,7 +87,7 @@ platform :ios do
         skip_binary_upload: true,
         skip_screenshots: true,
         submit_for_review: true,
-        automatic_release: false,
+        automatic_release: true,
         reject_if_possible: true,
         submission_information: { add_id_info_uses_idfa: false },
         run_precheck_before_submit: false,

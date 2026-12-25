@@ -61,7 +61,7 @@ Le workflow « Pages » publie `site/` (accueil, politique de confidentialité, 
 | `notes` | notes de version affichées aux testeurs sur Google Play (500 caractères au plus) ; vide : texte générique |
 | `play_track` | `alpha` (par défaut : envoi sur Google Play en tests internes, puis promotion vers le canal de test fermé), `internal` (tests internes ; ignoré avec un avertissement tant que le secret `PLAY_SERVICE_ACCOUNT_JSON` manque) ou `none` |
 | `upload_testflight` | coché : envoi du build signé à TestFlight |
-| `app_store_review` | coché : une fois le build traité par Apple, il est distribué aux groupes TestFlight (`TESTFLIGHT_GROUPS`, par défaut `Famille` ; le groupe interne reçoit déjà chaque build automatiquement et Apple refuse qu'on le lui assigne) puis la version est soumise à l'examen de l'App Store ; la mise en vente après validation reste manuelle. Le travail tourne sur Linux (`ios-store.yml`) et se relance seul pour un build déjà envoyé : `gh workflow run ios-store.yml -f version=X.Y.Z -f build=N` |
+| `app_store_review` | coché : une fois le build traité par Apple, il est distribué aux groupes TestFlight (`TESTFLIGHT_GROUPS`, par défaut `Famille` ; le groupe interne reçoit déjà chaque build automatiquement et Apple refuse qu'on le lui assigne) puis la version est soumise à l'examen de l'App Store ; la version est mise en vente automatiquement dès qu'Apple la valide. Le travail tourne sur Linux (`ios-store.yml`) et se relance seul pour un build déjà envoyé : `gh workflow run ios-store.yml -f version=X.Y.Z -f build=N` |
 | `github_release` | coché : création de la GitHub Release `vX.Y.Z` et de la PR de la source SideStore |
 | `prerelease` | coché : release marquée « pre-release » (ignorée par Obtainium par défaut) |
 
