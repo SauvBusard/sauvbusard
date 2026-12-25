@@ -668,3 +668,11 @@ The last line needs S merged.
 - Serveur : `POST /me/push-devices/test` vérifie les appareils (409 `no_push_device`) avant la limite de 30 s, pour qu'un 409 ne consomme pas la fenêtre.
 - Serveur : `docs/api/openapi.yaml` ajoute `notification_preferences`, `push_devices` et `admin_notifications_authored` à `MeExport` ; la description de `setRole` ne dit plus que quitter `admin` supprime les appareils.
 - Serveur : `fcm::message(token, &Kind)` remplace l'ancien `fcm::message(token, title, body, route, pending)` ; `apns::send` reçoit `collapse_id`.
+Branche `feat/notifications-web` (agent W).
+
+- `Confirm.svelte` gagne une prop facultative `confirmTestid` (défaut `admin.confirm`) pour que le bouton de confirmation du message porte `admin.messages.send`. « Aperçu » (`admin.messages.preview`) ouvre directement la confirmation, qui contient la carte du message (`admin.messages.preview.card`) et les nombres (`admin.messages.preview.counts`) : il n'y a pas d'étape d'aperçu séparée avant la confirmation.
+- Historique : pages de 20 messages (`limit=20`), tableau simple (pas de `DataTable`), pour rester sous le budget du chunk Administration.
+- Message d'erreur `rate_limited` du site (`adminMessage`) : « Un message vient d'être envoyé : patientez une minute avant d'en envoyer un autre. »
+- `docs/privacy.md` : l'entrée pour la version `2026-12-25` est l'élément 15 (l'élément 14 existait déjà pour `2026-12-24`) ; `docs/architecture.md` : défaut `PRIVACY_POLICY_VERSION` passé à `2026-12-25`.
+- `docs/qa/parcours.md` : les étapes P60.1 à 12 et P84.1 à 7 sont rédigées d'après le plan sans avoir vu les tests de l'agent A ; `app/integration_test/p60_push_test.dart` et `p84_admin_messages_test.dart` doivent porter exactement ces numéros d'étape (P60.01 à P60.12, P84.01 à P84.07) et ces clés, sinon aligner le livre au merge. P85 : 13 lignes, une par test de `server/tests/notifications.rs`, dans l'ordre du plan.
+- `docs/install/sidestore.md` : la note « pas de notifications push » est reformulée (build re-signé : jeton refusé par Apple) ; pas de fichier sous `store/sidestore/`.

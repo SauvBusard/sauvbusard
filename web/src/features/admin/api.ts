@@ -91,6 +91,60 @@ export interface AdminHealth {
   backup: { source: 'litestream_metrics' | 'unknown'; last_replicated_at: string | null };
 }
 
+export type PushOutcome = 'delivered' | 'gone' | 'failed';
+export type MessageStatus = 'sending' | 'sent' | 'interrupted';
+export type MessageAudience = 'all' | 'grades';
+
+export interface PushDelivery {
+  at: string;
+  kind: 'registration_pending' | 'admin_message' | 'test';
+  outcome: PushOutcome;
+  http_status: number | null;
+  reason: string | null;
+}
+
+export interface PushServiceStatus {
+  configured: boolean;
+  disabled_reason: string | null;
+  devices: number;
+  last: PushDelivery | null;
+  last_failure: PushDelivery | null;
+}
+
+export interface PushStatus {
+  since: string;
+  accounts_with_devices: number;
+  apns: PushServiceStatus & { environment: 'production' | 'sandbox'; topic: string };
+  fcm: PushServiceStatus & { project_id: string | null };
+}
+
+export interface MessageAudienceInput {
+  audience: MessageAudience;
+  grades?: Role[];
+}
+
+export interface AdminNotification {
+  id: string;
+  title: string;
+  body: string;
+  audience: MessageAudience;
+  grades: Role[];
+  author_id: string | null;
+  author_pseudonym: string | null;
+  created_at: string;
+  status: MessageStatus;
+  targeted_accounts: number;
+  devices_targeted: number;
+  devices_delivered: number;
+  devices_failed: number;
+  completed_at: string | null;
+}
+
+export interface AdminNotificationPreview {
+  targeted_accounts: number;
+  devices_targeted: number;
+}
+
 export interface TrashItem {
   type: TrashType;
   id: string;
@@ -230,6 +284,14 @@ export const getTerritory = (departements?: string[], signal?: AbortSignal) =>
   api<TerritoryView>('/admin/territory', { query: departements ? { departements: departements.join(',') } : {}, signal });
 export const putTerritory = (departements: string[]) => api<TerritoryView>('/admin/territory', { method: 'PUT', body: { departements } });
 
+export const getPushStatus = (signal?: AbortSignal) => api<PushStatus>('/admin/push/status', { signal });
+export const getAdminNotifications = (cursor?: string | null, signal?: AbortSignal) =>
+  api<Page<AdminNotification>>('/admin/notifications', { query: { limit: 20, cursor }, signal });
+export const previewAdminNotification = (audience: MessageAudienceInput, signal?: AbortSignal) =>
+  api<AdminNotificationPreview>('/admin/notifications/preview', { method: 'POST', body: audience, signal });
+export const sendAdminNotification = (input: MessageAudienceInput & { id: string; title: string; body: string }) =>
+  api<AdminNotification>('/admin/notifications', { method: 'POST', body: input });
+
 export const BULK_PAGE = 200;
 
 export function adminMessage(error: unknown): string {
@@ -240,6 +302,8 @@ export function adminMessage(error: unknown): string {
   if (code === 'validation') return (error as Error).message && (error as Error).message !== 'HTTP 422' ? (error as Error).message : 'Cette action n’est pas possible dans l’état actuel.';
   if (code === 'geo_unavailable') return 'Le service des contours officiels (geo.api.gouv.fr) ne répond pas. Réessayez dans un instant, ou dessinez la zone sur la carte.';
   if (code === 'not_found') return 'Élément introuvable : il a peut-être déjà été traité.';
+  if (code === 'notification_duplicate') return 'Ce message a déjà été envoyé dans les dernières 24 heures.';
+  if (code === 'rate_limited') return 'Un message vient d’être envoyé : patientez une minute avant d’en envoyer un autre.';
   if (code === 'network') return 'Connexion impossible au serveur.';
   if (code === 'outside_territory') return `${(error as { problem?: { detail?: string } }).problem?.detail ?? 'Hors du territoire suivi'}. Choisissez des départements ou des communes du territoire, ou étendez-le dans « Territoire suivi ».`;
   return 'Une erreur est survenue. Réessayez.';
@@ -311,3 +375,5 @@ export const EVENT_SHORT: Record<string, string> = {
   territory_updated: 'Territoire suivi modifié',
 };
 export const TARGET_LABEL: Record<string, string> = { user: 'Compte', sector: 'Secteur', territory: 'Territoire suivi', ...TYPE_LABEL };
+
+export const MESSAGE_STATUS_LABEL: Record<MessageStatus, string> = { sending: 'Envoi en cours', sent: 'Envoyé', interrupted: 'Interrompu' };
