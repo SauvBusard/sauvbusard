@@ -74,8 +74,8 @@ void main() {
 
       await _launch(tester);
       final ready = File('$_dir/server-ready');
-      final serverDeadline = DateTime.now().add(const Duration(minutes: 12));
-      while (!ready.existsSync() && DateTime.now().isBefore(serverDeadline)) {
+      final serverDeadline = DateTime.now().add(const Duration(minutes: 6));
+      while (!ready.existsSync() && !File('$_dir/server-failed').existsSync() && DateTime.now().isBefore(serverDeadline)) {
         await tester.pump(const Duration(milliseconds: 500));
       }
       expect(ready.existsSync(), isTrue, reason: 'serveur local');

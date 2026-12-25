@@ -57,7 +57,7 @@ fi
 unset APNS_KEY_P8_BASE64
 
 bring_up_server() {
-  cargo build --locked --manifest-path "$root/server/Cargo.toml" >"$out/cargo.log" 2>&1 || { echo "cargo build failed"; return 1; }
+  env -u DATABASE_URL cargo build --locked --manifest-path "$root/server/Cargo.toml" >"$out/cargo.log" 2>&1 || return 1
   node "$root/qa/seed/build.mjs" --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --out "$work/seed" >/dev/null || return 1
   ln -s "$root/qa/seed/images" "$work/seed/images"
   "$server_bin" migrate >"$out/server.log" 2>&1 || return 1
@@ -104,7 +104,7 @@ fi
 ) >"$out/flutter-test.log" 2>&1 &
 flutter_pid=$!
 pids+=("$flutter_pid")
-bring_up_server &
+( bring_up_server || touch "$dir/server-failed" ) &
 pids+=("$!")
 
 (
@@ -120,14 +120,21 @@ pids+=("$!")
 for _ in $(seq 1 1500); do
   grep -q "Xcode build done" "$out/flutter-test.log" 2>/dev/null && break
   kill -0 "$flutter_pid" 2>/dev/null || break
+  [ -f "$dir/server-failed" ] && break
   sleep 1
 done
+if [ -f "$dir/server-failed" ]; then
+  tail -30 "$out/cargo.log" "$out/server.log" 2>/dev/null
+  fail "local server did not come up"
+  exit 1
+fi
 touch "$dir/watch-go"
 
 wait_for() {
   local file="$1" end=$((SECONDS + $2))
   while [ "$SECONDS" -lt "$end" ]; do
     [ -f "$file" ] && return 0
+    [ -f "$dir/server-failed" ] && return 1
     kill -0 "$flutter_pid" 2>/dev/null || { [ -f "$file" ] && return 0; return 1; }
     sleep 1
   done
