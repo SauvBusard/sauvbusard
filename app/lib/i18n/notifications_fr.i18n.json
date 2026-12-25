@@ -1,0 +1,21 @@
+{
+  "invite": {
+    "message": "Activez les notifications pour recevoir les messages de l'association sur ce téléphone.",
+    "enable": "Activer",
+    "dismiss": "Non merci"
+  },
+  "messages": {
+    "title": "Messages reçus",
+    "intro": "Messages envoyés par les administrateurs au cours des 90 derniers jours.",
+    "empty": "Aucun message",
+    "empty_hint": "Les messages des administrateurs apparaîtront ici.",
+    "error": "Impossible de charger les messages.",
+    "offline": "Connexion requise",
+    "offline_hint": "Réseau indisponible : les messages ne se lisent qu'en ligne."
+  },
+  "message": {
+    "title": "Message",
+    "not_found": "Ce message n'existe plus ou date de plus de 90 jours.",
+    "received_on": "Reçu le $date"
+  }
+}

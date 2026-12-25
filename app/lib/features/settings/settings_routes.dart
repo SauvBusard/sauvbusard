@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import '../feedback/feedback_screen.dart';
 import '../field_days/field_days_routes.dart';
 import '../glossary/glossary_screen.dart';
+import '../notifications/message_screen.dart';
+import '../notifications/messages_screen.dart';
 import '../onboarding/tutorial_screen.dart';
 import 'about_screen.dart';
 import 'blocked_screen.dart';
@@ -36,6 +38,11 @@ List<RouteBase> settingsRoutes() => [
   _page('/settings/tutorial', (_, _) => const TutorialScreen()),
   _page('/settings/glossary', (_, _) => const GlossaryScreen()),
   _page('/settings/feedback', (_, _) => const FeedbackScreen()),
+  _page('/settings/messages', (_, _) => const MessagesScreen()),
+  _page(
+    '/settings/messages/:id',
+    (_, state) => MessageScreen(id: state.pathParameters['id']!),
+  ),
   _page('/about', (_, _) => const AboutScreen()),
   ...trashRoutes(),
   ...fieldDaysRoutes(),

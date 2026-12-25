@@ -251,15 +251,14 @@
     "viewer_failed": "Impossible d'afficher la carte."
   },
   "push": {
-    "title": "Notifications d'inscription",
-    "hint": "Une alerte sur ce téléphone à chaque nouvelle demande de compte",
+    "title": "Sur ce téléphone",
+    "hint": "Recevoir les notifications de SauvBusard sur ce téléphone",
     "status_off": "Désactivées",
     "status_registering": "Activation en cours…",
-    "status_active": "Activées : vous êtes prévenu à chaque nouvelle demande d'inscription.",
+    "status_active": "Activées : ce téléphone reçoit les notifications cochées ci-dessous.",
     "status_permission_denied": "Les notifications sont refusées pour SauvBusard. Autorisez-les dans les réglages du téléphone.",
     "status_unavailable": "Notifications indisponibles dans cette version de l'app.",
     "status_limit_reached": "Dix appareils reçoivent déjà ces notifications. Désactivez-les sur un ancien appareil, puis réessayez.",
-    "status_forbidden": "Réservé aux administrateurs actifs.",
     "status_failed": "Le serveur n'a pas pu enregistrer ce téléphone. Vérifiez la connexion, puis réessayez.",
     "open_settings": "Ouvrir les réglages",
     "retry": "Réessayer"
@@ -271,5 +270,24 @@
   "diagnostic_copy": "Copier",
   "diagnostic_copy_hint": "Copie le journal pour le coller dans un message",
   "diagnostic_copied": "Journal copié",
-  "diagnostic_link": "Diagnostic"
+  "diagnostic_link": "Diagnostic",
+  "notifications": {
+    "section": "Notifications",
+    "kind_registrations": "Demandes d'inscription",
+    "kind_registrations_hint": "Une alerte à chaque nouvelle demande de compte à valider",
+    "kind_messages": "Messages de l'association",
+    "kind_messages_hint": "Les messages envoyés par les administrateurs",
+    "kinds_error": "Impossible de lire ou d'enregistrer ces réglages. Réessayez.",
+    "test": "Envoyer une notification de test",
+    "test_hint": "Vérifie que ce téléphone reçoit bien les notifications",
+    "test_delivered": "Notification envoyée : elle doit arriver dans quelques secondes.",
+    "test_disabled": "Le service de notification de cette plateforme n'est pas configuré sur le serveur.",
+    "test_failed": "Le service de notifications n'a pas pu acheminer la notification ($reason). Réessayez plus tard.",
+    "test_gone": "Ce téléphone n'était plus enregistré. Touchez Réessayer pour l'enregistrer de nouveau.",
+    "test_no_device": "Aucun appareil n'est enregistré. Activez les notifications sur ce téléphone.",
+    "test_rate_limited": "Un test vient d'être envoyé. Patientez 30 secondes avant d'en demander un autre.",
+    "test_error": "Le test n'a pas pu être envoyé. Vérifiez la connexion, puis réessayez.",
+    "received": "Messages reçus",
+    "received_hint": "Les messages des administrateurs des 90 derniers jours"
+  }
 }

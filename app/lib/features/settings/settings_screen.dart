@@ -17,9 +17,9 @@ import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../feedback/feedback_entry.dart';
 import '../field_days/field_days_keys.dart';
+import '../notifications/notifications_section.dart';
 import '../onboarding/onboarding_keys.dart';
 import 'membership_card_screen.dart';
-import 'push_settings_row.dart';
 import 'settings_keys.dart';
 import 'settings_page.dart';
 
@@ -169,6 +169,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
+          if (pushEligible(user)) const NotificationsSection(),
           if (user?.isAdmin ?? false)
             SettingsGroup(
               title: s.section_admin,
@@ -181,8 +182,6 @@ class SettingsScreen extends ConsumerWidget {
                   chevron: true,
                   onTap: () => context.push('/admin'),
                 ),
-                if (ref.watch(pushControllerProvider.select((p) => p.available)))
-                  const PushSettingsRow(),
               ],
             ),
           SettingsGroup(

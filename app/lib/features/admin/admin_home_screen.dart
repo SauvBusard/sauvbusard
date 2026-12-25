@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../notifications/notifications_keys.dart';
 import '../settings/settings_page.dart';
 import 'admin_common.dart';
 import 'admin_keys.dart';
@@ -71,6 +72,14 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             subtitle: a.users_hint,
             chevron: true,
             onTap: () => _open('/admin/users'),
+          ),
+          SbListRow(
+            qaKey: NotificationsKeys.adminEntry,
+            leading: const Icon(Icons.campaign_outlined),
+            title: a.messages.entry,
+            subtitle: a.messages.entry_hint,
+            chevron: true,
+            onTap: () => _open('/admin/messages'),
           ),
         ],
       ),

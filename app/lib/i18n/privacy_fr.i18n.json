@@ -26,6 +26,10 @@
       "body": "Pour vérifier que vous êtes adhérent de la LPO, vous joignez une photo de votre carte d'adhérent à l'inscription. Elle est compressée sur votre appareil, sans position GPS. Seuls vous et les administrateurs de l'association la voient ; chaque consultation par un administrateur est enregistrée. Base légale : intérêt légitime (réserver l'accès aux positions des nids aux adhérents). Elle est conservée tant que votre compte existe et effacée à sa suppression ; une carte remplacée est effacée aussitôt."
     },
     {
+      "title": "Notifications",
+      "body": "Si vous activez les notifications sur un téléphone, le serveur enregistre le jeton de ce téléphone, fourni par Apple ou Google, pour vous envoyer des alertes ; vous pouvez les désactiver à tout moment dans les réglages. Les administrateurs peuvent envoyer des messages aux membres : ils sont conservés 90 jours avec leur auteur et leur audience, et vous pouvez les relire dans Messages reçus. Apple et Google acheminent les notifications, qui ne contiennent aucune donnée personnelle. Base légale : intérêt légitime."
+    },
+    {
       "title": "Conservation",
       "body": "Les comptes inactifs depuis trois ans sont supprimés et leurs observations anonymisées. Les éléments supprimés sont effacés définitivement après 90 jours. La carte d'adhérent est conservée tant que le compte existe."
     },

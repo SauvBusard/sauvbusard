@@ -14,6 +14,7 @@ import '../core/ui/offline_strip.dart';
 import '../core/ui/sync_status_chip.dart';
 import '../core/ui/ui.dart';
 import '../features/capture/capture_keys.dart';
+import '../features/notifications/push_invite_notice.dart';
 import '../features/onboarding/first_steps.dart';
 import '../features/settings/membership_card_banner.dart';
 import '../features/settings/security_banner.dart';
@@ -262,7 +263,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ],
                 ),
                 SbNoticeStack(
-                  notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _updateNotice(), _adminNotice(user)],
+                  notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _updateNotice(), _adminNotice(user), pushInviteNoticeFor(ref, onMap: _onMap)],
                 ),
                 if (_onMap) const FirstStepsBanner(),
                 Expanded(child: widget.child),
