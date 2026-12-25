@@ -676,3 +676,13 @@ Branche `feat/notifications-web` (agent W).
 - `docs/privacy.md` : l'entrée pour la version `2026-12-25` est l'élément 15 (l'élément 14 existait déjà pour `2026-12-24`) ; `docs/architecture.md` : défaut `PRIVACY_POLICY_VERSION` passé à `2026-12-25`.
 - `docs/qa/parcours.md` : les étapes P60.1 à 12 et P84.1 à 7 sont rédigées d'après le plan sans avoir vu les tests de l'agent A ; `app/integration_test/p60_push_test.dart` et `p84_admin_messages_test.dart` doivent porter exactement ces numéros d'étape (P60.01 à P60.12, P84.01 à P84.07) et ces clés, sinon aligner le livre au merge. P85 : 13 lignes, une par test de `server/tests/notifications.rs`, dans l'ordre du plan.
 - `docs/install/sidestore.md` : la note « pas de notifications push » est reformulée (build re-signé : jeton refusé par Apple) ; pas de fichier sous `store/sidestore/`.
+### App (agent A)
+
+- Contrat serveur : aucun écart.
+- Le test de notification passe par `PushController.sendTest()` (il doit oublier l'appareil `gone`), pas par `NotificationsRepository`.
+- `PushState.invitable` porte l'invitation ; `pushInviteNoticeFor(ref, onMap:)` prend l'indicateur « sur la carte » en paramètre.
+- `ApiClient.patch` ajouté ; `pushPlatformProvider` ne renvoie plus `FakePushPlatform` sous `fakeDevice` (sinon l'invitation apparaît sur la carte dans tous les tests et scénarios QA) : P60 et P84 l'injectent explicitement.
+- Public d'un message dans l'app : « Tout le monde » = aucun grade coché (interrupteur non décochable seul) ; l'aperçu est donc actif sans grade, contrairement à P84.3 du livre.
+- Texte du résultat `disabled` : « Le service de notification de cette plateforme n'est pas configuré sur le serveur. »
+- P60.11 crée un message (admin_dan, API) et P84.01 attend un historique vide : à exécuter sur un serveur QA neuf par scénario, ou retirer l'attente « vide ».
+- P84.06 suppose que le doublon (409) est contrôlé avant le délai de 60 s (429).
