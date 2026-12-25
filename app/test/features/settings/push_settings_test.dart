@@ -4,6 +4,7 @@ import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/push/push_controller.dart';
 import 'package:sauvbusard/core/push/push_platform.dart';
+import 'package:sauvbusard/features/notifications/notifications_keys.dart';
 import 'package:sauvbusard/features/settings/settings_keys.dart';
 
 import '../../core/push/push_support.dart';
@@ -39,15 +40,122 @@ void main() {
     ).open(tester, '/settings');
   }
 
-  appTest('the row is hidden for a non-admin', (tester) async {
+  appTest('the section is shown to an observer, without the registrations kind', (tester) async {
+    server.admin = false;
     await open(tester, session: const SessionSignedIn(testUser));
-    expect(qa(SettingsKeys.push), findsNothing);
+    expect(qa(NotificationsKeys.section), findsOneWidget);
+    await tapQa(tester, SettingsKeys.pushToggle);
+    await settle(tester);
+    expect(qa(NotificationsKeys.kindMessages), findsOneWidget);
+    expect(qa(NotificationsKeys.kindRegistrations), findsNothing);
   });
 
-  appTest('the row is hidden where push is unsupported', (tester) async {
+  appTest('the section is hidden for a pending account', (tester) async {
+    server.me = pendingMember;
+    await open(tester, session: SessionSignedIn(pendingMember));
+    expect(qa(NotificationsKeys.section), findsNothing);
+  });
+
+  appTest('where push is unsupported only the received messages remain', (tester) async {
     await open(tester, platform: false);
     expect(qa(SettingsKeys.security), findsOneWidget);
     expect(qa(SettingsKeys.push), findsNothing);
+    expect(qa(NotificationsKeys.received), findsOneWidget);
+  });
+
+  appTest('kinds appear when enabled and each switch is saved', (tester) async {
+    await open(tester);
+    expect(qa(NotificationsKeys.kindMessages), findsNothing);
+    await tapQa(tester, SettingsKeys.pushToggle);
+    await settle(tester);
+    expect(qa(NotificationsKeys.kindRegistrations), findsOneWidget);
+    expect(qa(NotificationsKeys.kindMessages), findsOneWidget);
+
+    await tapQa(tester, NotificationsKeys.kindRegistrations);
+    await settle(tester);
+    expect(server.prefs['registrations'], isFalse);
+    expect(server.prefs['messages'], isTrue);
+    expect(qa(NotificationsKeys.kindsError), findsNothing);
+  });
+
+  appTest('a failed preference read or save shows an error', (tester) async {
+    server.failPrefs = true;
+    await open(tester);
+    await tapQa(tester, SettingsKeys.pushToggle);
+    await settle(tester);
+    expect(qa(NotificationsKeys.kindsError), findsOneWidget);
+    expect(qa(NotificationsKeys.kindMessages), findsNothing);
+  });
+
+  appTest('the test button reports the outcome', (tester) async {
+    await open(tester);
+    expect(qa(NotificationsKeys.test), findsNothing);
+    await tapQa(tester, SettingsKeys.pushToggle);
+    await settle(tester);
+
+    await tapQa(tester, NotificationsKeys.test);
+    await settle(tester);
+    expect(_text(tester, NotificationsKeys.testResult), startsWith('Notification envoyée'));
+
+    server
+      ..testOutcome = 'disabled'
+      ..testReason = 'service_disabled';
+    await tapQa(tester, NotificationsKeys.test);
+    await settle(tester);
+    expect(_text(tester, NotificationsKeys.testResult), contains('pas configuré'));
+
+    server
+      ..testOutcome = 'failed'
+      ..testReason = 'unreachable';
+    await tapQa(tester, NotificationsKeys.test);
+    await settle(tester);
+    expect(_text(tester, NotificationsKeys.testResult), contains('unreachable'));
+
+    server.testRateLimited = true;
+    await tapQa(tester, NotificationsKeys.test);
+    await settle(tester);
+    expect(_text(tester, NotificationsKeys.testResult), contains('30 secondes'));
+  });
+
+  appTest('a gone device is reported and offers a retry', (tester) async {
+    await open(tester);
+    await tapQa(tester, SettingsKeys.pushToggle);
+    await settle(tester);
+    server.testOutcome = 'gone';
+    await tapQa(tester, NotificationsKeys.test);
+    await settle(tester);
+    expect(_text(tester, NotificationsKeys.testResult), contains('Réessayer'));
+    expect(qa(SettingsKeys.pushRetry), findsOneWidget);
+    expect(qa(NotificationsKeys.test), findsNothing);
+
+    server.testOutcome = 'delivered';
+    await tapQa(tester, SettingsKeys.pushRetry);
+    await settle(tester);
+    expect(_text(tester, SettingsKeys.pushStatus), startsWith('Activées'));
+  });
+
+  appTest('received messages open from the settings', (tester) async {
+    server.inbox.add({
+      'id': '018f0000-0000-7000-8000-00000000aa01',
+      'title': 'Réunion de printemps',
+      'body': 'Rendez-vous samedi à la maison de la nature.',
+      'created_at': '2026-12-24T09:00:00Z',
+    });
+    await open(tester);
+    await tapQa(tester, NotificationsKeys.received);
+    await settle(tester);
+    expect(qa(NotificationsKeys.messagesScreen), findsOneWidget);
+    await tapQa(tester, NotificationsKeys.messageRow('018f0000-0000-7000-8000-00000000aa01'));
+    await settle(tester);
+    expect(_text(tester, NotificationsKeys.messageTitle), 'Réunion de printemps');
+    expect(_text(tester, NotificationsKeys.messageBody), startsWith('Rendez-vous samedi'));
+  });
+
+  appTest('no received message shows the empty state', (tester) async {
+    await open(tester);
+    await tapQa(tester, NotificationsKeys.received);
+    await settle(tester);
+    expect(qa(NotificationsKeys.messagesEmpty), findsOneWidget);
   });
 
   appTest('toggling on then off', (tester) async {

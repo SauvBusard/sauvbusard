@@ -83,6 +83,10 @@ class ApiClient {
     return _call(() => dio.put<dynamic>(path, data: body), parse);
   }
 
+  Future<T> patch<T>(String path, T Function(dynamic data) parse, {Object? body}) {
+    return _call(() => dio.patch<dynamic>(path, data: body), parse);
+  }
+
   Future<T> delete<T>(
     String path,
     T Function(dynamic data) parse, {

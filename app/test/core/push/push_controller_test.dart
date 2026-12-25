@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/app/router.dart';
 import 'package:sauvbusard/core/auth/session.dart';
@@ -13,6 +14,7 @@ import '../../support/test_app.dart';
 import 'push_support.dart';
 
 const _pending = '/admin/accounts?status=pending';
+const _messageId = '018f0000-0000-7000-8000-00000000aa01';
 
 void main() {
   late AppDatabase db;
@@ -172,8 +174,20 @@ void main() {
     expect(stateOf(tester, app).status, PushStatus.permissionDenied);
   });
 
-  appTest('a non-admin never registers', (tester) async {
+  appTest('an observer registers like an admin', (tester) async {
     final app = await boot(tester, session: const SessionSignedIn(testUser));
+    expect(stateOf(tester, app).available, isTrue);
+
+    await run(tester, controllerOf(tester, app).enable);
+
+    expect(push.registerCalls, 1);
+    expect(server.devices, hasLength(1));
+    expect(stateOf(tester, app).status, PushStatus.active);
+  });
+
+  appTest('a pending account never registers', (tester) async {
+    server.me = pendingMember;
+    final app = await boot(tester, session: SessionSignedIn(pendingMember));
     expect(stateOf(tester, app).available, isFalse);
 
     await run(tester, controllerOf(tester, app).enable);
@@ -182,19 +196,19 @@ void main() {
     expect(server.devices, isEmpty);
   });
 
-  appTest('losing the admin role forgets the local device', (tester) async {
+  appTest('a grade change keeps the device', (tester) async {
     final app = await boot(tester);
     await run(tester, controllerOf(tester, app).enable);
 
     app.container(tester).read(sessionProvider.notifier).updateUser(observerAdminId);
     await settle(tester);
 
-    expect(stateOf(tester, app).available, isFalse);
-    expect(await pref(tester, app, 'push.device.${adminUser.id}'), isNull);
+    expect(stateOf(tester, app).available, isTrue);
+    expect(stateOf(tester, app).status, PushStatus.active);
+    expect(await pref(tester, app, 'push.device.${adminUser.id}'), 'dev-0');
   });
 
   for (final (status, code, expected) in [
-    (403, 'forbidden', PushStatus.forbidden),
     (409, 'device_limit_reached', PushStatus.limitReached),
     (422, 'validation', PushStatus.failed),
   ]) {
@@ -235,19 +249,86 @@ void main() {
     expect(location(tester, app), '/admin/validations');
   });
 
-  appTest('a tap is ignored for a non-admin', (tester) async {
+  appTest('the registration route is ignored for a non-admin, messages open for everyone', (tester) async {
     final app = await boot(tester, session: const SessionSignedIn(testUser));
     push.emit(const PushTapped(_pending));
     await settle(tester);
     expect(location(tester, app), '/settings');
+    push.emit(PushTapped('/messages/$_messageId'));
+    await settle(tester);
+    expect(location(tester, app), '/settings/messages/$_messageId');
   });
 
-  test('only the pending accounts route is mapped', () {
-    expect(adminPathForPushRoute(_pending), '/admin/validations');
-    expect(adminPathForPushRoute('/admin/accounts'), isNull);
-    expect(adminPathForPushRoute('/admin/accounts?status=active'), isNull);
-    expect(adminPathForPushRoute('https://evil.example.test/admin/accounts?status=pending'), isNull);
-    expect(adminPathForPushRoute('/map'), isNull);
+  Future<void> resume(WidgetTester tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+  }
+
+  appTest('resume registers again only when the registration is older than 12 hours', (tester) async {
+    final app = await boot(tester);
+    await run(tester, controllerOf(tester, app).enable);
+    int posts() => server.log.where((l) => l == 'POST /me/push-devices').length;
+    expect(posts(), 1);
+
+    await resume(tester);
+    expect(posts(), 1);
+
+    await tester.runAsync(
+      () => db.kvDao.setPref('push.registered_at.${adminUser.id}', '2026-06-14T10:00:00Z'),
+    );
+    await resume(tester);
+    expect(posts(), 2);
+    expect(stateOf(tester, app).status, PushStatus.active);
+  });
+
+  appTest('a test result gone for this device forgets it and offers a retry', (tester) async {
+    final app = await boot(tester);
+    await run(tester, controllerOf(tester, app).enable);
+    server.testOutcome = 'gone';
+
+    late PushTestReport report;
+    await run(tester, () async => report = await controllerOf(tester, app).sendTest());
+
+    expect(report.local!.outcome, 'gone');
+    expect(stateOf(tester, app).status, PushStatus.failed);
+    expect(await pref(tester, app, 'push.device.${adminUser.id}'), isNull);
+    expect(await pref(tester, app, 'push.registered_at.${adminUser.id}'), isNull);
+  });
+
+  appTest('the invitation is offered once and never after a choice', (tester) async {
+    final app = await boot(tester);
+    expect(stateOf(tester, app).invitable, isTrue);
+
+    await run(tester, controllerOf(tester, app).dismissInvite);
+    expect(stateOf(tester, app).invitable, isFalse);
+    expect(await pref(tester, app, 'push.invite.${adminUser.id}'), 'dismissed');
+    expect(push.permissionRequests, 0);
+  });
+
+  appTest('enabling hides the invitation, and a stored choice never invites', (tester) async {
+    final app = await boot(tester);
+    await run(tester, controllerOf(tester, app).enable);
+    expect(stateOf(tester, app).invitable, isFalse);
+    await disposeApp(tester);
+
+    await tester.runAsync(() => db.kvDao.setPref('push.enabled.${adminUser.id}', 'false'));
+    final again = await boot(tester);
+    expect(stateOf(tester, again).invitable, isFalse);
+  });
+
+  test('routes map to app paths by role', () {
+    expect(appPathForPushRoute(_pending, adminUser), '/admin/validations');
+    expect(appPathForPushRoute(_pending, testUser), isNull);
+    expect(appPathForPushRoute(_pending, null), isNull);
+    expect(appPathForPushRoute('/admin/accounts', adminUser), isNull);
+    expect(appPathForPushRoute('/admin/accounts?status=active', adminUser), isNull);
+    expect(appPathForPushRoute('https://evil.example.test/admin/accounts?status=pending', adminUser), isNull);
+    expect(appPathForPushRoute('/messages/$_messageId', testUser), '/settings/messages/$_messageId');
+    expect(appPathForPushRoute('/messages/not-a-uuid', testUser), isNull);
+    expect(appPathForPushRoute('/messages/$_messageId/x', testUser), isNull);
+    expect(appPathForPushRoute('/settings', testUser), '/settings');
+    expect(appPathForPushRoute('/map', adminUser), isNull);
   });
 }
 

@@ -660,3 +660,16 @@ The last line needs S merged.
 - /home/basile/Documents/Github/perso/busardapp/app/android/app/src/main/kotlin/org/sauvbusard/app/PushNotifications.kt
 - /home/basile/Documents/Github/perso/busardapp/docs/api/openapi.yaml
 - /home/basile/Documents/Github/perso/busardapp/web/src/features/admin/routes.ts
+
+## Écarts
+
+### App (agent A)
+
+- Contrat serveur : aucun écart.
+- Le test de notification passe par `PushController.sendTest()` (il doit oublier l'appareil `gone`), pas par `NotificationsRepository`.
+- `PushState.invitable` porte l'invitation ; `pushInviteNoticeFor(ref, onMap:)` prend l'indicateur « sur la carte » en paramètre.
+- `ApiClient.patch` ajouté ; `pushPlatformProvider` ne renvoie plus `FakePushPlatform` sous `fakeDevice` (sinon l'invitation apparaît sur la carte dans tous les tests et scénarios QA) : P60 et P84 l'injectent explicitement.
+- Public d'un message dans l'app : « Tout le monde » = aucun grade coché (interrupteur non décochable seul) ; l'aperçu est donc actif sans grade, contrairement à P84.3 du livre.
+- Texte du résultat `disabled` : « Le service de notification de cette plateforme n'est pas configuré sur le serveur. »
+- P60.11 crée un message (admin_dan, API) et P84.01 attend un historique vide : à exécuter sur un serveur QA neuf par scénario, ou retirer l'attente « vide ».
+- P84.06 suppose que le doublon (409) est contrôlé avant le délai de 60 s (429).
