@@ -80,6 +80,8 @@
   const ink = $derived(basemap === 'ortho' ? '#ffffff' : theme === 'dark' ? '#F3EEDC' : INK);
   const outline = $derived(basemap === 'ortho' ? INK : theme === 'dark' ? '#16252E' : '#ffffff');
   const clusterFill = $derived(theme === 'dark' ? '#6FCFA6' : '#14503F');
+  const clusterFillMid = $derived(theme === 'dark' ? '#5FB3CE' : '#1D5E86');
+  const clusterFillHigh = $derived(theme === 'dark' ? '#F2B632' : '#8A5A00');
   const sizeKey = (e: MapEntity) => (e.kind === 'nest' ? 15 : 14);
   const ringRadius = (extra: number) =>
     ['interpolate', ['linear'], ['zoom'], 5, ['+', ['*', ['get', 'r'], 0.7], extra], 10, ['+', ['*', ['get', 'r'], 0.9], extra], 15, ['+', ['*', ['get', 'r'], 1.15], extra]] as ExpressionSpecification;
@@ -144,17 +146,35 @@
 
   function clusterLayers(prefix: string, source: string) {
     if (!map) return;
+    const count = ['get', 'point_count'] as ExpressionSpecification;
+    const grow = (small: number, mid: number, big: number, huge: number) =>
+      ['interpolate', ['linear'], ['zoom'], 3, ['step', count, small * 0.85, 10, mid * 0.85, 100, big * 0.85, 1000, huge * 0.85], 12, ['step', count, small, 10, mid, 100, big, 1000, huge]] as ExpressionSpecification;
+    map.addLayer({
+      id: `${prefix}-cluster-halo`,
+      type: 'circle',
+      source,
+      filter: ['has', 'point_count'],
+      paint: {
+        'circle-color': clusterFill,
+        'circle-opacity': 0.22,
+        'circle-radius': grow(20, 25, 31, 38),
+        'circle-radius-transition': { duration: 250, delay: 0 },
+        'circle-opacity-transition': { duration: 250, delay: 0 },
+      },
+    });
     map.addLayer({
       id: `${prefix}-cluster`,
       type: 'circle',
       source,
       filter: ['has', 'point_count'],
       paint: {
-        'circle-color': clusterFill,
-        'circle-opacity': 0.92,
-        'circle-radius': ['step', ['get', 'point_count'], 13, 10, 16, 100, 20, 1000, 25] as ExpressionSpecification,
+        'circle-color': ['step', count, clusterFill, 100, clusterFillMid, 1000, clusterFillHigh] as ExpressionSpecification,
+        'circle-opacity': 0.96,
+        'circle-radius': grow(14, 18, 23, 29),
         'circle-stroke-color': outline,
-        'circle-stroke-width': 2,
+        'circle-stroke-width': 2.5,
+        'circle-radius-transition': { duration: 250, delay: 0 },
+        'circle-opacity-transition': { duration: 250, delay: 0 },
       },
     });
     map.addLayer({
@@ -174,8 +194,8 @@
     const m = map;
     if (!m) return;
     for (const id of [
-      'heat', 'sectors-fill', 'sectors-line', 'sectors-name', 'obs-circle', 'obs-cluster', 'obs-cluster-count',
-      'nests-icon', 'nests-cluster', 'nests-cluster-count', 'hover-halo', 'sel-ring',
+      'heat', 'sectors-fill', 'sectors-line', 'sectors-name', 'obs-circle', 'obs-cluster-halo', 'obs-cluster', 'obs-cluster-count',
+      'nests-icon', 'nests-cluster-halo', 'nests-cluster', 'nests-cluster-count', 'hover-halo', 'sel-ring',
     ]) {
       if (m.getLayer(id)) m.removeLayer(id);
     }
@@ -183,7 +203,7 @@
       if (m.getSource(id)) m.removeSource(id);
     }
     const empty: Fc = { type: 'FeatureCollection', features: [] };
-    const cluster = (on: boolean) => (on ? { cluster: true, clusterMaxZoom: CLUSTER_MAX_ZOOM, clusterRadius: 48 } : {});
+    const cluster = (on: boolean) => (on ? { cluster: true, clusterMaxZoom: CLUSTER_MAX_ZOOM, clusterRadius: 56 } : {});
     m.addSource('heat', { type: 'geojson', data: empty });
     m.addSource('sectors', { type: 'geojson', data: empty });
     m.addSource('sector-labels', { type: 'geojson', data: empty });

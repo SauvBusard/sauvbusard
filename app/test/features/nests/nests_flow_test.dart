@@ -161,7 +161,6 @@ void main() {
     Navigator.of(tester.element(find.byType(SbSheetFrame))).pop();
     await settle(tester);
 
-    await tapKey(tester, NestsKeys.detailMore);
     await tapKey(tester, NestsKeys.detailDelete);
     await tapKey(tester, NestsKeys.detailDeleteConfirm);
     expect(qa(NestsKeys.empty), findsOneWidget);
