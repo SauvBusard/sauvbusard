@@ -62,3 +62,21 @@ qa/run.sh                          # séquentiel
 qa/run.sh --only web --shard 1/3   # un fragment
 qa/run.sh --only app --file p12    # un fichier app
 ```
+
+## Notifications iOS sur simulateur
+
+Workflow `.github/workflows/ios-push-simulator.yml`, `workflow_dispatch` seulement (environnement GitHub `ios-simulator`, secrets facultatifs `APNS_KEY_P8_BASE64`, `APNS_KEY_ID`, `APNS_TEAM_ID`). Runner macOS (`xcode-27`) : à lancer rarement, un seul à la fois, seulement après un changement de `app/ios/**`, du code push natif ou avant une release.
+
+```bash
+gh workflow run ios-push-simulator.yml --ref <branche>
+gh run download <id> -n ios-push-simulator -D /tmp/ios-push
+```
+
+Le job construit le serveur (cargo) et l'app (`flutter test integration_test/ios_push_device_test.dart`) sur un iPhone 17 simulé, avec la vraie plateforme `ApnsPushPlatform`, puis `qa/ios/run-push-test.sh` orchestre :
+
+- permission de notification et bannières système : un test XCUITest (`qa/ios/driver`, généré par XcodeGen) tourne en parallèle, accepte l'alerte « Autoriser » et touche la bannière demandée (SpringBoard) ;
+- A, jeton : l'app s'enregistre, `didRegisterForRemoteNotificationsWithDeviceToken` puis `POST /me/push-devices` ; la ligne `push_devices` du serveur local est relue (plateforme `apns`, 64 caractères hexadécimaux ou plus, seuls 8 sont affichés). Si le simulateur n'obtient aucun jeton (runner virtualisé), le résultat est « non vérifiable » avec le journal système (`simulator.log`) en preuve, sans échec ;
+- B, affichage et appui : `xcrun simctl push` avec les charges utiles exactes du serveur (inscription, message, test), bannière au premier plan, appui, écran attendu (validations, message, réglages) ;
+- C, envoi réel : si les trois secrets sont présents, le serveur local tourne avec `APNS_ENV=sandbox` et `POST /me/push-devices/test` doit répondre `delivered` ; sinon l'étape est ignorée avec un avis.
+
+Artefact `ios-push-simulator` : `summary.md`, `flutter-test.log`, `watcher-xcodebuild.log`, `simulator.log`, `server.log`, captures `shots/` (bannières, périodiques), `qa/app/steps.jsonl`.
