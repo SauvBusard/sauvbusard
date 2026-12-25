@@ -3,6 +3,7 @@ import HexagonIcon from '@lucide/svelte/icons/hexagon';
 import MapIcon from '@lucide/svelte/icons/map';
 import HouseIcon from '@lucide/svelte/icons/house';
 import HistoryIcon from '@lucide/svelte/icons/history';
+import MegaphoneIcon from '@lucide/svelte/icons/megaphone';
 import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
 import ServerIcon from '@lucide/svelte/icons/server';
 import Trash2Icon from '@lucide/svelte/icons/trash-2';
@@ -66,6 +67,15 @@ export const routes: RouteDef[] = [
     access: 'admin',
     narrowOk: false,
     nav: { group: 'admin', icon: MapIcon, order: 65, label: 'Territoire suivi', testid: TID.nav.territory },
+  },
+  {
+    path: '/admin/messages',
+    load: () => import('./MessagesPage.svelte'),
+    title: 'Messages aux membres',
+    crumbs: [{ label: 'Administration', path: '/admin' }, { label: 'Messages' }],
+    access: 'admin',
+    narrowOk: true,
+    nav: { group: 'admin', icon: MegaphoneIcon, order: 75, label: 'Messages', testid: TID.nav.messages },
   },
   {
     path: '/admin/stockage',
