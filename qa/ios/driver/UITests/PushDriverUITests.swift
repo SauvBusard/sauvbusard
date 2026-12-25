@@ -26,16 +26,18 @@ final class PushDriverUITests: XCTestCase {
     }
   }
 
+  private func tap(_ frame: CGRect) {
+    springboard.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+      .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+  }
+
   private func answerAlert() {
     let alert = springboard.alerts.firstMatch
-    guard alert.exists else { return }
-    let labels = alert.buttons.allElementsBoundByIndex.map { $0.label }
-    log("alert \"\(alert.label)\" buttons \(labels)")
+    guard alert.exists, let alertSnapshot = try? alert.snapshot() else { return }
     let allow = alert.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow'")).firstMatch
-    if allow.exists {
-      allow.tap()
-      log("alert tapped \(allow.label)")
-    }
+    guard allow.exists, let snapshot = try? allow.snapshot() else { return }
+    log("alert \"\(alertSnapshot.label)\" tapping \"\(snapshot.label)\"")
+    tap(snapshot.frame)
   }
 
   private func serveBanner() {
@@ -50,15 +52,14 @@ final class PushDriverUITests: XCTestCase {
     log("banner wait \"\(needle)\"")
     let banner = springboard.descendants(matching: .any)
       .matching(NSPredicate(format: "label CONTAINS %@", needle)).firstMatch
-    if banner.waitForExistence(timeout: 12) {
-      let png = XCUIScreen.main.screenshot().pngRepresentation
-      if !shot.isEmpty { try? png.write(to: URL(fileURLWithPath: shot)) }
-      log("banner found label \"\(banner.label)\" type \(banner.elementType.rawValue)")
-      banner.tap()
+    let found = banner.waitForExistence(timeout: 12)
+    let png = XCUIScreen.main.screenshot().pngRepresentation
+    if !shot.isEmpty { try? png.write(to: URL(fileURLWithPath: shot)) }
+    if found, let snapshot = try? banner.snapshot() {
+      log("banner found label \"\(snapshot.label)\" frame \(snapshot.frame)")
+      tap(snapshot.frame)
       write("banner-result", "tapped")
     } else {
-      let png = XCUIScreen.main.screenshot().pngRepresentation
-      if !shot.isEmpty { try? png.write(to: URL(fileURLWithPath: shot)) }
       log("banner not found, hierarchy:\n\(springboard.debugDescription)")
       write("banner-result", "not-found")
     }

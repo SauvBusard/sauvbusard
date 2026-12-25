@@ -80,3 +80,9 @@ Le job construit le serveur (cargo) et l'app (`flutter test integration_test/ios
 - C, envoi réel : si les trois secrets sont présents, le serveur local tourne avec `APNS_ENV=sandbox` et `POST /me/push-devices/test` doit répondre `delivered` ; sinon l'étape est ignorée avec un avis.
 
 Artefact `ios-push-simulator` : `summary.md`, `flutter-test.log`, `watcher-xcodebuild.log`, `simulator.log`, `server.log`, captures `shots/` (bannières, périodiques), `qa/app/steps.jsonl`.
+
+Constats du 2026-12-25 (runner `xcode-27`, iOS 27.2, iPhone 17) :
+
+- A : aucun jeton. Le build simulateur de Flutter n'est pas signé et l'app n'embarque pas `aps-environment` (`didFailToRegisterForRemoteNotificationsWithError` : « no valid “aps-environment” entitlement string found for application ») ; de plus `apsd` du simulateur se connecte au courrier sandbox mais journalise « Refreshing cert/nonce/sig failed, not sending a presence » (le Mac virtualisé n'a pas d'identité d'appareil Apple). Le chemin natif iOS réel (jeton, envoi réel C) n'est donc vérifiable que sur un appareil ou un build signé.
+- Ce qui est établi : l'alerte de permission « Notifications » s'affiche et est acceptée par le pilote XCUITest ; `requestAuthorization` répond `granted` ; l'erreur d'enregistrement remonte jusqu'à Dart (`onTokenError`, état « Échec »).
+- B (bannière et appui) : le pilote XCUITest n'avait pas encore de tap robuste lors du dernier essai (l'alerte disparaissait pendant la résolution de l'élément) ; la version actuelle tape par coordonnées et n'a pas été relancée.

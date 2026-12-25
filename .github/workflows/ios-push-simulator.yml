@@ -1,12 +1,6 @@
 name: iOS push simulator
 
 on:
-  push:
-    branches: [ci/ios-simulator-push]
-    paths:
-      - .github/workflows/ios-push-simulator.yml
-      - qa/ios/**
-      - app/integration_test/ios_push_device_test.dart
   workflow_dispatch:
 
 permissions:
