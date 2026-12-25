@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sauvbusard/bootstrap.dart';
 import 'package:sauvbusard/core/push/push_controller.dart';
 import 'package:sauvbusard/core/push/push_platform.dart';
+import 'package:sauvbusard/features/onboarding/onboarding_controller.dart' show onboardingPromptsProvider;
 
 import 'support/harness.dart';
 import 'support/qa_step.dart';
@@ -24,6 +26,15 @@ void _mark(String name, String content) {
   _log('$name $content');
   if (_dir.isEmpty) return;
   File('$_dir/$name').writeAsStringSync(content);
+}
+
+Future<void> _launch(WidgetTester tester) async {
+  qaCaptureFrameworkErrors();
+  await runBusard(
+    config: const AppConfig(apiBaseUrl: String.fromEnvironment('BUSARD_API_URL')),
+    overrides: [onboardingPromptsProvider.overrideWithValue(false)],
+  );
+  await tester.pump(const Duration(milliseconds: 200));
 }
 
 Future<void> _toMap(WidgetTester tester) async {
@@ -61,7 +72,13 @@ void main() {
       Directory(_dir).createSync(recursive: true);
       _mark('dart-hello', DateTime.now().toUtc().toIso8601String());
 
-      await launchApp(tester);
+      await _launch(tester);
+      final ready = File('$_dir/server-ready');
+      final serverDeadline = DateTime.now().add(const Duration(minutes: 12));
+      while (!ready.existsSync() && DateTime.now().isBefore(serverDeadline)) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(ready.existsSync(), isTrue, reason: 'serveur local');
       final platform = readProvider(tester, pushPlatformProvider)!;
       expect(platform.kind, 'apns');
       var tokenError = '';

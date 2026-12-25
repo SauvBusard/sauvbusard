@@ -18,6 +18,7 @@ fail() { failed+=("$1"); echo "::error::$1"; }
 
 cleanup() {
   touch "$dir/stop"
+  [ -f "$work/server.pid" ] && kill "$(cat "$work/server.pid")" 2>/dev/null
   local pid
   for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
   rm -rf "$work"
@@ -55,21 +56,23 @@ else
 fi
 unset APNS_KEY_P8_BASE64
 
-node "$root/qa/seed/build.mjs" --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --out "$work/seed" >/dev/null || exit 1
-ln -s "$root/qa/seed/images" "$work/seed/images"
-"$server_bin" migrate >"$out/server.log" 2>&1 || exit 1
-"$server_bin" seed "$work/seed/dataset.json" >>"$out/server.log" 2>&1 || exit 1
-"$server_bin" serve >>"$out/server.log" 2>&1 &
-pids+=("$!")
-for _ in $(seq 1 60); do
-  curl -fsS "$api/api/v1/health" >/dev/null 2>&1 && break
-  kill -0 "${pids[0]}" 2>/dev/null || { echo "server exited"; exit 1; }
-  sleep 0.5
-done
-curl -fsS "$api/api/v1/health" >/dev/null || { echo "server not healthy"; exit 1; }
+bring_up_server() {
+  cargo build --locked --manifest-path "$root/server/Cargo.toml" >"$out/cargo.log" 2>&1 || { echo "cargo build failed"; return 1; }
+  node "$root/qa/seed/build.mjs" --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --out "$work/seed" >/dev/null || return 1
+  ln -s "$root/qa/seed/images" "$work/seed/images"
+  "$server_bin" migrate >"$out/server.log" 2>&1 || return 1
+  "$server_bin" seed "$work/seed/dataset.json" >>"$out/server.log" 2>&1 || return 1
+  "$server_bin" serve >>"$out/server.log" 2>&1 &
+  echo $! >"$work/server.pid"
+  for _ in $(seq 1 60); do
+    curl -fsS "$api/api/v1/health" >/dev/null 2>&1 && { touch "$dir/server-ready"; return 0; }
+    sleep 0.5
+  done
+  return 1
+}
 
 xcrun simctl spawn "$udid" log stream --level debug --style compact \
-  --predicate '(process == "Runner") OR (process == "apsd" AND (eventMessage CONTAINS[c] "token" OR eventMessage CONTAINS[c] "cert" OR eventMessage CONTAINS[c] "failed" OR eventMessage CONTAINS[c] "presence")) OR (process == "SpringBoard" AND eventMessage CONTAINS[c] "SauvBusard")' \
+  --predicate '(process IN {"Runner", "apsd"} AND (eventMessage CONTAINS[c] "token" OR eventMessage CONTAINS[c] "didRegister" OR eventMessage CONTAINS[c] "entitlement" OR eventMessage CONTAINS[c] "presence" OR eventMessage CONTAINS[c] "cert" OR eventMessage CONTAINS[c] "notification")) OR (process IN {"SpringBoard", "usernoted"} AND eventMessage CONTAINS[c] "sauvbusard")' \
   2>&1 | head -c 30000000 >"$out/simulator.log" &
 pids+=("$!")
 
@@ -101,11 +104,13 @@ fi
 ) >"$out/flutter-test.log" 2>&1 &
 flutter_pid=$!
 pids+=("$flutter_pid")
+bring_up_server &
+pids+=("$!")
 
 (
   n=0
   while [ ! -f "$dir/stop" ]; do
-    xcrun simctl io "$udid" screenshot "$out/shots/periodic-$(printf %03d "$n").png" >/dev/null 2>&1
+    xcrun simctl io "$udid" screenshot --type=jpeg "$out/shots/periodic-$(printf %03d "$n").jpg" >/dev/null 2>&1
     n=$((n + 1))
     sleep 60
   done
@@ -173,7 +178,7 @@ done
 
 wait_for "$dir/dart-done" 420 || true
 touch "$dir/stop"
-xcrun simctl io "$udid" screenshot "$out/shots/final.png" >/dev/null 2>&1 || true
+xcrun simctl io "$udid" screenshot --type=jpeg "$out/shots/final.jpg" >/dev/null 2>&1 || true
 flutter_status=0
 wait "$flutter_pid" || flutter_status=$?
 echo "flutter test exit $flutter_status"
