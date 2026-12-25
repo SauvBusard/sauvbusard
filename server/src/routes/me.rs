@@ -497,6 +497,54 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
         })
     })
     .collect();
+    let preferences: serde_json::Map<String, Value> = sqlx::query(
+        "SELECT kind, enabled FROM notification_preferences WHERE account_id = ? ORDER BY kind",
+    )
+    .bind(&actor.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .iter()
+    .map(|r| {
+        (
+            r.get::<String, _>("kind"),
+            json!(r.get::<i64, _>("enabled") == 1),
+        )
+    })
+    .collect();
+    let devices: Vec<Value> = sqlx::query(
+        "SELECT id, platform, created_at, last_used_at FROM push_devices WHERE account_id = ? ORDER BY created_at DESC, id DESC",
+    )
+    .bind(&actor.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .iter()
+    .map(|r| {
+        json!({
+            "id": r.get::<String, _>("id"),
+            "platform": r.get::<String, _>("platform"),
+            "created_at": r.get::<String, _>("created_at"),
+            "last_used_at": r.get::<String, _>("last_used_at"),
+        })
+    })
+    .collect();
+    let authored: Vec<Value> = sqlx::query(
+        "SELECT id, title, body, audience, grades, created_at FROM admin_notifications WHERE author_id = ? ORDER BY created_at, id",
+    )
+    .bind(&actor.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .iter()
+    .map(|r| {
+        json!({
+            "id": r.get::<String, _>("id"),
+            "title": r.get::<String, _>("title"),
+            "body": r.get::<String, _>("body"),
+            "audience": r.get::<String, _>("audience"),
+            "grades": serde_json::from_str::<Value>(&r.get::<String, _>("grades")).unwrap_or_else(|_| json!([])),
+            "created_at": r.get::<String, _>("created_at"),
+        })
+    })
+    .collect();
     let user = me_json(
         &mut conn,
         &actor.id,
@@ -530,6 +578,9 @@ pub async fn export(State(state): State<AppState>, MeUser(actor): MeUser) -> Api
         "endorsements_given": given,
         "endorsements_received_count": received,
         "content_changes": changes,
+        "notification_preferences": preferences,
+        "push_devices": devices,
+        "admin_notifications_authored": authored,
     });
     let mut res = Json(body).into_response();
     res.headers_mut().insert(

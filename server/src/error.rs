@@ -86,6 +86,8 @@ fn title(code: &str) -> &'static str {
         "token_limit_reached" => "Personal access token limit reached",
         "geo_unavailable" => "Boundary service unavailable",
         "device_limit_reached" => "Push device limit reached",
+        "no_push_device" => "No push device registered",
+        "notification_duplicate" => "Notification already sent",
         _ => "Internal error",
     }
 }

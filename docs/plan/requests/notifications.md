@@ -660,3 +660,11 @@ The last line needs S merged.
 - /home/basile/Documents/Github/perso/busardapp/app/android/app/src/main/kotlin/org/sauvbusard/app/PushNotifications.kt
 - /home/basile/Documents/Github/perso/busardapp/docs/api/openapi.yaml
 - /home/basile/Documents/Github/perso/busardapp/web/src/features/admin/routes.ts
+
+## Écarts
+
+- Serveur : `POST /admin/notifications` vérifie dans l'ordre id existant (200), validation (422), doublon (409), rafale (429), car un doublon ou une rafale n'a de sens que pour un corps valide.
+- Serveur : `Kind::RegistrationPending` porte `pending` (`RegistrationPending { pending }`), nécessaire aux corps de l'inscription, inchangés.
+- Serveur : `POST /me/push-devices/test` vérifie les appareils (409 `no_push_device`) avant la limite de 30 s, pour qu'un 409 ne consomme pas la fenêtre.
+- Serveur : `docs/api/openapi.yaml` ajoute `notification_preferences`, `push_devices` et `admin_notifications_authored` à `MeExport` ; la description de `setRole` ne dit plus que quitter `admin` supprime les appareils.
+- Serveur : `fcm::message(token, &Kind)` remplace l'ancien `fcm::message(token, title, body, route, pending)` ; `apns::send` reçoit `collapse_id`.

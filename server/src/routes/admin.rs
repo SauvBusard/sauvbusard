@@ -434,9 +434,6 @@ pub async fn set_role(
             .execute(&mut *tx)
             .await?;
     }
-    if req.role != "admin" {
-        crate::push::remove_all(&mut tx, &id).await?;
-    }
     let at = state.clock.stamp();
     crate::auth::accounts::grade_event(
         &mut tx,

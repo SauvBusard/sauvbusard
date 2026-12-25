@@ -176,6 +176,7 @@ async fn serve(config: Config) -> BoxResult {
     let state = AppState::new(pool, config, store);
     tracing::info!(policy = %state.client_ip_policy.describe(), "client address policy");
     state.push.log_status();
+    crate::push::mark_interrupted(&state.pool).await?;
     snapshot::spawn_scheduler(state.clone());
     retention::spawn_daily(state.clone());
     let pool = state.pool.clone();

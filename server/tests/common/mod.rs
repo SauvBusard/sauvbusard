@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub mod media;
+pub mod push;
 
 use axum::Router;
 use axum::body::Body;
