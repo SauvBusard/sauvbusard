@@ -196,6 +196,15 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     expect(isPng(file.path)).toBe(true)
   })
 
+  await step('P37.18', 'Actualiser la carte recharge observations et nids', async () => {
+    const nests = mock.callsTo('GET', '/nests').length
+    const observations = mock.callsTo('GET', '/observations').length
+    await T(page, 'ws.refresh').click()
+    await expect.poll(() => mock.callsTo('GET', '/nests').length).toBeGreaterThan(nests)
+    await expect.poll(() => mock.callsTo('GET', '/observations').length).toBeGreaterThan(observations)
+    await expect(T(page, 'ws.map')).toHaveAttribute('data-feature-count', /^[1-9]\d*$/)
+  })
+
   await step('P37.16', 'Légende : croix, Échap et clic extérieur la ferment', async () => {
     const toggle = T(page, 'ws.legend.toggle')
     await toggle.click()

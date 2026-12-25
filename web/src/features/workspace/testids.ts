@@ -24,4 +24,5 @@ export const TID = {
   fit: 'ws.fit',
   zoomIn: 'ws.zoom_in',
   zoomOut: 'ws.zoom_out',
+  refresh: 'ws.refresh',
 } as const;

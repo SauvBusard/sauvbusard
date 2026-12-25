@@ -54,6 +54,10 @@ export const TID = {
   history: 'nest.history',
   media: 'nest.media',
   protection: 'nest.protection',
+  factsId: 'nest.facts.identification',
+  factsLaying: 'nest.facts.laying',
+  factsProtection: 'nest.facts.protection',
+  factsCrop: 'nest.facts.crop',
   error: 'nest.error',
   loading: 'nest.loading',
 } as const;

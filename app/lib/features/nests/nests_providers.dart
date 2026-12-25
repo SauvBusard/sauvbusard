@@ -162,6 +162,7 @@ Map<String, dynamic> _jsonMap(dynamic data) =>
     (data is String ? jsonDecode(data) : data) as Map<String, dynamic>;
 
 Future<NestDetailData?> _loadRemote(Ref ref, String id) async {
+  final db = ref.read(appDatabaseProvider);
   try {
     final json = await ref.read(apiClientProvider).get('/nests/$id', _jsonMap);
     return NestDetailData(
@@ -179,7 +180,6 @@ Future<NestDetailData?> _loadRemote(Ref ref, String id) async {
     );
   } on ApiException catch (e) {
     if (e.status == 404) return null;
-    final db = ref.read(appDatabaseProvider);
     final cached = await (db.select(db.publicNestsCache)
           ..where((c) => c.id.equals(id)))
         .getSingleOrNull();
@@ -209,6 +209,7 @@ final nestDetailProvider = StreamProvider.autoDispose
       yield local;
       continue;
     }
+    if (!ref.mounted) return;
     if (!remoteTried) {
       remoteTried = true;
       remote = await _loadRemote(ref, id);

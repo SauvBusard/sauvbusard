@@ -61,7 +61,6 @@ void main() {
     });
 
     await qaStep(tester, 'P13.04', 'Supprimer et confirmer', () async {
-      await tapQa(tester, 'nest_detail.more');
       await tapQa(tester, 'nest_detail.delete');
       await tapQa(tester, 'nest_detail.delete.confirm');
       await waitFor(tester, byQa('nests.new'));

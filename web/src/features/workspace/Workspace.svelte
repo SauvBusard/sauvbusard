@@ -6,6 +6,7 @@
   import MapIcon from '@lucide/svelte/icons/map';
   import MinusIcon from '@lucide/svelte/icons/minus';
   import PlusIcon from '@lucide/svelte/icons/plus';
+  import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
   import ColumnsIcon from '@lucide/svelte/icons/columns-2';
   import RowsIcon from '@lucide/svelte/icons/rows-2';
   import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
@@ -15,7 +16,7 @@
   import { layout } from '../../app/layout.svelte';
   import { router } from '../../app/router.svelte';
   import { isTypingTarget } from '../../lib/ui/keys';
-  import { queryKey, useQuery } from '../../lib/data';
+  import { invalidate, queryKey, useQuery } from '../../lib/data';
   import { MapLegend, MapView, parseView, formatView, POINT_BUDGET, inBounds } from '../../lib/map';
   import type { Basemap, MapLayerId, MapView as View } from '../../lib/map/types';
   import { viewerOf } from '../../lib/table/access';
@@ -492,6 +493,7 @@
                 <IconButton icon={PlusIcon} label="Zoom avant" shortcut="+" size="sm" tooltip="left" onclick={() => mapView?.zoomIn()} testid={TID.zoomIn} />
                 <IconButton icon={MinusIcon} label="Zoom arrière" shortcut="-" size="sm" tooltip="left" onclick={() => mapView?.zoomOut()} testid={TID.zoomOut} />
                 <IconButton icon={CrosshairIcon} label="Cadrer sur la sélection" shortcut="f" size="sm" tooltip="left" onclick={fit} testid={TID.fit} />
+                <IconButton icon={RefreshCwIcon} label="Actualiser la carte" size="sm" tooltip="left" disabled={obsQuery.loading || nestQuery.loading} onclick={() => void Promise.all([invalidate('observations'), invalidate('nests'), sectorQuery.refresh()])} testid={TID.refresh} />
                 <IconButton icon={DownloadIcon} label="Exporter PNG" size="sm" tooltip="left" onclick={exportPng} testid={TID.exportPng} />
               </div>
             </div>

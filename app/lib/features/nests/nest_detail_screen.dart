@@ -40,7 +40,6 @@ class NestDetailScreen extends ConsumerWidget {
     final detail = ref.watch(nestDetailProvider(id));
     final data = detail.value;
     final me = ref.watch(currentUserProvider);
-    final editable = data != null && canEditNest(me, data.nest);
     return Column(
       children: [
         SbAppBar(
@@ -51,32 +50,23 @@ class NestDetailScreen extends ConsumerWidget {
               context.canPop() ? context.pop() : context.go('/nests'),
           actions: [
             const SyncStatusChip(),
-            if (data != null && (editable || data.nest.authorId != me?.id))
+            if (data != null && data.nest.authorId != me?.id)
               SbOverflowMenu(
                 qaKey: NestsKeys.detailMore,
                 semanticLabel: t.nests.detail.more,
                 entries: [
-                  if (data.nest.authorId != me?.id)
-                    SbMenuEntry(
-                      qaKey: NestsKeys.detailReport,
-                      label: t.nests.detail.report_menu,
-                      icon: Icons.flag_outlined,
-                      onTap: () => showReportSheet(
-                        context,
-                        target: ReportTarget.nest,
-                        targetId: data.nest.id,
-                        authorId: data.nest.authorId,
-                        authorPseudonym: data.nest.authorPseudonym,
-                      ),
+                  SbMenuEntry(
+                    qaKey: NestsKeys.detailReport,
+                    label: t.nests.detail.report_menu,
+                    icon: Icons.flag_outlined,
+                    onTap: () => showReportSheet(
+                      context,
+                      target: ReportTarget.nest,
+                      targetId: data.nest.id,
+                      authorId: data.nest.authorId,
+                      authorPseudonym: data.nest.authorPseudonym,
                     ),
-                  if (editable)
-                    SbMenuEntry(
-                      qaKey: NestsKeys.detailDelete,
-                      label: t.nests.detail.delete_menu,
-                      icon: Icons.delete_outline_rounded,
-                      danger: true,
-                      onTap: () => _deleteNest(context, ref, data),
-                    ),
+                  ),
                 ],
               ),
           ],
@@ -109,36 +99,6 @@ class NestDetailScreen extends ConsumerWidget {
         ),
       ],
     );
-  }
-
-  Future<void> _deleteNest(
-    BuildContext context,
-    WidgetRef ref,
-    NestDetailData data,
-  ) async {
-    final d = t.nests.detail;
-    final ok = await showSbConfirm(
-      context: context,
-      title: d.delete_title,
-      message: d.delete_body,
-      confirmLabel: t.common.delete,
-      cancelLabel: t.common.cancel,
-      destructive: true,
-      confirmQaKey: NestsKeys.detailDeleteConfirm,
-    );
-    if (!ok || !context.mounted) return;
-    final actions = ref.read(nestActionsProvider);
-    await actions.deleteNest(data.nest.id);
-    if (!context.mounted) return;
-    SbToast.show(
-      context,
-      message: d.trash_nest,
-      actionLabel: d.undo,
-      qaKey: NestsKeys.toast,
-      actionQaKey: NestsKeys.undo,
-      onAction: () => actions.restoreNest(data.nest.id),
-    );
-    context.go('/nests');
   }
 }
 
@@ -205,6 +165,33 @@ class NestBody extends ConsumerWidget {
         }
       },
     );
+  }
+
+  Future<void> _deleteNest(BuildContext context, WidgetRef ref) async {
+    final d = t.nests.detail;
+    final ok = await showSbConfirm(
+      context: context,
+      title: d.delete_title,
+      message: d.delete_body,
+      confirmLabel: t.common.delete,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+      confirmQaKey: NestsKeys.detailDeleteConfirm,
+    );
+    if (!ok || !context.mounted) return;
+    final actions = ref.read(nestActionsProvider);
+    await actions.ensureLocal(data);
+    await actions.deleteNest(data.nest.id);
+    if (!context.mounted) return;
+    SbToast.show(
+      context,
+      message: d.trash_nest,
+      actionLabel: d.undo,
+      qaKey: NestsKeys.toast,
+      actionQaKey: NestsKeys.undo,
+      onAction: () => actions.restoreNest(data.nest.id),
+    );
+    context.go('/nests');
   }
 
   Future<void> _openForm(
@@ -350,7 +337,9 @@ class NestBody extends ConsumerWidget {
             children: [
               Text(
                 d.sync_error_title,
-                style: sb.text.label.copyWith(color: sb.colors.onDangerContainer),
+                style: sb.text.label.copyWith(
+                  color: sb.colors.onDangerContainer,
+                ),
               ),
               Text(
                 d.sync_error(
@@ -475,6 +464,15 @@ class NestBody extends ConsumerWidget {
           expanded: true,
           leading: const Icon(Icons.edit_outlined),
           onPressed: () => _openForm(context, ref, '$base/edit'),
+        ),
+      if (editable)
+        SbButton(
+          qaKey: NestsKeys.detailDelete,
+          label: d.delete_menu,
+          kind: SbButtonKind.dangerOutline,
+          expanded: true,
+          leading: const Icon(Icons.delete_outline_rounded),
+          onPressed: () => _deleteNest(context, ref),
         ),
     ];
 

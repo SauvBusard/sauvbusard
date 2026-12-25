@@ -314,21 +314,57 @@
             <p class="contact">{nest.farmer_contact}</p>
           </section>
         {/if}
-        <section class="card">
-          <h2>Accord et suivi</h2>
+        <section class="card" data-testid={TID.factsId}>
+          <h2>Identification</h2>
+          <dl class="facts">
+            <dt>Couple localisé le</dt><dd class="tnum">{formatDate(nest.pair_found_on)}</dd>
+            <dt>Nid localisé le</dt><dd class="tnum">{formatDate(nest.nest_found_on)}</dd>
+            <dt>Première visite le</dt><dd class="tnum">{formatDate(nest.first_visit_on)}</dd>
+            {#if nest.brood_stage_first_visit}<dt>Stade à la 1re visite</dt><dd>{nest.brood_stage_first_visit}</dd>{/if}
+            <dt>Drone</dt><dd>{nest.drone_used ? `Oui, ${nest.drone_flights} survol${nest.drone_flights > 1 ? 's' : ''}` : 'Non'}</dd>
+          </dl>
+        </section>
+        <section class="card" data-testid={TID.factsLaying}>
+          <h2>Ponte et jeunes</h2>
+          <dl class="facts">
+            <dt>Œufs</dt><dd class="tnum">{fact(nest.eggs_count)}{#if nest.laying_code} · <ListValue list="laying_code" code={nest.laying_code} />{/if}</dd>
+            <dt>Ponte estimée</dt><dd class="tnum">{formatDate(nest.laying_estimated_on)}</dd>
+            <dt>Non éclos</dt><dd class="tnum">{fact(nest.eggs_unhatched)}</dd>
+            <dt>Jeunes (max)</dt><dd class="tnum">{fact(nest.chicks_max)}</dd>
+            <dt>Morts au nid</dt><dd class="tnum">{fact(nest.chicks_dead_in_nest)}</dd>
+            <dt>Disparus</dt><dd class="tnum">{fact(nest.chicks_missing)}</dd>
+            <dt>Bagués</dt><dd class="tnum">{fact(nest.chicks_ringed)}</dd>
+            <dt>Envol avant moisson</dt><dd class="tnum">{fact(nest.fledged_before_harvest)}</dd>
+            <dt>Envol après moisson</dt><dd class="tnum">{fact(nest.fledged_after_harvest)}</dd>
+            <dt>Total à l’envol</dt><dd class="tnum">{fact(nest.fledged_total)}</dd>
+            <dt>Bagués à l’envol</dt><dd class="tnum">{fact(nest.fledged_ringed)}</dd>
+            <dt>Morts après envol</dt><dd class="tnum">{fact(nest.dead_after_fledging)}</dd>
+            <dt>Date d’envol</dt><dd class="tnum">{formatDate(nest.fledging_on)}</dd>
+            {#if nest.failure_cause}<dt>Cause de l’échec</dt><dd>{nest.failure_cause}</dd>{/if}
+          </dl>
+        </section>
+        <section class="card" data-testid={TID.factsProtection}>
+          <h2>Protection et agriculteur</h2>
           <dl class="facts">
             <dt>Accord agriculteur</dt>
             <dd>{labelOf(ref?.farmer_agreements, nest.farmer_agreement)}{nest.farmer_contacted_on ? ` · contacté le ${formatDate(nest.farmer_contacted_on)}` : ''}</dd>
-            <dt>{fieldLabel('habitat')}</dt><dd><ListValue list="habitat" code={nest.habitat} /></dd>
-            <dt>Ponte</dt><dd class="tnum">{fact(nest.eggs_count)} œuf(s) · non éclos {fact(nest.eggs_unhatched)}</dd>
-            <dt>Jeunes</dt><dd class="tnum">max {fact(nest.chicks_max)} · envol {fact(nest.fledged_total)}</dd>
-            {#if nest.fledged_before_harvest !== null || nest.fledged_after_harvest !== null}
-              <dt>Envol</dt><dd class="tnum">{fact(nest.fledged_before_harvest)} avant, {fact(nest.fledged_after_harvest)} après la moisson</dd>
-            {/if}
-            <dt>Moisson</dt><dd class="tnum">{formatDate(nest.harvest_on)}</dd>
-            {#if nest.remarks}<dt>Remarques</dt><dd>{nest.remarks}</dd>{/if}
-            {#if nest.failure_cause}<dt>Cause de l’échec</dt><dd>{nest.failure_cause}</dd>{/if}
+            <dt>{fieldLabel('protection_method')}</dt><dd><ListValue list="protection_method" code={nest.protection_method} /></dd>
+            <dt>{fieldLabel('stakes')}</dt><dd>{nest.stakes ? 'Oui' : 'Non'}</dd>
+            <dt>Posée le</dt><dd class="tnum">{formatDate(nest.protection_installed_on)}</dd>
+            <dt>Retirée le</dt><dd class="tnum">{formatDate(nest.protection_removed_on)}</dd>
           </dl>
+        </section>
+        <section class="card" data-testid={TID.factsCrop}>
+          <h2>Culture et moisson</h2>
+          <dl class="facts">
+            <dt>{fieldLabel('habitat')}</dt><dd><ListValue list="habitat" code={nest.habitat} /></dd>
+            <dt>Moisson</dt><dd class="tnum">{formatDate(nest.harvest_on)}</dd>
+            <dt>Précision</dt><dd><ListValue list="date_precision" code={nest.harvest_precision} /></dd>
+          </dl>
+        </section>
+        <section class="card">
+          <h2>Remarques</h2>
+          <p class="remarks">{nest.remarks ?? '–'}</p>
           {#each can.edit ? warnings : [] as w, i (w.message)}
             <p class="warn" data-testid="nest.warning.{i}">{w.message}</p>
           {/each}
@@ -421,6 +457,10 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--text-muted);
+  }
+  .remarks {
+    font: var(--text-sm);
+    white-space: pre-wrap;
   }
   .contact {
     font: var(--text-md);

@@ -68,6 +68,14 @@ void main() {
       await tapQa(tester, 'shell.sync_now');
       await expectTextIn(tester, 'sync.status', contains('À jour'));
     });
+
+    await qaStep(tester, 'P06.08', 'Toucher la synchro juste après l\'envoi automatique', () async {
+      await tapQa(tester, 'shell.sync_now');
+      await tapQa(tester, 'shell.sync_now');
+      await expectTextIn(tester, 'sync.status', contains('À jour'));
+      expect(find.textContaining('Synchro impossible'), findsNothing);
+      expect(pendingCount(tester), 0);
+    });
     qaFinish();
   });
 }

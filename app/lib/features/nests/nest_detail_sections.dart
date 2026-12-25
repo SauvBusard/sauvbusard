@@ -388,7 +388,21 @@ class LayingGroup extends StatelessWidget {
     final eggs = nest.integer('eggs_count');
     final chicks = nest.integer('chicks_max');
     final fledged = nest.integer('fledged_total');
-    final empty = eggs == null && chicks == null && fledged == null;
+    final f = t.nests.fields;
+    final layingCode = nest.str('laying_code');
+    final detail = <(String, String?)>[
+      (f.laying_code, layingCode == null ? null : layingCodeLabel(layingCode)),
+      (f.eggs_unhatched, _count('eggs_unhatched')),
+      (f.chicks_dead_in_nest, _count('chicks_dead_in_nest')),
+      (f.chicks_missing, _count('chicks_missing')),
+      (f.chicks_ringed, _count('chicks_ringed')),
+      (f.fledged_before_harvest, _count('fledged_before_harvest')),
+      (f.fledged_after_harvest, _count('fledged_after_harvest')),
+      (f.fledged_ringed, _count('fledged_ringed')),
+      (f.dead_after_fledging, _count('dead_after_fledging')),
+    ].where((r) => r.$2 != null).toList();
+    final empty =
+        eggs == null && chicks == null && fledged == null && detail.isEmpty;
     return SbFactGroup(
       qaKey: NestsKeys.detailLaying,
       title: d.laying_title,
@@ -398,31 +412,47 @@ class LayingGroup extends StatelessWidget {
             d.laying_empty,
             style: sb.text.body.copyWith(color: sb.colors.inkMuted),
           )
-        else
-          Wrap(
-            spacing: 20,
-            runSpacing: 8,
-            children: [
-              if (eggs != null)
-                _CountPill(
-                  icon: SbIcons.egg,
-                  text: d.eggs_n(n: eggs),
-                ),
-              if (chicks != null)
-                _CountPill(
-                  icon: SbIcons.chick,
-                  text: d.chicks_max_n(n: chicks),
-                ),
-              if (fledged != null)
-                _CountPill(
-                  icon: SbIcons.statusFledged,
-                  text: d.fledged_n(n: fledged),
-                ),
-            ],
-          ),
+        else ...[
+          if (eggs != null || chicks != null || fledged != null)
+            Wrap(
+              spacing: 20,
+              runSpacing: 8,
+              children: [
+                if (eggs != null)
+                  _CountPill(
+                    icon: SbIcons.egg,
+                    text: d.eggs_n(n: eggs),
+                  ),
+                if (chicks != null)
+                  _CountPill(
+                    icon: SbIcons.chick,
+                    text: d.chicks_max_n(n: chicks),
+                  ),
+                if (fledged != null)
+                  _CountPill(
+                    icon: SbIcons.statusFledged,
+                    text: d.fledged_n(n: fledged),
+                  ),
+              ],
+            ),
+          if (detail.isNotEmpty)
+            Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              children: [
+                for (final r in detail)
+                  SizedBox(
+                    width: 150,
+                    child: SbFact(label: r.$1, value: r.$2),
+                  ),
+              ],
+            ),
+        ],
       ],
     );
   }
+
+  String? _count(String key) => nest.integer(key)?.toString();
 }
 
 class _RowDeleteButton extends StatelessWidget {
@@ -935,7 +965,7 @@ class InfoGroups extends ConsumerWidget {
       (f.brood_stage, nest.str('brood_stage_first_visit'), null),
       (
         f.drone_used,
-        nest.flag('drone_used') ? '${nest.integer('drone_flights') ?? 0}' : null,
+        nest.flag('drone_used') ? _drone(nest.integer('drone_flights') ?? 0) : null,
         null,
       ),
       (f.failure_cause, nest.str('failure_cause'), null),
@@ -972,6 +1002,12 @@ class InfoGroups extends ConsumerWidget {
     );
   }
 }
+
+String _drone(int flights) => switch (flights) {
+  0 => t.nests.detail.drone_yes_none,
+  1 => t.nests.detail.drone_yes_one,
+  _ => t.nests.detail.drone_yes(n: flights),
+};
 
 Widget _withCode(BuildContext context, String value, String code) {
   final sb = context.sb;

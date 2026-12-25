@@ -173,10 +173,8 @@ void main() {
       await waitFor(tester, byQa('nest_form.screen'));
       await tapQa(tester, 'nest_form.save');
       await waitFor(tester, byQa('nest_detail.screen'));
-      await tapQa(tester, 'nest_detail.more');
-      await expectAbsent(tester, 'nest_detail.report');
+      await expectAbsent(tester, 'nest_detail.more');
       await revealQa(tester, 'nest_detail.delete');
-      await goBack(tester);
       await tapQa(tester, 'shell.nav.map');
       final seen = await pointOnServer(tester, 'obs_alice', '/api/v1/nests/${ids['NEST_BRUNO']}');
       await selectMarkerOnMap(tester, ids['NEST_BRUNO']!, seen, zoom: 16);

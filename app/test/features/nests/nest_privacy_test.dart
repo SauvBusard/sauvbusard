@@ -120,8 +120,9 @@ void main() {
     await disposeApp(tester);
 
     await open(tester, _nest(author: testUser.id));
-    await tapKey(tester, NestsKeys.detailMore);
+    expect(qa(NestsKeys.detailMore), findsNothing);
     expect(qa(NestsKeys.detailReport), findsNothing);
+    await reveal(tester, NestsKeys.detailDelete);
     expect(qa(NestsKeys.detailDelete), findsOneWidget);
     await disposeApp(tester);
   });

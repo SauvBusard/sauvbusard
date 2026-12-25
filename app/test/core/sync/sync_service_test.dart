@@ -165,6 +165,40 @@ void main() {
     );
   });
 
+  test('a manual sync joining an in-flight run or following a finished one never fails', () async {
+    final gate = Completer<void>();
+    final h = _Harness((h, options) async {
+      if (options.uri.path.endsWith('/sync/push')) {
+        await gate.future;
+        return (status: 200, body: {'results': <Object?>[]});
+      }
+      return _emptyPull();
+    });
+    addTearDown(h.dispose);
+    final first = h.service.syncNow();
+    await Future<void>.delayed(Duration.zero);
+    final second = h.service.syncNow();
+    gate.complete();
+    await Future.wait([first, second]);
+    await h.service.syncNow();
+    expect(h.phases.contains(SyncPhase.failed), isFalse);
+    expect(h.phases.last, SyncPhase.upToDate);
+    expect(h.notices, isEmpty);
+    expect(h.service.retryScheduled, isFalse);
+  });
+
+  test('a sync requested right as a run ends is not lost', () async {
+    final h = _Harness((h, options) async => options.uri.path.endsWith('/sync/push')
+        ? (status: 200, body: {'results': <Object?>[]})
+        : _emptyPull());
+    addTearDown(h.dispose);
+    final first = h.service.syncNow();
+    await first;
+    final again = h.service.syncNow();
+    await again;
+    expect(h.requestsTo('/sync/pull').length, 2);
+  });
+
   test('push sends parents first, clears the outbox and stores server fields', () async {
     final h = _Harness((h, options) async {
       if (options.uri.path.endsWith('/sync/push')) {
