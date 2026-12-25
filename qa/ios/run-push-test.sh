@@ -18,12 +18,15 @@ fail() { failed+=("$1"); echo "::error::$1"; }
 
 cleanup() {
   touch "$dir/stop"
+  mkdir -p "$out/ipc"
+  cp "$dir"/* "$out/ipc/" 2>/dev/null
   [ -f "$work/server.pid" ] && kill "$(cat "$work/server.pid")" 2>/dev/null
   local pid
   for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
   rm -rf "$work"
 }
 trap cleanup EXIT
+trap "exit 143" TERM INT
 
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
 api="http://127.0.0.1:$port"
@@ -57,7 +60,6 @@ fi
 unset APNS_KEY_P8_BASE64
 
 bring_up_server() {
-  env -u DATABASE_URL cargo build --locked --manifest-path "$root/server/Cargo.toml" >"$out/cargo.log" 2>&1 || return 1
   node "$root/qa/seed/build.mjs" --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --out "$work/seed" >/dev/null || return 1
   ln -s "$root/qa/seed/images" "$work/seed/images"
   "$server_bin" migrate >"$out/server.log" 2>&1 || return 1
@@ -70,6 +72,8 @@ bring_up_server() {
   done
   return 1
 }
+
+bring_up_server || { tail -30 "$out/server.log"; fail "local server did not come up"; exit 1; }
 
 xcrun simctl spawn "$udid" log stream --level debug --style compact \
   --predicate '(process IN {"Runner", "apsd"} AND (eventMessage CONTAINS[c] "token" OR eventMessage CONTAINS[c] "didRegister" OR eventMessage CONTAINS[c] "entitlement" OR eventMessage CONTAINS[c] "presence" OR eventMessage CONTAINS[c] "cert" OR eventMessage CONTAINS[c] "notification")) OR (process IN {"SpringBoard", "usernoted"} AND eventMessage CONTAINS[c] "sauvbusard")' \
@@ -104,8 +108,6 @@ fi
 ) >"$out/flutter-test.log" 2>&1 &
 flutter_pid=$!
 pids+=("$flutter_pid")
-( bring_up_server || touch "$dir/server-failed" ) &
-pids+=("$!")
 
 (
   n=0
@@ -117,24 +119,25 @@ pids+=("$!")
 ) &
 pids+=("$!")
 
+(
+  sleep 1200
+  echo "::error::deadline reached, stopping the run"
+  touch "$dir/stop"
+  kill "$flutter_pid" 2>/dev/null
+) &
+pids+=("$!")
+
 for _ in $(seq 1 1500); do
   grep -q "Xcode build done" "$out/flutter-test.log" 2>/dev/null && break
   kill -0 "$flutter_pid" 2>/dev/null || break
-  [ -f "$dir/server-failed" ] && break
   sleep 1
 done
-if [ -f "$dir/server-failed" ]; then
-  tail -30 "$out/cargo.log" "$out/server.log" 2>/dev/null
-  fail "local server did not come up"
-  exit 1
-fi
 touch "$dir/watch-go"
 
 wait_for() {
   local file="$1" end=$((SECONDS + $2))
   while [ "$SECONDS" -lt "$end" ]; do
     [ -f "$file" ] && return 0
-    [ -f "$dir/server-failed" ] && return 1
     kill -0 "$flutter_pid" 2>/dev/null || { [ -f "$file" ] && return 0; return 1; }
     sleep 1
   done
