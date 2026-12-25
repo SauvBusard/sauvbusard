@@ -12,6 +12,7 @@ import 'support/qa_step.dart';
 const _dir = String.fromEnvironment('PUSHSIM_DIR');
 const _apnsConfigured = bool.fromEnvironment('PUSHSIM_APNS');
 const _routeTimeout = Duration(seconds: 90);
+const _slow = Duration(seconds: 90);
 
 void _log(String line) {
   debugPrint('PUSHSIM $line');
@@ -79,10 +80,15 @@ void main() {
       final api = QaApi();
 
       await qaStep(tester, 'IOSPUSH.01', 'Jeton APNs réel : permission, register, POST /me/push-devices', () async {
-        await waitFor(tester, byQa('auth.login.screen'));
-        await loginAs(tester, 'admin_dan');
+        await waitFor(tester, byQa('auth.login.screen'), timeout: _slow);
+        await loginFromLoginScreen(tester, 'admin_dan');
+        _log('login-submitted');
+        await waitFor(tester, byQa('auth.mfa.screen'), timeout: _slow);
+        await enterQa(tester, 'auth.mfa.code', await nextTotp(tester, qaTotpSecrets['admin_dan']!));
+        await waitFor(tester, byQa('shell.nav.map'), timeout: _slow);
+        _log('logged-in');
         await api.login(tester, 'admin_dan');
-        await waitFor(tester, byQa('shell.push_invite'));
+        await waitFor(tester, byQa('shell.push_invite'), timeout: _slow);
         await tapQa(tester, 'shell.push_invite.enable');
         final deadline = DateTime.now().add(const Duration(seconds: 150));
         var status = readProvider(tester, pushControllerProvider).status;
