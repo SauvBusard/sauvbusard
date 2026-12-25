@@ -263,7 +263,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ],
                 ),
                 SbNoticeStack(
-                  notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _updateNotice(), _adminNotice(user), pushInviteNoticeFor(ref, onMap: _onMap)],
+                  notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _updateNotice(), pushInviteNoticeFor(ref, onMap: _onMap), _adminNotice(user)],
                 ),
                 if (_onMap) const FirstStepsBanner(),
                 Expanded(child: widget.child),

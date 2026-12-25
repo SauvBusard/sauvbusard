@@ -160,6 +160,10 @@ void main() {
       final (prefStatus, prefs) = await alice.raw(tester, 'GET', _preferences);
       expect(prefStatus, 200);
       expect((prefs as Map).containsKey('registrations'), isFalse);
+      await revealQa(tester, 'settings.notifications.messages');
+      await tapQa(tester, 'settings.notifications.messages');
+      await waitFor(tester, byQa('messages.empty'));
+      await goBack(tester);
     });
 
     await qaStep(tester, 'P60.11', 'Toucher une notification de message ouvre le message', () async {
