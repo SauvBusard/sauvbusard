@@ -1,0 +1,103 @@
+name: iOS push simulator
+
+on:
+  push:
+    branches: [ci/ios-simulator-push]
+    paths:
+      - .github/workflows/ios-push-simulator.yml
+      - qa/ios/**
+      - app/integration_test/ios_push_device_test.dart
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-push-simulator
+  cancel-in-progress: false
+
+jobs:
+  simulator:
+    name: iPhone simulator push
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      PUSHSIM_DIR: /tmp/pushsim
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Environment
+        run: |
+          sw_vers
+          xcode-select -p
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devices available | grep -E "iPhone|--" || true
+
+      - name: Pick simulator
+        run: |
+          udid="$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | test("SimRuntime.iOS-")) | .key as $k
+              | .value[] | select(.name == "iPhone 17" and .isAvailable)
+              | {udid, v: ($k | capture("iOS-(?<v>[0-9-]+)$").v | split("-") | map(tonumber))}]
+            | sort_by(.v) | last | .udid')"
+          [ -n "$udid" ] && [ "$udid" != null ] || { echo "no iPhone 17 simulator"; exit 1; }
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: Build UI driver
+        run: |
+          brew install xcodegen
+          cd qa/ios/driver
+          xcodegen generate --spec project.yml
+          xcodebuild build-for-testing -project PushDriver.xcodeproj -scheme PushDriver \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/driver" \
+            CODE_SIGNING_ALLOWED=NO | tail -40
+          test "${PIPESTATUS[0]}" -eq 0
+        shell: bash
+
+      - name: Toolchain
+        run: rustup toolchain install stable --profile minimal --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: server
+          shared-key: server-dev-macos
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build server
+        working-directory: server
+        run: cargo build --locked
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.x
+          cache: true
+      - name: Prepare Flutter project
+        working-directory: app
+        run: |
+          flutter pub get
+          ./tool/gen.sh
+
+      - name: Boot simulator
+        run: |
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Push test
+        env:
+          SERVER_BIN: ${{ github.workspace }}/server/target/debug/sauvbusard-server
+          DRIVER_DERIVED: ${{ runner.temp }}/driver
+          APNS_KEY_P8_BASE64: ${{ secrets.APNS_KEY_P8_BASE64 }}
+          APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+          APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID }}
+        run: qa/ios/run-push-test.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          overwrite: true
+          name: ios-push-simulator
+          path: qa/artifacts/ios/
+          retention-days: 7
+          if-no-files-found: warn
