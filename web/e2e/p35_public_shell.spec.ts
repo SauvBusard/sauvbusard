@@ -97,6 +97,7 @@ test('P35 Accueil public, navigation, palette @web-mock', async ({ page, mock, s
   const sections = async () => {
     await page.getByRole('link', { name: 'À propos' }).last().click()
     await expect(T(page, 'legal.about.screen')).toBeVisible()
+    await expect(T(page, 'legal.about.app_store')).toHaveAttribute('href', 'https://apps.apple.com/fr/app/sauvbusard/id6850321501')
     await T(page, 'sidebar.item.rules').click()
     await expect(T(page, 'legal.rules.list')).toBeVisible()
   }

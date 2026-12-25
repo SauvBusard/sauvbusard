@@ -76,10 +76,11 @@ Busard cendré, busard Saint-Martin, busard des roseaux, busard pâle, et « bus
 
 | Plateforme | Canal | État |
 |---|---|---|
-| Android | APK des [releases GitHub](https://github.com/SauvBusard/sauvbusard/releases/latest), mises à jour par [Obtainium](docs/install/obtainium.md) | **disponible** (v0.1.1) |
-| Android | Google Play | test interne, sur invitation ; publication publique à venir |
-| iOS | IPA des [releases GitHub](https://github.com/SauvBusard/sauvbusard/releases/latest), installée par [SideStore](docs/install/sidestore.md) | **disponible** (v0.1.1) |
-| iOS | TestFlight | test, sur invitation ; App Store à venir |
+| iOS | [App Store](https://apps.apple.com/fr/app/sauvbusard/id6850321501) | **publiée** |
+| iOS | TestFlight | préversions, sur invitation |
+| iOS | IPA des [releases GitHub](https://github.com/SauvBusard/sauvbusard/releases/latest), installée par [SideStore](docs/install/sidestore.md) | **disponible** |
+| Android | APK des [releases GitHub](https://github.com/SauvBusard/sauvbusard/releases/latest), mises à jour par [Obtainium](docs/install/obtainium.md) | **disponible** |
+| Android | Google Play | test fermé, sur invitation ; publication publique à venir |
 | Navigateur (bureau) | application de bureau sur [`https://bird.bb-bbb.com`](https://bird.bb-bbb.com) (l'app Flutter n'existe pas sur le web) | **en ligne** |
 
 L'application est réservée aux membres de l'association : un compte doit être validé par un administrateur (carte d'adhérent LPO) avant d'accéder aux données.

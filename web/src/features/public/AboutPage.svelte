@@ -26,7 +26,8 @@
   <h2>Application mobile</h2>
   <p>
     Pour le terrain, utilisez l’application Android ou iOS : saisie hors ligne, photos, fiche de nid.
-    <a href="{config.pagesUrl}/" target="_blank" rel="noreferrer">Instructions d’installation</a>.
+    Sur iPhone et iPad, elle est sur l’<a href="https://apps.apple.com/fr/app/sauvbusard/id6850321501" target="_blank" rel="noreferrer" data-testid={TID.legal.aboutAppStore}>App Store</a>.
+    <a href="{config.pagesUrl}/" target="_blank" rel="noreferrer">Instructions d’installation</a> pour Android et les autres canaux.
   </p>
   <h2>Licences</h2>
   <ul>
