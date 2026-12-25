@@ -14,6 +14,21 @@ App de terrain hors ligne, API, application de bureau et analyse des données r�
 [![Données réservées aux membres](https://img.shields.io/badge/donn%C3%A9es-r%C3%A9serv%C3%A9es%20aux%20membres-14503F)](docs/analytics.md)
 [![Plateformes](https://img.shields.io/badge/plateformes-Android%20%C2%B7%20iOS%20%C2%B7%20web-F2B632)](#installer)
 
+<p>
+  <a href="https://github.com/SauvBusard/sauvbusard/releases/latest"><img src="https://img.shields.io/badge/GitHub-Derni%C3%A8re_version-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub, dernière version"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.sauvbusard.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSauvBusard%2Fsauvbusard%22%2C%22author%22%3A%22SauvBusard%22%2C%22name%22%3A%22SauvBusard%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5ESauvBusard%20%5B0-9%5D%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22SauvBusard-.%2A-%28arm64-v8a%7Cuniversal%29%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D"><img src="https://img.shields.io/badge/Obtainium-Android-5B2D8E?style=for-the-badge&logo=obtainium&logoColor=white" alt="Ajouter à Obtainium"></a>
+  <a href="https://github.com/SauvBusard/sauvbusard/releases/latest"><img src="https://img.shields.io/badge/APK-T%C3%A9l%C3%A9charger-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Télécharger l'APK Android"></a>
+  <br>
+  <a href="https://apps.apple.com/fr/app/sauvbusard/id6850321501"><img src="https://img.shields.io/badge/App_Store-iPhone_et_iPad-0D96F6?style=for-the-badge&logo=appstore&logoColor=white" alt="App Store, iPhone et iPad"></a>
+  <a href="docs/install/sidestore.md"><img src="https://img.shields.io/badge/SideStore-iOS-7A3FF2?style=for-the-badge" alt="Installer avec SideStore"></a>
+  <a href="https://bird.bb-bbb.com"><img src="https://img.shields.io/badge/Bureau-Ouvrir_le_site-14503F?style=for-the-badge" alt="Application de bureau"></a>
+</p>
+<p>
+  <a href="#installer"><img src="https://img.shields.io/badge/Google_Play-Test_ferm%C3%A9-01875F?style=for-the-badge&logo=googleplay&logoColor=white" alt="Google Play, test fermé sur invitation"></a>
+  <a href="#installer"><img src="https://img.shields.io/badge/TestFlight-Sur_invitation-0D96F6?style=for-the-badge&logo=apple&logoColor=white" alt="TestFlight, sur invitation"></a>
+  <img src="https://img.shields.io/badge/Google_Play-Bient%C3%B4t-lightgrey?style=for-the-badge&logo=googleplay&logoColor=white" alt="Google Play, publication publique à venir">
+</p>
+
 [Fonctionnalités](#fonctionnalités) ·
 [Installer](#installer) ·
 [Données](#données-réservées-aux-membres) ·
