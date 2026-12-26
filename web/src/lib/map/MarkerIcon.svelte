@@ -1,47 +1,36 @@
 <script lang="ts">
   import { resolvedTheme } from '../../app/prefs.svelte';
-  import { BADGE, CHIP, DOT, GLYPH_ORIGIN, GLYPH_SCALE, MARKER_BOX, STRIKE, marker } from './pictos';
+  import { BIRD_OUTLINE, BIRD_SHADOW_DY, BIRD_TRANSFORM, CHIP, CHIP_TEXT, CUP_SHADOW, CUP_TRANSFORM, CUP_WEAVE, CUP_WHITE, EGG_ICON, MARKER_BOX, NEST_PATHS, marker } from './pictos';
 
-  let { kind, code, size = 30 }: { kind: 'observation' | 'nest'; code: string; size?: number } = $props();
+  let { kind, code, species, size = 30 }: { kind: 'observation' | 'nest'; code: string; species?: string; size?: number } = $props();
 
-  const m = $derived(marker(kind, code, resolvedTheme()));
-  const o = BADGE.c - BADGE.side / 2;
+  const m = $derived(marker(kind, code, resolvedTheme(), species));
+  const t = CUP_TRANSFORM;
+  const b = BIRD_TRANSFORM;
 </script>
 
 <svg width={size} height={size} viewBox="0 0 {MARKER_BOX} {MARKER_BOX}" aria-hidden="true" class="mark">
-  {#if m.badge === 'circle'}
-    <circle cx={BADGE.c} cy={BADGE.c} r={BADGE.r + 1.6} fill={m.halo} />
-    <circle cx={BADGE.c} cy={BADGE.c} r={BADGE.r} fill={m.fill} />
-  {:else}
-    <rect x={o - 1.6} y={o - 1.6} width={BADGE.side + 3.2} height={BADGE.side + 3.2} rx={BADGE.radius + 1.6} fill={m.halo} />
-    <rect
-      x={o}
-      y={o}
-      width={BADGE.side}
-      height={BADGE.side}
-      rx={BADGE.radius}
-      fill={m.fill}
-      stroke={m.strokeWidth ? m.stroke : undefined}
-      stroke-width={m.strokeWidth || undefined}
-      stroke-dasharray={m.dash?.join(' ')}
-    />
+  {#if m.egg}
+    <g transform="translate({t.x} {t.y}) scale({t.scale})" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d={NEST_PATHS.cup} transform="translate(0 1.5)" stroke={CUP_SHADOW} stroke-width="3.2" />
+      <path d={NEST_PATHS.egg} stroke={CUP_WHITE} stroke-width="3.2" />
+      <path d={NEST_PATHS.cup} stroke={CUP_WHITE} stroke-width="3.2" />
+      <path d={NEST_PATHS.twigs} stroke={CUP_WHITE} stroke-width="4.6" />
+      <path d={NEST_PATHS.egg} fill={m.egg.fill} stroke={m.egg.stroke} stroke-width="1.2" stroke-dasharray={m.egg.dash?.join(' ')} />
+      <path d={m.egg.icon} fill={m.egg.glyph} transform="translate({EGG_ICON.x} {EGG_ICON.y}) scale({EGG_ICON.scale})" />
+      <path d={NEST_PATHS.twigs} stroke={m.color} stroke-width="1.8" />
+      <path d={NEST_PATHS.cup} fill={m.color} />
+      <path d={NEST_PATHS.weave} stroke={CUP_WEAVE} stroke-width="1.1" />
+    </g>
+  {:else if m.bird}
+    <g transform="translate({b.x} {b.y}) scale({b.scale})" stroke-linejoin="round">
+      <path d={m.bird} fill={CUP_SHADOW} stroke={CUP_SHADOW} stroke-width={BIRD_OUTLINE} transform="translate(0 {BIRD_SHADOW_DY})" />
+      <path d={m.bird} fill={CUP_WHITE} stroke={CUP_WHITE} stroke-width={BIRD_OUTLINE} />
+      <path d={m.bird} fill={m.color} />
+    </g>
   {/if}
-  <g transform="translate({GLYPH_ORIGIN} {GLYPH_ORIGIN}) scale({GLYPH_SCALE})">
-    {#each m.shapes.solid as d (d)}<path {d} fill={m.glyph} />{/each}
-    {#each m.shapes.cuts as cut (cut.d)}
-      {#if cut.w}
-        <path d={cut.d} fill="none" stroke={m.cut} stroke-width={cut.w} stroke-linecap="round" />
-      {:else}
-        <path d={cut.d} fill={m.cut} />
-      {/if}
-    {/each}
-  </g>
-  {#if m.strike}<path d={STRIKE} stroke={m.strike} stroke-width="2.4" stroke-linecap="round" fill="none" />{/if}
-  {#if m.dot}<circle cx={DOT.x} cy={DOT.y} r={DOT.r} fill={m.dot} />{/if}
-  {#if m.letter}
-    <circle cx={CHIP.x} cy={CHIP.y} r={CHIP.r} fill={m.halo} stroke={m.letter.color} stroke-width="1.2" />
-    <text x={CHIP.x} y={CHIP.y + 0.4} text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans Variable, system-ui, sans-serif" font-size="9" font-weight="700" fill={m.letter.color}>{m.letter.text}</text>
-  {/if}
+  <circle cx={CHIP.x} cy={CHIP.y} r={CHIP.r} fill={m.letter.fill} stroke={CUP_WHITE} stroke-width="1.2" />
+  <text x={CHIP.x} y={CHIP.y + 0.4} text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Sans Variable, system-ui, sans-serif" font-size="9" font-weight="800" fill={CHIP_TEXT}>{m.letter.text}</text>
 </svg>
 
 <style>

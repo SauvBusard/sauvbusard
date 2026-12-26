@@ -12,6 +12,7 @@
     lon,
     kind = 'nest',
     code = 'suspected',
+    species,
     label,
     height = 180,
   }: {
@@ -19,6 +20,7 @@
     lon: number;
     kind?: 'nest' | 'observation';
     code?: string;
+    species?: string;
     label?: string;
     height?: number;
   } = $props();
@@ -36,7 +38,7 @@
   function markElement(): HTMLElement {
     const el = document.createElement('div');
     el.className = 'sb-mini-mark';
-    el.innerHTML = markerSvg(markerFor(kind, code, theme), 34);
+    el.innerHTML = markerSvg(markerFor(kind, code, theme, species), 34);
     el.style.filter = 'drop-shadow(0 1px 2px rgba(15,26,33,.45))';
     return el;
   }
@@ -80,6 +82,7 @@
     void lon;
     void kind;
     void code;
+    void species;
     void theme;
     if (ready) draw();
   });

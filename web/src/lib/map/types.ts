@@ -7,6 +7,7 @@ export interface MapEntity {
   lat: number;
   lon: number;
   code: string;
+  species?: string;
 }
 
 export type MapLayerId = 'obs' | 'nids' | 'secteurs' | 'densite';
