@@ -480,6 +480,25 @@ void main() {
     );
   }, skip: !linux);
 
+  testWidgets('new nest button sits in the filter row, no floating button, x2', (tester) async {
+    await _golden(
+      tester,
+      'list_active_light_x2',
+      db,
+      const NestsListScreen(),
+      mode: SbMode.light,
+      scale: 2,
+      seed: () => _seedList(db),
+      after: (t) async {
+        expect(find.byType(FloatingActionButton), findsNothing);
+        final rect = t.getRect(find.byKey(const ValueKey<String>('nests.new')));
+        expect(rect.right, lessThanOrEqualTo(412));
+        expect(rect.height, greaterThanOrEqualTo(48));
+        expect(rect.top, lessThan(80));
+      },
+    );
+  }, skip: !linux);
+
   testWidgets('detail protected x2 light', (tester) async {
     await _golden(
       tester,

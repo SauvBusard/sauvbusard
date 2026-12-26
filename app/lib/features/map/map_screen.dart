@@ -323,7 +323,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     key: ObjectKey(markers),
                     options: MarkerClusterLayerOptions(
                       maxClusterRadius: 32,
-                      disableClusteringAtZoom: 14,
+                      disableClusteringAtZoom: 17,
                       size: const Size(clusterBox, clusterBox),
                       alignment: Alignment.center,
                       padding: const EdgeInsets.all(40),
@@ -487,6 +487,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           child: MapFilterPill(
                             active: filters.hasLayerFilters,
                             countText: countText,
+                            total: visible.observations.length + visible.nests.length,
                             onTap: _openLegend,
                           ),
                         ),

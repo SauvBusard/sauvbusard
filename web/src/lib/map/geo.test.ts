@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundsOfPoints, formatView, parseView, shouldCluster } from './geo';
+import { boundsOfPoints, CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, formatView, parseView } from './geo';
 
 describe('view', () => {
   it('round-trips', () => {
@@ -17,9 +17,9 @@ describe('view', () => {
 });
 
 describe('helpers', () => {
-  it('clusters beyond 2000 points', () => {
-    expect(shouldCluster(2000)).toBe(false);
-    expect(shouldCluster(2001)).toBe(true);
+  it('clusters overlapping markers up to zoom 16', () => {
+    expect(CLUSTER_RADIUS).toBe(36);
+    expect(CLUSTER_MAX_ZOOM).toBe(16);
   });
   it('computes bounds', () => {
     expect(boundsOfPoints([])).toBeNull();

@@ -131,6 +131,35 @@ export function textIcon(text: string, options: { color: string; halo?: string; 
   return pixels(c);
 }
 
+export function nestBadge(text: string, theme: 'light' | 'dark'): ImageData {
+  const fontSize = 10;
+  const probe = document.createElement('canvas').getContext('2d')!;
+  probe.font = `700 ${fontSize}px ${FONT}`;
+  const textW = Math.ceil(probe.measureText(text).width);
+  const h = 16;
+  const w = 17 + textW + 4;
+  const [c, ctx] = canvas(w, h);
+  ctx.beginPath();
+  ctx.roundRect(0.5, 0.5, w - 1, h - 1, h / 2);
+  ctx.fillStyle = theme === 'light' ? '#ffffff' : '#16252E';
+  ctx.fill();
+  ctx.strokeStyle = theme === 'light' ? '#8A5A00' : '#F2B632';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(3, 2.5);
+  ctx.scale(0.4, 0.4);
+  ctx.fillStyle = theme === 'light' ? '#8A5A00' : '#F2B632';
+  ctx.fill(new Path2D(NEST_PATHS.cup));
+  ctx.restore();
+  ctx.font = `700 ${fontSize}px ${FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = theme === 'light' ? '#0F1A21' : '#F3EEDC';
+  ctx.fillText(text, 17, h / 2 + 0.5);
+  return pixels(c);
+}
+
 export function resolveMissing(id: string): ImageData | null {
   const [kind, a, b, c] = id.split('|');
   if (kind === 'name') {
@@ -141,6 +170,7 @@ export function resolveMissing(id: string): ImageData | null {
   }
   if (kind === 'nest' && a && b && (c === 'light' || c === 'dark')) return markerIcon(nestMarker(a, c, b));
   if (kind === 'obs' && a && (b === 'light' || b === 'dark')) return markerIcon(observationMarker(a, b));
+  if (kind === 'clnest' && a && (b === 'light' || b === 'dark')) return nestBadge(a, b);
   if (kind === 'count' && a && (b === 'light' || b === 'dark')) {
     return textIcon(a, { color: b === 'light' ? '#ffffff' : '#0F1A21', size: 14 });
   }

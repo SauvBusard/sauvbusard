@@ -70,21 +70,6 @@ class NestsListScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: QaId(
-        NestsKeys.create,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(SbRadius.s),
-            boxShadow: sb.floatShadow,
-          ),
-          child: SbButton(
-            label: t.nests.new_,
-            leading: const Icon(Icons.add_rounded),
-            onPressed: () => context.push('/nests/new'),
-          ),
-        ),
-      ),
       body: Column(
         children: [
           Row(
@@ -95,6 +80,17 @@ class NestsListScreen extends ConsumerWidget {
                   counts: {for (final f in filters) f: count(f)},
                   filters: filters,
                   onSelect: (f) => ref.read(nestFilterProvider.notifier).select(f),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.only(right: sb.margin),
+                child: SbButton(
+                  label: t.nests.new_short,
+                  semanticLabel: t.nests.new_,
+                  leading: const Icon(Icons.add_rounded),
+                  kind: SbButtonKind.outline,
+                  qaKey: NestsKeys.create,
+                  onPressed: () => context.push('/nests/new'),
                 ),
               ),
             ],
@@ -114,7 +110,7 @@ class NestsListScreen extends ConsumerWidget {
                         sb.margin,
                         4,
                         sb.margin,
-                        96,
+                        24,
                       ),
                       itemCount: shown.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),

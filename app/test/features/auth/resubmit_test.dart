@@ -1,3 +1,4 @@
+import 'package:material_ui/material_ui.dart' show RefreshIndicator;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/api/models.dart';
@@ -43,6 +44,11 @@ void main() {
     expect(find.text('Demande refusée'), findsOneWidget);
     expect(find.text('Un administrateur a refusé votre demande d\'inscription.'), findsOneWidget);
     expect(qa(AuthKeys.pendingRejectedReason), findsOneWidget);
+    expect(qa(AuthKeys.pendingResubmit), findsOneWidget);
+    expect(qa(AuthKeys.pendingCapture), findsNothing);
+    expect(qa(AuthKeys.pendingRefresh), findsNothing);
+    expect(find.text('Tirez vers le bas pour actualiser'), findsNothing);
+    expect(find.byType(RefreshIndicator), findsNothing);
     expect(find.text(_reason), findsOneWidget);
     expect(qa(AuthKeys.pendingResubmit), findsOneWidget);
     expect(qa(AuthKeys.pendingCardSend), findsNothing);

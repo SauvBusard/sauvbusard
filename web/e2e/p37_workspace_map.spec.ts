@@ -158,10 +158,10 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await other.close()
   })
 
-  await step('P37.09', 'Orthophoto, secteurs et densité', async () => {
+  await step('P37.09', 'Orthophoto, secteurs et carte de chaleur', async () => {
+    await T(page, 'ws.layers').click()
     await T(page, 'ws.basemap.ortho').click()
     await expect(T(page, 'ws.map')).toHaveAttribute('data-basemap', 'ortho')
-    await T(page, 'ws.layers').click()
     await T(page, 'ws.layer.secteurs').check()
     await T(page, 'ws.layer.densite').check()
     await expect(page).toHaveURL(/fond=ortho/)
@@ -194,6 +194,26 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     expect(file.name).toMatch(/^sauvbusard_[a-z0-9-]+_[a-z0-9-]+_\d{4}-\d{2}-\d{2}\.png$/)
     expect(file.size).toBeGreaterThan(0)
     expect(isPng(file.path)).toBe(true)
+  })
+
+  await step('P37.19', 'Regroupement des marqueurs et zoom au clic', async () => {
+    await page.keyboard.press('m')
+    await page.goto('/carte')
+    await mapReady(page)
+    await settled(page)
+    type Cluster = { x: number; y: number; count: number }
+    const clusters = () => page.evaluate(() => (window as unknown as { __sbQa: { map: { clusters: () => Cluster[] } } }).__sbQa.map.clusters())
+    await expect.poll(async () => (await clusters()).length).toBeGreaterThan(0)
+    const all = await clusters()
+    for (const [i, a] of all.entries()) {
+      for (const b of all.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y), `bulles ${a.count} et ${b.count} qui se chevauchent`).toBeGreaterThanOrEqual(32)
+    }
+    const first = all.sort((a, b) => b.count - a.count)[0]!
+    expect(first.count).toBeGreaterThan(1)
+    const before = Number(new URL(page.url()).searchParams.get('vue')?.split(',')[2] ?? 0)
+    await page.mouse.click(first.x, first.y)
+    await expect.poll(() => Number(new URL(page.url()).searchParams.get('vue')?.split(',')[2] ?? 0)).toBeGreaterThan(before)
+    await expect(T(page, 'ws.layer.bounds')).toBeVisible()
   })
 
   await step('P37.18', 'Actualiser la carte recharge observations et nids', async () => {

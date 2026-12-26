@@ -1,12 +1,8 @@
 import type { MapView } from './types';
 
-export const CLUSTER_THRESHOLD = 2000;
-export const CLUSTER_MAX_ZOOM = 11;
+export const CLUSTER_RADIUS = 36;
+export const CLUSTER_MAX_ZOOM = 16;
 export const POINT_BUDGET = 20_000;
-
-export function shouldCluster(visibleCount: number): boolean {
-  return visibleCount > CLUSTER_THRESHOLD;
-}
 
 export function formatView(view: MapView): string {
   return `${view.lng.toFixed(4)},${view.lat.toFixed(4)},${view.zoom.toFixed(1)}`;
