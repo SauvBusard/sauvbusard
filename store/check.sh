@@ -18,6 +18,8 @@ limit ios/fr-FR/promotional_text.txt 170
 limit ios/fr-FR/description.txt 4000
 limit ios/fr-FR/release_notes.txt 4000
 
+(cd ../app && dart run tool/store/release_notes.dart --check) || fail=1
+
 if grep -rnEi '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}' android ios --include='*.txt' --include='*.md' | grep -v 'example.test'; then
   echo "FAIL email address in store files"; fail=1
 fi

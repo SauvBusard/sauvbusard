@@ -86,6 +86,7 @@ Future<OnboardingApp> pumpOnboarding(
   double scale = 1,
   Me user = testUser,
   bool prompts = true,
+  String appVersion = 'dev',
   TutorialData? data,
   bool reduceMotion = true,
   String? location,
@@ -112,7 +113,7 @@ Future<OnboardingApp> pumpOnboarding(
     TranslationProvider(
       child: ProviderScope(
         overrides: [
-          ...testOverrides(db, session: SessionSignedIn(user), onboardingPrompts: prompts),
+          ...testOverrides(db, session: SessionSignedIn(user), onboardingPrompts: prompts, appVersion: appVersion),
           dioProvider.overrideWithValue(dio),
           mapTileLayerProvider.overrideWithValue((_) => stubTileLayer(mode)),
           remoteMapProvider.overrideWith(() => FixedRemote(sampleData())),

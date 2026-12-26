@@ -9,6 +9,7 @@ import 'package:sauvbusard/features/onboarding/onboarding_host.dart';
 import 'package:sauvbusard/features/onboarding/onboarding_keys.dart';
 import 'package:sauvbusard/features/onboarding/tutorial_chapters.dart';
 import 'package:sauvbusard/features/onboarding/tutorial_model.dart';
+import 'package:sauvbusard/features/onboarding/whats_new_keys.dart';
 
 import '../../support/test_app.dart';
 import 'onboarding_support.dart';
@@ -55,6 +56,20 @@ void main() {
         await dispose(tester);
       }, skip: skip);
     }
+
+    testWidgets('golden whats new $m', (tester) async {
+      await pumpOnboarding(
+        tester,
+        db: db,
+        mode: mode,
+        data: _welcomed.newsAcknowledged('0.2.6'),
+        appVersion: '0.2.7',
+      );
+      await pumpFrames(tester, count: 12);
+      expect(qaKey(WhatsNewKeys.sheet), findsOneWidget);
+      await _shot(tester, 'whats_new_$m');
+      await dispose(tester);
+    }, skip: skip);
 
     testWidgets('golden tutorial screen $m', (tester) async {
       final data = _welcomed

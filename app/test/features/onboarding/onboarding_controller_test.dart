@@ -5,6 +5,7 @@ import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/db/db_provider.dart';
 import 'package:sauvbusard/core/sync/sync_engine.dart';
+import 'package:sauvbusard/features/onboarding/changelog.dart';
 import 'package:sauvbusard/features/onboarding/onboarding_controller.dart';
 import 'package:sauvbusard/features/onboarding/tutorial_chapters.dart';
 import 'package:sauvbusard/features/onboarding/tutorial_model.dart';
@@ -40,13 +41,14 @@ void main() {
   setUp(() => db = memoryDatabase());
   tearDown(() => db.close());
 
-  ProviderContainer make({Me user = testUser, bool prompts = true}) {
+  ProviderContainer make({Me user = testUser, bool prompts = true, String version = 'dev'}) {
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         sessionProvider.overrideWith(() => _Session(SessionSignedIn(user))),
         syncAutoStartProvider.overrideWithValue(false),
         onboardingPromptsProvider.overrideWithValue(prompts),
+        appVersionProvider.overrideWithValue(version),
       ],
     );
     addTearDown(container.dispose);
@@ -215,6 +217,7 @@ void main() {
     expect(c.read(onboardingProvider).run!.canGoBack, isFalse);
     ctrl.next();
     ctrl.next();
+    ctrl.next();
     expect(c.read(onboardingProvider).run?.current.id, 'details');
     expect(c.read(onboardingProvider).run!.canGoBack, isTrue);
   });
@@ -260,5 +263,96 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
     expect(c.read(onboardingProvider).data.tasks, contains(FirstStepTask.twoFactor));
+  });
+
+  group('news after an update', () {
+    Future<void> seed(Me user, TutorialData data) async {
+      await db.kvDao.setPref(tutorialPrefKey(user.id), data.encode());
+    }
+
+    final onboarded = const TutorialData().welcomed(WelcomeKind.full);
+
+    test('shown once after an update, then acknowledged', () async {
+      await seed(testUser, onboarded.newsAcknowledged('0.2.6'));
+      final c = make(version: '0.2.7');
+      await loaded(c);
+      final ctrl = c.read(onboardingProvider.notifier);
+      ctrl.onLocation('/map');
+      expect(c.read(onboardingProvider).news?.map((e) => e.version), ['0.2.7']);
+      ctrl.closeNews();
+      expect(c.read(onboardingProvider).news, isNull);
+      expect(c.read(onboardingProvider).data.newsSeen, '0.2.7');
+      ctrl.onLocation('/mine');
+      ctrl.onLocation('/map');
+      expect(c.read(onboardingProvider).news, isNull);
+      await ctrl.flush();
+      final again = make(version: '0.2.7');
+      await loaded(again);
+      again.read(onboardingProvider.notifier).onLocation('/map');
+      expect(again.read(onboardingProvider).news, isNull);
+    });
+
+    test('an existing user who never saw the window gets it', () async {
+      await seed(testUser, onboarded);
+      final c = make(version: '0.2.7');
+      await loaded(c);
+      c.read(onboardingProvider.notifier).onLocation('/map');
+      expect(c.read(onboardingProvider).news, isNotNull);
+    });
+
+    test('a fresh install gets the welcome, never the window', () async {
+      final c = make(version: '0.2.7');
+      await loaded(c);
+      final ctrl = c.read(onboardingProvider.notifier);
+      ctrl.onLocation('/map');
+      expect(c.read(onboardingProvider).welcome, WelcomeKind.full);
+      expect(c.read(onboardingProvider).news, isNull);
+      ctrl.closeWelcome();
+      expect(c.read(onboardingProvider).data.newsSeen, '0.2.7');
+      ctrl.onLocation('/map');
+      expect(c.read(onboardingProvider).news, isNull);
+    });
+
+    test('never for pending accounts, disabled prompts or dev builds', () async {
+      await seed(pendingUser, const TutorialData().welcomed(WelcomeKind.pending));
+      final pending = make(user: pendingUser, version: '0.2.7');
+      await loaded(pending);
+      pending.read(onboardingProvider.notifier).onLocation('/pending');
+      expect(pending.read(onboardingProvider).news, isNull);
+
+      await seed(testUser, onboarded);
+      final quiet = make(prompts: false, version: '0.2.7');
+      await loaded(quiet);
+      quiet.read(onboardingProvider.notifier).onLocation('/map');
+      expect(quiet.read(onboardingProvider).news, isNull);
+
+      final dev = make();
+      await loaded(dev);
+      dev.read(onboardingProvider.notifier).onLocation('/map');
+      expect(dev.read(onboardingProvider).news, isNull);
+    });
+
+    test('discover runs only the new steps and keeps chapter progress untouched', () async {
+      await seed(testUser, onboarded.newsAcknowledged('0.2.6'));
+      final c = make(version: '0.2.7');
+      await loaded(c);
+      final ctrl = c.read(onboardingProvider.notifier);
+      ctrl.onLocation('/map');
+      ctrl.closeNews(discover: true);
+      final run = c.read(onboardingProvider).run!;
+      expect(run.chapter, Chapters.map);
+      expect(run.news, {'0.2.7'});
+      expect(run.queue, [Chapters.nest]);
+      expect(run.current.id, 'layers_quick');
+      expect(run.shown, 4);
+      for (var i = 0; i < 4; i++) {
+        ctrl.next();
+      }
+      expect(c.read(onboardingProvider).run?.chapter, Chapters.nest);
+      expect(c.read(onboardingProvider).run?.current.id, 'create');
+      ctrl.next();
+      expect(c.read(onboardingProvider).run, isNull);
+      expect(c.read(onboardingProvider).data.chapters, isEmpty);
+    });
   });
 }

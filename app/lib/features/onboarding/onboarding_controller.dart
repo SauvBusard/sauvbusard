@@ -9,6 +9,7 @@ import '../../core/auth/session.dart';
 import '../../core/db/daos.dart';
 import '../../core/db/database.dart';
 import '../../core/db/db_provider.dart';
+import 'changelog.dart';
 import 'tutorial_chapters.dart';
 import 'tutorial_model.dart';
 
@@ -26,6 +27,7 @@ class TourRun {
     this.queue = const [],
     this.skipped = const {},
     this.excluded = const {},
+    this.news = const {},
   });
 
   final String chapter;
@@ -33,6 +35,7 @@ class TourRun {
   final List<String> queue;
   final Set<int> skipped;
   final Set<int> excluded;
+  final Set<String> news;
 
   ChapterDef get def => chapterById(chapter)!;
   TourStep get current => def.steps[step];
@@ -64,6 +67,7 @@ class TourRun {
     queue: queue,
     skipped: skipped ?? this.skipped,
     excluded: excluded,
+    news: news,
   );
 }
 
@@ -76,6 +80,7 @@ class OnboardingState {
     this.welcome,
     this.run,
     this.offer,
+    this.news,
   });
 
   final String? userId;
@@ -84,6 +89,7 @@ class OnboardingState {
   final WelcomeKind? welcome;
   final TourRun? run;
   final String? offer;
+  final List<ChangelogEntry>? news;
 
   bool get practice => run?.chapter == Chapters.capture;
 
@@ -93,6 +99,7 @@ class OnboardingState {
     Object? welcome = _keep,
     Object? run = _keep,
     Object? offer = _keep,
+    Object? news = _keep,
   }) => OnboardingState(
     userId: userId,
     data: data ?? this.data,
@@ -100,6 +107,7 @@ class OnboardingState {
     welcome: identical(welcome, _keep) ? this.welcome : welcome as WelcomeKind?,
     run: identical(run, _keep) ? this.run : run as TourRun?,
     offer: identical(offer, _keep) ? this.offer : offer as String?,
+    news: identical(news, _keep) ? this.news : news as List<ChangelogEntry>?,
   );
 
   static const _keep = Object();
@@ -205,6 +213,34 @@ class OnboardingController extends Notifier<OnboardingState> {
       _commit(state.data.acknowledged());
       if (offer.isNotEmpty) state = state.copyWith(offer: offer.first);
     }
+    if (kind == WelcomeKind.full && state.offer == null) _checkNews();
+  }
+
+  void _checkNews() {
+    final current = ref.read(appVersionProvider);
+    if (parseVersion(current) == null || state.news != null) return;
+    final entries = changelogSince(state.data.newsSeen, current);
+    if (entries.isNotEmpty) {
+      state = state.copyWith(news: entries);
+    } else if (state.data.newsSeen != current) {
+      _commit(state.data.newsAcknowledged(current));
+    }
+  }
+
+  void closeNews({bool discover = false}) {
+    final entries = state.news;
+    if (entries == null) return;
+    _commit(state.data.newsAcknowledged(ref.read(appVersionProvider)));
+    state = state.copyWith(news: null);
+    if (discover) startNews({for (final e in entries) e.version});
+  }
+
+  void startNews(Set<String> versions) {
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+    final ids = newsChapters(user, versions);
+    if (ids.isEmpty) return;
+    startChapter(ids.first, queue: ids.sublist(1), news: versions);
   }
 
   void clearOffer() => state = state.copyWith(offer: null);
@@ -212,22 +248,33 @@ class OnboardingController extends Notifier<OnboardingState> {
   void closeWelcome({bool start = false}) {
     final kind = state.welcome;
     if (kind == null) return;
-    _commit(state.data.welcomed(kind));
+    var data = state.data.welcomed(kind);
+    final current = ref.read(appVersionProvider);
+    if (kind == WelcomeKind.full && parseVersion(current) != null) {
+      data = data.newsAcknowledged(current);
+    }
+    _commit(data);
     state = state.copyWith(welcome: null);
     if (start) startChapter(Chapters.capture);
   }
 
-  void startChapter(String id, {bool fromStart = false, List<String> queue = const []}) {
+  void startChapter(
+    String id, {
+    bool fromStart = false,
+    List<String> queue = const [],
+    Set<String> news = const {},
+  }) {
     final def = chapterById(id);
     final user = ref.read(currentUserProvider);
     if (def == null || user == null || !def.available(user)) return;
     final progress = state.data.progress(id);
-    final restart = fromStart || progress.status != ChapterStatus.inProgress;
-    final excluded = def.excludedFor(user);
-    final draft = TourRun(chapter: id, step: 0, queue: queue, excluded: excluded);
+    final tour = news.isNotEmpty;
+    final restart = tour || fromStart || progress.status != ChapterStatus.inProgress;
+    final excluded = tour ? def.excludedForNews(user, news) : def.excludedFor(user);
+    final draft = TourRun(chapter: id, step: 0, queue: queue, excluded: excluded, news: news);
     final step = draft.nextApplicable(restart ? 0 : resumeStep(progress, def.checkpoints));
     if (step >= def.steps.length) return;
-    _commit(restart ? state.data.restarted(id) : state.data.reached(id, step));
+    if (!tour) _commit(restart ? state.data.restarted(id) : state.data.reached(id, step));
     state = state.copyWith(welcome: null, offer: null, run: draft.at(step));
   }
 
@@ -247,7 +294,7 @@ class OnboardingController extends Notifier<OnboardingState> {
       _finish();
       return;
     }
-    _commit(state.data.reached(run.chapter, step));
+    if (run.news.isEmpty) _commit(state.data.reached(run.chapter, step));
     state = state.copyWith(run: run.at(step, skipped: skipped));
   }
 
@@ -283,13 +330,20 @@ class OnboardingController extends Notifier<OnboardingState> {
   void _finish() {
     final run = state.run;
     if (run == null) return;
-    var data = state.data.completed(run.chapter);
-    if (run.chapter == Chapters.capture) data = data.ticked(FirstStepTask.practice);
-    _commit(data);
+    if (run.news.isEmpty) {
+      var data = state.data.completed(run.chapter);
+      if (run.chapter == Chapters.capture) data = data.ticked(FirstStepTask.practice);
+      _commit(data);
+    }
     state = state.copyWith(run: null);
     unawaited(_clearPractice());
     if (run.queue.isNotEmpty) {
-      startChapter(run.queue.first, fromStart: true, queue: run.queue.sublist(1));
+      startChapter(
+        run.queue.first,
+        fromStart: true,
+        queue: run.queue.sublist(1),
+        news: run.news,
+      );
     }
   }
 
@@ -302,7 +356,7 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   void resetTips() {
     _commit(state.data.resetTips());
-    state = state.copyWith(run: null, welcome: null, offer: null);
+    state = state.copyWith(run: null, welcome: null, offer: null, news: null);
   }
 
   Future<void> notePracticeDraft(String id) async {

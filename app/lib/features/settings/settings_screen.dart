@@ -19,6 +19,8 @@ import '../feedback/feedback_entry.dart';
 import '../field_days/field_days_keys.dart';
 import '../notifications/notifications_section.dart';
 import '../onboarding/onboarding_keys.dart';
+import '../onboarding/whats_new_keys.dart';
+import '../onboarding/whats_new_sheet.dart';
 import 'membership_card_screen.dart';
 import 'settings_keys.dart';
 import 'settings_page.dart';
@@ -180,6 +182,14 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: t.tutorial.entry_hint,
                 chevron: true,
                 onTap: () => context.push('/settings/tutorial'),
+              ),
+              SbListRow(
+                qaKey: WhatsNewKeys.settingsEntry,
+                leading: const Icon(Icons.new_releases_outlined),
+                title: t.whatsNew.title,
+                subtitle: t.whatsNew.entry_hint,
+                chevron: true,
+                onTap: () => openWhatsNew(context, ref),
               ),
               SbListRow(
                 qaKey: SettingsKeys.glossary,

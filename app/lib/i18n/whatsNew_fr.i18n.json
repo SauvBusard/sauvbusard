@@ -1,0 +1,23 @@
+{
+  "title": "Nouveautés",
+  "entry_hint": "Ce qui a changé dans l'application",
+  "sheet_title": "Nouveautés de la version $version",
+  "sheet_title_many": "Nouveautés depuis votre dernière version",
+  "version": "Version $version",
+  "discover": "Découvrir",
+  "close": "Fermer",
+  "versions": {
+    "v0_2_7": {
+      "items": [
+        "Carte : un rapace marque une observation, une coupe avec un œuf marque un nid. La lettre et la couleur donnent l'espèce, l'œuf l'état du nid.",
+        "Carte : les points ne se regroupent que s'ils se chevauchent, et se séparent en zoomant.",
+        "Carte : une seule vignette passe du plan à la photo ; la période et les secteurs sont dans « Filtres ».",
+        "Nids : bouton « + Nid » dans la liste, et « Créer une fiche nid » dans la saisie, déjà remplie.",
+        "Nids : « Supprimer ce nid » est sur la fiche du nid.",
+        "Administration : un onglet « Admin » pour valider les comptes et traiter les signalements.",
+        "Inscription : prénom, nom et coordonnées sont demandés, visibles des seuls administrateurs. Une demande refusée se corrige et se renvoie."
+      ],
+      "store": "Carte plus lisible : un rapace pour une observation, une coupe avec un œuf pour un nid, regroupement seulement si les points se chevauchent, filtres compacts avec période et secteurs. Bouton « + Nid » dans la liste des nids, fiche nid préremplie depuis la saisie. Onglet Admin pour valider les comptes et traiter les signalements. Inscription avec prénom, nom et coordonnées, demande refusée corrigeable. Nouvelle fenêtre « Nouveautés » dans l'app."
+    }
+  }
+}
