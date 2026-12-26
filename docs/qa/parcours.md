@@ -341,7 +341,7 @@ Connecté en `obs_alice` (les données sont réservées aux membres validés).
 | # | Action | Attendu | Clé |
 |---|---|---|---|
 | 1 | Télécharger mes données | « sauvbusard-export.json » | `shell.nav.settings`, `settings.export_data`, `file.saved` |
-| 2 | Lire le JSON | « @example.test » | — |
+| 2 | Lire le JSON | Prénom, nom et e-mail de la personne présents ; aucun autre e-mail « @example.test » | — |
 
 ### P19 Suppression de compte — app
 
@@ -547,7 +547,7 @@ Couverts par les tests widget (`app/test/features/auth/resubmit_test.dart`) et n
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Inscription : règles non cochées | « J'accepte les règles de la communauté » | `auth.login.screen`, `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.consent`, `auth.register.submit`, `auth.register.rules` |
+| 1 | Inscription : règles non cochées | « J'accepte les règles de la communauté » | `auth.login.screen`, `auth.login.to_register`, `auth.register.first_name`, `auth.register.last_name`, `auth.register.email`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.consent`, `auth.register.submit`, `auth.register.rules` |
 | 2 | Lire les règles | Étape réussie | `auth.register.rules_link`, `rules.screen`, `rules.version`, `auth.register.screen` |
 | 3 | Cocher les règles et créer le compte | Étape réussie | `auth.register.rules`, `auth.register.card.camera`, `auth.register.card.preview`, `auth.register.submit`, `auth.recovery_codes.screen`, `auth.recovery_codes.confirm`, `auth.recovery_codes.continue`, `pending.status` |
 | 4 | Compte à re-consentir aux règles | `shell.nav.map` absent | `terms.screen`, `terms.accept` |
@@ -575,7 +575,7 @@ Couverts par les tests widget (`app/test/features/auth/resubmit_test.dart`) et n
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Inscription sans carte : création impossible | Étape réussie | `auth.login.screen`, `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.consent`, `auth.register.rules`, `auth.register.card`, `auth.register.submit` |
+| 1 | Inscription sans carte : création impossible | Étape réussie | `auth.login.screen`, `auth.login.to_register`, `auth.register.first_name`, `auth.register.last_name`, `auth.register.email`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.consent`, `auth.register.rules`, `auth.register.card`, `auth.register.submit` |
 | 2 | Prendre la carte en photo | Étape réussie | `auth.register.card.camera`, `auth.register.card.preview`, `auth.register.submit` |
 | 2b | Image refusée par le téléphone (HEIC) choisie dans la galerie | « son format n'est pas pris en charge », « Prendre une photo » proposé et « Code : pick-unsupportedFormat » ; lien « Diagnostic » ; l'aperçu précédent et le bouton « Créer mon compte » restent | `auth.register.card.change`, `auth.register.card.gallery`, `auth.register.card.error`, `auth.register.card.preview`, `auth.register.submit`, `auth.register.card.diagnostic` |
 | 2c | Reprendre avec l'appareil | Message effacé, aperçu | `auth.register.card.change`, `auth.register.card.camera`, `auth.register.card.error`, `auth.register.card.preview` |
@@ -1028,7 +1028,7 @@ Clés de l'app déjà posées dans `app/lib` et à placer dans les étapes ci-de
 
 | # | Action | Attendu | Clé |
 |---|---|---|---|
-| 1 | Inscription sans carte : création impossible | Étape réussie | `auth.login.screen`, `auth.login.to_register`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.consent`, `auth.register.rules`, `auth.register.card`, `auth.register.submit` |
+| 1 | Inscription sans carte : création impossible | Étape réussie | `auth.login.screen`, `auth.login.to_register`, `auth.register.first_name`, `auth.register.last_name`, `auth.register.email`, `auth.register.pseudonym`, `auth.register.password`, `auth.register.consent`, `auth.register.rules`, `auth.register.card`, `auth.register.submit` |
 | 2 | Prendre la carte en photo | Étape réussie | `auth.register.card.camera`, `auth.register.card.preview`, `auth.register.submit` |
 | 3 | Retoucher : pivoter puis terminer | Étape réussie | `auth.register.card.edit`, `photo_editor.rotate`, `photo_editor.done`, `auth.register.card.preview` |
 | 4 | Envoi de la carte en échec : codes affichés, réessayer | « n'a pas pu être envoyée » | `auth.register.submit`, `auth.recovery_codes.screen`, `auth.recovery_codes.card_retry`, `auth.recovery_codes.card_status` |
@@ -1144,7 +1144,7 @@ Notifications natives pour tout membre actif : demandes d'inscription (administr
 | 2 | « Activer » sur la carte d'invitation | Permission demandée une fois ; la carte disparaît ; Réglages : « Activées » ; `GET /me/push-devices` liste un appareil `fcm` sans jeton | `shell.push_invite.enable`, `settings.push.toggle`, `settings.push.status` |
 | 3 | Réglages › Notifications : les deux types, puis couper « Inscriptions » | « Inscriptions » et « Messages » activés par défaut ; après la coupure `GET /me/notification-preferences` donne `registrations: false`, `messages: true` ; un échec serveur affiche l'erreur et rétablit l'interrupteur | `settings.notifications.kind.registrations`, `settings.notifications.kind.messages`, `settings.notifications.kinds.error` |
 | 4 | « Envoyer une notification de test » | Résultat « disabled » traduit : « Le service de notification de cette plateforme n'est pas configuré sur le serveur. » (serveur QA sans APNs ni FCM) ; l'appareil reste enregistré | `settings.notifications.test`, `settings.notifications.test.result` |
-| 5 | Appui sur une notification `/inconnu`, puis sur `/admin/accounts?status=pending` | La route inconnue est ignorée ; l'écran « Validations » de l'app s'ouvre (aucune page web ouverte) ; retour, retour : tableau de bord Admin | `admin.validations.screen`, `admin.validations.total` |
+| 5 | Appui sur une notification `/inconnu`, puis sur `/admin/accounts?status=pending` | La route inconnue est ignorée ; l'écran « Validations » de l'app s'ouvre (aucune page web ouverte) ; retour : tableau de bord Admin, puis onglet Réglages | `admin.validations.screen`, `admin.validations.total` |
 | 6 | Firebase fournit un nouveau jeton | L'ancien appareil est supprimé, un seul appareil enregistré, d'id différent | — |
 | 7 | Désactiver | « Désactivées » ; liste vide ; jeton supprimé sur l'appareil ; les interrupteurs par type disparaissent | `settings.push.toggle` |
 | 8 | Activer avec la permission refusée | « Les notifications sont refusées… » ; « Ouvrir les réglages » ouvre les réglages du système ; rien d'enregistré | `settings.push.open_settings` |

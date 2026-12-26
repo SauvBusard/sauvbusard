@@ -24,6 +24,7 @@ void main() {
     await qaStep(tester, 'P33.01', 'Inscription : règles non cochées', () async {
       await waitFor(tester, byQa('auth.login.screen'));
       await tapQa(tester, 'auth.login.to_register');
+      await enterIdentity(tester, pseudonym);
       await enterQa(tester, 'auth.register.pseudonym', pseudonym);
       await enterQa(tester, 'auth.register.password', qaPassword);
       await setSwitch(tester, 'auth.register.consent', true);

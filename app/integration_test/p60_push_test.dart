@@ -91,8 +91,8 @@ void main() {
       await waitFor(tester, byQa('admin.validations.total'));
       expect(navigator.opened.length, before);
       await goBack(tester);
-      await goBack(tester);
-      await revealQa(tester, 'settings.notifications');
+      await waitFor(tester, byQa('admin.screen'));
+      await openSettings();
     });
 
     await qaStep(tester, 'P60.06', 'Nouveau jeton : l\'appareil est remplacé', () async {

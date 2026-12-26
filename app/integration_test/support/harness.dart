@@ -1257,6 +1257,13 @@ Map<String, String> qaIdentity(String pseudonym) => {
   'email': '${pseudonym.toLowerCase()}@example.test',
 };
 
+Future<void> enterIdentity(WidgetTester tester, String pseudonym) async {
+  final identity = qaIdentity(pseudonym);
+  await enterQa(tester, 'auth.register.first_name', identity['first_name']!);
+  await enterQa(tester, 'auth.register.last_name', identity['last_name']!);
+  await enterQa(tester, 'auth.register.email', identity['email']!);
+}
+
 Future<QaApi> createAccount(WidgetTester tester, String pseudonym, {bool approve = true}) async {
   final anonymous = QaApi();
   final reference = await anonymous.raw(tester, 'GET', '/api/v1/reference', authenticated: false);
