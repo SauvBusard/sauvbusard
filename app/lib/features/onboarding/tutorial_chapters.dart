@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api/models.dart';
 import '../../core/ui/sync_status_chip.dart';
 import '../../i18n/strings.g.dart';
+import '../admin/admin_keys.dart';
 import '../capture/capture_keys.dart';
 import '../map/map_keys.dart';
 import '../nests/nests_keys.dart';
@@ -23,6 +24,7 @@ class TourStep {
     this.checkpoint = false,
     this.group,
     this.appliesTo,
+    this.news,
   });
 
   final String id;
@@ -33,6 +35,7 @@ class TourStep {
   final bool checkpoint;
   final String? group;
   final bool Function(Me user)? appliesTo;
+  final String? news;
 }
 
 class ChapterDef {
@@ -63,6 +66,12 @@ class ChapterDef {
   Set<int> excludedFor(Me user) => {
     for (var i = 0; i < steps.length; i++)
       if (!(steps[i].appliesTo?.call(user) ?? true)) i,
+  };
+
+  Set<int> excludedForNews(Me user, Set<String> versions) => {
+    ...excludedFor(user),
+    for (var i = 0; i < steps.length; i++)
+      if (!versions.contains(steps[i].news)) i,
   };
 
   int stepsFor(Me user) => steps.length - excludedFor(user).length;
@@ -174,6 +183,7 @@ final List<ChapterDef> tutorialChapters = [
         title: () => t.tutorial.steps.map.layers_quick.title,
         body: () => t.tutorial.steps.map.layers_quick.body,
         checkpoint: true,
+        news: '0.2.7',
       ),
       TourStep(
         id: 'legend_open',
@@ -182,6 +192,15 @@ final List<ChapterDef> tutorialChapters = [
         body: () => t.tutorial.steps.map.legend_open.body,
         action: StepAction.tap,
         checkpoint: true,
+        news: '0.2.7',
+      ),
+      TourStep(
+        id: 'glyphs',
+        targets: const [MapKeys.legendSymbols],
+        title: () => t.tutorial.steps.map.glyphs.title,
+        body: () => t.tutorial.steps.map.glyphs.body,
+        group: 'legend',
+        news: '0.2.7',
       ),
       TourStep(
         id: 'period',
@@ -204,6 +223,7 @@ final List<ChapterDef> tutorialChapters = [
         body: () => t.tutorial.steps.map.legend_close.body,
         action: StepAction.tap,
         group: 'legend',
+        news: '0.2.7',
       ),
       TourStep(
         id: 'position',
@@ -228,6 +248,7 @@ final List<ChapterDef> tutorialChapters = [
         title: () => t.tutorial.steps.nest.create.title,
         body: () => t.tutorial.steps.nest.create.body,
         checkpoint: true,
+        news: '0.2.7',
       ),
       TourStep(
         id: 'filters',
@@ -414,7 +435,25 @@ final List<ChapterDef> tutorialChapters = [
         targets: const [OnboardingKeys.navAdmin],
         title: () => t.tutorial.steps.admin.tab.title,
         body: () => t.tutorial.steps.admin.tab.body,
+        action: StepAction.tap,
         checkpoint: true,
+        news: '0.2.7',
+      ),
+      TourStep(
+        id: 'validations',
+        targets: const [AdminKeys.homeValidations],
+        title: () => t.tutorial.steps.admin.validations.title,
+        body: () => t.tutorial.steps.admin.validations.body,
+        group: 'home',
+        news: '0.2.7',
+      ),
+      TourStep(
+        id: 'reports',
+        targets: const [AdminKeys.homeReports],
+        title: () => t.tutorial.steps.admin.reports.title,
+        body: () => t.tutorial.steps.admin.reports.body,
+        group: 'home',
+        news: '0.2.7',
       ),
     ],
   ),
@@ -430,6 +469,11 @@ ChapterDef? chapterById(String id) {
 List<ChapterDef> chaptersFor(Me user) => [
   for (final c in tutorialChapters)
     if (c.available(user)) c,
+];
+
+List<String> newsChapters(Me user, Set<String> versions) => [
+  for (final c in chaptersFor(user))
+    if (c.excludedForNews(user, versions).length < c.steps.length) c.id,
 ];
 
 Map<String, int> chapterVersions() => {

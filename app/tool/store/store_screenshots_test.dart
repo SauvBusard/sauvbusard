@@ -559,6 +559,9 @@ Future<void> _register(Ctx c) async {
   );
   await c.boot(app, '/register');
   await auth.type(c.tester, AuthKeys.registerPseudonym, 'camille_ex');
+  await auth.type(c.tester, AuthKeys.registerFirstName, 'Camille');
+  await auth.type(c.tester, AuthKeys.registerLastName, 'Exemple');
+  await auth.type(c.tester, AuthKeys.registerEmail, 'camille@example.test');
   await auth.type(c.tester, AuthKeys.registerDisplayName, 'Camille Exemple');
   await auth.type(c.tester, AuthKeys.registerPassword, 'Busard-Exemple-2026!');
   await auth.press(c.tester, AuthKeys.registerConsent);
@@ -619,12 +622,12 @@ Future<void> _stats(Ctx c) async {
 
 final shots = <Shot>[
   Shot('carte', 'La carte des busards, même sans réseau', false, false, (c) => _mapShot(c, dark: false)),
-  Shot('legende', 'Filtres, couches et légende', false, false, (c) => _mapShot(c, dark: false, legend: true)),
+  Shot('legende', 'Filtres, période et légende', false, false, (c) => _mapShot(c, dark: false, legend: true)),
   Shot('saisie', 'Saisie rapide, avec photos', false, false, _captureShot),
   Shot('observations', 'Vos observations, même hors ligne', false, false, _mine),
   Shot('nid', 'Le suivi de chaque nid, étape par étape', false, false, _nestShot),
   Shot('stats', 'Les statistiques de la saison', false, false, _stats),
-  Shot('inscription', 'Inscription par pseudonyme, sans e-mail', false, false, _register),
+  Shot('inscription', 'Inscription par pseudonyme, validée par l’association', false, false, _register),
   Shot('attente', 'Comptes validés par l’association', false, false, _pending),
   Shot('securite', 'Double authentification facultative', false, false, _security),
   Shot('plein-soleil', 'Le mode plein soleil', false, true, (c) => _nestList(c, sun: true)),

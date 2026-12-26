@@ -1,1 +1,1 @@
-Corrections et améliorations. Le détail de chaque version est publié sur la page des versions du projet.
+Carte plus lisible : un rapace pour une observation, une coupe avec un œuf pour un nid, regroupement seulement si les points se chevauchent, filtres compacts avec période et secteurs. Bouton « + Nid » dans la liste des nids, fiche nid préremplie depuis la saisie. Onglet Admin pour valider les comptes et traiter les signalements. Inscription avec prénom, nom et coordonnées, demande refusée corrigeable. Nouvelle fenêtre « Nouveautés » dans l'app.

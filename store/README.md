@@ -73,6 +73,17 @@ Exigences relevées dans la documentation des stores en décembre 2026 (à revé
 
 Le contrôle des tailles et des canaux alpha est fait par `store/check.sh` (les captures sont écrites sans alpha).
 
+## Règle : chaque changement visible met tout à jour
+
+Tout changement visible par les utilisateurs de l'app (écran, champ, règle, rôle, export) suit les mêmes étapes, dans la même pull request :
+
+1. Une entrée dans le journal des versions : `app/lib/i18n/whatsNew_fr.i18n.json` (puces en langage simple pour les bénévoles et résumé `store` de 500 caractères au plus) et `app/lib/features/onboarding/changelog.dart`. L'app l'affiche dans la fenêtre « Nouveautés » après une mise à jour et dans Réglages › Aide › Nouveautés. La version de l'entrée est celle de la prochaine release ; si l'entrée existe déjà et que la release n'a pas eu lieu, y ajouter les puces.
+2. La visite guidée à jour si un parcours change : étapes de `app/lib/features/onboarding/tutorial_chapters.dart` (clés à jour, textes dans `tutorial_fr.i18n.json`) ; une étape qui présente une nouveauté porte `news: '<version>'`, ce qui la fait jouer par « Découvrir ». Goldens, tests et P57 suivent.
+3. Les textes des stores si une fonctionnalité décrite change ou apparaît (`android/fr-FR/*.txt`, `ios/fr-FR/*.txt`, déclarations de `android/listing.md` et `ios/listing.md`) et les captures (`store/generate.sh`).
+4. Les notes de version des stores sont écrites depuis le journal : `cd app && dart run tool/store/release_notes.dart` met à jour `android/fr-FR/changelogs/default.txt` et `ios/fr-FR/release_notes.txt` (texte `store` de la version la plus récente, 500 caractères au plus, sans retour à la ligne final).
+
+Le contrôle de dérive est `store/check.sh` (aussi lancé par `store/generate.sh`) et `app/test/features/onboarding/changelog_test.dart` (suite `flutter test`) : ils échouent si les deux fichiers ne sont pas exactement le texte du journal.
+
 ## Contrôle des longueurs
 
 `store/check.sh` fait ce contrôle (et échoue si une limite est dépassée). Équivalent manuel :

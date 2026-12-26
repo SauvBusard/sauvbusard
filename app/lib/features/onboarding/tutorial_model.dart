@@ -35,6 +35,7 @@ class TutorialData {
     this.chapters = const {},
     this.tasks = const {},
     this.checklistDismissed = false,
+    this.newsSeen,
   });
 
   final int version;
@@ -42,6 +43,7 @@ class TutorialData {
   final Map<String, ChapterProgress> chapters;
   final Set<FirstStepTask> tasks;
   final bool checklistDismissed;
+  final String? newsSeen;
 
   ChapterProgress progress(String chapter) => chapters[chapter] ?? ChapterProgress.none;
 
@@ -55,12 +57,14 @@ class TutorialData {
     Map<String, ChapterProgress>? chapters,
     Set<FirstStepTask>? tasks,
     bool? checklistDismissed,
+    String? newsSeen,
   }) => TutorialData(
     version: version ?? this.version,
     welcome: welcome ?? this.welcome,
     chapters: chapters ?? this.chapters,
     tasks: tasks ?? this.tasks,
     checklistDismissed: checklistDismissed ?? this.checklistDismissed,
+    newsSeen: newsSeen ?? this.newsSeen,
   );
 
   TutorialData _chapter(String id, ChapterProgress value) =>
@@ -84,12 +88,14 @@ class TutorialData {
 
   TutorialData acknowledged() => copyWith(version: tutorialVersion);
 
+  TutorialData newsAcknowledged(String version) => copyWith(newsSeen: version);
+
   TutorialData ticked(FirstStepTask task) =>
       tasks.contains(task) ? this : copyWith(tasks: {...tasks, task});
 
   TutorialData dismissChecklist() => copyWith(checklistDismissed: true);
 
-  TutorialData resetTips() => TutorialData(version: version, tasks: tasks);
+  TutorialData resetTips() => TutorialData(version: version, tasks: tasks, newsSeen: newsSeen);
 
   Map<String, Object?> toJson() => {
     'version': version,
@@ -100,6 +106,7 @@ class TutorialData {
     },
     'tasks': [for (final t in tasks) t.name],
     'checklist_dismissed': checklistDismissed,
+    if (newsSeen != null) 'news_seen': newsSeen,
   };
 
   String encode() => jsonEncode(toJson());
@@ -147,6 +154,7 @@ class TutorialData {
           ?byName(FirstStepTask.values, t),
       },
       checklistDismissed: json['checklist_dismissed'] == true,
+      newsSeen: json['news_seen'] is String ? json['news_seen'] as String : null,
     );
   }
 
@@ -157,7 +165,8 @@ class TutorialData {
       setEquals(other.welcome, welcome) &&
       mapEquals(other.chapters, chapters) &&
       setEquals(other.tasks, tasks) &&
-      other.checklistDismissed == checklistDismissed;
+      other.checklistDismissed == checklistDismissed &&
+      other.newsSeen == newsSeen;
 
   @override
   int get hashCode => Object.hash(
@@ -166,6 +175,7 @@ class TutorialData {
     Object.hashAllUnordered(chapters.entries.map((e) => Object.hash(e.key, e.value))),
     Object.hashAllUnordered(tasks),
     checklistDismissed,
+    newsSeen,
   );
 }
 
