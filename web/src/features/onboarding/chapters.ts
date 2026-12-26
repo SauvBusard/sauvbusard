@@ -218,7 +218,7 @@ export const CHAPTERS: ChapterDef[] = [
         id: 'layers',
         target: 'ws.layers',
         title: 'Couches et fonds',
-        body: 'Secteurs, densité ; fond plan ou photo aérienne (Ortho).',
+        body: 'Fond plan ou photo aérienne (Ortho), puis observations, nids, secteurs et carte de chaleur.',
         prefer: ['bottom'],
       },
       {

@@ -119,12 +119,12 @@
     "short": "Réservé aux membres validés"
   },
   "blocked": {
-    "title_rejected": "Compte refusé",
+    "title_rejected": "Demande refusée",
     "title_suspended": "Compte suspendu",
     "body_rejected": "Votre demande d'inscription n'a pas été acceptée par l'association.",
     "body_suspended": "Votre compte est suspendu. Vous ne pouvez plus utiliser SauvBusard pour le moment.",
     "contact": "Pour en savoir plus ou demander un réexamen, contactez les administrateurs de l'association.",
-    "message_rejected": "Compte refusé",
+    "message_rejected": "Demande refusée",
     "message_suspended": "Compte suspendu",
     "logout": "Retour à la connexion"
   },

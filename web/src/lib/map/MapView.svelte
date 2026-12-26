@@ -8,7 +8,7 @@
   import { config } from '../../app/config';
   import { resolvedTheme } from '../../app/prefs.svelte';
   import { canvasToBlob, downloadBlob } from '../export/download';
-  import { boundsOfPoints, CLUSTER_MAX_ZOOM, ringCenter, shouldCluster } from './geo';
+  import { boundsOfPoints, CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, ringCenter } from './geo';
   import { IMAGE_OPTIONS, resolveMissing } from './icons';
   import { loadFullReference, territoryCodes } from '../table/reference.svelte';
   import { territoryBounds } from './territoryBounds';
@@ -73,10 +73,6 @@
     entities.filter((e) => (e.kind === 'observation' ? layers.has('obs') : layers.has('nids'))),
   );
   const byKey = $derived(new Map(entities.map((e) => [e.key, e])));
-  const obsPoints = $derived(visible.filter((e) => e.kind === 'observation'));
-  const nestPoints = $derived(visible.filter((e) => e.kind === 'nest'));
-  const clusterObs = $derived(shouldCluster(obsPoints.length));
-  const clusterNests = $derived(shouldCluster(nestPoints.length));
   const ink = $derived(basemap === 'ortho' ? '#ffffff' : theme === 'dark' ? '#F3EEDC' : INK);
   const outline = $derived(basemap === 'ortho' ? INK : theme === 'dark' ? '#16252E' : '#ffffff');
   const clusterFill = $derived(theme === 'dark' ? '#6FCFA6' : '#14503F');
@@ -97,7 +93,7 @@
   function pointFc(list: MapEntity[]): Fc {
     return {
       type: 'FeatureCollection',
-      features: list.map((e) => ({ type: 'Feature', properties: { key: e.key, code: e.code, species: e.species ?? 'unknown' }, geometry: { type: 'Point', coordinates: [e.lon, e.lat] } })),
+      features: list.map((e) => ({ type: 'Feature', properties: { key: e.key, kind: e.kind, n: e.kind === 'nest' ? 1 : 0, code: e.code, species: e.species ?? 'unknown' }, geometry: { type: 'Point', coordinates: [e.lon, e.lat] } })),
     };
   }
 
@@ -106,9 +102,9 @@
   }
 
   function pushPoints() {
-    setData('obs', pointFc(obsPoints));
-    setData('nests', pointFc(nestPoints));
-    setData('heat', pointFc(visible));
+    const all = pointFc(visible);
+    setData('pts', all);
+    setData('heat', all);
   }
 
 
@@ -142,46 +138,43 @@
     setData('hover-pts', selFeatures(hoverKey ? [hoverKey] : []));
   }
 
-  function clusterLayers(prefix: string, source: string) {
+  function clusterLayers() {
     if (!map) return;
     const count = ['get', 'point_count'] as ExpressionSpecification;
-    const grow = (small: number, mid: number, big: number, huge: number) =>
-      ['interpolate', ['linear'], ['zoom'], 3, ['step', count, small * 0.85, 10, mid * 0.85, 100, big * 0.85, 1000, huge * 0.85], 12, ['step', count, small, 10, mid, 100, big, 1000, huge]] as ExpressionSpecification;
+    const nests = ['get', 'nests'] as ExpressionSpecification;
     map.addLayer({
-      id: `${prefix}-cluster-halo`,
+      id: 'cluster',
       type: 'circle',
-      source,
-      filter: ['has', 'point_count'],
-      paint: {
-        'circle-color': clusterFill,
-        'circle-opacity': 0.22,
-        'circle-radius': grow(20, 25, 31, 38),
-        'circle-radius-transition': { duration: 250, delay: 0 },
-        'circle-opacity-transition': { duration: 250, delay: 0 },
-      },
-    });
-    map.addLayer({
-      id: `${prefix}-cluster`,
-      type: 'circle',
-      source,
+      source: 'pts',
       filter: ['has', 'point_count'],
       paint: {
         'circle-color': ['step', count, clusterFill, 100, clusterFillMid, 1000, clusterFillHigh] as ExpressionSpecification,
         'circle-opacity': 0.96,
-        'circle-radius': grow(14, 18, 23, 29),
+        'circle-radius': ['step', count, 11, 10, 12.5, 100, 14, 1000, 15] as ExpressionSpecification,
         'circle-stroke-color': outline,
-        'circle-stroke-width': 2.5,
-        'circle-radius-transition': { duration: 250, delay: 0 },
-        'circle-opacity-transition': { duration: 250, delay: 0 },
+        'circle-stroke-width': 2,
       },
     });
     map.addLayer({
-      id: `${prefix}-cluster-count`,
+      id: 'cluster-count',
       type: 'symbol',
-      source,
+      source: 'pts',
       filter: ['has', 'point_count'],
       layout: {
         'icon-image': ['concat', 'count|', ['get', 'point_count_abbreviated'], '|', theme] as ExpressionSpecification,
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+    });
+    map.addLayer({
+      id: 'cluster-nests',
+      type: 'symbol',
+      source: 'pts',
+      filter: ['all', ['has', 'point_count'], ['>', nests, 0]],
+      layout: {
+        'icon-image': ['concat', 'clnest|', nests, '|', theme] as ExpressionSpecification,
+        'icon-anchor': 'top-left',
+        'icon-offset': [4, 4],
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
       },
@@ -192,21 +185,19 @@
     const m = map;
     if (!m) return;
     for (const id of [
-      'heat', 'sectors-fill', 'sectors-line', 'sectors-name', 'obs-circle', 'obs-cluster-halo', 'obs-cluster', 'obs-cluster-count',
-      'nests-icon', 'nests-cluster-halo', 'nests-cluster', 'nests-cluster-count', 'hover-halo', 'sel-ring',
+      'heat', 'sectors-fill', 'sectors-line', 'sectors-name', 'obs-circle', 'nests-icon', 'cluster', 'cluster-count', 'cluster-nests', 'hover-halo', 'sel-ring',
     ]) {
       if (m.getLayer(id)) m.removeLayer(id);
     }
-    for (const id of ['heat', 'sectors', 'sector-labels', 'obs', 'nests', 'hover-pts', 'sel-pts']) {
+    for (const id of ['heat', 'sectors', 'sector-labels', 'pts', 'hover-pts', 'sel-pts']) {
       if (m.getSource(id)) m.removeSource(id);
     }
     const empty: Fc = { type: 'FeatureCollection', features: [] };
-    const cluster = (on: boolean) => (on ? { cluster: true, clusterMaxZoom: CLUSTER_MAX_ZOOM, clusterRadius: 56 } : {});
+    const cluster = { cluster: true, clusterMaxZoom: CLUSTER_MAX_ZOOM, clusterRadius: CLUSTER_RADIUS, clusterProperties: { nests: ['+', ['get', 'n']] } };
     m.addSource('heat', { type: 'geojson', data: empty });
     m.addSource('sectors', { type: 'geojson', data: empty });
     m.addSource('sector-labels', { type: 'geojson', data: empty });
-    m.addSource('obs', { type: 'geojson', data: empty, ...cluster(clusterObs) });
-    m.addSource('nests', { type: 'geojson', data: empty, ...cluster(clusterNests) });
+    m.addSource('pts', { type: 'geojson', data: empty, ...cluster });
     for (const id of ['hover-pts', 'sel-pts']) m.addSource(id, { type: 'geojson', data: empty });
 
     m.addLayer({
@@ -254,8 +245,8 @@
     m.addLayer({
       id: 'obs-circle',
       type: 'symbol',
-      source: 'obs',
-      filter: ['!', ['has', 'point_count']],
+      source: 'pts',
+      filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'kind'], 'observation']],
       layout: {
         'icon-image': ['concat', 'obs|', ['get', 'code'], '|', theme] as ExpressionSpecification,
         'icon-allow-overlap': true,
@@ -263,12 +254,11 @@
         'icon-size': ICON_SIZE,
       },
     });
-    clusterLayers('obs', 'obs');
     m.addLayer({
       id: 'nests-icon',
       type: 'symbol',
-      source: 'nests',
-      filter: ['!', ['has', 'point_count']],
+      source: 'pts',
+      filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'kind'], 'nest']],
       layout: {
         'icon-image': ['concat', 'nest|', ['get', 'code'], '|', ['get', 'species'], '|', theme] as ExpressionSpecification,
         'icon-allow-overlap': true,
@@ -276,7 +266,7 @@
         'icon-size': ICON_SIZE,
       },
     });
-    clusterLayers('nests', 'nests');
+    clusterLayers();
     m.addLayer({
       id: 'hover-halo',
       type: 'circle',
@@ -305,8 +295,6 @@
 
   $effect(() => {
     void installed;
-    void obsPoints;
-    void nestPoints;
     void visible;
     if (installed) pushPoints();
   });
@@ -324,8 +312,6 @@
     if (installed) pushSelection();
   });
   $effect(() => {
-    void clusterObs;
-    void clusterNests;
     void theme;
     void ink;
     void outline;
@@ -355,7 +341,7 @@
       [x - 6, y - 6],
       [x + 6, y + 6],
     ];
-    const existing = ['nests-icon', 'obs-circle', 'obs-cluster', 'nests-cluster'].filter((id) => map!.getLayer(id));
+    const existing = ['nests-icon', 'obs-circle', 'cluster'].filter((id) => map!.getLayer(id));
     const found = map.queryRenderedFeatures(box, { layers: existing });
     let best: { d: number; keys: string[]; cluster: maplibregl.MapGeoJSONFeature | null } | null = null;
     for (const f of found) {
@@ -554,6 +540,14 @@
           bounds: () => {
             const b = m.getBounds();
             return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+          },
+          clusters() {
+            const layersIn = ['cluster'].filter((id) => m.getLayer(id));
+            const box = host!.getBoundingClientRect();
+            return m.queryRenderedFeatures({ layers: layersIn }).map((f) => {
+              const p = m.project((f.geometry as GeoJSON.Point).coordinates as [number, number]);
+              return { x: Math.round(box.left + p.x), y: Math.round(box.top + p.y), count: Number(f.properties?.point_count ?? 0) };
+            });
           },
           project(id: string) {
             const e = byKey.get(id) ?? entities.find((x) => x.id === id);

@@ -8,6 +8,7 @@
   "chick_title": "Nouveau poussin",
   "chick_edit_title": "Modifier le poussin",
   "new_": "Nouveau nid",
+  "new_short": "Nid",
   "empty": {
     "title": "Aucun nid suivi",
     "message": "Créez une fiche dès qu'un nid est supposé : la frise vous guidera jusqu'à l'envol."

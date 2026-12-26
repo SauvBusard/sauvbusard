@@ -135,7 +135,8 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           SbNavItem(
             label: t.shell.nav.mine,
-            icon: Icons.list_alt_rounded,
+            icon: Icons.assignment_ind_outlined,
+            selectedIcon: Icons.assignment_ind_rounded,
             qaKey: ShellKeys.navMine,
           ),
         ]
@@ -148,7 +149,8 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           SbNavItem(
             label: t.shell.nav.mine,
-            icon: Icons.list_alt_rounded,
+            icon: Icons.assignment_ind_outlined,
+            selectedIcon: Icons.assignment_ind_rounded,
             qaKey: ShellKeys.navMine,
           ),
           SbNavItem(

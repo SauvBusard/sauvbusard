@@ -166,7 +166,10 @@ class PendingView extends StatelessWidget {
         ? Column(
             children: [
               const SizedBox(height: 48),
-              const SbIllustration(kind: SbIllustrationKind.harrier, width: 200),
+              const SbIllustration(
+                kind: SbIllustrationKind.harrier,
+                width: 200,
+              ),
               const SizedBox(height: 24),
               QaId(
                 AuthKeys.pendingWelcome,
@@ -181,14 +184,21 @@ class PendingView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 8),
-              const Center(
-                child: SbIllustration(kind: SbIllustrationKind.wait, width: 200),
-              ),
-              const SizedBox(height: 20),
+              if (!rejected) ...[
+                const Center(
+                  child: SbIllustration(
+                    kind: SbIllustrationKind.wait,
+                    width: 200,
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
               QaId(
                 AuthKeys.pendingStatus,
                 child: AuthHeadline(
-                  rejected ? t.auth.pending.rejected_title : t.auth.pending.title,
+                  rejected
+                      ? t.auth.pending.rejected_title
+                      : t.auth.pending.title,
                 ),
               ),
               const SizedBox(height: 12),
@@ -239,62 +249,68 @@ class PendingView extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
               ],
-              if (cardBlock != null) ...[cardBlock!, const SizedBox(height: 20)],
-              if (!rejected) SbCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(t.auth.pending.meanwhile, style: sb.text.titleSmall),
-                    const SizedBox(height: 12),
-                    _Bullet(t.auth.pending.meanwhile_capture),
-                    const SizedBox(height: 8),
-                    _Bullet(t.auth.pending.meanwhile_codes),
-                    QaId(
-                      AuthKeys.pendingMembersData,
-                      child: _Bullet(t.auth.pending.meanwhile_data),
-                    ),
-                  ],
+              if (cardBlock != null) ...[
+                cardBlock!,
+                const SizedBox(height: 20),
+              ],
+              if (!rejected)
+                SbCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(t.auth.pending.meanwhile, style: sb.text.titleSmall),
+                      const SizedBox(height: 12),
+                      _Bullet(t.auth.pending.meanwhile_capture),
+                      const SizedBox(height: 8),
+                      _Bullet(t.auth.pending.meanwhile_codes),
+                      QaId(
+                        AuthKeys.pendingMembersData,
+                        child: _Bullet(t.auth.pending.meanwhile_data),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              SbButton(
-                label: t.auth.pending.capture,
-                expanded: true,
-                leading: const Icon(Icons.add_location_alt_outlined),
-                onPressed: onCapture,
-                qaKey: AuthKeys.pendingCapture,
-              ),
-              const SizedBox(height: 12),
-              SbButton(
-                label: t.auth.pending.refresh,
-                kind: SbButtonKind.outline,
-                expanded: true,
-                loading: refreshing,
-                leading: const Icon(Icons.refresh_rounded),
-                onPressed: onRefresh,
-                qaKey: AuthKeys.pendingRefresh,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                t.auth.pending.pull_hint,
-                textAlign: TextAlign.center,
-                style: sb.text.caption.copyWith(color: c.inkMuted),
-              ),
+              if (!rejected) ...[
+                const SizedBox(height: 20),
+                SbButton(
+                  label: t.auth.pending.capture,
+                  expanded: true,
+                  leading: const Icon(Icons.add_location_alt_outlined),
+                  onPressed: onCapture,
+                  qaKey: AuthKeys.pendingCapture,
+                ),
+                const SizedBox(height: 12),
+                SbButton(
+                  label: t.auth.pending.refresh,
+                  kind: SbButtonKind.outline,
+                  expanded: true,
+                  loading: refreshing,
+                  leading: const Icon(Icons.refresh_rounded),
+                  onPressed: onRefresh,
+                  qaKey: AuthKeys.pendingRefresh,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  t.auth.pending.pull_hint,
+                  textAlign: TextAlign.center,
+                  style: sb.text.caption.copyWith(color: c.inkMuted),
+                ),
+              ],
             ],
           );
-    return RefreshIndicator(
-      onRefresh: onPullRefresh,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(sb.margin, 16, sb.margin, 32),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: body,
-          ),
+    final scroll = SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(sb.margin, 16, sb.margin, 32),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: body,
         ),
       ),
     );
+    return rejected
+        ? scroll
+        : RefreshIndicator(onRefresh: onPullRefresh, child: scroll);
   }
 }
 
