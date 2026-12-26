@@ -41,13 +41,15 @@ Les fichiers `.txt` sont écrits sans retour à la ligne final : copier leur con
 
 ## Captures
 
-Générées, pas dessinées à la main : `app/tool/store/store_screenshots_test.dart` rend l'app réelle (polices fournies, données fictives des tests, tuiles de carte factices, aucune personne ni nid réel) à la taille exacte de chaque magasin, sans émulateur. Une seule commande, depuis la racine :
+Générées, pas dessinées à la main : `app/tool/store/store_screenshots_test.dart` rend l'app réelle (polices fournies, données fictives, aucune personne ni nid réel, vraies tuiles de carte IGN lues depuis un cache local) à la taille exacte de chaque magasin, sans émulateur. Une seule commande, depuis la racine :
 
 ```
 store/generate.sh
 ```
 
-Elle lance `flutter test tool/store/store_screenshots_test.dart` (hors de la suite normale : le fichier est sous `app/tool/`, `flutter test` seul ne le lance pas), crée l'icône 512 puis exécute `store/check.sh` (longueurs des textes, tailles, absence de canal alpha). Prérequis : `app/tool/gen.sh` déjà exécuté, ImageMagick. Filtres pour itérer : `STORE_TARGETS=play-phone,ios-6.9`, `STORE_SHOTS=carte,nid` (depuis `app/`, avec `STORE_OUT=../store/screenshots`).
+Elle lance `flutter test tool/store/store_screenshots_test.dart` (hors de la suite normale : le fichier est sous `app/tool/`, `flutter test` seul ne le lance pas), crée l'icône 512 puis exécute `store/check.sh` (longueurs des textes, tailles, absence de canal alpha). Prérequis : `app/tool/gen.sh` déjà exécuté, ImageMagick, `curl`.
+
+Les cartes montrent les vraies tuiles IGN Géoplateforme (Plan IGN et photographies aériennes, sans clé, comme l'app ; l'attribution « © IGN – Géoplateforme » est affichée par l'app). Un test ne pouvant pas faire de réseau, le rendu lit les tuiles dans `app/tool/store/.tiles/<couche>/<z>/<x>/<y>.<ext>` (ignoré par git, variable `STORE_TILES` pour changer le dossier) ; une tuile absente est rendue en aplat et listée dans `.tiles/missing.txt`. `store/generate.sh` télécharge alors les tuiles manquantes avec `curl` (4 en parallèle, échec bruyant sur toute erreur HTTP) puis relance le rendu, 3 passes au plus. Depuis un cache vide la commande suffit ; avec un cache plein elle ne télécharge rien. La carte (centre et zoom, observations et nids fictifs) est définie dans `app/tool/store/store_map.dart` et `store_screenshots_test.dart` ; la capture `carte-sombre` utilise le fond Photo. Filtres pour itérer : `STORE_TARGETS=play-phone,ios-6.9`, `STORE_SHOTS=carte,nid` (depuis `app/`, avec `STORE_OUT=../store/screenshots`).
 
 | Cible | Dossier (`screenshots/`) | Taille (px) | Nombre | Variante légendée |
 |---|---|---|---|---|

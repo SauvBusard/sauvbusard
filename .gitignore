@@ -58,3 +58,5 @@ AuthKey_*.p8
 /app/ios/fastlane/README.md
 .claude/worktrees/
 /qa/media/generated/
+
+/app/tool/store/.tiles/
