@@ -158,7 +158,7 @@ class _VisitFormScreenState extends ConsumerState<VisitFormScreen> {
             SbPickerField(
               qaKey: NestsKeys.visitVisitedAt,
               label: f.visited_at,
-              value: displayDateTime.format(_visitedAt),
+              value: SbFormat.dateTime(_visitedAt),
               leading: const Icon(Icons.event_rounded),
               errorText: _visitedAt.isAfter(
                 ref.read(clockProvider).now().add(const Duration(minutes: 5)),

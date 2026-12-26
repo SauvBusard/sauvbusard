@@ -43,3 +43,6 @@ bool isBlankOrNonNegative(String text) =>
     text.trim().isEmpty || parseNonNegative(text) != null;
 
 final inseePattern = RegExp(r'^[0-9][0-9AB][0-9]{3}$');
+
+String seasonYearSuffix(int seasonYear) =>
+    (seasonYear % 100).toString().padLeft(2, '0');

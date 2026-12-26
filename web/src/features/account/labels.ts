@@ -22,7 +22,8 @@ export type SecurityEventKind =
   | 'token_revoked'
   | 'push_device_registered'
   | 'push_device_removed'
-  | 'token_write';
+  | 'token_write'
+  | 'registration_resubmitted';
 
 export type ReportReason = 'inappropriate' | 'harassment' | 'personal_data' | 'false_data' | 'spam' | 'other';
 
@@ -61,6 +62,7 @@ export const EVENT_LABELS: Record<SecurityEventKind, string> = {
   push_device_registered: 'Appareil de notification ajouté',
   push_device_removed: 'Appareil de notification retiré',
   token_write: 'Modification via jeton personnel',
+  registration_resubmitted: 'Demande d’inscription renvoyée',
 };
 
 const TOKEN_ACTIONS: Record<string, string> = {

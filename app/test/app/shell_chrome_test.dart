@@ -27,6 +27,10 @@ void main() {
     expect(chromeFor('/mine'), ShellChrome.tab);
     expect(chromeFor('/nests'), ShellChrome.tab);
     expect(chromeFor('/stats'), ShellChrome.tab);
+    expect(chromeFor('/admin'), ShellChrome.tab);
+    expect(chromeFor('/admin/users'), ShellChrome.detail);
+    expect(tabIndexFor('/admin'), 4);
+    expect(tabIndexFor('/admin/users/abc'), 4);
     expect(chromeFor('/observations/abc'), ShellChrome.detail);
     expect(chromeFor('/users/abc'), ShellChrome.detail);
     expect(chromeFor('/nests/abc'), ShellChrome.detail);

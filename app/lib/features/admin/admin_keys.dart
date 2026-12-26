@@ -3,6 +3,8 @@ abstract final class AdminKeys {
   static const homeValidations = 'admin.validations';
   static const homeValidationsCount = 'admin.validations.count';
   static const homeUsers = 'admin.users';
+  static const homeReports = 'admin.reports';
+  static const homeReportsCount = 'admin.reports.count';
 
   static const gate = 'admin.gate';
   static const gateAction = 'admin.gate.action';
@@ -25,6 +27,11 @@ abstract final class AdminKeys {
   static const userStatus = 'admin.user.status';
   static const userRole = 'admin.user.role';
   static const userNote = 'admin.user.note';
+  static const userIdentity = 'admin.user.identity';
+  static const userFirstName = 'admin.user.first_name';
+  static const userLastName = 'admin.user.last_name';
+  static const userEmail = 'admin.user.email';
+  static const userResubmitted = 'admin.user.resubmitted';
   static const userCard = 'admin.user.card';
   static const userCardView = 'admin.user.card.view';
   static const userCardVerify = 'admin.user.card.verify';

@@ -435,10 +435,10 @@ const endorsements = [
   { user_id: id('USER_ALICE'), endorser_id: id('USER_BRUNO') }
 ]
 
-user('USER_ATTENTE', 'obs_attente', 'observer', { status: 'pending', registration_note: 'Bénévole fictif du groupe local', created_at: daysAgo(1) })
-user('USER_ATTENTE2', 'obs_attente2', 'observer', { status: 'pending', registration_note: 'Bénévole fictif, présenté par le groupe local', created_at: daysAgo(2) })
+user('USER_ATTENTE', 'obs_attente', 'observer', { first_name: 'Camille', last_name: 'Fictif', email: 'camille.fictif@example.test', status: 'pending', registration_note: 'Bénévole fictif du groupe local', created_at: daysAgo(1) })
+user('USER_ATTENTE2', 'obs_attente2', 'observer', { first_name: 'Dominique', last_name: 'Exemple', email: 'dominique.exemple@example.test', status: 'pending', registration_note: 'Bénévole fictif, présenté par le groupe local', created_at: daysAgo(2) })
 user('USER_ATTENTE_VIEUX', 'obs_attente_vieux', 'observer', { status: 'pending', created_at: daysAgo(20) })
-user('USER_REFUSE', 'obs_refuse', 'observer', { status: 'rejected', status_reason: 'Compte de test refusé', status_changed_at: daysAgo(3), created_at: daysAgo(5) })
+user('USER_REFUSE', 'obs_refuse', 'observer', { first_name: 'Alix', last_name: 'Testeur', email: 'alix.testeur@example.test', status: 'rejected', status_reason: 'Compte de test refusé', status_changed_at: daysAgo(3), created_at: daysAgo(5) })
 user('USER_SUSPENDU', 'obs_suspendu', 'confirmed_observer', { status: 'suspended', status_reason: 'Compte de test suspendu', status_changed_at: daysAgo(10), created_at: '2026-03-01T08:00:00Z' })
 user('USER_TEMOIN1', 'obs_temoin1', 'confirmed_observer', { created_at: '2026-03-02T08:00:00Z' })
 user('USER_TEMOIN2', 'obs_temoin2', 'confirmed_observer', { created_at: '2026-03-02T08:00:00Z' })
@@ -478,6 +478,9 @@ nest('NEST_SUD', 'USER_BRUNO', {
 const dan = id('USER_DAN')
 user('USER_OBS_CARTE', 'obs_carte', 'observer', {
   status: 'pending',
+  first_name: 'Sacha',
+  last_name: 'Carte',
+  email: 'sacha.carte@example.test',
   registration_note: 'Bénévole fictif, carte jointe',
   created_at: daysAgo(1),
   membership_card: { state: 'submitted', file: 'images/membership_card.jpg', submitted_at: daysAgo(1) }

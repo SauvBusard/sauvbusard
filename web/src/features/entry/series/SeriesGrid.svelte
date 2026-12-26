@@ -26,7 +26,7 @@
     species: reference.species.map((s) => s.label_fr),
     sex: reference.sexes.map((s) => s.label_fr),
     tag_status: reference.tag_statuses.map((s) => s.label_fr),
-    breeding_index: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+    breeding_index: ['0', '1', '2', '3', '4', '5'],
   });
 
   const PLACEHOLDER: Partial<Record<FieldKey, string>> = { date: 'jj/mm/aaaa', time: 'hh:mm', lat: '48.68000', lon: '5.89000' };

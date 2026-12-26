@@ -46,6 +46,7 @@ fn title(code: &str) -> &'static str {
         "self_endorsement" => "Cannot endorse yourself",
         "not_found" => "Not found",
         "pseudonym_taken" => "Pseudonym already taken",
+        "email_taken" => "Email address already used",
         "field_day_exists" => "A field day already exists on this date",
         "stale" => "A newer version exists on the server",
         "cursor_expired" => "Cursor expired",

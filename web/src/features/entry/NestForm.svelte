@@ -30,7 +30,7 @@
   import { toast } from '../../lib/ui/toasts.svelte';
   import type { Coordinates } from '../../lib/ui/coordinates';
   import { uuidv7 } from './ids';
-  import { emptyNest, NEST_LABEL, orderedNestErrors, toNestInput, validateNest, type NestDraft, type NestErrors, type NestField } from './nest';
+  import { emptyNest, nestPrefill, NEST_LABEL, orderedNestErrors, toNestInput, validateNest, type NestDraft, type NestErrors, type NestField } from './nest';
   import PointMap from './PointMap.svelte';
   import { applyPlace, emptyAutoState, isAuto, markEdited, observePlace, onlinePlace, placeDiffers, suggestLocalCode, type AutoState } from './autofill';
   import CommuneField from './CommuneField.svelte';
@@ -44,7 +44,7 @@
 
   let ref = $state<FullReference | null>(null);
   let loadError = $state<Error | null>(null);
-  const initialDraft = emptyNest();
+  const initialDraft = { ...emptyNest(), ...nestPrefill(window.location.search) };
   let draft = $state<NestDraft>(initialDraft);
   let baseline = $state(JSON.stringify(initialDraft));
   let errors = $state<NestErrors>({});

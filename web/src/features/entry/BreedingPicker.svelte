@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
   import { breedingGroups } from '../../lib/glossary';
+  import { NEST_BREEDING_CODES } from './observation';
   import Field from '../../lib/ui/Field.svelte';
 
   let {
@@ -19,7 +20,10 @@
   } = $props();
 
   const id = $props.id();
-  const groups = breedingGroups();
+  const kept = untrack(() => value);
+  const groups = breedingGroups()
+    .map((g) => ({ ...g, items: g.items.filter((i) => !NEST_BREEDING_CODES.includes(i.code) || String(i.code) === kept) }))
+    .filter((g) => g.items.length > 0);
   const items = groups.flatMap((g) => g.items);
 
   let open = $state(false);

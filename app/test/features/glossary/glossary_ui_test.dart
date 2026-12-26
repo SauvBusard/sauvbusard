@@ -217,7 +217,7 @@ void main() {
     expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Vu en période de nidification · 1');
     await tester.tap(qa(CaptureKeys.behaviour));
     await settle(tester);
-    await tester.ensureVisible(qa('${CaptureKeys.behaviour}.option.7'));
+    await tester.ensureVisible(qa('${CaptureKeys.behaviour}.option.4'));
     for (final group in ['Hors nidification', 'Nidification possible', 'Nidification probable', 'Nidification certaine']) {
       expect(find.textContaining(group, skipOffstage: false), findsWidgets, reason: group);
     }
@@ -226,10 +226,10 @@ void main() {
     expect(five.last, '5');
     expect(five, ['Passage de proie', '5']);
     expect(_texts(tester, qa('${CaptureKeys.behaviour}.option.none')).first, 'Hors période de nidification');
-    await tester.tap(qa('${CaptureKeys.behaviour}.option.7'));
+    await tester.tap(qa('${CaptureKeys.behaviour}.option.4'));
     await settle(tester);
     expect(qa(CaptureKeys.behaviourSheet), findsNothing);
-    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Nid avec œufs · 7');
+    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Construction du nid · 4');
     await disposeApp(tester);
   });
 

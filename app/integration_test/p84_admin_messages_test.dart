@@ -24,8 +24,7 @@ void main() {
     await qaStep(tester, 'P84.01', 'Administrateur 2FA : entrée Messages aux membres', () async {
       await waitFor(tester, byQa('auth.login.screen'));
       await loginAs(tester, 'admin_dan');
-      await tapQa(tester, 'shell.nav.settings');
-      await tapQa(tester, 'settings.admin');
+      await tapQa(tester, 'shell.nav.admin');
       await waitFor(tester, byQa('admin.screen'));
       await tapQa(tester, 'admin.messages');
       await waitFor(tester, byQa('admin.messages.screen'));

@@ -13,6 +13,9 @@ void main() {
     await qaStep(tester, 'P28.01', 'Inscription : codes de secours', () async {
       await waitFor(tester, byQa('auth.login.screen'));
       await tapQa(tester, 'auth.login.to_register');
+      await enterQa(tester, 'auth.register.first_name', 'Prénom');
+      await enterQa(tester, 'auth.register.last_name', 'Fictif');
+      await enterQa(tester, 'auth.register.email', '$pseudonym@example.test');
       await enterQa(tester, 'auth.register.pseudonym', pseudonym);
       await enterQa(tester, 'auth.register.password', qaPassword);
       await enterQa(tester, 'auth.register.note', 'Bénévole fictif');
@@ -85,15 +88,45 @@ void main() {
       expect((mine['items'] as List), isNotEmpty);
     });
 
-    await qaStep(tester, 'P28.07', 'Compte refusé', () async {
+    await qaStep(tester, 'P28.07', 'Compte refusé : connexion, écran de refus avec le motif', () async {
       await tapQa(tester, 'shell.nav.settings');
       await waitFor(tester, byQa('settings.logout'));
       await logoutViaSettings(tester);
       await loginFromLoginScreen(tester, 'obs_refuse');
-      await waitFor(tester, byQa('account.blocked.screen'));
-      expect(byQa('auth.error'), findsOneWidget, reason: 'l\'écran de connexion qui sort ne répète pas le refus');
-      await expectTextIn(tester, 'auth.error', contains('Compte refusé : Compte de test refusé'));
-      await tapQa(tester, 'account.blocked.logout');
+      await waitFor(tester, byQa('pending.status'));
+      await expectTextIn(tester, 'pending.status', contains('Demande refusée'));
+      await expectTextIn(tester, 'pending.rejected.reason', contains('Compte de test refusé'));
+      await expectAbsent(tester, 'account.blocked.screen');
+      await expectAbsent(tester, 'shell.nav.map');
+      await revealQa(tester, 'pending.resubmit');
+      await tapQa(tester, 'pending.logout');
+      await waitFor(tester, byQa('auth.login.screen'));
+    });
+
+    final refused = 'qa_ref_${uniqueRun()}';
+    await qaStep(tester, 'P28.07b', 'Refus d\'un nouveau compte, correction et renvoi de la demande', () async {
+      await createAccount(tester, refused, approve: false);
+      await setAccountStatus(tester, refused, 'rejected', reason: 'Nom incomplet');
+      await loginFromLoginScreen(tester, refused);
+      await waitFor(tester, byQa('pending.rejected.reason'));
+      await expectTextIn(tester, 'pending.rejected.reason', contains('Nom incomplet'));
+      await tapQa(tester, 'pending.resubmit');
+      await waitFor(tester, byQa('auth.resubmit.screen'));
+      expect(fieldValue(tester, 'auth.resubmit.email'), '${refused.toLowerCase()}@example.test');
+      expect(fieldValue(tester, 'auth.resubmit.pseudonym'), refused);
+      await enterQa(tester, 'auth.resubmit.last_name', 'Fictif-Complet');
+      await enterQa(tester, 'auth.resubmit.note', 'Nom complet corrigé');
+      await tapQa(tester, 'auth.resubmit.submit');
+      await waitFor(tester, byQa('pending.status'));
+      await expectTextIn(tester, 'pending.status', contains('attend la validation d\'un administrateur'));
+      await expectAbsent(tester, 'pending.rejected.reason');
+      final admin = await adminApi(tester);
+      final view = await admin.get(tester, '/api/v1/admin/users/${await userIdOf(tester, refused)}') as Map<String, dynamic>;
+      expect(view['status'], 'pending');
+      expect(view['last_name'], 'Fictif-Complet');
+      expect(view['registration_note'], 'Nom complet corrigé');
+      expect(view['resubmitted_at'], isNotNull);
+      await logoutViaSettings(tester);
       await waitFor(tester, byQa('auth.login.screen'));
     });
 

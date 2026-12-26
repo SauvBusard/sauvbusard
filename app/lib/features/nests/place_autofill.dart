@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'nest_draft.dart';
+import 'nest_rules.dart';
 import 'places.dart';
 
 enum PlaceField { commune, lieuDit, localCode }
@@ -93,7 +94,7 @@ String suggestLocalCode({
     for (final n in mine)
       if (n.code != null && n.code!.trim().isNotEmpty) n.code!.trim().toLowerCase(),
   };
-  final yy = (seasonYear % 100).toString().padLeft(2, '0');
+  final yy = seasonYearSuffix(seasonYear);
   final prefix = '${shortCommune(communeName)}-$yy-';
   var n = mine.where((m) => m.year == seasonYear).length + 1;
   while (taken.contains('$prefix$n'.toLowerCase())) {

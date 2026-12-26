@@ -8,6 +8,8 @@ import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import 'map_cluster.dart';
+import 'map_controls.dart';
 import 'map_keys.dart';
 import 'map_providers.dart';
 
@@ -167,9 +169,7 @@ class _MapLegendPanelState extends ConsumerState<MapLegendPanel> {
                             onDragUpdate: _onDragUpdate,
                             onDragEnd: _onDragEnd,
                           ),
-                          Expanded(
-                            child: _LegendBody(controller: controller),
-                          ),
+                          Expanded(child: _LegendBody(controller: controller)),
                         ],
                       ),
                     ),
@@ -329,6 +329,8 @@ class _LegendBody extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Align(alignment: Alignment.centerLeft, child: _ResetButton()),
+          _SectionTitle(t.map.legend.period),
+          const MapPeriodFilter(),
           _SectionTitle(t.map.legend.species),
           _ChipGrid([
             for (final code in codes.species)
@@ -336,7 +338,7 @@ class _LegendBody extends ConsumerWidget {
                 qaKey: MapKeys.layerSpecies(code),
                 label: speciesLabel(code),
                 on: !filters.hiddenSpecies.contains(code),
-                leading: SbSpeciesBadge(species: code, size: 36),
+                leading: SbMapGlyph(species: code, size: 36),
                 onTap: () => notifier.toggleSpecies(code),
               ),
           ]),
@@ -353,14 +355,25 @@ class _LegendBody extends ConsumerWidget {
                 qaKey: MapKeys.layerNestStatus(status),
                 label: nestStatusLabel(status),
                 on: filters.nestStatuses.contains(status),
-                leading: SbNestBadge(
-                  status: status,
+                leading: SbMapGlyph(
+                  species: null,
+                  nestStatus: status,
                   size: 36,
-                  reduceFinal: false,
                 ),
                 onTap: () => notifier.toggleNestStatus(status),
               ),
           ]),
+          _SectionTitle(t.map.legend.other_layers),
+          SbListRow(
+            qaKey: MapKeys.layerSectors,
+            title: t.map.legend.sectors,
+            leading: Icon(
+              Icons.pentagon_outlined,
+              color: context.sb.colors.primary,
+            ),
+            switchValue: filters.sectors,
+            onSwitch: notifier.setSectors,
+          ),
           _SectionTitle(t.map.legend.symbols),
           const _SymbolsList(),
           const SizedBox(height: 8),
@@ -420,21 +433,21 @@ class _SymbolsList extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _SymbolRow(
-            symbol: const SbSpeciesBadge(species: 'pygargus'),
+            symbol: const SbMapGlyph(species: 'pygargus'),
             text: t.map.legend.symbol_observation,
           ),
           _SymbolRow(
-            symbol: const SbNestBadge(
-              status: 'protected',
+            symbol: const SbMapGlyph(
               species: 'pygargus',
-              reduceFinal: false,
+              nestStatus: 'protected',
             ),
             text: t.map.legend.symbol_nest,
           ),
           _SymbolRow(
-            symbol: const SbClusterBubble(
+            symbol: const MapClusterBubble(
               count: 3,
               distribution: {'pygargus': 2, 'cyaneus': 1},
+              nests: 1,
             ),
             text: t.map.legend.symbol_group,
           ),
@@ -451,11 +464,7 @@ class _SymbolsList extends StatelessWidget {
             text: t.map.legend.symbol_own,
           ),
           _SymbolRow(
-            symbol: const SbSpeciesBadge(
-              species: 'unknown',
-              size: 28,
-              unsynced: true,
-            ),
+            symbol: const SbMapGlyph(species: 'unknown', unsynced: true),
             text: t.map.legend.symbol_unsynced,
           ),
         ],

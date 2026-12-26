@@ -7,7 +7,11 @@
   "sections": [
     {
       "title": "Pourquoi ces données",
-      "body": "SauvBusard sert à recenser et protéger les busards : observations, fiches de nids, photos. Votre compte (un pseudonyme, sans adresse e-mail) permet d'attribuer vos saisies et de coordonner les bénévoles."
+      "body": "SauvBusard sert à recenser et protéger les busards : observations, fiches de nids, photos. Votre compte (un pseudonyme public) permet d'attribuer vos saisies et de coordonner les bénévoles."
+    },
+    {
+      "title": "Prénom, nom et adresse e-mail",
+      "body": "À l'inscription, vous indiquez votre prénom, votre nom et une adresse e-mail pour que les administrateurs de l'association vous reconnaissent comme adhérent et puissent vous joindre. Ils ne sont visibles que de vous et des administrateurs : jamais des autres membres, ni sur votre profil, ni dans les statistiques, les exports ou le jeu de données. Aucun e-mail ne vous est envoyé par SauvBusard. Vous pouvez les corriger dans les réglages ; ils sont effacés avec votre compte. Base légale : intérêt légitime (réserver l'accès aux positions des nids aux adhérents)."
     },
     {
       "title": "Ce qui est visible des autres",
@@ -31,7 +35,7 @@
     },
     {
       "title": "Conservation",
-      "body": "Les comptes inactifs depuis trois ans sont supprimés et leurs observations anonymisées. Les éléments supprimés sont effacés définitivement après 90 jours. La carte d'adhérent est conservée tant que le compte existe."
+      "body": "Les comptes inactifs depuis trois ans sont supprimés et leurs observations anonymisées. Une demande d'inscription refusée et non renvoyée est effacée 30 jours après le refus. Les éléments supprimés sont effacés définitivement après 90 jours. La carte d'adhérent, le prénom, le nom et l'adresse e-mail sont conservés tant que le compte existe."
     },
     {
       "title": "Vos droits",

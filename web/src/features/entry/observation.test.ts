@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changedFields, DEFAULT_LAST, emptyDraft, fromRecord, isSensitive, lastOf, loadLast, nextAfterSave, normalizedRecord, orderedErrors, saveLast, toInput, validate } from './observation';
+import { changedFields, DEFAULT_LAST, emptyDraft, fromRecord, isSensitive, lastOf, loadLast, NEST_BREEDING_CODES, nestLink, nextAfterSave, normalizedRecord, orderedErrors, saveLast, toInput, validate } from './observation';
 
 const now = new Date('2026-06-15T10:00:00');
 
@@ -94,5 +94,18 @@ describe('conflict helpers', () => {
 
   it('shows the timestamp in French for the conflict dialog', () => {
     expect(normalizedRecord({ observed_at: '2026-06-14T09:32:00Z' }).observed_at).toMatch(/^14\/06\/2026/);
+  });
+});
+
+describe('nestLink', () => {
+  it('carries species, position and date into the nest form', () => {
+    const link = nestLink({ position: { lat: 48.68, lon: 5.89 }, species: 'pygargus', date: '2026-06-14' });
+    expect(link).toBe('/nids/nouveau?espece=pygargus&lat=48.68&lon=5.89&date=2026-06-14');
+  });
+  it('omits unknown species and missing position', () => {
+    expect(nestLink({ position: null, species: 'unknown', date: '' })).toBe('/nids/nouveau');
+  });
+  it('hides the nest behaviour codes', () => {
+    expect(NEST_BREEDING_CODES).toEqual([6, 7, 8]);
   });
 });

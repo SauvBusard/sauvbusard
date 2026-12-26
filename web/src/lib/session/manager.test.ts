@@ -562,6 +562,9 @@ describe('register', () => {
     });
     const codes = await r.manager.register({
       pseudonym: 'nouveau',
+      first_name: 'Nina',
+      last_name: 'Moreau',
+      email: 'nina@example.test',
       password: 'motdepasse-long',
       accepted_privacy_policy_version: '1',
       accepted_terms_version: '1',
@@ -582,7 +585,7 @@ describe('register', () => {
       '/auth/register': () => json(201, { ...pair('u9'), recovery_codes: ['C'] }),
       '/auth/login': () => json(200, pair('u9')),
     });
-    await r.manager.register({ pseudonym: 'n', password: 'p', accepted_privacy_policy_version: '1', accepted_terms_version: '1' });
+    await r.manager.register({ pseudonym: 'n', password: 'p', first_name: 'N', last_name: 'M', email: 'n@example.test', accepted_privacy_policy_version: '1', accepted_terms_version: '1' });
     expect(r.fetch.count('/auth/logout')).toBe(0);
 
     const r2 = rig({
@@ -591,7 +594,7 @@ describe('register', () => {
       '/auth/login': () => json(200, pair('u9')),
     });
     expect(
-      await r2.manager.register({ pseudonym: 'n', password: 'p', accepted_privacy_policy_version: '1', accepted_terms_version: '1' }),
+      await r2.manager.register({ pseudonym: 'n', password: 'p', first_name: 'N', last_name: 'M', email: 'n@example.test', accepted_privacy_policy_version: '1', accepted_terms_version: '1' }),
     ).toEqual(['C']);
     expect(r2.manager.state.status).toBe('authenticated');
   });
@@ -612,6 +615,7 @@ describe('gateFor', () => {
     expect(gateFor({ ...all, deletion_due_at: null })).toBe('consent');
     expect(gateFor({ ...all, deletion_due_at: null, consent_required: false })).toBe('terms');
     expect(gateFor({ ...all, deletion_due_at: null, consent_required: false, terms_required: false })).toBe('pending');
+    expect(gateFor(makeMe('u1', { status: 'rejected', status_reason: 'Carte illisible' }))).toBe('rejected');
   });
 });
 
@@ -627,6 +631,23 @@ describe('reloadMe', () => {
     expect(me?.display_name).toBe('Alice');
     const call = r.fetch.calls.find((c) => c.path === '/me')!;
     expect((call.init.headers as Record<string, string>).Authorization).toBe('Bearer tk');
+  });
+});
+
+describe('resubmit', () => {
+  it('posts the corrected registration with the bearer and adopts the pending account', async () => {
+    const r = rig({
+      '/auth/login': () => json(200, pair('u1', 'tk')),
+      '/me/registration': () => json(200, makeMe('u1', { status: 'pending', first_name: 'Lou' })),
+    });
+    await r.manager.login('a', 'b');
+    const me = await r.manager.resubmit({ first_name: 'Lou', last_name: 'Martin', email: 'lou@example.test', display_name: null, registration_note: null });
+    expect(me.status).toBe('pending');
+    expect(r.manager.state.me?.status).toBe('pending');
+    const call = r.fetch.calls.find((c) => c.path === '/me/registration')!;
+    expect(call.init.method).toBe('POST');
+    expect((call.init.headers as Record<string, string>).Authorization).toBe('Bearer tk');
+    expect(JSON.parse(String(call.init.body))).toMatchObject({ email: 'lou@example.test', last_name: 'Martin' });
   });
 });
 

@@ -138,9 +138,15 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await expect(tid(page, 'auth.error')).toContainText('Compte suspendu')
   })
 
-  await step('P36.10b', 'Compte refusé avec son motif', async () => {
+  await step('P36.10b', 'Compte refusé : connexion, motif et renvoi proposé', async () => {
     await login(page, 'obs_refuse')
-    await expect(tid(page, 'auth.error')).toContainText('Compte refusé : Compte de test refusé')
+    await expect(tid(page, 'gate.rejected')).toBeVisible()
+    await expect(tid(page, 'gate.rejected')).toContainText('Demande refusée')
+    await expect(tid(page, 'gate.rejected.reason')).toHaveText('Compte de test refusé')
+    await expect(tid(page, 'gate.rejected.resubmit')).toBeVisible()
+    await expect(tid(page, 'sidebar.group.field')).toHaveCount(0)
+    await tid(page, 'gate.logout').click()
+    await expect(tid(page, 'auth.login.screen')).toBeVisible()
   })
 
   const pseudo = `qa_web_${runTag}`
@@ -150,6 +156,17 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await expect(tid(page, 'auth.register.pseudonym')).toHaveAttribute('autocomplete', 'username')
     await expect(tid(page, 'auth.register.password')).toHaveAttribute('autocomplete', 'new-password')
     await expect(tid(page, 'auth.register.password')).toHaveAttribute('passwordrules', 'minlength: 10; maxlength: 128;')
+    await expect(tid(page, 'auth.register.identity')).toContainText('Visibles des seuls administrateurs')
+    await expect(tid(page, 'auth.register.first_name')).toHaveAttribute('autocomplete', 'given-name')
+    await expect(tid(page, 'auth.register.last_name')).toHaveAttribute('autocomplete', 'family-name')
+    await expect(tid(page, 'auth.register.email')).toHaveAttribute('autocomplete', 'email')
+    await tid(page, 'auth.register.first_name').fill('Camille')
+    await tid(page, 'auth.register.last_name').fill('Fictive')
+    await tid(page, 'auth.register.email').fill('camille.fictive')
+    await tid(page, 'auth.register.email').blur()
+    await expect(page.getByText('Adresse e-mail invalide.', { exact: true })).toBeVisible()
+    await tid(page, 'auth.register.email').fill(`camille.${runTag}@example.test`)
+    await expect(page.getByText('Adresse e-mail invalide.', { exact: true })).toHaveCount(0)
     await tid(page, 'auth.register.pseudonym').fill(pseudo)
     await tid(page, 'auth.register.password').fill('court')
     await tid(page, 'auth.register.note').fill('Bénévole fictif')
@@ -177,6 +194,46 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await expect(tid(page, 'gate.pending.card.status')).toContainText('Carte d’adhérent envoyée le')
     await expect(tid(page, 'sidebar.group.field')).toHaveCount(0)
     await expect(tid(page, 'topbar.account')).toBeVisible()
+  })
+
+  const api = `${apiUrl}/api/v1`
+  const adminToken = async (): Promise<string> => {
+    const first = await (await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'admin_dan', password }) })).json()
+    const done = await fetch(`${api}/auth/login/mfa`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mfa_token: first.mfa_token, code: await freshTotp() }) })
+    return (await done.json()).access_token
+  }
+  const adminFind = async (token: string) =>
+    (await (await fetch(`${api}/admin/users?q=${pseudo}`, { headers: { authorization: `Bearer ${token}` } })).json()).items.find((u: { pseudonym: string }) => u.pseudonym === pseudo)
+
+  await step('P36.12b', 'Refus avec motif, puis demande corrigée et renvoyée', async () => {
+    const token = await adminToken()
+    const registered = await adminFind(token)
+    expect(registered.first_name).toBe('Camille')
+    expect(registered.email).toBe(`camille.${runTag}@example.test`)
+    const empty = await fetch(`${api}/admin/users/${registered.id}/status`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ status: 'rejected', reason: '  ' }) })
+    expect(empty.status).toBe(422)
+    const refused = await fetch(`${api}/admin/users/${registered.id}/status`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ status: 'rejected', reason: 'Nom illisible sur la carte' }) })
+    expect(refused.status).toBe(200)
+    await page.reload()
+    await expect(tid(page, 'gate.rejected.reason')).toHaveText('Nom illisible sur la carte')
+    await tid(page, 'gate.rejected.resubmit').click()
+    await expect(tid(page, 'auth.resubmit.screen')).toBeVisible()
+    await expect(tid(page, 'auth.resubmit.first_name')).toHaveValue('Camille')
+    await expect(tid(page, 'auth.resubmit.pseudonym')).toHaveValue(pseudo)
+    await tid(page, 'auth.resubmit.last_name').fill('Fictive-Exemple')
+    await tid(page, 'auth.resubmit.email').fill('')
+    await tid(page, 'auth.resubmit.submit').click()
+    await expect(page.getByText('Adresse e-mail invalide.', { exact: true })).toBeVisible()
+    await tid(page, 'auth.resubmit.email').fill(`camille.exemple.${runTag}@example.test`)
+    await tid(page, 'auth.resubmit.note').fill('Nouvelle carte lisible')
+    await tid(page, 'auth.resubmit.submit').click()
+    await expect(tid(page, 'gate.pending')).toBeVisible()
+    await expect(tid(page, 'gate.pending.resubmitted')).toHaveText('Demande renvoyée. Un administrateur va l’examiner.')
+    const again = await adminFind(token)
+    expect(again.status).toBe('pending')
+    expect(again.last_name).toBe('Fictive-Exemple')
+    expect(again.resubmitted_at).toBeTruthy()
+    expect(again.status_reason).toBeNull()
   })
 
   await step('P36.13', 'Mot de passe oublié avec un code de secours', async () => {
@@ -238,7 +295,6 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await expect(tid(page, 'palette.action.refresh_snapshot')).toHaveCount(0)
   })
 
-  const api = `${apiUrl}/api/v1`
   const memberToken = async (): Promise<string> => (await (await fetch(`${api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'obs_extra_1', password }) })).json()).access_token
   const foreign = crypto.randomUUID()
   const stamp = new Date(Date.now() - 60_000).toISOString()

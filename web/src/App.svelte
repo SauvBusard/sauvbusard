@@ -86,7 +86,7 @@
     | { kind: 'bare' }
     | { kind: 'home' }
     | { kind: 'gate'; gate: 'consent' | 'terms' | 'deletion' }
-    | { kind: 'shell'; content: 'page' | 'pending' | 'mfa' | 'forbidden' | 'grade' | 'narrow' | 'notfound' | 'wait' };
+    | { kind: 'shell'; content: 'page' | 'pending' | 'rejected' | 'mfa' | 'forbidden' | 'grade' | 'narrow' | 'notfound' | 'wait' };
 
   const view = $derived.by<View>(() => {
     if (!def || !match) return { kind: 'shell', content: 'notfound' };
@@ -110,7 +110,7 @@
       }
       const gate = session.gate;
       if (gate === 'consent' || gate === 'terms' || gate === 'deletion') return { kind: 'gate', gate };
-      if (gate === 'pending' && !def.allowWhenBlocked) return { kind: 'shell', content: 'pending' };
+      if ((gate === 'pending' || gate === 'rejected') && !def.allowWhenBlocked) return { kind: 'shell', content: gate };
       if (!gradeAtLeast(session.me, requiredGrade(def))) return { kind: 'shell', content: requiredGrade(def) === 'admin' ? 'forbidden' : 'grade' };
       if (def.access === 'admin' && !session.me!.mfa_session) return { kind: 'shell', content: 'mfa' };
     }
@@ -260,6 +260,8 @@
       <RouteView {match} onready={onPageReady} />
     {:else if view.content === 'pending'}
       <StateScreen>{#await import('./features/auth/gates/PendingGate.svelte') then { default: PendingGate }}<PendingGate />{/await}</StateScreen>
+    {:else if view.content === 'rejected'}
+      <StateScreen>{#await import('./features/auth/gates/RejectedGate.svelte') then { default: RejectedGate }}<RejectedGate />{/await}</StateScreen>
     {:else if view.content === 'mfa'}
       <StateScreen><MfaRequiredGate /></StateScreen>
     {:else if view.content === 'forbidden'}

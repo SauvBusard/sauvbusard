@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/device/providers.dart';
@@ -8,20 +7,6 @@ import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../glossary/field_help.dart';
 import '../glossary/glossary_data.dart';
-
-final displayDate = DateFormat('dd/MM/yyyy');
-final displayDateTime = DateFormat('dd/MM/yyyy HH:mm');
-final _isoDate = DateFormat('yyyy-MM-dd');
-
-String isoDate(DateTime d) => _isoDate.format(d);
-
-DateTime? parseIsoDate(String? value) =>
-    value == null ? null : DateTime.tryParse(value);
-
-String formatIsoDate(String? value) {
-  final parsed = parseIsoDate(value);
-  return parsed == null ? t.nests.fields.not_set : displayDate.format(parsed);
-}
 
 class FormText extends StatefulWidget {
   const FormText({
@@ -130,11 +115,11 @@ class FormDate extends ConsumerWidget {
   }
 
   Widget _picker(BuildContext context, WidgetRef ref) {
-    final parsed = parseIsoDate(value);
+    final parsed = SbFormat.parseIsoDate(value);
     return SbPickerField(
       qaKey: qaKey,
       label: label,
-      value: parsed == null ? null : displayDate.format(parsed),
+      value: parsed == null ? null : SbFormat.date(parsed),
       placeholder: t.nests.form_ui.date_unset,
       leading: const Icon(Icons.event_rounded),
       clearLabel: t.nests.fields.date_clear,
@@ -149,7 +134,7 @@ class FormDate extends ConsumerWidget {
           initialEntryMode: DatePickerEntryMode.input,
           helpText: label,
         );
-        if (picked != null) onChanged(isoDate(picked));
+        if (picked != null) onChanged(SbFormat.isoDate(picked));
       },
     );
   }

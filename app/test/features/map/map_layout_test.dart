@@ -32,8 +32,6 @@ void main() {
           expect(pill.overlaps(column), isFalse, reason: '$pill vs $column');
           expect(column.left - pill.right, greaterThanOrEqualTo(12));
           expect(column.right, lessThanOrEqualTo(size.width));
-          final layers = tester.getRect(qa(MapKeys.layers));
-          expect(layers.right, lessThanOrEqualTo(size.width));
           await tester.pumpWidget(const SizedBox());
           await tester.pump(const Duration(milliseconds: 10));
         },

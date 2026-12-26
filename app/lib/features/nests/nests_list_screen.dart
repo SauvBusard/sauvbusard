@@ -153,7 +153,6 @@ class _FilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sb = context.sb;
-    final c = sb.colors;
     return Semantics(
       container: true,
       label: t.nests.list.filters_label,
@@ -163,51 +162,12 @@ class _FilterBar extends StatelessWidget {
         child: Row(
           children: [
             for (final f in filters) ...[
-              QaId(
-                NestsKeys.filter(f.name),
-                child: SbPressable(
-                  onTap: () => onSelect(f),
-                  selected: f == selected,
-                  radius: sb.target / 2,
-                  semanticLabel: '${_label(f)} ${counts[f]}',
-                  excludeChildSemantics: true,
-                  child: Container(
-                    constraints: BoxConstraints(minHeight: sb.target),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: f == selected ? c.primaryContainer : c.surface,
-                      borderRadius: BorderRadius.circular(sb.target / 2),
-                      border: Border.all(
-                        color: f == selected ? c.primary : c.lineStrong,
-                        width: f == selected ? 2 : sb.borderWidth,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (f == selected) ...[
-                          Icon(Icons.check_rounded, size: 18, color: c.onPrimaryContainer),
-                          const SizedBox(width: 6),
-                        ],
-                        Text(
-                          _label(f),
-                          style: sb.text.labelSmall.copyWith(
-                            color: f == selected ? c.onPrimaryContainer : c.ink,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${counts[f]}',
-                          style: sb.text.labelSmall.copyWith(
-                            color: f == selected ? c.onPrimaryContainer : c.inkMuted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              SbFilterChip(
+                label: _label(f),
+                count: counts[f],
+                selected: f == selected,
+                qaKey: NestsKeys.filter(f.name),
+                onTap: () => onSelect(f),
               ),
               const SizedBox(width: 8),
             ],

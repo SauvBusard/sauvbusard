@@ -49,3 +49,9 @@ export async function expectAccountHint(page: Page, id: string, pseudonym: strin
 }
 
 export const OTPAUTH = /^otpauth:\/\/totp\/SauvBusard:([A-Za-z0-9_.-]+)\?secret=([A-Z2-7]+)&issuer=SauvBusard&algorithm=SHA1&digits=6&period=30$/
+
+export async function fillIdentity(page: Page, pseudonym: string): Promise<void> {
+  await tid(page, 'auth.register.first_name').fill('Prénom')
+  await tid(page, 'auth.register.last_name').fill('Fictif')
+  await tid(page, 'auth.register.email').fill(`${pseudonym.toLowerCase()}@example.test`)
+}

@@ -15,7 +15,7 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
   import { GRADES } from '../../lib/session/grades';
-  import { ROLE_LABEL, STATUS_LABEL, STATUS_TONE, adminMessage, getUsers, type AdminUser, type UserSort } from './api';
+  import { ROLE_LABEL, STATUS_LABEL, STATUS_TONE, adminMessage, fullName, getUsers, type AdminUser, type UserSort } from './api';
   import CardBadge from './CardBadge.svelte';
   import { CARD_FILTER_OPTIONS } from './cards';
   import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
@@ -27,10 +27,12 @@
   let { params }: { params: { id?: string } } = $props();
 
   const NATURAL_DESC: Record<UserSort, boolean> = { created_at: true, last_seen_at: true, media_bytes: true, pseudonym: false };
-  const OPTIONAL = new Set(['display_name', 'role', 'created', 'synced', 'nests', 'totp', 'card']);
+  const OPTIONAL = new Set(['email', 'display_name', 'role', 'created', 'synced', 'nests', 'totp', 'card']);
 
   const columns: ColumnDef<AdminUser>[] = [
     col('pseudonym', 'Pseudonyme', 140, (u) => u.pseudonym, { serverSort: 'pseudonym' }),
+    col('name', 'Prénom et nom', 150, (u) => fullName(u), { priority: 2, text: (u) => fullName(u) ?? '–' }),
+    col('email', 'E-mail', 190, (u) => u.email ?? null, { priority: 4, text: (u) => u.email ?? '–' }),
     col('display_name', 'Nom affiché', 130, (u) => u.display_name, { priority: 5 }),
     col('role', 'Grade', 110, (u) => ROLE_LABEL[u.role], { priority: 3 }),
     col('status', 'État', 95, (u) => STATUS_LABEL[u.status], { rich: true }),
@@ -154,7 +156,7 @@
 
     <div class="adm-toolbar">
       <div class="grow">
-        <TextField label="Rechercher" bind:value={text} icon={SearchIcon} placeholder="Pseudonyme ou nom affiché" autocomplete="off" testid={TID.users.search} />
+        <TextField label="Rechercher" bind:value={text} icon={SearchIcon} placeholder="Pseudonyme, nom affiché, prénom, nom ou e-mail" autocomplete="off" testid={TID.users.search} />
       </div>
       <div class="sel">
         <Select

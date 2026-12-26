@@ -34,6 +34,7 @@ void main() {
     await qaStep(tester, 'P52.01', 'Inscription sans carte : création impossible', () async {
       await waitFor(tester, byQa('auth.login.screen'));
       await tapQa(tester, 'auth.login.to_register');
+      await enterIdentity(tester, pseudonym);
       await enterQa(tester, 'auth.register.pseudonym', pseudonym);
       await enterQa(tester, 'auth.register.password', qaPassword);
       await setSwitch(tester, 'auth.register.consent', true);

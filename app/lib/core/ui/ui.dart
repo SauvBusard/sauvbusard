@@ -2,6 +2,7 @@ export 'sb_badges.dart';
 export 'sb_bars.dart';
 export 'sb_base.dart';
 export 'sb_choice.dart';
+export 'sb_filter_chip.dart';
 export 'sb_controls.dart';
 export 'sb_data.dart';
 export 'sb_format.dart';

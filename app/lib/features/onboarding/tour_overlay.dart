@@ -56,6 +56,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
   bool _ready = false;
   Timer? _timer;
   int _token = 0;
+  bool _advancing = false;
   Offset? _down;
   bool _ticking = false;
   double? _floor;
@@ -89,6 +90,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
   void _resolve() {
     _timer?.cancel();
     final token = ++_token;
+    _advancing = false;
     _elements = const [];
     if (_ready) setState(() => _ready = false);
     final deadline = tourTargetTimeout.inMilliseconds ~/ 100;
@@ -190,7 +192,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
       return;
     }
     final box = _box;
-    if (_ready && box != null && _elements.isNotEmpty) {
+    if (_ready && box != null && _elements.isNotEmpty && !_advancing) {
       if (_elements.any((e) => !e.mounted)) {
         _ticking = false;
         _resolve();
@@ -270,6 +272,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
     _down = null;
     if (down == null || (event.position - down).distance > kTouchSlop) return;
     final token = _token;
+    _advancing = true;
     HapticFeedback.selectionClick();
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (mounted && token == _token) widget.onNext();

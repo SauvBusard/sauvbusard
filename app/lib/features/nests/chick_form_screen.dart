@@ -68,7 +68,7 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
         _createdAt = row.createdAt;
       }
     } else {
-      _ringedOn = isoDate(ref.read(clockProvider).now());
+      _ringedOn = SbFormat.isoDate(ref.read(clockProvider).now());
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -81,7 +81,7 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
   int? get _ageDays => chickAgeDays(species: _species, wingMm: _wingMm);
 
   DateTime? get _birth {
-    final measured = parseIsoDate(_ringedOn);
+    final measured = SbFormat.parseIsoDate(_ringedOn);
     return measured == null ? null : chickBirthDate(measured, _ageDays);
   }
 
@@ -140,7 +140,7 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
             wingMm: Value(_wingMm),
             ringedOn: Value(_ringedOn),
             ageDays: Value(_ageDays),
-            birthOn: Value(birth == null ? null : isoDate(birth)),
+            birthOn: Value(birth == null ? null : SbFormat.isoDate(birth)),
             syncError: const Value(null),
           ),
           now: now,
@@ -234,7 +234,7 @@ class _ChickFormScreenState extends ConsumerState<ChickFormScreen> {
                             Text(
                               ui.age_line(
                                 days: '$days',
-                                date: displayDate.format(birth),
+                                date: SbFormat.date(birth),
                               ),
                               style: sb.text.titleSmall,
                             ),

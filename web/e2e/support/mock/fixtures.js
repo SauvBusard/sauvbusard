@@ -122,6 +122,11 @@ const USER_DEFS = [
   ['emma', 'gest_emma', 'Emma Fictive', 'data_manager', 'active', []],
 ];
 
+const IDENTITY = {
+  attente: ['Nina', 'Exemple', 'nina.exemple@example.test'],
+  attente2: ['Yanis', 'Imaginaire', 'yanis.imaginaire@example.test'],
+};
+
 const PENDING_AGE = { attente: 2, attente2: 5, attente_vieux: 40 };
 
 const NOTES = {
@@ -139,6 +144,10 @@ export function buildUsers() {
     status,
     status_reason: status === 'suspended' ? 'Propos déplacés dans un commentaire' : null,
     registration_note: NOTES[key] ?? null,
+    first_name: IDENTITY[key]?.[0] ?? null,
+    last_name: IDENTITY[key]?.[1] ?? null,
+    email: IDENTITY[key]?.[2] ?? null,
+    resubmitted_at: null,
     locale: 'fr',
     created_at: iso(PENDING_AGE[key] ? BASE_NOW - PENDING_AGE[key] * DAY : Date.UTC(2026, 0, 10 + i, 9, 0)),
     status_changed_at: status === 'active' || status === 'suspended' ? iso(Date.UTC(2026, 0, 12 + i, 9, 0)) : null,

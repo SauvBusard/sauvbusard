@@ -102,7 +102,7 @@ class _UsersScreenState extends State<UsersScreen> {
             rowKey: AdminKeys.userRow,
             moreKey: AdminKeys.usersMore,
             moreLabel: u.more,
-            subtitle: (user) => roleLabel(user.role),
+            subtitle: (user) => [?user.identityLine, roleLabel(user.role)].join('\n'),
             trailing: (user) => SbStatusPill(
               label: accountStatusLabel(user.status),
               tone: accountStatusTone(user.status),

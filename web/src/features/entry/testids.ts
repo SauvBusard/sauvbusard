@@ -10,6 +10,7 @@ export const TID = {
     species: 'entry.obs.species',
     sex: 'entry.obs.sex',
     behaviour: 'entry.obs.behaviour',
+    nestLink: 'entry.obs.nest_link',
     sensitiveHint: 'entry.obs.sensitive_hint',
     tagStatus: 'entry.obs.tag_status',
     tagStatusOption: (code: string) => `entry.obs.tag_status.option.${code}`,

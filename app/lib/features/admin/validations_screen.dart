@@ -57,8 +57,11 @@ class _ValidationsScreenState extends ConsumerState<ValidationsScreen> {
             rowKey: AdminKeys.validationRow,
             moreKey: AdminKeys.validationsMore,
             moreLabel: v.more,
-            subtitle: (u) =>
-                '${v.waiting(days: u.waitingDays(ref.read(clockProvider).now()))} · ${_cardPill(u.card.state)}',
+            subtitle: (u) => [
+              ?u.identityLine,
+              '${v.waiting(days: u.waitingDays(ref.read(clockProvider).now()))} · ${_cardPill(u.card.state)}',
+              if (u.resubmittedAt != null) v.resubmitted,
+            ].join('\n'),
             trailing: (_) => null,
             onLoaded: (n, more) => setState(() {
               _count = n;

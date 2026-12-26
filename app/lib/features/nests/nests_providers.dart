@@ -21,6 +21,7 @@ import '../../core/reference/codes.dart' as codes;
 import '../../core/sync/media_repository.dart';
 import '../../core/sync/sync_engine.dart';
 import 'nest_lifecycle.dart';
+import 'nest_rules.dart';
 import 'nest_record.dart';
 
 final localNestsProvider = StreamProvider<List<Nest>>(
@@ -128,7 +129,7 @@ Future<String?> _previewNationalCode(AppDatabase db, Nest n) async {
       .get();
   final rank = peers.indexWhere((r) => r.id == n.id);
   final letter = String.fromCharCode(65 + (rank < 0 ? 0 : rank).clamp(0, 25));
-  final year = (n.seasonYear % 100).toString().padLeft(2, '0');
+  final year = seasonYearSuffix(n.seasonYear);
   return '$year$national$insee$letter';
 }
 

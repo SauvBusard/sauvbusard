@@ -69,7 +69,7 @@ const problemTitle = {
   notification_duplicate: 'Message déjà envoyé', rate_limited: 'Trop de requêtes',
   outside_territory: 'Hors du territoire suivi', unauthorized: 'Authentification requise', field_day_exists: 'Journée déjà saisie', forbidden: 'Accès refusé', not_found: 'Introuvable', stale: 'Version périmée', validation: 'Données invalides',
   invalid_credentials: 'Identifiants invalides', refresh_invalid: 'Session expirée', mfa_invalid: 'Code invalide', internal: 'Erreur interne',
-  account_suspended: 'Compte suspendu', account_rejected: 'Compte refusé', account_pending: 'Compte en attente', account_suspended: 'Compte suspendu', token_limit_reached: 'Limite de jetons atteinte', pseudonym_taken: 'Pseudonyme déjà pris', invalid_transition: 'Transition interdite',
+  account_suspended: 'Compte suspendu', account_rejected: 'Compte refusé', account_pending: 'Compte en attente', account_suspended: 'Compte suspendu', token_limit_reached: 'Limite de jetons atteinte', pseudonym_taken: 'Pseudonyme déjà pris', email_taken: 'Adresse e-mail déjà utilisée', invalid_transition: 'Transition interdite',
   media_limit_reached: 'Nombre maximal de médias atteint', photo_quota_exceeded: 'Quota de photos atteint', recovery_invalid: 'Code de récupération invalide',
 };
 
@@ -244,7 +244,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
   const meOf = (u) => {
     const admin = u.role === 'admin';
     return {
-      id: u.id, pseudonym: u.pseudonym, display_name: u.display_name, role: u.role, status: u.status, status_reason: u.status_reason, locale: u.locale, created_at: u.created_at,
+      id: u.id, pseudonym: u.pseudonym, display_name: u.display_name, first_name: u.first_name ?? null, last_name: u.last_name ?? null, email: u.email ?? null,
+      role: u.role, status: u.status, status_reason: u.status_reason, locale: u.locale, created_at: u.created_at,
       coordinator_sector_ids: u.coordinator_sector_ids, accepted_privacy_policy_version: u.accepted_privacy_policy_version, consent_required: u.accepted_privacy_policy_version !== '2026-12-01',
       totp_enabled: u.totp_enabled, mfa_session: u.totp_enabled && u.mfaSession !== false, recovery_codes_remaining: u.recovery_codes_remaining, deletion_due_at: u.deletion_due_at,
       pending_approvals: admin ? state.users.filter((x) => x.status === 'pending').length : null,
@@ -313,7 +314,8 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
   };
 
   const adminUser = (u) => ({
-    id: u.id, pseudonym: u.pseudonym, display_name: u.display_name, role: u.role, status: u.status, status_reason: u.status_reason, registration_note: u.registration_note,
+    id: u.id, pseudonym: u.pseudonym, display_name: u.display_name, first_name: u.first_name ?? null, last_name: u.last_name ?? null, email: u.email ?? null,
+    resubmitted_at: u.resubmitted_at ?? null, role: u.role, status: u.status, status_reason: u.status_reason, registration_note: u.registration_note,
     created_at: u.created_at, status_changed_at: u.status_changed_at, last_seen_at: u.last_seen_at, last_sync_at: u.last_sync_at,
     observation_count: state.observations.filter((o) => o.author_id === u.id && !o.deleted_at).length, nest_count: state.nests.filter((n) => n.author_id === u.id && !n.deleted_at).length,
     media_bytes: state.photos.filter((p) => p.author_id === u.id && !p.deleted_at).reduce((s, p) => s + p.bytes, 0), totp_enabled: u.totp_enabled,
@@ -520,7 +522,6 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     if (p === '/auth/login' && method === 'POST') {
       const u = state.users.find((x) => x.pseudonym === body?.login);
       if (!u || body?.password !== u.password) return problem(401, 'invalid_credentials');
-      if (u.status === 'rejected') return problem(403, 'account_rejected', u.status_reason ?? undefined);
       if (u.status === 'suspended') return problem(403, 'account_suspended', u.status_reason ?? undefined);
       if (body?.session === 'web' && webRefused(u)) return;
       if (u.totp_enabled) return json(200, { mfa_required: true, mfa_token: `mfa-${u.id}`, expires_in: 300 });
@@ -538,8 +539,11 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       return json(200, tokenPair());
     }
     if (p === '/auth/register' && method === 'POST') {
+      const identityErrors = identityProblems(body);
+      if (identityErrors.length) return problem(422, 'validation', undefined, { errors: identityErrors });
       if (state.users.some((x) => x.pseudonym === body?.pseudonym)) return problem(409, 'pseudonym_taken');
-      const u = { ...state.users[0], key: body.pseudonym, id: newId(1), pseudonym: body.pseudonym, display_name: body.display_name ?? null, role: 'observer', status: 'pending', registration_note: body.registration_note ?? null, created_at: now(), status_changed_at: null, last_seen_at: now(), last_sync_at: null, totp_enabled: false, coordinator_sector_ids: [], card: registeredCard(state), password: body.password, blocked: [], endorsements: [], accepted_privacy_policy_version: body.accepted_privacy_policy_version, accepted_terms_version: body.accepted_terms_version, status_reason: null, recovery_codes_remaining: 10, deletion_due_at: null };
+      if (emailTaken(body.email, null)) return problem(409, 'email_taken');
+      const u = { ...state.users[0], key: body.pseudonym, id: newId(1), pseudonym: body.pseudonym, display_name: body.display_name ?? null, first_name: body.first_name.trim(), last_name: body.last_name.trim(), email: body.email.trim(), resubmitted_at: null, role: 'observer', status: 'pending', registration_note: body.registration_note ?? null, created_at: now(), status_changed_at: null, last_seen_at: now(), last_sync_at: null, totp_enabled: false, coordinator_sector_ids: [], card: registeredCard(state), password: body.password, blocked: [], endorsements: [], accepted_privacy_policy_version: body.accepted_privacy_policy_version, accepted_terms_version: body.accepted_terms_version, status_reason: null, recovery_codes_remaining: 10, deletion_due_at: null };
       state.users.push(u);
       current = u;
       return json(201, { ...tokenPair(), recovery_codes: recoveryCodes() });
@@ -564,13 +568,30 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     }
 
     if (p === '/me' && method === 'GET') return auth() ? json(200, meOf(current)) : undefined;
+    if (p === '/me/registration' && method === 'POST') {
+      if (!auth()) return;
+      if (current.status !== 'rejected') return problem(422, 'invalid_transition');
+      const identityErrors = identityProblems(body);
+      if (identityErrors.length) return problem(422, 'validation', undefined, { errors: identityErrors });
+      if (body.pseudonym && body.pseudonym !== current.pseudonym && state.users.some((x) => x.pseudonym === body.pseudonym)) return problem(409, 'pseudonym_taken');
+      if (emailTaken(body.email, current.id)) return problem(409, 'email_taken');
+      Object.assign(current, {
+        first_name: body.first_name.trim(), last_name: body.last_name.trim(), email: body.email.trim(), pseudonym: body.pseudonym ?? current.pseudonym,
+        display_name: body.display_name ?? null, registration_note: body.registration_note ?? null, status: 'pending', status_reason: null, status_changed_at: now(), resubmitted_at: now(),
+      });
+      return json(200, meOf(current));
+    }
     if (p === '/me' && method === 'PATCH') {
       if (!auth()) return;
       if (body?.pseudonym && body.pseudonym !== current.pseudonym && state.users.some((x) => x.pseudonym === body.pseudonym)) return problem(409, 'pseudonym_taken');
       if (body && 'national_volunteer_id' in body && body.national_volunteer_id !== null && !/^[0-9]{1,10}$/.test(String(body.national_volunteer_id))) {
         return problem(422, 'validation', undefined, { errors: [{ field: 'national_volunteer_id', message: 'must be 1 to 10 digits' }] });
       }
+      const identityErrors = identityProblems(body, true);
+      if (identityErrors.length) return problem(422, 'validation', undefined, { errors: identityErrors });
+      if (body?.email && emailTaken(body.email, current.id)) return problem(409, 'email_taken');
       for (const k of ['pseudonym', 'display_name', 'locale', 'home_commune', 'national_volunteer_id']) if (body && k in body) current[k] = body[k];
+      for (const k of ['first_name', 'last_name', 'email']) if (body && k in body) current[k] = String(body[k]).trim();
       return json(200, meOf(current));
     }
     if (p === '/me' && method === 'DELETE') {
@@ -1059,7 +1080,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
       const dead = q.get('dead');
       if (dead) list = list.filter(dead === 'inactive' ? isInactive : dead === 'pending_stale' ? isPendingStale : isNeverSynced);
       list = cardFilter(list, q.get('membership_card'));
-      if (q.get('q')) list = list.filter((u) => `${u.pseudonym} ${u.display_name ?? ''}`.toLowerCase().includes(q.get('q').toLowerCase()));
+      if (q.get('q')) list = list.filter((u) => `${u.pseudonym} ${u.display_name ?? ''} ${u.first_name ?? ''} ${u.last_name ?? ''} ${u.email ?? ''}`.toLowerCase().includes(q.get('q').toLowerCase()));
       const sort = (q.get('sort') ?? 'created_at').replace(/^-/, '');
       const desc = (q.get('sort') ?? '').startsWith('-') || sort === 'media_bytes';
       const view = list.map(adminUser).sort((a, b) => (desc ? -1 : 1) * cmp(a[sort], b[sort]));
@@ -1067,6 +1088,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
     }
     if (p === '/admin/users/bulk' && method === 'POST') {
       if (!admin()) return;
+      if (body.action === 'reject' && !String(body.reason ?? '').trim()) return problem(422, 'validation', undefined, { errors: [{ field: 'reason', message: 'a reason is required to reject an account' }] });
       const map = { approve: 'active', reject: 'rejected', suspend: 'suspended', reactivate: 'active' };
       const results = body.user_ids.map((id) => {
         const u = byId(id);
@@ -1099,6 +1121,7 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
         const refusal = approvalError(state, u);
         if (refusal) return problem(refusal.status, refusal.code);
       }
+      if (body.status === 'rejected' && !String(body.reason ?? '').trim()) return problem(422, 'validation', undefined, { errors: [{ field: 'reason', message: 'a reason is required to reject an account' }] });
       if (body.role && !(body.status === 'active' && ['pending', 'rejected'].includes(u.status))) return problem(422, 'validation');
       if (body.role && !GRADES.includes(body.role)) return problem(422, 'validation');
       setStatus(u, body.status, body.reason, body.role);
@@ -1658,6 +1681,20 @@ export async function installMock(page, { role = 'admin', mfa = true, state, as,
   const daysSince = (iso) => (BASE_NOW - Date.parse(iso)) / 86400000;
   function isInactive(u) {
     return u.status === 'active' && daysSince(u.last_seen_at) > 180;
+  }
+  function identityProblems(b, partial = false) {
+    const errors = [];
+    const name = (v) => typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 64;
+    const mail = (v) => typeof v === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) && !/\.\.|@\.|\.$/.test(v.trim()) && v.trim().length <= 254;
+    for (const [field, ok, message] of [['first_name', name, '1 to 64 characters required'], ['last_name', name, '1 to 64 characters required'], ['email', mail, 'a valid email address of at most 254 characters is required']]) {
+      if (partial && !(b && field in b)) continue;
+      if (!ok(b?.[field])) errors.push({ field, message });
+    }
+    return errors;
+  }
+  function emailTaken(email, exceptId) {
+    const e = String(email).trim().toLowerCase();
+    return state.users.some((x) => x.id !== exceptId && (x.email ?? '').toLowerCase() === e);
   }
   function isPendingStale(u) {
     return u.status === 'pending' && daysSince(u.created_at) > 14;

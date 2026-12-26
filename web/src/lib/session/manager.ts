@@ -1,6 +1,6 @@
 import { ApiError, isGradeRefusal } from './problem';
 import { authApi, CHANNEL_NAME, isChallenge, LOCK_NAME, type LoginResult, type Transport } from './client';
-import type { Gate, Me, RecoverRequest, RegisterRequest, TokenPair } from './types';
+import type { Gate, Me, RecoverRequest, RegisterRequest, ResubmitRequest, TokenPair } from './types';
 
 export type SignOutReason = 'logout' | 'expired' | 'other_tab' | 'grade_refused';
 
@@ -45,6 +45,7 @@ export function gateFor(me: Me | null): Gate {
   if (me.consent_required) return 'consent';
   if (me.terms_required) return 'terms';
   if (me.status === 'pending') return 'pending';
+  if (me.status === 'rejected') return 'rejected';
   return null;
 }
 
@@ -119,6 +120,19 @@ export class SessionManager {
     if (isChallenge(body)) throw new ApiError(500, null);
     this.adopt(body, true);
     return created.recovery_codes;
+  }
+
+  async resubmit(req: ResubmitRequest): Promise<Me> {
+    const attempt = () => authApi.resubmit(this.deps.transport, this.token ?? '', req);
+    let me: Me;
+    try {
+      me = await attempt();
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 401 && (await this.refresh()))) throw e;
+      me = await attempt();
+    }
+    this.setState({ status: 'authenticated', me });
+    return me;
   }
 
   async logout(): Promise<void> {

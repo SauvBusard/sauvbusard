@@ -271,12 +271,34 @@ void main() {
     await _settle(tester);
     expect(_qa(CaptureKeys.behaviourSheet), findsOneWidget);
     expect(find.text('Comportement observé'), findsOneWidget);
-    await tester.ensureVisible(_qa('${CaptureKeys.behaviour}.option.7'));
-    await tester.tap(_qa('${CaptureKeys.behaviour}.option.7'));
+    for (final hidden in [6, 7, 8]) {
+      expect(_qa('${CaptureKeys.behaviour}.option.$hidden'), findsNothing);
+    }
+    await tester.ensureVisible(_qa('${CaptureKeys.behaviour}.option.4'));
+    await tester.tap(_qa('${CaptureKeys.behaviour}.option.4'));
     await _settle(tester);
 
-    expect(find.textContaining('Nid avec œufs · 7', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Construction du nid · 4', findRichText: true), findsOneWidget);
     expect(_qa(CaptureKeys.sensitiveHint), findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('the nest entry opens the nest form without losing the observation', (tester) async {
+    await _phone(tester);
+    await tester.pumpWidget(testApp(db));
+    await _settle(tester);
+    await tester.tap(_qa(CaptureKeys.fab));
+    await _settle(tester);
+
+    await tester.ensureVisible(_qa(CaptureKeys.createNest));
+    await tester.tap(_qa(CaptureKeys.createNest));
+    await _settle(tester);
+    expect(_qa('nest_form.screen'), findsOneWidget);
+
+    Navigator.of(tester.element(_qa('nest_form.screen'))).pop();
+    await _settle(tester);
+    expect(_qa(CaptureKeys.screen), findsOneWidget);
+    expect(await tester.runAsync(() => db.observationsDao.live()), isEmpty);
     await _dispose(tester);
   });
 

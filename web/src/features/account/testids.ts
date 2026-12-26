@@ -9,6 +9,13 @@ export const TID = {
   gradeDescription: 'account.profile.grade.description',
   sectors: 'account.profile.sectors',
   profileLink: 'account.profile_link',
+  identity: {
+    section: 'account.identity',
+    firstName: 'account.identity.first_name',
+    lastName: 'account.identity.last_name',
+    email: 'account.identity.email',
+    save: 'account.identity.save',
+  },
   password: {
     current: 'account.password.current',
     next: 'account.password.new',

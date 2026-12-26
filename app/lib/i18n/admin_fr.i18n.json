@@ -5,6 +5,12 @@
   "validations_hint": "Inscriptions en attente de décision",
   "users": "Utilisateurs",
   "users_hint": "Comptes, états et rôles",
+  "reports": "Signalements",
+  "reports_hint": "Contenus signalés à modérer, sur le site",
+  "reports_count_one": "1 signalement ouvert",
+  "reports_count_many": "$count signalements ouverts",
+  "section_queue": "À traiter",
+  "section_manage": "Gérer",
   "online_only": "L'administration fonctionne uniquement en ligne.",
   "gate": {
     "title": "Double authentification requise",
@@ -32,16 +38,17 @@
     "count_zero": "Aucun compte en attente",
     "count_one": "1 compte en attente",
     "count_many": "$count comptes en attente",
-    "intro": "Vérifiez la note de présentation et la carte d'adhérent avant de valider.",
+    "intro": "Vérifiez l'identité, la note de présentation et la carte d'adhérent avant de valider.",
     "empty": "Aucun compte en attente",
     "empty_hint": "Les nouvelles inscriptions apparaîtront ici dès qu'elles seront envoyées.",
     "waiting": "Attente : $days j",
-    "more": "Afficher la suite"
+    "more": "Afficher la suite",
+    "resubmitted": "Demande renvoyée"
   },
   "users_screen": {
     "title": "Utilisateurs",
     "search": "Rechercher",
-    "search_hint": "Pseudonyme ou nom affiché",
+    "search_hint": "Pseudonyme, nom affiché, prénom, nom ou e-mail",
     "filter": "État",
     "empty": "Aucun utilisateur",
     "empty_filtered": "Aucun utilisateur ne correspond",
@@ -102,18 +109,26 @@
     "rejected_toast": "Compte refusé.",
     "suspended_toast": "Compte suspendu.",
     "reactivated_toast": "Compte réactivé.",
-    "self": "C'est votre compte : vous ne pouvez pas agir dessus."
+    "self": "C'est votre compte : vous ne pouvez pas agir dessus.",
+    "identity": "Identité",
+    "first_name": "Prénom",
+    "last_name": "Nom",
+    "email": "E-mail",
+    "identity_missing": "Non renseigné",
+    "resubmitted": "Demande renvoyée le $date"
   },
   "reason": {
-    "reject_title": "Refuser $pseudonym",
-    "reject_body": "$pseudonym ne pourra pas se connecter et verra le motif indiqué.",
+    "reject_title": "Refuser la demande de @$pseudonym",
+    "reject_body": "$pseudonym verra le motif indiqué sur son écran d'attente.",
     "reject_confirm": "Refuser",
     "suspend_title": "Suspendre $pseudonym",
     "suspend_body": "Toutes les sessions de $pseudonym seront fermées et la connexion refusée jusqu'à la réactivation. Ses contenus restent en place.",
     "suspend_confirm": "Suspendre",
     "field": "Motif (facultatif)",
     "help": "Affiché à la personne lors de sa tentative de connexion.",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "field_required": "Motif (envoyé à la personne)",
+    "help_required": "La personne verra ce motif et pourra corriger puis renvoyer sa demande."
   },
   "role": {
     "title": "Grade",

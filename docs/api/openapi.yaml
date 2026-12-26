@@ -105,7 +105,9 @@ paths:
       security: []
       operationId: register
       description: |
-        Creates an observer account with status `pending` (no email anywhere: the login identifier is the pseudonym). `accepted_privacy_policy_version`
+        Creates an observer account with status `pending`. The login identifier is the pseudonym; `first_name`, `last_name` and `email` are required
+        (reference.md "Identité de l'inscrit": visible only to the user and to admins, never sent anything; an email already used by another account
+        gives 409 `email_taken`, a taken pseudonym 409 `pseudonym_taken`). `accepted_privacy_policy_version`
         must equal the current version, otherwise 422 `consent_version_mismatch`. Returns a session (the pending user may only use `/me` routes, see
         Reference "Comptes") and 10 one-time recovery codes shown once. 503 `registration_closed` when REGISTRATION_OPEN=false. Rate limited 10/min/IP.
         `session = web` behaves as on POST /auth/login (cookie `sb_refresh`, no refresh token in the body, `X-Requested-With: sauvbusard` and an allowed
@@ -136,9 +138,10 @@ paths:
       operationId: login
       description: |
         Login with pseudonym (case-insensitive) and password. Wrong pseudonym or password both return 401 `invalid_credentials`. With a correct
-        password: `rejected` and `suspended` accounts get 403 `account_rejected` / `account_suspended` (`account_rejected` carries the admin's reason in
-        `detail` when one was given; the same applies to every bearer route); `pending` accounts and accounts whose deletion
-        is pending get a normal session (their `Me.status` / `Me.deletion_due_at` tell the client which screen to show).
+        password: `suspended` accounts get 403 `account_suspended`; `pending` and `rejected` accounts and accounts whose deletion
+        is pending get a normal session (their `Me.status`, `Me.status_reason` / `Me.deletion_due_at` tell the client which screen to show). A
+        `rejected` session may use the same `/me` routes as a pending one plus POST /me/registration; every other bearer route answers 403
+        `account_rejected` with the admin's reason in `detail`.
         If 2FA is enabled the response is an `MfaChallenge` instead of a session; finish with POST /auth/login/mfa.
         `session = web` (every browser client: the desktop web application on an origin of CORS_ORIGINS; an `active` account of grade `observer` gets
         403 `grade_insufficient` with `required_grade: confirmed_observer` and no session, here, at /auth/login/mfa, /auth/recover and /auth/refresh): the refresh token is not returned
@@ -356,11 +359,37 @@ paths:
               schema: { $ref: '#/components/schemas/Consent' }
         '422': { $ref: '#/components/responses/Invalid' }
 
+  /me/registration:
+    post:
+      tags: [me]
+      operationId: resubmitRegistration
+      description: |
+        Resubmits a rejected registration (reference.md "Comptes"): only for a `rejected` account (otherwise 422 `invalid_transition`). Replaces
+        `first_name`, `last_name`, `email` (required, same rules as POST /auth/register), `display_name` and `registration_note` (absent or null
+        clears them) and, when given, `pseudonym`. The account becomes `pending`: `status_reason` cleared, `resubmitted_at` = now, security event
+        `registration_resubmitted`, admins notified as for a new registration (`registration_pending`). The membership card is untouched; the client may
+        then replace it with PUT /me/membership-card. 409 `email_taken` / `pseudonym_taken`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrationResubmit' }
+      responses:
+        '200':
+          description: Resubmitted, account pending
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
   /me/export:
     get:
       tags: [me]
       operationId: exportMe
-      description: RGPD art. 15/20. Everything linked to the user, exact coordinates and farmer contacts of own nests included. Includes the user's reports (target, reason, comment, state) and blocks; never reports made about the user. `content_changes` lists the versions the user wrote (history, reference.md "Historique et retour arrière"), without the snapshots of other people's items. The membership card is given as `membership_card_url` (link to GET /me/membership-card, like photo URLs), never as bytes. `Content-Disposition` attachment `sauvbusard-export.json`.
+      description: RGPD art. 15/20. Everything linked to the user (`user` carries `first_name`, `last_name` and `email`), exact coordinates and farmer contacts of own nests included. Includes the user's reports (target, reason, comment, state) and blocks; never reports made about the user. `content_changes` lists the versions the user wrote (history, reference.md "Historique et retour arrière"), without the snapshots of other people's items. The membership card is given as `membership_card_url` (link to GET /me/membership-card, like photo URLs), never as bytes. `Content-Disposition` attachment `sauvbusard-export.json`.
       responses:
         '200':
           description: Full personal export
@@ -2137,7 +2166,7 @@ paths:
           schema: { type: string, enum: [inactive, pending_stale, never_synced] }
         - name: q
           in: query
-          schema: { type: string, description: 'Pseudonym or display name contains' }
+          schema: { type: string, description: 'Pseudonym, display name, first name, last name or email contains' }
         - name: membership_card
           in: query
           description: 'Only accounts whose card is in this state (e.g. `status=active&membership_card=submitted`: replaced cards to verify)'
@@ -2159,7 +2188,7 @@ paths:
     post:
       tags: [admin]
       operationId: adminBulkUsers
-      description: One action on up to 200 users; each result is independent. An admin cannot act on themselves. Each success records an admin event. `approve` applies the membership card rule of PUT /admin/users/{id}/status per user (per-item 409 `membership_card_missing`) and gives every approved account the grade `role` (default `observer`); `role` with another action is 422.
+      description: One action on up to 200 users; each result is independent. `reject` requires a non-empty `reason` (422 `validation` otherwise). An admin cannot act on themselves. Each success records an admin event. `approve` applies the membership card rule of PUT /admin/users/{id}/status per user (per-item 409 `membership_card_missing`) and gives every approved account the grade `role` (default `observer`); `role` with another action is 422.
       requestBody:
         required: true
         content:
@@ -2210,7 +2239,9 @@ paths:
       tags: [admin]
       operationId: adminSetUserStatus
       description: |
-        Approve (`active`), reject, suspend or reactivate (`active`). Rejecting or suspending revokes all refresh tokens. The registration note is erased at the
+        Approve (`active`), reject, suspend or reactivate (`active`). Rejecting requires a non-empty `reason` (at most 280 characters, otherwise 422
+        `validation` on `reason`), shown to the user as `Me.status_reason`; it keeps the user's sessions so the pending screen turns into the rejected
+        one (the user may then resubmit with POST /me/registration). Suspending revokes all refresh tokens. The registration note is erased at the
         first decision. Not on oneself. Records an admin event and a security event of the user.
         Grade: approving a `pending` or `rejected` account sets its grade to `role` (default `observer`; an `observer` loses any sector responsibility);
         the security event `approved` and the admin event detail carry the grade. `role` with any other decision is 422.
@@ -3872,7 +3903,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, outside_territory, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, device_limit_reached, national_export_empty, national_export_forbidden, precondition_required, version_is_current, preview_outdated, too_many_changes, grade_insufficient]
+          enum: [unauthorized, token_expired, invalid_credentials, refresh_invalid, refresh_reused, forbidden, own_observation, self_endorsement, not_found, pseudonym_taken, email_taken, stale, cursor_expired, payload_too_large, validation, invalid_transition, outside_territory, consent_version_mismatch, rate_limited, unavailable, internal, media_unsupported_format, media_dimensions_exceeded, media_orientation_not_applied, media_thumbnail_mismatch, media_too_large, media_limit_reached, photo_quota_exceeded, video_codec_unsupported, video_extra_tracks, video_too_long, video_too_short, video_frame_rate_exceeded, video_bitrate_exceeded, video_quota_exceeded, storage_full, upload_offset_mismatch, upload_checksum_mismatch, account_pending, account_rejected, account_suspended, account_deletion_pending, mfa_invalid, mfa_locked, mfa_enrolment_required, recovery_invalid, recovery_locked, registration_closed, membership_card_missing, membership_card_not_expected, token_limit_reached, device_limit_reached, national_export_empty, national_export_forbidden, precondition_required, version_is_current, preview_outdated, too_many_changes, grade_insufficient]
         detail: { type: string }
         required_grade: { $ref: '#/components/schemas/Role', description: 'Present with code `grade_insufficient`: the minimal grade' }
         errors:
@@ -4309,7 +4340,7 @@ components:
       type: object
       required: [kind, at, by_admin]
       properties:
-        kind: { type: string, enum: [registered, approved, rejected, suspended, reactivated, password_changed, password_recovered, password_reset_by_admin, reset_code_issued, recovery_codes_regenerated, mfa_enabled, mfa_disabled, mfa_reset_by_admin, role_changed, deletion_requested, deletion_cancelled, content_moderated, membership_card_requested, token_created, token_revoked, push_device_registered, push_device_removed, token_write] }
+        kind: { type: string, enum: [registered, approved, rejected, suspended, reactivated, password_changed, password_recovered, password_reset_by_admin, reset_code_issued, recovery_codes_regenerated, mfa_enabled, mfa_disabled, mfa_reset_by_admin, role_changed, deletion_requested, deletion_cancelled, content_moderated, membership_card_requested, token_created, token_revoked, push_device_registered, push_device_removed, token_write, registration_resubmitted] }
         at: { type: string, format: date-time }
         by_admin: { type: boolean, description: 'The admin is not named to the user' }
         reason: { oneOf: [{ $ref: '#/components/schemas/ReportReason' }, { type: 'null' }], description: 'For content_moderated and suspended by moderation: statement of reason' }
@@ -4460,11 +4491,15 @@ components:
         next_cursor: { type: [string, 'null'] }
     AdminUser:
       type: object
-      required: [id, pseudonym, display_name, role, status, status_reason, registration_note, created_at, status_changed_at, last_seen_at, last_sync_at, observation_count, nest_count, media_bytes, totp_enabled, coordinator_sector_ids, deletion_due_at, membership_card, national_volunteer_id]
+      required: [id, pseudonym, display_name, first_name, last_name, email, resubmitted_at, role, status, status_reason, registration_note, created_at, status_changed_at, last_seen_at, last_sync_at, observation_count, nest_count, media_bytes, totp_enabled, coordinator_sector_ids, deletion_due_at, membership_card, national_volunteer_id]
       properties:
         id: { type: string, format: uuid }
         pseudonym: { type: string }
         display_name: { type: [string, 'null'] }
+        first_name: { type: [string, 'null'], description: 'Admins only; null for accounts created before the rule, by create-admin or the seed' }
+        last_name: { type: [string, 'null'], description: 'Admins only; null for older accounts' }
+        email: { type: [string, 'null'], format: email, description: 'Admins only; null for older accounts' }
+        resubmitted_at: { type: [string, 'null'], format: date-time, description: 'Last resubmission after a refusal (POST /me/registration)' }
         role: { $ref: '#/components/schemas/Role' }
         status: { $ref: '#/components/schemas/AccountStatus' }
         status_reason: { type: [string, 'null'] }
@@ -4501,7 +4536,7 @@ components:
       required: [status]
       properties:
         status: { type: string, enum: [active, rejected, suspended] }
-        reason: { type: [string, 'null'], maxLength: 280, description: 'Shown to the user on the login refusal' }
+        reason: { type: [string, 'null'], maxLength: 280, description: 'Required (non-empty) to reject: shown to the user as Me.status_reason; optional for a suspension (shown on the login refusal)' }
         role: { oneOf: [{ $ref: '#/components/schemas/Role' }, { type: 'null' }], description: 'Only when approving a pending or rejected account: grade given (default observer)' }
     AdminBulkRequest:
       type: object
@@ -4513,7 +4548,7 @@ components:
           minItems: 1
           maxItems: 200
           items: { type: string, format: uuid }
-        reason: { type: [string, 'null'], maxLength: 280 }
+        reason: { type: [string, 'null'], maxLength: 280, description: 'Required (non-empty) with reject' }
         role: { oneOf: [{ $ref: '#/components/schemas/Role' }, { type: 'null' }], description: 'Only with approve: grade given to every approved account (default observer)' }
     AdminBulkResponse:
       type: object
@@ -4784,8 +4819,11 @@ components:
 
     RegisterRequest:
       type: object
-      required: [pseudonym, password, accepted_privacy_policy_version, accepted_terms_version]
+      required: [pseudonym, password, first_name, last_name, email, accepted_privacy_policy_version, accepted_terms_version]
       properties:
+        first_name: { $ref: '#/components/schemas/PersonName' }
+        last_name: { $ref: '#/components/schemas/PersonName' }
+        email: { $ref: '#/components/schemas/PersonEmail' }
         accepted_terms_version: { type: string, description: 'Must equal Reference.terms_version (community rules), otherwise 422 `consent_version_mismatch`', example: '2026-12-21' }
         registration_note: { type: [string, 'null'], maxLength: 280, description: 'Short presentation for the approving admin, erased at the decision' }
         pseudonym: { type: string, minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9_.-]+$' }
@@ -4794,6 +4832,27 @@ components:
         accepted_privacy_policy_version: { type: string, example: '2026-12-01' }
         session: { type: string, enum: [app, web], default: app, description: '`web`: refresh token in the `sb_refresh` cookie only' }
         remember: { type: boolean, default: false, description: 'Web sessions only; ignored for `app`' }
+    PersonName:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: 'Trimmed by the server, no control character; visible only to the user and to admins'
+    PersonEmail:
+      type: string
+      format: email
+      minLength: 3
+      maxLength: 254
+      description: 'Trimmed; no whitespace, one `@`, non-empty local part, domain with a dot (not first, not last, never two in a row); unique per account, case-insensitive (409 `email_taken`); visible only to the user and to admins; never used to send anything'
+    RegistrationResubmit:
+      type: object
+      required: [first_name, last_name, email]
+      properties:
+        first_name: { $ref: '#/components/schemas/PersonName' }
+        last_name: { $ref: '#/components/schemas/PersonName' }
+        email: { $ref: '#/components/schemas/PersonEmail' }
+        pseudonym: { type: string, minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9_.-]+$', description: 'Absent: unchanged' }
+        display_name: { type: [string, 'null'], maxLength: 64 }
+        registration_note: { type: [string, 'null'], maxLength: 280 }
     LoginRequest:
       type: object
       required: [login, password]
@@ -4818,12 +4877,15 @@ components:
 
     Me:
       type: object
-      required: [id, pseudonym, display_name, role, status, status_reason, locale, created_at, coordinator_sector_ids, accepted_privacy_policy_version, consent_required, totp_enabled, mfa_session, recovery_codes_remaining, deletion_due_at, pending_approvals, open_reports, accepted_terms_version, terms_required, membership_card, national_volunteer_id]
+      required: [id, pseudonym, display_name, first_name, last_name, email, role, status, status_reason, locale, created_at, coordinator_sector_ids, accepted_privacy_policy_version, consent_required, totp_enabled, mfa_session, recovery_codes_remaining, deletion_due_at, pending_approvals, open_reports, accepted_terms_version, terms_required, membership_card, national_volunteer_id]
       properties:
         id: { type: string, format: uuid }
         pseudonym: { type: string }
         status: { $ref: '#/components/schemas/AccountStatus' }
-        status_reason: { type: [string, 'null'] }
+        status_reason: { type: [string, 'null'], description: 'Reason of the refusal (`rejected`) or suspension' }
+        first_name: { type: [string, 'null'], description: 'Own data, null for older accounts' }
+        last_name: { type: [string, 'null'] }
+        email: { type: [string, 'null'], format: email }
         totp_enabled: { type: boolean }
         mfa_session: { type: boolean, description: 'The current session was opened with 2FA' }
         recovery_codes_remaining: { type: integer }
@@ -4852,6 +4914,9 @@ components:
       properties:
         pseudonym: { type: string, minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9_.-]+$' }
         display_name: { type: [string, 'null'], maxLength: 64 }
+        first_name: { $ref: '#/components/schemas/PersonName' }
+        last_name: { $ref: '#/components/schemas/PersonName' }
+        email: { $ref: '#/components/schemas/PersonEmail' }
         locale: { type: string, enum: [fr, en] }
         home_commune: { oneOf: [{ $ref: '#/components/schemas/HomeCommune' }, { type: 'null' }], description: 'null erases it' }
         national_volunteer_id: { $ref: '#/components/schemas/NationalVolunteerId' }

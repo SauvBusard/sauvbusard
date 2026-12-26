@@ -166,8 +166,7 @@ class SessionController extends Notifier<SessionState> {
     if (user.status != AccountStatus.active || user.deletionPending) {
       await _wipeCommunityData();
     }
-    if (user.status == AccountStatus.rejected ||
-        user.status == AccountStatus.suspended) {
+    if (user.status == AccountStatus.suspended) {
       await _tokens.clear();
       state = SessionBlocked(user.status, reason: user.statusReason);
       return;
@@ -234,6 +233,9 @@ class SessionController extends Notifier<SessionState> {
   Future<void> register({
     required String pseudonym,
     required String password,
+    required String firstName,
+    required String lastName,
+    required String email,
     String? displayName,
     String? note,
   }) async {
@@ -243,11 +245,34 @@ class SessionController extends Notifier<SessionState> {
       password: password,
       policyVersion: reference.privacyPolicyVersion,
       termsVersion: reference.termsVersion,
+      firstName: firstName,
+      lastName: lastName,
+      email: email,
       displayName: displayName,
       note: note,
     );
     ref.read(pendingRecoveryCodesProvider.notifier).show(result.recoveryCodes);
     await _complete(result.pair);
+  }
+
+  Future<void> resubmitRegistration({
+    required String firstName,
+    required String lastName,
+    required String email,
+    String? pseudonym,
+    String? displayName,
+    String? note,
+  }) async {
+    await _setUser(
+      await _api.resubmitRegistration(
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
+        pseudonym: pseudonym,
+        displayName: displayName,
+        note: note,
+      ),
+    );
   }
 
   Future<void> refreshMe() async {

@@ -16,8 +16,9 @@ use crate::domain::actor::Role;
 use crate::domain::time;
 use crate::error::{ApiError, ApiResult, FieldError};
 use accounts::{
-    FactorMode, NewUser, blocked_for, check_second_factor, event, insert_user, new_recovery_codes,
-    pseudonym_taken, recover_lock_state, retry_in, revoke_all_families,
+    FactorMode, NewUser, check_second_factor, email_taken, event, insert_user, new_recovery_codes,
+    pseudonym_taken, recover_lock_state, retry_in, revoke_all_families, session_blocked,
+    set_identity,
 };
 use axum::Json;
 use axum::extract::State;
@@ -41,6 +42,73 @@ pub fn valid_password(s: &str) -> bool {
     (10..=128).contains(&s.chars().count())
 }
 
+pub const NAME_MAX: usize = 64;
+pub const EMAIL_MAX: usize = 254;
+
+pub fn valid_email(s: &str) -> bool {
+    if !(3..=EMAIL_MAX).contains(&s.chars().count())
+        || s.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return false;
+    }
+    let Some((local, domain)) = s.split_once('@') else {
+        return false;
+    };
+    !local.is_empty()
+        && !domain.contains('@')
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+        && !domain.contains("..")
+}
+
+pub struct Identity {
+    pub first_name: String,
+    pub last_name: String,
+    pub email: String,
+}
+
+pub fn identity_value(
+    errors: &mut Vec<FieldError>,
+    field: &str,
+    value: Option<&str>,
+) -> Option<String> {
+    let v = value.map(str::trim).unwrap_or_default();
+    let ok = if field == "email" {
+        valid_email(v)
+    } else {
+        (1..=NAME_MAX).contains(&v.chars().count()) && !v.chars().any(char::is_control)
+    };
+    if ok {
+        return Some(v.to_string());
+    }
+    errors.push(FieldError::new(
+        field,
+        if field == "email" {
+            "a valid email address of at most 254 characters is required"
+        } else {
+            "1 to 64 characters required"
+        },
+    ));
+    None
+}
+
+pub fn identity(
+    errors: &mut Vec<FieldError>,
+    first_name: Option<&str>,
+    last_name: Option<&str>,
+    email: Option<&str>,
+) -> Option<Identity> {
+    let first_name = identity_value(errors, "first_name", first_name);
+    let last_name = identity_value(errors, "last_name", last_name);
+    let email = identity_value(errors, "email", email);
+    Some(Identity {
+        first_name: first_name?,
+        last_name: last_name?,
+        email: email?,
+    })
+}
+
 pub async fn me_json(
     conn: &mut SqliteConnection,
     id: &str,
@@ -49,7 +117,7 @@ pub async fn me_json(
 ) -> Result<Value, sqlx::Error> {
     let (current_version, terms_version) = versions;
     let u = sqlx::query(
-        "SELECT id, pseudonym, display_name, role, status, status_reason, locale, created_at,
+        "SELECT id, pseudonym, display_name, first_name, last_name, email, role, status, status_reason, locale, created_at,
                 totp_enabled_at IS NOT NULL AS totp_enabled, deletion_due_at,
                 membership_card_state, membership_card_submitted_at, membership_card_resubmit_reason,
                 membership_card_requested_at, membership_card_verified_at,
@@ -127,6 +195,9 @@ pub async fn me_json(
         "id": u.get::<String, _>("id"),
         "pseudonym": u.get::<String, _>("pseudonym"),
         "display_name": u.get::<Option<String>, _>("display_name"),
+        "first_name": u.get::<Option<String>, _>("first_name"),
+        "last_name": u.get::<Option<String>, _>("last_name"),
+        "email": u.get::<Option<String>, _>("email"),
         "role": role,
         "status": u.get::<String, _>("status"),
         "status_reason": u.get::<Option<String>, _>("status_reason"),
@@ -189,6 +260,9 @@ pub struct RegisterReq {
     pseudonym: String,
     password: String,
     display_name: Option<String>,
+    first_name: Option<String>,
+    last_name: Option<String>,
+    email: Option<String>,
     registration_note: Option<String>,
     accepted_privacy_policy_version: String,
     accepted_terms_version: String,
@@ -242,9 +316,15 @@ pub async fn register(
             "at most 280 characters",
         ));
     }
-    if !errors.is_empty() {
+    let who = identity(
+        &mut errors,
+        req.first_name.as_deref(),
+        req.last_name.as_deref(),
+        req.email.as_deref(),
+    );
+    let Some(who) = who.filter(|_| errors.is_empty()) else {
         return Err(ApiError::validation(errors));
-    }
+    };
     if req.accepted_privacy_policy_version != state.config.privacy_policy_version {
         return Err(
             ApiError::code(StatusCode::UNPROCESSABLE_ENTITY, "consent_version_mismatch").detail(
@@ -270,6 +350,9 @@ pub async fn register(
     if pseudonym_taken(&mut tx, &req.pseudonym, "").await? {
         return Err(ApiError::conflict("pseudonym_taken"));
     }
+    if email_taken(&mut tx, &who.email, "").await? {
+        return Err(ApiError::conflict("email_taken"));
+    }
     insert_user(
         &mut tx,
         &NewUser {
@@ -289,6 +372,7 @@ pub async fn register(
         },
     )
     .await?;
+    set_identity(&mut tx, &id, &who).await?;
     record_consent(&mut tx, &id, &state.config.privacy_policy_version).await?;
     crate::routes::reports::record_terms(&mut tx, &id, &state.config.terms_version, &now).await?;
     event(&mut tx, &id, "registered", None, &now).await?;
@@ -410,9 +494,7 @@ pub async fn login(
             .check(&account_key, LOGIN_FAILURES, LOGIN_FAILURE_WINDOW);
         return Err(ApiError::unauthorized("invalid_credentials"));
     }
-    if let Some(err) =
-        blocked_for(&mut *state.pool.acquire().await?, &user.id, &user.status).await?
-    {
+    if let Some(err) = session_blocked(&user.status) {
         return Err(err);
     }
     check_web_grade(req.session, &user.role, &user.status)?;
@@ -475,7 +557,7 @@ pub async fn login_mfa(
         state.challenges.finish(&req.mfa_token);
         return Err(ApiError::unauthorized("mfa_invalid"));
     };
-    if let Some(err) = blocked_for(&mut tx, &user_id, &user.get::<String, _>("status")).await? {
+    if let Some(err) = session_blocked(&user.get::<String, _>("status")) {
         state.challenges.finish(&req.mfa_token);
         return Err(err);
     }
@@ -615,7 +697,7 @@ pub async fn recover(
         tx.commit().await?;
         return Err(ApiError::unauthorized("recovery_invalid"));
     }
-    if let Some(err) = blocked_for(&mut tx, &user_id, &user.get::<String, _>("status")).await? {
+    if let Some(err) = session_blocked(&user.get::<String, _>("status")) {
         return Err(err);
     }
     check_web_grade(

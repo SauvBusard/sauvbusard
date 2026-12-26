@@ -12,8 +12,9 @@ import 'map_keys.dart';
 import 'map_models.dart';
 import 'map_providers.dart';
 
-const markerBox = 48.0;
-const clusterBox = 58.0;
+const markerBox = 44.0;
+const clusterBox = 44.0;
+const markerGlyph = 30.0;
 
 @immutable
 class MapItem {
@@ -39,6 +40,8 @@ class MapGroup {
   final List<MapItem> items;
 
   LatLng get point => LatLng(lat, lon);
+
+  int get nestCount => items.where((i) => i.nest != null).length;
 
   Map<String, int> get distribution {
     final counts = <String, int>{};
@@ -71,9 +74,10 @@ List<MapGroup> groupMapItems(VisibleMap visible) {
 }
 
 class MapMarkerKey extends ValueKey<String> {
-  const MapMarkerKey(super.value, this.distribution);
+  const MapMarkerKey(super.value, this.distribution, {this.nests = 0});
 
   final Map<String, int> distribution;
+  final int nests;
 
   int get weight => distribution.values.fold(0, (a, b) => a + b);
 }
@@ -115,6 +119,28 @@ Widget itemBadge(
   return SbNestBadge(status: n.status, species: n.species, size: size);
 }
 
+Widget itemMarkerGlyph(
+  MapItem item, {
+  bool own = false,
+  bool unsynced = false,
+}) {
+  final o = item.observation;
+  if (o != null) {
+    return SbMapGlyph(
+      species: o.species,
+      size: markerGlyph,
+      own: own,
+      unsynced: unsynced,
+    );
+  }
+  final n = item.nest!;
+  return SbMapGlyph(
+    species: n.species,
+    nestStatus: n.status,
+    size: markerGlyph,
+  );
+}
+
 Marker exactMarker(
   MapGroup group, {
   required Set<String> pending,
@@ -124,9 +150,19 @@ Marker exactMarker(
 }) {
   final distribution = group.distribution;
   if (group.items.length > 1) {
-    final label = t.map.marker.stack(count: group.items.length);
+    final nests = group.nestCount;
+    final label = nests == 0
+        ? t.map.marker.stack(count: group.items.length)
+        : t.map.marker.stack_with_nests(
+            count: group.items.length,
+            nests: nests,
+          );
     return Marker(
-      key: MapMarkerKey('stack-${group.items.first.id}', distribution),
+      key: MapMarkerKey(
+        'stack-${group.items.first.id}',
+        distribution,
+        nests: nests,
+      ),
       point: group.point,
       width: clusterBox,
       height: clusterBox,
@@ -143,6 +179,7 @@ Marker exactMarker(
               child: MapClusterBubble(
                 count: group.items.length,
                 distribution: distribution,
+                nests: nests,
               ),
             ),
           ),
@@ -153,7 +190,11 @@ Marker exactMarker(
   final item = group.items.single;
   final o = item.observation;
   return Marker(
-    key: MapMarkerKey(item.id, distribution),
+    key: MapMarkerKey(
+      item.id,
+      distribution,
+      nests: item.nest != null ? 1 : 0,
+    ),
     point: group.point,
     width: markerBox,
     height: markerBox,
@@ -169,7 +210,7 @@ Marker exactMarker(
           child: Center(
             child: PulseOnce(
               id: item.id,
-              child: itemBadge(
+              child: itemMarkerGlyph(
                 item,
                 own: o != null && me != null && o.authorPseudonym == me,
                 unsynced: o != null && pending.contains(o.id),
@@ -185,10 +226,12 @@ Marker exactMarker(
 Widget clusterBuilder(BuildContext context, List<Marker> markers) {
   final distribution = <String, int>{};
   var count = 0;
+  var nests = 0;
   for (final m in markers) {
     final key = m.key;
     if (key is MapMarkerKey) {
       count += key.weight;
+      nests += key.nests;
       key.distribution.forEach(
         (code, n) => distribution.update(code, (v) => v + n, ifAbsent: () => n),
       );
@@ -199,7 +242,10 @@ Widget clusterBuilder(BuildContext context, List<Marker> markers) {
   return MapClusterBubble(
     count: count,
     distribution: distribution,
-    semanticLabel: t.map.marker.cluster(count: count),
+    nests: nests,
+    semanticLabel: nests == 0
+        ? t.map.marker.cluster(count: count)
+        : t.map.marker.cluster_with_nests(count: count, nests: nests),
   );
 }
 

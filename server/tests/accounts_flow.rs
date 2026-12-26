@@ -25,7 +25,9 @@ async fn register_creates_pending_account_with_recovery_codes() {
                 "password": PASSWORD,
                 "display_name": "Nouveau Fictif",
                 "registration_note": "bénévole du groupe fictif",
-                "email": "ignored@example.test",
+                "first_name": "Nouveau",
+                "last_name": "Fictif",
+                "email": "nouveau@example.test",
                 "accepted_privacy_policy_version": "2026-12-25", "accepted_terms_version": "2026-12-21",
             })),
         )
@@ -38,7 +40,7 @@ async fn register_creates_pending_account_with_recovery_codes() {
     assert_eq!(v["user"]["recovery_codes_remaining"], 10);
     assert_eq!(v["user"]["totp_enabled"], false);
     assert_eq!(v["user"]["pending_approvals"], Value::Null);
-    assert!(v["user"].get("email").is_none());
+    assert_eq!(v["user"]["email"], "nouveau@example.test");
     let id = v["user"]["id"].as_str().unwrap();
 
     let stored: Vec<String> =
@@ -204,10 +206,13 @@ async fn pending_is_blocked_until_approved_then_suspension_is_immediate() {
     app.set_status(&id, "rejected").await;
     let (s, _, v) = app.login("attente_test", PASSWORD).await;
     assert_eq!(
-        (s, v["code"].as_str()),
-        (StatusCode::FORBIDDEN, Some("account_rejected"))
+        (s, v["user"]["status"].as_str()),
+        (StatusCode::OK, Some("rejected"))
     );
-    let (s, _, v) = app.bearer(Method::GET, "/observations", &token, None).await;
+    let rejected_token = v["access_token"].as_str().unwrap().to_string();
+    let (s, _, v) = app
+        .bearer(Method::GET, "/observations", &rejected_token, None)
+        .await;
     assert_eq!(
         (s, v["code"].as_str()),
         (StatusCode::FORBIDDEN, Some("account_rejected"))

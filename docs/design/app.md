@@ -70,7 +70,7 @@ L'emblème (`brand/logo.svg`) : disque vert `#14503F`, busard cendré mâle vu d
 
 Formes :
 - Rayons : `xs` 6 (badges), `s` 10 (puces, champs, segments), `m` 14 (cartes, tuiles), `l` 20 (haut des feuilles), `full` (bouton d'observation, pastilles d'avatar, marqueurs d'observation).
-- Marqueur d'**observation** = rond ; marqueur de **nid** = carré arrondi (rayon 8) . Cette grammaire forme/objet est la même partout (carte, listes, légende, site).
+- Sur la carte : **observation** = rapace en couleur d'espèce avec sa lettre ; **nid** = coupe de nid en couleur d'espèce avec sa lettre, l'œuf portant l'état (`SbMapGlyph`). Ailleurs : observation = rond, nid = carré arrondi (rayon 8). Cette grammaire forme/objet est la même partout (carte, listes, légende, site).
 - Surfaces plates : pas d'ombre sur le papier ; séparation par ton (`surface` sur `background`) et filets de 1 px. Ombre unique `0 2 8 rgba(15,26,33,0.18)` réservée à ce qui flotte au-dessus de la carte (commandes, feuille, aperçu) et au bouton d'observation. Plein soleil : aucune ombre, bordures encre 2 px.
 
 Où le motif apparaît : en-tête de l'écran de connexion et d'inscription (bande de sillons de 120 px sous l'emblème), écran d'attente de validation, écrans vides (illustrations), confirmation d'enregistrement (ligne de vol qui se trace une fois sous le message), connecteur de la frise de cycle de vie du nid, en-tête des statistiques (fine ligne de vol sous le chiffre héros).
@@ -339,7 +339,7 @@ Appui : lance la synchro (comme aujourd'hui) et, si quelque chose est en erreur,
   2. échec de synchro (`sync.status` porté ici) : `dangerContainer`, « Synchro impossible, nouvel essai plus tard » + « Réessayer ».
   3. hors ligne (`shell.offline_banner`) : `infoContainer` (calme, pas rouge), icône `cloud_off`, « Hors ligne – vos saisies seront envoyées plus tard ». Visible tant que le réseau est coupé, sauf sur la carte où il se replie après 5 s en ne laissant que la puce « Hors ligne » (voir § 6.4 pour la clé).
   4. carte d'adhérent demandée (`shell.card_banner`, `infoContainer`, compte actif avec `membership_card.state = requested`) : voir « Carte d'adhérent LPO d'un compte actif ».
-  5. administration (admins seulement, onglet Carte seulement) : une ligne, deux segments appuyables : « 1 compte en attente » (`shell.admin_pending_banner`) · « 5 signalements » (`admin.reports_banner`), chacun ouvre le tableau de bord web. Fermable pour la session.
+  5. administration (admins seulement, onglet Carte seulement) : une ligne, deux segments appuyables : « 1 compte en attente » (`shell.admin_pending_banner`) · « 5 signalements » (`admin.reports_banner`), chacun ouvre le tableau de bord web. Fermable pour la session. L'onglet « Admin » de la barre du bas (admins seulement, `shell.nav.admin`, pastille `shell.nav.admin.badge` = comptes en attente + signalements ouverts) mène à `/admin`, tableau de bord de l'administration ; `/admin/**` le sélectionne.
 - La pile pousse le contenu (elle ne le recouvre pas) ; sur la carte elle se superpose en haut de la carte, sous la barre.
 
 ### 3.3 Pages, feuilles, dialogues
@@ -548,8 +548,7 @@ Le champ bascule en format `xxxx-xxxx-xxxx` (clavier texte, tirets insérés) ap
 │  Carte                         [☁ À jour]   (A) │ barre d'app
 │ [ 1 compte en attente · 5 signalements      ✕ ] │ bandeau admin (admins seulement)
 │┌───────────────────────────────────────────────┐│
-││(Tout)(30 j)(Saison 2026)(📅 Dates)            ││ puces de période, défilement horiz.
-││                                       ┌────┐  ││ map.filter.period.*, map.filter.date_*
+││                                       ┌────┐  ││
 ││   ·  ┌┄┄┄┄┐                           │Plan│  ││ map.basemap.plan
 ││      ┆ 12 ┆   (BC)                    │────│  ││
 ││      └┄┄┄┄┘          ◐23              │Ph. │  ││ map.basemap.ortho
@@ -566,10 +565,10 @@ Le champ bascule en format `xxxx-xxxx-xxxx` (clavier texte, tirets insérés) ap
 ```
 
 Composants :
-- **Puces de période** (haut, sur fond `surface` à ombre légère, 40 px de haut, cible 48) : « Tout », « 30 jours », « Saison 2026 », « Dates… » (ouvre un sélecteur de plage ; la puce affiche alors « 01/05–31/05 »). Puce active : `primary` plein, texte blanc, coche.
+- **Période** : puces « Tout », « 30 jours », « Saison 2026 », « Du… », « Au… » (`map.filter.period.*`, `map.filter.date_*`) dans le panneau Filtres, section « Période » (puce active : `primary` plein, texte blanc, coche) ; plus rien sur la carte en haut hormis le bandeau cache.
 - **Commande de fond** (colonne droite, haut) : segment vertical 2 × 48 px « Plan » / « Photo », vignette 24 px du fond au-dessus du libellé.
 - **Position** (colonne droite, bas, 56 × 56, à 16 px au-dessus de la barre) : appui = centrer ; second appui = suivre le cap (icône change), troisième = libre. Point bleu = `#1D5E86` 14 px, anneau blanc 3 px, halo de précision `#1D5E86` à 12 %.
-- **Bouton Filtres + compteur** (bas gauche) : pilule `surface` 48 px « ▤ Filtres · Observations : 203 · Nids : 12 » (la sous-chaîne `Observations : 203` est conservée pour `map.count`, P08 en lit le motif). Un point `accent` sur l'icône signale des filtres actifs hors période.
+- **Bouton Filtres + compteur** (bas gauche) : pilule `surface` 48 px « ▤ Filtres · Observations : 203 · Nids : 12 » (la sous-chaîne `Observations : 203` est conservée pour `map.count`, P08 en lit le motif). Un point `accent` sur l'icône signale des filtres actifs (période, espèces, statuts de nid).
 - **Panneau Filtres et légende** (`map.legend.panel`, feuille glissante non modale façon Google Maps, 55 % de la hauteur, extensible à 92 %) : poignée `map.legend.handle` (glisser vers le haut pour agrandir, vers le bas pour fermer ; actions lecteur d'écran « Agrandir » / « Fermer la légende »), en-tête titre + compteur `map.count` + petite croix `map.legend.close` (icône 24 px, cible 48 px, en haut à droite, hors du contenu) ; le contenu défile dans la feuille ; toucher la carte au-dessus ou le retour Android ferment la légende ; le bouton « Filtres » (`map.legend.toggle`) est masqué tant qu'elle est ouverte.
 
 ```
@@ -581,6 +580,8 @@ Composants :
 │ Nids                                  [▓ Nids  ] │ map.layer.nests (interrupteur)
 │ [⬠? Supposé][⬠◎ Localisé][⬠┃ Jalonné][⬠⛨ Protégé]│ map.layer.nest_status.<code>
 │ [⬠↗ Envol][⬠✓ Enclos retiré][⬠⛨̸ Éch. protégé][⬠✕ Échec]│
+│ Période                                          │
+│ (Tout)(30 jours)(Saison 2026)(Du…)(Au…)          │ map.filter.period.*, map.filter.date_*
 │ Autres couches                                   │
 │ [ ] Secteurs                                     │ map.layer.sectors
 ```

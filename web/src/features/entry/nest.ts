@@ -183,3 +183,19 @@ export function toNestInput(d: NestDraft, meta: { id: string; createdAt?: string
   if (d.farmerContact.trim()) input.farmer_contact = d.farmerContact.trim();
   return input;
 }
+
+export function nestPrefill(search: string, now: Date = new Date()): Partial<NestDraft> {
+  const q = new URLSearchParams(search);
+  const out: Partial<NestDraft> = {};
+  const species = q.get('espece');
+  if (species && /^[a-z_]{1,40}$/.test(species)) out.species = species;
+  const lat = Number(q.get('lat'));
+  const lon = Number(q.get('lon'));
+  if (q.has('lat') && q.has('lon') && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) out.position = { lat, lon };
+  const date = q.get('date');
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date))) {
+    out.nestFoundOn = date;
+    out.season = Number(date.slice(0, 4)) || now.getFullYear();
+  }
+  return out;
+}

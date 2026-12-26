@@ -235,7 +235,22 @@ Sur l'appareil, une vidéo de galerie de plus de 30 s est raccourcie à une fen�
 
 ## Comptes
 
-Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est le pseudonyme (insensible à la casse). Tout compte créé par inscription doit être validé par un administrateur avant d'accéder aux données.
+L'identifiant de connexion est le pseudonyme (insensible à la casse). Aucun e-mail n'est envoyé : la récupération passe par les codes de secours ou un code d'administrateur. Tout compte créé par inscription doit être validé par un administrateur avant d'accéder aux données.
+
+### Identité de l'inscrit
+
+Décision du propriétaire du 2026-12-26 : l'inscription demande le prénom, le nom et une adresse e-mail en plus du pseudonyme, pour que l'administrateur reconnaisse l'adhérent.
+
+| Règle | Valeur |
+|---|---|
+| Champs | `first_name` (prénom), `last_name` (nom) : 1 à 64 caractères après retrait des espaces de début et de fin, sans caractère de contrôle ; `email` : 3 à 254 caractères, sans espace, une seule `@`, partie locale non vide, domaine contenant un point (ni au début ni à la fin, pas deux de suite) ; sinon 422 `validation` sur le champ |
+| Obligatoires | à l'inscription (`POST /auth/register`) et au renvoi d'une demande refusée (`POST /me/registration`) ; nuls pour les comptes antérieurs à cette règle, créés par `create-admin` ou par le seed, que la personne peut compléter |
+| Unicité | une adresse e-mail n'appartient qu'à un compte (comparaison insensible à la casse) : 409 `email_taken` à l'inscription, au renvoi et à la modification |
+| Qui les voit | la personne elle-même (`Me`, Paramètres, export « Mes données ») et les administrateurs (`AdminUser` : Validations, Utilisateurs, fiche) ; jamais les autres membres, le profil public, la communauté, les listes de contenu, le snapshot et l'analyse DuckDB, les exports, le serveur MCP, les notifications ni les journaux techniques |
+| Modification | la personne, dans Paramètres (`PATCH /me` : `first_name`, `last_name`, `email`, jamais effacés une fois remplis) ; pas les administrateurs |
+| Recherche admin | « Utilisateurs » cherche aussi dans le prénom, le nom et l'e-mail |
+| Effacement | avec le compte (suppression effective, purge des comptes `pending`, `rejected` ou inactifs, effacement par un admin), en mode `anonymise` comme `delete` |
+| Aucun envoi | l'adresse ne sert qu'à l'administrateur pour reconnaître ou contacter l'adhérent hors de l'application ; le serveur n'envoie aucun e-mail |
 
 ### États d'un compte
 
@@ -243,11 +258,13 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 |---|---|---|---|
 | `pending` | inscrit, en attente de validation | oui | son profil (`/me` et sous-routes), politique, 2FA, codes de secours, export et suppression de son compte, routes publiques ; tout le reste : 403 `account_pending` |
 | `active` | validé par un administrateur | oui | selon son grade |
-| `rejected` | refusé par un administrateur (motif facultatif) | non : 403 `account_rejected` après mot de passe correct | aucun ; compte effacé 30 jours après le refus |
+| `rejected` | refusé par un administrateur (motif obligatoire) | oui | comme `pending`, plus le renvoi de sa demande (`POST /me/registration`) ; tout le reste : 403 `account_rejected` (motif dans `detail`) ; compte effacé 30 jours après le refus s'il n'est pas renvoyé |
 | `suspended` | suspendu par un administrateur (motif facultatif) | non : 403 `account_suspended` après mot de passe correct | aucun ; jetons révoqués ; contenu conservé et visible ; réactivable |
 
 - Seuls les administrateurs valident, refusent, suspendent ou réactivent (ni les responsables de secteur ni les manageurs de données). La validation est une décision humaine ; l'administrateur y choisit le grade du compte (défaut `observer`).
 - Un compte `pending` qui n'est pas validé dans les 30 jours est effacé.
+- Refus : l'administrateur écrit obligatoirement un motif (1 à 280 caractères, sinon 422 `validation` sur `reason`, y compris en lot) ; le motif est montré à la personne (`Me.status_reason`) sur son écran d'attente. Le refus ne ferme pas ses sessions : l'écran passe de « en attente » à « refusée » au prochain rafraîchissement.
+- Renvoi d'une demande refusée (décision du 2026-12-26) : la personne corrige son prénom, son nom, son e-mail, et si elle veut son pseudonyme, son nom affiché et sa note de présentation, puis renvoie (`POST /me/registration`). Le compte repasse `pending` (motif effacé, `resubmitted_at` = maintenant), les administrateurs sont prévenus comme pour une nouvelle inscription, le journal de sécurité note `registration_resubmitted`. Elle peut ensuite remplacer sa carte d'adhérent depuis l'écran d'attente. Le délai de 30 jours des comptes en attente repart du renvoi. Un compte qui n'est pas `rejected` reçoit 422 `invalid_transition`.
 - Un compte `pending` peut saisir des observations sur son appareil ; elles restent dans l'appareil (synchro refusée par `account_pending`) et partent automatiquement après validation. Il ne voit aucune donnée d'autrui.
 - Une note de présentation facultative (280 caractères, ex. « bénévole du groupe local, présenté par … ») aide l'administrateur ; elle est effacée dès la décision.
 - Le premier administrateur est créé par la commande `create-admin` (compte `active`, carte d'adhérent non requise).
@@ -307,6 +324,7 @@ Aucun email n'est envoyé, demandé ni stocké : l'identifiant de connexion est 
 | `recovery_invalid` | 401 | code de secours ou de réinitialisation faux, expiré ou déjà utilisé |
 | `recovery_locked` | 429 | trop d'échecs de récupération |
 | `registration_closed` | 503 | inscriptions fermées par configuration |
+| `email_taken` | 409 | adresse e-mail déjà utilisée par un autre compte |
 | `membership_card_missing` | 409 | validation d'un compte `pending` sans carte d'adhérent acceptable (état `missing` ou `requested`) alors que `REGISTRATION_REQUIRES_MEMBERSHIP_CARD` est actif |
 | `membership_card_not_expected` | 409 | envoi d'une carte par un compte qui n'en attend pas (état `not_required`, compte ni `pending` ni `active`) |
 | `device_limit_reached` | 409 | enregistrement d'un 11e appareil de notification push par un même compte |
@@ -330,7 +348,7 @@ Décision du propriétaire du 2026-12-23 : chaque nouvelle inscription (compte `
 | Contenu `test` | titre « SauvBusard », texte « Notification de test : ce téléphone reçoit bien les notifications SauvBusard. », lien `/settings` |
 | Toucher la notification | inscription : l'app s'ouvre sur « Validations » (administrateur seulement) ; message : écran du message ; test : Paramètres ; toute autre route est ignorée |
 | Fréquence | inscriptions : au plus une par appareil et par 60 s, un envoi en échec ne compte pas ; messages et test : jamais regroupés ; test : un appel par compte et par 30 s |
-| Effacement | à la déconnexion (l'app supprime l'appareil), à la suspension, au refus, à la demande de suppression, au changement ou à la récupération du mot de passe, à la réinitialisation de la 2FA par un administrateur, quand le service de notification déclare le jeton invalide, et avec le compte ; un changement de grade ne supprime rien |
+| Effacement | à la déconnexion (l'app supprime l'appareil), à la suspension, à la demande de suppression, au changement ou à la récupération du mot de passe, à la réinitialisation de la 2FA par un administrateur, quand le service de notification déclare le jeton invalide, et avec le compte ; un changement de grade ne supprime rien |
 | Journal de sécurité | `push_device_registered`, `push_device_removed` (cible `push_device`) |
 
 Diagnostics : `GET /admin/push/status` (administrateur avec session 2FA) et `POST /me/push-devices/test` (résultat par appareil : `delivered`, `gone`, `failed`, `disabled`).
@@ -395,7 +413,7 @@ Un compte actif dont l'état est `submitted` ou `requested` garde tous ses droit
 | Export RGPD du titulaire | `GET /me/export` contient l'état de la carte et le lien `membership_card_url` vers `GET /me/membership-card`, comme pour ses photos (lien téléchargeable tant que le compte existe), jamais les octets |
 | Conservation | tant que le compte existe ; effacée à la suppression effective du compte (fin du délai de grâce, « Effacer immédiatement », effacement par un admin, en mode `anonymise` comme `delete`), à la purge d'un compte `pending` ou `rejected` (30 jours), à la purge d'un compte inactif (3 ans) et au remplacement par une nouvelle carte |
 | Après vérification | la fiche administrateur affiche « Carte vérifiée le {date} par {admin} » tant que le compte existe |
-| Comptes en attente | purge 30 jours après la plus récente de l'inscription et de la dernière demande de nouvelle carte |
+| Comptes en attente | purge 30 jours après la plus récente de l'inscription, du dernier renvoi de la demande et de la dernière demande de nouvelle carte |
 | Hors ligne | aucun envoi différé : la carte part seulement en ligne, jamais par l'outbox |
 
 #### Motifs d'une demande de nouvelle carte (`resubmit_reason`)
@@ -482,11 +500,11 @@ Administration dans l'app (décision du propriétaire du 2026-12-23 : validation
 
 | Règle | Valeur |
 |---|---|
-| Accès | Réglages › Administration, réservé aux comptes `admin` ; un autre rôle n'a pas l'entrée et toute route `/admin` de l'app le renvoie à la carte |
+| Accès | onglet « Admin » de la barre du bas, réservé aux comptes `admin` ; un autre rôle n'a pas l'onglet et toute route `/admin` de l'app le renvoie à la carte |
 | Session 2FA | mêmes règles que le site : sans session 2FA (`Me.mfa_session` faux, ou 403 `mfa_enrolment_required`), les écrans affichent « Double authentification requise » avec « Se reconnecter avec la 2FA » (2FA déjà activée : déconnexion puis écran de connexion avec le code) ou « Activer maintenant » (ouvre Réglages › Sécurité) ; l'app n'envoie aucune requête d'administration tant que la session n'est pas 2FA et ne contourne jamais la règle du serveur |
-| Écrans | « Validations » (comptes `pending`, compteur, état de la carte), « Utilisateurs » (recherche par pseudonyme ou nom affiché, filtre d'état), fiche utilisateur, visionneuse de la carte |
-| Fiche utilisateur | état et motif, note de présentation (tant que le compte est en attente), état de la carte d'adhérent (mêmes libellés que le site), activité, rôle |
-| Décisions | `pending` : « Approuver » (désactivé avec « Impossible de valider : la carte d'adhérent n'a pas été envoyée. » quand la carte est `missing` ou `requested` et exigée) et « Refuser… » (motif facultatif de 280 caractères) ; `rejected` : « Approuver » ; `active` : « Suspendre… » (motif facultatif) ; `suspended` : « Réactiver » ; compte `active` avec carte `submitted` : « Marquer comme vérifiée » ; aucune action sur son propre compte |
+| Écrans | « Validations » (comptes `pending`, prénom et nom, e-mail, compteur, état de la carte, mention « Demande renvoyée » si `resubmitted_at`), « Utilisateurs » (recherche par pseudonyme, nom affiché, prénom, nom ou e-mail, filtre d'état), fiche utilisateur, visionneuse de la carte |
+| Fiche utilisateur | bloc « Identité » (prénom, nom, e-mail ; « Non renseigné » pour un compte antérieur), état et motif, « Demande renvoyée le {date} » si `resubmitted_at`, note de présentation (tant que le compte est en attente), état de la carte d'adhérent (mêmes libellés que le site), activité, rôle |
+| Décisions | `pending` : « Approuver » (désactivé avec « Impossible de valider : la carte d'adhérent n'a pas été envoyée. » quand la carte est `missing` ou `requested` et exigée) et « Refuser… » (motif obligatoire de 280 caractères, envoyé à la personne) ; `rejected` : « Approuver » ; `active` : « Suspendre… » (motif facultatif) ; `suspended` : « Réactiver » ; compte `active` avec carte `submitted` : « Marquer comme vérifiée » ; aucune action sur son propre compte |
 | Rôle | sélection du rôle (et des secteurs pour un coordinateur) comme sur le site, `PUT /admin/users/{id}/role` ; le contrôle est isolé dans `role_control.dart` |
 | Carte d'adhérent | image visible des seuls administrateurs en session 2FA, lue sans cache disque, chaque consultation journalisée (`membership_card_viewed`) |
 | Connexion | en ligne seulement : aucune file hors ligne, message « Réseau indisponible » et « Réessayer » ; les listes se rechargent à l'ouverture et au retour d'une fiche, jamais par interrogation périodique ; pas de mise à jour optimiste |
@@ -510,6 +528,18 @@ Administration (site) :
 | Accueil admin | Cartes à vérifier : {n} (comptes actifs avec une carte remplacée) |
 | Journal | `membership_card_viewed` « a consulté la carte d'adhérent de {cible} » ; `membership_card_verified` « a vérifié la carte d'adhérent de {cible} » ; `membership_card_requested` « a demandé une nouvelle carte à {cible} ({motif}) » |
 | Journal de sécurité du titulaire | `membership_card_requested` « Un administrateur a demandé une nouvelle carte d'adhérent le {date} : {motif}. » |
+
+Inscription, refus et renvoi (app et site) :
+
+| Élément | Texte |
+|---|---|
+| Groupe du formulaire d'inscription | « Votre identité » : « Prénom », « Nom », « Adresse e-mail », aide « Visibles des seuls administrateurs, pour vous reconnaître comme adhérent. Aucun e-mail ne vous sera envoyé. » ; puis « Pseudonyme » (aide « Public : c'est le nom affiché sur vos observations. ») |
+| Erreurs | prénom ou nom vide : « Indiquez votre prénom. » / « Indiquez votre nom. » ; e-mail invalide : « Adresse e-mail invalide. » ; `email_taken` : « Cette adresse e-mail est déjà utilisée par un autre compte. » |
+| Dialogue de refus (admin) | titre « Refuser la demande de @{pseudonyme} » ; champ « Motif (envoyé à la personne) », obligatoire, 280 caractères ; aide « La personne verra ce motif et pourra corriger puis renvoyer sa demande. » ; « Refuser » désactivé tant que le motif est vide |
+| Écran du compte refusé | titre « Demande refusée » ; texte « Un administrateur a refusé votre demande d'inscription. » ; bloc « Motif » avec `status_reason` ; texte « Vous pouvez corriger vos informations et renvoyer votre demande. Sans renvoi, le compte est effacé 30 jours après le refus. » ; bouton « Modifier et renvoyer ma demande » ; « Se déconnecter » |
+| Formulaire de renvoi | titre « Modifier ma demande » ; champs pré-remplis prénom, nom, e-mail, pseudonyme, nom affiché, note de présentation ; bouton « Renvoyer ma demande » ; succès : retour à l'écran d'attente avec « Demande renvoyée. Un administrateur va l'examiner. » ; l'écran d'attente permet ensuite de remplacer la carte |
+| Paramètres / Compte | rubrique « Identité (visible des administrateurs) » : prénom, nom, e-mail modifiables, « Enregistrer » |
+| Journal de sécurité | `registration_resubmitted` « Demande d'inscription renvoyée » |
 
 ## Corbeille
 

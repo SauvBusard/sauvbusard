@@ -37,6 +37,10 @@ export interface AdminUser {
   id: string;
   pseudonym: string;
   display_name: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  email?: string | null;
+  resubmitted_at?: string | null;
   role: Role;
   status: AccountStatus;
   status_reason: string | null;
@@ -307,6 +311,21 @@ export function adminMessage(error: unknown): string {
   if (code === 'network') return 'Connexion impossible au serveur.';
   if (code === 'outside_territory') return `${(error as { problem?: { detail?: string } }).problem?.detail ?? 'Hors du territoire suivi'}. Choisissez des départements ou des communes du territoire, ou étendez-le dans « Territoire suivi ».`;
   return 'Une erreur est survenue. Réessayez.';
+}
+
+export const IDENTITY_MISSING = 'Non renseigné';
+
+export function fullName(user: Pick<AdminUser, 'first_name' | 'last_name'>): string | null {
+  const name = [user.first_name, user.last_name].map((p) => p?.trim()).filter(Boolean).join(' ');
+  return name || null;
+}
+
+export const REJECT_REASON_MAX = 280;
+export const REJECT_REASON_HELP = 'La personne verra ce motif et pourra corriger puis renvoyer sa demande.';
+
+export function rejectReasonReady(reason: string): boolean {
+  const r = reason.trim();
+  return r.length > 0 && r.length <= REJECT_REASON_MAX;
 }
 
 export const STATUS_LABEL: Record<AccountStatus, string> = { pending: 'En attente', active: 'Actif', rejected: 'Refusé', suspended: 'Suspendu' };

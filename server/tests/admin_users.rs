@@ -242,6 +242,9 @@ async fn approving_a_pending_account_opens_access_and_is_recorded_twice() {
             Some(json!({
                 "pseudonym": "nouveau_test",
                 "password": PASSWORD,
+                "first_name": "Prénom",
+                "last_name": "Fictif",
+                "email": "nouveau_test@example.test",
                 "accepted_privacy_policy_version": app.state.config.privacy_policy_version,
                 "accepted_terms_version": app.state.config.terms_version,
                 "registration_note": "bénévole du groupe fictif",
@@ -278,7 +281,7 @@ async fn approving_a_pending_account_opens_access_and_is_recorded_twice() {
 }
 
 #[tokio::test]
-async fn rejecting_and_suspending_revoke_sessions_and_keep_the_reason() {
+async fn rejecting_keeps_sessions_suspending_revokes_them_both_keep_the_reason() {
     let app = TestApp::seeded().await;
     let pending = user_id(&app, "refuse_test").await;
     let (s, v) = put_status(
@@ -293,8 +296,8 @@ async fn rejecting_and_suspending_revoke_sessions_and_keep_the_reason() {
     );
     let (s, _, v) = app.login("refuse_test", PASSWORD).await;
     assert_eq!(
-        (s, v["code"].as_str()),
-        (StatusCode::FORBIDDEN, Some("account_rejected"))
+        (s, v["user"]["status_reason"].as_str()),
+        (StatusCode::OK, Some("inconnu du groupe"))
     );
     assert_eq!(count(&app, "user_rejected", &pending).await, 1);
 

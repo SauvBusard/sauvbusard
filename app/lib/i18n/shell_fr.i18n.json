@@ -5,6 +5,8 @@
     "mine": "Saisies",
     "nests": "Nids",
     "stats": "Stats",
+    "admin": "Admin",
+    "admin_badge": "Admin, $count à traiter",
     "settings": "Réglages",
     "home": "Accueil"
   },
