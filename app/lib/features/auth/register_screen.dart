@@ -63,7 +63,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (value.isEmpty) {
       return _submitted ? t.auth.register.password_required : null;
     }
-    if (value.length < 10) return t.auth.register.password_min;
+    if (value.length < 10) return t.auth.register.password_hint;
     if (value.length > 128) return t.auth.register.password_max;
     return null;
   }

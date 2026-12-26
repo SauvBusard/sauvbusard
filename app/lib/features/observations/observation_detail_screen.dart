@@ -125,12 +125,6 @@ class ObservationDetailScreen extends ConsumerWidget {
         ),
       if (own && view.local) ...[
         SbMenuEntry(
-          label: t.observations.menu.edit,
-          icon: Icons.edit_outlined,
-          qaKey: ObservationsKeys.detailMenuEdit,
-          onTap: () => context.push('/observations/${view.id}/edit'),
-        ),
-        SbMenuEntry(
           label: t.observations.menu.delete,
           icon: Icons.delete_outline_rounded,
           danger: true,

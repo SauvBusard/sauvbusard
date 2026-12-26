@@ -63,7 +63,7 @@ void main() {
     ]) {
       expect(qa(key), findsOneWidget, reason: key);
     }
-    expect(find.text('COMPTE'), findsOneWidget);
+    expect(find.text('COMPTE'), findsNothing);
     expect(find.text('ADMINISTRATION'), findsNothing);
     await disposeApp(tester);
   });

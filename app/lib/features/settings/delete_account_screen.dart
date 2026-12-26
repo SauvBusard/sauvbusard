@@ -8,6 +8,7 @@ import '../../core/qa/qa_id.dart';
 import '../../core/reference/reference_repository.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../auth/auth_widgets.dart';
 import 'settings_keys.dart';
 import 'settings_page.dart';
 
@@ -148,11 +149,12 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               onTap: () => setState(() => _deleteContent = true),
             ),
             const SizedBox(height: 16),
-            _CheckRow(
+            AuthCheckRow(
               qaKey: SettingsKeys.deleteImmediate,
               value: _immediate,
               label: d.immediate,
               hint: d.immediate_hint(days: days),
+              color: context.sb.colors.danger,
               onChanged: (v) => setState(() => _immediate = v),
             ),
             const SizedBox(height: 20),
@@ -275,71 +277,6 @@ class DeleteModeCard extends StatelessWidget {
                     bullet(Icons.check_rounded, c.primary, keeps),
                     bullet(Icons.delete_outline_rounded, c.danger, erases),
                   ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CheckRow extends StatelessWidget {
-  const _CheckRow({
-    required this.qaKey,
-    required this.value,
-    required this.label,
-    required this.hint,
-    required this.onChanged,
-  });
-
-  final String qaKey;
-  final bool value;
-  final String label;
-  final String hint;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final sb = context.sb;
-    final c = sb.colors;
-    return QaId(
-      qaKey,
-      child: SbPressable(
-        onTap: () => onChanged(!value),
-        toggled: value,
-        radius: SbRadius.s,
-        haptic: true,
-        semanticLabel: '$label. $hint',
-        excludeChildSemantics: true,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: sb.target),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: sb.target,
-                height: sb.target,
-                child: Icon(
-                  value ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
-                  color: value ? c.danger : c.inkMuted,
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: sb.text.label),
-                      const SizedBox(height: 2),
-                      Text(
-                        hint,
-                        style: sb.text.bodySmall.copyWith(color: c.inkMuted),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ],

@@ -40,7 +40,6 @@
     "display_name": "Nom affiché (facultatif)",
     "password": "Mot de passe",
     "password_hint": "10 caractères minimum",
-    "password_min": "10 caractères minimum",
     "password_max": "128 caractères maximum",
     "password_ok": "Longueur suffisante",
     "note": "Mot de présentation (facultatif)",

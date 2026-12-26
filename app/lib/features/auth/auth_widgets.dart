@@ -12,6 +12,8 @@ class AuthCheckRow extends StatelessWidget {
     required this.label,
     this.qaKey,
     this.link,
+    this.hint,
+    this.color,
   });
 
   final bool value;
@@ -19,21 +21,24 @@ class AuthCheckRow extends StatelessWidget {
   final String label;
   final String? qaKey;
   final Widget? link;
+  final String? hint;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final sb = context.sb;
     final c = sb.colors;
+    final accent = color ?? c.primary;
     final box = AnimatedContainer(
       duration: sbDuration(context, 150),
       curve: Curves.easeOutCubic,
       width: 26,
       height: 26,
       decoration: BoxDecoration(
-        color: value ? c.primary : c.surface,
+        color: value ? accent : c.surface,
         borderRadius: BorderRadius.circular(SbRadius.xs),
         border: Border.all(
-          color: value ? c.primary : c.lineStrong,
+          color: value ? accent : c.lineStrong,
           width: sb.isSun ? 2 : 1.5,
         ),
       ),
@@ -46,7 +51,7 @@ class AuthCheckRow extends StatelessWidget {
       SbPressable(
         onTap: () => onChanged(!value),
         toggled: value,
-        semanticLabel: label,
+        semanticLabel: hint == null ? label : '$label. $hint',
         excludeChildSemantics: true,
         radius: SbRadius.s,
         child: ConstrainedBox(
@@ -62,7 +67,19 @@ class AuthCheckRow extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(label, style: sb.text.body),
+                  child: hint == null
+                      ? Text(label, style: sb.text.body)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(label, style: sb.text.label),
+                            const SizedBox(height: 2),
+                            Text(
+                              hint!,
+                              style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                            ),
+                          ],
+                        ),
                 ),
               ),
             ],

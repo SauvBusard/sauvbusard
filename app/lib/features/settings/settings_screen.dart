@@ -40,18 +40,6 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           if (user != null) _Header(user: user),
           SettingsGroup(
-            title: s.section_account,
-            children: [
-              SbListRow(
-                qaKey: SettingsKeys.editProfile,
-                leading: const Icon(Icons.edit_outlined),
-                title: s.edit_profile,
-                chevron: true,
-                onTap: user == null ? null : () => context.push('/settings/profile'),
-              ),
-            ],
-          ),
-          SettingsGroup(
             title: s.section_entry,
             children: [
               SbListRow(
@@ -320,6 +308,30 @@ class _Header extends StatelessWidget {
         ),
       ),
     );
+    final top = QaId(
+      SettingsKeys.editProfile,
+      child: Semantics(
+        button: true,
+        label: t.settings.edit_profile,
+        child: InkWell(
+          onTap: () => context.push('/settings/profile'),
+          borderRadius: BorderRadius.circular(12),
+          child: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [avatar, const SizedBox(height: 12), identity],
+                )
+              : Row(
+                  children: [
+                    avatar,
+                    const SizedBox(width: 16),
+                    Expanded(child: identity),
+                    Icon(Icons.chevron_right_rounded, color: sb.colors.inkMuted),
+                  ],
+                ),
+        ),
+      ),
+    );
     final profile = Align(
       alignment: Alignment.centerLeft,
       child: SbButton(
@@ -335,18 +347,12 @@ class _Header extends StatelessWidget {
       child: stacked
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [avatar, const SizedBox(height: 12), identity, const SizedBox(height: 12), grade, const SizedBox(height: 12), profile],
+              children: [top, const SizedBox(height: 12), grade, const SizedBox(height: 12), profile],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    avatar,
-                    const SizedBox(width: 16),
-                    Expanded(child: identity),
-                  ],
-                ),
+                top,
                 const SizedBox(height: 12),
                 grade,
                 const SizedBox(height: 12),

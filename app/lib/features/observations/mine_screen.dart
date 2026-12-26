@@ -221,7 +221,7 @@ class _FilterBar extends StatelessWidget {
           children: [
             for (final f in MineFilter.values) ...[
               if (f != MineFilter.all) const SizedBox(width: 8),
-              _FilterChip(
+              SbFilterChip(
                 label: _label(f),
                 selected: f == selected,
                 qaKey: ObservationsKeys.mineFilter(f.code),
@@ -229,67 +229,6 @@ class _FilterBar extends StatelessWidget {
               ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.qaKey,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final String qaKey;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final sb = context.sb;
-    final c = sb.colors;
-    final fg = selected ? c.onPrimary : c.ink;
-    return QaId(
-      qaKey,
-      child: SbPressable(
-        onTap: onTap,
-        selected: selected,
-        radius: 24,
-        haptic: true,
-        semanticLabel: label,
-        excludeChildSemantics: true,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: sb.target),
-          child: Center(
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 40),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: selected ? c.primary : c.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: selected
-                      ? c.primary
-                      : (sb.isSun ? c.lineStrong : c.line),
-                  width: sb.borderWidth,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (selected) ...[
-                    Icon(Icons.check_rounded, size: 18, color: fg),
-                    const SizedBox(width: 6),
-                  ],
-                  Text(label, style: sb.text.label.copyWith(color: fg)),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );

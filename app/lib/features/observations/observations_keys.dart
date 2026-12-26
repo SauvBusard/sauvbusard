@@ -22,7 +22,6 @@ abstract final class ObservationsKeys {
   static const detailMore = 'obs_detail.more';
   static const detailReport = 'obs_detail.report';
   static const detailBlock = 'obs_detail.block';
-  static const detailMenuEdit = 'obs_detail.menu.edit';
   static const detailMenuDelete = 'obs_detail.menu.delete';
   static const detailPhotos = 'obs_detail.photos';
   static const detailError = 'obs_detail.error';
