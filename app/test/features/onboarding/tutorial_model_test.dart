@@ -1,10 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sauvbusard/features/onboarding/onboarding_keys.dart';
 import 'package:sauvbusard/features/onboarding/spotlight.dart';
 import 'package:sauvbusard/features/onboarding/tutorial_chapters.dart';
 import 'package:sauvbusard/features/onboarding/tutorial_model.dart';
 
 void main() {
+  test('the admin chapter points at the Admin tab', () {
+    final admin = chapterById(Chapters.admin)!;
+    expect(admin.startPath, '/map');
+    expect(admin.steps.single.targets, [OnboardingKeys.navAdmin]);
+  });
+
   group('TutorialData', () {
     test('round-trips through JSON', () {
       final data = const TutorialData()

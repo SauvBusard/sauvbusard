@@ -156,7 +156,7 @@
     <div class="scroll">
       <section class="head">
         <div class="line">
-          <StatusPill code={nest.status} testid={TID.panelStatus} />
+          <StatusPill code={nest.status} species={nest.species} testid={TID.panelStatus} />
         </div>
         <p class="sub">
           <SpeciesDot code={nest.species} />

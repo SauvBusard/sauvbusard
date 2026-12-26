@@ -66,6 +66,30 @@ class AdminRepository {
     ];
   });
 
+  Future<AdminReportPage> reports({String status = 'open', String? cursor, int limit = 50}) =>
+      _api.get(
+        '/admin/reports',
+        (d) => AdminReportPage.fromJson(d as Map<String, dynamic>),
+        query: {'status': status, 'cursor': ?cursor, 'limit': limit},
+      );
+
+  Future<AdminReportGroup> resolveReports(
+    AdminReportGroup group, {
+    required String decision,
+    required String reason,
+    String? note,
+  }) => _api.post(
+    '/admin/reports/resolve',
+    (d) => AdminReportGroup.fromJson(d as Map<String, dynamic>),
+    body: {
+      'target_type': group.targetType,
+      'target_id': group.targetId,
+      'decision': decision,
+      'reason': reason,
+      'note': (note == null || note.isEmpty) ? null : note,
+    },
+  );
+
   Future<Uint8List> membershipCard(String id) =>
       _api.getMembershipCardBytes('/admin/users/$id/membership-card');
 }

@@ -209,7 +209,7 @@
       <div class="title">
         <div class="line">
           <h1 class={{ mono: !!nest.national_code }}>{nest.national_code ?? 'Nid sans code'}</h1>
-          <StatusPill code={nest.status} testid={TID.status} />
+          <StatusPill code={nest.status} species={nest.species} testid={TID.status} />
           {#if nest.under_review}<Badge tone="warning">En cours d’examen</Badge>{/if}
         </div>
         <p class="meta">
@@ -305,6 +305,7 @@
             lon={nest.lon}
             kind="nest"
             code={nest.status}
+            species={nest.species}
             label="Position exacte du nid"
           />
         </section>

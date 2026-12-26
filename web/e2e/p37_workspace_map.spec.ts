@@ -233,7 +233,9 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     for (const name of ['Busard cendré', 'Busard Saint-Martin', 'Busard des roseaux', 'Busard pâle', 'Busard de Maillard', 'Indéterminé', 'Nid supposé', 'Jalonné', 'Protégé en échec', 'Nid en échec']) {
       await expect(legend).toContainText(name)
     }
-    await expect(legend).toContainText('poussin au nid')
+    await expect(legend).toContainText("le rapace vu, dans la couleur de son espèce, avec la lettre de l'espèce")
+    await expect(legend).toContainText("une coupe de nid dans la couleur de l'espèce")
+    await expect(legend).toContainText("l'œuf posé dedans donne l'état")
     await page.keyboard.press('Escape')
     await expect(legend).toHaveCount(0)
   })

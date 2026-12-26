@@ -12,6 +12,9 @@ import 'package:sauvbusard/core/sync/sync_engine.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/admin/admin_home_screen.dart';
 import 'package:sauvbusard/features/admin/admin_keys.dart';
+import 'package:sauvbusard/features/admin/admin_models.dart';
+import 'package:sauvbusard/features/admin/admin_report_detail_screen.dart';
+import 'package:sauvbusard/features/admin/admin_reports_screen.dart';
 import 'package:sauvbusard/features/admin/user_detail_screen.dart';
 import 'package:sauvbusard/features/admin/users_screen.dart';
 import 'package:sauvbusard/features/admin/validations_screen.dart';
@@ -60,6 +63,8 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
 
 final _narrow = [SbMode.light, SbMode.dark];
 
+AdminReportGroup _reportGroup(int index) => AdminReportGroup.fromJson(sampleReportGroups()[index]);
+
 final _cases = <_Case>[
   _Case('home', () => const AdminHomeScreen(), scale2: true),
   _Case('home_narrow', () => const AdminHomeScreen(), widths: [320], modes: _narrow, only2: true),
@@ -74,6 +79,47 @@ final _cases = <_Case>[
     () => const ValidationsScreen(),
     user: adminNoMfa.copyWith(totpEnabled: true),
     modes: [SbMode.light],
+  ),
+  _Case('reports', () => const AdminReportsScreen(), scale2: true, height: 1500),
+  _Case(
+    'reports_narrow',
+    () => const AdminReportsScreen(),
+    widths: [320],
+    modes: _narrow,
+    only2: true,
+    height: 3000,
+  ),
+  _Case(
+    'reports_closed',
+    () => const AdminReportsScreen(),
+    modes: [SbMode.light],
+    height: 900,
+    act: (tester) => _tapKey(tester, '${AdminKeys.reportsFilter}.option.actioned'),
+  ),
+  _Case(
+    'reports_empty',
+    () => const AdminReportsScreen(),
+    modes: [SbMode.light],
+    setup: (s) => s.reportGroups = [],
+  ),
+  _Case(
+    'report_detail',
+    () => AdminReportDetailScreen(group: _reportGroup(0)),
+    modes: [SbMode.light, SbMode.dark],
+    scale2: true,
+    height: 2400,
+  ),
+  _Case(
+    'report_detail_user',
+    () => AdminReportDetailScreen(group: _reportGroup(2)),
+    modes: [SbMode.light],
+    height: 2200,
+  ),
+  _Case(
+    'report_detail_closed',
+    () => AdminReportDetailScreen(group: _reportGroup(5)),
+    modes: [SbMode.light],
+    height: 1200,
   ),
   _Case('users', () => const UsersScreen(), scale2: true),
   _Case('users_narrow', () => const UsersScreen(), widths: [320], modes: _narrow, only2: true),

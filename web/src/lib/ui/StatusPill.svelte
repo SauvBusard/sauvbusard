@@ -14,10 +14,12 @@
 
   let {
     code,
+    species,
     label,
     testid,
   }: {
     code: string;
+    species?: string;
     label?: string;
     testid?: string;
   } = $props();
@@ -26,7 +28,7 @@
 </script>
 
 <span class="status" data-testid={testid}>
-  <MarkerIcon kind="nest" {code} size={24} />
+  <MarkerIcon kind="nest" {code} {species} size={24} />
   <span class="text">{text}</span>
 </span>
 

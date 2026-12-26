@@ -17,6 +17,19 @@ abstract final class AdminKeys {
   static const validationsCount = 'admin.validations.total';
   static const validationsMore = 'admin.validations.more';
 
+  static const reportsScreen = 'admin.reports.screen';
+  static const reportsFilter = 'admin.reports.filter.status';
+  static const reportsEmpty = 'admin.reports.empty';
+  static const reportsMore = 'admin.reports.more';
+  static const reportsToast = 'admin.reports.toast';
+  static const reportDetail = 'admin.reports.detail';
+  static const reportPreview = 'admin.reports.preview';
+  static const reportReason = 'admin.reports.reason';
+  static const reportNote = 'admin.reports.note';
+  static const reportError = 'admin.reports.error';
+  static const reportConfirm = 'admin.reports.confirm';
+  static const reportCancel = 'admin.reports.cancel';
+
   static const usersScreen = 'admin.users.screen';
   static const usersSearch = 'admin.users.search';
   static const usersFilter = 'admin.users.filter';
@@ -57,6 +70,18 @@ abstract final class AdminKeys {
   static const cardError = 'admin.card.error';
 
   static String validationRow(String id) => 'admin.validations.row.$id';
+  static String reportGroup(String type, String id) => 'admin.reports.group.$type.$id';
+  static String reportAge(String type, String id) => '${reportGroup(type, id)}.age';
+  static String reportReporters(String type, String id) => '${reportGroup(type, id)}.reporters';
+  static String reportUnderReview(String type, String id) =>
+      '${reportGroup(type, id)}.under_review';
+  static String reportState(String type, String id) => '${reportGroup(type, id)}.state';
+  static String reportResolution(String type, String id) => '${reportGroup(type, id)}.resolution';
+  static String reportDismiss(String type, String id) => 'admin.reports.dismiss.$type.$id';
+  static String reportTrash(String type, String id) => 'admin.reports.trash.$type.$id';
+  static String reportSuspend(String type, String id) => 'admin.reports.suspend.$type.$id';
+  static String reportTrashSuspend(String type, String id) =>
+      'admin.reports.trash_suspend.$type.$id';
   static String userRow(String id) => 'admin.users.row.$id';
   static String roleOption(String code) => 'admin.role.option.$code';
   static String approveGradeOption(String code) => 'admin.user.approve.grade.$code';

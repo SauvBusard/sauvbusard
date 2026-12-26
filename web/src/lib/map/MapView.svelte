@@ -12,7 +12,7 @@
   import { IMAGE_OPTIONS, resolveMissing } from './icons';
   import { loadFullReference, territoryCodes } from '../table/reference.svelte';
   import { territoryBounds } from './territoryBounds';
-  import { DENSITY_RAMP, GOLD, INK, nestPaint, speciesMatch, speciesPaint } from './palette';
+  import { DENSITY_RAMP, GOLD, INK, speciesMatch } from './palette';
   import { basemapStyle, BLANK_STYLE } from './style';
   import type { Basemap, ExportMeta, MapEntity, MapLayerId, MapView } from './types';
 
@@ -97,7 +97,7 @@
   function pointFc(list: MapEntity[]): Fc {
     return {
       type: 'FeatureCollection',
-      features: list.map((e) => ({ type: 'Feature', properties: { key: e.key, code: e.code }, geometry: { type: 'Point', coordinates: [e.lon, e.lat] } })),
+      features: list.map((e) => ({ type: 'Feature', properties: { key: e.key, code: e.code, species: e.species ?? 'unknown' }, geometry: { type: 'Point', coordinates: [e.lon, e.lat] } })),
     };
   }
 
@@ -111,8 +111,6 @@
     setData('heat', pointFc(visible));
   }
 
-  const speciesColor = (code: string) => speciesPaint(code, theme);
-  const nestColor = (code: string) => nestPaint(code, theme).stroke;
 
   function pushSectors() {
     const fc: Fc = sectors ?? { type: 'FeatureCollection', features: [] };
@@ -272,7 +270,7 @@
       source: 'nests',
       filter: ['!', ['has', 'point_count']],
       layout: {
-        'icon-image': ['concat', 'nest|', ['get', 'code'], '|', theme] as ExpressionSpecification,
+        'icon-image': ['concat', 'nest|', ['get', 'code'], '|', ['get', 'species'], '|', theme] as ExpressionSpecification,
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
         'icon-size': ICON_SIZE,

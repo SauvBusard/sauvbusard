@@ -36,7 +36,7 @@ describe('map entities', () => {
   });
   it('colours observations by species and nests by status', () => {
     expect(observationEntity(obs)).toMatchObject({ key: 'o:A1', kind: 'observation', code: 'pygargus' });
-    expect(nestEntity(nest)).toMatchObject({ key: 'n:N1', kind: 'nest', code: 'protected' });
+    expect(nestEntity(nest)).toMatchObject({ key: 'n:N1', kind: 'nest', code: 'protected', species: nest.species });
   });
   it('labels a nest with its national code', () => {
     expect(observationLabel(obs)).toBe('Busard cendré · obs_alice');

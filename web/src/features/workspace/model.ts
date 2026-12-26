@@ -21,7 +21,7 @@ export function observationEntity(row: ObsRow): MapEntity {
 }
 
 export function nestEntity(row: NestRow): MapEntity {
-  return { key: rowKey('nest', row.id), id: row.id, kind: 'nest', lat: row.lat, lon: row.lon, code: row.status };
+  return { key: rowKey('nest', row.id), id: row.id, kind: 'nest', lat: row.lat, lon: row.lon, code: row.status, species: row.species };
 }
 
 export function observationLabel(row: ObsRow): string {
