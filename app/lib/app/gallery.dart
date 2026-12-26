@@ -428,7 +428,7 @@ Widget _surfaces(BuildContext context) {
 Widget _bars(BuildContext context) {
   final items = [
     const SbNavItem(label: 'Carte', icon: Icons.map_outlined, selectedIcon: Icons.map_rounded),
-    const SbNavItem(label: 'Saisies', icon: Icons.list_alt_rounded),
+    const SbNavItem(label: 'Saisies', icon: Icons.assignment_ind_outlined),
     const SbNavItem(label: 'Nids', icon: Icons.egg_outlined, selectedIcon: Icons.egg_rounded),
     const SbNavItem(label: 'Stats', icon: Icons.bar_chart_rounded),
   ];
@@ -473,7 +473,7 @@ Widget _bars(BuildContext context) {
     SbNavBar(
       leading: const [
         SbNavItem(label: 'Accueil', icon: Icons.home_outlined, selectedIcon: Icons.home_rounded),
-        SbNavItem(label: 'Saisies', icon: Icons.list_alt_rounded),
+        SbNavItem(label: 'Saisies', icon: Icons.assignment_ind_outlined),
       ],
       selectedIndex: 1,
       onSelected: (_) {},

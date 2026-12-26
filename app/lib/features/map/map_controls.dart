@@ -182,11 +182,13 @@ class MapFilterPill extends StatelessWidget {
     super.key,
     required this.active,
     required this.countText,
+    required this.total,
     required this.onTap,
   });
 
   final bool active;
   final String countText;
+  final int total;
   final VoidCallback onTap;
 
   @override
@@ -243,18 +245,25 @@ class MapFilterPill extends StatelessWidget {
             ],
           ),
           const SizedBox(width: 8),
-          if (large)
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(label, style: sb.text.label),
-                  count,
-                ],
+          if (large) ...[
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: sb.text.label)),
+            const SizedBox(width: 8),
+            QaId(
+              MapKeys.count,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: c.primaryContainer, borderRadius: BorderRadius.circular(12)),
+                child: Text(
+                  SbFormat.integer(total),
+                  maxLines: 1,
+                  style: sb.text.label.copyWith(
+                    color: c.onPrimaryContainer,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
-            )
-          else ...[
+            ),
+          ] else ...[
             Text(label, style: sb.text.label),
             Text(' · ', style: sb.text.label.copyWith(color: c.inkMuted)),
             Flexible(child: count),

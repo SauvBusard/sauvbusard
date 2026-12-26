@@ -121,7 +121,7 @@ void main() {
     await type(tester, AuthKeys.loginPassword, 'Busard-QA-2026!');
     await press(tester, AuthKeys.loginSubmit);
     expect(qa(AuthKeys.blockedScreen), findsOneWidget);
-    expect(find.text('Compte refusé : Compte de test refusé'), findsOneWidget);
+    expect(find.text('Demande refusée : Compte de test refusé'), findsOneWidget);
     expect(qa(AuthKeys.error), findsOneWidget);
     await press(tester, AuthKeys.blockedLogout);
     expect(qa(AuthKeys.loginScreen), findsOneWidget);
@@ -181,7 +181,7 @@ void main() {
       session: const SessionBlocked(AccountStatus.rejected, reason: 'Doublon'),
     );
     await a.open(tester, '/account-blocked');
-    expect(find.text('Compte refusé : Doublon'), findsOneWidget);
+    expect(find.text('Demande refusée : Doublon'), findsOneWidget);
     expect(find.textContaining('contactez les administrateurs'), findsOneWidget);
     await disposeApp(tester);
   });

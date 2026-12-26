@@ -98,7 +98,9 @@ void main() {
       await expectTextIn(tester, 'pending.rejected.reason', contains('Compte de test refusé'));
       await expectAbsent(tester, 'account.blocked.screen');
       await expectAbsent(tester, 'shell.nav.map');
-      await revealQa(tester, 'pending.resubmit');
+      await expectAbsent(tester, 'pending.capture');
+      await expectAbsent(tester, 'pending.refresh');
+      await waitFor(tester, byQa('pending.resubmit'));
       await tapQa(tester, 'pending.logout');
       await waitFor(tester, byQa('auth.login.screen'));
     });

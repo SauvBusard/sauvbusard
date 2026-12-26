@@ -53,7 +53,7 @@
       {#if layers.has('densite')}
         <li>
           <span class="ramp" style:background="linear-gradient(90deg, {DENSITY_RAMP.slice(1).join(', ')})"></span>
-          Densité (faible à forte)
+          Carte de chaleur (faible à forte)
         </li>
       {/if}
     </ul>

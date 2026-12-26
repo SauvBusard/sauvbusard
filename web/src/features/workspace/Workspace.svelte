@@ -401,6 +401,9 @@
         {#if loading}Chargement…{:else}<strong>{formatInt(tableRows.length)}</strong> {tableRows.length > 1 ? noun[1] : noun[0]}{#if tableRows.length !== activeCount}<span class="of">&nbsp;sur {formatInt(activeCount)}</span>{/if}{#if mode === 'map' && other !== null}<span class="of">&nbsp;·&nbsp;{formatInt(other.count)} {other.count > 1 ? other.noun[1] : other.noun[0]}</span>{/if}{/if}
       </span>
     {/if}
+    {#if split.mode !== 'table'}
+      <Checkbox label="Filtrer le tableau à l’emprise de la carte" checked={boundsFilter} onchange={(e) => change({ emprise: e.currentTarget.checked ? '1' : null })} testid={TID.boundsFilter} />
+    {/if}
     {#if selection.ids.length > 50}<span class="hint">Sélection trop longue pour l’adresse : elle n’est pas partagée.</span>{/if}
     <span class="grow"></span>
     {#if mode === 'nests'}<NationalExport />{/if}
@@ -456,22 +459,25 @@
               testid={TID.map}
             />
             <div class="tools tl">
-              <div class="seg" role="group" aria-label="Fond de carte">
-                <button type="button" aria-pressed={basemap === 'plan'} onclick={() => change({ fond: null })} data-testid={TID.basemap.plan}>Plan</button>
-                <button type="button" aria-pressed={basemap === 'ortho'} onclick={() => change({ fond: 'ortho' })} data-testid={TID.basemap.ortho}>Ortho</button>
-              </div>
               <Popover bind:open={layersOpen} label="Couches" width={264}>
                 {#snippet trigger({ toggle, expanded, controls })}
                   <Button size="sm" icon={LayersIcon} onclick={toggle} aria-expanded={expanded} aria-controls={controls} testid={TID.layers}>Couches</Button>
                 {/snippet}
                 {#snippet children()}
                   <div class="layers">
+                    <div class="fond" role="group" aria-label="Fond de carte">
+                      <span class="sect">Fond</span>
+                      <div class="seg">
+                        <button type="button" aria-pressed={basemap === 'plan'} onclick={() => change({ fond: null })} data-testid={TID.basemap.plan}>Plan</button>
+                        <button type="button" aria-pressed={basemap === 'ortho'} onclick={() => change({ fond: 'ortho' })} data-testid={TID.basemap.ortho}>Ortho</button>
+                      </div>
+                    </div>
+                    <hr />
+                    <span class="sect">Couches</span>
                     {#if needObs}<Checkbox label="Observations" checked={layers.has('obs')} onchange={(e) => setLayer('obs', e.currentTarget.checked)} testid={TID.layer('obs')} />{/if}
                     {#if needNests}<Checkbox label="Nids" checked={layers.has('nids')} onchange={(e) => setLayer('nids', e.currentTarget.checked)} testid={TID.layer('nids')} />{/if}
                     <Checkbox label="Secteurs" checked={layers.has('secteurs')} onchange={(e) => setLayer('secteurs', e.currentTarget.checked)} testid={TID.layer('secteurs')} />
-                    <Checkbox label="Densité" checked={layers.has('densite')} onchange={(e) => setLayer('densite', e.currentTarget.checked)} testid={TID.layer('densite')} />
-                    <hr />
-                    <Checkbox label="Filtrer le tableau à l’emprise de la carte" checked={boundsFilter} onchange={(e) => change({ emprise: e.currentTarget.checked ? '1' : null })} testid={TID.boundsFilter} />
+                    <Checkbox label="Carte de chaleur" checked={layers.has('densite')} onchange={(e) => setLayer('densite', e.currentTarget.checked)} testid={TID.layer('densite')} />
                   </div>
                 {/snippet}
               </Popover>
@@ -654,6 +660,15 @@
     display: grid;
     gap: var(--space-2);
     padding: var(--space-2);
+  }
+  .sect {
+    font: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .fond {
+    display: grid;
+    gap: var(--space-1);
   }
   .layers hr {
     width: 100%;
