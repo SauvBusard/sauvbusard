@@ -82,6 +82,120 @@ Map<String, Object?> userOf(
   'membership_card': cardOf(card, stored: stored && card != 'missing', verifiedBy: card == 'verified' ? 'admin_dan' : null),
 };
 
+Map<String, Object?> reportOf(
+  String id,
+  String reporter,
+  String reason, {
+  String? comment,
+  String createdAt = '2026-12-21T09:00:00Z',
+}) => {
+  'id': id,
+  'reporter_id': 'rp-$reporter',
+  'reporter_pseudonym': reporter,
+  'reason': reason,
+  'comment': comment,
+  'created_at': createdAt,
+};
+
+Map<String, Object?> reportGroupOf(
+  String type,
+  String id, {
+  required String label,
+  required List<Map<String, Object?>> reports,
+  String? author = 'obs_bruno',
+  String? authorId = 'u-bruno',
+  String status = 'open',
+  String? decision,
+  String? resolvedAt,
+  bool underReview = false,
+  String? thumb,
+  String firstReportedAt = '2026-12-21T09:00:00Z',
+}) => {
+  'target_type': type,
+  'target_id': id,
+  'target_author_id': authorId,
+  'target_author_pseudonym': author,
+  'target_label': label,
+  'target_url_thumb': thumb,
+  'under_review': underReview,
+  'status': status,
+  'open_count': status == 'open' ? reports.length : 0,
+  'first_reported_at': firstReportedAt,
+  'decision': decision,
+  'resolved_at': resolvedAt,
+  'reports': reports,
+};
+
+List<Map<String, Object?>> sampleReportGroups() => [
+  reportGroupOf(
+    'photo',
+    'ph-1',
+    label: 'Photo de busard',
+    underReview: true,
+    firstReportedAt: '2026-12-20T09:00:00Z',
+    reports: [
+      reportOf('r1', 'obs_temoin1', 'inappropriate', createdAt: '2026-12-20T09:00:00Z'),
+      reportOf('r2', 'obs_temoin2', 'inappropriate', createdAt: '2026-12-21T09:00:00Z'),
+      reportOf('r3', 'obs_alice', 'spam', comment: 'Hors sujet', createdAt: '2026-12-22T09:00:00Z'),
+    ],
+  ),
+  reportGroupOf(
+    'observation',
+    'ob-1',
+    label: 'Busard cendré, 21/12/2026',
+    author: 'obs_alice',
+    authorId: 'u-active',
+    firstReportedAt: '2026-12-23T08:00:00Z',
+    reports: [reportOf('r4', 'obs_bruno', 'false_data', createdAt: '2026-12-23T08:00:00Z')],
+  ),
+  reportGroupOf(
+    'user',
+    'u-bruno',
+    label: 'obs_bruno',
+    firstReportedAt: '2026-12-22T08:00:00Z',
+    reports: [
+      reportOf(
+        'r5',
+        'obs_alice',
+        'other',
+        comment: 'Messages répétés envoyés à plusieurs membres.',
+        createdAt: '2026-12-22T08:00:00Z',
+      ),
+    ],
+  ),
+  reportGroupOf(
+    'nest',
+    'ne-1',
+    label: 'Nid NEST_SUD',
+    authorId: null,
+    author: null,
+    firstReportedAt: '2026-12-22T09:00:00Z',
+    reports: [
+      {...reportOf('r6', 'x', 'personal_data'), 'reporter_id': null, 'reporter_pseudonym': null},
+    ],
+  ),
+  reportGroupOf(
+    'observation',
+    'ob-2',
+    label: 'Busard Saint-Martin, 10/12/2026',
+    author: 'obs_alice',
+    authorId: 'u-active',
+    status: 'dismissed',
+    decision: 'dismiss',
+    resolvedAt: '2026-12-22T10:00:00Z',
+    reports: [reportOf('r7', 'obs_bruno', 'spam')],
+  ),
+  reportGroupOf(
+    'video',
+    'vi-1',
+    label: 'Vidéo de l\'observation du 11/12/2026',
+    status: 'actioned',
+    decision: 'trash_and_suspend',
+    resolvedAt: '2026-12-22T11:00:00Z',
+    reports: [reportOf('r8', 'obs_alice', 'harassment')],
+  ),
+];
+
 final cardBytes = Uint8List.fromList(const [
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, //
   0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
@@ -117,6 +231,10 @@ class AdminServer {
   bool cardRequired = true;
   String? failStatus;
   String? nextCursor;
+  List<Map<String, Object?>> reportGroups = sampleReportGroups();
+  bool resolveFails = false;
+
+  int get openReportCount => reportGroups.where((g) => g['status'] == 'open').length;
 
   Map<String, Object?>? find(String id) =>
       users.cast<Map<String, Object?>?>().firstWhere((u) => u!['id'] == id, orElse: () => null);
@@ -133,6 +251,52 @@ class AdminServer {
       return (status: 403, body: problem(403, 'mfa_enrolment_required'));
     }
     final q = options.uri.queryParameters;
+    if (method == 'GET' && path == '/me') {
+      return (
+        status: 200,
+        body: Me(
+          id: adminMfa.id,
+          pseudonym: adminMfa.pseudonym,
+          displayName: null,
+          role: 'admin',
+          locale: 'fr',
+          createdAt: null,
+          coordinatorSectorIds: const [],
+          acceptedPrivacyPolicyVersion: '2026-12-01',
+          consentRequired: false,
+          totpEnabled: true,
+          mfaSession: true,
+          openReports: openReportCount,
+        ).toJson(),
+      );
+    }
+    if (method == 'GET' && path == '/admin/reports') {
+      final rows = reportGroups.where((g) => g['status'] == (q['status'] ?? 'open')).toList();
+      return (
+        status: 200,
+        body: {
+          'items': q['cursor'] == null ? rows : <Object?>[],
+          'next_cursor': q['cursor'] == null ? nextCursor : null,
+        },
+      );
+    }
+    if (method == 'POST' && path == '/admin/reports/resolve') {
+      final data = options.data as Map;
+      if (resolveFails) return (status: 404, body: problem(404, 'not_found'));
+      final group = reportGroups.cast<Map<String, Object?>?>().firstWhere(
+        (g) =>
+            g!['target_type'] == data['target_type'] &&
+            g['target_id'] == data['target_id'] &&
+            g['status'] == 'open',
+        orElse: () => null,
+      );
+      if (group == null) return (status: 404, body: problem(404, 'not_found'));
+      group['status'] = data['decision'] == 'dismiss' ? 'dismissed' : 'actioned';
+      group['decision'] = data['decision'];
+      group['resolved_at'] = '2026-12-24T09:00:00Z';
+      group['open_count'] = 0;
+      return (status: 200, body: group);
+    }
     if (method == 'GET' && path == '/reference') {
       return (status: 200, body: {'membership_card': {'required': cardRequired}});
     }

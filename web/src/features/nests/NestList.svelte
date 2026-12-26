@@ -218,7 +218,7 @@
         {#if col.key === 'species'}
           <SpeciesDot code={row.species} />
         {:else if col.key === 'status'}
-          <StatusPill code={row.status} />
+          <StatusPill code={row.status} species={row.species} />
         {/if}
       {/snippet}
       {#snippet empty()}

@@ -6,6 +6,7 @@
     lon: number;
     kind?: 'nest' | 'observation';
     code?: string;
+    species?: string;
     label?: string;
     height?: number;
   };

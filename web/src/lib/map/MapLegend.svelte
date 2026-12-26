@@ -14,7 +14,7 @@
 <div class="legend" data-testid={testid}>
   {#if layers.has('obs')}
     <section aria-labelledby="lg-obs">
-      <h3 id="lg-obs">Observation <span>rapace observé, silhouette, couleur et lettre = espèce</span></h3>
+      <h3 id="lg-obs">Observation <span>le rapace vu, dans la couleur de son espèce, avec la lettre de l'espèce</span></h3>
       <ul>
         {#each SPECIES_CODES as code (code)}
           <li>
@@ -27,7 +27,7 @@
   {/if}
   {#if layers.has('nids')}
     <section aria-labelledby="lg-nest">
-      <h3 id="lg-nest">Nid <span>poussin au nid, couleur et trait = statut</span></h3>
+      <h3 id="lg-nest">Nid <span>une coupe de nid dans la couleur de l'espèce, avec sa lettre ; l'œuf posé dedans donne l'état</span></h3>
       <ul>
         {#each NEST_STATUSES as code (code)}
           <li>
