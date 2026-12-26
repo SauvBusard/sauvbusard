@@ -114,7 +114,8 @@ Connecté `obs_alice`.
 | 1 | Ouvrir « + Observation » | « GPS » ; « 10:00 » | `capture.fab`, `capture.screen`, `capture.location.summary`, `capture.datetime` |
 | 2 | Espèce : Busard cendré | « Busard cendré » | `capture.species`, `capture.species.option.pygargus` |
 | 3 | Sexe : Mâle | « Mâle » | `capture.sex`, `capture.sex.option.male` |
-| 4 | Comportement : le champ compact affiche le choix courant ; le toucher ouvre une feuille avec la liste groupée (« Passage de proie », « Nid avec poussins », libellés seuls sans description) ; un toucher choisit « Passage de proie » et ferme la feuille | « Passage de proie · 5 » dans le champ, jamais le numéro seul ; « Observation sensible : visible des seuls membres vérifiés » | `capture.behaviour`, `capture.behaviour.sheet`, `capture.sensitive_hint`, `capture.behaviour.option.5`, `capture.behaviour.option.8` |
+| 4 | Comportement : le champ compact affiche le choix courant ; le toucher ouvre une feuille avec la liste groupée (« Passage de proie », libellés seuls sans description ; aucun choix « Adulte se posant sur un nid », « Nid avec œufs » ni « Nid avec poussins » : un nid a sa propre fiche) ; un toucher choisit « Passage de proie » et ferme la feuille | « Passage de proie · 5 » dans le champ, jamais le numéro seul ; « Observation sensible : visible des seuls membres vérifiés » | `capture.behaviour`, `capture.behaviour.sheet`, `capture.sensitive_hint`, `capture.behaviour.option.5`, `capture.behaviour.option.8` (absent) |
+| 4b | Sous le comportement, « Vous avez trouvé un nid ? Créer une fiche nid » : l'appui ouvre la fiche nid préremplie (espèce, position, date de nid localisé) ; retour arrière | La saisie en cours est intacte (« Passage de proie · 5 ») ; aucune observation ni nid créé par le simple retour | `capture.create_nest`, `nest_form.screen`, `capture.screen`, `capture.behaviour` |
 | 5 | Marquage : Lu | Étape réussie | `capture.tag_status`, `capture.wing_tag_code`, `capture.ring_number`, `capture.tag_status.option.read` |
 | 6 | Saisir marque r12 et bague FRP-0001 | Étape réussie | `capture.wing_tag_code`, `capture.ring_number` |
 | 7 | Mélanique et effectif 3 | Étape réussie | `capture.melanistic`, `capture.count.inc`, `capture.count` |
@@ -1669,7 +1670,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Profil public, réputation, recommandation | P11 |
 | Fiche de nid, transitions, actions conseillées | P12, P13 |
 | Libellés clairs du formulaire de nid (code national en légende), aide « ? » des champs, glossaire dans Réglages › Aide | P12, P57 |
-| Comportement : champ compact qui ouvre une feuille groupée, sens affiché pour chaque choix, « libellé · numéro » partout, aucun code brut dans la fiche de nid | P03, P12 |
+| Comportement : champ compact qui ouvre une feuille groupée, sens affiché pour chaque choix, « libellé · numéro » partout, aucun code brut dans la fiche de nid ; pas de choix de nid dans la saisie, entrée « Créer une fiche nid » | P03, P12 |
 | Visites, poussins, âge | P12 |
 | Filtres de la liste des nids, corbeille et annulation, photos de nid | P12, P13 |
 | Protection, déplacements, totaux, code national | P12 |

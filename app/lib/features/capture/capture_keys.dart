@@ -9,6 +9,7 @@ abstract final class CaptureKeys {
   static const species = 'capture.species';
   static const sex = 'capture.sex';
   static const behaviour = 'capture.behaviour';
+  static const createNest = 'capture.create_nest';
   static const behaviourSheet = 'capture.behaviour.sheet';
   static const tagStatus = 'capture.tag_status';
   static const wingTagCode = 'capture.wing_tag_code';

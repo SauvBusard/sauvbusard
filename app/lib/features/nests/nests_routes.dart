@@ -18,7 +18,9 @@ List<RouteBase> nestsRoutes() => [
       GoRoute(
         path: 'new',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (_, _) => const OfflineStrip(child: NestFormScreen()),
+        builder: (_, state) => OfflineStrip(
+          child: NestFormScreen(prefill: state.extra as NestPrefill?),
+        ),
       ),
       GoRoute(
         path: ':id',

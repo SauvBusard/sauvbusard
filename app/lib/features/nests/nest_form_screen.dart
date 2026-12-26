@@ -97,10 +97,20 @@ String _speciesShort(String label) {
   return bare.isEmpty ? label : '${bare[0].toUpperCase()}${bare.substring(1)}';
 }
 
+class NestPrefill {
+  const NestPrefill({this.species, this.lat, this.lon, this.foundOn});
+
+  final String? species;
+  final double? lat;
+  final double? lon;
+  final DateTime? foundOn;
+}
+
 class NestFormScreen extends ConsumerStatefulWidget {
-  const NestFormScreen({super.key, this.editId});
+  const NestFormScreen({super.key, this.editId, this.prefill});
 
   final String? editId;
+  final NestPrefill? prefill;
 
   @override
   ConsumerState<NestFormScreen> createState() => _NestFormScreenState();
@@ -209,11 +219,31 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
       _mine = [for (final r in rows) (code: r.localCode, year: r.seasonYear)];
     }
     if (!mounted) return;
+    final prefill = widget.prefill;
+    final draft = NestDraft(
+      id: const Uuid().v7(),
+      seasonYear: prefill?.foundOn?.year ?? now.year,
+    );
+    if (prefill != null) {
+      final species = prefill.species;
+      if (species != null && species != 'unknown') draft.species = species;
+      if (prefill.lat != null && prefill.lon != null) {
+        draft
+          ..lat = prefill.lat
+          ..lon = prefill.lon;
+      }
+      final foundOn = prefill.foundOn;
+      if (foundOn != null) draft.nestFoundOn = isoDate(foundOn);
+    }
     setState(() {
-      _draft = NestDraft(id: const Uuid().v7(), seasonYear: now.year);
+      _draft = draft;
       _createdAt = now;
+      if (draft.hasLocation) {
+        _pendingFill = true;
+        _runAutofill();
+      }
     });
-    await _locate();
+    if (!draft.hasLocation) await _locate();
   }
 
   void _runAutofill({bool force = false}) {

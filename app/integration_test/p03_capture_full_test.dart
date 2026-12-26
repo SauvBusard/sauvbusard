@@ -84,7 +84,7 @@ void main() {
         'capture.behaviour.option.5',
         allOf(contains('Passage de proie'), isNot(contains('Le mâle apporte une proie'))),
       );
-      await expectTextIn(tester, 'capture.behaviour.option.8', contains('Nid avec poussins'));
+      expect(byQa('capture.behaviour.option.8'), findsNothing);
       await tapQa(tester, 'capture.behaviour.option.5');
       await waitGone(tester, byQa('capture.behaviour.sheet'));
       await expectTextIn(tester, 'capture.behaviour', contains('Passage de proie · 5'));
@@ -94,6 +94,15 @@ void main() {
         'capture.sensitive_hint',
         contains('Observation sensible : visible des seuls membres vérifiés'),
       );
+    });
+
+    await qaStep(tester, 'P03.04b', 'Fiche nid depuis la saisie, retour sans perte', () async {
+      await revealQa(tester, 'capture.create_nest');
+      await tapQa(tester, 'capture.create_nest');
+      await waitFor(tester, byQa('nest_form.screen'));
+      await goBack(tester);
+      await waitFor(tester, byQa('capture.screen'));
+      await expectTextIn(tester, 'capture.behaviour', contains('Passage de proie · 5'));
     });
 
     await qaStep(tester, 'P03.05', 'Marquage : Lu', () async {

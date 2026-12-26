@@ -88,7 +88,7 @@
       },
       "behaviour": {
         "title": "Le comportement",
-        "body": "Choisissez ce que fait l'oiseau : la liste va du moins au plus probable pour un nid. À partir de « Cris d'alarme », l'observation est signalée comme sensible : un nid repéré peut être détruit."
+        "body": "Choisissez ce que fait l'oiseau : la liste va du moins au plus probable pour une nidification. À partir de « Cris d'alarme », l'observation est signalée comme sensible : un nid repéré peut être détruit. Vous avez trouvé un nid ? Le bouton « Créer une fiche nid » juste dessous ouvre sa fiche, déjà remplie."
       },
       "media": {
         "title": "Photo ou vidéo",
