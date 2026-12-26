@@ -11,12 +11,22 @@ void main() {
     final approved = 'qa_val_ok_$run';
     final rejected = 'qa_val_no_$run';
     final noCard = 'qa_val_nc_$run';
+    final profileDismissed = 'qa_rep_a_$run';
+    final profileSuspended = 'qa_rep_b_$run';
+    final reporterOne = 'qa_rep_r1_$run';
+    final reporterTwo = 'qa_rep_r2_$run';
     await launchApp(tester);
 
     Future<Map<String, dynamic>> adminView(String pseudonym) async {
       final admin = await adminApi(tester);
       final id = await userIdOf(tester, pseudonym);
       return await admin.get(tester, '/api/v1/admin/users/$id') as Map<String, dynamic>;
+    }
+
+    Future<QaApi> loginApi(WidgetTester tester, String pseudonym) async {
+      final api = QaApi();
+      await api.login(tester, pseudonym);
+      return api;
     }
 
     Future<void> openAdmin() async {
@@ -225,6 +235,176 @@ void main() {
       await expectAbsent(tester, 'admin.user.suspend');
       await expectAbsent(tester, 'admin.role.save');
       await backToAdminHome();
+    });
+    await qaStep(tester, 'P70.15', 'Signalements préparés par l\'API sur deux profils', () async {
+      await createAccount(tester, profileDismissed);
+      await createAccount(tester, profileSuspended);
+      final one = await createAccount(tester, reporterOne);
+      final two = await createAccount(tester, reporterTwo);
+      final dismissedId = await userIdOf(tester, profileDismissed);
+      final suspendedId = await userIdOf(tester, profileSuspended);
+      Future<void> report(QaApi api, String targetId, String reason, String? comment) async {
+        final (status, body) = await api.raw(
+          tester,
+          'POST',
+          '/api/v1/reports',
+          json: {
+            'id': uuid4(),
+            'target_type': 'user',
+            'target_id': targetId,
+            'reason': reason,
+            'comment': comment,
+          },
+        );
+        expect(status, anyOf(200, 201), reason: '$body');
+      }
+
+      await report(one, dismissedId, 'harassment', null);
+      await report(two, dismissedId, 'other', 'Texte fictif de test');
+      await report(one, suspendedId, 'inappropriate', null);
+      final open = await (await adminApi(
+        tester,
+      )).get(tester, '/api/v1/admin/reports?status=open') as Map<String, dynamic>;
+      final targets = [for (final g in open['items'] as List) (g as Map)['target_id']];
+      expect(targets, containsAll([dismissedId, suspendedId]));
+    });
+
+    await qaStep(tester, 'P70.16', 'Signalements : file des groupes ouverts', () async {
+      await backToAdminHome();
+      await tapQa(tester, 'admin.reports');
+      await waitFor(tester, byQa('admin.reports.screen'));
+      final dismissedId = await userIdOf(tester, profileDismissed);
+      final suspendedId = await userIdOf(tester, profileSuspended);
+      await waitFor(tester, byQa('admin.reports.group.user.$dismissedId'));
+      await expectTextIn(
+        tester,
+        'admin.reports.group.user.$dismissedId',
+        contains('Profil signalé'),
+      );
+      await expectTextIn(
+        tester,
+        'admin.reports.group.user.$dismissedId',
+        contains('2 signalements'),
+      );
+      await expectTextIn(
+        tester,
+        'admin.reports.group.user.$suspendedId',
+        contains('1 signalement'),
+      );
+    });
+
+    await qaStep(
+      tester,
+      'P70.17',
+      'Profil : signalements détaillés, corbeille impossible, classement sans suite',
+      () async {
+        final id = await userIdOf(tester, profileDismissed);
+        await tapQa(tester, 'admin.reports.group.user.$id');
+        await waitFor(tester, byQa('admin.reports.detail'));
+        await expectTextIn(tester, 'admin.reports.group.user.$id.reporters', contains(reporterOne));
+        await expectTextIn(tester, 'admin.reports.group.user.$id.reporters', contains(reporterTwo));
+        await expectTextIn(
+          tester,
+          'admin.reports.group.user.$id.reporters',
+          contains('Texte fictif de test'),
+        );
+        expect(await enabled(tester, 'admin.reports.trash.user.$id'), isFalse);
+        expect(await enabled(tester, 'admin.reports.trash_suspend.user.$id'), isFalse);
+        expect(await enabled(tester, 'admin.reports.suspend.user.$id'), isTrue);
+        await tapQa(tester, 'admin.reports.reason');
+        await tapQa(tester, 'admin.reports.reason.option.harassment');
+        await expectTextIn(tester, 'admin.reports.reason', contains('Harcèlement'));
+        await enterQa(tester, 'admin.reports.note', 'Vérifié, rien à signaler');
+        await tapQa(tester, 'admin.reports.dismiss.user.$id');
+        await waitFor(tester, byQa('admin.reports.confirm'));
+        await tapQa(tester, 'admin.reports.cancel');
+        await waitGone(tester, byQa('admin.reports.confirm'));
+        await tapQa(tester, 'admin.reports.dismiss.user.$id');
+        await tapQa(tester, 'admin.reports.confirm');
+        await waitFor(tester, byQa('admin.reports.toast'));
+        await waitGone(tester, byQa('admin.reports.group.user.$id'));
+        final admin = await adminApi(tester);
+        final dismissed = await admin.get(
+          tester,
+          '/api/v1/admin/reports?status=dismissed',
+        ) as Map<String, dynamic>;
+        final group = (dismissed['items'] as List).cast<Map>().firstWhere(
+          (g) => g['target_id'] == id,
+        );
+        expect(group['decision'], 'dismiss');
+        final mine = await (await loginApi(
+          tester,
+          reporterOne,
+        )).get(tester, '/api/v1/me/reports') as Map<String, dynamic>;
+        expect(
+          (mine['items'] as List).cast<Map>().firstWhere((r) => r['target_id'] == id)['status'],
+          'dismissed',
+        );
+      },
+    );
+
+    await qaStep(tester, 'P70.18', 'Profil : suspension de l\'auteur avec un motif', () async {
+      final id = await userIdOf(tester, profileSuspended);
+      await tapQa(tester, 'admin.reports.group.user.$id');
+      await waitFor(tester, byQa('admin.reports.detail'));
+      await tapQa(tester, 'admin.reports.suspend.user.$id');
+      await waitFor(tester, byQa('admin.reports.confirm'));
+      await tapQa(tester, 'admin.reports.confirm');
+      await waitFor(tester, byQa('admin.reports.toast'));
+      await waitGone(tester, byQa('admin.reports.group.user.$id'));
+      expect((await adminView(profileSuspended))['status'], 'suspended');
+      final admin = await adminApi(tester);
+      final actioned =
+          await admin.get(tester, '/api/v1/admin/reports?status=actioned') as Map<String, dynamic>;
+      final group = (actioned['items'] as List).cast<Map>().firstWhere((g) => g['target_id'] == id);
+      expect(group['decision'], 'suspend');
+      expect(group['reports'][0]['reason'], 'inappropriate');
+    });
+
+    await qaStep(tester, 'P70.19', 'Groupes traités : filtres d\'état et décision', () async {
+      final dismissedId = await userIdOf(tester, profileDismissed);
+      final suspendedId = await userIdOf(tester, profileSuspended);
+      await tapQa(tester, 'admin.reports.filter.status.option.actioned');
+      await waitFor(tester, byQa('admin.reports.group.user.$suspendedId.state'));
+      await expectTextIn(
+        tester,
+        'admin.reports.group.user.$suspendedId.state',
+        equals('Mesure prise'),
+      );
+      await expectTextIn(
+        tester,
+        'admin.reports.group.user.$suspendedId',
+        contains('Auteur suspendu'),
+      );
+      await tapQa(tester, 'admin.reports.filter.status.option.dismissed');
+      await waitFor(tester, byQa('admin.reports.group.user.$dismissedId.state'));
+      await expectTextIn(
+        tester,
+        'admin.reports.group.user.$dismissedId.state',
+        equals('Sans suite'),
+      );
+      await tapQa(tester, 'admin.reports.group.user.$dismissedId');
+      await waitFor(tester, byQa('admin.reports.detail'));
+      await expectTextIn(
+        tester,
+        'admin.reports.group.user.$dismissedId.resolution',
+        contains('Classé sans suite'),
+      );
+      await expectAbsent(tester, 'admin.reports.dismiss.user.$dismissedId');
+      await goBack(tester);
+      await waitFor(tester, byQa('admin.reports.screen'));
+    });
+
+    await qaStep(tester, 'P70.20', 'Le compteur de l\'accueil suit les décisions', () async {
+      await goBack(tester);
+      await waitFor(tester, byQa('admin.screen'));
+      final me = await (await adminApi(tester)).get(tester, '/api/v1/me') as Map<String, dynamic>;
+      final open = me['open_reports'] as int;
+      if (open == 0) {
+        await expectAbsent(tester, 'admin.reports.count');
+      } else {
+        await expectTextIn(tester, 'admin.reports.count', equals('$open'));
+      }
     });
     qaFinish();
   });

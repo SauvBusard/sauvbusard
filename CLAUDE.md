@@ -21,7 +21,7 @@ Priorité en cas de conflit : `docs/domain/reference.md` > `docs/api/openapi.yam
 
 ```bash
 cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check
-cd app && ./tool/gen.sh && flutter analyze && flutter test && flutter build web
+cd app && ./tool/gen.sh && flutter analyze && flutter test && flutter build linux --debug
 cd web && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build
 cd mcp && pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build
 cd qa && pnpm install --frozen-lockfile && node --test

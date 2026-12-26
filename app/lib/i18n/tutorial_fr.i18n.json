@@ -222,9 +222,9 @@
       }
     },
     "admin": {
-      "web": {
+      "tab": {
         "title": "Validations et signalements",
-        "body": "Ils se traitent sur le site. Un bandeau sur la carte vous prévient quand il y en a."
+        "body": "Ils se traitent dans l'onglet Admin. Un bandeau sur la carte vous prévient quand il y en a."
       }
     }
   },

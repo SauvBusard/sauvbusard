@@ -181,9 +181,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     final approvals = user.pendingApprovals ?? 0;
     final reports = user.openReports ?? 0;
     if (approvals == 0 && reports == 0) return null;
-    final origin = ref.read(appConfigProvider).origin;
-    void openWeb(String path) =>
-        ref.read(externalNavigatorProvider).open(Uri.parse('$origin$path'));
     return SbNotice(
       message: '',
       kind: SbNoticeKind.warning,
@@ -201,7 +198,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (reports > 0)
           SbNoticeAction(
             label: reports == 1 ? t.shell.admin_reports_one : t.shell.admin_reports_many(count: reports),
-            onTap: () => openWeb('/admin/signalements'),
+            onTap: () => context.push('/admin/reports'),
             qaKey: ShellKeys.adminReportsBanner,
           ),
       ],

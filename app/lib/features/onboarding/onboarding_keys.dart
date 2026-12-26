@@ -24,6 +24,7 @@ abstract final class OnboardingKeys {
   static const settingsEntry = 'settings.tutorial';
   static const help = 'shell.help';
   static const navMine = 'shell.nav.mine';
+  static const navAdmin = 'shell.nav.admin';
 
   static const practiceBanner = 'capture.practice_banner';
 

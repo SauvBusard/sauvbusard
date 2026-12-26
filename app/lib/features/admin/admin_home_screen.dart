@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/session.dart';
-import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
@@ -41,11 +40,6 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   Future<void> _open(String path) async {
     await context.push(path);
     if (mounted) await _load();
-  }
-
-  void _openReports() {
-    final origin = ref.read(appConfigProvider).origin;
-    ref.read(externalNavigatorProvider).open(Uri.parse('$origin/admin/signalements'));
   }
 
   @override
@@ -102,7 +96,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                     child: SbStatusPill(label: '$reports', tone: SbTone.warning),
                                   ),
                             chevron: true,
-                            onTap: _openReports,
+                            onTap: () => _open('/admin/reports'),
                           ),
                         ],
                       ),
