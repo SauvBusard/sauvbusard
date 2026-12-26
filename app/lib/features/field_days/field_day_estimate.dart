@@ -1,3 +1,4 @@
+import '../../core/ui/sb_format.dart';
 import '../map/geo.dart';
 
 const roadFactor = 1.3;
@@ -32,13 +33,6 @@ class FieldDayEstimate {
   int get hashCode => Object.hash(km, partial, points);
 }
 
-String localDay(DateTime at) {
-  final l = at.toLocal();
-  return '${l.year.toString().padLeft(4, '0')}-'
-      '${l.month.toString().padLeft(2, '0')}-'
-      '${l.day.toString().padLeft(2, '0')}';
-}
-
 FieldDayEstimate? estimateFieldDay(
   Iterable<FieldPoint> points,
   String day, {
@@ -46,7 +40,7 @@ FieldDayEstimate? estimateFieldDay(
 }) {
   final sorted = [
     for (final p in points)
-      if (localDay(p.at) == day) p,
+      if (SbFormat.localDay(p.at) == day) p,
   ]..sort((a, b) => a.at.compareTo(b.at));
   if (sorted.isEmpty) return null;
   var meters = 0.0;
