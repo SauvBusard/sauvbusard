@@ -25,7 +25,10 @@ void main() {
       final text = file.readAsStringSync();
       final json = jsonDecode(text) as Map<String, dynamic>;
       expect((json['user'] as Map)['pseudonym'], 'obs_alice');
-      expect((json['user'] as Map).containsKey('email'), isFalse);
+      final user = json['user'] as Map;
+      for (final field in ['first_name', 'last_name', 'email']) {
+        expect(user.containsKey(field), isTrue, reason: field);
+      }
       expect(json['consents'] as List, isNotEmpty);
       final observations = json['observations'] as List;
       expect(observations.length, greaterThanOrEqualTo(6));
@@ -34,7 +37,8 @@ void main() {
       for (final o in observations) {
         expect((o as Map)['author_id'], ids['USER_ALICE']);
       }
-      expect(text, isNot(contains('@example.test')));
+      final foreignEmails = RegExp(r'[a-z0-9.]+@example\.test').allMatches(text).map((m) => m.group(0)).where((e) => e != user['email']);
+      expect(foreignEmails, isEmpty);
       for (final other in ['obs_bruno', 'coord_chloe', 'admin_dan', 'obs_novice', 'obs_ancien', 'obs_partant']) {
         expect(text, isNot(contains(other)), reason: other);
       }

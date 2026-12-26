@@ -24,6 +24,9 @@ void main() {
   );
 
   Future<void> fill(WidgetTester tester) async {
+    await type(tester, AuthKeys.registerFirstName, 'Alice');
+    await type(tester, AuthKeys.registerLastName, 'Fictive');
+    await type(tester, AuthKeys.registerEmail, 'alice@example.test');
     await type(tester, AuthKeys.registerPseudonym, 'qa_run1');
     await type(tester, AuthKeys.registerPassword, 'Busard-QA-2026!');
   }
@@ -67,6 +70,9 @@ void main() {
     await press(tester, AuthKeys.registerConsent);
     await press(tester, AuthKeys.registerRules);
     await press(tester, AuthKeys.registerSubmit);
+    expect(find.text('Indiquez votre prénom.'), findsOneWidget);
+    expect(find.text('Indiquez votre nom.'), findsOneWidget);
+    expect(find.text('Adresse e-mail invalide.'), findsOneWidget);
     expect(find.text('Choisissez un pseudonyme'), findsOneWidget);
     expect(find.text('Choisissez un mot de passe'), findsOneWidget);
     expect(a.requestsTo('/auth/register'), isEmpty);
@@ -82,6 +88,29 @@ void main() {
     await press(tester, AuthKeys.registerRules);
     await press(tester, AuthKeys.registerSubmit);
     expect(find.text('Ce pseudonyme est déjà pris'), findsOneWidget);
+    expect(qa(AuthKeys.error), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('identity: invalid email blocks the request, taken email is explained', (tester) async {
+    await bigSurface(tester);
+    final a = app({'POST /auth/register': (_) => problem(409, 'email_taken')});
+    await a.open(tester, '/register');
+    await fill(tester);
+    await type(tester, AuthKeys.registerEmail, 'alice@exemple');
+    expect(find.text('Adresse e-mail invalide.'), findsOneWidget);
+    await press(tester, AuthKeys.registerConsent);
+    await press(tester, AuthKeys.registerRules);
+    await press(tester, AuthKeys.registerSubmit);
+    expect(a.requestsTo('/auth/register'), isEmpty);
+    await type(tester, AuthKeys.registerEmail, 'alice@example.test');
+    expect(find.text('Adresse e-mail invalide.'), findsNothing);
+    expect(
+      find.text('Visibles des seuls administrateurs, pour vous reconnaître comme adhérent. Aucun e-mail ne vous sera envoyé.'),
+      findsOneWidget,
+    );
+    await press(tester, AuthKeys.registerSubmit);
+    expect(find.text('Cette adresse e-mail est déjà utilisée par un autre compte.'), findsOneWidget);
     expect(qa(AuthKeys.error), findsOneWidget);
     await disposeApp(tester);
   });
@@ -120,7 +149,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('success sends no email, shows the codes, then the pending screen', (tester) async {
+  testWidgets('success sends the identity, shows the codes, then the pending screen', (tester) async {
     await bigSurface(tester);
     Map<String, dynamic>? sent;
     var pending = true;
@@ -138,7 +167,9 @@ void main() {
     await press(tester, AuthKeys.registerConsent);
     await press(tester, AuthKeys.registerRules);
     await press(tester, AuthKeys.registerSubmit);
-    expect(sent!.containsKey('email'), isFalse);
+    expect(sent!['first_name'], 'Alice');
+    expect(sent!['last_name'], 'Fictive');
+    expect(sent!['email'], 'alice@example.test');
     expect(sent!['pseudonym'], 'qa_run1');
     expect(sent!['registration_note'], 'Bénévole fictif');
     expect(sent!['display_name'], 'Alice');

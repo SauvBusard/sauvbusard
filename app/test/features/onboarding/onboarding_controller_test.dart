@@ -118,7 +118,7 @@ void main() {
     final restarted = make();
     await loaded(restarted);
     restarted.read(onboardingProvider.notifier).startChapter(Chapters.map);
-    expect(restarted.read(onboardingProvider).run?.step, 2);
+    expect(restarted.read(onboardingProvider).run?.step, 1);
   });
 
   test('an account switch keeps each account its own progress through the data wipes', () async {
@@ -211,9 +211,11 @@ void main() {
     final ctrl = c.read(onboardingProvider.notifier);
     ctrl.startChapter(Chapters.map);
     ctrl.skipMissing();
-    expect(c.read(onboardingProvider).run?.current.id, 'layers_quick');
+    expect(c.read(onboardingProvider).run?.current.id, 'legend_open');
     expect(c.read(onboardingProvider).run!.canGoBack, isFalse);
     ctrl.next();
+    ctrl.next();
+    expect(c.read(onboardingProvider).run?.current.id, 'details');
     expect(c.read(onboardingProvider).run!.canGoBack, isTrue);
   });
 

@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   grade_insufficient: 'Votre grade ne donne pas accès à cette fonction.',
   rate_limited: 'Trop de tentatives : patientez une minute avant de réessayer.',
   pseudonym_taken: 'Ce pseudonyme est déjà utilisé.',
+  email_taken: 'Cette adresse e-mail est déjà utilisée par un autre compte.',
   registration_closed: 'Les inscriptions sont fermées pour le moment.',
   consent_version_mismatch: 'La politique ou les règles ont changé : rechargez la page.',
   refresh_invalid: 'Votre session a expiré : reconnectez-vous.',

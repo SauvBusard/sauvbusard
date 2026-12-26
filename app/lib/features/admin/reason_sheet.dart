@@ -11,17 +11,19 @@ Future<String?> showReasonSheet(
   required String title,
   required String body,
   required String confirmLabel,
+  bool mandatory = false,
 }) => showSbSheet<String>(
   context: context,
   title: title,
-  builder: (_) => _ReasonBody(body: body, confirmLabel: confirmLabel),
+  builder: (_) => _ReasonBody(body: body, confirmLabel: confirmLabel, mandatory: mandatory),
 );
 
 class _ReasonBody extends StatefulWidget {
-  const _ReasonBody({required this.body, required this.confirmLabel});
+  const _ReasonBody({required this.body, required this.confirmLabel, required this.mandatory});
 
   final String body;
   final String confirmLabel;
+  final bool mandatory;
 
   @override
   State<_ReasonBody> createState() => _ReasonBodyState();
@@ -56,8 +58,9 @@ class _ReasonBodyState extends State<_ReasonBody> {
           SbTextField(
             qaKey: AdminKeys.reasonField,
             controller: _controller,
-            label: r.field,
-            helper: r.help,
+            label: widget.mandatory ? r.field_required : r.field,
+            helper: widget.mandatory ? r.help_required : r.help,
+            onChanged: (_) => setState(() {}),
             maxLength: reasonMaxLength,
             minLines: 2,
             maxLines: 4,
@@ -68,7 +71,9 @@ class _ReasonBodyState extends State<_ReasonBody> {
             label: widget.confirmLabel,
             kind: SbButtonKind.danger,
             expanded: true,
-            onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+            onPressed: widget.mandatory && _controller.text.trim().isEmpty
+                ? null
+                : () => Navigator.of(context).pop(_controller.text.trim()),
           ),
           const SizedBox(height: 8),
           SbButton(

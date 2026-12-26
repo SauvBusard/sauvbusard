@@ -1251,6 +1251,19 @@ VideoChunkGate installChunkGate(WidgetTester tester, {int? cutOnRequest}) {
   return gate;
 }
 
+Map<String, String> qaIdentity(String pseudonym) => {
+  'first_name': 'Prénom',
+  'last_name': 'Fictif',
+  'email': '${pseudonym.toLowerCase()}@example.test',
+};
+
+Future<void> enterIdentity(WidgetTester tester, String pseudonym) async {
+  final identity = qaIdentity(pseudonym);
+  await enterQa(tester, 'auth.register.first_name', identity['first_name']!);
+  await enterQa(tester, 'auth.register.last_name', identity['last_name']!);
+  await enterQa(tester, 'auth.register.email', identity['email']!);
+}
+
 Future<QaApi> createAccount(WidgetTester tester, String pseudonym, {bool approve = true}) async {
   final anonymous = QaApi();
   final reference = await anonymous.raw(tester, 'GET', '/api/v1/reference', authenticated: false);
@@ -1263,6 +1276,7 @@ Future<QaApi> createAccount(WidgetTester tester, String pseudonym, {bool approve
     json: {
       'pseudonym': pseudonym,
       'password': qaPassword,
+      ...qaIdentity(pseudonym),
       'accepted_privacy_policy_version': ref['privacy_policy_version'],
       'accepted_terms_version': ref['terms_version'],
     },

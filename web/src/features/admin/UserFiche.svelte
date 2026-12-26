@@ -23,6 +23,9 @@
   import type { Role } from '../../lib/session/types';
   import GradeSelect from './GradeSelect.svelte';
   import {
+    IDENTITY_MISSING,
+    REJECT_REASON_HELP,
+    rejectReasonReady,
     STATUS_LABEL,
     STATUS_TONE,
     adminMessage,
@@ -304,12 +307,22 @@
     <Skeleton variant="rows" rows={6} />
   {:else}
     <div class="fiche">
+      <section data-testid={TID.user.identity}>
+        <h3>Identité</h3>
+        <dl class="adm-dl">
+          <dt>Prénom</dt><dd class={{ muted: !user.first_name }} data-testid={TID.user.firstName}>{user.first_name ?? IDENTITY_MISSING}</dd>
+          <dt>Nom</dt><dd class={{ muted: !user.last_name }} data-testid={TID.user.lastName}>{user.last_name ?? IDENTITY_MISSING}</dd>
+          <dt>E-mail</dt><dd class={{ muted: !user.email }} data-testid={TID.user.email}>{#if user.email}<a href="mailto:{user.email}">{user.email}</a>{:else}{IDENTITY_MISSING}{/if}</dd>
+        </dl>
+      </section>
+
       <section>
         <h3>État</h3>
         <p class="line">
           <Badge tone={STATUS_TONE[user.status]} testid={TID.user.status}>{STATUS_LABEL[user.status]}</Badge>
           {#if user.status_reason}<span class="muted">Motif : {user.status_reason}</span>{/if}
         </p>
+        {#if user.resubmitted_at}<p class="muted" data-testid={TID.user.resubmitted}>Demande renvoyée le {formatDateTime(user.resubmitted_at)}</p>{/if}
         {#if user.registration_note}<p class="note">« {user.registration_note} »</p>{/if}
         {#if user.deletion_due_at}<p class="adm-warn">Suppression prévue le {formatDateTime(user.deletion_due_at)}.</p>{/if}
       </section>
@@ -403,7 +416,7 @@
               <span title={blocked ? APPROVE_BLOCKED : undefined}>
                 <Button variant="primary" size="sm" disabled={busy || blocked} onclick={() => decide('active')} testid={TID.user.approve}>Valider</Button>
               </span>
-              <Button size="sm" disabled={busy} onclick={() => ask('reject')}>Refuser…</Button>
+              <Button size="sm" disabled={busy} onclick={() => ask('reject')} testid={TID.user.reject}>Refuser…</Button>
             {:else if user.status === 'rejected'}
               <span title={blocked ? APPROVE_BLOCKED : undefined}>
                 <Button variant="primary" size="sm" disabled={busy || blocked} onclick={() => decide('active')} testid={TID.user.approve}>Valider</Button>
@@ -456,15 +469,16 @@
   <Confirm
     bind:this={rejectDialog}
     bind:open={rejectOpen}
-    title="Refuser {user.pseudonym}"
-    consequence="{user.pseudonym} ne pourra pas se connecter et verra le motif indiqué."
+    title="Refuser la demande de @{user.pseudonym}"
+    consequence="Cette inscription sera refusée."
     confirmLabel="Refuser"
     danger
+    disabled={!rejectReasonReady(reason)}
     {busy}
     {error}
     onconfirm={() => decide('rejected', rejectDialog)}
   >
-    <TextArea label="Motif" bind:value={reason} maxlength={280} rows={3} help={REASON_HELP} testid={TID.user.reason} />
+    <TextArea label="Motif (envoyé à la personne)" required bind:value={reason} maxlength={280} rows={3} help={REJECT_REASON_HELP} testid={TID.user.reason} />
   </Confirm>
 
   <Confirm

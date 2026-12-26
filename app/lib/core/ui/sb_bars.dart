@@ -395,8 +395,12 @@ class SbNavItem {
     this.selectedIcon,
     this.qaKey,
     this.semanticLabel,
+    this.badgeCount = 0,
+    this.badgeQaKey,
   });
 
+  final int badgeCount;
+  final String? badgeQaKey;
   final String label;
   final IconData icon;
   final IconData? selectedIcon;
@@ -462,10 +466,43 @@ class SbNavBar extends StatelessWidget {
                               ? Border.all(color: c.lineStrong, width: 2)
                               : null,
                         ),
-                        child: Icon(
-                          selected ? (it.selectedIcon ?? it.icon) : it.icon,
-                          size: sb.iconSize,
-                          color: selected ? c.onAccent : c.inkMuted,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(
+                              selected ? (it.selectedIcon ?? it.icon) : it.icon,
+                              size: sb.iconSize,
+                              color: selected ? c.onAccent : c.inkMuted,
+                            ),
+                            if (it.badgeCount > 0)
+                              Positioned(
+                                top: -2,
+                                right: 4,
+                                child: sbQa(
+                                  it.badgeQaKey,
+                                  Container(
+                                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: c.danger,
+                                      borderRadius: BorderRadius.circular(9),
+                                      border: Border.all(color: c.surface, width: 1.5),
+                                    ),
+                                    child: Text(
+                                      it.badgeCount > 99 ? '99+' : '${it.badgeCount}',
+                                      style: sb.text.labelSmall.copyWith(
+                                        color: c.onDanger,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 2),

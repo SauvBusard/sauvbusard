@@ -1,10 +1,12 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/app/router.dart';
+import 'package:sauvbusard/app/shell.dart';
+import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
+import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/admin/admin_keys.dart';
-import 'package:sauvbusard/features/settings/settings_keys.dart';
 
 import '../../support/feature_app.dart';
 import '../../support/test_app.dart';
@@ -15,6 +17,9 @@ String _texts(String key) => find
     .evaluate()
     .map((e) => (e.widget as Text).data ?? '')
     .join(' ');
+
+bool enabled(String key) =>
+    (find.ancestor(of: qa(key), matching: find.byType(SbButton)).evaluate().single.widget as SbButton).onPressed != null;
 
 String _location(WidgetTester tester, FeatureApp app) =>
     app.container(tester).read(routerProvider).routerDelegate.currentConfiguration.uri.path;
@@ -37,27 +42,58 @@ void main() {
   }
 
   group('entry and access', () {
-    testWidgets('the settings entry is shown to admins and leads to the admin home', (tester) async {
-      await tall(tester, height: 2600);
-      final app = FeatureApp(db, server.handle, session: const SessionSignedIn(adminMfa));
-      await app.open(tester, '/settings');
-      await tapKey(tester, SettingsKeys.adminEntry);
+    testWidgets('the admin tab is shown to admins, selects on /admin/** and leads to the dashboard', (tester) async {
+      final app = await open(tester, '/map');
+      expect(qa(ShellKeys.navAdmin), findsOneWidget);
+      await tapKey(tester, ShellKeys.navAdmin);
+      expect(_location(tester, app), '/admin');
       expect(qa(AdminKeys.homeScreen), findsOneWidget);
       expect(_texts(AdminKeys.homeValidationsCount), '2');
+      expect(qa(AdminKeys.homeReports), findsOneWidget);
+      expect(qa(AdminKeys.homeUsers), findsOneWidget);
       await tapKey(tester, AdminKeys.homeValidations);
       expect(qa(AdminKeys.validationsScreen), findsOneWidget);
+      expect(qa(ShellKeys.navAdmin), findsOneWidget);
       await disposeApp(tester);
     });
 
-    testWidgets('the entry is hidden from non-admins and the routes redirect', (tester) async {
+    testWidgets('the tab and the routes are hidden from non-admins', (tester) async {
       await tall(tester, height: 2600);
       final app = FeatureApp(db, server.handle);
       await app.open(tester, '/settings');
-      expect(qa(SettingsKeys.adminEntry), findsNothing);
+      expect(qa(ShellKeys.navAdmin), findsNothing);
       app.container(tester).read(routerProvider).go('/admin/validations');
       await settle(tester);
       expect(_location(tester, app), '/map');
       expect(server.log.where((l) => l.contains('/admin')), isEmpty);
+      await disposeApp(tester);
+    });
+
+    testWidgets('the tab badge counts pending approvals and open reports', (tester) async {
+      await tall(tester);
+      final app = FeatureApp(
+        db,
+        server.handle,
+        session: SessionSignedIn(
+          Me(
+            id: adminMfa.id,
+            pseudonym: adminMfa.pseudonym,
+            displayName: null,
+            role: 'admin',
+            locale: 'fr',
+            createdAt: null,
+            coordinatorSectorIds: const [],
+            acceptedPrivacyPolicyVersion: '2026-12-01',
+            consentRequired: false,
+            totpEnabled: true,
+            mfaSession: true,
+            pendingApprovals: 2,
+            openReports: 3,
+          ),
+        ),
+      );
+      await app.open(tester, '/map');
+      expect(_texts(ShellKeys.navAdminBadge), '5');
       await disposeApp(tester);
     });
 
@@ -94,6 +130,8 @@ void main() {
       expect(qa(AdminKeys.validationRow('u-active')), findsNothing);
       expect(find.textContaining('Carte à vérifier'), findsOneWidget);
       expect(find.textContaining('Carte manquante'), findsOneWidget);
+      expect(find.textContaining('Alice Fictive · alice@example.test'), findsOneWidget);
+      expect(find.textContaining('Demande renvoyée'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -120,6 +158,11 @@ void main() {
       await tapKey(tester, AdminKeys.validationRow('u-pending-1'));
       expect(qa(AdminKeys.userScreen), findsOneWidget);
       expect(_texts(AdminKeys.userNote), contains('Bénévole fictif du groupe local'));
+      expect(_texts(AdminKeys.userIdentity), contains('Identité'));
+      expect(_texts(AdminKeys.userFirstName), 'Prénom : Alice');
+      expect(_texts(AdminKeys.userLastName), 'Nom : Fictive');
+      expect(_texts(AdminKeys.userEmail), 'E-mail : alice@example.test');
+      expect(_texts(AdminKeys.userResubmitted), 'Demande renvoyée le 21/12/2026');
       expect(_texts(AdminKeys.userCard), contains('Carte reçue le 20/12/2026, à vérifier'));
       expect(find.text('Application mobile uniquement : saisie terrain, carte communautaire, ses données.'), findsOneWidget);
       await tapKey(tester, AdminKeys.approveGradeOption('confirmed_observer'));
@@ -138,6 +181,8 @@ void main() {
 
     testWidgets('approval is blocked when the card was never sent', (tester) async {
       await open(tester, '/admin/users/u-pending-2');
+      expect(_texts(AdminKeys.userEmail), 'E-mail : Non renseigné');
+      expect(qa(AdminKeys.userResubmitted), findsNothing);
       expect(qa(AdminKeys.userApproveBlocked), findsOneWidget);
       expect(qa(AdminKeys.userCardView), findsNothing);
       await tester.tap(qa(AdminKeys.userApprove), warnIfMissed: false);
@@ -155,16 +200,26 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('rejecting asks for an optional reason and sends it', (tester) async {
+    testWidgets('rejecting requires a reason and sends it to the person', (tester) async {
       await open(tester, '/admin/users/u-pending-1');
       await tapKey(tester, AdminKeys.userReject);
       expect(qa(AdminKeys.reasonConfirm), findsOneWidget);
-      expect(find.textContaining('ne pourra pas se connecter'), findsOneWidget);
+      expect(find.text('Refuser la demande de @obs_attente'), findsOneWidget);
+      expect(find.text('Motif (envoyé à la personne)'), findsOneWidget);
+      expect(find.text('La personne verra ce motif et pourra corriger puis renvoyer sa demande.'), findsOneWidget);
+      expect(enabled(AdminKeys.reasonConfirm), isFalse);
+      await tester.enterText(
+        find.descendant(of: qa(AdminKeys.reasonField), matching: find.byType(EditableText)),
+        '   ',
+      );
+      await tester.pump();
+      expect(enabled(AdminKeys.reasonConfirm), isFalse);
       await tester.enterText(
         find.descendant(of: qa(AdminKeys.reasonField), matching: find.byType(EditableText)),
         'Carte illisible',
       );
       await tester.pump();
+      expect(enabled(AdminKeys.reasonConfirm), isTrue);
       await tapKey(tester, AdminKeys.reasonConfirm);
       expect(server.find('u-pending-1')!['status'], 'rejected');
       expect(server.find('u-pending-1')!['status_reason'], 'Carte illisible');

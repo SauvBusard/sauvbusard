@@ -110,13 +110,23 @@ class _PendingScreenState extends ConsumerState<PendingScreen>
     final hasCard = ref.watch(
       currentUserProvider.select((u) => u?.membershipCard.isRequired ?? false),
     );
+    final rejected = ref.watch(
+      currentUserProvider.select((u) => u?.isRejected ?? false),
+    );
+    final reason = ref.watch(
+      currentUserProvider.select((u) => u?.statusReason),
+    );
     return PendingView(
+      rejected: rejected,
+      rejectedReason: reason,
+      onResubmit: () => context.push('/pending/resubmit'),
+      onLogout: () => ref.read(sessionProvider.notifier).logout(),
       welcome: _welcome,
       refreshing: _refreshing,
       onRefresh: () => _refresh(announce: true),
       onPullRefresh: _refresh,
       onCapture: () => context.push('/capture'),
-      cardBlock: hasCard ? const PendingCardBlock() : null,
+      cardBlock: hasCard && !rejected ? const PendingCardBlock() : null,
     );
   }
 }
@@ -130,7 +140,16 @@ class PendingView extends StatelessWidget {
     this.welcome = false,
     this.refreshing = false,
     this.cardBlock,
+    this.rejected = false,
+    this.rejectedReason,
+    this.onResubmit,
+    this.onLogout,
   });
+
+  final bool rejected;
+  final String? rejectedReason;
+  final VoidCallback? onResubmit;
+  final VoidCallback? onLogout;
 
   final bool welcome;
   final bool refreshing;
@@ -168,16 +187,60 @@ class PendingView extends StatelessWidget {
               const SizedBox(height: 20),
               QaId(
                 AuthKeys.pendingStatus,
-                child: AuthHeadline(t.auth.pending.title),
+                child: AuthHeadline(
+                  rejected ? t.auth.pending.rejected_title : t.auth.pending.title,
+                ),
               ),
               const SizedBox(height: 12),
               Text(
-                t.auth.pending.body,
+                rejected ? t.auth.pending.rejected_body : t.auth.pending.body,
                 style: sb.text.body.copyWith(color: c.inkMuted),
               ),
               const SizedBox(height: 20),
+              if (rejected) ...[
+                if (rejectedReason?.trim().isNotEmpty ?? false) ...[
+                  QaId(
+                    AuthKeys.pendingRejectedReason,
+                    child: SbCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            t.auth.pending.rejected_reason,
+                            style: sb.text.titleSmall,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(rejectedReason!, style: sb.text.body),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Text(
+                  t.auth.pending.rejected_hint,
+                  style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                ),
+                const SizedBox(height: 20),
+                SbButton(
+                  label: t.auth.pending.resubmit,
+                  expanded: true,
+                  leading: const Icon(Icons.edit_outlined),
+                  onPressed: onResubmit,
+                  qaKey: AuthKeys.pendingResubmit,
+                ),
+                const SizedBox(height: 12),
+                SbButton(
+                  label: t.auth.pending.logout,
+                  kind: SbButtonKind.outline,
+                  expanded: true,
+                  onPressed: onLogout,
+                  qaKey: AuthKeys.pendingLogout,
+                ),
+                const SizedBox(height: 20),
+              ],
               if (cardBlock != null) ...[cardBlock!, const SizedBox(height: 20)],
-              SbCard(
+              if (!rejected) SbCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/reference/codes.dart' as codes;
 import 'package:sauvbusard/core/ui/ui.dart';
 
+import 'package:sauvbusard/features/map/map_cluster.dart';
+
 import '../../core/ui/ui_test_support.dart';
 
 const _plan = Color(0xFFDDE6D3);
@@ -27,7 +29,7 @@ Widget _row(List<Widget> pins) => Padding(
 );
 
 Widget _sheet(bool photo) => SizedBox(
-  height: 300,
+  height: 560,
   child: DecoratedBox(
     decoration: BoxDecoration(
       color: photo ? null : _plan,
@@ -50,6 +52,20 @@ Widget _sheet(bool photo) => SizedBox(
           _row([
             for (final s in codes.nestStatuses)
               SbNestBadge(status: s, species: 'pygargus'),
+          ]),
+          _row([
+            for (final s in codes.species) SbMapGlyph(species: s),
+            const SbMapGlyph(species: 'pygargus', own: true),
+            const SbMapGlyph(species: 'cyaneus', unsynced: true),
+          ]),
+          _row([
+            for (final s in codes.nestStatuses)
+              SbMapGlyph(species: 'pygargus', nestStatus: s),
+            const MapClusterBubble(
+              count: 4,
+              distribution: {'pygargus': 3, 'cyaneus': 1},
+              nests: 1,
+            ),
           ]),
         ],
       ),

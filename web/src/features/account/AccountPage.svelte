@@ -12,6 +12,7 @@
   import TextField from '../../lib/ui/TextField.svelte';
   import CommuneCard from '../fielddays/CommuneCard.svelte';
   import CardSection from './CardSection.svelte';
+  import IdentitySection from './IdentitySection.svelte';
   import AccountLayout from './AccountLayout.svelte';
   import FormError from './FormError.svelte';
   import Section from './Section.svelte';
@@ -66,7 +67,7 @@
 <AccountLayout title="Profil" lead="Votre identité sur SauvBusard. Seuls le pseudonyme et le nom affiché sont visibles des autres membres.">
   {#if me}
     <form onsubmit={(e) => { e.preventDefault(); void save(); }}>
-      <Section title="Identité">
+      <Section title="Profil public">
         <FormError message={error} />
         <TextField
           label="Pseudonyme"
@@ -93,6 +94,8 @@
         </div>
       </Section>
     </form>
+
+    <IdentitySection />
 
     <CardSection />
 

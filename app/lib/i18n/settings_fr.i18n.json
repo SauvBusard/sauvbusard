@@ -29,7 +29,6 @@
   "section_security": "Sécurité",
   "section_community": "Communauté",
   "section_data": "Mes données",
-  "section_admin": "Administration",
   "section_help": "Aide",
   "public_profile": "Voir mon profil public",
   "public_profile_label": "Voir mon profil public",
@@ -145,7 +144,8 @@
       "role_changed_to": "Grade modifié : $role",
       "deletion_requested": "Suppression du compte demandée",
       "deletion_cancelled": "Suppression du compte annulée",
-      "content_moderated": "Un de vos contenus a été retiré par la modération"
+      "content_moderated": "Un de vos contenus a été retiré par la modération",
+      "registration_resubmitted": "Demande d'inscription renvoyée"
     },
     "reasons": {
       "inappropriate": "contenu choquant ou inapproprié",
@@ -289,5 +289,10 @@
     "test_error": "Le test n'a pas pu être envoyé. Vérifiez la connexion, puis réessayez.",
     "received": "Messages reçus",
     "received_hint": "Les messages des administrateurs des 90 derniers jours"
+  },
+  "identity": {
+    "title": "Identité (visible des administrateurs)",
+    "save": "Enregistrer",
+    "saved": "Identité enregistrée."
   }
 }

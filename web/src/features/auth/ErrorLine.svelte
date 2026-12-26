@@ -2,12 +2,12 @@
   import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
   import { TID } from './testids';
 
-  let { message }: { message: string | null } = $props();
+  let { message, testid = TID.error }: { message: string | null; testid?: string } = $props();
 </script>
 
 <div class="slot" aria-live="assertive">
   {#if message}
-    <p class="error" role="alert" data-testid={TID.error}><CircleAlertIcon size={16} strokeWidth={1.75} aria-hidden="true" />{message}</p>
+    <p class="error" role="alert" data-testid={testid}><CircleAlertIcon size={16} strokeWidth={1.75} aria-hidden="true" />{message}</p>
   {/if}
 </div>
 

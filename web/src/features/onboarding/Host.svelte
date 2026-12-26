@@ -30,7 +30,7 @@
 
   const viewer = $derived(viewerOf(session.me, !!session.gate));
   const env = $derived<Env | null>(viewer ? { viewer, compact: layout.compact } : null);
-  const shell = $derived(session.status === 'authenticated' && (session.gate === null || session.gate === 'pending'));
+  const shell = $derived(session.status === 'authenticated' && (session.gate === null || session.gate === 'pending' || session.gate === 'rejected'));
   const chapters = $derived(env ? CHAPTERS.filter((c) => allowed(c, env.viewer)) : []);
   const fresh = $derived(newChapters(onboarding.data, chapters));
   const facts = $derived({ totpEnabled: session.me?.totp_enabled === true, sql: gradeAtLeast(session.me, 'data_manager') });

@@ -36,11 +36,10 @@
     "group_commitments": "Vos engagements",
     "pseudonym": "Pseudonyme",
     "pseudonym_placeholder": "ex. busard_lorrain",
-    "pseudonym_hint": "Visible des autres bénévoles. Pas d'e-mail : il sert d'identifiant de connexion et reste visible.",
+    "pseudonym_hint": "Public : c'est le nom affiché sur vos observations.",
     "display_name": "Nom affiché (facultatif)",
     "password": "Mot de passe",
     "password_hint": "10 caractères minimum",
-    "password_min": "10 caractères minimum",
     "password_max": "128 caractères maximum",
     "password_ok": "Longueur suffisante",
     "note": "Mot de présentation (facultatif)",
@@ -69,7 +68,16 @@
     "card_preview_label": "Aperçu de votre carte d'adhérent",
     "card_too_small": "Image trop petite : photographiez la carte de plus près.",
     "card_unreadable": "Impossible de lire cette image. Essayez une autre photo.",
-    "submit_reason_card": "Ajoutez votre carte d'adhérent et cochez les deux engagements pour continuer"
+    "submit_reason_card": "Ajoutez votre carte d'adhérent et cochez les deux engagements pour continuer",
+    "first_name": "Prénom",
+    "last_name": "Nom",
+    "email": "Adresse e-mail",
+    "identity_help": "Visibles des seuls administrateurs, pour vous reconnaître comme adhérent. Aucun e-mail ne vous sera envoyé.",
+    "first_name_required": "Indiquez votre prénom.",
+    "last_name_required": "Indiquez votre nom.",
+    "email_invalid": "Adresse e-mail invalide.",
+    "email_taken": "Cette adresse e-mail est déjà utilisée par un autre compte.",
+    "name_max": "64 caractères maximum"
   },
   "recovery_codes": {
     "title": "Vos 10 codes de secours",
@@ -96,7 +104,14 @@
     "refresh": "Vérifier maintenant",
     "pull_hint": "Tirez vers le bas pour actualiser",
     "still_pending": "Votre compte n'est pas encore validé",
-    "welcome": "Bienvenue ! Votre compte est validé"
+    "welcome": "Bienvenue ! Votre compte est validé",
+    "rejected_title": "Demande refusée",
+    "rejected_body": "Un administrateur a refusé votre demande d'inscription.",
+    "rejected_reason": "Motif",
+    "rejected_hint": "Vous pouvez corriger vos informations et renvoyer votre demande. Sans renvoi, le compte est effacé 30 jours après le refus.",
+    "resubmit": "Modifier et renvoyer ma demande",
+    "logout": "Se déconnecter",
+    "resubmitted": "Demande renvoyée. Un administrateur va l'examiner."
   },
   "members_only": {
     "title": "Réservé aux membres validés",
@@ -210,5 +225,9 @@
       "network": "Pas de connexion au serveur. Réessayez quand le réseau revient.",
       "generic": "L'envoi de la carte a échoué. Réessayez dans un instant."
     }
+  },
+  "resubmit": {
+    "title": "Modifier ma demande",
+    "submit": "Renvoyer ma demande"
   }
 }

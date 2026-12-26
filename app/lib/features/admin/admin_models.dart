@@ -36,6 +36,10 @@ class AdminUser {
     required this.totpEnabled,
     required this.coordinatorSectorIds,
     required this.card,
+    this.firstName,
+    this.lastName,
+    this.email,
+    this.resubmittedAt,
   });
 
   factory AdminUser.fromJson(Map<String, dynamic> json) => AdminUser(
@@ -56,6 +60,10 @@ class AdminUser {
         id as String,
     ],
     card: AdminCard.fromJson(json['membership_card'] as Map<String, dynamic>?),
+    firstName: json['first_name'] as String?,
+    lastName: json['last_name'] as String?,
+    email: json['email'] as String?,
+    resubmittedAt: DateTime.tryParse(json['resubmitted_at'] as String? ?? ''),
   );
 
   final String id;
@@ -72,6 +80,20 @@ class AdminUser {
   final bool totpEnabled;
   final List<String> coordinatorSectorIds;
   final AdminCard card;
+  final String? firstName;
+  final String? lastName;
+  final String? email;
+  final DateTime? resubmittedAt;
+
+  String? get fullName {
+    final name = [firstName, lastName].whereType<String>().where((s) => s.isNotEmpty).join(' ');
+    return name.isEmpty ? null : name;
+  }
+
+  String? get identityLine {
+    final parts = [fullName, email].whereType<String>().where((s) => s.isNotEmpty);
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 
   int waitingDays(DateTime now) {
     final since = createdAt;

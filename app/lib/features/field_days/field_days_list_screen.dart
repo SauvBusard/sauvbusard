@@ -8,7 +8,6 @@ import '../../core/qa/qa_id.dart';
 import '../../core/sync/sync_service.dart' show fieldDayExistsCode;
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
-import '../nests/form_widgets.dart' show displayDate, parseIsoDate;
 import '../settings/settings_page.dart';
 import 'field_day_estimate.dart';
 import 'field_days_keys.dart';
@@ -135,7 +134,7 @@ class _DayRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = t.fieldDays;
     final sb = context.sb;
-    final parsed = parseIsoDate(day.day);
+    final parsed = SbFormat.parseIsoDate(day.day);
     final passenger = day.mode == 'carpool_passenger';
     final minutes = day.durationMin;
     final parts = [
@@ -150,7 +149,7 @@ class _DayRow extends StatelessWidget {
         SbListRow(
           qaKey: qaKey,
           leading: Icon(modeIcon(day.mode), color: sb.colors.inkMuted),
-          title: parsed == null ? day.day : displayDate.format(parsed),
+          title: parsed == null ? day.day : SbFormat.date(parsed),
           subtitle: parts.join(' · '),
           chevron: true,
           onTap: () => context.push('/settings/field-days/${day.id}'),

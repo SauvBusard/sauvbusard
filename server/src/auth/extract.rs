@@ -1,4 +1,4 @@
-use super::accounts::blocked_for;
+use super::accounts::session_blocked;
 use super::client_ip::resolve_client;
 use crate::app::AppState;
 use crate::domain::actor::{Actor, load_actor};
@@ -11,10 +11,11 @@ use serde::de::DeserializeOwned;
 use sqlx::Row;
 use std::net::SocketAddr;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 enum Gate {
     Active,
     Pending,
+    Rejected(Option<String>),
     Deletion,
 }
 
@@ -45,12 +46,12 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<(Actor, Gate), 
         .await?
         .ok_or_else(|| ApiError::unauthorized("unauthorized"))?;
     let row = sqlx::query(
-        "SELECT status, deletion_due_at, totp_enabled_at IS NOT NULL AS totp FROM users WHERE id = ?",
+        "SELECT status, status_reason, deletion_due_at, totp_enabled_at IS NOT NULL AS totp FROM users WHERE id = ?",
     )
     .bind(&actor.id)
     .fetch_one(&mut *conn)
     .await?;
-    if let Some(err) = blocked_for(&mut conn, &actor.id, &row.get::<String, _>("status")).await? {
+    if let Some(err) = session_blocked(&row.get::<String, _>("status")) {
         return Err(err);
     }
     let totp = row.get::<i64, _>("totp") == 1;
@@ -78,6 +79,8 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<(Actor, Gate), 
         Gate::Deletion
     } else if row.get::<String, _>("status") == "pending" {
         Gate::Pending
+    } else if row.get::<String, _>("status") == "rejected" {
+        Gate::Rejected(row.get("status_reason"))
     } else {
         Gate::Active
     };
@@ -90,6 +93,13 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<(Actor, Gate), 
 fn gate_error(gate: Gate) -> ApiError {
     match gate {
         Gate::Deletion => ApiError::forbidden("account_deletion_pending"),
+        Gate::Rejected(reason) => {
+            let err = ApiError::forbidden("account_rejected");
+            match reason.filter(|r| !r.trim().is_empty()) {
+                Some(r) => err.detail(r),
+                None => err,
+            }
+        }
         _ => ApiError::forbidden("account_pending"),
     }
 }

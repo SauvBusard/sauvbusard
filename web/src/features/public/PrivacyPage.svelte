@@ -34,7 +34,11 @@
   {/snippet}
   <h2>En bref</h2>
   <ul>
-    <li>Aucun email n’est demandé : votre identifiant est un pseudonyme.</li>
+    <li>
+      Votre identifiant est un pseudonyme, seul visible des autres membres. Pour vous reconnaître comme adhérent, l’inscription demande aussi votre prénom, votre nom
+      et une adresse e-mail : seuls vous et les administrateurs les voient, ils ne sont jamais publiés ni exportés, vous pouvez les corriger dans Compte &gt; Profil et ils
+      sont effacés avec votre compte. Aucun e-mail ne vous est envoyé.
+    </li>
     <li>Aucun traceur, aucune mesure d’audience, aucun cookie publicitaire. Le seul cookie est celui de la session (technique, nécessaire).</li>
     <li>
       Les positions des nids et des observations sont exactes et réservées aux membres vérifiés : chaque compte est validé par un administrateur avec la

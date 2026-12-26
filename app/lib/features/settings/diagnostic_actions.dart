@@ -31,11 +31,7 @@ Future<String> diagnosticReportText(WidgetRef ref) async {
   );
 }
 
-String diagnosticFilename(DateTime now) {
-  String two(int v) => v.toString().padLeft(2, '0');
-  final utc = now.toUtc();
-  return 'sauvbusard-diagnostic-${utc.year}${two(utc.month)}${two(utc.day)}-${two(utc.hour)}${two(utc.minute)}.txt';
-}
+String diagnosticFilename(DateTime now) => 'sauvbusard-diagnostic-${SbFormat.fileStamp(now)}.txt';
 
 Future<void> exportDiagnostic(BuildContext context, WidgetRef ref) async {
   final text = await diagnosticReportText(ref);

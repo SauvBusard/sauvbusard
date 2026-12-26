@@ -53,10 +53,18 @@ Map<String, Object?> userOf(
   String? note,
   String? reason,
   bool stored = true,
+  String? firstName,
+  String? lastName,
+  String? email,
+  String? resubmittedAt,
 }) => {
   'id': id,
   'pseudonym': pseudonym,
   'display_name': null,
+  'first_name': firstName,
+  'last_name': lastName,
+  'email': email,
+  'resubmitted_at': resubmittedAt,
   'role': role,
   'status': status,
   'status_reason': reason,
@@ -85,7 +93,15 @@ final cardBytes = Uint8List.fromList(const [
 class AdminServer {
   AdminServer() {
     users = [
-      userOf('u-pending-1', 'obs_attente', note: 'Bénévole fictif du groupe local'),
+      userOf(
+        'u-pending-1',
+        'obs_attente',
+        note: 'Bénévole fictif du groupe local',
+        firstName: 'Alice',
+        lastName: 'Fictive',
+        email: 'alice@example.test',
+        resubmittedAt: '2026-12-21T09:00:00Z',
+      ),
       userOf('u-pending-2', 'obs_sans_carte', card: 'missing'),
       userOf('u-active', 'obs_alice', status: 'active', card: 'verified'),
       userOf('u-suspended', 'obs_suspendu', status: 'suspended', reason: 'Test'),

@@ -6,7 +6,7 @@
   import { problemMessage } from '../../lib/session/problem';
   import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
   import { onMount, tick, untrack } from 'svelte';
-  import { navigate } from '../../app/router.svelte';
+  import { href, navigate } from '../../app/router.svelte';
   import { api, ApiError } from '../../lib/api';
   import { invalidate, reportStale } from '../../lib/data';
   import { installLeaveGuard, MediaQueue, MediaDropzone, remainingFor } from '../../lib/media';
@@ -41,6 +41,7 @@
     isSensitive,
     lastOf,
     loadLast,
+    nestLink,
     nextAfterSave,
     normalizedRecord,
     orderedErrors,
@@ -374,6 +375,9 @@
           <Combobox label="Espèce" bind:value={draft.species} options={speciesOptions} required error={errors.species} testid={TID.obs.species} help="Tapez les premières lettres, puis Entrée." />
           <RadioGroup label="Sexe / âge" bind:value={draft.sex} options={toOptions(ref.sexes)} required size="sm" error={errors.sex} testid={TID.obs.sex} />
           <BreedingPicker label="Comportement" bind:value={draft.breeding} required error={errors.breeding} testid={TID.obs.behaviour} />
+          {#if !editing}
+            <p class="nestlink">Vous avez trouvé un nid ? <a href={href(nestLink(draft))} target="_blank" rel="noopener" data-testid={TID.obs.nestLink}>Créer une fiche nid</a></p>
+          {/if}
           {#if sensitive}
             <p class="hint" role="status" data-testid={TID.obs.sensitiveHint}>Observation sensible : ne diffusez pas sa localisation en dehors de l’association</p>
           {/if}
@@ -459,6 +463,11 @@
   }
   .two.align {
     align-items: end;
+  }
+  .nestlink {
+    margin: 0;
+    font: var(--text-sm);
+    color: var(--text-muted);
   }
   .hint {
     margin: 0;

@@ -106,6 +106,9 @@ class ApiClient {
     required String password,
     required String policyVersion,
     required String termsVersion,
+    required String firstName,
+    required String lastName,
+    required String email,
     String? displayName,
     String? note,
   }) {
@@ -124,6 +127,9 @@ class ApiClient {
         'password': password,
         'accepted_privacy_policy_version': policyVersion,
         'accepted_terms_version': termsVersion,
+        'first_name': firstName,
+        'last_name': lastName,
+        'email': email,
         if (displayName != null && displayName.isNotEmpty)
           'display_name': displayName,
         if (note != null && note.isNotEmpty) 'registration_note': note,
@@ -188,6 +194,28 @@ class ApiClient {
       (d) => Me.fromJson(d as Map<String, dynamic>),
     );
     return response;
+  }
+
+  Future<Me> resubmitRegistration({
+    required String firstName,
+    required String lastName,
+    required String email,
+    String? pseudonym,
+    String? displayName,
+    String? note,
+  }) {
+    return post(
+      '/me/registration',
+      (d) => Me.fromJson(d as Map<String, dynamic>),
+      body: {
+        'first_name': firstName,
+        'last_name': lastName,
+        'email': email,
+        'pseudonym': ?pseudonym,
+        'display_name': (displayName == null || displayName.isEmpty) ? null : displayName,
+        'registration_note': (note == null || note.isEmpty) ? null : note,
+      },
+    );
   }
 
   Future<void> giveConsent(String version) {

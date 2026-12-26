@@ -22,6 +22,15 @@ void main() {
       await waitFor(tester, byQa('auth.register.screen'));
     });
 
+    await qaStep(tester, 'P01.02b', 'Saisir prénom, nom et une adresse e-mail invalide puis valide', () async {
+      await enterQa(tester, 'auth.register.first_name', 'Prénom');
+      await enterQa(tester, 'auth.register.last_name', 'Fictif');
+      await enterQa(tester, 'auth.register.email', 'pas-une-adresse');
+      await expectTextIn(tester, 'auth.register.email.error', contains('Adresse e-mail invalide.'));
+      await enterQa(tester, 'auth.register.email', '$pseudonym@example.test');
+      await waitGone(tester, byQa('auth.register.email.error'));
+    });
+
     await qaStep(tester, 'P01.03', 'Saisir pseudonyme et mot de passe trop court', () async {
       await enterQa(tester, 'auth.register.pseudonym', pseudonym);
       await enterQa(tester, 'auth.register.password', 'court');
@@ -79,6 +88,9 @@ void main() {
     await qaStep(tester, 'P01.08', 'Se déconnecter puis réinscrire le même pseudonyme', () async {
       await logoutViaSettings(tester);
       await tapQa(tester, 'auth.login.to_register');
+      await enterQa(tester, 'auth.register.first_name', 'Prénom');
+      await enterQa(tester, 'auth.register.last_name', 'Fictif');
+      await enterQa(tester, 'auth.register.email', '${pseudonym}_bis@example.test');
       await enterQa(tester, 'auth.register.pseudonym', pseudonym);
       await enterQa(tester, 'auth.register.password', qaPassword);
       await revealQa(tester, 'auth.register.card.camera');

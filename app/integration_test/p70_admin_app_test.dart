@@ -20,8 +20,7 @@ void main() {
     }
 
     Future<void> openAdmin() async {
-      await tapQa(tester, 'shell.nav.settings');
-      await tapQa(tester, 'settings.admin');
+      await tapQa(tester, 'shell.nav.admin');
       await waitFor(tester, byQa('admin.screen'));
     }
 
@@ -31,8 +30,8 @@ void main() {
       await waitFor(tester, byQa('admin.user.screen'));
     }
 
-    Future<void> backToSettings() async {
-      for (var i = 0; i < 6 && byQa('settings.logout').evaluate().isEmpty; i++) {
+    Future<void> backToAdminHome() async {
+      for (var i = 0; i < 6 && byQa('admin.screen').evaluate().isEmpty; i++) {
         await goBack(tester);
       }
     }
@@ -51,6 +50,7 @@ void main() {
         json: {
           'pseudonym': noCard,
           'password': qaPassword,
+          ...qaIdentity(noCard),
           'accepted_privacy_policy_version': ref['privacy_policy_version'],
           'accepted_terms_version': ref['terms_version'],
         },
@@ -68,15 +68,15 @@ void main() {
       await expectTextIn(tester, 'admin.gate', contains('Double authentification requise'));
       await expectTextIn(tester, 'admin.gate.action', equals('Activer maintenant'));
       await expectAbsent(tester, 'admin.validations');
-      await backToSettings();
+      await tapQa(tester, 'shell.nav.settings');
       await logoutViaSettings(tester);
     });
 
-    await qaStep(tester, 'P70.03', 'Observateur : aucune entrée Administration', () async {
+    await qaStep(tester, 'P70.03', 'Observateur : aucun onglet Admin', () async {
       await loginAs(tester, 'obs_alice');
+      await waitFor(tester, byQa('shell.nav.map'));
+      await expectAbsent(tester, 'shell.nav.admin');
       await tapQa(tester, 'shell.nav.settings');
-      await revealQa(tester, 'settings.logout');
-      await expectAbsent(tester, 'settings.admin');
       await logoutViaSettings(tester);
     });
 
@@ -85,6 +85,9 @@ void main() {
       await openAdmin();
       await waitFor(tester, byQa('admin.validations.count'));
       await expectTextIn(tester, 'admin.validations.count', matches(RegExp(r'^\d+$')));
+      await revealQa(tester, 'admin.reports');
+      await revealQa(tester, 'admin.users');
+      await revealQa(tester, 'admin.messages');
     });
 
     await qaStep(tester, 'P70.05', 'Validations : comptes en attente et état de la carte', () async {
@@ -109,6 +112,10 @@ void main() {
     await qaStep(tester, 'P70.07', 'Fiche d\'un compte avec carte : note, état et image', () async {
       await openUser('admin.validations.row', approved);
       await expectTextIn(tester, 'admin.user.status', equals('En attente'));
+      await expectTextIn(tester, 'admin.user.identity', contains('Identité'));
+      await expectTextIn(tester, 'admin.user.first_name', equals('Prénom : Prénom'));
+      await expectTextIn(tester, 'admin.user.last_name', equals('Nom : Fictif'));
+      await expectTextIn(tester, 'admin.user.email', equals('E-mail : ${approved.toLowerCase()}@example.test'));
       await expectTextIn(tester, 'admin.user.card', contains('Carte reçue le'));
       await tapQa(tester, 'admin.user.card.view');
       await waitFor(tester, byQa('admin.card.image'));
@@ -140,7 +147,9 @@ void main() {
       await openUser('admin.validations.row', rejected);
       await tapQa(tester, 'admin.user.reject');
       await waitFor(tester, byQa('admin.reason.field'));
+      expect(await enabled(tester, 'admin.reason.confirm'), isFalse);
       await enterQa(tester, 'admin.reason.field', 'Carte illisible');
+      expect(await enabled(tester, 'admin.reason.confirm'), isTrue);
       await tapQa(tester, 'admin.reason.confirm');
       await expectTextIn(tester, 'admin.user.status', equals('Refusé'));
       final view = await adminView(rejected);
@@ -155,7 +164,7 @@ void main() {
       await goBack(tester);
       await tapQa(tester, 'admin.users');
       await waitFor(tester, byQa('admin.users.screen'));
-      await enterQa(tester, 'admin.users.search', approved);
+      await enterQa(tester, 'admin.users.search', '${approved.toLowerCase()}@example');
       await waitFor(tester, byQa('admin.users.row.${await userIdOf(tester, approved)}'));
       await waitGone(tester, byQa('admin.users.row.${await userIdOf(tester, noCard)}'));
       await openUser('admin.users.row', approved);
@@ -215,7 +224,7 @@ void main() {
       await waitFor(tester, byQa('admin.user.screen'));
       await expectAbsent(tester, 'admin.user.suspend');
       await expectAbsent(tester, 'admin.role.save');
-      await backToSettings();
+      await backToAdminHome();
     });
     qaFinish();
   });

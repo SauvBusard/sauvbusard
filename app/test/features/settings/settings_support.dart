@@ -56,6 +56,7 @@ class FakeServer {
   String password = 'Busard-QA-2026!';
   String goodCode = '123456';
   bool pseudonymTaken = false;
+  bool emailTaken = false;
   bool lastAdmin = false;
   bool offline = false;
   Map<String, Object?> reference = {};
@@ -84,12 +85,10 @@ class FakeServer {
       case ('PATCH', '/me'):
         final patch = data as Map;
         if (pseudonymTaken) return (status: 409, body: problem(409, 'pseudonym_taken'));
-        user = Me.fromJson({
-          ...user.toJson(),
-          'pseudonym': patch['pseudonym'],
-          'display_name': patch['display_name'],
-          'national_volunteer_id': patch['national_volunteer_id'],
-        });
+        if (emailTaken && patch.containsKey('email')) {
+          return (status: 409, body: problem(409, 'email_taken'));
+        }
+        user = Me.fromJson({...user.toJson(), ...patch.cast<String, dynamic>()});
         return (status: 200, body: meJson());
       case ('POST', '/me/2fa/setup'):
         if ((data as Map)['password'] != password) {

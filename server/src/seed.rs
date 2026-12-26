@@ -186,6 +186,18 @@ pub async fn run_in(state: &AppState, doc: &Value, base: &Path) -> Result<String
                 .await
                 .map_err(|x| e(id, x.to_string()))?;
         }
+        for col in ["first_name", "last_name", "email"] {
+            if let Some(v) = u.get(col).and_then(Value::as_str) {
+                sqlx::query(sqlx::AssertSqlSafe(format!(
+                    "UPDATE users SET {col} = ? WHERE id = ?"
+                )))
+                .bind(v)
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|x| e(id, x.to_string()))?;
+            }
+        }
         if u.get("staff").and_then(Value::as_bool) == Some(true) {
             sqlx::query("UPDATE users SET staff = 1 WHERE id = ?")
                 .bind(id)

@@ -25,6 +25,8 @@ abstract final class ShellKeys {
   static const navMine = 'shell.nav.mine';
   static const navNests = 'shell.nav.nests';
   static const navStats = 'shell.nav.stats';
+  static const navAdmin = 'shell.nav.admin';
+  static const navAdminBadge = 'shell.nav.admin.badge';
   static const navSettings = 'shell.nav.settings';
   static const navHome = 'pending.screen';
   static const offlineBanner = SyncChipKeys.offlineBanner;
@@ -40,6 +42,7 @@ abstract final class ShellKeys {
 }
 
 const _tabPaths = ['/map', '/mine', '/nests', '/stats'];
+const _adminPath = '/admin';
 
 enum ShellChrome { tab, detail, fullscreen }
 
@@ -49,7 +52,7 @@ final _fullscreenPaths = RegExp(
 
 ShellChrome chromeFor(String location) {
   if (_fullscreenPaths.hasMatch(location)) return ShellChrome.fullscreen;
-  if (_tabPaths.contains(location) || location == '/pending') {
+  if (_tabPaths.contains(location) || location == '/pending' || location == _adminPath) {
     return ShellChrome.tab;
   }
   return ShellChrome.detail;
@@ -61,6 +64,9 @@ int? tabIndexFor(String location) {
   }
   for (var i = 0; i < _tabPaths.length; i++) {
     if (location.startsWith(_tabPaths[i])) return i;
+  }
+  if (location == _adminPath || location.startsWith('$_adminPath/')) {
+    return _tabPaths.length;
   }
   return null;
 }
@@ -119,7 +125,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     });
   }
 
-  List<SbNavItem> _items(bool pending) => pending
+  List<SbNavItem> _items(bool pending, {int adminBadge = -1}) => pending
       ? [
           SbNavItem(
             label: t.shell.nav.home,
@@ -156,6 +162,18 @@ class _AppShellState extends ConsumerState<AppShell> {
             icon: Icons.bar_chart_rounded,
             qaKey: ShellKeys.navStats,
           ),
+          if (adminBadge >= 0)
+            SbNavItem(
+              label: t.shell.nav.admin,
+              semanticLabel: adminBadge > 0
+                  ? t.shell.nav.admin_badge(count: adminBadge)
+                  : null,
+              icon: Icons.admin_panel_settings_outlined,
+              selectedIcon: Icons.admin_panel_settings_rounded,
+              qaKey: ShellKeys.navAdmin,
+              badgeCount: adminBadge,
+              badgeQaKey: ShellKeys.navAdminBadge,
+            ),
         ];
 
   SbNotice? _adminNotice(Me? user) {
@@ -239,8 +257,14 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     final selected = tabIndexFor(widget.location);
     final pendingAccount = widget.pendingAccount || (user?.isPending ?? false);
-    final items = _items(pendingAccount);
-    final paths = pendingAccount ? const ['/pending', '/mine'] : _tabPaths;
+    final showAdmin = !pendingAccount && (user?.isAdmin ?? false);
+    final items = _items(
+      pendingAccount,
+      adminBadge: showAdmin ? (user?.pendingApprovals ?? 0) + (user?.openReports ?? 0) : -1,
+    );
+    final paths = pendingAccount
+        ? const ['/pending', '/mine']
+        : [..._tabPaths, if (showAdmin) _adminPath];
 
     final chrome = chromeFor(widget.location);
 

@@ -15,7 +15,12 @@ Future<MapItem?> showMapStackSheet(
 }) {
   return showSbSheet<MapItem>(
     context: context,
-    title: t.map.stack.title(count: group.items.length),
+    title: group.nestCount == 0
+        ? t.map.stack.title(count: group.items.length)
+        : t.map.stack.title_with_nests(
+            count: group.items.length,
+            nests: group.nestCount,
+          ),
     builder: (sheetContext) => QaId(
       MapKeys.stackSheet,
       child: Column(

@@ -11,7 +11,6 @@ import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
-import '../nests/form_widgets.dart' show displayDate, isoDate, parseIsoDate;
 import '../settings/settings_page.dart' show leaveTo;
 import 'field_day_estimate.dart';
 import 'field_days_keys.dart';
@@ -34,7 +33,7 @@ class _FieldDayFormScreenState extends ConsumerState<FieldDayFormScreen> {
   final _km = TextEditingController();
   final _duration = TextEditingController();
   final _notes = TextEditingController();
-  late String _day = widget.initialDay ?? localDay(ref.read(clockProvider).now());
+  late String _day = widget.initialDay ?? SbFormat.localDay(ref.read(clockProvider).now());
   String _mode = 'car';
   String? _sectorId;
   FieldDay? _existing;
@@ -85,11 +84,11 @@ class _FieldDayFormScreenState extends ConsumerState<FieldDayFormScreen> {
   List<String> _errors(List<FieldDay> days) {
     final f = t.fieldDays.form;
     final today = ref.read(clockProvider).now().toLocal();
-    final limit = isoDate(DateTime(today.year, today.month, today.day + 1));
-    final parsed = parseIsoDate(_day);
+    final limit = SbFormat.isoDate(DateTime(today.year, today.month, today.day + 1));
+    final parsed = SbFormat.parseIsoDate(_day);
     final clash = days.any((d) => d.day == _day && d.id != widget.id);
     return [
-      if (clash && parsed != null) f.duplicate(date: displayDate.format(parsed)),
+      if (clash && parsed != null) f.duplicate(date: SbFormat.date(parsed)),
       if (_day.compareTo(limit) > 0) f.day_invalid,
       if (_kmValue == null) f.km_invalid,
       if (!parseHoursToMinutes(_duration.text).valid) f.duration_invalid,
@@ -99,7 +98,7 @@ class _FieldDayFormScreenState extends ConsumerState<FieldDayFormScreen> {
 
   Future<void> _pickDay() async {
     final now = ref.read(clockProvider).now();
-    final current = parseIsoDate(_day) ?? now;
+    final current = SbFormat.parseIsoDate(_day) ?? now;
     final date = await showDatePicker(
       context: context,
       initialDate: current,
@@ -108,7 +107,7 @@ class _FieldDayFormScreenState extends ConsumerState<FieldDayFormScreen> {
       initialEntryMode: DatePickerEntryMode.input,
       helpText: t.fieldDays.form.day,
     );
-    if (date != null && mounted) setState(() => _day = isoDate(date));
+    if (date != null && mounted) setState(() => _day = SbFormat.isoDate(date));
   }
 
   Future<void> _pickSector(List<SectorOption> options) async {
@@ -243,7 +242,7 @@ class _FieldDayFormScreenState extends ConsumerState<FieldDayFormScreen> {
         ? null
         : estimateFieldDay(activity.points, _day, home: homeOf(user));
     final errors = _errors(days);
-    final parsedDay = parseIsoDate(_day);
+    final parsedDay = SbFormat.parseIsoDate(_day);
     final sectorName = _sectorId == null
         ? f.sector_auto
         : sectors.where((o) => o.id == _sectorId).map((o) => o.name).firstOrNull ??
@@ -258,7 +257,7 @@ class _FieldDayFormScreenState extends ConsumerState<FieldDayFormScreen> {
             SbPickerField(
               qaKey: FieldDaysKeys.formDay,
               label: f.day,
-              value: parsedDay == null ? _day : displayDate.format(parsedDay),
+              value: parsedDay == null ? _day : SbFormat.date(parsedDay),
               leading: const Icon(Icons.event_rounded),
               onTap: _pickDay,
             ),

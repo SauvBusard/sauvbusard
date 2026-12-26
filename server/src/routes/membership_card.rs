@@ -102,6 +102,12 @@ pub async fn put_mine(
             .bind(&actor.id)
             .fetch_one(&state.pool)
             .await?;
+    if let Some(err) =
+        crate::auth::accounts::blocked_for(&mut *state.pool.acquire().await?, &actor.id, &status)
+            .await?
+    {
+        return Err(err);
+    }
     expected(&status, &card_state)?;
     let form = read_form(mp, &[("file", PHOTO_MAX_BYTES)]).await?;
     let Some(file) = form.files.get("file").cloned() else {

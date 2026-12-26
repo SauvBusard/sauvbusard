@@ -7,6 +7,8 @@ import '../../i18n/strings.g.dart';
 import '../glossary/glossary_data.dart';
 import 'capture_keys.dart';
 
+const nestBreedingIndices = <int>{6, 7, 8};
+
 class BreedingPicker extends StatelessWidget {
   const BreedingPicker({
     super.key,
@@ -99,7 +101,8 @@ Future<int?> showBreedingSheet(
                 ),
               ),
               for (final index in codes.breedingIndices)
-                if (breedingGroupOf(index) == group)
+                if (breedingGroupOf(index) == group &&
+                    (!nestBreedingIndices.contains(index) || index == selected))
                   _Row(
                     index: index,
                     selected: index == selected,

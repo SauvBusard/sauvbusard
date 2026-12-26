@@ -44,6 +44,9 @@ class Me {
     this.staff = false,
     this.homeCommune,
     this.nationalVolunteerId,
+    this.firstName,
+    this.lastName,
+    this.email,
   });
 
   factory Me.fromJson(Map<String, dynamic> json) => Me(
@@ -77,6 +80,9 @@ class Me {
         staff: json['staff'] as bool? ?? false,
         homeCommune: HomeCommune.tryParse(json['home_commune']),
         nationalVolunteerId: json['national_volunteer_id'] as String?,
+        firstName: json['first_name'] as String?,
+        lastName: json['last_name'] as String?,
+        email: json['email'] as String?,
       );
 
   final String id;
@@ -102,6 +108,9 @@ class Me {
   final bool staff;
   final HomeCommune? homeCommune;
   final String? nationalVolunteerId;
+  final String? firstName;
+  final String? lastName;
+  final String? email;
 
   int get gradeRank => gradeRankOf(role);
   bool get isAdmin => role == 'admin';
@@ -109,7 +118,8 @@ class Me {
   bool get isContentManager => isDataManager && mfaSession;
   bool get isSectorResponsible =>
       gradeRank >= 2 && coordinatorSectorIds.isNotEmpty;
-  bool get isPending => status == AccountStatus.pending;
+  bool get isPending => status == AccountStatus.pending || isRejected;
+  bool get isRejected => status == AccountStatus.rejected;
   bool get deletionPending => deletionDueAt != null;
 
   Me copyWith({
@@ -151,6 +161,9 @@ class Me {
         staff: staff,
         homeCommune: clearHomeCommune ? null : (homeCommune ?? this.homeCommune),
         nationalVolunteerId: nationalVolunteerId,
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
       );
 
   Map<String, dynamic> toJson() => {
@@ -177,6 +190,9 @@ class Me {
         'staff': staff,
         'home_commune': homeCommune?.toJson(),
         'national_volunteer_id': nationalVolunteerId,
+        'first_name': firstName,
+        'last_name': lastName,
+        'email': email,
       };
 }
 

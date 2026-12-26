@@ -38,6 +38,7 @@
     "unknown": "Indét."
   },
   "behaviour": "Comportement",
+  "create_nest": "Vous avez trouvé un nid ? Créer une fiche nid",
   "behaviour_sheet_title": "Comportement observé",
   "behaviour_semantic": "$label, indice $index",
   "behaviour_semantic_sensitive": "$label, indice $index, observation sensible",

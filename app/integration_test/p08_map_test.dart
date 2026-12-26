@@ -35,8 +35,6 @@ SbPressable _pressable(WidgetTester tester, String key) =>
 
 String semanticsLabelOf(WidgetTester tester, String key) => _pressable(tester, key).semanticLabel ?? '';
 
-bool isSelectedQa(WidgetTester tester, String key) => _pressable(tester, key).selected ?? false;
-
 void main() {
   initBinding();
 
@@ -71,7 +69,8 @@ void main() {
         await revealQa(tester, 'map.layer.nest_status.$status');
       }
       expect(byQa('map.layer.blur_cells'), findsNothing);
-      expect(byQa('map.layer.sectors'), findsNothing);
+      await revealQa(tester, 'map.filter.period.all');
+      await revealQa(tester, 'map.layer.sectors');
       for (final status in ['Nid supposé', 'Nid localisé', 'Protégé', 'Nid en échec']) {
         expect(find.descendant(of: byQa('map.legend.panel'), matching: find.textContaining(status)), findsWidgets, reason: status);
       }
@@ -80,7 +79,7 @@ void main() {
       for (final label in ['Busard cendré', 'Busard Saint-Martin', 'Busard des roseaux', 'Busard pâle', 'Busard de Maillard', 'Busard indéterminé']) {
         expect(legend, contains(label));
       }
-      for (final symbol in ['Symboles', 'poussin dans son nid', 'Point jaune', 'pas encore envoyée']) {
+      for (final symbol in ['Symboles', 'une coupe de nid', 'Point jaune', 'pas encore envoyée']) {
         expect(legend, contains(symbol));
       }
 
@@ -99,22 +98,19 @@ void main() {
       await countsAfter(tester, (c) => c.nests == protectedNests);
     });
 
-    await qaStep(tester, 'P08.05', 'Calques : activer Secteurs', () async {
+    await qaStep(tester, 'P08.05', 'Légende : activer Secteurs', () async {
+      await tapQa(tester, 'map.layer.sectors');
+      await tester.pump(const Duration(milliseconds: 500));
       await tapQa(tester, 'map.legend.close');
       await waitGone(tester, byQa('map.legend.panel'));
       await waitFor(tester, byQa('map.legend.toggle'));
-      await tapQa(tester, 'map.layers');
-      await waitFor(tester, byQa('map.layers.sheet'));
-      await expectTextIn(tester, 'map.layers.sheet', contains('Détails de la carte'));
-      await tapQa(tester, 'map.layer.sectors');
-      await tester.pump(const Duration(milliseconds: 500));
-      await tapQa(tester, 'map.layers.close');
-      await waitGone(tester, byQa('map.layers.sheet'));
       await zoomMap(tester, -1);
       expect(find.text('Secteur Nord (test)'), findsWidgets);
     });
 
     await qaStep(tester, 'P08.06', 'Filtres de période', () async {
+      await tapQa(tester, 'map.legend.toggle');
+      await waitFor(tester, byQa('map.legend.panel'));
       var previous = counts(tester);
       await tapQa(tester, 'map.filter.period.30d');
       final d30 = await countsAfter(tester, (c) => c != previous);
@@ -125,31 +121,26 @@ void main() {
       await pickDate(tester, 'map.filter.date_from', '01/05/2026');
       await pickDate(tester, 'map.filter.date_to', '31/05/2026');
       await countsAfter(tester, (c) => c != previous);
+      await tapQa(tester, 'map.legend.close');
+      await waitGone(tester, byQa('map.legend.panel'));
     });
 
-    await qaStep(tester, 'P08.07', 'Fond Photo en un appui, Plan en deux depuis Calques', () async {
+    await qaStep(tester, 'P08.07', 'Fond Photo puis Plan en un appui', () async {
       expect(semanticsLabelOf(tester, 'map.layers.quick'), contains('Photo aérienne'));
       await tapQa(tester, 'map.layers.quick');
       await waitFor(tester, find.byKey(const ValueKey(Basemap.ortho)));
       expect(semanticsLabelOf(tester, 'map.layers.quick'), contains('Plan'));
-      await tapQa(tester, 'map.layers');
-      await waitFor(tester, byQa('map.layers.sheet'));
-      expect(isSelectedQa(tester, 'map.layers.option.ortho'), isTrue);
-      expect(isSelectedQa(tester, 'map.layers.option.plan'), isFalse);
-      await tapQa(tester, 'map.layers.option.plan');
+      await tapQa(tester, 'map.layers.quick');
       await waitFor(tester, find.byKey(const ValueKey(Basemap.plan)));
-      expect(isSelectedQa(tester, 'map.layers.option.plan'), isTrue);
-      await tapQa(tester, 'map.layers.close');
-      await waitGone(tester, byQa('map.layers.sheet'));
       await waitFor(tester, byQa('map.view'));
     });
 
     await qaStep(tester, 'P08.08', 'Appuyer OBS_BRUNO_PUBLIC', () async {
       await tapQa(tester, 'map.legend.toggle');
       await tapQa(tester, 'map.layer.species.pygargus');
+      await tapQa(tester, 'map.filter.period.all');
       await tapQa(tester, 'map.legend.close');
       await waitGone(tester, byQa('map.legend.panel'));
-      await tapQa(tester, 'map.filter.period.all');
       await selectMarkerOnMap(tester, ids['OBS_BRUNO_PUBLIC']!, const LatLng(48.699, 5.905));
       final popup = textIn(tester, 'map.popup');
       expect(popup, contains('Busard cendré'));

@@ -11,6 +11,7 @@ import '../../i18n/strings.g.dart';
 import '../map/map_providers.dart' show newMarkerProvider;
 import '../onboarding/onboarding_controller.dart';
 import '../onboarding/onboarding_keys.dart';
+import '../nests/nest_form_screen.dart' show NestPrefill;
 import 'breeding_picker.dart';
 import 'capture_controller.dart';
 import 'capture_keys.dart';
@@ -107,6 +108,18 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     }
   }
 
+  void _createNest(CaptureFormState state) {
+    context.push(
+      '/nests/new',
+      extra: NestPrefill(
+        species: state.species,
+        lat: state.lat,
+        lon: state.lon,
+        foundOn: state.observedAt,
+      ),
+    );
+  }
+
   Future<void> _save() async {
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -115,7 +128,10 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       announce(context, t.tutorial.practice.done);
       messenger.showSnackBar(
         SnackBar(
-          content: sbQa(OnboardingKeys.practiceDone, Text(t.tutorial.practice.done)),
+          content: sbQa(
+            OnboardingKeys.practiceDone,
+            Text(t.tutorial.practice.done),
+          ),
           persist: false,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         ),
@@ -369,6 +385,17 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             value: state.breedingIndex,
             onChanged: _setBreeding,
           ),
+          if (!_practice) ...[
+            const SizedBox(height: 8),
+            SbButton(
+              label: t.capture.create_nest,
+              kind: SbButtonKind.text,
+              expanded: true,
+              leading: const Icon(Icons.egg_alt_outlined),
+              qaKey: CaptureKeys.createNest,
+              onPressed: () => _createNest(state),
+            ),
+          ],
           _Reveal(
             child: state.sensitive
                 ? Padding(
@@ -524,7 +551,6 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       iconColor: context.sb.speciesColor(code),
     );
   }
-
 }
 
 class _DateChip extends StatelessWidget {

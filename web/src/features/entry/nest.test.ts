@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyNest, orderedNestErrors, toNestInput, validateNest } from './nest';
+import { emptyNest, nestPrefill, orderedNestErrors, toNestInput, validateNest } from './nest';
 
 const now = new Date('2026-06-15T10:00:00Z');
 
@@ -30,5 +30,14 @@ describe('nest draft', () => {
     expect(input).toMatchObject({ id: 'n1', lat: 48.7, lon: 5.9, local_code: null, drone_flights: 0, protection_moves: [], farmer_agreement: 'pending', season_year: 2026 });
     expect('farmer_contact' in input).toBe(false);
     expect(toNestInput({ ...d, farmerContact: ' Contact fictif ' }, { id: 'n1' }, now).farmer_contact).toBe('Contact fictif');
+  });
+});
+
+describe('nestPrefill', () => {
+  it('reads species, position and date from the URL', () => {
+    expect(nestPrefill('?espece=pygargus&lat=48.68&lon=5.89&date=2026-06-14', now)).toEqual({ species: 'pygargus', position: { lat: 48.68, lon: 5.89 }, nestFoundOn: '2026-06-14', season: 2026 });
+  });
+  it('ignores invalid values', () => {
+    expect(nestPrefill('?espece=A;b&lat=200&lon=5&date=hier', now)).toEqual({});
   });
 });

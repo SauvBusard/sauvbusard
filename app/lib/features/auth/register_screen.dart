@@ -15,6 +15,7 @@ import 'auth_errors.dart';
 import 'auth_keys.dart';
 import 'auth_layout.dart';
 import 'auth_widgets.dart';
+import 'identity_fields.dart';
 import 'membership_card_upload.dart';
 import 'register_card_group.dart';
 
@@ -32,6 +33,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _displayName = TextEditingController();
   final _password = TextEditingController();
   final _note = TextEditingController();
+  final _identity = IdentityControllers();
   bool _policy = false;
   bool _rules = false;
   bool _busy = false;
@@ -45,6 +47,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _displayName.dispose();
     _password.dispose();
     _note.dispose();
+    _identity.dispose();
     super.dispose();
   }
 
@@ -63,12 +66,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (value.isEmpty) {
       return _submitted ? t.auth.register.password_required : null;
     }
-    if (value.length < 10) return t.auth.register.password_min;
+    if (value.length < 10) return t.auth.register.password_hint;
     if (value.length > 128) return t.auth.register.password_max;
     return null;
   }
 
   bool get _valid =>
+      _identity.valid &&
       _pseudonymPattern.hasMatch(_pseudonym.text) &&
       _password.text.length >= 10 &&
       _password.text.length <= 128;
@@ -78,6 +82,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       .register(
         pseudonym: _pseudonym.text,
         password: _password.text,
+        firstName: _identity.firstName.text.trim(),
+        lastName: _identity.lastName.text.trim(),
+        email: _identity.email.text.trim(),
         displayName: _displayName.text.trim(),
         note: _note.text.trim(),
       );
@@ -152,6 +159,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               const SizedBox(height: 16),
             ],
             _group(sb, t.auth.register.group_identity),
+            IdentityFields(
+              controllers: _identity,
+              submitted: _submitted,
+              firstNameKey: AuthKeys.registerFirstName,
+              lastNameKey: AuthKeys.registerLastName,
+              emailKey: AuthKeys.registerEmail,
+              onChanged: () => setState(() {}),
+            ),
+            gap,
             SbTextField(
               controller: _pseudonym,
               label: t.auth.register.pseudonym,

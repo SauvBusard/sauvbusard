@@ -88,7 +88,7 @@
       },
       "behaviour": {
         "title": "Le comportement",
-        "body": "Choisissez ce que fait l'oiseau : la liste va du moins au plus probable pour un nid. À partir de « Cris d'alarme », l'observation est signalée comme sensible : un nid repéré peut être détruit."
+        "body": "Choisissez ce que fait l'oiseau, du moins au plus probable pour une nidification ; dès « Cris d'alarme », l'observation devient sensible, car un nid repéré peut être détruit. Pour un nid trouvé, « Créer une fiche nid », juste dessous, ouvre sa fiche déjà remplie."
       },
       "media": {
         "title": "Photo ou vidéo",
@@ -106,27 +106,19 @@
     "map": {
       "period": {
         "title": "La période",
-        "body": "Tout, 30 derniers jours ou saison en cours : la carte suit votre choix."
+        "body": "Tout, 30 derniers jours, saison en cours ou dates précises : la carte suit votre choix."
       },
       "layers_quick": {
         "title": "Plan ou photo",
         "body": "Touchez la vignette pour passer du plan à la photo aérienne, et inversement : plan pour se repérer, photo pour voir les cultures."
       },
-      "layers_open": {
-        "title": "Calques",
-        "body": "Touchez Calques pour choisir le type de carte et les détails affichés."
-      },
       "legend_open": {
         "title": "Filtres et légende",
-        "body": "Le compteur indique ce qui est affiché. Touchez pour ouvrir la légende."
+        "body": "Le compteur indique ce qui est affiché. Touchez pour ouvrir les filtres : période, espèces, nids, secteurs et légende."
       },
       "details": {
         "title": "Détails de la carte",
-        "body": "Affichez ici les secteurs de suivi par-dessus le fond choisi."
-      },
-      "layers_close": {
-        "title": "Revenir à la carte",
-        "body": "Touchez OK : vos choix restent appliqués et l'appareil s'en souvient."
+        "body": "Affichez ici les secteurs de suivi par-dessus le fond de carte."
       },
       "legend_close": {
         "title": "Revenir à la carte",

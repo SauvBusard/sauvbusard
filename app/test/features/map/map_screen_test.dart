@@ -1,4 +1,3 @@
-import 'dart:ui' show Tristate;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
@@ -124,17 +123,16 @@ void main() {
     await tapKey(tester, MapKeys.legendClose);
     expect(qa(MapKeys.legendPanel), findsNothing);
     expect(find.text('SECTOR_NORD'), findsNothing);
-    await tapKey(tester, MapKeys.layers);
+    await tapKey(tester, MapKeys.legendToggle);
     await tapKey(tester, MapKeys.layerSectors);
-    await tapKey(tester, MapKeys.layersClose);
-    expect(qa(MapKeys.layersSheet), findsNothing);
-    expect(find.text('SECTOR_NORD'), findsOneWidget);
-
     await tapKey(tester, MapKeys.period30d);
     expect(_countText(tester), 'Observations : 1 · Nids : 1');
     await tapKey(tester, MapKeys.periodSeason);
     expect(_countText(tester), 'Observations : 2 · Nids : 1');
     await tapKey(tester, MapKeys.periodAll);
+    await tapKey(tester, MapKeys.legendClose);
+    expect(qa(MapKeys.legendPanel), findsNothing);
+    expect(find.text('SECTOR_NORD'), findsOneWidget);
 
     await tapKey(tester, MapKeys.layersQuick);
     await tapKey(tester, MapKeys.layersQuick);
@@ -287,6 +285,48 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('a nest on the same spot as an observation is announced', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final semantics = tester.ensureSemantics();
+    Future<({int status, Object? body})> mixed(RequestOptions o) async {
+      if (o.path == '/observations') {
+        return (
+          status: 200,
+          body: {
+            'items': [observationJson('M_OBS', lat: 48.69, lon: 6.18)],
+            'next_cursor': null,
+          },
+        );
+      }
+      if (o.path == '/nests') {
+        return (
+          status: 200,
+          body: {
+            'items': [nestJson('M_NEST', lat: 48.69, lon: 6.18)],
+            'next_cursor': null,
+          },
+        );
+      }
+      return _online(o);
+    }
+
+    await tester.pumpWidget(appWith(db, mixed));
+    await settle(tester);
+
+    expect(
+      find.bySemanticsLabel('2 éléments à cette position dont 1 nid(s)'),
+      findsOneWidget,
+    );
+    await tapKey(tester, MapKeys.marker('stack.M_OBS'));
+    expect(find.text('2 éléments ici dont 1 nid(s)'), findsOneWidget);
+    expect(qa(MapKeys.stackItem('M_NEST')), findsOneWidget);
+    semantics.dispose();
+    await disposeApp(tester);
+  });
+
   testWidgets('base layer switches in one or two taps and is remembered', (
     tester,
   ) async {
@@ -296,9 +336,6 @@ void main() {
     Basemap shown() => tester.widget<TileLayer>(find.byType(TileLayer).first).key == const ValueKey(Basemap.ortho)
         ? Basemap.ortho
         : Basemap.plan;
-    bool selectedOption(String id) =>
-        tester.getSemantics(find.bySemanticsLabel(id == 'plan' ? 'Plan' : 'Photo aérienne')).flagsCollection.isSelected ==
-        Tristate.isTrue;
 
     await tester.pumpWidget(appWith(db, _online));
     await settle(tester);
@@ -309,24 +346,27 @@ void main() {
     expect(shown(), Basemap.ortho);
     expect(tester.getSemantics(qa(MapKeys.layersQuick)).label, contains('Plan'));
 
-    await tapKey(tester, MapKeys.layers);
-    expect(qa(MapKeys.layersSheet), findsOneWidget);
-    expect(find.text('Type de carte'), findsOneWidget);
-    expect(find.text('Détails de la carte'), findsOneWidget);
-    expect(selectedOption('ortho'), isTrue);
-    expect(selectedOption('plan'), isFalse);
-    await tapKey(tester, MapKeys.layersOption('plan'));
-    expect(shown(), Basemap.plan);
-    expect(selectedOption('plan'), isTrue);
-    expect(selectedOption('ortho'), isFalse);
-    await tapKey(tester, MapKeys.layersOption('ortho'));
-    await tapKey(tester, MapKeys.layersClose);
     expect(tester.takeException(), isNull);
     await disposeApp(tester);
 
     await tester.pumpWidget(appWith(db, _online));
     await settle(tester);
     expect(shown(), Basemap.ortho);
+    semantics.dispose();
+    await disposeApp(tester);
+  });
+
+  testWidgets('the filters button flags an active period', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(appWith(db, _online));
+    await settle(tester);
+    expect(tester.getSemantics(qa(MapKeys.legendToggle)).label, isNot(contains('Filtres actifs')));
+    await tapKey(tester, MapKeys.legendToggle);
+    await tapKey(tester, MapKeys.period30d);
+    await tapKey(tester, MapKeys.legendClose);
+    expect(tester.getSemantics(qa(MapKeys.legendToggle)).label, contains('Filtres actifs'));
     semantics.dispose();
     await disposeApp(tester);
   });
@@ -338,8 +378,8 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(appWith(db, _online));
     await settle(tester);
-    await tapKey(tester, MapKeys.period30d);
     await tapKey(tester, MapKeys.legendToggle);
+    await tapKey(tester, MapKeys.period30d);
     await tapKey(tester, MapKeys.layerSpecies('pygargus'));
     expect(_countText(tester), 'Observations : 0 · Nids : 0');
     await tapKey(tester, MapKeys.filterReset);

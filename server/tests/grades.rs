@@ -369,6 +369,9 @@ async fn pending_registration_keeps_its_web_session_until_approved_as_observer()
             Some(json!({
                 "pseudonym": "web_novice",
                 "password": PASSWORD,
+                "first_name": "Prénom",
+                "last_name": "Fictif",
+                "email": "web_novice@example.test",
                 "accepted_privacy_policy_version": app.state.config.privacy_policy_version,
                 "accepted_terms_version": app.state.config.terms_version,
                 "session": "web",

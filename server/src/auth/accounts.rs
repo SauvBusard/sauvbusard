@@ -40,6 +40,10 @@ pub fn blocked(status: &str) -> Option<ApiError> {
     }
 }
 
+pub fn session_blocked(status: &str) -> Option<ApiError> {
+    (status == "suspended").then(|| ApiError::forbidden("account_suspended"))
+}
+
 pub async fn blocked_for(
     conn: &mut SqliteConnection,
     user_id: &str,
@@ -512,6 +516,34 @@ pub async fn pseudonym_taken(
     .fetch_one(conn)
     .await?;
     Ok(n > 0)
+}
+
+pub async fn email_taken(
+    conn: &mut SqliteConnection,
+    email: &str,
+    except_id: &str,
+) -> Result<bool, sqlx::Error> {
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE email = ? AND id != ?")
+        .bind(email)
+        .bind(except_id)
+        .fetch_one(conn)
+        .await?;
+    Ok(n > 0)
+}
+
+pub async fn set_identity(
+    conn: &mut SqliteConnection,
+    user_id: &str,
+    who: &super::Identity,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE users SET first_name = ?, last_name = ?, email = ? WHERE id = ?")
+        .bind(&who.first_name)
+        .bind(&who.last_name)
+        .bind(&who.email)
+        .bind(user_id)
+        .execute(conn)
+        .await?;
+    Ok(())
 }
 
 pub async fn other_active_admins(

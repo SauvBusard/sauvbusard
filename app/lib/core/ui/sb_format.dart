@@ -67,6 +67,18 @@ abstract final class SbFormat {
 
   static String dateTime(DateTime value) => '${date(value)} ${time(value)}';
 
+  static String isoDate(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-${_two(value.month)}-${_two(value.day)}';
+
+  static String localDay(DateTime value) => isoDate(value.toLocal());
+
+  static DateTime? parseIsoDate(String? value) => value == null ? null : DateTime.tryParse(value);
+
+  static String fileStamp(DateTime value) {
+    final utc = value.toUtc();
+    return '${utc.year}${_two(utc.month)}${_two(utc.day)}-${_two(utc.hour)}${_two(utc.minute)}';
+  }
+
   static String longDate(DateTime value) =>
       '${value.day == 1 ? '1er' : value.day} ${_months[value.month - 1]} ${value.year}';
 

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/features/field_days/field_day_estimate.dart';
 
+import 'package:sauvbusard/core/ui/sb_format.dart';
 import '../../support/test_app.dart';
 
 FieldPoint _p(int h, double lat, double lon, {int day = 15, int min = 0}) =>
@@ -54,7 +55,7 @@ void main() {
 
     test('uses the device local date of UTC instants', () {
       final instant = DateTime.utc(2026, 6, 15, 9);
-      expect(localDay(instant), instant.toLocal().toString().substring(0, 10));
+      expect(SbFormat.localDay(instant), instant.toLocal().toString().substring(0, 10));
     });
   });
 

@@ -30,7 +30,7 @@ async fn register_records_consent_and_logs_in() {
         .send(Method::GET, "/api/v1/me", Some(&token), None)
         .await;
     assert_eq!(s, StatusCode::OK);
-    assert!(me.get("email").is_none());
+    assert_eq!(me["email"], "new_user@example.test");
     assert_eq!(me["status"], "pending");
 }
 
@@ -60,7 +60,7 @@ async fn register_rejects_bad_input_and_duplicates() {
         .anon(
             Method::POST,
             "/auth/register",
-            Some(json!({"pseudonym": "user_c", "password": PASSWORD, "accepted_privacy_policy_version": "1999-01-01", "accepted_terms_version": "2026-12-21"})),
+            Some(json!({"pseudonym": "user_c", "password": PASSWORD, "first_name": "Prénom", "last_name": "Fictif", "email": "user_c@example.test", "accepted_privacy_policy_version": "1999-01-01", "accepted_terms_version": "2026-12-21"})),
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);

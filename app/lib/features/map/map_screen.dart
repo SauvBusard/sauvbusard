@@ -18,7 +18,6 @@ import '../auth/members_only_notice.dart';
 import '../../core/reference/territory.dart';
 import '../capture/location_picker_screen.dart' show defaultMapCenter;
 import '../field_days/field_day_card.dart';
-import '../field_days/field_day_estimate.dart' show localDay;
 import '../onboarding/onboarding_controller.dart';
 import '../onboarding/tutorial_model.dart';
 import 'map_controls.dart';
@@ -323,7 +322,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   child: MarkerClusterLayerWidget(
                     key: ObjectKey(markers),
                     options: MarkerClusterLayerOptions(
-                      maxClusterRadius: 48,
+                      maxClusterRadius: 32,
+                      disableClusteringAtZoom: 14,
                       size: const Size(clusterBox, clusterBox),
                       alignment: Alignment.center,
                       padding: const EdgeInsets.all(40),
@@ -414,7 +414,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const MapPeriodBar(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
                 child: Row(
@@ -442,8 +441,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                               ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    MapLayersButton(onTap: () => showMapLayersSheet(context)),
                   ],
                 ),
               ),
@@ -479,7 +476,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!_legendOpen && selected == null)
-                  FieldDayCard(day: localDay(ref.read(clockProvider).now())),
+                  FieldDayCard(day: SbFormat.localDay(ref.read(clockProvider).now())),
                 if (!_legendOpen)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,

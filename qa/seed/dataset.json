@@ -122,6 +122,9 @@
       "password": "Busard-QA-2026!",
       "role": "observer",
       "status": "pending",
+      "first_name": "Camille",
+      "last_name": "Fictif",
+      "email": "camille.fictif@example.test",
       "registration_note": "Bénévole fictif du groupe local",
       "created_at": "2026-06-14T10:00:00Z"
     },
@@ -131,6 +134,9 @@
       "password": "Busard-QA-2026!",
       "role": "observer",
       "status": "pending",
+      "first_name": "Dominique",
+      "last_name": "Exemple",
+      "email": "dominique.exemple@example.test",
       "registration_note": "Bénévole fictif, présenté par le groupe local",
       "created_at": "2026-06-13T10:00:00Z"
     },
@@ -148,6 +154,9 @@
       "password": "Busard-QA-2026!",
       "role": "observer",
       "status": "rejected",
+      "first_name": "Alix",
+      "last_name": "Testeur",
+      "email": "alix.testeur@example.test",
       "status_reason": "Compte de test refusé",
       "status_changed_at": "2026-06-12T10:00:00Z",
       "created_at": "2026-06-10T10:00:00Z"
@@ -201,6 +210,9 @@
       "password": "Busard-QA-2026!",
       "role": "observer",
       "status": "pending",
+      "first_name": "Sacha",
+      "last_name": "Carte",
+      "email": "sacha.carte@example.test",
       "registration_note": "Bénévole fictif, carte jointe",
       "created_at": "2026-06-14T10:00:00Z",
       "membership_card": {

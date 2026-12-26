@@ -65,10 +65,10 @@ void main() {
           .first,
     );
     for (final text in [
-      'Observation : un rond',
-      'Nid : un carré',
+      'Observation : le rapace vu',
+      'Nid : une coupe de nid',
       'Point jaune',
-      'Contour pointillé',
+      'Cercle pointillé',
     ]) {
       expect(
         find.descendant(of: symbols, matching: find.textContaining(text)),
@@ -87,16 +87,16 @@ void main() {
     for (final code in codes.species) {
       final tile = qa(MapKeys.layerSpecies(code));
       await tester.scrollUntilVisible(tile, 200, scrollable: scrollable);
-      final badge = find.descendant(of: tile, matching: find.byType(SbSpeciesBadge));
+      final badge = find.descendant(of: tile, matching: find.byType(SbMapGlyph));
       expect(badge, findsOneWidget, reason: code);
-      expect(tester.widget<SbSpeciesBadge>(badge).species, code);
+      expect(tester.widget<SbMapGlyph>(badge).species, code);
     }
     for (final status in codes.nestStatuses) {
       final tile = qa(MapKeys.layerNestStatus(status));
       await tester.scrollUntilVisible(tile, 200, scrollable: scrollable);
-      final badge = find.descendant(of: tile, matching: find.byType(SbNestBadge));
+      final badge = find.descendant(of: tile, matching: find.byType(SbMapGlyph));
       expect(badge, findsOneWidget, reason: status);
-      expect(tester.widget<SbNestBadge>(badge).status, status);
+      expect(tester.widget<SbMapGlyph>(badge).nestStatus, status);
     }
     await _dispose(tester);
   });
