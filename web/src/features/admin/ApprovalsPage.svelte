@@ -22,7 +22,7 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
-  import { adminMessage, ageDays, bulkUsers, getUsers, setStatus, verifyMembershipCard, type AdminUser, type BulkResponse } from './api';
+  import { adminMessage, ageDays, bulkUsers, fullName, getUsers, IDENTITY_MISSING, REJECT_REASON_HELP, rejectReasonReady, setStatus, verifyMembershipCard, type AdminUser, type BulkResponse } from './api';
   import { afterRemoval, moveActive, queueAction } from './approvalsNav';
   import CardBadge from './CardBadge.svelte';
   import CardRequestDialog from './CardRequestDialog.svelte';
@@ -70,6 +70,8 @@
 
   const columns: ColumnDef<AdminUser>[] = [
     col('pseudonym', 'Pseudonyme', 140, (u) => u.pseudonym, { rich: true }),
+    col('name', 'Prénom et nom', 160, (u) => fullName(u), { rich: true, text: (u) => fullName(u) ?? IDENTITY_MISSING }),
+    col('email', 'E-mail', 200, (u) => u.email ?? null, { rich: true, text: (u) => u.email ?? IDENTITY_MISSING }),
     col('created', 'Inscrit le', 96, (u) => u.created_at, { text: (u) => formatDate(u.created_at) }),
     col('wait', 'Attente', 80, (u) => ageDays(u.created_at), { align: 'end', rich: true, text: (u) => `${formatInt(ageDays(u.created_at))} j` }),
     col('grade', 'Grade', 200, (u) => grades[u.id] ?? 'observer', { rich: true, text: (u) => GRADE_LABEL[grades[u.id] ?? 'observer'] }),
@@ -78,7 +80,7 @@
     col('actions', 'Actions', 330, () => null, { rich: true, text: () => '' }),
   ];
   const grid = createGrid(() => columns);
-  const visible = $derived(width < 768 ? ['pseudonym', 'grade', 'card', 'actions'] : width < 1280 ? grid.visible.filter((id) => id !== 'created' && id !== 'note') : grid.visible);
+  const visible = $derived(width < 768 ? ['pseudonym', 'name', 'card', 'actions'] : width < 1280 ? grid.visible.filter((id) => id !== 'created' && id !== 'note' && id !== 'email') : grid.visible);
 
   $effect(() => {
     const data = query.data;
@@ -350,6 +352,11 @@
         {#snippet cell(u, c)}
           {#if c.key === 'pseudonym'}
             <a href={href(`/admin/utilisateurs/${u.id}`)} class="name">{u.pseudonym}</a>
+            {#if u.resubmitted_at}<span class="resubmitted" data-testid={TID.approvals.resubmitted(u.id)}>Demande renvoyée</span>{/if}
+          {:else if c.key === 'name'}
+            <span class={{ missing: !fullName(u) }} data-testid={TID.approvals.name(u.id)}>{fullName(u) ?? IDENTITY_MISSING}</span>
+          {:else if c.key === 'email'}
+            <span class={{ missing: !u.email }} data-testid={TID.approvals.email(u.id)}>{u.email ?? IDENTITY_MISSING}</span>
           {:else if c.key === 'wait'}
             <span class={{ 'adm-warn': stale(u) }}>{formatInt(ageDays(u.created_at))} j{stale(u) ? ' ⚠' : ''}</span>
           {:else if c.key === 'grade'}
@@ -392,17 +399,18 @@
 <Confirm
   bind:this={confirm}
   bind:open={rejectOpen}
-  title={rejectIds.length > 1 ? `Refuser ${formatInt(rejectIds.length)} comptes` : 'Refuser ce compte'}
+  title={rejectIds.length > 1 ? `Refuser ${formatInt(rejectIds.length)} demandes` : `Refuser la demande de @${rows.find((u) => u.id === rejectIds[0])?.pseudonym ?? ''}`}
   consequence={rejectIds.length > 1
-    ? `${formatInt(rejectIds.length)} inscriptions seront refusées. Les personnes ne pourront pas se connecter et verront le motif indiqué.`
-    : `${rows.find((u) => u.id === rejectIds[0])?.pseudonym ?? 'Ce compte'} ne pourra pas se connecter et verra le motif indiqué.`}
+    ? `${formatInt(rejectIds.length)} inscriptions seront refusées.`
+    : 'Cette inscription sera refusée.'}
   confirmLabel="Refuser"
   danger
+  disabled={!rejectReasonReady(reason)}
   {busy}
   error={rejectError}
   onconfirm={reject}
 >
-  <TextArea label="Motif (facultatif)" bind:value={reason} maxlength={280} rows={3} testid={TID.approvals.reason} data-autofocus />
+  <TextArea label="Motif (envoyé à la personne)" required help={REJECT_REASON_HELP} bind:value={reason} maxlength={280} rows={3} testid={TID.approvals.reason} data-autofocus />
 </Confirm>
 
 <style>
@@ -413,6 +421,14 @@
   }
   .name:hover {
     text-decoration: underline;
+  }
+  .resubmitted {
+    margin-left: var(--space-2);
+    color: var(--text-muted);
+    font: var(--text-sm);
+  }
+  .missing {
+    color: var(--text-muted);
   }
   .buttons {
     display: inline-flex;

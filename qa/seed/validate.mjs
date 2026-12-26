@@ -60,7 +60,8 @@ const STATUSES = ['pending', 'active', 'rejected', 'suspended']
 const REASONS = ['inappropriate', 'harassment', 'personal_data', 'false_data', 'spam', 'other']
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
 for (const u of dataset.users) {
-  if ('email' in u) fail(`user ${u.pseudonym} must not have an email`)
+  if ('email' in u && !/^[a-z0-9.]+@example\.test$/.test(u.email)) fail(`user ${u.pseudonym}: email must be fictional (@example.test)`)
+  if (('first_name' in u || 'last_name' in u || 'email' in u) && !(u.first_name && u.last_name && u.email)) fail(`user ${u.pseudonym}: first_name, last_name and email go together`)
   if (u.password !== 'Busard-QA-2026!') fail(`unexpected password for ${u.pseudonym}`)
   if (!STATUSES.includes(u.status)) fail(`invalid status for ${u.pseudonym}`)
   if (!/^[A-Za-z0-9_]{3,32}$/.test(u.pseudonym)) fail(`invalid pseudonym ${u.pseudonym}`)

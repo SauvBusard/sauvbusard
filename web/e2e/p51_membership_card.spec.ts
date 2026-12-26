@@ -4,7 +4,7 @@ import type { Page, Route } from '@playwright/test'
 import { test, expect } from './support/step'
 import { test as mockTest, expect as mockExpect, T, signIn, PASSWORD } from './support/mock'
 import { BASE_NOW } from './support/mock/fixtures.js'
-import { tid } from './support/web'
+import { fillIdentity, tid } from './support/web'
 import { ids, password } from './support/seed'
 import { runDir } from './support/real'
 import { oddFile } from './support/oddImages'
@@ -71,6 +71,7 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
   await step('P51.01', 'Inscription sans carte : bouton désactivé et explication', async () => {
     await user.goto('/connexion')
     await tid(user, 'auth.login.to_register').click()
+    await fillIdentity(user, pseudo)
     await tid(user, 'auth.register.pseudonym').fill(pseudo)
     await tid(user, 'auth.register.password').fill(password)
     await tid(user, 'auth.register.consent').check()
@@ -564,6 +565,7 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
   let id2 = ''
   await step('P51.24', 'Inscription : envoi coupé puis « Réessayer » depuis l’écran des codes', async () => {
     await third.goto('/inscription')
+    await fillIdentity(third, pseudo2)
     await tid(third, 'auth.register.pseudonym').fill(pseudo2)
     await tid(third, 'auth.register.password').fill(password)
     await tid(third, 'auth.register.consent').check()
@@ -699,6 +701,7 @@ mockTest('P51 Carte d’adhérent LPO, cas simulés @web-mock', async ({ page, m
     await page.goto('/inscription')
     await mockExpect(T(page, 'auth.register.screen')).toBeVisible()
     await mockExpect(T(page, 'auth.register.card')).toHaveCount(0)
+    await fillIdentity(page, 'qa_sans_carte')
     await T(page, 'auth.register.pseudonym').fill('qa_sans_carte')
     await T(page, 'auth.register.password').fill(PASSWORD)
     await T(page, 'auth.register.consent').check()

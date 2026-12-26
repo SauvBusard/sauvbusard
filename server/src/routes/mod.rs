@@ -60,6 +60,7 @@ pub fn api(state: &AppState) -> Router<AppState> {
                 .layer(DefaultBodyLimit::max(2 * 1024 * 1024)),
         )
         .route("/me/password", post(me::change_password))
+        .route("/me/registration", post(me::resubmit))
         .route(
             "/me/consents",
             get(me::list_consents).post(me::give_consent),

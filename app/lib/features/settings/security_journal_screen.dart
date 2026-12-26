@@ -43,6 +43,7 @@ String securityEventLabel(String kind, [String? role]) {
     'deletion_requested' => kinds.deletion_requested,
     'deletion_cancelled' => kinds.deletion_cancelled,
     'content_moderated' => kinds.content_moderated,
+    'registration_resubmitted' => kinds.registration_resubmitted,
     _ => kind,
   };
 }

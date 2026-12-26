@@ -21,6 +21,13 @@ abstract final class SettingsKeys {
   static const editProfileCancel = 'settings.edit_profile.cancel';
   static const editProfileError = 'settings.edit_profile.error';
   static const editProfileScreen = 'settings.edit_profile.screen';
+  static const identity = 'settings.identity';
+  static const identityScreen = 'settings.identity.screen';
+  static const identityFirstName = 'settings.identity.first_name';
+  static const identityLastName = 'settings.identity.last_name';
+  static const identityEmail = 'settings.identity.email';
+  static const identitySave = 'settings.identity.save';
+  static const identityError = 'settings.identity.error';
   static const security = 'settings.security';
   static const push = 'settings.push';
   static const pushToggle = 'settings.push.toggle';

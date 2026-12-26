@@ -194,7 +194,7 @@ pub async fn purge_at(
     .map_err(e)?
     .rows_affected();
 
-    let pending = "status = 'pending' AND COALESCE(membership_card_requested_at, created_at) < ?";
+    let pending = "status = 'pending' AND max(COALESCE(membership_card_requested_at, created_at), COALESCE(resubmitted_at, created_at)) < ?";
     cards.extend(
         card_keys(&mut tx, pending, &before(PENDING_ACCOUNT_DAYS))
             .await

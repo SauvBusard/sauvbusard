@@ -79,6 +79,9 @@ void main() {
           session: const SessionSignedOut(),
         );
         await app.open(tester, '/register');
+        await type(tester, AuthKeys.registerFirstName, 'Alice');
+        await type(tester, AuthKeys.registerLastName, 'Fictive');
+        await type(tester, AuthKeys.registerEmail, 'alice@example.test');
         await type(tester, AuthKeys.registerPseudonym, 'qa_run1');
         await type(tester, AuthKeys.registerPassword, 'Busard-QA-2026!');
         await press(tester, AuthKeys.registerConsent);

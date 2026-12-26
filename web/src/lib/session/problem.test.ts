@@ -27,6 +27,12 @@ describe('French messages for every failure class', () => {
   });
 });
 
+describe('email already used', () => {
+  it('says so in French', () => {
+    expect(problemMessage(new ApiError(409, problem('email_taken')))).toBe('Cette adresse e-mail est déjà utilisée par un autre compte.');
+  });
+});
+
 describe('outside territory refusal', () => {
   it('names the territory and tells what to do next', () => {
     const e = new ApiError(422, problem('outside_territory', 'Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges'));

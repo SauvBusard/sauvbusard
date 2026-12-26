@@ -132,6 +132,14 @@ pub async fn patch(
             }
         },
     };
+    let mut identity_part = |field: &str| match body.get(field) {
+        None => None,
+        Some(Value::String(v)) => crate::auth::identity_value(&mut errors, field, Some(v.as_str())),
+        Some(_) => crate::auth::identity_value(&mut errors, field, None),
+    };
+    let first_name = identity_part("first_name");
+    let last_name = identity_part("last_name");
+    let email = identity_part("email");
     let volunteer = match body.get("national_volunteer_id") {
         None => None,
         Some(v) => match crate::exports::national::volunteer_id(v) {
@@ -179,6 +187,27 @@ pub async fn patch(
             .execute(&mut *tx)
             .await?;
     }
+    if let Some(e) = &email {
+        if crate::auth::accounts::email_taken(&mut tx, e, &actor.id).await? {
+            return Err(ApiError::conflict("email_taken"));
+        }
+        sqlx::query("UPDATE users SET email = ? WHERE id = ?")
+            .bind(e)
+            .bind(&actor.id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    for (col, v) in [("first_name", &first_name), ("last_name", &last_name)] {
+        if let Some(v) = v {
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE users SET {col} = ? WHERE id = ?"
+            )))
+            .bind(v)
+            .bind(&actor.id)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
     if let Some(d) = &display {
         sqlx::query("UPDATE users SET display_name = ? WHERE id = ?")
             .bind(d)
@@ -209,6 +238,112 @@ pub async fn patch(
     )
     .await?;
     tx.commit().await?;
+    Ok(Json(me))
+}
+
+#[derive(Deserialize)]
+pub struct ResubmitReq {
+    pseudonym: Option<String>,
+    first_name: Option<String>,
+    last_name: Option<String>,
+    email: Option<String>,
+    display_name: Option<String>,
+    registration_note: Option<String>,
+}
+
+pub async fn resubmit(
+    State(state): State<AppState>,
+    MeUser(actor): MeUser,
+    ApiJson(req): ApiJson<ResubmitReq>,
+) -> ApiResult<Json<Value>> {
+    let mut errors = Vec::new();
+    if req
+        .pseudonym
+        .as_deref()
+        .is_some_and(|p| !valid_pseudonym(p))
+    {
+        errors.push(FieldError::new(
+            "pseudonym",
+            "3 to 32 characters among letters, digits, _ . -",
+        ));
+    }
+    if req
+        .display_name
+        .as_ref()
+        .is_some_and(|d| d.chars().count() > 64)
+    {
+        errors.push(FieldError::new("display_name", "at most 64 characters"));
+    }
+    if req
+        .registration_note
+        .as_ref()
+        .is_some_and(|d| d.chars().count() > 280)
+    {
+        errors.push(FieldError::new(
+            "registration_note",
+            "at most 280 characters",
+        ));
+    }
+    let who = crate::auth::identity(
+        &mut errors,
+        req.first_name.as_deref(),
+        req.last_name.as_deref(),
+        req.email.as_deref(),
+    );
+    let Some(who) = who.filter(|_| errors.is_empty()) else {
+        return Err(ApiError::validation(errors));
+    };
+    let at = state.clock.stamp();
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let status: String = sqlx::query_scalar("SELECT status FROM users WHERE id = ?")
+        .bind(&actor.id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if status != "rejected" {
+        return Err(
+            ApiError::code(StatusCode::UNPROCESSABLE_ENTITY, "invalid_transition")
+                .detail("only a rejected account can resubmit its registration"),
+        );
+    }
+    if let Some(p) = &req.pseudonym {
+        if crate::auth::accounts::pseudonym_taken(&mut tx, p, &actor.id).await? {
+            return Err(ApiError::conflict("pseudonym_taken"));
+        }
+        sqlx::query("UPDATE users SET pseudonym = ? WHERE id = ?")
+            .bind(p)
+            .bind(&actor.id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    if crate::auth::accounts::email_taken(&mut tx, &who.email, &actor.id).await? {
+        return Err(ApiError::conflict("email_taken"));
+    }
+    crate::auth::accounts::set_identity(&mut tx, &actor.id, &who).await?;
+    sqlx::query(
+        "UPDATE users SET status = 'pending', status_reason = NULL, status_changed_at = ?1, status_changed_by = ?2,
+         display_name = ?3, registration_note = ?4, resubmitted_at = ?1, updated_at = ?1 WHERE id = ?2",
+    )
+    .bind(&at)
+    .bind(&actor.id)
+    .bind(req.display_name.filter(|d| !d.trim().is_empty()))
+    .bind(req.registration_note.filter(|d| !d.trim().is_empty()))
+    .execute(&mut *tx)
+    .await?;
+    event(&mut tx, &actor.id, "registration_resubmitted", None, &at).await?;
+    let me = me_json(
+        &mut tx,
+        &actor.id,
+        (
+            &state.config.privacy_policy_version,
+            &state.config.terms_version,
+        ),
+        actor.mfa,
+    )
+    .await?;
+    tx.commit().await?;
+    state
+        .push
+        .spawn_registration_pending(state.pool.clone(), state.clock.now());
     Ok(Json(me))
 }
 

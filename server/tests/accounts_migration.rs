@@ -59,7 +59,11 @@ async fn migration_0003_keeps_seeded_data_and_foreign_keys() {
         .fetch_all(&pool)
         .await
         .expect("columns");
-    assert!(!columns.contains(&"email".to_string()));
+    let kept_emails: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE email IS NOT NULL")
+        .fetch_one(&pool)
+        .await
+        .expect("emails");
+    assert_eq!(kept_emails, 0);
     for c in [
         "status",
         "totp_secret",

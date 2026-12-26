@@ -114,6 +114,9 @@ List<_Scene> _scenes() => [
     (_) => const RegisterScreen(),
     overrides: [_references],
     act: (tester) async {
+      await type(tester, AuthKeys.registerFirstName, 'Alice');
+      await type(tester, AuthKeys.registerLastName, 'Fictive');
+      await type(tester, AuthKeys.registerEmail, 'alice@example.test');
       await type(tester, AuthKeys.registerPseudonym, 'busard_lorrain');
       await type(tester, AuthKeys.registerDisplayName, 'Alice Fictive');
       await type(tester, AuthKeys.registerPassword, 'Busard-QA-2026!');
@@ -194,6 +197,21 @@ List<_Scene> _scenes() => [
         onCapture: () {},
       ),
     ),
+  ),
+  _Scene(
+    'pending_rejected',
+    (_) => _shellFrame(
+      PendingView(
+        rejected: true,
+        rejectedReason: 'Carte d\'adhérent illisible, merci d\'en envoyer une nouvelle.',
+        onRefresh: () {},
+        onPullRefresh: () async {},
+        onCapture: () {},
+        onResubmit: () {},
+        onLogout: () {},
+      ),
+    ),
+    main: true,
   ),
   _Scene(
     'blocked_rejected',

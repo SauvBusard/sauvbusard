@@ -8,6 +8,7 @@
   import CardUpload from '../CardUpload.svelte';
   import { TID } from '../testids';
   import GatePanel from './GatePanel.svelte';
+  import { resubmission } from './resubmitted.svelte';
 
   let checking = $state(false);
   const block = $derived(pendingBlock(cardOf(session.me)));
@@ -20,6 +21,7 @@
 
 <GatePanel icon={ClockIcon} testid={TID.gate.pending}>
     <h1 tabindex="-1">Votre compte attend la validation d’un administrateur</h1>
+    {#if resubmission.done}<p class="notice" role="status" data-testid={TID.gate.pendingResubmitted}>Demande renvoyée. Un administrateur va l’examiner.</p>{/if}
     <p class="muted">
       Compte <strong>@{session.me?.pseudonym}</strong> créé le {formatDate(session.me?.created_at)}. Un administrateur de l’association vérifie
       chaque inscription ; vous aurez accès à la carte, aux observations et aux nids dès la validation. Sur le site, la saisie n’est pas possible
@@ -44,6 +46,13 @@
 </GatePanel>
 
 <style>
+  .notice {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--info-surface);
+    font-weight: 500;
+  }
   .card {
     display: grid;
     gap: var(--space-2);

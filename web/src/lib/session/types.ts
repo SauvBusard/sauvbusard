@@ -17,6 +17,9 @@ export interface Me {
   id: string;
   pseudonym: string;
   display_name: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  email?: string | null;
   role: Role;
   status: AccountStatus;
   status_reason: string | null;
@@ -66,9 +69,21 @@ export interface RegisterRequest {
   pseudonym: string;
   password: string;
   display_name?: string | null;
+  first_name: string;
+  last_name: string;
+  email: string;
   registration_note?: string | null;
   accepted_privacy_policy_version: string;
   accepted_terms_version: string;
+}
+
+export interface ResubmitRequest {
+  first_name: string;
+  last_name: string;
+  email: string;
+  pseudonym?: string;
+  display_name: string | null;
+  registration_note: string | null;
 }
 
 export interface RecoverRequest {
@@ -90,4 +105,4 @@ export interface Problem {
   updated_by_pseudonym?: string | null;
 }
 
-export type Gate = 'deletion' | 'consent' | 'terms' | 'pending' | null;
+export type Gate = 'deletion' | 'consent' | 'terms' | 'pending' | 'rejected' | null;

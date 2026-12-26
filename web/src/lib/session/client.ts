@@ -1,5 +1,5 @@
 import { ApiError, readProblem } from './problem';
-import type { Me, MfaChallenge, RecoverRequest, RegisterRequest, TokenPair } from './types';
+import type { Me, MfaChallenge, RecoverRequest, RegisterRequest, ResubmitRequest, TokenPair } from './types';
 
 export const REQUESTED_WITH = 'sauvbusard';
 export const LOCK_NAME = 'sb-refresh';
@@ -61,4 +61,5 @@ export const authApi = {
   revoke: (t: Transport, refreshToken: string) =>
     call<void>(t, '/auth/logout', { method: 'POST', body: { refresh_token: refreshToken } }),
   me: (t: Transport, token: string) => call<Me>(t, '/me', { token }),
+  resubmit: (t: Transport, token: string, req: ResubmitRequest) => call<Me>(t, '/me/registration', { method: 'POST', body: req, token }),
 };

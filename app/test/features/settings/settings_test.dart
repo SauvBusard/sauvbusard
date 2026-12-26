@@ -45,6 +45,7 @@ void main() {
     for (final key in [
       SettingsKeys.publicProfile,
       SettingsKeys.editProfile,
+      SettingsKeys.identity,
       SettingsKeys.rememberLast,
       SettingsKeys.themeSystem,
       SettingsKeys.themeLight,
@@ -63,7 +64,8 @@ void main() {
     ]) {
       expect(qa(key), findsOneWidget, reason: key);
     }
-    expect(find.text('COMPTE'), findsNothing);
+    expect(find.text('COMPTE'), findsOneWidget);
+    expect(qa(SettingsKeys.editProfile), findsOneWidget);
     expect(find.text('ADMINISTRATION'), findsNothing);
     await disposeApp(tester);
   });
@@ -240,6 +242,48 @@ void main() {
     expect(qa(SettingsKeys.editProfileError), findsOneWidget);
     expect(find.text('Ce pseudonyme est déjà pris'), findsOneWidget);
     expect(app.container(tester).read(currentUserProvider)!.pseudonym, 'obs_alice');
+    await disposeApp(tester);
+  });
+
+  testWidgets('identity: the user corrects first name, last name and email', (tester) async {
+    await tallScreen(tester);
+    server.user = Me.fromJson({
+      ...server.user.toJson(),
+      'first_name': 'Alice',
+      'last_name': 'Fictive',
+      'email': 'alice@example.test',
+    });
+    final app = appFor();
+    await app.open(tester, '/settings');
+    await tapQa(tester, SettingsKeys.identity);
+    expect(qa(SettingsKeys.identityScreen), findsOneWidget);
+    expect(find.text('Identité (visible des administrateurs)'), findsWidgets);
+    final email = tester.widget<EditableText>(
+      find.descendant(of: qa(SettingsKeys.identityEmail), matching: find.byType(EditableText)),
+    );
+    expect(email.controller.text, 'alice@example.test');
+
+    await type(tester, SettingsKeys.identityEmail, 'alice@exemple');
+    await tapQa(tester, SettingsKeys.identitySave);
+    expect(find.text('Adresse e-mail invalide.'), findsOneWidget);
+    expect(app.requestsTo('/me', method: 'PATCH'), isEmpty);
+
+    server.emailTaken = true;
+    await type(tester, SettingsKeys.identityEmail, 'bruno@example.test');
+    await tapQa(tester, SettingsKeys.identitySave);
+    expect(qa(SettingsKeys.identityError), findsOneWidget);
+    expect(find.text('Cette adresse e-mail est déjà utilisée par un autre compte.'), findsOneWidget);
+
+    server.emailTaken = false;
+    await type(tester, SettingsKeys.identityLastName, 'Fictive-Martin');
+    await type(tester, SettingsKeys.identityEmail, 'alice.fm@example.test');
+    await tapQa(tester, SettingsKeys.identitySave);
+    final patch = app.requestsTo('/me', method: 'PATCH').last.data as Map;
+    expect(patch, {'first_name': 'Alice', 'last_name': 'Fictive-Martin', 'email': 'alice.fm@example.test'});
+    final user = app.container(tester).read(currentUserProvider)!;
+    expect(user.email, 'alice.fm@example.test');
+    expect(user.lastName, 'Fictive-Martin');
+    expect(find.text('Identité enregistrée.'), findsOneWidget);
     await disposeApp(tester);
   });
 

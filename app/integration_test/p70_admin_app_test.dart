@@ -50,6 +50,7 @@ void main() {
         json: {
           'pseudonym': noCard,
           'password': qaPassword,
+          ...qaIdentity(noCard),
           'accepted_privacy_policy_version': ref['privacy_policy_version'],
           'accepted_terms_version': ref['terms_version'],
         },
@@ -111,6 +112,10 @@ void main() {
     await qaStep(tester, 'P70.07', 'Fiche d\'un compte avec carte : note, état et image', () async {
       await openUser('admin.validations.row', approved);
       await expectTextIn(tester, 'admin.user.status', equals('En attente'));
+      await expectTextIn(tester, 'admin.user.identity', contains('Identité'));
+      await expectTextIn(tester, 'admin.user.first_name', equals('Prénom : Prénom'));
+      await expectTextIn(tester, 'admin.user.last_name', equals('Nom : Fictif'));
+      await expectTextIn(tester, 'admin.user.email', equals('E-mail : ${approved.toLowerCase()}@example.test'));
       await expectTextIn(tester, 'admin.user.card', contains('Carte reçue le'));
       await tapQa(tester, 'admin.user.card.view');
       await waitFor(tester, byQa('admin.card.image'));
@@ -142,7 +147,9 @@ void main() {
       await openUser('admin.validations.row', rejected);
       await tapQa(tester, 'admin.user.reject');
       await waitFor(tester, byQa('admin.reason.field'));
+      expect(await enabled(tester, 'admin.reason.confirm'), isFalse);
       await enterQa(tester, 'admin.reason.field', 'Carte illisible');
+      expect(await enabled(tester, 'admin.reason.confirm'), isTrue);
       await tapQa(tester, 'admin.reason.confirm');
       await expectTextIn(tester, 'admin.user.status', equals('Refusé'));
       final view = await adminView(rejected);
@@ -157,7 +164,7 @@ void main() {
       await goBack(tester);
       await tapQa(tester, 'admin.users');
       await waitFor(tester, byQa('admin.users.screen'));
-      await enterQa(tester, 'admin.users.search', approved);
+      await enterQa(tester, 'admin.users.search', '${approved.toLowerCase()}@example');
       await waitFor(tester, byQa('admin.users.row.${await userIdOf(tester, approved)}'));
       await waitGone(tester, byQa('admin.users.row.${await userIdOf(tester, noCard)}'));
       await openUser('admin.users.row', approved);

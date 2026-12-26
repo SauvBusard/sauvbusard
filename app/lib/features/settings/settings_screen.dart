@@ -40,6 +40,18 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           if (user != null) _Header(user: user),
           SettingsGroup(
+            title: s.section_account,
+            children: [
+              SbListRow(
+                qaKey: SettingsKeys.identity,
+                leading: const Icon(Icons.badge_outlined),
+                title: t.settings.identity.title,
+                chevron: true,
+                onTap: user == null ? null : () => context.push('/settings/identity'),
+              ),
+            ],
+          ),
+          SettingsGroup(
             title: s.section_entry,
             children: [
               SbListRow(

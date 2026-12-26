@@ -17,6 +17,9 @@ async fn registration_requires_the_current_rules_version() {
     let base = json!({
         "pseudonym": "nouveau_test",
         "password": PASSWORD,
+        "first_name": "Prénom",
+        "last_name": "Fictif",
+        "email": "nouveau_test@example.test",
         "accepted_privacy_policy_version": app.state.config.privacy_policy_version,
     });
     let (s, v) = register_body(&app, base.clone()).await;

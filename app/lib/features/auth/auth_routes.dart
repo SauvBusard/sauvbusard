@@ -10,6 +10,7 @@ import 'privacy_screen.dart';
 import 'recover_screen.dart';
 import 'recovery_codes_screen.dart';
 import 'register_screen.dart';
+import 'resubmit_screen.dart';
 import 'rules_screen.dart';
 import 'splash_screen.dart';
 
@@ -33,6 +34,7 @@ List<RouteBase> authRoutes() => [
   ),
   GoRoute(path: '/deletion', builder: (_, _) => const DeletionScreen()),
   GoRoute(path: '/account-blocked', builder: (_, _) => const BlockedScreen()),
+  GoRoute(path: '/pending/resubmit', builder: (_, _) => const ResubmitScreen()),
 ];
 
 List<RouteBase> pendingRoutes() => [

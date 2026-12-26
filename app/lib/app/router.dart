@@ -30,6 +30,7 @@ const _guestOnlyPaths = {
 };
 const _pendingPaths = {
   '/pending',
+  '/pending/resubmit',
   '/mine',
   '/capture',
   '/photo-editor',

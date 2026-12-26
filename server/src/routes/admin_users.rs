@@ -18,7 +18,7 @@ pub const PENDING_STALE_DAYS: i64 = 14;
 pub const NEVER_SYNCED_DAYS: i64 = 30;
 const REASON_MAX: usize = 280;
 
-pub const USER_SELECT: &str = "SELECT u.id, u.pseudonym, u.display_name, u.role, u.status, u.status_reason, u.registration_note,
+pub const USER_SELECT: &str = "SELECT u.id, u.pseudonym, u.display_name, u.first_name, u.last_name, u.email, u.resubmitted_at, u.role, u.status, u.status_reason, u.registration_note,
     u.created_at, u.status_changed_at, u.last_seen_at, u.last_sync_at, u.deletion_due_at,
     u.totp_enabled_at IS NOT NULL AS totp_enabled,
     u.membership_card_state, u.membership_card_submitted_at, u.membership_card_resubmit_reason,
@@ -71,6 +71,10 @@ async fn user_json(
         "id": id,
         "pseudonym": r.get::<String, _>("pseudonym"),
         "display_name": r.get::<Option<String>, _>("display_name"),
+        "first_name": r.get::<Option<String>, _>("first_name"),
+        "last_name": r.get::<Option<String>, _>("last_name"),
+        "email": r.get::<Option<String>, _>("email"),
+        "resubmitted_at": r.get::<Option<String>, _>("resubmitted_at"),
         "role": role,
         "status": r.get::<String, _>("status"),
         "status_reason": r.get::<Option<String>, _>("status_reason"),
@@ -177,10 +181,12 @@ pub async fn list(
     if let Some(q) = p.get("q").map(|q| q.trim()).filter(|q| !q.is_empty()) {
         let pattern = format!("%{}%", escape_like(q));
         qb.push(" AND (u.pseudonym LIKE ")
-            .push_bind(pattern.clone())
-            .push(" ESCAPE '\\' OR u.display_name LIKE ")
-            .push_bind(pattern)
-            .push(" ESCAPE '\\')");
+            .push_bind(pattern.clone());
+        for col in ["display_name", "first_name", "last_name", "email"] {
+            qb.push(format!(" ESCAPE '\\' OR u.{col} LIKE "))
+                .push_bind(pattern.clone());
+        }
+        qb.push(" ESCAPE '\\')");
     }
     if let Some((key, id)) = &cursor {
         match sort {
@@ -255,6 +261,10 @@ fn clean_reason(reason: Option<&str>) -> ApiResult<Option<String>> {
         return Err(ApiError::invalid("reason", "at most 280 characters"));
     }
     Ok(Some(r.to_string()))
+}
+
+fn reason_required() -> ApiError {
+    ApiError::invalid("reason", "a reason is required to reject an account")
 }
 
 pub(super) fn not_on_oneself(actor: &Actor, id: &str) -> ApiResult<()> {
@@ -340,7 +350,7 @@ pub(crate) async fn apply_decision(
     .bind(id)
     .execute(&mut *conn)
     .await?;
-    if status != "active" {
+    if decision == Decision::Suspend {
         accounts::revoke_all_families(&mut *conn, id, at).await?;
     }
     match moderated {
@@ -385,6 +395,9 @@ async fn decide(
 ) -> ApiResult<()> {
     not_on_oneself(actor, id)?;
     let reason = clean_reason(reason)?;
+    if decision == Decision::Reject && reason.is_none() {
+        return Err(reason_required());
+    }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let at = state.clock.stamp();
     apply_decision(
@@ -627,7 +640,9 @@ pub async fn bulk(
         Some(Value::String(s)) => Some(s.as_str()),
         Some(_) => return Err(ApiError::invalid("reason", "must be a string")),
     };
-    clean_reason(reason)?;
+    if clean_reason(reason)?.is_none() && action == "reject" {
+        return Err(reason_required());
+    }
     let grade = grade_of(&body)?;
     if grade.is_some() && action != "approve" {
         return Err(ApiError::invalid("role", "only allowed with approve"));

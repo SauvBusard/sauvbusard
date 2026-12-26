@@ -16,7 +16,11 @@
   import { CardPrep } from './cardPrep.svelte';
   import { CardSender } from './cardSender.svelte';
   import { TID } from './testids';
+  import { EMAIL_TAKEN, IDENTITY_HELP, identityBody, identityErrors } from './identity';
 
+  let firstName = $state('');
+  let lastName = $state('');
+  let email = $state('');
   let pseudonym = $state('');
   let displayName = $state('');
   let password = $state('');
@@ -60,14 +64,16 @@
   const passwordError = $derived(
     password && (touched.password || password.length >= 10) && password.length < 10 ? '10 caractères minimum.' : (fieldErrors.password ?? null),
   );
+  const identity = $derived(identityErrors({ firstName, lastName, email }));
+  const identityError = (field: 'first_name' | 'last_name' | 'email') => (touched[field] ? identity[field] : undefined) ?? fieldErrors[field] ?? null;
   const cardReady = $derived(!cardRequired || prep.phase === 'ready');
   const ready = $derived(consent && rules && !!reference.value && cardReady);
   const closed = $derived(reference.value?.registration_open === false);
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
-    touched = { pseudonym: true, password: true };
-    if (!ready || busy || pseudoError || passwordError || !pseudonym || password.length < 10) return;
+    touched = { pseudonym: true, password: true, first_name: true, last_name: true, email: true };
+    if (!ready || busy || pseudoError || passwordError || !pseudonym || password.length < 10 || Object.keys(identity).length > 0) return;
     busy = true;
     error = null;
     fieldErrors = {};
@@ -75,6 +81,7 @@
       codes = await manager.register({
         pseudonym: pseudonym.trim(),
         password,
+        ...identityBody({ firstName, lastName, email }),
         display_name: displayName.trim() || null,
         registration_note: note.trim() || null,
         accepted_privacy_policy_version: reference.value!.privacy_policy_version,
@@ -83,6 +90,7 @@
       if (prep.phase === 'ready') void sendCard();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'pseudonym_taken') fieldErrors = { pseudonym: 'Ce pseudonyme est déjà utilisé.' };
+      else if (err instanceof ApiError && err.code === 'email_taken') fieldErrors = { email: EMAIL_TAKEN };
       else if (err instanceof ApiError && err.problem?.errors?.length)
         fieldErrors = Object.fromEntries(err.problem.errors.map((f) => [f.field, fieldMessage(f.message)]));
       error = problemMessage(err);
@@ -110,6 +118,48 @@
   >
     <form onsubmit={submit} novalidate>
       {#if closed}<ErrorLine message="Les inscriptions sont fermées pour le moment." />{:else}<ErrorLine message={error} />{/if}
+      <fieldset class="card" data-testid={TID.register.identity}>
+        <legend>Votre identité</legend>
+        <p class="help">{IDENTITY_HELP}</p>
+        <div class="two">
+          <TextField
+            label="Prénom"
+            bind:value={firstName}
+            name="given-name"
+            autocomplete="given-name"
+            maxlength={64}
+            required
+            error={identityError('first_name')}
+            onblur={() => (touched.first_name = true)}
+            testid={TID.register.firstName}
+          />
+          <TextField
+            label="Nom"
+            bind:value={lastName}
+            name="family-name"
+            autocomplete="family-name"
+            maxlength={64}
+            required
+            error={identityError('last_name')}
+            onblur={() => (touched.last_name = true)}
+            testid={TID.register.lastName}
+          />
+        </div>
+        <TextField
+          label="Adresse e-mail"
+          type="email"
+          bind:value={email}
+          name="email"
+          autocomplete="email"
+          autocapitalize="none"
+          spellcheck="false"
+          maxlength={254}
+          required
+          error={identityError('email')}
+          onblur={() => (touched.email = true)}
+          testid={TID.register.email}
+        />
+      </fieldset>
       <div class="two">
         <TextField
           label="Pseudonyme"
@@ -119,7 +169,7 @@
           autocapitalize="none"
           spellcheck="false"
           required
-          help="Votre identifiant de connexion, visible des autres bénévoles."
+          help="Public : c’est le nom affiché sur vos observations."
           error={pseudoError}
           onblur={() => (touched.pseudonym = true)}
           testid={TID.register.pseudonym}

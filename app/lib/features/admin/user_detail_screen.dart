@@ -106,8 +106,15 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
     required String title,
     required String body,
     required String confirm,
+    bool mandatory = false,
   }) async {
-    final reason = await showReasonSheet(context, title: title, body: body, confirmLabel: confirm);
+    final reason = await showReasonSheet(
+      context,
+      title: title,
+      body: body,
+      confirmLabel: confirm,
+      mandatory: mandatory,
+    );
     if (reason == null || !mounted) return;
     await _run(
       () => ref.read(adminRepositoryProvider).setStatus(widget.id, status, reason: reason),
@@ -156,6 +163,7 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
             title: r.reject_title(pseudonym: user.pseudonym),
             body: r.reject_body(pseudonym: user.pseudonym),
             confirm: r.reject_confirm,
+            mandatory: true,
           );
         },
         onSuspend: () {
@@ -246,9 +254,15 @@ class _Fiche extends StatelessWidget {
               ),
               Text(roleLabel(user.role), style: sb.text.label),
               if (reason != null && reason.isNotEmpty) Text(u.reason(reason: reason), style: muted),
+              if (user.resubmittedAt != null)
+                QaId(
+                  AdminKeys.userResubmitted,
+                  child: Text(u.resubmitted(date: date(user.resubmittedAt!)), style: muted),
+                ),
             ],
           ),
         ),
+        _IdentityBlock(user: user),
         if (note != null && note.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 24),
@@ -344,6 +358,46 @@ class _Fiche extends StatelessWidget {
             onSuspend: onSuspend,
           ),
       ],
+    );
+  }
+}
+
+class _IdentityBlock extends StatelessWidget {
+  const _IdentityBlock({required this.user});
+
+  final AdminUser user;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final u = t.admin.user;
+    Widget line(String key, String label, String? value) => QaId(
+      key,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Text(
+          '$label : ${value == null || value.isEmpty ? u.identity_missing : value}',
+          style: sb.text.body,
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: QaId(
+        AdminKeys.userIdentity,
+        child: SbCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(u.identity, style: sb.text.label),
+              const SizedBox(height: 4),
+              line(AdminKeys.userFirstName, u.first_name, user.firstName),
+              line(AdminKeys.userLastName, u.last_name, user.lastName),
+              line(AdminKeys.userEmail, u.email, user.email),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

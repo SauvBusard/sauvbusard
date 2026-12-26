@@ -21,6 +21,9 @@ fn register_body(pseudonym: &str, app: &TestApp, extra: Value) -> Value {
     let mut body = json!({
         "pseudonym": pseudonym,
         "password": PASSWORD,
+        "first_name": "Prénom",
+        "last_name": "Fictif",
+        "email": format!("{pseudonym}@example.test"),
         "accepted_privacy_policy_version": app.state.config.privacy_policy_version,
         "accepted_terms_version": app.state.config.terms_version,
     });
@@ -162,12 +165,12 @@ async fn a_rejected_account_gets_the_reason_in_the_detail() {
         .unwrap();
     let (s, _, v) = app.login("refuse_web", PASSWORD).await;
     assert_eq!(
-        (s, v["code"].as_str(), v["detail"].as_str()),
         (
-            StatusCode::FORBIDDEN,
-            Some("account_rejected"),
-            Some("inconnu du groupe")
-        )
+            s,
+            v["user"]["status"].as_str(),
+            v["user"]["status_reason"].as_str()
+        ),
+        (StatusCode::OK, Some("rejected"), Some("inconnu du groupe"))
     );
     let (s, _, v) = app.bearer(Method::GET, "/observations", &token, None).await;
     assert_eq!(
@@ -184,7 +187,8 @@ async fn a_rejected_account_gets_the_reason_in_the_detail() {
         .execute(&app.state.pool)
         .await
         .unwrap();
-    let (_, _, v) = app.login("refuse_web", PASSWORD).await;
+    let (s, _, v) = app.bearer(Method::GET, "/observations", &token, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
     assert_eq!(v["code"], "account_rejected");
     assert!(v["detail"].is_null());
 

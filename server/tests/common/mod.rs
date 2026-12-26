@@ -333,6 +333,9 @@ impl TestApp {
                 Some(json!({
                     "pseudonym": pseudonym,
                     "password": PASSWORD,
+                    "first_name": "Prénom",
+                    "last_name": "Fictif",
+                    "email": format!("{}@example.test", pseudonym.to_lowercase()),
                     "accepted_privacy_policy_version": self.state.config.privacy_policy_version,
                     "accepted_terms_version": self.state.config.terms_version,
                 })),

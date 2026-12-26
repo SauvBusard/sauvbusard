@@ -9,6 +9,8 @@ String authErrorMessage(Object error) {
       return t.auth.login.invalid_credentials;
     case 'pseudonym_taken':
       return t.auth.register.pseudonym_taken;
+    case 'email_taken':
+      return t.auth.register.email_taken;
     case 'registration_closed':
       return t.auth.register.closed;
     case 'rate_limited':
