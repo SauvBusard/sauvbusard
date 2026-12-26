@@ -3,6 +3,8 @@ abstract final class AdminKeys {
   static const homeValidations = 'admin.validations';
   static const homeValidationsCount = 'admin.validations.count';
   static const homeUsers = 'admin.users';
+  static const homeReports = 'admin.reports';
+  static const homeReportsCount = 'admin.reports.count';
 
   static const gate = 'admin.gate';
   static const gateAction = 'admin.gate.action';

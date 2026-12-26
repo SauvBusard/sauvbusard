@@ -1,10 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/app/router.dart';
+import 'package:sauvbusard/app/shell.dart';
+import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/features/admin/admin_keys.dart';
-import 'package:sauvbusard/features/settings/settings_keys.dart';
 
 import '../../support/feature_app.dart';
 import '../../support/test_app.dart';
@@ -37,27 +38,58 @@ void main() {
   }
 
   group('entry and access', () {
-    testWidgets('the settings entry is shown to admins and leads to the admin home', (tester) async {
-      await tall(tester, height: 2600);
-      final app = FeatureApp(db, server.handle, session: const SessionSignedIn(adminMfa));
-      await app.open(tester, '/settings');
-      await tapKey(tester, SettingsKeys.adminEntry);
+    testWidgets('the admin tab is shown to admins, selects on /admin/** and leads to the dashboard', (tester) async {
+      final app = await open(tester, '/map');
+      expect(qa(ShellKeys.navAdmin), findsOneWidget);
+      await tapKey(tester, ShellKeys.navAdmin);
+      expect(_location(tester, app), '/admin');
       expect(qa(AdminKeys.homeScreen), findsOneWidget);
       expect(_texts(AdminKeys.homeValidationsCount), '2');
+      expect(qa(AdminKeys.homeReports), findsOneWidget);
+      expect(qa(AdminKeys.homeUsers), findsOneWidget);
       await tapKey(tester, AdminKeys.homeValidations);
       expect(qa(AdminKeys.validationsScreen), findsOneWidget);
+      expect(qa(ShellKeys.navAdmin), findsOneWidget);
       await disposeApp(tester);
     });
 
-    testWidgets('the entry is hidden from non-admins and the routes redirect', (tester) async {
+    testWidgets('the tab and the routes are hidden from non-admins', (tester) async {
       await tall(tester, height: 2600);
       final app = FeatureApp(db, server.handle);
       await app.open(tester, '/settings');
-      expect(qa(SettingsKeys.adminEntry), findsNothing);
+      expect(qa(ShellKeys.navAdmin), findsNothing);
       app.container(tester).read(routerProvider).go('/admin/validations');
       await settle(tester);
       expect(_location(tester, app), '/map');
       expect(server.log.where((l) => l.contains('/admin')), isEmpty);
+      await disposeApp(tester);
+    });
+
+    testWidgets('the tab badge counts pending approvals and open reports', (tester) async {
+      await tall(tester);
+      final app = FeatureApp(
+        db,
+        server.handle,
+        session: SessionSignedIn(
+          Me(
+            id: adminMfa.id,
+            pseudonym: adminMfa.pseudonym,
+            displayName: null,
+            role: 'admin',
+            locale: 'fr',
+            createdAt: null,
+            coordinatorSectorIds: const [],
+            acceptedPrivacyPolicyVersion: '2026-12-01',
+            consentRequired: false,
+            totpEnabled: true,
+            mfaSession: true,
+            pendingApprovals: 2,
+            openReports: 3,
+          ),
+        ),
+      );
+      await app.open(tester, '/map');
+      expect(_texts(ShellKeys.navAdminBadge), '5');
       await disposeApp(tester);
     });
 

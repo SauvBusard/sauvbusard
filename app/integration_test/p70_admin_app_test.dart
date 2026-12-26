@@ -20,8 +20,7 @@ void main() {
     }
 
     Future<void> openAdmin() async {
-      await tapQa(tester, 'shell.nav.settings');
-      await tapQa(tester, 'settings.admin');
+      await tapQa(tester, 'shell.nav.admin');
       await waitFor(tester, byQa('admin.screen'));
     }
 
@@ -31,8 +30,8 @@ void main() {
       await waitFor(tester, byQa('admin.user.screen'));
     }
 
-    Future<void> backToSettings() async {
-      for (var i = 0; i < 6 && byQa('settings.logout').evaluate().isEmpty; i++) {
+    Future<void> backToAdminHome() async {
+      for (var i = 0; i < 6 && byQa('admin.screen').evaluate().isEmpty; i++) {
         await goBack(tester);
       }
     }
@@ -68,15 +67,15 @@ void main() {
       await expectTextIn(tester, 'admin.gate', contains('Double authentification requise'));
       await expectTextIn(tester, 'admin.gate.action', equals('Activer maintenant'));
       await expectAbsent(tester, 'admin.validations');
-      await backToSettings();
+      await tapQa(tester, 'shell.nav.settings');
       await logoutViaSettings(tester);
     });
 
-    await qaStep(tester, 'P70.03', 'Observateur : aucune entrée Administration', () async {
+    await qaStep(tester, 'P70.03', 'Observateur : aucun onglet Admin', () async {
       await loginAs(tester, 'obs_alice');
+      await waitFor(tester, byQa('shell.nav.map'));
+      await expectAbsent(tester, 'shell.nav.admin');
       await tapQa(tester, 'shell.nav.settings');
-      await revealQa(tester, 'settings.logout');
-      await expectAbsent(tester, 'settings.admin');
       await logoutViaSettings(tester);
     });
 
@@ -85,6 +84,9 @@ void main() {
       await openAdmin();
       await waitFor(tester, byQa('admin.validations.count'));
       await expectTextIn(tester, 'admin.validations.count', matches(RegExp(r'^\d+$')));
+      await revealQa(tester, 'admin.reports');
+      await revealQa(tester, 'admin.users');
+      await revealQa(tester, 'admin.messages');
     });
 
     await qaStep(tester, 'P70.05', 'Validations : comptes en attente et état de la carte', () async {
@@ -215,7 +217,7 @@ void main() {
       await waitFor(tester, byQa('admin.user.screen'));
       await expectAbsent(tester, 'admin.user.suspend');
       await expectAbsent(tester, 'admin.role.save');
-      await backToSettings();
+      await backToAdminHome();
     });
     qaFinish();
   });

@@ -5,6 +5,12 @@
   "validations_hint": "Inscriptions en attente de décision",
   "users": "Utilisateurs",
   "users_hint": "Comptes, états et rôles",
+  "reports": "Signalements",
+  "reports_hint": "Contenus signalés à modérer, sur le site",
+  "reports_count_one": "1 signalement ouvert",
+  "reports_count_many": "$count signalements ouverts",
+  "section_queue": "À traiter",
+  "section_manage": "Gérer",
   "online_only": "L'administration fonctionne uniquement en ligne.",
   "gate": {
     "title": "Double authentification requise",

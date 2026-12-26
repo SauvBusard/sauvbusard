@@ -1,5 +1,4 @@
 abstract final class SettingsKeys {
-  static const adminEntry = 'settings.admin';
   static const logout = 'settings.logout';
   static const rememberLast = 'settings.remember_last';
   static const themeSystem = 'settings.theme.system';

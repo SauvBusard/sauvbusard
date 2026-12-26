@@ -158,20 +158,6 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           if (pushEligible(user)) const NotificationsSection(),
-          if (user?.isAdmin ?? false)
-            SettingsGroup(
-              title: s.section_admin,
-              children: [
-                SbListRow(
-                  qaKey: SettingsKeys.adminEntry,
-                  leading: const Icon(Icons.admin_panel_settings_outlined),
-                  title: t.admin.title,
-                  subtitle: t.admin.entry_hint,
-                  chevron: true,
-                  onTap: () => context.push('/admin'),
-                ),
-              ],
-            ),
           SettingsGroup(
             title: s.section_help,
             children: [

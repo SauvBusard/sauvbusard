@@ -482,7 +482,7 @@ Administration dans l'app (décision du propriétaire du 2026-12-23 : validation
 
 | Règle | Valeur |
 |---|---|
-| Accès | Réglages › Administration, réservé aux comptes `admin` ; un autre rôle n'a pas l'entrée et toute route `/admin` de l'app le renvoie à la carte |
+| Accès | onglet « Admin » de la barre du bas, réservé aux comptes `admin` ; un autre rôle n'a pas l'onglet et toute route `/admin` de l'app le renvoie à la carte |
 | Session 2FA | mêmes règles que le site : sans session 2FA (`Me.mfa_session` faux, ou 403 `mfa_enrolment_required`), les écrans affichent « Double authentification requise » avec « Se reconnecter avec la 2FA » (2FA déjà activée : déconnexion puis écran de connexion avec le code) ou « Activer maintenant » (ouvre Réglages › Sécurité) ; l'app n'envoie aucune requête d'administration tant que la session n'est pas 2FA et ne contourne jamais la règle du serveur |
 | Écrans | « Validations » (comptes `pending`, compteur, état de la carte), « Utilisateurs » (recherche par pseudonyme ou nom affiché, filtre d'état), fiche utilisateur, visionneuse de la carte |
 | Fiche utilisateur | état et motif, note de présentation (tant que le compte est en attente), état de la carte d'adhérent (mêmes libellés que le site), activité, rôle |
