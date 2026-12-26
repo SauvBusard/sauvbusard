@@ -87,7 +87,7 @@ class MapClusterBubble extends StatelessWidget {
                     border: Border.all(color: c.ink, width: 1.2),
                   ),
                   alignment: Alignment.center,
-                  child: SbIcon(SbIcons.nestChick, size: 12, color: c.ink),
+                  child: SbNestCup(color: c.ink, size: 12),
                 ),
               ),
           ],

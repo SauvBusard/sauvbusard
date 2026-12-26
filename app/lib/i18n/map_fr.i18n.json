@@ -35,7 +35,7 @@
     "nests": "Nids",
     "symbols": "Symboles",
     "symbol_observation": "Observation : le rapace vu, dans la couleur de son espèce, avec la lettre de l'espèce",
-    "symbol_nest": "Nid : un poussin dans son nid, dans la couleur de l'espèce, avec sa lettre ; le point en haut à gauche donne l'état",
+    "symbol_nest": "Nid : une coupe de nid dans la couleur de l'espèce, avec sa lettre ; l'œuf posé dedans donne l'état",
     "symbol_group": "Plusieurs éléments proches : le chiffre les compte, l'anneau montre les espèces, le petit nid signale qu'il y a au moins un nid",
     "symbol_own": "Point jaune : votre saisie",
     "symbol_unsynced": "Cercle pointillé : saisie pas encore envoyée",

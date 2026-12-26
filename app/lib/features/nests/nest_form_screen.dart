@@ -233,7 +233,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           ..lon = prefill.lon;
       }
       final foundOn = prefill.foundOn;
-      if (foundOn != null) draft.nestFoundOn = isoDate(foundOn);
+      if (foundOn != null) draft.nestFoundOn = SbFormat.isoDate(foundOn);
     }
     setState(() {
       _draft = draft;

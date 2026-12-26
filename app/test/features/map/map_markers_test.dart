@@ -57,13 +57,13 @@ void main() {
       ),
       disableAnimations: true,
     );
-    expect(find.byType(SbIcon), findsOneWidget);
+    expect(find.byType(SbNestCup), findsOneWidget);
     await pumpHarness(
       tester,
       const MapClusterBubble(count: 2, distribution: {'pygargus': 2}),
       disableAnimations: true,
     );
-    expect(find.byType(SbIcon), findsNothing);
+    expect(find.byType(SbNestCup), findsNothing);
   });
 
   test('cluster weight sums stacked markers', () {

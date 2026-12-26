@@ -327,6 +327,89 @@ class SbNestBadge extends StatelessWidget {
   }
 }
 
+class _NestGlyphPainter extends CustomPainter {
+  const _NestGlyphPainter({required this.cup, required this.egg, required this.eggBorder});
+
+  final Color cup;
+  final Color egg;
+  final Color eggBorder;
+
+  static final _cupPath = Path()
+    ..moveTo(1.5, 15.5)
+    ..lineTo(28.5, 15.5)
+    ..cubicTo(28.5, 23, 23, 27.5, 15, 27.5)
+    ..cubicTo(7, 27.5, 1.5, 23, 1.5, 15.5)
+    ..close();
+
+  static final _eggPath = Path()
+    ..moveTo(15, 1.5)
+    ..cubicTo(19.6, 1.5, 22.2, 8, 22.2, 12.5)
+    ..cubicTo(22.2, 16.6, 19, 19.5, 15, 19.5)
+    ..cubicTo(11, 19.5, 7.8, 16.6, 7.8, 12.5)
+    ..cubicTo(7.8, 8, 10.4, 1.5, 15, 1.5)
+    ..close();
+
+  static final _twigs = Path()
+    ..moveTo(3.4, 16.6)
+    ..lineTo(0.6, 12.4)
+    ..moveTo(5.6, 16.4)
+    ..lineTo(4.6, 11.8)
+    ..moveTo(26.6, 16.6)
+    ..lineTo(29.4, 12.4)
+    ..moveTo(24.4, 16.4)
+    ..lineTo(25.4, 11.8);
+
+  static final _weave = Path()
+    ..moveTo(4.5, 19.3)
+    ..cubicTo(11, 21.6, 19, 21.6, 25.5, 19.3)
+    ..moveTo(7.5, 23.2)
+    ..cubicTo(12, 24.8, 18, 24.8, 22.5, 23.2);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 30, size.height / 30);
+    Paint stroke(Color c, double w) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final shadow = Colors.black.withValues(alpha: 0.4);
+    canvas.save();
+    canvas.translate(0, 1.5);
+    canvas.drawPath(_cupPath, stroke(shadow, 3.2));
+    canvas.restore();
+    for (final p in [_eggPath, _cupPath]) {
+      canvas.drawPath(p, stroke(_badgeWhite, 3.2));
+    }
+    canvas.drawPath(_twigs, stroke(_badgeWhite, 4.6));
+    canvas.drawPath(_eggPath, Paint()..color = egg);
+    canvas.drawPath(_eggPath, stroke(eggBorder, 1.2));
+    canvas.drawPath(_twigs, stroke(cup, 1.8));
+    canvas.drawPath(_cupPath, Paint()..color = cup);
+    canvas.drawPath(_weave, stroke(_badgeWhite.withValues(alpha: 0.7), 1.1));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_NestGlyphPainter old) =>
+      old.cup != cup || old.egg != egg || old.eggBorder != eggBorder;
+}
+
+class SbNestCup extends StatelessWidget {
+  const SbNestCup({super.key, required this.color, this.size = 12});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size),
+    painter: _NestGlyphPainter(cup: color, egg: _badgeWhite, eggBorder: color),
+  );
+}
+
 class SbMapGlyph extends StatelessWidget {
   const SbMapGlyph({
     super.key,
@@ -354,14 +437,44 @@ class SbMapGlyph extends StatelessWidget {
     Offset(1.2, 1.2),
   ];
 
+  List<Widget> _bird(SbIconData icon, Color fill) => [
+    Transform.translate(
+      offset: const Offset(0, 1.5),
+      child: SbIcon(icon, size: size, color: Colors.black.withValues(alpha: 0.4)),
+    ),
+    for (final o in _outline)
+      Transform.translate(
+        offset: o,
+        child: SbIcon(icon, size: size, color: _badgeWhite),
+      ),
+    SbIcon(icon, size: size, color: fill),
+  ];
+
+  List<Widget> _nest(SbNestStatusToken status, Color fill) {
+    final u = size / 30;
+    return [
+      Positioned.fill(
+        child: CustomPaint(
+          painter: _NestGlyphPainter(
+            cup: fill,
+            egg: status.fill,
+            eggBorder: status.border ?? status.fill,
+          ),
+        ),
+      ),
+      Positioned(
+        left: 10 * u,
+        top: 4.2 * u,
+        child: SbIcon(sbStatusIcon(status.code), size: 10 * u, color: status.glyph),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final sb = context.sb;
     final token = SbSpecies.of(species);
-    final isNest = nestStatus != null;
-    final icon = isNest ? SbIcons.nestChick : sbSpeciesIcon(species);
-    final glyphSize = size;
-    final status = isNest ? SbNestStatus.of(nestStatus) : null;
+    final status = nestStatus == null ? null : SbNestStatus.of(nestStatus);
     return RepaintBoundary(
       child: SizedBox(
         width: size,
@@ -370,20 +483,10 @@ class SbMapGlyph extends StatelessWidget {
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            Transform.translate(
-              offset: const Offset(0, 1.5),
-              child: SbIcon(
-                icon,
-                size: glyphSize,
-                color: Colors.black.withValues(alpha: 0.4),
-              ),
-            ),
-            for (final o in _outline)
-              Transform.translate(
-                offset: o,
-                child: SbIcon(icon, size: glyphSize, color: _badgeWhite),
-              ),
-            SbIcon(icon, size: glyphSize, color: token.fill),
+            if (status == null)
+              ..._bird(sbSpeciesIcon(species), token.fill)
+            else
+              ..._nest(status, token.fill),
             if (unsynced)
               Positioned.fill(
                 child: SbDashedBox(
@@ -421,23 +524,6 @@ class SbMapGlyph extends StatelessWidget {
                 ),
               ),
             ),
-            if (status != null)
-              Positioned(
-                left: -3,
-                top: -3,
-                child: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: status.fill,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: status.border ?? _badgeWhite,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              ),
             if (own)
               Positioned(
                 top: -3,

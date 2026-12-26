@@ -338,7 +338,7 @@ class _LegendBody extends ConsumerWidget {
                 qaKey: MapKeys.layerSpecies(code),
                 label: speciesLabel(code),
                 on: !filters.hiddenSpecies.contains(code),
-                leading: SbSpeciesBadge(species: code, size: 36),
+                leading: SbMapGlyph(species: code, size: 36),
                 onTap: () => notifier.toggleSpecies(code),
               ),
           ]),
@@ -355,10 +355,10 @@ class _LegendBody extends ConsumerWidget {
                 qaKey: MapKeys.layerNestStatus(status),
                 label: nestStatusLabel(status),
                 on: filters.nestStatuses.contains(status),
-                leading: SbNestBadge(
-                  status: status,
+                leading: SbMapGlyph(
+                  species: null,
+                  nestStatus: status,
                   size: 36,
-                  reduceFinal: false,
                 ),
                 onTap: () => notifier.toggleNestStatus(status),
               ),
