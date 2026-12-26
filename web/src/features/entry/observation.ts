@@ -77,6 +77,20 @@ export function emptyDraft(last: Last = DEFAULT_LAST, now: Date = new Date()): O
   };
 }
 
+export const NEST_BREEDING_CODES = [6, 7, 8];
+
+export function nestLink(draft: Pick<ObservationDraft, 'position' | 'species' | 'date'>): string {
+  const q = new URLSearchParams();
+  if (draft.species && draft.species !== 'unknown') q.set('espece', draft.species);
+  if (draft.position) {
+    q.set('lat', String(draft.position.lat));
+    q.set('lon', String(draft.position.lon));
+  }
+  if (draft.date) q.set('date', draft.date);
+  const s = q.toString();
+  return s ? `/nids/nouveau?${s}` : '/nids/nouveau';
+}
+
 export function isSensitive(breeding: string | null): boolean {
   return breeding !== null && Number(breeding) >= 3;
 }
