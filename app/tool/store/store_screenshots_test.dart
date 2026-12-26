@@ -10,6 +10,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:material_ui/material_ui.dart';
 import 'package:sauvbusard/app/router.dart';
 import 'package:sauvbusard/core/auth/session.dart';
@@ -20,6 +21,7 @@ import 'package:sauvbusard/core/device/clock.dart';
 import 'package:sauvbusard/core/device/location_service.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/core/sync/sync_engine.dart';
+import 'package:sauvbusard/core/ui/map_tiles.dart' show Basemap;
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/auth/auth_keys.dart';
 import 'package:sauvbusard/features/capture/capture_controller.dart';
@@ -35,7 +37,7 @@ import 'package:sauvbusard/features/stats/stats_repository.dart';
 import '../../test/core/ui/ui_test_support.dart';
 import '../../test/features/auth/auth_support.dart' as auth show type, press, cardJson;
 import '../../test/features/auth/membership_card_support.dart';
-import '../../test/features/map/map_golden_support.dart' show FixedRemote, sampleData;
+import '../../test/features/map/map_golden_support.dart' show FixedRemote;
 import '../../test/features/observations/obs_test_support.dart'
     show observationRow;
 import '../../test/features/settings/settings_support.dart'
@@ -43,6 +45,7 @@ import '../../test/features/settings/settings_support.dart'
 import '../../test/features/stats/stats_golden_support.dart' show sampleBundle;
 import '../../test/support/feature_app.dart';
 import '../../test/support/test_app.dart';
+import 'store_map.dart';
 
 class Target {
   const Target(
@@ -134,108 +137,115 @@ final _idleSync = syncStatusProvider.overrideWith((ref) => Stream.value(0));
 Future<({int status, Object? body})> notFound(dynamic _) async =>
     (status: 404, body: {'status': 404, 'code': 'not_found', 'title': 'x'});
 
-const _palette = [
-  [226, 196, 70],
-  [150, 178, 86],
-  [196, 188, 120],
-  [120, 160, 96],
-  [214, 200, 140],
-  [168, 192, 110],
-  [232, 214, 96],
-  [136, 170, 100],
-];
-
-Uint8List _tile(bool dark, int z, int x, int y) {
-  final image = img.Image(width: 256, height: 256);
-  const cells = 4;
-  const cell = 256 ~/ cells;
-  for (var cy = 0; cy < cells; cy++) {
-    for (var cx = 0; cx < cells; cx++) {
-      final gx = x * cells + cx;
-      final gy = y * cells + cy;
-      final h = (gx * 73856093) ^ (gy * 19349663) ^ (z * 83492791);
-      final base = _palette[(h & 0x7fffffff) % _palette.length];
-      final shade = ((h >> 5) & 15) - 8;
-      var r = base[0] + shade;
-      var g = base[1] + shade;
-      var b = base[2] + shade;
-      if (dark) {
-        r = (r * 0.26).round();
-        g = (g * 0.34).round();
-        b = (b * 0.28).round();
-      }
-      img.fillRect(
-        image,
-        x1: cx * cell,
-        y1: cy * cell,
-        x2: (cx + 1) * cell,
-        y2: (cy + 1) * cell,
-        color: img.ColorRgb8(r.clamp(0, 255), g.clamp(0, 255), b.clamp(0, 255)),
-      );
-    }
-  }
-  final line = dark ? img.ColorRgb8(70, 84, 76) : img.ColorRgb8(250, 248, 238);
-  for (var i = 0; i < cells; i++) {
-    final gy = y * cells + i;
-    if ((gy * 2654435761 >> 3) % 3 == 0) {
-      img.drawLine(image, x1: 0, y1: i * cell, x2: 255, y2: i * cell, color: line, thickness: 3);
-    }
-    final gx = x * cells + i;
-    if ((gx * 2246822519 >> 3) % 4 == 0) {
-      img.drawLine(image, x1: i * cell, y1: 0, x2: i * cell, y2: 255, color: line, thickness: 3);
-    }
-  }
-  return Uint8List.fromList(img.encodePng(image));
+double _hash(int a, int b) {
+  var h = (a * 374761393 + b * 668265263) & 0x7fffffff;
+  h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff;
+  return ((h ^ (h >> 16)) & 0xffff) / 65535;
 }
 
-class _TileProvider extends TileProvider {
-  _TileProvider(this.dark);
-
-  final bool dark;
-
-  @override
-  ImageProvider getImage(TileCoordinates c, TileLayer options) =>
-      MemoryImage(_tile(dark, c.z, c.x, c.y));
-}
+double _mix(double a, double b, double t) => a + (b - a) * t;
 
 Uint8List fieldScene(int seed, {int width = 640, int height = 400}) {
   final image = img.Image(width: width, height: height);
-  final horizon = (height * (0.52 + seed * 0.03)).round();
+  final horizon = (height * (0.46 + seed * 0.025)).round();
+  const crops = [
+    [[232, 186, 38], [206, 160, 28]],
+    [[128, 168, 62], [96, 140, 48]],
+    [[214, 190, 112], [186, 160, 84]],
+  ];
+  final crop = crops[seed % crops.length];
+  final clouds = [
+    for (var i = 0; i < 5; i++)
+      [_hash(seed, i) * width, _hash(i, seed + 7) * horizon * 0.7, 40 + _hash(i + 3, seed) * 70],
+  ];
+  final vx = width * (0.42 + 0.08 * seed);
   for (final p in image) {
-    if (p.y < horizon) {
-      final k = p.y / horizon;
-      p
-        ..r = (118 + 100 * k).round()
-        ..g = (170 + 60 * k).round()
-        ..b = (232 - 10 * k).round();
+    final x = p.x.toDouble();
+    final y = p.y.toDouble();
+    double r, g, b;
+    if (y < horizon) {
+      final k = y / horizon;
+      r = _mix(86, 206, k * k);
+      g = _mix(146, 228, k * k);
+      b = _mix(214, 240, k);
+      var cloud = 0.0;
+      for (final c in clouds) {
+        final dx = (x - c[0]) / (c[2] * 1.8);
+        final dy = (y - c[1]) / (c[2] * 0.42);
+        cloud += math.exp(-(dx * dx + dy * dy) * 1.4);
+      }
+      cloud = math.min(cloud, 1) * 0.85;
+      r = _mix(r, 255, cloud);
+      g = _mix(g, 255, cloud);
+      b = _mix(b, 255, cloud);
+      final ridge = horizon - 26 - 16 * math.sin(x / 90 + seed) - 8 * math.sin(x / 31 + seed * 2);
+      if (y > ridge) {
+        r = _mix(r, 118, 0.8);
+        g = _mix(g, 150, 0.8);
+        b = _mix(b, 150, 0.8);
+      }
+      final trees = horizon - 9 - 6 * _hash(p.x ~/ 5, seed);
+      if (y > trees) {
+        r = 52;
+        g = 88;
+        b = 56;
+      }
     } else {
-      final k = (p.y - horizon) / (height - horizon);
-      final stripe = ((p.x * (0.6 + k * 2) + seed * 60) ~/ 28) % 2 == 0 ? 0 : 14;
-      p
-        ..r = (232 - 50 * k + stripe).round()
-        ..g = (196 - 30 * k + stripe).round()
-        ..b = (60 - 20 * k).round();
+      final k = (y - horizon) / (height - horizon);
+      final depth = y - horizon + 6;
+      final furrow = math.sin((x - vx) / depth * 38 + seed);
+      final patch = _hash((x / (24 + 220 * k)).floor() + (seed * 5), (k * 3).floor());
+      final tone = (patch - 0.5) * 0.35 * (1 - k);
+      final shade = 0.5 + 0.5 * furrow;
+      final grain = (_hash(p.x, p.y) - 0.5) * 10;
+      r = _mix(crop[1][0].toDouble(), crop[0][0].toDouble(), shade) * (1 + tone) + grain;
+      g = _mix(crop[1][1].toDouble(), crop[0][1].toDouble(), shade) * (1 + tone * 0.6) + grain;
+      b = _mix(crop[1][2].toDouble(), crop[0][2].toDouble(), shade) + grain;
+      final haze = math.max(0, 1 - k * 3) * 0.45;
+      r = _mix(r, 190, haze);
+      g = _mix(g, 206, haze);
+      b = _mix(b, 190, haze);
+      final vignette = k * k * 0.18;
+      r *= 1 - vignette;
+      g *= 1 - vignette;
+      b *= 1 - vignette;
     }
-    p.a = 255;
+    p
+      ..r = r.clamp(0, 255)
+      ..g = g.clamp(0, 255)
+      ..b = b.clamp(0, 255)
+      ..a = 255;
   }
-  img.fillRect(
-    image,
-    x1: 0,
-    y1: horizon - 10,
-    x2: width,
-    y2: horizon,
-    color: img.ColorRgb8(70, 110, 80),
-  );
-  final cx = (width * (0.36 + seed * 0.12)).round();
-  final cy = (height * 0.26).round();
-  final dark = img.ColorRgb8(40, 44, 48);
-  final w = (width * 0.07).round();
+  final cx = width * (0.34 + seed * 0.12);
+  final cy = height * 0.24;
+  final w = width * 0.11;
+  final ink = img.ColorRgb8(34, 38, 42);
   for (final dir in [-1, 1]) {
-    img.drawLine(image, x1: cx, y1: cy, x2: cx + dir * w, y2: cy - w ~/ 3, color: dark, thickness: 5);
-    img.drawLine(image, x1: cx + dir * w, y1: cy - w ~/ 3, x2: cx + dir * w * 2, y2: cy + 2, color: dark, thickness: 4);
+    img.fillPolygon(
+      image,
+      vertices: [
+        img.Point(cx, cy - 2),
+        img.Point(cx + dir * w * 0.55, cy - w * 0.34),
+        img.Point(cx + dir * w * 1.15, cy - w * 0.12),
+        img.Point(cx + dir * w * 0.8, cy + w * 0.06),
+        img.Point(cx + dir * w * 0.4, cy + w * 0.1),
+        img.Point(cx, cy + 6),
+      ],
+      color: ink,
+    );
   }
-  img.fillCircle(image, x: cx, y: cy, radius: 5, color: dark);
-  return Uint8List.fromList(img.encodeJpg(image, quality: 88));
+  img.fillPolygon(
+    image,
+    vertices: [
+      img.Point(cx - 4, cy - 2),
+      img.Point(cx + 4, cy - 2),
+      img.Point(cx + 3, cy + w * 0.34),
+      img.Point(cx - 3, cy + w * 0.34),
+    ],
+    color: ink,
+  );
+  img.fillCircle(image, x: cx.round(), y: (cy - 4).round(), radius: 4, color: ink);
+  return Uint8List.fromList(img.encodeJpg(image, quality: 90));
 }
 
 Uint8List fictionalCard() {
@@ -257,12 +267,16 @@ Future<void> _prefs(AppDatabase db, {bool dark = false, bool sun = false}) async
   if (!dark && !sun) await db.kvDao.setPref(prefThemeMode, 'light');
 }
 
-List<Override> _mapOverrides(bool dark) => [
+List<Override> _mapOverrides() => [
   fixedClock,
   mapTileLayerProvider.overrideWithValue(
-    (_) => TileLayer(tileProvider: _TileProvider(dark), urlTemplate: 'stub://{z}/{x}/{y}'),
+    (basemap) => TileLayer(
+      tileProvider: CachedTileProvider(basemap == Basemap.ortho ? 'ortho' : 'plan', tilesDir, missingFile),
+      urlTemplate: 'stub://{z}/{x}/{y}',
+      maxNativeZoom: basemap == Basemap.ortho ? 18 : 19,
+    ),
   ),
-  remoteMapProvider.overrideWith(() => FixedRemote(sampleData())),
+  remoteMapProvider.overrideWith(() => FixedRemote(storeMapData())),
   localMapObservationsProvider.overrideWith((ref) => Stream.value(const [])),
   localMapNestsProvider.overrideWith((ref) => Stream.value(const [])),
   mapPendingObservationIdsProvider.overrideWith((ref) => Stream.value(const <String>{})),
@@ -280,13 +294,19 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
   await settle(tester);
 }
 
-Future<void> _mapShot(Ctx c, {required bool dark, bool legend = false}) async {
+Future<void> _mapShot(Ctx c, {required bool dark, bool legend = false, bool ortho = false, bool select = true}) async {
   await _prefs(c.db, dark: dark);
-  final app = FeatureApp(c.db, notFound, extra: _mapOverrides(dark));
+  if (ortho) await c.db.kvDao.setPref(prefMapBasemap, Basemap.ortho.name);
+  final app = FeatureApp(c.db, notFound, extra: _mapOverrides());
   await c.boot(app, '/map');
+  MapController.of(c.tester.element(find.byType(TileLayer))).move(
+    select ? storeCameraCenter : LatLng(storeCameraCenter.latitude + 0.0102, storeCameraCenter.longitude),
+    storeCameraZoom + math.log(c.size.width / 412) / math.ln2,
+  );
+  await settle(c.tester);
   if (legend) {
     await _tapKey(c.tester, MapKeys.legendToggle);
-  } else {
+  } else if (select) {
     await _tapKey(c.tester, MapKeys.marker('OWN'));
   }
 }
@@ -519,7 +539,7 @@ Future<void> _nestShot(Ctx c, {bool dark = false, bool media = false}) async {
       );
     }
   } else {
-    position.jumpTo(330);
+    position.jumpTo(392);
   }
   await settle(c.tester);
 }
@@ -608,7 +628,7 @@ final shots = <Shot>[
   Shot('attente', 'Comptes validés par l’association', false, false, _pending),
   Shot('securite', 'Double authentification facultative', false, false, _security),
   Shot('plein-soleil', 'Le mode plein soleil', false, true, (c) => _nestList(c, sun: true)),
-  Shot('carte-sombre', 'Un thème sombre pour l’affût', true, false, (c) => _mapShot(c, dark: true)),
+  Shot('carte-sombre', 'Un thème sombre pour l’affût', true, false, (c) => _mapShot(c, dark: true, ortho: true, select: false)),
   Shot('nid-sombre', 'Photos et vidéos de chaque nid', true, false, (c) => _nestShot(c, dark: true, media: true)),
 ];
 
