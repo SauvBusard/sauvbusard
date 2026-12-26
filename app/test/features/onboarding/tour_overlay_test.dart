@@ -141,7 +141,7 @@ void main() {
     final app = await pumpOnboarding(tester, db: db, data: _welcomed);
     app.controller.startChapter(Chapters.map);
     await waitCard(tester);
-    final route = find.bySemanticsLabel(RegExp(r'^Visite guidée « La carte », étape 1 sur 6'));
+    final route = find.bySemanticsLabel(RegExp(r'^Visite guidée « La carte », étape 1 sur 7'));
     expect(route, findsOneWidget);
     final data = tester.getSemantics(route).getSemanticsData();
     expect(data.flagsCollection.scopesRoute, isTrue);
@@ -182,8 +182,12 @@ void main() {
     await tester.tap(qaKey(MapKeys.legendToggle));
     await waitCard(tester);
     expect(qaKey(MapKeys.legendPanel), findsOneWidget);
-    expect(app.state.run?.current.id, 'period');
+    expect(app.state.run?.current.id, 'glyphs');
+    expect(qaKey(MapKeys.legendSymbols), findsOneWidget);
     expect(app.state.run?.skipped, isEmpty);
+    await tester.tap(qaKey(OnboardingKeys.next));
+    await waitCard(tester);
+    expect(app.state.run?.current.id, 'period');
     await tester.tap(qaKey(OnboardingKeys.next));
     await waitCard(tester);
     expect(app.state.run?.current.id, 'details');

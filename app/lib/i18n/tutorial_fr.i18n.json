@@ -116,6 +116,10 @@
         "title": "Filtres et légende",
         "body": "Le compteur indique ce qui est affiché. Touchez pour ouvrir les filtres : période, espèces, nids, secteurs et légende."
       },
+      "glyphs": {
+        "title": "Les symboles",
+        "body": "Un rapace marque une observation, une coupe avec un œuf marque un nid. La lettre et la couleur donnent l'espèce, l'œuf l'état du nid."
+      },
       "details": {
         "title": "Détails de la carte",
         "body": "Affichez ici les secteurs de suivi par-dessus le fond de carte."
@@ -132,7 +136,7 @@
     "nest": {
       "create": {
         "title": "Nouvelle fiche de nid",
-        "body": "Créez-la dès qu'un nid ou un couple cantonné (installé sur un secteur) est repéré. Le point d'interrogation d'un champ l'explique ; tous les mots sont dans le glossaire, en Réglages."
+        "body": "Touchez « + Nid » dès qu'un nid ou un couple cantonné (installé sur un secteur) est repéré. Le point d'interrogation d'un champ l'explique ; tous les mots sont dans le glossaire, en Réglages."
       },
       "filters": {
         "title": "Filtrer par statut",
@@ -223,8 +227,16 @@
     },
     "admin": {
       "tab": {
-        "title": "Validations et signalements",
-        "body": "Ils se traitent dans l'onglet Admin. Un bandeau sur la carte vous prévient quand il y en a."
+        "title": "L'onglet Admin",
+        "body": "Touchez-le : les validations de comptes et les signalements s'y traitent. Un bandeau sur la carte vous prévient quand il y en a."
+      },
+      "validations": {
+        "title": "Validations",
+        "body": "Les nouvelles inscriptions à examiner, avec la carte d'adhérent. Un refus demande un motif."
+      },
+      "reports": {
+        "title": "Signalements",
+        "body": "Les contenus signalés : consultez-les, décidez et notez la raison."
       }
     }
   },

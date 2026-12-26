@@ -9,11 +9,13 @@ import '../../app/routes.dart';
 import '../../core/auth/session.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import 'changelog.dart';
 import 'onboarding_controller.dart';
 import 'tour_overlay.dart';
 import 'tutorial_chapters.dart';
 import 'tutorial_model.dart';
 import 'welcome_panel.dart';
+import 'whats_new_sheet.dart';
 
 class OnboardingHost extends ConsumerStatefulWidget {
   const OnboardingHost({super.key, required this.child});
@@ -97,7 +99,9 @@ class _OnboardingHostState extends ConsumerState<OnboardingHost> {
       }
       final context = rootNavigatorKey.currentContext;
       if (context != null) {
-        final done = next.data.progress(before.chapter).status == ChapterStatus.done;
+        final done = before.news.isNotEmpty
+            ? before.isLast
+            : next.data.progress(before.chapter).status == ChapterStatus.done;
         if (done) HapticFeedback.mediumImpact();
         SemanticsService.sendAnnouncement(
           View.of(context),
@@ -108,6 +112,8 @@ class _OnboardingHostState extends ConsumerState<OnboardingHost> {
         );
       }
     }
+    final news = next.news;
+    if (news != null && previous?.news == null) _showNews(news);
     final offer = next.offer;
     if (offer != null && previous?.offer != offer) {
       final context = rootNavigatorKey.currentContext;
@@ -122,6 +128,22 @@ class _OnboardingHostState extends ConsumerState<OnboardingHost> {
       }
       _controller.clearOffer();
     }
+  }
+
+  Future<void> _showNews(List<ChangelogEntry> entries) async {
+    final context = rootNavigatorKey.currentState?.overlay?.context;
+    final user = ref.read(currentUserProvider);
+    if (context == null || user == null) {
+      _controller.closeNews();
+      return;
+    }
+    final versions = {for (final e in entries) e.version};
+    final discover = await showWhatsNew(
+      context,
+      entries: entries,
+      canDiscover: newsChapters(user, versions).isNotEmpty,
+    );
+    if (mounted) _controller.closeNews(discover: discover);
   }
 
   @override

@@ -44,6 +44,7 @@ Pas de Xcode en local. Les runners macOS sont en pénurie : ils servent uniqueme
 7. Respect exact du contrat (champs, codes, routes, clés QA).
 8. App : widgets interactifs dans `QaId('<clé>')`, chaînes via slang.
 9. Parcours QA vivant : tout changement de comportement visible (écran, champ, règle, rôle, export) met à jour dans le même commit `docs/qa/parcours.md` (étapes, clés, matrice de couverture) et le test automatisé correspondant ; une fonctionnalité sans scénario QA n'est pas terminée, un bug corrigé ajoute une étape qui l'aurait détecté.
+9b. Nouveautés, tutoriel et stores vivants : tout changement visible par l'utilisateur de l'app ajoute une entrée au journal des nouveautés de l'app (qui alimente les notes de version des stores), met à jour le tutoriel si un parcours ou une cible change (ou ajoute une visite des nouveautés), et rafraîchit les textes et captures des stores (`store/generate.sh`, `store/check.sh`) quand ils ne décrivent plus l'app.
 10. Au plus 3 compilations lourdes en parallèle : `CARGO_BUILD_JOBS=2`, pas de `--release` sans demande.
 
 ## Gelé après la vague 1 (via le lead)

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sauvbusard/features/onboarding/changelog.dart';
 import 'package:sauvbusard/features/onboarding/onboarding_controller.dart';
 
 import 'support/harness.dart';
@@ -26,7 +27,7 @@ void main() {
 
   testWidgets('P57 Tutoriel : bienvenue, visite guidée, entraînement, premiers pas', (tester) async {
     final pseudonym = 'qa_tuto_${uniqueRun()}';
-    await launchApp(tester, tutorial: true);
+    await launchApp(tester, tutorial: true, overrides: [appVersionProvider.overrideWithValue('0.2.7')]);
     final api = await createAccount(tester, pseudonym);
 
     await qaStep(tester, 'P57.01', 'Premier lancement : bienvenue', () async {
@@ -107,6 +108,26 @@ void main() {
       await enterQa(tester, 'glossary.search', 'zzzzqq');
       await waitFor(tester, byQa('glossary.empty'));
       await goBack(tester);
+      await goBack(tester);
+    });
+
+    await qaStep(tester, 'P57.06c', 'Réglages › Aide › Nouveautés : feuille puis visite des nouveautés', () async {
+      await tapQa(tester, 'shell.nav.settings');
+      await tapQa(tester, 'settings.whats_new');
+      await waitFor(tester, byQa('whats_new.sheet'));
+      expect(find.text('Nouveautés de la version 0.2.7'), findsWidgets);
+      expect(byQa('whats_new.close'), findsOneWidget);
+      await tapQa(tester, 'whats_new.discover');
+      await waitGone(tester, byQa('whats_new.sheet'));
+      await _waitStep(tester, 'layers_quick');
+      await expectTextIn(tester, 'tutorial.counter', contains('1 / 4'));
+      await tapQa(tester, 'tutorial.skip');
+      await waitGone(tester, byQa('tutorial.overlay'));
+      await tapQa(tester, 'shell.nav.settings');
+      await tapQa(tester, 'settings.whats_new');
+      await waitFor(tester, byQa('whats_new.sheet'));
+      await tapQa(tester, 'whats_new.close');
+      await waitGone(tester, byQa('whats_new.sheet'));
       await goBack(tester);
     });
 
