@@ -327,6 +327,138 @@ class SbNestBadge extends StatelessWidget {
   }
 }
 
+class SbMapGlyph extends StatelessWidget {
+  const SbMapGlyph({
+    super.key,
+    required this.species,
+    this.nestStatus,
+    this.size = 30,
+    this.own = false,
+    this.unsynced = false,
+  });
+
+  final String? species;
+  final String? nestStatus;
+  final double size;
+  final bool own;
+  final bool unsynced;
+
+  static const _outline = [
+    Offset(-1.6, 0),
+    Offset(1.6, 0),
+    Offset(0, -1.6),
+    Offset(0, 1.6),
+    Offset(-1.2, -1.2),
+    Offset(1.2, -1.2),
+    Offset(-1.2, 1.2),
+    Offset(1.2, 1.2),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final token = SbSpecies.of(species);
+    final isNest = nestStatus != null;
+    final icon = isNest ? SbIcons.nestChick : sbSpeciesIcon(species);
+    final glyphSize = size;
+    final status = isNest ? SbNestStatus.of(nestStatus) : null;
+    return RepaintBoundary(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Transform.translate(
+              offset: const Offset(0, 1.5),
+              child: SbIcon(
+                icon,
+                size: glyphSize,
+                color: Colors.black.withValues(alpha: 0.4),
+              ),
+            ),
+            for (final o in _outline)
+              Transform.translate(
+                offset: o,
+                child: SbIcon(icon, size: glyphSize, color: _badgeWhite),
+              ),
+            SbIcon(icon, size: glyphSize, color: token.fill),
+            if (unsynced)
+              Positioned.fill(
+                child: SbDashedBox(
+                  color: sb.colors.ink,
+                  width: 1.5,
+                  radius: size / 2,
+                  dash: 3,
+                  gap: 3,
+                ),
+              ),
+            Positioned(
+              right: -4,
+              bottom: -4,
+              child: Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: token.fill,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: _badgeWhite, width: 1.2),
+                ),
+                alignment: Alignment.center,
+                child: _fixedText(
+                  Text(
+                    token.letter,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontFamily: sbFontFamily,
+                      fontSize: 9,
+                      height: 1,
+                      fontWeight: FontWeight.w800,
+                      color: _badgeWhite,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (status != null)
+              Positioned(
+                left: -3,
+                top: -3,
+                child: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: status.fill,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: status.border ?? _badgeWhite,
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+            if (own)
+              Positioned(
+                top: -3,
+                right: -3,
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: sb.colors.accent,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: sb.colors.ink, width: 1.2),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ClusterPainter extends CustomPainter {
   const _ClusterPainter({required this.distribution, required this.ring, required this.ink});
 

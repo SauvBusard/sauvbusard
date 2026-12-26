@@ -70,7 +70,7 @@ L'emblème (`brand/logo.svg`) : disque vert `#14503F`, busard cendré mâle vu d
 
 Formes :
 - Rayons : `xs` 6 (badges), `s` 10 (puces, champs, segments), `m` 14 (cartes, tuiles), `l` 20 (haut des feuilles), `full` (bouton d'observation, pastilles d'avatar, marqueurs d'observation).
-- Marqueur d'**observation** = rond ; marqueur de **nid** = carré arrondi (rayon 8) . Cette grammaire forme/objet est la même partout (carte, listes, légende, site).
+- Sur la carte : **observation** = rapace en couleur d'espèce avec sa lettre ; **nid** = poussin dans son nid en couleur d'espèce avec sa lettre (`SbMapGlyph`). Ailleurs : observation = rond, nid = carré arrondi (rayon 8). Cette grammaire forme/objet est la même partout (carte, listes, légende, site).
 - Surfaces plates : pas d'ombre sur le papier ; séparation par ton (`surface` sur `background`) et filets de 1 px. Ombre unique `0 2 8 rgba(15,26,33,0.18)` réservée à ce qui flotte au-dessus de la carte (commandes, feuille, aperçu) et au bouton d'observation. Plein soleil : aucune ombre, bordures encre 2 px.
 
 Où le motif apparaît : en-tête de l'écran de connexion et d'inscription (bande de sillons de 120 px sous l'emblème), écran d'attente de validation, écrans vides (illustrations), confirmation d'enregistrement (ligne de vol qui se trace une fois sous le message), connecteur de la frise de cycle de vie du nid, en-tête des statistiques (fine ligne de vol sous le chiffre héros).

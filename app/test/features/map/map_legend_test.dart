@@ -65,10 +65,10 @@ void main() {
           .first,
     );
     for (final text in [
-      'Observation : un rond',
-      'Nid : un carré',
+      'Observation : le rapace vu',
+      'Nid : un poussin dans son nid',
       'Point jaune',
-      'Contour pointillé',
+      'Cercle pointillé',
     ]) {
       expect(
         find.descendant(of: symbols, matching: find.textContaining(text)),

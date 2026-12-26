@@ -9,20 +9,20 @@ class MapClusterBubble extends StatelessWidget {
     super.key,
     required this.count,
     required this.distribution,
+    this.nests = 0,
     this.semanticLabel,
   });
 
   final int count;
   final Map<String, int> distribution;
+  final int nests;
   final String? semanticLabel;
 
   static double sizeFor(int count) => switch (count) {
-    < 5 => 38,
-    < 10 => 42,
-    < 50 => 46,
-    < 100 => 50,
-    < 1000 => 54,
-    _ => 58,
+    < 10 => 30,
+    < 100 => 34,
+    < 1000 => 38,
+    _ => 42,
   };
 
   static String abbreviate(int count) {
@@ -45,7 +45,11 @@ class MapClusterBubble extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: RepaintBoundary(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: RepaintBoundary(
           child: CustomPaint(
             painter: _ClusterRingPainter(
               distribution: distribution,
@@ -61,13 +65,32 @@ class MapClusterBubble extends StatelessWidget {
                 style: sb.text.label.copyWith(
                   color: c.ink,
                   fontWeight: FontWeight.w800,
-                  fontSize: count < 100 ? 15 : (count < 1000 ? 14 : 13),
+                  fontSize: count < 100 ? 13 : (count < 1000 ? 12 : 11),
                   height: 1,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
           ),
+        ),
+            ),
+            if (nests > 0)
+              Positioned(
+                right: -4,
+                top: -4,
+                child: Container(
+                  width: 17,
+                  height: 17,
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.ink, width: 1.2),
+                  ),
+                  alignment: Alignment.center,
+                  child: SbIcon(SbIcons.nestChick, size: 12, color: c.ink),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -117,8 +140,8 @@ class _ClusterRingPainter extends CustomPainter {
     );
     final total = distribution.values.fold<int>(0, (a, b) => a + b);
     if (total == 0) return;
-    const ring = 5.0;
-    final rect = Rect.fromCircle(center: center, radius: radius - 3 - ring / 2);
+    const ring = 3.5;
+    final rect = Rect.fromCircle(center: center, radius: radius - 2 - ring / 2);
     final present = [
       for (final code in SbSpecies.all.keys)
         if ((distribution[code] ?? 0) > 0) code,

@@ -287,6 +287,48 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('a nest on the same spot as an observation is announced', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final semantics = tester.ensureSemantics();
+    Future<({int status, Object? body})> mixed(RequestOptions o) async {
+      if (o.path == '/observations') {
+        return (
+          status: 200,
+          body: {
+            'items': [observationJson('M_OBS', lat: 48.69, lon: 6.18)],
+            'next_cursor': null,
+          },
+        );
+      }
+      if (o.path == '/nests') {
+        return (
+          status: 200,
+          body: {
+            'items': [nestJson('M_NEST', lat: 48.69, lon: 6.18)],
+            'next_cursor': null,
+          },
+        );
+      }
+      return _online(o);
+    }
+
+    await tester.pumpWidget(appWith(db, mixed));
+    await settle(tester);
+
+    expect(
+      find.bySemanticsLabel('2 éléments à cette position dont 1 nid(s)'),
+      findsOneWidget,
+    );
+    await tapKey(tester, MapKeys.marker('stack.M_OBS'));
+    expect(find.text('2 éléments ici dont 1 nid(s)'), findsOneWidget);
+    expect(qa(MapKeys.stackItem('M_NEST')), findsOneWidget);
+    semantics.dispose();
+    await disposeApp(tester);
+  });
+
   testWidgets('base layer switches in one or two taps and is remembered', (
     tester,
   ) async {

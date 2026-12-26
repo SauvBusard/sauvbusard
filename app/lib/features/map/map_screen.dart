@@ -323,7 +323,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   child: MarkerClusterLayerWidget(
                     key: ObjectKey(markers),
                     options: MarkerClusterLayerOptions(
-                      maxClusterRadius: 48,
+                      maxClusterRadius: 32,
+                      disableClusteringAtZoom: 14,
                       size: const Size(clusterBox, clusterBox),
                       alignment: Alignment.center,
                       padding: const EdgeInsets.all(40),

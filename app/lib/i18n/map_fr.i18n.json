@@ -32,11 +32,11 @@
     "species": "Espèces",
     "nests": "Nids",
     "symbols": "Symboles",
-    "symbol_observation": "Observation : un rond, avec le rapace vu et la lettre de son espèce",
-    "symbol_nest": "Nid : un carré, avec un poussin dans son nid ; le pictogramme en haut à gauche donne l'état",
-    "symbol_group": "Plusieurs éléments proches : le chiffre les compte, l'anneau montre les espèces",
+    "symbol_observation": "Observation : le rapace vu, dans la couleur de son espèce, avec la lettre de l'espèce",
+    "symbol_nest": "Nid : un poussin dans son nid, dans la couleur de l'espèce, avec sa lettre ; le point en haut à gauche donne l'état",
+    "symbol_group": "Plusieurs éléments proches : le chiffre les compte, l'anneau montre les espèces, le petit nid signale qu'il y a au moins un nid",
     "symbol_own": "Point jaune : votre saisie",
-    "symbol_unsynced": "Contour pointillé : saisie pas encore envoyée",
+    "symbol_unsynced": "Cercle pointillé : saisie pas encore envoyée",
     "sectors": "Secteurs"
   },
   "filter": {
@@ -72,10 +72,13 @@
     "own": "votre observation",
     "unsynced": "non synchronisée",
     "cluster": "$count éléments regroupés",
-    "stack": "$count éléments à cette position"
+    "stack": "$count éléments à cette position",
+    "stack_with_nests": "$count éléments à cette position dont $nests nid(s)",
+    "cluster_with_nests": "$count éléments regroupés dont $nests nid(s)"
   },
   "stack": {
     "title": "$count éléments ici",
+    "title_with_nests": "$count éléments ici dont $nests nid(s)",
     "observation": "Observation",
     "nest": "Nid"
   },

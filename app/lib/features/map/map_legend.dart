@@ -8,6 +8,7 @@ import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import 'map_cluster.dart';
 import 'map_keys.dart';
 import 'map_providers.dart';
 
@@ -420,21 +421,21 @@ class _SymbolsList extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _SymbolRow(
-            symbol: const SbSpeciesBadge(species: 'pygargus'),
+            symbol: const SbMapGlyph(species: 'pygargus'),
             text: t.map.legend.symbol_observation,
           ),
           _SymbolRow(
-            symbol: const SbNestBadge(
-              status: 'protected',
+            symbol: const SbMapGlyph(
               species: 'pygargus',
-              reduceFinal: false,
+              nestStatus: 'protected',
             ),
             text: t.map.legend.symbol_nest,
           ),
           _SymbolRow(
-            symbol: const SbClusterBubble(
+            symbol: const MapClusterBubble(
               count: 3,
               distribution: {'pygargus': 2, 'cyaneus': 1},
+              nests: 1,
             ),
             text: t.map.legend.symbol_group,
           ),
@@ -451,11 +452,7 @@ class _SymbolsList extends StatelessWidget {
             text: t.map.legend.symbol_own,
           ),
           _SymbolRow(
-            symbol: const SbSpeciesBadge(
-              species: 'unknown',
-              size: 28,
-              unsynced: true,
-            ),
+            symbol: const SbMapGlyph(species: 'unknown', unsynced: true),
             text: t.map.legend.symbol_unsynced,
           ),
         ],
