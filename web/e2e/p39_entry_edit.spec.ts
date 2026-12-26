@@ -71,7 +71,6 @@ test('P39 Saisie au bureau, modification en ligne, lots, annulation, conflit @we
     await expect(picker).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(list).toBeFocused()
-    await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowUp')
     await page.keyboard.press('Enter')
     await expect(picker).toContainText('Construction du nid · 4')

@@ -417,6 +417,7 @@ test('P51 Carte d’adhérent LPO sur le serveur réel @web', async ({ page: adm
     expect(approved.detail.membership_card).toBe('verified')
   })
 
+  await userContext.clearCookies()
   const second = await userContext.newPage()
   await step('P51.18', 'Compte actif avec carte demandée : bandeau non bloquant', async () => {
     await loginUi(second, 'obs_carte_expiree')
