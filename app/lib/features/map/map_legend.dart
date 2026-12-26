@@ -9,6 +9,7 @@ import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'map_cluster.dart';
+import 'map_controls.dart';
 import 'map_keys.dart';
 import 'map_providers.dart';
 
@@ -168,9 +169,7 @@ class _MapLegendPanelState extends ConsumerState<MapLegendPanel> {
                             onDragUpdate: _onDragUpdate,
                             onDragEnd: _onDragEnd,
                           ),
-                          Expanded(
-                            child: _LegendBody(controller: controller),
-                          ),
+                          Expanded(child: _LegendBody(controller: controller)),
                         ],
                       ),
                     ),
@@ -330,6 +329,8 @@ class _LegendBody extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Align(alignment: Alignment.centerLeft, child: _ResetButton()),
+          _SectionTitle(t.map.legend.period),
+          const MapPeriodFilter(),
           _SectionTitle(t.map.legend.species),
           _ChipGrid([
             for (final code in codes.species)
@@ -362,6 +363,17 @@ class _LegendBody extends ConsumerWidget {
                 onTap: () => notifier.toggleNestStatus(status),
               ),
           ]),
+          _SectionTitle(t.map.legend.other_layers),
+          SbListRow(
+            qaKey: MapKeys.layerSectors,
+            title: t.map.legend.sectors,
+            leading: Icon(
+              Icons.pentagon_outlined,
+              color: context.sb.colors.primary,
+            ),
+            switchValue: filters.sectors,
+            onSwitch: notifier.setSectors,
+          ),
           _SectionTitle(t.map.legend.symbols),
           const _SymbolsList(),
           const SizedBox(height: 8),

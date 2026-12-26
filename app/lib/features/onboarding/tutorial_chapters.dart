@@ -169,41 +169,11 @@ final List<ChapterDef> tutorialChapters = [
     available: _approved,
     steps: [
       TourStep(
-        id: 'period',
-        targets: const [MapKeys.periodAll, MapKeys.period30d, MapKeys.periodSeason],
-        title: () => t.tutorial.steps.map.period.title,
-        body: () => t.tutorial.steps.map.period.body,
-        checkpoint: true,
-      ),
-      TourStep(
         id: 'layers_quick',
         targets: const [MapKeys.layersQuick],
         title: () => t.tutorial.steps.map.layers_quick.title,
         body: () => t.tutorial.steps.map.layers_quick.body,
         checkpoint: true,
-      ),
-      TourStep(
-        id: 'layers_open',
-        targets: const [MapKeys.layers],
-        title: () => t.tutorial.steps.map.layers_open.title,
-        body: () => t.tutorial.steps.map.layers_open.body,
-        action: StepAction.tap,
-        checkpoint: true,
-      ),
-      TourStep(
-        id: 'details',
-        targets: const [MapKeys.layerSectors],
-        title: () => t.tutorial.steps.map.details.title,
-        body: () => t.tutorial.steps.map.details.body,
-        group: 'layers',
-      ),
-      TourStep(
-        id: 'layers_close',
-        targets: const [MapKeys.layersClose],
-        title: () => t.tutorial.steps.map.layers_close.title,
-        body: () => t.tutorial.steps.map.layers_close.body,
-        action: StepAction.tap,
-        group: 'layers',
       ),
       TourStep(
         id: 'legend_open',
@@ -212,6 +182,20 @@ final List<ChapterDef> tutorialChapters = [
         body: () => t.tutorial.steps.map.legend_open.body,
         action: StepAction.tap,
         checkpoint: true,
+      ),
+      TourStep(
+        id: 'period',
+        targets: const [MapKeys.periodAll, MapKeys.period30d, MapKeys.periodSeason],
+        title: () => t.tutorial.steps.map.period.title,
+        body: () => t.tutorial.steps.map.period.body,
+        group: 'legend',
+      ),
+      TourStep(
+        id: 'details',
+        targets: const [MapKeys.layerSectors],
+        title: () => t.tutorial.steps.map.details.title,
+        body: () => t.tutorial.steps.map.details.body,
+        group: 'legend',
       ),
       TourStep(
         id: 'legend_close',

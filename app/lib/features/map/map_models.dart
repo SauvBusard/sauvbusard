@@ -224,6 +224,9 @@ class MapFilters {
 
   bool get hasLayerFilters =>
       hiddenSpecies.isNotEmpty ||
+      period != MapPeriod.all ||
+      from != null ||
+      to != null ||
       nestStatuses.length != codes.nestStatuses.length;
 }
 

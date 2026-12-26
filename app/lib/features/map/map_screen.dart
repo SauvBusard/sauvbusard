@@ -414,7 +414,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const MapPeriodBar(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
                 child: Row(
@@ -442,8 +441,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                               ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    MapLayersButton(onTap: () => showMapLayersSheet(context)),
                   ],
                 ),
               ),

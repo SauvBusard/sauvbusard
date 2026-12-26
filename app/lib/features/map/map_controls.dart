@@ -91,8 +91,8 @@ class MapChip extends StatelessWidget {
   }
 }
 
-class MapPeriodBar extends ConsumerWidget {
-  const MapPeriodBar({super.key});
+class MapPeriodFilter extends ConsumerWidget {
+  const MapPeriodFilter({super.key});
 
   Future<void> _pick(
     BuildContext context,
@@ -120,65 +120,59 @@ class MapPeriodBar extends ConsumerWidget {
     final now = ref.watch(clockProvider).now();
     final from = filters.from;
     final to = filters.to;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          MapChip(
-            qaKey: MapKeys.periodAll,
-            label: t.map.filter.all,
-            selected: filters.period == MapPeriod.all,
-            onTap: () => notifier.setPeriod(MapPeriod.all),
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        MapChip(
+          qaKey: MapKeys.periodAll,
+          label: t.map.filter.all,
+          selected: filters.period == MapPeriod.all,
+          onTap: () => notifier.setPeriod(MapPeriod.all),
+        ),
+        MapChip(
+          qaKey: MapKeys.period30d,
+          label: t.map.filter.d30,
+          selected: filters.period == MapPeriod.d30,
+          onTap: () => notifier.setPeriod(MapPeriod.d30),
+        ),
+        MapChip(
+          qaKey: MapKeys.periodSeason,
+          label: t.map.filter.season(year: '${now.year}'),
+          selected: filters.period == MapPeriod.season,
+          onTap: () => notifier.setPeriod(MapPeriod.season),
+        ),
+        MapChip(
+          qaKey: MapKeys.dateFrom,
+          icon: Icons.event_rounded,
+          label: from == null
+              ? t.map.filter.date_from_unset
+              : t.map.filter.date_from(date: SbFormat.shortDate(from)),
+          selected: from != null,
+          onTap: () => _pick(
+            context,
+            ref,
+            current: from,
+            label: t.map.filter.date_from_label,
+            onPicked: notifier.setFrom,
           ),
-          const SizedBox(width: 8),
-          MapChip(
-            qaKey: MapKeys.period30d,
-            label: t.map.filter.d30,
-            selected: filters.period == MapPeriod.d30,
-            onTap: () => notifier.setPeriod(MapPeriod.d30),
+        ),
+        MapChip(
+          qaKey: MapKeys.dateTo,
+          icon: Icons.event_rounded,
+          label: to == null
+              ? t.map.filter.date_to_unset
+              : t.map.filter.date_to(date: SbFormat.shortDate(to)),
+          selected: to != null,
+          onTap: () => _pick(
+            context,
+            ref,
+            current: to,
+            label: t.map.filter.date_to_label,
+            onPicked: notifier.setTo,
           ),
-          const SizedBox(width: 8),
-          MapChip(
-            qaKey: MapKeys.periodSeason,
-            label: t.map.filter.season(year: '${now.year}'),
-            selected: filters.period == MapPeriod.season,
-            onTap: () => notifier.setPeriod(MapPeriod.season),
-          ),
-          const SizedBox(width: 8),
-          MapChip(
-            qaKey: MapKeys.dateFrom,
-            icon: Icons.event_rounded,
-            label: from == null
-                ? t.map.filter.date_from_unset
-                : t.map.filter.date_from(date: SbFormat.shortDate(from)),
-            selected: from != null,
-            onTap: () => _pick(
-              context,
-              ref,
-              current: from,
-              label: t.map.filter.date_from_label,
-              onPicked: notifier.setFrom,
-            ),
-          ),
-          const SizedBox(width: 8),
-          MapChip(
-            qaKey: MapKeys.dateTo,
-            icon: Icons.event_rounded,
-            label: to == null
-                ? t.map.filter.date_to_unset
-                : t.map.filter.date_to(date: SbFormat.shortDate(to)),
-            selected: to != null,
-            onTap: () => _pick(
-              context,
-              ref,
-              current: to,
-              label: t.map.filter.date_to_label,
-              onPicked: notifier.setTo,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

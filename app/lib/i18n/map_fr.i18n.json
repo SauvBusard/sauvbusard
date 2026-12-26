@@ -29,6 +29,8 @@
     "collapse": "Réduire",
     "title": "Filtres et légende",
     "reset": "Tout réinitialiser",
+    "period": "Période",
+    "other_layers": "Autres couches",
     "species": "Espèces",
     "nests": "Nids",
     "symbols": "Symboles",
@@ -58,13 +60,7 @@
     "ortho_short": "Photo"
   },
   "layers": {
-    "button": "Calques",
-    "button_label": "Calques : type de carte et détails",
-    "title": "Type de carte",
-    "details": "Détails de la carte",
-    "close": "OK",
-    "quick": "Passer au fond $name",
-    "credit": "Aperçus © IGN – Géoplateforme"
+    "quick": "Passer au fond $name"
   },
   "marker": {
     "observation": "$species, observation du $date",

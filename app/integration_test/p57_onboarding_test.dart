@@ -90,7 +90,7 @@ void main() {
       await expectTextIn(tester, 'tutorial.chapter.capture.state', contains('Terminé'));
       await expectTextIn(tester, 'tutorial.chapter.map.state', contains('Pas commencé'));
       await tapQa(tester, 'tutorial.chapter.map.play');
-      await _waitStep(tester, 'period');
+      await _waitStep(tester, 'layers_quick');
       await waitFor(tester, byQa('shell.nav.map'));
       await tapQa(tester, 'tutorial.skip');
       await waitGone(tester, byQa('tutorial.overlay'));

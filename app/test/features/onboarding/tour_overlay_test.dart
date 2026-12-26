@@ -141,7 +141,7 @@ void main() {
     final app = await pumpOnboarding(tester, db: db, data: _welcomed);
     app.controller.startChapter(Chapters.map);
     await waitCard(tester);
-    final route = find.bySemanticsLabel(RegExp(r'^Visite guidée « La carte », étape 1 sur 8'));
+    final route = find.bySemanticsLabel(RegExp(r'^Visite guidée « La carte », étape 1 sur 6'));
     expect(route, findsOneWidget);
     final data = tester.getSemantics(route).getSemanticsData();
     expect(data.flagsCollection.scopesRoute, isTrue);
@@ -171,29 +171,30 @@ void main() {
     await dispose(tester);
   });
 
-  testWidgets('the map chapter walks through the layers sheet and closes it', (tester) async {
+  testWidgets('the map chapter walks through the filters panel and closes it', (tester) async {
     final app = await pumpOnboarding(tester, db: db, data: _welcomed);
     app.controller.startChapter(Chapters.map);
-    await waitCard(tester);
-    await tester.tap(qaKey(OnboardingKeys.next));
     await waitCard(tester);
     expect(app.state.run?.current.id, 'layers_quick');
     await tester.tap(qaKey(OnboardingKeys.next));
     await waitCard(tester);
-    expect(app.state.run?.current.id, 'layers_open');
-    await tester.tap(qaKey(MapKeys.layers));
+    expect(app.state.run?.current.id, 'legend_open');
+    await tester.tap(qaKey(MapKeys.legendToggle));
     await waitCard(tester);
-    expect(qaKey(MapKeys.layersSheet), findsOneWidget);
-    expect(app.state.run?.current.id, 'details');
+    expect(qaKey(MapKeys.legendPanel), findsOneWidget);
+    expect(app.state.run?.current.id, 'period');
     expect(app.state.run?.skipped, isEmpty);
     await tester.tap(qaKey(OnboardingKeys.next));
     await waitCard(tester);
-    expect(app.state.run?.current.id, 'layers_close');
-    await tester.tap(qaKey(MapKeys.layersClose));
+    expect(app.state.run?.current.id, 'details');
+    await tester.tap(qaKey(OnboardingKeys.next));
+    await waitCard(tester);
+    expect(app.state.run?.current.id, 'legend_close');
+    await tester.tap(qaKey(MapKeys.legendClose));
     await waitCard(tester);
     await pumpFrames(tester, count: 8);
-    expect(qaKey(MapKeys.layersSheet), findsNothing);
-    expect(app.state.run?.current.id, 'legend_open');
+    expect(qaKey(MapKeys.legendPanel), findsNothing);
+    expect(app.state.run?.current.id, 'position');
     expect(tester.takeException(), isNull);
     await dispose(tester);
   });
@@ -205,7 +206,7 @@ void main() {
     await tester.tap(qaKey(CaptureKeys.fab), warnIfMissed: false);
     await pumpFrames(tester, count: 4);
     expect(app.router.location, '/map');
-    expect(app.state.run?.current.id, 'period');
+    expect(app.state.run?.current.id, 'layers_quick');
     await dispose(tester);
   });
 
