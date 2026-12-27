@@ -1,11 +1,12 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/app/router.dart';
 import 'package:sauvbusard/app/shell.dart';
 import 'package:sauvbusard/features/auth/auth_keys.dart';
+import 'package:sauvbusard/features/capture/capture_keys.dart';
 import 'package:sauvbusard/features/settings/settings_keys.dart';
 
 import '../../support/feature_app.dart';
@@ -29,7 +30,7 @@ void main() {
     await a.open(tester, '/pending');
     expect(qa(AuthKeys.pendingStatus), findsOneWidget);
     expect(find.textContaining('attend la validation'), findsOneWidget);
-    expect(qa(AuthKeys.pendingCapture), findsOneWidget);
+    expect(find.textContaining('saisir une observation'), findsNothing);
     final atOpen = a.requestsTo('/me', method: 'GET').length;
     expect(atOpen, greaterThanOrEqualTo(1));
     await press(tester, AuthKeys.pendingRefresh);
@@ -93,7 +94,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('pending screen offers the capture shortcut', (tester) async {
+  testWidgets('pending account has no bottom bar and no capture entry', (tester) async {
     await bigSurface(tester);
     final a = FeatureApp(
       db,
@@ -101,8 +102,16 @@ void main() {
       session: SessionSignedIn(userFrom(status: 'pending')),
     );
     await a.open(tester, '/pending');
-    await press(tester, AuthKeys.pendingCapture);
-    expect(find.byKey(const ValueKey<String>('capture.save')), findsOneWidget);
+    expect(qa(AuthKeys.pendingStatus), findsOneWidget);
+    expect(qa(CaptureKeys.fab), findsNothing);
+    expect(qa('shell.nav.mine'), findsNothing);
+    expect(qa('shell.nav.map'), findsNothing);
+    expect(qa('shell.nav.settings'), findsOneWidget);
+    for (final path in ['/capture', '/mine', '/map', '/nests', '/stats']) {
+      GoRouter.of(tester.element(qa(AuthKeys.pendingStatus))).go(path);
+      await tester.pumpAndSettle();
+      expect(qa(AuthKeys.pendingStatus), findsOneWidget, reason: path);
+    }
     await disposeApp(tester);
   });
 

@@ -65,7 +65,7 @@ void main() {
       tester,
     ) async {
       await open(tester, '/admin');
-      expect(_texts(AdminKeys.homeReports), contains('Contenus signalés à modérer'));
+      expect(_texts(AdminKeys.homeReports), contains('4 signalements ouverts'));
       await tapKey(tester, AdminKeys.homeReports);
       expect(qa(AdminKeys.reportsScreen), findsOneWidget);
       expect(server.count('GET /admin/reports'), 1);

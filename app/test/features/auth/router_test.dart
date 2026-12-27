@@ -48,11 +48,10 @@ void main() {
   test('pending accounts are held on the waiting screen', () {
     final s = signedIn(status: 'pending');
     expect(redirectFor(s, '/pending'), isNull);
-    expect(redirectFor(s, '/mine'), isNull);
-    expect(redirectFor(s, '/capture'), isNull);
     expect(redirectFor(s, '/photo-editor'), isNull);
-    expect(redirectFor(s, '/location-picker'), isNull);
-    expect(redirectFor(s, '/video-trim'), isNull);
+    for (final path in ['/mine', '/capture', '/location-picker', '/video-trim', '/observations/x', '/join']) {
+      expect(redirectFor(s, path), '/pending', reason: path);
+    }
     expect(redirectFor(s, '/rules'), isNull);
     expect(redirectFor(s, '/settings'), isNull);
     expect(redirectFor(s, '/map'), '/pending');

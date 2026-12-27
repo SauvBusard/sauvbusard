@@ -5,6 +5,7 @@ abstract final class AdminKeys {
   static const homeUsers = 'admin.users';
   static const homeReports = 'admin.reports';
   static const homeReportsCount = 'admin.reports.count';
+  static const homeStats = 'admin.stats';
 
   static const gate = 'admin.gate';
   static const gateAction = 'admin.gate.action';

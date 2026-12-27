@@ -119,6 +119,7 @@ class _AdminUserListState extends ConsumerState<AdminUserList> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(adminRevisionProvider, (_, _) => _load());
     final error = _error;
     if (_loading && _items.isEmpty) {
       return const SbSkeleton(kind: SbSkeletonKind.list, count: 4);

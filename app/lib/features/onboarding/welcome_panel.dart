@@ -56,7 +56,7 @@ class _WelcomePanelState extends State<WelcomePanel> with SingleTickerProviderSt
     final pending = widget.kind == WelcomeKind.pending;
     final points = pending
         ? [
-            (Icons.add_location_alt_outlined, w.pending_capture_title, w.pending_capture),
+            (Icons.hourglass_empty_rounded, w.pending_wait_title, w.pending_wait),
             (Icons.key_outlined, w.pending_codes_title, w.pending_codes),
             (Icons.lock_outline_rounded, w.pending_data_title, w.pending_data),
           ]
@@ -112,22 +112,24 @@ class _WelcomePanelState extends State<WelcomePanel> with SingleTickerProviderSt
     final actions = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SbButton(
-          qaKey: OnboardingKeys.welcomeStart,
-          label: pending ? w.pending_start : w.start,
-          leading: const Icon(Icons.explore_outlined),
-          expanded: true,
-          onPressed: widget.onStart,
-        ),
-        const SizedBox(height: 4),
+        if (!pending) ...[
+          SbButton(
+            qaKey: OnboardingKeys.welcomeStart,
+            label: w.start,
+            leading: const Icon(Icons.explore_outlined),
+            expanded: true,
+            onPressed: widget.onStart,
+          ),
+          const SizedBox(height: 4),
+        ],
         SbButton(
           qaKey: OnboardingKeys.welcomeLater,
-          label: w.later,
-          kind: SbButtonKind.text,
+          label: pending ? w.pending_ok : w.later,
+          kind: pending ? SbButtonKind.filled : SbButtonKind.text,
           expanded: true,
           onPressed: widget.onLater,
         ),
-        if (sbTextScale(context) <= 1.3)
+        if (!pending && sbTextScale(context) <= 1.3)
           Text(
             w.later_hint,
             textAlign: TextAlign.center,

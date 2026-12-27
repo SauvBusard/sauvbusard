@@ -298,12 +298,12 @@ Barre du bas à 4 destinations et un bouton d'action central :
 └──────────────────────────────────────────────────┘
 ```
 
-- Ordre : **Carte** (`shell.nav.map`), **Saisies** (`shell.nav.mine`), **Observer** (bouton central, `capture.fab`), **Nids** (`shell.nav.nests`), **Stats** (`shell.nav.stats`).
+- Ordre : **Carte** (`shell.nav.map`), **Saisies** (`shell.nav.mine`), **Observer** (bouton central, `capture.fab`), **Nids** (`shell.nav.nests`), **Stats** (`shell.nav.stats`). Administrateur : **Admin** (`shell.nav.admin`, pastille des tâches à traiter) prend la place de Stats, pour garder deux onglets de chaque côté du bouton central ; les statistiques s'ouvrent alors par Admin › « Statistiques » (groupe « Consulter » du tableau de bord, `admin.stats`, accessible même sous le verrou 2FA), l'onglet Admin restant sélectionné.
 - Le bouton central est présent sur **tous les écrans de la coque** (carte, listes, fiches, profil, réglages), au centre, zone du pouce des deux mains. Disque vert 64 px, anneau or 3 px, icône `SbIcons.species_pygargus` blanche 28 px, libellé « Observer » sous le disque (`labelSmall`). Il ouvre la saisie en page plein écran qui monte du bas. Il n'est absent que dans les flux plein écran (saisie, formulaires de nid, éditeur photo, lecteur, connexion).
 - Appui long sur le bouton central (option accélératrice, sans nouvelle clé obligatoire) : ouvre directement la saisie avec la dernière combinaison espèce/sexe/indice pré-remplie et le focus sur « Enregistrer ».
 - **Réglages** quitte la barre du bas : avatar du compte (pastille ronde 40 px, initiale sur `accentContainer`) à droite de la barre d'app de chaque onglet, clé `shell.nav.settings` conservée. Il ouvre l'écran « Moi » (profil + réglages) par `push('/settings')` : Moi vit dans la `ShellRoute`, la barre du bas reste affichée et le retour ramène à l'onglet d'origine (`app/lib/app/shell.dart`). Justification : les réglages sont rares sur le terrain, la place libérée accueille le bouton central.
 - Indicateur d'onglet actif : pastille `accent` 56 × 32 derrière l'icône (comme aujourd'hui, conservée car très lisible au soleil) + libellé en 600.
-- Compte en attente de validation : barre réduite à **Accueil** (`pending.screen`), **Saisies**, bouton central ; pas de Carte, Nids ni Stats (`shell.nav.map` absent, P28).
+- Compte en attente de validation ou refusé : aucune barre du bas ni bouton central (`capture.fab`, `shell.nav.*` sauf l'avatar `shell.nav.settings` absents, P28), pas de pastille de synchro ni d'aide `?` ; la barre d'app garde le logo et l'avatar. Le routeur renvoie toute route de saisie, de carte, de nids, de statistiques ou de « Saisies » vers l'écran d'attente.
 
 ### 3.2 Barre d'app unique
 
@@ -492,7 +492,7 @@ Copie : le presse-papiers est vidé après 60 s (aide « Le presse-papiers sera 
 
 ```
 ┌─────────────────────────────────────────────────┐
-│  Accueil                       [☁ 1 en attente] │
+│  SauvBusard                              (avatar)│
 │                                                 │
 │           [illustration busard sur piquet]      │ illus_wait + illus_field
 │                                                 │
@@ -502,9 +502,6 @@ Copie : le presse-papiers est vidé après 60 s (aide « Le presse-papiers sera 
 │  inscription, en général sous quelques jours.   │
 │                                                 │
 │ ┌ En attendant ───────────────────────────────┐ │
-│ │ ✓ Vous pouvez saisir des observations :      │ │
-│ │   elles restent sur ce téléphone et partent  │ │
-│ │   dès la validation.                         │ │
 │ │ ✓ Notez vos codes de secours si ce n'est     │ │
 │ │   pas fait.                                  │ │
 │ └──────────────────────────────────────────────┘ │
@@ -514,13 +511,12 @@ Copie : le presse-papiers est vidé après 60 s (aide « Le presse-papiers sera 
 │ │ votre compte sans elle.                      │ │
 │ │ [ Envoyer ma carte ]                         │ │ pending.card.send
 │ └──────────────────────────────────────────────┘ │
-│  [ ◉ Saisir une observation ]                   │ pending.capture (plein)
 │  [ ⟳ Vérifier maintenant    ]                   │ pending.refresh (contour)
 │  Tirez vers le bas pour actualiser              │ caption
-├─────────────────────────────────────────────────┤
-│   Accueil      Saisies     ( ◉ )                │
 └─────────────────────────────────────────────────┘
 ```
+
+Aucune barre du bas : le compte ne peut ni saisir ni naviguer. L'en-tête de l'écran ne montre plus la pastille de synchro.
 
 Bloc « Carte d'adhérent » (absent si `membership_card.state = not_required`) : carte `surfaceRaised` placée avant « En attendant », bordure gauche 4 px `warning` pour `missing` et `requested`, `success` pour `submitted` et `verified`. Le bouton (`pending.card.send`, plein pour `missing`/`requested`, contour sinon) ouvre une feuille « Appareil photo » / « Galerie » (`pending.card.camera`, `pending.card.gallery`), puis l'éditeur photo, puis envoie directement : barre de progression et « Envoi de votre carte d'adhérent… n % » (`pending.card.progress`), puis le bloc se met à jour depuis la réponse (`MembershipCard`). Échec : message de `reference.md` (`pending.card.error`) et « Réessayer » (`pending.card.retry`) qui renvoie la même image gardée en mémoire. Rien n'est mis en file hors ligne : sans réseau, le bouton reste actif et l'échec affiche « Pas de connexion au serveur… ».
 

@@ -99,6 +99,7 @@ final List<ChapterDef> tutorialChapters = [
     icon: Icons.add_location_alt_outlined,
     title: () => t.tutorial.chapters.capture.title,
     summary: () => t.tutorial.chapters.capture.summary,
+    available: _approved,
     steps: [
       TourStep(
         id: 'fab',
@@ -301,6 +302,7 @@ final List<ChapterDef> tutorialChapters = [
     icon: Icons.cloud_sync_outlined,
     title: () => t.tutorial.chapters.sync.title,
     summary: () => t.tutorial.chapters.sync.summary,
+    available: _approved,
     steps: [
       TourStep(
         id: 'chip',
@@ -337,6 +339,7 @@ final List<ChapterDef> tutorialChapters = [
     icon: Icons.shield_outlined,
     title: () => t.tutorial.chapters.account.title,
     summary: () => t.tutorial.chapters.account.summary,
+    available: _approved,
     startPath: '/settings',
     steps: [
       TourStep(
@@ -390,6 +393,7 @@ final List<ChapterDef> tutorialChapters = [
     icon: Icons.flag_outlined,
     title: () => t.tutorial.chapters.report.title,
     summary: () => t.tutorial.chapters.report.summary,
+    available: _approved,
     startPath: '/settings',
     steps: [
       TourStep(
@@ -481,9 +485,9 @@ Map<String, int> chapterVersions() => {
 };
 
 String? chapterForLocation(String location, {required bool pending}) {
-  if (location == '/pending') return Chapters.capture;
-  if (location == '/map') return pending ? Chapters.capture : Chapters.map;
+  if (pending) return null;
+  if (location == '/map') return Chapters.map;
   if (location == '/mine') return Chapters.sync;
-  if (location == '/nests') return pending ? null : Chapters.nest;
+  if (location == '/nests') return Chapters.nest;
   return null;
 }

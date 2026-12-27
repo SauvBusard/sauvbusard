@@ -85,7 +85,6 @@ Widget _pending(MembershipCard card) => _frame(
   PendingView(
     onRefresh: () {},
     onPullRefresh: () async {},
-    onCapture: () {},
     cardBlock: CardBlockView(
       card: card,
       sender: MembershipCardSender(
