@@ -66,8 +66,8 @@ final _narrow = [SbMode.light, SbMode.dark];
 AdminReportGroup _reportGroup(int index) => AdminReportGroup.fromJson(sampleReportGroups()[index]);
 
 final _cases = <_Case>[
-  _Case('home', () => const AdminHomeScreen(), scale2: true),
-  _Case('home_narrow', () => const AdminHomeScreen(), widths: [320], modes: _narrow, only2: true),
+  _Case('home', () => const Material(child: AdminHomeScreen()), scale2: true),
+  _Case('home_narrow', () => const Material(child: AdminHomeScreen()), widths: [320], modes: _narrow, only2: true),
   _Case('validations', () => const ValidationsScreen(), scale2: true),
   _Case('validations_narrow', () => const ValidationsScreen(), widths: [320], modes: _narrow, only2: true),
   _Case('validations_empty', () => const ValidationsScreen(), modes: [SbMode.light], setup: (s) => s.users = []),

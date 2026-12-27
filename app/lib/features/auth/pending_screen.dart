@@ -125,7 +125,6 @@ class _PendingScreenState extends ConsumerState<PendingScreen>
       refreshing: _refreshing,
       onRefresh: () => _refresh(announce: true),
       onPullRefresh: _refresh,
-      onCapture: () => context.push('/capture'),
       cardBlock: hasCard && !rejected ? const PendingCardBlock() : null,
     );
   }
@@ -136,7 +135,6 @@ class PendingView extends StatelessWidget {
     super.key,
     required this.onRefresh,
     required this.onPullRefresh,
-    required this.onCapture,
     this.welcome = false,
     this.refreshing = false,
     this.cardBlock,
@@ -155,7 +153,6 @@ class PendingView extends StatelessWidget {
   final bool refreshing;
   final VoidCallback onRefresh;
   final Future<void> Function() onPullRefresh;
-  final VoidCallback onCapture;
   final Widget? cardBlock;
 
   @override
@@ -260,8 +257,6 @@ class PendingView extends StatelessWidget {
                     children: [
                       Text(t.auth.pending.meanwhile, style: sb.text.titleSmall),
                       const SizedBox(height: 12),
-                      _Bullet(t.auth.pending.meanwhile_capture),
-                      const SizedBox(height: 8),
                       _Bullet(t.auth.pending.meanwhile_codes),
                       QaId(
                         AuthKeys.pendingMembersData,
@@ -272,14 +267,6 @@ class PendingView extends StatelessWidget {
                 ),
               if (!rejected) ...[
                 const SizedBox(height: 20),
-                SbButton(
-                  label: t.auth.pending.capture,
-                  expanded: true,
-                  leading: const Icon(Icons.add_location_alt_outlined),
-                  onPressed: onCapture,
-                  qaKey: AuthKeys.pendingCapture,
-                ),
-                const SizedBox(height: 12),
                 SbButton(
                   label: t.auth.pending.refresh,
                   kind: SbButtonKind.outline,

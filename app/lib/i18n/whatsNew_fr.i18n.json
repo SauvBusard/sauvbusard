@@ -9,9 +9,12 @@
   "versions": {
     "v0_2_8": {
       "items": [
-        "Inscription : les règles du pseudonyme sont affichées avant la saisie (3 à 32 caractères, sans espace ni accent), les erreurs disent quoi corriger, et le mot de passe indique combien de caractères il reste à saisir."
+        "Inscription : les règles du pseudonyme sont affichées avant la saisie (3 à 32 caractères, sans espace ni accent), les erreurs disent quoi corriger, et le mot de passe indique combien de caractères il reste à saisir.",
+        "Inscription : les règles du pseudonyme sont affichées avant la saisie (3 à 32 caractères, sans espace ni accent), les erreurs disent quoi corriger, et le mot de passe indique combien de caractères il reste à saisir.",
+        "Compte en attente de validation : plus de barre du bas ni de saisie, seul l'écran d'attente, la carte d'adhérent et le profil restent accessibles.",
+        "Administrateurs : la barre du bas devient symétrique (Carte, Saisies, Nids, Admin). Les statistiques sont dans Admin, rubrique « Consulter »."
       ],
-      "store": "Inscription plus claire : les règles du pseudonyme sont annoncées avant la saisie (3 à 32 caractères, sans espace ni accent), chaque erreur dit quoi corriger, et le mot de passe affiche combien de caractères il reste. Mêmes règles pour la réinitialisation et la modification du mot de passe."
+      "store": "Inscription plus claire : règles du pseudonyme annoncées avant la saisie (3 à 32 caractères, sans espace ni accent), erreurs précises, décompte du mot de passe. Compte en attente de validation : écran d'attente épuré, sans barre du bas ni saisie. Administrateurs : barre du bas symétrique, statistiques dans Admin."
     },
     "v0_2_7": {
       "items": [

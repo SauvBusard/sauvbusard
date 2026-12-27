@@ -272,6 +272,8 @@ void main() {
     expect(qaKey(OnboardingKeys.welcome), findsOneWidget);
     expect(find.textContaining('réservées aux membres validés'), findsOneWidget);
     expect(qaKey(OnboardingKeys.firstSteps), findsNothing);
+    expect(qaKey(OnboardingKeys.welcomeStart), findsNothing);
+    expect(qaKey(OnboardingKeys.welcomeLater), findsOneWidget);
     await dispose(tester);
   });
 

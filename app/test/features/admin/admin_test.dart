@@ -7,6 +7,7 @@ import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/admin/admin_keys.dart';
+import 'package:sauvbusard/features/stats/stats_keys.dart';
 
 import '../../support/feature_app.dart';
 import '../../support/test_app.dart';
@@ -41,6 +42,27 @@ void main() {
     return app;
   }
 
+  Future<FeatureApp> openWithOnePending(WidgetTester tester, String location) async {
+    server.users.removeWhere((u) => u['id'] == 'u-pending-2');
+    server.reportGroups = [];
+    final me = Me(
+      id: adminMfa.id,
+      pseudonym: adminMfa.pseudonym,
+      displayName: null,
+      role: 'admin',
+      locale: 'fr',
+      createdAt: null,
+      coordinatorSectorIds: const [],
+      acceptedPrivacyPolicyVersion: '2026-12-01',
+      consentRequired: false,
+      totpEnabled: true,
+      mfaSession: true,
+      pendingApprovals: 1,
+      openReports: 0,
+    );
+    return open(tester, location, session: SessionSignedIn(me));
+  }
+
   group('entry and access', () {
     testWidgets('the admin tab is shown to admins, selects on /admin/** and leads to the dashboard', (tester) async {
       final app = await open(tester, '/map');
@@ -54,6 +76,41 @@ void main() {
       await tapKey(tester, AdminKeys.homeValidations);
       expect(qa(AdminKeys.validationsScreen), findsOneWidget);
       expect(qa(ShellKeys.navAdmin), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('admins get four symmetric tabs, no Stats tab, and reach Stats from the dashboard', (tester) async {
+      final app = await open(tester, '/map');
+      for (final key in [ShellKeys.navMap, ShellKeys.navMine, ShellKeys.navNests, ShellKeys.navAdmin]) {
+        expect(qa(key), findsOneWidget, reason: key);
+      }
+      expect(qa(ShellKeys.navStats), findsNothing);
+      await tapKey(tester, ShellKeys.navAdmin);
+      await tapKey(tester, AdminKeys.homeStats);
+      expect(qa(StatsKeys.screen), findsOneWidget);
+      expect(qa(ShellKeys.navStats), findsNothing);
+      await tapKey(tester, ShellKeys.navAdmin);
+      expect(_location(tester, app), '/admin');
+      expect(qa(AdminKeys.homeScreen), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('Statistiques stays reachable behind the 2FA lock', (tester) async {
+      server.mfaSession = false;
+      await open(tester, '/admin', session: const SessionSignedIn(adminNoMfa));
+      expect(qa(AdminKeys.gate), findsOneWidget);
+      expect(qa(AdminKeys.homeValidations), findsNothing);
+      await tapKey(tester, AdminKeys.homeStats);
+      expect(qa(StatsKeys.screen), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('members keep the Stats tab and have no Admin tab', (tester) async {
+      await tall(tester);
+      final app = FeatureApp(db, server.handle);
+      await app.open(tester, '/map');
+      expect(qa(ShellKeys.navStats), findsOneWidget);
+      expect(qa(ShellKeys.navAdmin), findsNothing);
       await disposeApp(tester);
     });
 
@@ -94,6 +151,51 @@ void main() {
       );
       await app.open(tester, '/map');
       expect(_texts(ShellKeys.navAdminBadge), '5');
+      await disposeApp(tester);
+    });
+
+    testWidgets('the tab badge goes from 1 to 0 once the pending account is approved', (tester) async {
+      final app = await openWithOnePending(tester, '/admin/validations');
+      expect(_texts(ShellKeys.navAdminBadge), '1');
+      await tapKey(tester, AdminKeys.validationRow('u-pending-1'));
+      await tapKey(tester, AdminKeys.approveGradeOption('confirmed_observer'));
+      await tapKey(tester, AdminKeys.userApprove);
+      expect(server.find('u-pending-1')!['status'], 'active');
+      expect(qa(ShellKeys.navAdminBadge), findsNothing);
+      expect(app.container(tester).read(currentUserProvider)?.pendingApprovals, 0);
+      await disposeApp(tester);
+    });
+
+    testWidgets('the tab badge goes from 1 to 0 once the pending account is rejected', (tester) async {
+      await openWithOnePending(tester, '/admin/validations');
+      expect(_texts(ShellKeys.navAdminBadge), '1');
+      await tapKey(tester, AdminKeys.validationRow('u-pending-1'));
+      await tapKey(tester, AdminKeys.userReject);
+      await tester.enterText(
+        find.descendant(of: qa(AdminKeys.reasonField), matching: find.byType(EditableText)),
+        'Carte illisible',
+      );
+      await tester.pump();
+      await tapKey(tester, AdminKeys.reasonConfirm);
+      expect(server.find('u-pending-1')!['status'], 'rejected');
+      expect(qa(ShellKeys.navAdminBadge), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('returning to the app and opening the admin tab refresh the counts', (tester) async {
+      await openWithOnePending(tester, '/map');
+      expect(_texts(ShellKeys.navAdminBadge), '1');
+      server.find('u-pending-1')!['status'] = 'active';
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+      expect(qa(ShellKeys.navAdminBadge), findsNothing);
+      server.find('u-pending-1')!['status'] = 'pending';
+      final before = server.count('GET /me');
+      await tapKey(tester, ShellKeys.navAdmin);
+      expect(server.count('GET /me'), greaterThan(before));
+      expect(_texts(ShellKeys.navAdminBadge), '1');
+      expect(_texts(AdminKeys.homeValidationsCount), '1');
       await disposeApp(tester);
     });
 

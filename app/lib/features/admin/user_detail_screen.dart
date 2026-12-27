@@ -87,6 +87,8 @@ class _AdminUserScreenState extends ConsumerState<AdminUserScreen> {
         _busy = false;
       });
       SbToast.show(context, message: done, qaKey: AdminKeys.userToast);
+      ref.read(adminRevisionProvider.notifier).bump();
+      await ref.read(sessionProvider.notifier).refreshMe();
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {

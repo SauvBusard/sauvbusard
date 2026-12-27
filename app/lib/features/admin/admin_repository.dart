@@ -97,3 +97,12 @@ class AdminRepository {
 final adminRepositoryProvider = Provider<AdminRepository>(
   (ref) => AdminRepository(ref.watch(apiClientProvider)),
 );
+
+class AdminRevision extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+final adminRevisionProvider = NotifierProvider<AdminRevision, int>(AdminRevision.new);

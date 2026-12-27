@@ -228,6 +228,7 @@ class AdminServer {
   final List<Object?> bodies = [];
   bool offline = false;
   bool mfaRefused = false;
+  bool mfaSession = true;
   bool cardRequired = true;
   String? failStatus;
   String? nextCursor;
@@ -264,9 +265,10 @@ class AdminServer {
           coordinatorSectorIds: const [],
           acceptedPrivacyPolicyVersion: '2026-12-01',
           consentRequired: false,
-          totpEnabled: true,
-          mfaSession: true,
+          totpEnabled: mfaSession,
+          mfaSession: mfaSession,
           openReports: openReportCount,
+          pendingApprovals: users.where((u) => u['status'] == 'pending').length,
         ).toJson(),
       );
     }

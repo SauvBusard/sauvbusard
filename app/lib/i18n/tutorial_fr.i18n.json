@@ -255,13 +255,13 @@
     "later_hint": "Le tutoriel reste dans Réglages, rubrique Aide.",
     "pending_title": "Bienvenue $name !",
     "pending_lead": "Votre compte attend sa validation : l'association vérifie chaque inscription, car un nid repéré par la mauvaise personne peut être détruit.",
-    "pending_capture_title": "Vous pouvez déjà saisir",
-    "pending_capture": "Vos observations restent sur le téléphone et partiront après la validation.",
+    "pending_wait_title": "La saisie s'ouvre à la validation",
+    "pending_wait": "Un membre de l'association vérifie votre inscription, en général sous quelques jours.",
     "pending_codes_title": "Gardez vos codes de secours",
     "pending_codes": "Ils vous permettront de récupérer votre compte sans e-mail.",
     "pending_data_title": "Carte, statistiques et exports après validation",
     "pending_data": "Ils s'ouvrent dès la validation de votre compte : ces données sont réservées aux membres validés, pour que les nids ne puissent pas être retrouvés par n'importe qui.",
-    "pending_start": "Essayer une saisie d'exercice"
+    "pending_ok": "Compris"
   },
   "practice": {
     "banner": "Exercice : cette saisie ne sera ni enregistrée ni envoyée.",

@@ -11,6 +11,9 @@
   "reports_count_many": "$count signalements ouverts",
   "section_queue": "À traiter",
   "section_manage": "Gérer",
+  "section_consult": "Consulter",
+  "stats": "Statistiques",
+  "stats_hint": "Bilan de la saison et exports",
   "online_only": "L'administration fonctionne uniquement en ligne.",
   "gate": {
     "title": "Double authentification requise",
