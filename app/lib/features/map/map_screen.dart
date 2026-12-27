@@ -496,6 +496,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          const MapRefreshButton(),
+                          const SizedBox(height: 8),
                           const MapQuickBasemap(),
                           const SizedBox(height: 8),
                           MapPositionButton(mode: _mode, onTap: _onPosition),

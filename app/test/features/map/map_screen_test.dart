@@ -227,6 +227,27 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('the refresh button on the map reloads the community data', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var loads = 0;
+    await tester.pumpWidget(
+      appWith(db, (o) {
+        if (o.path == '/observations') loads++;
+        return _online(o);
+      }),
+    );
+    await settle(tester);
+    final before = loads;
+    expect(qa(MapKeys.refresh), findsOneWidget);
+    await tapKey(tester, MapKeys.refresh);
+    await settle(tester);
+    expect(loads, before + 1);
+    await disposeApp(tester);
+  });
+
   testWidgets('my position button centres the map without GPS polling', (
     tester,
   ) async {

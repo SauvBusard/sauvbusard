@@ -41,11 +41,12 @@ void main() {
       await expectTextIn(tester, 'pending.members_data', contains('statistiques'));
     });
 
-    await qaStep(tester, 'P28.03', 'L\'administrateur voit le bandeau de validation', () async {
+    await qaStep(tester, 'P28.03', 'L\'administrateur voit la pastille de l\'onglet Admin', () async {
       await logoutViaSettings(tester);
       await loginAs(tester, 'admin_dan');
-      await waitFor(tester, byQa('shell.admin_pending_banner'));
-      await expectTextIn(tester, 'shell.admin_pending_banner', matches(RegExp(r'\d+ comptes? en attente')));
+      await waitFor(tester, byQa('shell.nav.admin.badge'));
+      expect(int.parse(RegExp(r'\d+').firstMatch(textIn(tester, 'shell.nav.admin.badge'))!.group(0)!), greaterThanOrEqualTo(1));
+      await expectAbsent(tester, 'shell.admin_pending_banner');
       await logoutViaSettings(tester);
     });
 

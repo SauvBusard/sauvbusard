@@ -200,6 +200,13 @@ void main() {
       expect(byQa('map.view'), findsOneWidget);
       await waitFor(tester, byQa('map.legend.toggle'));
     });
+
+    await qaStep(tester, 'P08.13', 'Actualiser depuis le bouton de la carte', () async {
+      await tapQa(tester, 'map.refresh');
+      await waitFor(tester, byQa('map.view'));
+      await waitFor(tester, byQa('map.refresh'));
+      await waitFor(tester, byQa('map.cluster'));
+    });
     qaFinish();
   });
 }

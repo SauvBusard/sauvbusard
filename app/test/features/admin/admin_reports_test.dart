@@ -159,7 +159,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('the map banner opens the in-app screen', (tester) async {
+    testWidgets('the map has no admin banner; the Admin tab badge leads to the reports', (tester) async {
       await tall(tester, height: 2400);
       final app = FeatureApp(
         db,
@@ -182,7 +182,10 @@ void main() {
         ),
       );
       await app.open(tester, '/map');
-      await tapKey(tester, ShellKeys.adminReportsBanner);
+      expect(find.textContaining('signalement'), findsNothing);
+      expect(qa(ShellKeys.navAdminBadge), findsOneWidget);
+      await tapKey(tester, ShellKeys.navAdmin);
+      await tapKey(tester, AdminKeys.homeReports);
       expect(qa(AdminKeys.reportsScreen), findsOneWidget);
       await disposeApp(tester);
     });

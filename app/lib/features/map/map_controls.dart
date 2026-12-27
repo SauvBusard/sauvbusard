@@ -327,3 +327,42 @@ class MapPositionButton extends StatelessWidget {
     );
   }
 }
+
+class MapRefreshButton extends ConsumerWidget {
+  const MapRefreshButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sb = context.sb;
+    final c = sb.colors;
+    final loading = ref.watch(remoteMapProvider.select((r) => r.isLoading));
+    return QaId(
+      MapKeys.refresh,
+      child: SbPressable(
+        onTap: loading ? null : () => ref.read(remoteMapProvider.notifier).refresh(),
+        radius: SbRadius.m,
+        semanticLabel: t.map.refresh,
+        excludeChildSemantics: true,
+        child: Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(SbRadius.m),
+            border: Border.all(color: sb.isSun ? c.lineStrong : c.line, width: sb.borderWidth),
+            boxShadow: sb.floatShadow,
+          ),
+          child: Center(
+            child: loading
+                ? SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.5, color: c.primary),
+                  )
+                : Icon(Icons.refresh_rounded, size: 26, color: c.ink),
+          ),
+        ),
+      ),
+    );
+  }
+}
