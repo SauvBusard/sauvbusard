@@ -14,6 +14,7 @@ abstract final class AuthKeys {
   static const registerEmail = 'auth.register.email';
   static const registerDisplayName = 'auth.register.display_name';
   static const registerPassword = 'auth.register.password';
+  static const registerPasswordGauge = 'auth.register.password.gauge';
   static const registerNote = 'auth.register.note';
   static const registerPolicyLink = 'auth.register.policy_link';
   static const registerConsent = 'auth.register.consent';
@@ -76,6 +77,7 @@ abstract final class AuthKeys {
   static const recoverLogin = 'recover.login';
   static const recoverCode = 'recover.code';
   static const recoverPassword = 'recover.new_password';
+  static const recoverPasswordGauge = 'recover.new_password.gauge';
   static const recoverConfirm = 'recover.confirm_password';
   static const recoverSubmit = 'recover.submit';
   static const recoverError = 'recover.error';

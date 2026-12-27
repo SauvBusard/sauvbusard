@@ -10,6 +10,7 @@
   import { formatLongDate } from '../../lib/ui/format';
   import { toast } from '../../lib/ui/toasts.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
+  import { PSEUDONYM_RULES, pseudonymProblem } from '../auth/credentials';
   import CommuneCard from '../fielddays/CommuneCard.svelte';
   import CardSection from './CardSection.svelte';
   import IdentitySection from './IdentitySection.svelte';
@@ -27,8 +28,7 @@
   let error = $state<string | null>(null);
   let fieldErrors = $state<Record<string, string>>({});
 
-  const PSEUDONYM = /^[A-Za-z0-9_.-]{3,32}$/;
-  const pseudonymError = $derived(pseudonym && !PSEUDONYM.test(pseudonym) ? '3 à 32 caractères : lettres, chiffres, point, tiret, tiret bas.' : null);
+  const pseudonymError = $derived(pseudonymProblem(pseudonym, true));
   const volunteerError = $derived(volunteerIdError(volunteerId));
   const dirty = $derived(
     pseudonym !== (me?.pseudonym ?? '') || displayName.trim() !== (me?.display_name ?? '') || volunteerId.trim() !== (me?.national_volunteer_id ?? ''),
@@ -75,7 +75,7 @@
           autocomplete="username"
           maxlength={32}
           error={pseudonymError ?? fieldErrors.pseudonym}
-          help="Change aussi votre identifiant de connexion."
+          help={`${PSEUDONYM_RULES}. Change aussi votre identifiant de connexion.`}
           testid={TID.pseudonym}
           required
         />

@@ -53,13 +53,58 @@ void main() {
     await bigSurface(tester);
     final a = app({});
     await a.open(tester, '/register');
-    await type(tester, AuthKeys.registerPseudonym, 'a b');
-    expect(find.textContaining('3 à 32 caractères'), findsOneWidget);
+    expect(
+      find.text(
+        '3 à 32 caractères, sans espace ni accent : lettres, chiffres, point, tiret, tiret bas. Public : affiché sur vos observations.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('10 caractères minimum'), findsOneWidget);
+    await type(tester, AuthKeys.registerPseudonym, 'ab');
+    expect(find.textContaining('Encore 1 caractère'), findsNothing);
     await type(tester, AuthKeys.registerPassword, 'court');
-    expect(find.text('10 caractères minimum'), findsWidgets);
+    expect(find.text('Encore 1 caractère (3 minimum)'), findsOneWidget);
+    expect(find.text('Encore 5 caractères'), findsOneWidget);
+    expect(find.text('10 caractères minimum'), findsNothing);
     await type(tester, AuthKeys.registerNote, 'Bénévole fictif');
+    expect(find.text('Encore 5 caractères'), findsOneWidget);
     expect(find.text('15/280'), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is EditableText && w.controller.text.contains('@')), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('pseudonym errors name the problem', (tester) async {
+    await bigSurface(tester);
+    final a = app({});
+    await a.open(tester, '/register');
+    await type(tester, AuthKeys.registerPseudonym, 'café');
+    expect(
+      find.text('« é » n\'est pas autorisé : lettres sans accent, chiffres, point, tiret, tiret bas'),
+      findsOneWidget,
+    );
+    await type(tester, AuthKeys.registerPseudonym, 'a b');
+    expect(find.textContaining('« espace » n\'est pas autorisé'), findsOneWidget);
+    await type(tester, AuthKeys.registerPseudonym, 'a' * 33);
+    expect(find.text('32 caractères maximum (33 saisis)'), findsOneWidget);
+    await type(tester, AuthKeys.registerPseudonym, 'abc');
+    expect(find.textContaining('autorisé'), findsNothing);
+    expect(find.textContaining('maximum'), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('password gauge counts down, then confirms', (tester) async {
+    await bigSurface(tester);
+    final a = app({});
+    await a.open(tester, '/register');
+    await type(tester, AuthKeys.registerPassword, 'a');
+    expect(find.text('Encore 9 caractères'), findsOneWidget);
+    await type(tester, AuthKeys.registerPassword, 'a' * 9);
+    expect(find.text('Encore 1 caractère'), findsOneWidget);
+    await type(tester, AuthKeys.registerPassword, 'a' * 10);
+    expect(find.text('Longueur suffisante'), findsOneWidget);
+    await type(tester, AuthKeys.registerPassword, 'a' * 129);
+    await type(tester, AuthKeys.registerNote, 'x');
+    expect(find.text('128 caractères maximum (129 saisis)'), findsOneWidget);
     await disposeApp(tester);
   });
 

@@ -48,9 +48,9 @@
       <CircleAlertIcon size={14} strokeWidth={2} aria-hidden="true" />{error}
     </p>
   {:else if help}
-    <p class="help" id="{id}-help">{help}</p>
+    <p class="help" id="{id}-help" data-testid={testid ? `${testid}.help` : undefined}>{help}</p>
   {/if}
-  {#if error && help}<p class="help" id="{id}-help">{help}</p>{/if}
+  {#if error && help}<p class="help" id="{id}-help" data-testid={testid ? `${testid}.help` : undefined}>{help}</p>{/if}
 </div>
 
 <style>
