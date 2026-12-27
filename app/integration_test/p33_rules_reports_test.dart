@@ -301,13 +301,14 @@ void main() {
       expect(accepted, 20);
     });
 
-    await qaStep(tester, 'P33.19', 'Administrateur : bandeau de signalements', () async {
+    await qaStep(tester, 'P33.19', 'Administrateur : pastille de l\'onglet Admin', () async {
       await goBack(tester);
       await logoutViaSettings(tester);
       await loginAs(tester, 'admin_dan');
-      await waitFor(tester, byQa('admin.reports_banner'));
-      final count = int.parse(RegExp(r'\d+').firstMatch(textIn(tester, 'admin.reports_banner'))!.group(0)!);
+      await waitFor(tester, byQa('shell.nav.admin.badge'));
+      final count = int.parse(RegExp(r'\d+').firstMatch(textIn(tester, 'shell.nav.admin.badge'))!.group(0)!);
       expect(count, greaterThanOrEqualTo(5));
+      await expectAbsent(tester, 'admin.reports_banner');
     });
 
     await qaStep(tester, 'P33.20', 'À propos : version de l\'app et contact publié', () async {

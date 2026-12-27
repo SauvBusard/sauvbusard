@@ -257,7 +257,6 @@ void main() {
               MapKeys.filterReset,
               MapKeys.count,
               MapKeys.layerNests,
-              MapKeys.refresh,
               for (final s in codes.species) MapKeys.layerSpecies(s),
               for (final s in codes.nestStatuses) MapKeys.layerNestStatus(s),
             ];
