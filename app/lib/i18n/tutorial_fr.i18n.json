@@ -228,7 +228,7 @@
     "admin": {
       "tab": {
         "title": "L'onglet Admin",
-        "body": "Touchez-le : les validations de comptes et les signalements s'y traitent. Un bandeau sur la carte vous prévient quand il y en a."
+        "body": "Touchez-le : les validations de comptes et les signalements s'y traitent. La pastille de l'onglet indique combien attendent."
       },
       "validations": {
         "title": "Validations",

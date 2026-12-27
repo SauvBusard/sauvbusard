@@ -376,17 +376,6 @@ class _LegendBody extends ConsumerWidget {
           ),
           _SectionTitle(t.map.legend.symbols),
           const _SymbolsList(),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SbButton(
-              qaKey: MapKeys.refresh,
-              kind: SbButtonKind.outline,
-              label: t.map.refresh,
-              leading: const Icon(Icons.refresh_rounded),
-              onPressed: () => ref.read(remoteMapProvider.notifier).refresh(),
-            ),
-          ),
         ],
       ),
     );

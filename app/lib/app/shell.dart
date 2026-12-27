@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/api/models.dart';
 import '../core/auth/session.dart';
 import '../core/brand/partner_logo.dart';
 import '../core/device/providers.dart';
@@ -32,9 +31,6 @@ abstract final class ShellKeys {
   static const syncBadge = SyncChipKeys.syncBadge;
   static const syncNow = SyncChipKeys.syncNow;
   static const syncStatus = SyncChipKeys.syncStatus;
-  static const adminPendingBanner = 'shell.admin_pending_banner';
-  static const adminReportsBanner = 'admin.reports_banner';
-  static const adminBannerDismiss = 'shell.admin_banner.dismiss';
   static const updateReady = 'shell.update_ready';
   static const updateRestart = 'shell.update_restart';
   static const updateDismiss = 'shell.update_dismiss';
@@ -89,7 +85,6 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver {
   Timer? _collapse;
   bool _offlineCollapsed = false;
-  bool _adminDismissed = false;
 
   bool get _onMap => widget.location == '/map';
 
@@ -182,35 +177,6 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
             ),
         ];
 
-  SbNotice? _adminNotice(Me? user) {
-    if (_adminDismissed || !_onMap || user == null || !user.isAdmin) return null;
-    final approvals = user.pendingApprovals ?? 0;
-    final reports = user.openReports ?? 0;
-    if (approvals == 0 && reports == 0) return null;
-    return SbNotice(
-      message: '',
-      kind: SbNoticeKind.warning,
-      icon: Icons.admin_panel_settings_outlined,
-      onDismiss: () => setState(() => _adminDismissed = true),
-      dismissLabel: t.shell.admin_dismiss,
-      dismissQaKey: ShellKeys.adminBannerDismiss,
-      segments: [
-        if (approvals > 0)
-          SbNoticeAction(
-            label: approvals == 1 ? t.shell.admin_pending_one : t.shell.admin_pending_many(count: approvals),
-            onTap: () => context.push('/admin/validations'),
-            qaKey: ShellKeys.adminPendingBanner,
-          ),
-        if (reports > 0)
-          SbNoticeAction(
-            label: reports == 1 ? t.shell.admin_reports_one : t.shell.admin_reports_many(count: reports),
-            onTap: () => context.push('/admin/reports'),
-            qaKey: ShellKeys.adminReportsBanner,
-          ),
-      ],
-    );
-  }
-
   SbNotice? _updateNotice() {
     if (!ref.watch(appUpdateReadyProvider)) return null;
     final controller = ref.read(appUpdateReadyProvider.notifier);
@@ -289,7 +255,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
                   ],
                 ),
                 SbNoticeStack(
-                  notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _updateNotice(), pushInviteNoticeFor(ref, onMap: _onMap), _adminNotice(user)],
+                  notices: [securityNoticeFor(ref, context), notice, cardBannerFor(ref, context), _updateNotice(), pushInviteNoticeFor(ref, onMap: _onMap)],
                 ),
                 if (_onMap) const FirstStepsBanner(),
                 Expanded(child: widget.child),
