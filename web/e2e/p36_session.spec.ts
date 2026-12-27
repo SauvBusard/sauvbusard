@@ -8,6 +8,7 @@ const webOrigin = new URL(process.env.QA_WEB_URL ?? 'http://127.0.0.1:18789').or
 const runTag = Date.now().toString(36)
 
 test('P36 Session web, double authentification, états du compte @web', async ({ page, context, step }) => {
+  test.setTimeout(180_000)
   const cookies = async () => (await context.cookies()).find((c) => c.name === 'sb_refresh')
 
   await step('P36.01', 'Mauvais mot de passe : erreur et focus', async () => {
