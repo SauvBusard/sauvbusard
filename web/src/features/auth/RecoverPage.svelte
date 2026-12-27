@@ -8,6 +8,7 @@
   import AuthCard from './AuthCard.svelte';
   import ErrorLine from './ErrorLine.svelte';
   import GradeRefused from './GradeRefused.svelte';
+  import { passwordStatus, passwordValid } from './credentials';
   import { TID } from './testids';
 
   let login = $state('');
@@ -17,12 +18,14 @@
   let error = $state<string | null>(null);
   let refused = $state(false);
   let touched = $state(false);
-  const passwordError = $derived(touched && password.length > 0 && password.length < 10 ? '10 caractères minimum.' : null);
+  const pwStatus = $derived(passwordStatus(password.length, touched));
+  const passwordError = $derived(pwStatus.failed ? pwStatus.message : null);
+  const passwordHelp = $derived(pwStatus.failed ? undefined : pwStatus.message);
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     touched = true;
-    if (busy || !login.trim() || !code.trim() || password.length < 10) {
+    if (busy || !login.trim() || !code.trim() || !passwordValid(password.length)) {
       if (!login.trim() || !code.trim() || !password) error = 'Remplissez les trois champs.';
       return;
     }
@@ -71,7 +74,7 @@
       autocomplete="new-password"
       passwordrules={PASSWORD_RULES}
       required
-      help="10 caractères minimum."
+      help={passwordHelp}
       error={passwordError}
       onblur={() => (touched = true)}
       testid={TID.recover.newPassword}

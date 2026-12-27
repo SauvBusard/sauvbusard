@@ -91,7 +91,8 @@ describe('validation', () => {
   });
 
   it('contrôle le nouveau mot de passe', () => {
-    expect(passwordProblem('court', 'court')).toMatch(/10/);
+    expect(passwordProblem('court', 'court')).toBe('Encore 5 caractères');
+    expect(passwordProblem('a'.repeat(129), 'a'.repeat(129))).toBe('128 caractères maximum (129 saisis)');
     expect(passwordProblem('assez-long-mdp', 'autre-chose-1')).toMatch(/correspondent/);
     expect(passwordProblem('assez-long-mdp', 'assez-long-mdp')).toBeNull();
   });

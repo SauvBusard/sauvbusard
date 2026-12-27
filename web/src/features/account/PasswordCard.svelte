@@ -9,6 +9,7 @@
   import TextField from '../../lib/ui/TextField.svelte';
   import FormError from './FormError.svelte';
   import Section from './Section.svelte';
+  import { passwordStatus } from '../auth/credentials';
   import { passwordProblem, securityApi } from './security';
   import { TID } from './testids';
 
@@ -20,7 +21,9 @@
   let busy = $state(false);
   let error = $state<string | null>(null);
 
-  const mismatch = $derived(touched && next ? passwordProblem(next, confirm) : null);
+  const status = $derived(passwordStatus(next.length, touched));
+  const nextError = $derived(status.failed ? status.message : null);
+  const confirmError = $derived(touched && status.ok && confirm !== next ? passwordProblem(next, confirm) : null);
 
   async function submit() {
     touched = true;
@@ -48,8 +51,8 @@
     <AccountHint value={session.me?.pseudonym ?? ''} testid={TID.password.username} />
     <TextField label="Mot de passe actuel" type="password" name="current-password" bind:value={current} autocomplete="current-password" testid={TID.password.current} required />
     <div class="pair">
-      <TextField label="Nouveau mot de passe" type="password" name="new-password" bind:value={next} autocomplete="new-password" passwordrules={PASSWORD_RULES} help="10 caractères au moins." error={mismatch && next.length < 10 ? mismatch : null} testid={TID.password.next} required />
-      <TextField label="Confirmer" type="password" name="confirm-password" bind:value={confirm} autocomplete="new-password" passwordrules={PASSWORD_RULES} error={mismatch && next.length >= 10 ? mismatch : null} testid={TID.password.confirm} required />
+      <TextField label="Nouveau mot de passe" type="password" name="new-password" bind:value={next} autocomplete="new-password" passwordrules={PASSWORD_RULES} help={nextError ? undefined : status.message} error={nextError} testid={TID.password.next} required />
+      <TextField label="Confirmer" type="password" name="confirm-password" bind:value={confirm} autocomplete="new-password" passwordrules={PASSWORD_RULES} error={confirmError} testid={TID.password.confirm} required />
     </div>
     <div class="actions">
       <Button type="submit" variant="primary" loading={busy} disabled={!current || !next} testid={TID.password.submit}>Changer le mot de passe</Button>

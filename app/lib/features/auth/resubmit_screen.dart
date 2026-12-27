@@ -10,9 +10,8 @@ import 'auth_errors.dart';
 import 'auth_keys.dart';
 import 'auth_layout.dart';
 import 'auth_widgets.dart';
+import 'credential_rules.dart';
 import 'identity_fields.dart';
-
-final _pseudonymPattern = RegExp(r'^[A-Za-z0-9_.-]{3,32}$');
 
 class ResubmitScreen extends ConsumerStatefulWidget {
   const ResubmitScreen({super.key});
@@ -55,9 +54,8 @@ class _ResubmitScreenState extends ConsumerState<ResubmitScreen> {
     super.dispose();
   }
 
-  String? get _pseudonymError => _pseudonymPattern.hasMatch(_pseudonym.text)
-      ? null
-      : t.auth.register.pseudonym_invalid;
+  String? get _pseudonymError =>
+      pseudonymProblem(_pseudonym.text, complete: true);
 
   bool get _valid => _identity.valid && _pseudonymError == null;
 

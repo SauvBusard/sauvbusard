@@ -6,6 +6,7 @@
   import TextField from '../../../lib/ui/TextField.svelte';
   import ErrorLine from '../ErrorLine.svelte';
   import { EMAIL_TAKEN, IDENTITY_HELP, identityBody, identityErrors } from '../identity';
+  import { PSEUDONYM_HELP, pseudonymProblem } from '../credentials';
   import { TID } from '../testids';
   import GatePanel from './GatePanel.svelte';
   import { resubmission } from './resubmitted.svelte';
@@ -23,7 +24,7 @@
   let tried = $state(false);
 
   const identity = $derived(identityErrors({ firstName, lastName, email }));
-  const pseudoError = $derived(!/^[A-Za-z0-9_.-]{3,32}$/.test(pseudonym.trim()) ? '3 à 32 caractères : lettres, chiffres, « _ », « . », « - ».' : null);
+  const pseudoError = $derived(pseudonymProblem(pseudonym.trim(), true));
   const show = (field: string, local: string | null | undefined) => (tried ? local : null) ?? fieldErrors[field] ?? null;
 
   function edit() {
@@ -98,7 +99,7 @@
           autocapitalize="none"
           spellcheck="false"
           required
-          help="Public : c’est le nom affiché sur vos observations."
+          help={PSEUDONYM_HELP}
           error={show('pseudonym', pseudoError)}
           testid={TID.resubmit.pseudonym}
         />

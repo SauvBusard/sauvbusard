@@ -1,6 +1,8 @@
 import type { ApiInit } from '../../lib/api';
 import type { TokenPair } from '../../lib/session/types';
 
+import { passwordStatus } from '../auth/credentials';
+
 export type Call = <T>(path: string, init?: ApiInit) => Promise<T>;
 
 export interface TotpSetup {
@@ -33,8 +35,8 @@ export function validTotpCode(code: string): boolean {
 }
 
 export function passwordProblem(next: string, confirm: string): string | null {
-  if (next.length < 10) return 'Au moins 10 caractères.';
-  if (next.length > 128) return 'Au plus 128 caractères.';
+  const status = passwordStatus(next.length, true);
+  if (status.failed) return status.message;
   if (confirm !== next) return 'Les deux mots de passe ne correspondent pas.';
   return null;
 }

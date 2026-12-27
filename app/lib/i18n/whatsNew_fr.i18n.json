@@ -7,6 +7,12 @@
   "discover": "Découvrir",
   "close": "Fermer",
   "versions": {
+    "v0_2_8": {
+      "items": [
+        "Inscription : les règles du pseudonyme sont affichées avant la saisie (3 à 32 caractères, sans espace ni accent), les erreurs disent quoi corriger, et le mot de passe indique combien de caractères il reste à saisir."
+      ],
+      "store": "Inscription plus claire : les règles du pseudonyme sont annoncées avant la saisie (3 à 32 caractères, sans espace ni accent), chaque erreur dit quoi corriger, et le mot de passe affiche combien de caractères il reste. Mêmes règles pour la réinitialisation et la modification du mot de passe."
+    },
     "v0_2_7": {
       "items": [
         "Carte : un rapace marque une observation, une coupe avec un œuf marque un nid. La lettre et la couleur donnent l'espèce, l'œuf l'état du nid.",

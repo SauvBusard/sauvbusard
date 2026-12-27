@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/qa/qa_id.dart';
 import '../../core/ui/ui.dart';
+import '../../i18n/strings.g.dart';
+import 'credential_rules.dart';
 
 class AuthCheckRow extends StatelessWidget {
   const AuthCheckRow({
@@ -76,7 +78,9 @@ class AuthCheckRow extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               hint!,
-                              style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                              style: sb.text.bodySmall.copyWith(
+                                color: c.inkMuted,
+                              ),
                             ),
                           ],
                         ),
@@ -92,7 +96,10 @@ class AuthCheckRow extends StatelessWidget {
       children: [
         row,
         if (link != null)
-          Padding(padding: EdgeInsets.only(left: sb.target), child: link),
+          Padding(
+            padding: EdgeInsets.only(left: sb.target),
+            child: link,
+          ),
       ],
     );
   }
@@ -156,7 +163,11 @@ class AuthLink extends StatelessWidget {
 }
 
 class AuthErrorBox extends StatelessWidget {
-  const AuthErrorBox({super.key, required this.message, this.qaKey = 'auth.error'});
+  const AuthErrorBox({
+    super.key,
+    required this.message,
+    this.qaKey = 'auth.error',
+  });
 
   final String message;
   final String qaKey;
@@ -203,24 +214,36 @@ class PasswordGauge extends StatelessWidget {
   const PasswordGauge({
     super.key,
     required this.length,
-    required this.hint,
-    required this.okLabel,
-    this.min = 10,
+    this.showError = false,
+    this.qaKey,
   });
 
   final int length;
-  final int min;
-  final String hint;
-  final String okLabel;
+  final bool showError;
+  final String? qaKey;
 
   @override
   Widget build(BuildContext context) {
     final sb = context.sb;
     final c = sb.colors;
-    final ok = length >= min;
+    final ok = length >= passwordMin && length <= passwordMax;
+    final over = length > passwordMax;
+    final message = ok
+        ? t.auth.register.password_ok
+        : over
+        ? t.auth.register.password_max(n: length)
+        : length == 0
+        ? t.auth.register.password_hint
+        : t.auth.register.password_left(n: passwordMin - length);
+    final failed = showError && !ok && length > 0;
+    final color = ok
+        ? c.primary
+        : failed
+        ? c.danger
+        : c.inkMuted;
     final bar = Row(
       children: [
-        for (var i = 0; i < min; i++) ...[
+        for (var i = 0; i < passwordMin; i++) ...[
           if (i > 0) const SizedBox(width: 3),
           Expanded(
             child: Container(
@@ -243,16 +266,21 @@ class PasswordGauge extends StatelessWidget {
             padding: const EdgeInsets.only(right: 4),
             child: Icon(Icons.check_rounded, size: 18, color: c.primary),
           ),
+        if (failed)
+          Padding(
+            padding: const EdgeInsets.only(right: 4, top: 1),
+            child: Icon(Icons.error_outline_rounded, size: 16, color: c.danger),
+          ),
         Flexible(
-          child: Text(
-            ok ? okLabel : hint,
-            style: sb.text.caption.copyWith(color: ok ? c.primary : c.inkMuted),
+          child: sbQa(
+            qaKey,
+            Text(message, style: sb.text.caption.copyWith(color: color)),
           ),
         ),
       ],
     );
     return Semantics(
-      label: ok ? okLabel : hint,
+      label: message,
       excludeSemantics: true,
       child: sbTextScale(context) > 1.3
           ? Column(
@@ -264,7 +292,7 @@ class PasswordGauge extends StatelessWidget {
                 Expanded(child: bar),
                 const SizedBox(width: 12),
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 150),
+                  constraints: const BoxConstraints(maxWidth: 170),
                   child: label,
                 ),
               ],
