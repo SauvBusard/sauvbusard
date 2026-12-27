@@ -175,6 +175,7 @@ class SettingsScreen extends ConsumerWidget {
           SettingsGroup(
             title: s.section_help,
             children: [
+              if (!(user?.isPending ?? false))
               SbListRow(
                 qaKey: OnboardingKeys.settingsEntry,
                 leading: const Icon(Icons.school_outlined),

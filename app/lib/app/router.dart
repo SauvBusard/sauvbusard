@@ -31,15 +31,11 @@ const _guestOnlyPaths = {
 const _pendingPaths = {
   '/pending',
   '/pending/resubmit',
-  '/mine',
-  '/capture',
   '/photo-editor',
-  '/location-picker',
-  '/video-trim',
   '/privacy',
   '/rules',
 };
-const _pendingPrefixes = ['/settings', '/about', '/observations', '/join'];
+const _pendingPrefixes = ['/settings', '/about'];
 
 bool _pendingAllows(String location) =>
     _pendingPaths.contains(location) ||

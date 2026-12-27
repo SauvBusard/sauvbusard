@@ -49,16 +49,14 @@ void main() {
       await logoutViaSettings(tester);
     });
 
-    await qaStep(tester, 'P28.04', 'Saisir en attendant : badge 1', () async {
+    await qaStep(tester, 'P28.04', 'Compte en attente : ni barre du bas ni saisie', () async {
       await loginFromLoginScreen(tester, pseudonym);
       await waitFor(tester, byQa('pending.status'));
-      final before = await localObservationIds(tester);
-      await tapQa(tester, 'pending.capture');
-      await waitFor(tester, byQa('capture.screen'));
-      await tapQa(tester, 'capture.save');
-      await waitFor(tester, byQa('capture.saved'));
-      await newObservationId(tester, before);
-      await expectPending(tester, 1);
+      await expectAbsent(tester, 'capture.fab');
+      await expectAbsent(tester, 'shell.nav.mine');
+      await expectAbsent(tester, 'shell.nav.nests');
+      await expectAbsent(tester, 'shell.nav.stats');
+      await waitFor(tester, byQa('shell.nav.settings'));
     });
 
     await qaStep(tester, 'P28.05', 'API : compte en attente', () async {
@@ -81,11 +79,7 @@ void main() {
       await approveAccount(tester, pseudonym);
       await tapQa(tester, 'pending.refresh');
       await waitFor(tester, byQa('shell.nav.map'));
-      await expectPending(tester, 0, timeout: const Duration(seconds: 15));
-      final api = QaApi();
-      await api.login(tester, pseudonym);
-      final mine = await api.get(tester, '/api/v1/observations?mine=true') as Map<String, dynamic>;
-      expect((mine['items'] as List), isNotEmpty);
+      await waitFor(tester, byQa('capture.fab'));
     });
 
     await qaStep(tester, 'P28.07', 'Compte refusé : connexion, écran de refus avec le motif', () async {
@@ -98,7 +92,6 @@ void main() {
       await expectTextIn(tester, 'pending.rejected.reason', contains('Compte de test refusé'));
       await expectAbsent(tester, 'account.blocked.screen');
       await expectAbsent(tester, 'shell.nav.map');
-      await expectAbsent(tester, 'pending.capture');
       await expectAbsent(tester, 'pending.refresh');
       await waitFor(tester, byQa('pending.resubmit'));
       await tapQa(tester, 'pending.logout');

@@ -34,6 +34,16 @@ void main() {
       await waitFor(tester, byQa('admin.screen'));
     }
 
+    Future<void> expectBadgeMatchesServer() async {
+      final me = await (await adminApi(tester)).get(tester, '/api/v1/me') as Map<String, dynamic>;
+      final total = (me['pending_approvals'] as int) + (me['open_reports'] as int);
+      if (total == 0) {
+        await waitGone(tester, byQa('shell.nav.admin.badge'));
+      } else {
+        await expectTextIn(tester, 'shell.nav.admin.badge', equals('$total'));
+      }
+    }
+
     Future<void> openUser(String listKey, String pseudonym) async {
       final id = await userIdOf(tester, pseudonym);
       await tapQa(tester, '$listKey.$id');
@@ -86,6 +96,7 @@ void main() {
       await loginAs(tester, 'obs_alice');
       await waitFor(tester, byQa('shell.nav.map'));
       await expectAbsent(tester, 'shell.nav.admin');
+      await waitFor(tester, byQa('shell.nav.stats'));
       await tapQa(tester, 'shell.nav.settings');
       await logoutViaSettings(tester);
     });
@@ -98,6 +109,7 @@ void main() {
       await revealQa(tester, 'admin.reports');
       await revealQa(tester, 'admin.users');
       await revealQa(tester, 'admin.messages');
+      await expectAbsent(tester, 'shell.nav.stats');
     });
 
     await qaStep(tester, 'P70.05', 'Validations : comptes en attente et état de la carte', () async {
@@ -144,6 +156,7 @@ void main() {
       expect((await adminView(approved))['status'], 'active');
       expect((await adminView(approved))['role'], 'confirmed_observer');
       expect(((await adminView(approved))['membership_card'] as Map)['state'], 'verified');
+      await expectBadgeMatchesServer();
       await goBack(tester);
       await waitFor(tester, byQa('admin.validations.screen'));
       await waitGone(tester, byQa('admin.validations.row.${await userIdOf(tester, approved)}'));
@@ -165,6 +178,7 @@ void main() {
       final view = await adminView(rejected);
       expect(view['status'], 'rejected');
       expect(view['status_reason'], 'Carte illisible');
+      await expectBadgeMatchesServer();
       await goBack(tester);
       await waitFor(tester, byQa('admin.validations.screen'));
       await waitGone(tester, byQa('admin.validations.row.${await userIdOf(tester, rejected)}'));
@@ -405,6 +419,14 @@ void main() {
       } else {
         await expectTextIn(tester, 'admin.reports.count', equals('$open'));
       }
+    });
+    await qaStep(tester, 'P70.21', 'Administrateur : Statistiques depuis l\'accueil, onglet Admin conservé', () async {
+      await revealQa(tester, 'admin.stats');
+      await tapQa(tester, 'admin.stats');
+      await waitFor(tester, byQa('stats.screen'));
+      await expectAbsent(tester, 'shell.nav.stats');
+      await tapQa(tester, 'shell.nav.admin');
+      await waitFor(tester, byQa('admin.screen'));
     });
     qaFinish();
   });

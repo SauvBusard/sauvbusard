@@ -45,7 +45,7 @@ void main() {
     expect(find.text('Un administrateur a refusé votre demande d\'inscription.'), findsOneWidget);
     expect(qa(AuthKeys.pendingRejectedReason), findsOneWidget);
     expect(qa(AuthKeys.pendingResubmit), findsOneWidget);
-    expect(qa(AuthKeys.pendingCapture), findsNothing);
+    expect(find.text('Saisir une observation'), findsNothing);
     expect(qa(AuthKeys.pendingRefresh), findsNothing);
     expect(find.text('Tirez vers le bas pour actualiser'), findsNothing);
     expect(find.byType(RefreshIndicator), findsNothing);

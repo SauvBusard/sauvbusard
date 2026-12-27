@@ -370,3 +370,23 @@ async fn me_reports_pending_approvals_to_admins_only() {
     assert_eq!(me["pending_approvals"], Value::Null);
     assert_eq!(me["video_bytes_used"], 0);
 }
+
+#[tokio::test]
+async fn pending_approvals_drops_as_soon_as_an_account_is_decided() {
+    let app = TestApp::seeded().await;
+    app.register("un_test").await;
+    let (_, me) = app.get("/me", ADMIN).await;
+    assert_eq!(me["pending_approvals"], 1);
+    let (_, users) = app.get("/admin/users?status=pending", ADMIN).await;
+    let id = users["items"][0]["id"].as_str().unwrap().to_owned();
+    let (status, _) = app
+        .put(
+            &format!("/admin/users/{id}/status"),
+            ADMIN,
+            json!({"status": "rejected", "reason": "Carte illisible"}),
+        )
+        .await;
+    assert_eq!(status, 200);
+    let (_, me) = app.get("/me", ADMIN).await;
+    assert_eq!(me["pending_approvals"], 0);
+}

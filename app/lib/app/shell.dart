@@ -28,7 +28,6 @@ abstract final class ShellKeys {
   static const navAdmin = 'shell.nav.admin';
   static const navAdminBadge = 'shell.nav.admin.badge';
   static const navSettings = 'shell.nav.settings';
-  static const navHome = 'pending.screen';
   static const offlineBanner = SyncChipKeys.offlineBanner;
   static const syncBadge = SyncChipKeys.syncBadge;
   static const syncNow = SyncChipKeys.syncNow;
@@ -41,7 +40,8 @@ abstract final class ShellKeys {
   static const updateDismiss = 'shell.update_dismiss';
 }
 
-const _tabPaths = ['/map', '/mine', '/nests', '/stats'];
+const _memberTabPaths = ['/map', '/mine', '/nests', '/stats'];
+const _adminTabPaths = ['/map', '/mine', '/nests', '/admin'];
 const _adminPath = '/admin';
 
 enum ShellChrome { tab, detail, fullscreen }
@@ -52,21 +52,20 @@ final _fullscreenPaths = RegExp(
 
 ShellChrome chromeFor(String location) {
   if (_fullscreenPaths.hasMatch(location)) return ShellChrome.fullscreen;
-  if (_tabPaths.contains(location) || location == '/pending' || location == _adminPath) {
+  if (_memberTabPaths.contains(location) || location == '/pending' || location == _adminPath) {
     return ShellChrome.tab;
   }
   return ShellChrome.detail;
 }
 
-int? tabIndexFor(String location) {
+int? tabIndexFor(String location, {bool admin = false}) {
   if (location.startsWith('/observations') || location.startsWith('/join')) {
     return 1;
   }
-  for (var i = 0; i < _tabPaths.length; i++) {
-    if (location.startsWith(_tabPaths[i])) return i;
-  }
-  if (location == _adminPath || location.startsWith('$_adminPath/')) {
-    return _tabPaths.length;
+  final inAdmin = location == _adminPath || location.startsWith('$_adminPath/');
+  if (admin && (inAdmin || location.startsWith('/stats'))) return 3;
+  for (var i = 0; i < _memberTabPaths.length; i++) {
+    if (location.startsWith(_memberTabPaths[i])) return i;
   }
   return null;
 }
@@ -87,7 +86,7 @@ class AppShell extends ConsumerStatefulWidget {
   ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends ConsumerState<AppShell> {
+class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver {
   Timer? _collapse;
   bool _offlineCollapsed = false;
   bool _adminDismissed = false;
@@ -97,13 +96,32 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(appUpdateReadyProvider.notifier).check();
     });
   }
 
+  void _refreshAdminCounts() {
+    if (ref.read(currentUserProvider)?.isAdmin ?? false) {
+      unawaited(ref.read(sessionProvider.notifier).refreshMe());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshAdminCounts();
+  }
+
+  @override
+  void didUpdateWidget(AppShell old) {
+    super.didUpdateWidget(old);
+    if (old.location != widget.location && widget.location == _adminPath) _refreshAdminCounts();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _collapse?.cancel();
     super.dispose();
   }
@@ -125,22 +143,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     });
   }
 
-  List<SbNavItem> _items(bool pending, {int adminBadge = -1}) => pending
-      ? [
-          SbNavItem(
-            label: t.shell.nav.home,
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home_rounded,
-            qaKey: ShellKeys.navHome,
-          ),
-          SbNavItem(
-            label: t.shell.nav.mine,
-            icon: Icons.assignment_ind_outlined,
-            selectedIcon: Icons.assignment_ind_rounded,
-            qaKey: ShellKeys.navMine,
-          ),
-        ]
-      : [
+  List<SbNavItem> _items({int adminBadge = -1}) => [
           SbNavItem(
             label: t.shell.nav.map,
             icon: Icons.map_outlined,
@@ -159,11 +162,12 @@ class _AppShellState extends ConsumerState<AppShell> {
             selectedIcon: Icons.egg_rounded,
             qaKey: ShellKeys.navNests,
           ),
-          SbNavItem(
-            label: t.shell.nav.stats,
-            icon: Icons.bar_chart_rounded,
-            qaKey: ShellKeys.navStats,
-          ),
+          if (adminBadge < 0)
+            SbNavItem(
+              label: t.shell.nav.stats,
+              icon: Icons.bar_chart_rounded,
+              qaKey: ShellKeys.navStats,
+            ),
           if (adminBadge >= 0)
             SbNavItem(
               label: t.shell.nav.admin,
@@ -232,7 +236,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     final user = ref.watch(currentUserProvider);
     _trackOffline(!online);
 
-    final failed = phase == SyncPhase.failed;
+    final pendingAccount = widget.pendingAccount || (user?.isPending ?? false);
+    final failed = phase == SyncPhase.failed && !pendingAccount;
     final collapsedOffline = !online && _offlineCollapsed && _onMap && !failed;
     final chip = SyncStatusChip(collapsedOffline: collapsedOffline);
 
@@ -254,16 +259,12 @@ class _AppShellState extends ConsumerState<AppShell> {
           )
         : null;
 
-    final selected = tabIndexFor(widget.location);
-    final pendingAccount = widget.pendingAccount || (user?.isPending ?? false);
     final showAdmin = !pendingAccount && (user?.isAdmin ?? false);
+    final selected = tabIndexFor(widget.location, admin: showAdmin);
     final items = _items(
-      pendingAccount,
       adminBadge: showAdmin ? (user?.pendingApprovals ?? 0) + (user?.openReports ?? 0) : -1,
     );
-    final paths = pendingAccount
-        ? const ['/pending', '/mine']
-        : [..._tabPaths, if (showAdmin) _adminPath];
+    final paths = showAdmin ? _adminTabPaths : _memberTabPaths;
 
     final chrome = chromeFor(widget.location);
 
@@ -274,9 +275,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                 SbAppBar(
                   titleWidget: const _BrandTitle(),
                   actions: [
-                    TutorialHelpButton(location: widget.location),
-                    chip,
-                    const SizedBox(width: 4),
+                    if (!pendingAccount) ...[
+                      TutorialHelpButton(location: widget.location),
+                      chip,
+                      const SizedBox(width: 4),
+                    ],
                     SbAvatarButton(
                       name: user?.pseudonym,
                       semanticLabel: t.shell.avatar_label,
@@ -293,12 +296,12 @@ class _AppShellState extends ConsumerState<AppShell> {
               ],
             )
           : OfflineStrip(child: widget.child),
-      bottomNavigationBar: chrome == ShellChrome.fullscreen
+      bottomNavigationBar: chrome == ShellChrome.fullscreen || pendingAccount
           ? null
           : SbNavBar(
-              leading: pendingAccount ? items : items.sublist(0, 2),
-              trailing: pendingAccount ? const [] : items.sublist(2),
-              selectedIndex: pendingAccount ? (selected == 1 ? 1 : 0) : selected,
+              leading: items.sublist(0, 2),
+              trailing: items.sublist(2),
+              selectedIndex: selected,
               onSelected: (i) => context.go(paths[i]),
               capture: SbCaptureButton(
                 label: t.shell.observe,

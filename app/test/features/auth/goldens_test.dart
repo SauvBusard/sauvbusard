@@ -183,7 +183,7 @@ List<_Scene> _scenes() => [
   _Scene(
     'pending',
     (_) => _shellFrame(
-      PendingView(onRefresh: () {}, onPullRefresh: () async {}, onCapture: () {}),
+      PendingView(onRefresh: () {}, onPullRefresh: () async {}),
     ),
     main: true,
   ),
@@ -194,7 +194,6 @@ List<_Scene> _scenes() => [
         welcome: true,
         onRefresh: () {},
         onPullRefresh: () async {},
-        onCapture: () {},
       ),
     ),
   ),
@@ -206,7 +205,6 @@ List<_Scene> _scenes() => [
         rejectedReason: 'Carte d\'adhérent illisible, merci d\'en envoyer une nouvelle.',
         onRefresh: () {},
         onPullRefresh: () async {},
-        onCapture: () {},
         onResubmit: () {},
         onLogout: () {},
       ),
