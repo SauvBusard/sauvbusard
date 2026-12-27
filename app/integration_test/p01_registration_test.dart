@@ -31,16 +31,35 @@ void main() {
       await waitGone(tester, byQa('auth.register.email.error'));
     });
 
-    await qaStep(tester, 'P01.03', 'Saisir pseudonyme et mot de passe trop court', () async {
-      await enterQa(tester, 'auth.register.pseudonym', pseudonym);
-      await enterQa(tester, 'auth.register.password', 'court');
-      await expectTextIn(tester, 'auth.register.password.error', contains('10 caractères minimum'));
-      expect(await enabled(tester, 'auth.register.submit'), isFalse);
+    await qaStep(tester, 'P01.02c', 'Lire l\'aide du pseudonyme et la jauge avant toute saisie', () async {
+      expect(find.textContaining('3 à 32 caractères, sans espace ni accent'), findsOneWidget);
+      await expectTextIn(tester, 'auth.register.password.gauge', equals('10 caractères minimum'));
     });
 
-    await qaStep(tester, 'P01.04', 'Remplacer le mot de passe par un mot de passe valide', () async {
+    await qaStep(
+      tester,
+      'P01.03',
+      'Pseudonyme avec accent, avec espace, trop court, puis mot de passe trop court',
+      () async {
+        await enterQa(tester, 'auth.register.pseudonym', 'qaé');
+        await expectTextIn(tester, 'auth.register.pseudonym.error', contains('« é » n\'est pas autorisé'));
+        await enterQa(tester, 'auth.register.pseudonym', 'qa b');
+        await expectTextIn(tester, 'auth.register.pseudonym.error', contains('« espace » n\'est pas autorisé'));
+        await enterQa(tester, 'auth.register.pseudonym', 'qa');
+        await waitGone(tester, byQa('auth.register.pseudonym.error'));
+        await enterQa(tester, 'auth.register.password', 'court');
+        await expectTextIn(tester, 'auth.register.pseudonym.error', equals('Encore 1 caractère (3 minimum)'));
+        await expectTextIn(tester, 'auth.register.password.gauge', equals('Encore 5 caractères'));
+        await waitGone(tester, byQa('auth.register.password.error'));
+        expect(await enabled(tester, 'auth.register.submit'), isFalse);
+      },
+    );
+
+    await qaStep(tester, 'P01.04', 'Remplacer le pseudonyme et le mot de passe par des valeurs valides', () async {
+      await enterQa(tester, 'auth.register.pseudonym', pseudonym);
+      await waitGone(tester, byQa('auth.register.pseudonym.error'));
       await enterQa(tester, 'auth.register.password', qaPassword);
-      await waitGone(tester, byQa('auth.register.password.error'));
+      await expectTextIn(tester, 'auth.register.password.gauge', equals('Longueur suffisante'));
       expect(await enabled(tester, 'auth.register.submit'), isFalse);
     });
 

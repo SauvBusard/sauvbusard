@@ -16,6 +16,7 @@
   import { CardPrep } from './cardPrep.svelte';
   import { CardSender } from './cardSender.svelte';
   import { TID } from './testids';
+  import { PSEUDONYM_HELP, passwordStatus, passwordValid, pseudonymProblem } from './credentials';
   import { EMAIL_TAKEN, IDENTITY_HELP, identityBody, identityErrors } from './identity';
 
   let firstName = $state('');
@@ -57,13 +58,11 @@
   }
 
   const pseudoError = $derived(
-    touched.pseudonym && pseudonym && !/^[A-Za-z0-9_.-]{3,32}$/.test(pseudonym)
-      ? '3 à 32 caractères : lettres, chiffres, « _ », « . », « - ».'
-      : (fieldErrors.pseudonym ?? null),
+    pseudonymProblem(pseudonym, !!touched.pseudonym) ?? fieldErrors.pseudonym ?? null,
   );
-  const passwordError = $derived(
-    password && (touched.password || password.length >= 10) && password.length < 10 ? '10 caractères minimum.' : (fieldErrors.password ?? null),
-  );
+  const pwStatus = $derived(passwordStatus(password.length, !!touched.password));
+  const passwordError = $derived(pwStatus.failed ? pwStatus.message : (fieldErrors.password ?? null));
+  const passwordHelp = $derived(pwStatus.failed ? undefined : pwStatus.message);
   const identity = $derived(identityErrors({ firstName, lastName, email }));
   const identityError = (field: 'first_name' | 'last_name' | 'email') => (touched[field] ? identity[field] : undefined) ?? fieldErrors[field] ?? null;
   const cardReady = $derived(!cardRequired || prep.phase === 'ready');
@@ -73,7 +72,7 @@
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     touched = { pseudonym: true, password: true, first_name: true, last_name: true, email: true };
-    if (!ready || busy || pseudoError || passwordError || !pseudonym || password.length < 10 || Object.keys(identity).length > 0) return;
+    if (!ready || busy || pseudoError || passwordError || !pseudonym || !passwordValid(password.length) || Object.keys(identity).length > 0) return;
     busy = true;
     error = null;
     fieldErrors = {};
@@ -169,7 +168,7 @@
           autocapitalize="none"
           spellcheck="false"
           required
-          help="Public : c’est le nom affiché sur vos observations."
+          help={PSEUDONYM_HELP}
           error={pseudoError}
           onblur={() => (touched.pseudonym = true)}
           testid={TID.register.pseudonym}
@@ -184,7 +183,7 @@
         autocomplete="new-password"
         passwordrules={PASSWORD_RULES}
         required
-        help="10 caractères minimum ; une phrase de passe est idéale."
+        help={passwordHelp}
         error={passwordError}
         onblur={() => (touched.password = true)}
         testid={TID.register.password}

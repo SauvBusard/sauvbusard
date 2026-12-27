@@ -15,11 +15,10 @@ import 'auth_errors.dart';
 import 'auth_keys.dart';
 import 'auth_layout.dart';
 import 'auth_widgets.dart';
+import 'credential_rules.dart';
 import 'identity_fields.dart';
 import 'membership_card_upload.dart';
 import 'register_card_group.dart';
-
-final _pseudonymPattern = RegExp(r'^[A-Za-z0-9_.-]{3,32}$');
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -34,15 +33,36 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _password = TextEditingController();
   final _note = TextEditingController();
   final _identity = IdentityControllers();
+  final _pseudonymFocus = FocusNode();
+  final _passwordFocus = FocusNode();
   bool _policy = false;
   bool _rules = false;
   bool _busy = false;
   bool _submitted = false;
+  bool _pseudonymTouched = false;
+  bool _passwordTouched = false;
   Uint8List? _card;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _pseudonymFocus.addListener(() {
+      if (!_pseudonymFocus.hasFocus && !_pseudonymTouched) {
+        setState(() => _pseudonymTouched = true);
+      }
+    });
+    _passwordFocus.addListener(() {
+      if (!_passwordFocus.hasFocus && !_passwordTouched) {
+        setState(() => _passwordTouched = true);
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _pseudonymFocus.dispose();
+    _passwordFocus.dispose();
     _pseudonym.dispose();
     _displayName.dispose();
     _password.dispose();
@@ -56,26 +76,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (value.isEmpty) {
       return _submitted ? t.auth.register.pseudonym_required : null;
     }
-    return _pseudonymPattern.hasMatch(value)
-        ? null
-        : t.auth.register.pseudonym_invalid;
+    return pseudonymProblem(value, complete: _pseudonymTouched || _submitted);
   }
 
-  String? get _passwordError {
-    final value = _password.text;
-    if (value.isEmpty) {
-      return _submitted ? t.auth.register.password_required : null;
-    }
-    if (value.length < 10) return t.auth.register.password_hint;
-    if (value.length > 128) return t.auth.register.password_max;
-    return null;
-  }
+  bool get _passwordShowError => _passwordTouched || _submitted;
+
+  String? get _passwordError => _password.text.isEmpty && _submitted
+      ? t.auth.register.password_required
+      : null;
 
   bool get _valid =>
       _identity.valid &&
-      _pseudonymPattern.hasMatch(_pseudonym.text) &&
-      _password.text.length >= 10 &&
-      _password.text.length <= 128;
+      pseudonymPattern.hasMatch(_pseudonym.text) &&
+      _password.text.length >= passwordMin &&
+      _password.text.length <= passwordMax;
 
   Future<void> _register() => ref
       .read(sessionProvider.notifier)
@@ -174,6 +188,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               hint: t.auth.register.pseudonym_placeholder,
               helper: t.auth.register.pseudonym_hint,
               errorText: _pseudonymError,
+              focusNode: _pseudonymFocus,
               qaKey: AuthKeys.registerPseudonym,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.newUsername],
@@ -196,6 +211,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               showLabel: t.auth.login.show_password,
               hideLabel: t.auth.login.hide_password,
               errorText: _passwordError,
+              focusNode: _passwordFocus,
               autofillHints: const [AutofillHints.newPassword],
               textInputAction: TextInputAction.next,
               onChanged: (_) => setState(() {}),
@@ -203,8 +219,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             const SizedBox(height: 8),
             PasswordGauge(
               length: _password.text.length,
-              hint: t.auth.register.password_hint,
-              okLabel: t.auth.register.password_ok,
+              showError: _passwordShowError,
+              qaKey: AuthKeys.registerPasswordGauge,
             ),
             const SizedBox(height: 24),
             _group(sb, t.auth.register.group_admin),

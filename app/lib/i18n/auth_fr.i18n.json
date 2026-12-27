@@ -36,11 +36,15 @@
     "group_commitments": "Vos engagements",
     "pseudonym": "Pseudonyme",
     "pseudonym_placeholder": "ex. busard_lorrain",
-    "pseudonym_hint": "Public : c'est le nom affiché sur vos observations.",
+    "pseudonym_hint": "3 à 32 caractères, sans espace ni accent : lettres, chiffres, point, tiret, tiret bas. Public : affiché sur vos observations.",
     "display_name": "Nom affiché (facultatif)",
     "password": "Mot de passe",
     "password_hint": "10 caractères minimum",
-    "password_max": "128 caractères maximum",
+    "password_left(plural)": {
+      "one": "Encore $n caractère",
+      "other": "Encore $n caractères"
+    },
+    "password_max": "128 caractères maximum ($n saisis)",
     "password_ok": "Longueur suffisante",
     "note": "Mot de présentation (facultatif)",
     "note_placeholder": "Bénévole du groupe local, présenté par…",
@@ -50,7 +54,14 @@
     "rules": "J'accepte les règles de la communauté (tolérance zéro pour les contenus choquants ou abusifs)",
     "rules_link": "Lire les règles",
     "submit_reason": "Cochez les deux engagements pour continuer",
-    "pseudonym_invalid": "3 à 32 caractères : lettres, chiffres, point, tiret et tiret bas",
+    "pseudonym_invalid": "3 à 32 caractères : lettres sans accent, chiffres, point, tiret, tiret bas",
+    "pseudonym_short(plural)": {
+      "one": "Encore $n caractère (3 minimum)",
+      "other": "Encore $n caractères (3 minimum)"
+    },
+    "pseudonym_long": "32 caractères maximum ($n saisis)",
+    "pseudonym_char": "« $char » n'est pas autorisé : lettres sans accent, chiffres, point, tiret, tiret bas",
+    "pseudonym_space": "espace",
     "pseudonym_required": "Choisissez un pseudonyme",
     "password_required": "Choisissez un mot de passe",
     "pseudonym_taken": "Ce pseudonyme est déjà pris",

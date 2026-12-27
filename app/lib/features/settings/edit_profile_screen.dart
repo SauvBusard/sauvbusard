@@ -8,10 +8,10 @@ import '../../core/auth/session.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
+import '../auth/credential_rules.dart';
 import 'settings_keys.dart';
 import 'settings_page.dart';
 
-final _pseudonymPattern = RegExp(r'^[A-Za-z0-9_.-]{3,32}$');
 final _volunteerPattern = RegExp(r'^[0-9]{1,10}$');
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -48,8 +48,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Future<void> _save() async {
     if (_busy) return;
     final pseudonym = _pseudonym.text.trim();
-    if (!_pseudonymPattern.hasMatch(pseudonym)) {
-      setState(() => _error = t.settings.profile.pseudonym_invalid);
+    final problem = pseudonymProblem(pseudonym, complete: true);
+    if (problem != null) {
+      setState(() => _error = problem);
       return;
     }
     final volunteer = _volunteer.text.trim();

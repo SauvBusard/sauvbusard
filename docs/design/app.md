@@ -407,13 +407,14 @@ Une seule page qui défile, trois groupes titrés.
 │  Votre identité                                 │ titleSmall
 │  Pseudonyme                                     │ auth.register.pseudonym
 │  [ ex. busard_lorrain                       ]   │
-│  Visible des autres bénévoles. Pas d'e-mail :   │ caption
-│  il sert d'identifiant de connexion.            │
+│  3 à 32 caractères, sans espace ni accent :     │ caption
+│  lettres, chiffres, point, tiret, tiret bas.    │
+│  Public : affiché sur vos observations.         │
 │  Nom affiché (facultatif)                       │
 │  [                                          ]   │
 │  Mot de passe                                   │ auth.register.password
 │  [ ••••••••••••                         👁   ]   │
-│  ▰▰▰▰▰▰▰▱▱▱  10 caractères minimum              │ jauge de longueur, coche à 10
+│  ▰▰▰▰▰▰▰▱▱▱  Encore 3 caractères                │ jauge de longueur : message unique, décompte, coche à 10
 │                                                 │
 │  Pour l'administrateur                          │
 │  Mot de présentation (facultatif)               │ auth.register.note

@@ -132,7 +132,7 @@ List<_Scene> _scenes() => [
     (_) => const RegisterScreen(),
     overrides: [_references],
     act: (tester) async {
-      await type(tester, AuthKeys.registerPseudonym, 'a b');
+      await type(tester, AuthKeys.registerPseudonym, 'café');
       await type(tester, AuthKeys.registerPassword, 'court');
       await tester.tap(qa(AuthKeys.registerConsent));
       await tester.pump();

@@ -51,13 +51,13 @@
   "profile": {
     "title": "Modifier mon profil",
     "pseudonym": "Pseudonyme",
-    "pseudonym_hint": "3 à 32 caractères : lettres, chiffres, point, tiret et tiret bas",
+    "pseudonym_hint": "3 à 32 caractères, sans espace ni accent : lettres, chiffres, point, tiret, tiret bas",
     "display_name": "Nom affiché (facultatif)",
     "national_volunteer_id": "N° d'intervenant national (facultatif)",
     "national_volunteer_id_hint": "Votre numéro dans la liste nationale des intervenants, repris dans l'export Excel national",
     "national_volunteer_id_invalid": "Le N° d'intervenant national ne contient que des chiffres (10 au plus)",
     "save": "Enregistrer",
-    "pseudonym_invalid": "3 à 32 caractères : lettres, chiffres, point, tiret et tiret bas",
+    "pseudonym_invalid": "3 à 32 caractères : lettres sans accent, chiffres, point, tiret, tiret bas",
     "pseudonym_taken": "Ce pseudonyme est déjà pris",
     "saved": "Profil mis à jour"
   },

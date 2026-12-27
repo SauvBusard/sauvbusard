@@ -12,6 +12,7 @@ import 'auth_errors.dart';
 import 'auth_keys.dart';
 import 'auth_layout.dart';
 import 'auth_widgets.dart';
+import 'credential_rules.dart';
 
 class RecoverScreen extends ConsumerStatefulWidget {
   const RecoverScreen({super.key});
@@ -26,11 +27,24 @@ class _RecoverScreenState extends ConsumerState<RecoverScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _busy = false;
+  final _passwordFocus = FocusNode();
   bool _submitted = false;
+  bool _passwordTouched = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _passwordFocus.addListener(() {
+      if (!_passwordFocus.hasFocus && !_passwordTouched) {
+        setState(() => _passwordTouched = true);
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _passwordFocus.dispose();
     _login.dispose();
     _code.dispose();
     _password.dispose();
@@ -46,15 +60,9 @@ class _RecoverScreenState extends ConsumerState<RecoverScreen> {
       ? t.auth.recover.code_required
       : null;
 
-  String? get _passwordError {
-    final value = _password.text;
-    if (value.isEmpty) {
-      return _submitted ? t.auth.recover.password_required : null;
-    }
-    if (value.length < 10) return t.auth.register.password_hint;
-    if (value.length > 128) return t.auth.register.password_max;
-    return null;
-  }
+  String? get _passwordError => _password.text.isEmpty && _submitted
+      ? t.auth.recover.password_required
+      : null;
 
   String? get _confirmError =>
       _confirm.text.isNotEmpty && _confirm.text != _password.text
@@ -64,8 +72,8 @@ class _RecoverScreenState extends ConsumerState<RecoverScreen> {
   bool get _valid =>
       _login.text.trim().isNotEmpty &&
       _code.text.trim().isNotEmpty &&
-      _password.text.length >= 10 &&
-      _password.text.length <= 128 &&
+      _password.text.length >= passwordMin &&
+      _password.text.length <= passwordMax &&
       _confirm.text == _password.text;
 
   Future<void> _submit() async {
@@ -145,6 +153,7 @@ class _RecoverScreenState extends ConsumerState<RecoverScreen> {
               showLabel: t.auth.login.show_password,
               hideLabel: t.auth.login.hide_password,
               errorText: _passwordError,
+              focusNode: _passwordFocus,
               autofillHints: const [AutofillHints.newPassword],
               textInputAction: TextInputAction.next,
               onChanged: (_) => setState(() {}),
@@ -152,8 +161,8 @@ class _RecoverScreenState extends ConsumerState<RecoverScreen> {
             const SizedBox(height: 8),
             PasswordGauge(
               length: _password.text.length,
-              hint: t.auth.register.password_hint,
-              okLabel: t.auth.register.password_ok,
+              showError: _passwordTouched || _submitted,
+              qaKey: AuthKeys.recoverPasswordGauge,
             ),
             gap,
             SbTextField(
