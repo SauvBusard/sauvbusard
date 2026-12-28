@@ -19,6 +19,7 @@ class PlaceBlock extends StatelessWidget {
     required this.onFill,
     required this.onOnline,
     required this.territoryLabel,
+    this.communeLabel,
   });
 
   final NestDraft draft;
@@ -29,6 +30,7 @@ class PlaceBlock extends StatelessWidget {
   final VoidCallback onFill;
   final VoidCallback onOnline;
   final String territoryLabel;
+  final String? communeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +47,10 @@ class PlaceBlock extends StatelessWidget {
         if (found != null && autofill.differs(draft)) ...[
           if (insee.toUpperCase() != found.commune.insee)
             Text(p.differs(commune: found.commune.label), style: muted),
+          Text(
+            p.fill_changes(items: _changes(draft).join(' ; ')),
+            style: muted,
+          ),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: SbButton(
@@ -93,6 +99,21 @@ class PlaceBlock extends StatelessWidget {
   }
 }
 
+extension on PlaceBlock {
+  List<String> _changes(NestDraft draft) {
+    final p = t.places;
+    String shown(String value) => value.isEmpty ? p.empty_value : '« $value »';
+    return [
+      for (final c in autofill.changes(draft))
+        switch (c.field) {
+          PlaceField.commune =>
+            '${p.commune} : ${c.from.isEmpty ? p.empty_value : (communeLabel ?? c.from)} → ${c.to}',
+          _ => '${t.nests.fields.lieu_dit} : ${shown(c.from)} → ${shown(c.to)}',
+        },
+    ];
+  }
+}
+
 String distanceLabel(int m) => m < 1000
-    ? '${(m / 10).round().clamp(1, 99) * 10} m'
-    : '${(m / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+    ? '${(m / 10).round().clamp(1, 99) * 10}\u00a0m'
+    : '${(m / 1000).toStringAsFixed(1).replaceAll('.', ',')}\u00a0km';

@@ -6,6 +6,7 @@ import 'nests_keys.dart';
 
 const nestFormSections = [
   'essential',
+  'sheet',
   'dates',
   'laying',
   'chicks',
@@ -17,6 +18,7 @@ const nestFormSections = [
 
 String nestFormJumpLabel(String section) => switch (section) {
       'essential' => t.nests.jump.essential,
+      'sheet' => t.nests.jump.sheet,
       'dates' => t.nests.jump.dates,
       'laying' => t.nests.jump.laying,
       'chicks' => t.nests.jump.chicks,
@@ -28,6 +30,7 @@ String nestFormJumpLabel(String section) => switch (section) {
 
 String nestFormSectionTitle(String section) => switch (section) {
       'essential' => t.nests.form_ui.sections.essential,
+      'sheet' => t.nests.form_ui.sections.sheet,
       'dates' => t.nests.form_ui.sections.dates,
       'laying' => t.nests.form_ui.sections.laying,
       'chicks' => t.nests.form_ui.sections.chicks,

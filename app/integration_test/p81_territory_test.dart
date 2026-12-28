@@ -4,6 +4,7 @@ import 'support/harness.dart';
 import 'support/qa_step.dart';
 
 const _territory = 'Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges';
+const _territoryShown = 'Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges';
 
 ({double lat, double lon}) _coords(WidgetTester tester) {
   final parts = textIn(tester, 'location_picker.coords').split(',').map((e) => double.parse(e.trim())).toList();
@@ -75,7 +76,7 @@ void main() {
       await tapQa(tester, 'location_picker.confirm');
       await waitFor(tester, byQa('capture.screen'));
       await waitFor(tester, byQa('territory.outside'));
-      await expectTextIn(tester, 'territory.outside', contains(_territory));
+      await expectTextIn(tester, 'territory.outside', contains(_territoryShown));
     });
 
     await qaStep(tester, 'P81.04', 'Revenir sur la position retire l\'avertissement', () async {

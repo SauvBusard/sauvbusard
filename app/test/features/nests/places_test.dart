@@ -81,9 +81,9 @@ void main() {
     test('finds a commune by INSEE and formats labels', () {
       expect(g.byInsee(' 54528 ')!.label, 'Toul (54200)');
       expect(g.byInsee('75056'), isNull);
-      expect(distanceLabel(96), '100 m');
-      expect(distanceLabel(4), '10 m');
-      expect(distanceLabel(1430), '1,4 km');
+      expect(distanceLabel(96), '100 m');
+      expect(distanceLabel(4), '10 m');
+      expect(distanceLabel(1430), '1,4 km');
     });
 
     test('rejects an unknown file', () {

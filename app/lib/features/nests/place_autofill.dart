@@ -50,6 +50,35 @@ class PlaceAutofill {
     }
   }
 
+  bool refreshLocalCode(
+    NestDraft draft,
+    String Function(String communeName)? localCode,
+  ) {
+    final name = place?.commune.name;
+    if (localCode == null || name == null) return false;
+    if (!_free(PlaceField.localCode, draft.localCode)) return false;
+    final code = localCode(name);
+    if (code == draft.localCode) return false;
+    draft.localCode = code;
+    _auto[PlaceField.localCode] = code;
+    return true;
+  }
+
+  List<({PlaceField field, String from, String to})> changes(NestDraft draft) {
+    final p = place;
+    if (p == null) return const [];
+    final out = <({PlaceField field, String from, String to})>[];
+    final insee = draft.communeInsee.trim().toUpperCase();
+    if (insee != p.commune.insee) {
+      out.add((field: PlaceField.commune, from: insee, to: p.commune.label));
+    }
+    final lieuDit = p.lieuDit?.name;
+    if (lieuDit != null && draft.lieuDit.trim() != lieuDit) {
+      out.add((field: PlaceField.lieuDit, from: draft.lieuDit.trim(), to: lieuDit));
+    }
+    return out;
+  }
+
   bool differs(NestDraft draft) {
     final p = place;
     if (p == null) return false;

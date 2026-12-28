@@ -129,15 +129,17 @@ void main() {
     }, skip: !Platform.isLinux);
   }
 
-  testWidgets('form filled light x2', (tester) async {
-    await _store(db, _filled('n1'));
-    await shoot(
-      tester,
-      'form_filled_light_x2',
-      const NestFormScreen(editId: 'n1'),
-      mode: SbMode.light,
-      scale: 2,
-      height: 12500,
-    );
-  }, skip: !Platform.isLinux);
+  for (final mode in SbMode.values) {
+    testWidgets('form filled ${mode.name} x2', (tester) async {
+      await _store(db, _filled('n1'));
+      await shoot(
+        tester,
+        'form_filled_${mode.name}_x2',
+        const NestFormScreen(editId: 'n1'),
+        mode: mode,
+        scale: 2,
+        height: 12500,
+      );
+    }, skip: !Platform.isLinux);
+  }
 }

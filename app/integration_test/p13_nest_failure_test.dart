@@ -56,7 +56,11 @@ void main() {
 
     await qaStep(tester, 'P13.03', 'Nid en échec', () async {
       await transition(tester, 'failed');
+      await expectTextIn(tester, 'nest_detail.toast', contains('Statut passé à « Nid en échec »'));
+      expect(byQa('nest_detail.undo'), findsOneWidget);
       await expectTextIn(tester, 'nest_detail.status', contains('Nid en échec'));
+      expect(find.textContaining('Fiche close après l\'échec'), findsOneWidget);
+      expect(find.textContaining('complète'), findsNothing);
       expect(find.textContaining('Prédation'), findsWidgets);
     });
 

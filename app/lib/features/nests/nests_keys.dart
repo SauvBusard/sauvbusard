@@ -60,6 +60,19 @@ abstract final class NestsKeys {
   static const undo = 'nest_detail.undo';
   static const toast = 'nest_detail.toast';
   static const retry = 'nest_detail.retry';
+  static const detailNextStep = 'nest_detail.next_step';
+  static const transitionOther = 'nest_detail.transition.other';
+  static const detailDirections = 'nest_detail.directions';
+  static const detailCoordinates = 'nest_detail.coordinates';
+  static const detailPending = 'nest_detail.pending';
+  static const detailSyncReason = 'nest_detail.sync_error.reason';
+  static const detailHistory = 'nest_detail.history_section';
+  static const listError = 'nests.error';
+  static const listRetry = 'nests.error.retry';
+  static const listReset = 'nests.filtered_empty.reset';
+  static const listSearch = 'nests.search';
+  static const listSeason = 'nests.season';
+  static String listSeasonOption(String key) => 'nests.season.$key';
 
   static String photo(int i) => 'nest_detail.photo.$i';
   static String photoDelete(int i) => 'nest_detail.photo.$i.delete';
@@ -77,6 +90,10 @@ abstract final class NestsKeys {
   static const itemDeleteConfirm = 'nest_detail.item_delete.confirm';
 
   static const formScreen = 'nest_form.screen';
+  static const draftNotice = 'nest_form.draft.notice';
+  static const draftDiscard = 'nest_form.draft.discard';
+  static const draftDiscardConfirm = 'nest_form.draft.discard_confirm';
+  static const draftKeep = 'nest_form.draft.keep';
   static const formStatus = 'nest_form.status';
   static const formSheetType = 'nest_form.sheet_type';
   static const formNestType = 'nest_form.nest_type';
@@ -146,6 +163,14 @@ abstract final class NestsKeys {
   static const formValidationError = 'nest_form.validation_error';
   static const formSave = 'nest_form.save';
   static const formSaved = 'nest_form.saved';
+  static const formToast = 'nest_form.toast';
+  static const formToastUndo = 'nest_form.toast.undo';
+  static const formGpsReplaceConfirm = 'nest_form.location.gps.confirm';
+  static const formGpsReplaceKeep = 'nest_form.location.gps.keep';
+  static const formGpsAccuracy = 'nest_form.location.accuracy';
+  static const formRequiredHint = 'nest_form.required_hint';
+  static const formStatusMore = 'nest_form.status.more';
+  static const formSpeciesMore = 'nest_form.species.more';
 
   static String formJump(String section) => 'nest_form.jump.$section';
   static String formMove(int i) => 'nest_form.move.$i';
@@ -167,4 +192,7 @@ abstract final class NestsKeys {
   static const chickRingedOn = 'chick_form.ringed_on';
   static const chickAgePreview = 'chick_form.age_preview';
   static const chickSave = 'chick_form.save';
+  static const chickSaveNext = 'chick_form.save_next';
+  static const chickSetSpecies = 'chick_form.set_species';
+  static const chickValidationError = 'chick_form.validation_error';
 }
