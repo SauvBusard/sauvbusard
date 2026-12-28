@@ -16,6 +16,8 @@ import 'observation_view.dart';
 
 enum VoteFailure { offline, own, limit, generic }
 
+enum LoadFailure { notFound, offline, generic }
+
 @immutable
 class ObservationDetailState {
   const ObservationDetailState({
@@ -25,6 +27,8 @@ class ObservationDetailState {
     this.voteCounted = true,
     this.voteFailure,
     this.voting = false,
+    this.votingValue,
+    this.loadFailure,
   });
 
   final ObservationView? view;
@@ -33,6 +37,8 @@ class ObservationDetailState {
   final bool voteCounted;
   final VoteFailure? voteFailure;
   final bool voting;
+  final int? votingValue;
+  final LoadFailure? loadFailure;
 
   ObservationDetailState copyWith({
     Object? view = _keep,
@@ -41,6 +47,8 @@ class ObservationDetailState {
     bool? voteCounted,
     Object? voteFailure = _keep,
     bool? voting,
+    Object? votingValue = _keep,
+    Object? loadFailure = _keep,
   }) {
     return ObservationDetailState(
       view: identical(view, _keep) ? this.view : view as ObservationView?,
@@ -51,6 +59,12 @@ class ObservationDetailState {
           ? this.voteFailure
           : voteFailure as VoteFailure?,
       voting: voting ?? this.voting,
+      votingValue: identical(votingValue, _keep)
+          ? this.votingValue
+          : votingValue as int?,
+      loadFailure: identical(loadFailure, _keep)
+          ? this.loadFailure
+          : loadFailure as LoadFailure?,
     );
   }
 
@@ -161,8 +175,15 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
           duplicateIds: duplicates,
         );
       }
-    } on ApiException {
-      return;
+    } on ApiException catch (e) {
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        loadFailure: e.status == 404
+            ? LoadFailure.notFound
+            : e.isNetwork
+            ? LoadFailure.offline
+            : LoadFailure.generic,
+      );
     }
   }
 
@@ -202,11 +223,11 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
         );
   }
 
-  Future<void> vote(int value) async {
+  Future<bool> vote(int value) async {
     final view = state.view;
     final me = ref.read(currentUserProvider);
-    if (view == null || state.voting || view.isOwnedBy(me?.id)) return;
-    state = state.copyWith(voting: true, voteFailure: null);
+    if (view == null || state.voting || view.isOwnedBy(me?.id)) return false;
+    state = state.copyWith(voting: true, votingValue: value, voteFailure: null);
     final api = ref.read(apiClientProvider);
     try {
       final remove = view.myVote == value;
@@ -230,10 +251,13 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
         view: updated,
         voteCounted: summary['counted'] as bool? ?? true,
         voting: false,
+        votingValue: null,
       );
+      return true;
     } on ApiException catch (e) {
       state = state.copyWith(
         voting: false,
+        votingValue: null,
         voteFailure: e.isNetwork
             ? VoteFailure.offline
             : switch (e.code) {
@@ -242,6 +266,7 @@ class ObservationDetailController extends Notifier<ObservationDetailState> {
                 _ => VoteFailure.generic,
               },
       );
+      return false;
     }
   }
 
@@ -307,4 +332,5 @@ final photoBytesProvider = FutureProvider.autoDispose.family<Uint8List, String>(
     }
     return Uint8List.fromList(response.data!);
   },
+  retry: (_, _) => null,
 );

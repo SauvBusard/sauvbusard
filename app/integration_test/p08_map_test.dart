@@ -146,7 +146,7 @@ void main() {
       expect(popup, contains('Busard cendré'));
       expect(popup, contains('01/06/2026'));
       expect(popup, contains('obs_bruno'));
-      expect(popup, contains('Score'));
+      expect(popup, isNot(contains('Score')));
     });
 
     await qaStep(tester, 'P08.09', 'Voir', () async {

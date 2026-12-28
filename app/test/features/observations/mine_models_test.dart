@@ -45,6 +45,22 @@ void main() {
     expect(entries.last.photoCount, 2);
   });
 
+  test('unsent media make a sent row pending and are counted', () {
+    final rows = [_row('a', DateTime(2026, 6, 15, 9))];
+    final entries = buildEntries(
+      rows,
+      const {},
+      {'a': 3},
+      videoCounts: {'a': 1},
+      waitingPhotos: {'a': 2},
+    );
+    expect(entries.single.sync, MineSync.pending);
+    expect(entries.single.waitingPhotos, 2);
+    expect(entries.single.videoCount, 1);
+    final done = buildEntries(rows, const {}, {'a': 3}, videoCounts: {'a': 1});
+    expect(done.single.sync, MineSync.sent);
+  });
+
   test('filters keep pending, errors and the current season', () {
     final entries = buildEntries(
       [

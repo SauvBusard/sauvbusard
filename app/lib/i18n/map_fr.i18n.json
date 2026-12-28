@@ -80,7 +80,6 @@
   },
   "popup": {
     "by": "par $pseudonym",
-    "score": "Score de fiabilité $score",
     "open": "Voir la fiche",
     "close": "Fermer",
     "exact": "Position exacte",

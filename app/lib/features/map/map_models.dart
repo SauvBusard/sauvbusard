@@ -30,6 +30,8 @@ class MapObservation {
     this.authorPseudonym,
     this.sex,
     this.score = 0,
+    this.votesUp = 0,
+    this.votesDown = 0,
   });
 
   factory MapObservation.fromJson(Map<String, dynamic> json) => MapObservation(
@@ -43,6 +45,8 @@ class MapObservation {
     authorPseudonym: json['author_pseudonym'] as String?,
     sex: json['sex'] as String?,
     score: (json['score'] as num?)?.toDouble() ?? 0,
+    votesUp: (json['votes_up'] as num?)?.toInt() ?? 0,
+    votesDown: (json['votes_down'] as num?)?.toInt() ?? 0,
   );
 
   factory MapObservation.fromRow(Observation o) => MapObservation(
@@ -56,6 +60,8 @@ class MapObservation {
     authorPseudonym: o.authorPseudonym,
     sex: o.sex,
     score: o.score,
+    votesUp: o.votesUp,
+    votesDown: o.votesDown,
   );
 
   final String id;
@@ -68,6 +74,8 @@ class MapObservation {
   final String? authorPseudonym;
   final String? sex;
   final double score;
+  final int votesUp;
+  final int votesDown;
 }
 
 @immutable

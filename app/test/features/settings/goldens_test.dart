@@ -427,6 +427,7 @@ void main() {
                   ...testOverrides(db, session: SessionSignedIn(c.user)),
                   dioProvider.overrideWithValue(dio),
                   syncStatusProvider.overrideWith((ref) => Stream.value(0)),
+                  syncRefusedProvider.overrideWith((ref) => Stream.value(0)),
                   if (c.prefs != null) appPrefsProvider.overrideWith(() => _FixedPrefs(c.prefs!)),
                   if (c.push != null) notificationsRepositoryProvider.overrideWithValue(_FixedPrefsRepository()),
                   if (c.push != null) pushControllerProvider.overrideWith(() => _FixedPush(c.push!)),

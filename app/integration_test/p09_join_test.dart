@@ -22,6 +22,10 @@ void main() {
 
     await qaStep(tester, 'P09.01', 'Détail OBS_BRUNO_PUBLIC puis Rejoindre', () async {
       await openObservationFromMap(tester, ids['OBS_BRUNO_PUBLIC']!, const LatLng(48.699, 5.905));
+      expect(
+        tester.getTopLeft(byQa('obs_detail.join')).dy,
+        lessThan(tester.getTopLeft(byQa('obs_detail.coordinates_copy')).dy),
+      );
       await tapQa(tester, 'obs_detail.join');
       await waitFor(tester, byQa('join.screen'));
       await waitFor(tester, byQa('join.bearing'));

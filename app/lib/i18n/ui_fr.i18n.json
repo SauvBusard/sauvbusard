@@ -5,6 +5,8 @@
     "sending": "Envoi…",
     "offline": "Hors ligne",
     "failed": "Échec de l'envoi",
+    "failed_short": "Échec",
+    "to_fix": "$n à corriger",
     "pending_count": "À envoyer : $count"
   },
   "notice": {

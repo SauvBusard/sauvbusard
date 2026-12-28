@@ -15,6 +15,7 @@ class VideoPlaybackValue {
     this.position = Duration.zero,
     this.duration = Duration.zero,
     this.failed = false,
+    this.unsupported = false,
   });
 
   final bool initialized;
@@ -22,6 +23,7 @@ class VideoPlaybackValue {
   final Duration position;
   final Duration duration;
   final bool failed;
+  final bool unsupported;
 
   VideoPlaybackValue copyWith({
     bool? initialized,
@@ -29,12 +31,14 @@ class VideoPlaybackValue {
     Duration? position,
     Duration? duration,
     bool? failed,
+    bool? unsupported,
   }) => VideoPlaybackValue(
     initialized: initialized ?? this.initialized,
     playing: playing ?? this.playing,
     position: position ?? this.position,
     duration: duration ?? this.duration,
     failed: failed ?? this.failed,
+    unsupported: unsupported ?? this.unsupported,
   );
 }
 
@@ -52,7 +56,7 @@ abstract class VideoPlayback extends ValueNotifier<VideoPlaybackValue> {
 class UnavailableVideoPlayback extends VideoPlayback {
   @override
   Future<void> initialize(String url) async {
-    value = value.copyWith(failed: true);
+    value = value.copyWith(failed: true, unsupported: true);
   }
 
   @override
@@ -138,7 +142,10 @@ class PlatformVideoPlayback extends VideoPlayback {
     final c = _controller;
     if (c == null || !c.value.isInitialized) return null;
     return Center(
-      child: AspectRatio(aspectRatio: c.value.aspectRatio, child: VideoPlayer(c)),
+      child: AspectRatio(
+        aspectRatio: c.value.aspectRatio,
+        child: VideoPlayer(c),
+      ),
     );
   }
 

@@ -11,6 +11,7 @@ import '../../i18n/strings.g.dart';
 import '../map/map_providers.dart' show newMarkerProvider;
 import '../onboarding/onboarding_controller.dart';
 import '../onboarding/onboarding_keys.dart';
+import '../glossary/glossary_data.dart' show breedingGroupLabel, breedingGroupOf;
 import '../nests/nest_form_screen.dart' show NestPrefill;
 import 'breeding_picker.dart';
 import 'capture_controller.dart';
@@ -142,9 +143,13 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     final before = ref.read(captureFormProvider(widget.editId)).sensitive;
     _controller.setBreeding(index);
     if (!before && index >= codes.sensitiveBreedingIndex) {
-      announce(context, t.capture.nest_likely_hint);
+      announce(context, _nestLikelyHint(index));
     }
   }
+
+  String _nestLikelyHint(int index) => t.capture.nest_likely_hint(
+    label: breedingGroupLabel(breedingGroupOf(index)),
+  );
 
   void _createNest(CaptureFormState state) {
     context.push(
@@ -485,7 +490,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
                 ? Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: SbNotice(
-                      message: t.capture.nest_likely_hint,
+                      message: _nestLikelyHint(state.breedingIndex),
                       kind: SbNoticeKind.info,
                       icon: Icons.egg_alt_outlined,
                       qaKey: CaptureKeys.nestLikelyHint,
