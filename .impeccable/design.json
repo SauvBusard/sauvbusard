@@ -1,0 +1,705 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-28T13:38:21+00:00",
+  "title": "Design System: SauvBusard",
+  "extensions": {
+    "colorMeta": {
+      "vert-ble": {
+        "role": "primary",
+        "displayName": "Vert blé",
+        "canonical": "#14503F",
+        "tonalRamp": [
+          "#18342C",
+          "#1C6E57",
+          "#289F7D",
+          "#37CDA3",
+          "#68D9B9",
+          "#99E6D0",
+          "#C6F1E5",
+          "#EEF7F4"
+        ]
+      },
+      "on-vert-ble": {
+        "role": "primary",
+        "displayName": "Sur vert blé",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#A1A1A1",
+          "#BFBFBF",
+          "#DBDBDB",
+          "#F2F2F2"
+        ]
+      },
+      "vert-ble-container": {
+        "role": "primary",
+        "displayName": "Conteneur vert",
+        "canonical": "#D6EBDF",
+        "tonalRamp": [
+          "#1E2E25",
+          "#2D5D41",
+          "#41865F",
+          "#57AD7C",
+          "#80C19C",
+          "#A9D5BC",
+          "#CFE8DA",
+          "#F0F5F2"
+        ]
+      },
+      "on-vert-ble-container": {
+        "role": "primary",
+        "displayName": "Sur conteneur vert",
+        "canonical": "#0B3A2D",
+        "tonalRamp": [
+          "#17362D",
+          "#16745A",
+          "#20A782",
+          "#2DD7A8",
+          "#60E1BD",
+          "#94EBD3",
+          "#C3F4E6",
+          "#EDF7F5"
+        ]
+      },
+      "or-moisson": {
+        "role": "secondary",
+        "displayName": "Or moisson",
+        "canonical": "#F2B632",
+        "tonalRamp": [
+          "#3A2E12",
+          "#815C08",
+          "#BB840C",
+          "#F0AB14",
+          "#F4C04E",
+          "#F7D487",
+          "#FBE7BC",
+          "#F9F5EC"
+        ]
+      },
+      "on-or-moisson": {
+        "role": "secondary",
+        "displayName": "Sur or moisson",
+        "canonical": "#0F1A21",
+        "tonalRamp": [
+          "#1E282F",
+          "#2B4B5F",
+          "#3E6C89",
+          "#538CB1",
+          "#7DA9C4",
+          "#A7C5D7",
+          "#CEDEE9",
+          "#EFF3F5"
+        ]
+      },
+      "ciel-ble": {
+        "role": "secondary",
+        "displayName": "Ciel blé",
+        "canonical": "#F7E8BE",
+        "tonalRamp": [
+          "#382F14",
+          "#7B5E0F",
+          "#B18816",
+          "#E4B020",
+          "#EAC457",
+          "#F1D78D",
+          "#F7E9BF",
+          "#F8F5EC"
+        ]
+      },
+      "on-ciel-ble": {
+        "role": "secondary",
+        "displayName": "Sur ciel blé",
+        "canonical": "#5C3D00",
+        "tonalRamp": [
+          "#3D2E0F",
+          "#8A5B00",
+          "#C78400",
+          "#FFAB05",
+          "#FFBF42",
+          "#FFD480",
+          "#FFE7B8",
+          "#FAF5EB"
+        ]
+      },
+      "papier-ble": {
+        "role": "neutral",
+        "displayName": "Papier ble",
+        "canonical": "#FBF6E6",
+        "tonalRamp": [
+          "#372F16",
+          "#775F13",
+          "#AB891B",
+          "#DDB128",
+          "#E5C45C",
+          "#EDD791",
+          "#F5E9C1",
+          "#F8F5ED"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#FFFCF3",
+        "tonalRamp": [
+          "#3D320F",
+          "#8A6700",
+          "#C79500",
+          "#FFC105",
+          "#FFD042",
+          "#FFDF80",
+          "#FFEDB8",
+          "#FAF6EB"
+        ]
+      },
+      "surface-sunken": {
+        "role": "neutral",
+        "displayName": "Surface sunken",
+        "canonical": "#F3EBD0",
+        "tonalRamp": [
+          "#342E19",
+          "#6E5B1C",
+          "#9E8328",
+          "#CCAA38",
+          "#D9BF69",
+          "#E5D499",
+          "#F0E7C6",
+          "#F7F5EE"
+        ]
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Surface raised",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#A1A1A1",
+          "#BFBFBF",
+          "#DBDBDB",
+          "#F2F2F2"
+        ]
+      },
+      "noir-plumage": {
+        "role": "neutral",
+        "displayName": "Noir plumage",
+        "canonical": "#0F1A21",
+        "tonalRamp": [
+          "#1E282F",
+          "#2B4B5F",
+          "#3E6C89",
+          "#538CB1",
+          "#7DA9C4",
+          "#A7C5D7",
+          "#CEDEE9",
+          "#EFF3F5"
+        ]
+      },
+      "ardoise": {
+        "role": "neutral",
+        "displayName": "Ardoise",
+        "canonical": "#4C6472",
+        "tonalRamp": [
+          "#22272B",
+          "#374853",
+          "#506977",
+          "#69899B",
+          "#8EA6B4",
+          "#B2C3CC",
+          "#D4DDE2",
+          "#F1F3F4"
+        ]
+      },
+      "sillon": {
+        "role": "neutral",
+        "displayName": "Sillon",
+        "canonical": "#D9CFA8",
+        "tonalRamp": [
+          "#2F2C1D",
+          "#60552A",
+          "#8A7B3C",
+          "#B39F51",
+          "#C6B77C",
+          "#D8CEA6",
+          "#E9E4CD",
+          "#F5F4EF"
+        ]
+      },
+      "sillon-fonce": {
+        "role": "neutral",
+        "displayName": "Sillon fonce",
+        "canonical": "#7D735F",
+        "tonalRamp": [
+          "#292723",
+          "#4E483B",
+          "#716856",
+          "#938871",
+          "#AEA594",
+          "#C8C2B7",
+          "#E0DDD6",
+          "#F3F3F1"
+        ]
+      },
+      "rouge-brique": {
+        "role": "neutral",
+        "displayName": "Rouge brique",
+        "canonical": "#B3261E",
+        "tonalRamp": [
+          "#371816",
+          "#761914",
+          "#AA241D",
+          "#DB3329",
+          "#E4655D",
+          "#ED9792",
+          "#F5C5C2",
+          "#F8EDED"
+        ]
+      },
+      "rouge-brique-container": {
+        "role": "neutral",
+        "displayName": "Rouge brique container",
+        "canonical": "#FCE4E1",
+        "tonalRamp": [
+          "#391813",
+          "#7D190D",
+          "#B52412",
+          "#E8331C",
+          "#EE6553",
+          "#F3978B",
+          "#F9C5BE",
+          "#F9EDEC"
+        ]
+      },
+      "ambre-texte": {
+        "role": "neutral",
+        "displayName": "Ambre texte",
+        "canonical": "#8A5A00",
+        "tonalRamp": [
+          "#3D2D0F",
+          "#8A5A00",
+          "#C78200",
+          "#FFA805",
+          "#FFBD42",
+          "#FFD380",
+          "#FFE6B8",
+          "#FAF5EB"
+        ]
+      },
+      "ambre-container": {
+        "role": "neutral",
+        "displayName": "Ambre container",
+        "canonical": "#FFF0C7",
+        "tonalRamp": [
+          "#3D310F",
+          "#8A6500",
+          "#C79200",
+          "#FFBC05",
+          "#FFCC42",
+          "#FFDD80",
+          "#FFECB8",
+          "#FAF6EB"
+        ]
+      },
+      "bleu-info": {
+        "role": "neutral",
+        "displayName": "Bleu info",
+        "canonical": "#1D5E86",
+        "tonalRamp": [
+          "#172A35",
+          "#184F71",
+          "#2373A4",
+          "#3295D3",
+          "#64AFDD",
+          "#96C9E8",
+          "#C4E1F2",
+          "#EDF3F7"
+        ]
+      },
+      "bleu-info-container": {
+        "role": "neutral",
+        "displayName": "Bleu info container",
+        "canonical": "#E1EEF6",
+        "tonalRamp": [
+          "#1A2933",
+          "#204E6A",
+          "#2E7099",
+          "#3F92C5",
+          "#6EADD3",
+          "#9DC7E2",
+          "#C8E0EF",
+          "#EEF3F6"
+        ]
+      },
+      "espece-cendre": {
+        "role": "species",
+        "displayName": "Espece cendre",
+        "canonical": "#1F5FA6",
+        "tonalRamp": [
+          "#172536",
+          "#164274",
+          "#1F60A8",
+          "#2C7ED8",
+          "#609DE1",
+          "#94BDEB",
+          "#C3DAF4",
+          "#EDF2F7"
+        ]
+      },
+      "espece-saint-martin": {
+        "role": "species",
+        "displayName": "Espece saint martin",
+        "canonical": "#0F7A5C",
+        "tonalRamp": [
+          "#14382E",
+          "#0F7B5C",
+          "#16B186",
+          "#20E4AD",
+          "#57EAC1",
+          "#8DF1D5",
+          "#BFF7E8",
+          "#ECF8F5"
+        ]
+      },
+      "espece-roseaux": {
+        "role": "species",
+        "displayName": "Espece roseaux",
+        "canonical": "#B8461B",
+        "tonalRamp": [
+          "#371F15",
+          "#782E12",
+          "#AD4219",
+          "#DF5825",
+          "#E7815A",
+          "#EFAA90",
+          "#F6CFC1",
+          "#F8F0ED"
+        ]
+      },
+      "espece-pale": {
+        "role": "species",
+        "displayName": "Espece pale",
+        "canonical": "#8E4585",
+        "tonalRamp": [
+          "#2E1E2C",
+          "#5D2D57",
+          "#86417D",
+          "#AD57A3",
+          "#C180B9",
+          "#D5A9D0",
+          "#E8CFE5",
+          "#F5F0F4"
+        ]
+      },
+      "espece-maillard": {
+        "role": "species",
+        "displayName": "Espece maillard",
+        "canonical": "#6F5B2E",
+        "tonalRamp": [
+          "#302A1D",
+          "#615028",
+          "#8D733A",
+          "#B6964E",
+          "#C8B07A",
+          "#DAC9A5",
+          "#EAE1CD",
+          "#F5F3EF"
+        ]
+      },
+      "espece-indetermine": {
+        "role": "species",
+        "displayName": "Espece indetermine",
+        "canonical": "#5E6A72",
+        "tonalRamp": [
+          "#242728",
+          "#3E464B",
+          "#5A656D",
+          "#76848E",
+          "#98A2AA",
+          "#B9C0C5",
+          "#D8DCDF",
+          "#F2F2F3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Chiffre héros des statistiques, distance de « Rejoindre »."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Titre de fiche (espèce, statut de nid), écrans d'accueil."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Barre d'app et titres de feuille."
+      },
+      "title-small": {
+        "displayName": "Title small",
+        "purpose": "En-têtes de section, titres de carte."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texte courant et valeurs de champs."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Texte secondaire, descriptions."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Boutons, tuiles, segments."
+      },
+      "label-small": {
+        "displayName": "Label small",
+        "purpose": "Puces, onglets de la barre du bas, badges."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Métadonnées ; taille minimale absolue de l'app."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Marques alaires, bagues, codes nationaux, codes de secours, coordonnées."
+      },
+      "metric": {
+        "displayName": "Metric",
+        "purpose": "Valeur des tuiles de statistiques, compteur d'effectif."
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 2px 8px rgba(15,26,33,0.18)",
+        "purpose": "App : ce qui flotte au-dessus de la carte et le bouton d'observation."
+      },
+      {
+        "name": "web-1",
+        "value": "0 1px 2px rgb(15 26 33 / 0.06)",
+        "purpose": "Bureau : niveau 1."
+      },
+      {
+        "name": "web-2",
+        "value": "0 2px 8px rgb(15 26 33 / 0.08)",
+        "purpose": "Bureau : popovers, panneaux flottants."
+      },
+      {
+        "name": "web-3",
+        "value": "0 8px 24px rgb(15 26 33 / 0.12)",
+        "purpose": "Bureau : dialogues et palette de commandes."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Courbe unique du bureau."
+      },
+      {
+        "name": "press",
+        "value": "100ms ease-out",
+        "purpose": "App : appui, overlay 8 % et échelle 0,98."
+      },
+      {
+        "name": "select",
+        "value": "150ms easeOutCubic",
+        "purpose": "App : sélection de tuile ou segment, changement d'onglet."
+      },
+      {
+        "name": "sheet",
+        "value": "250ms easeOutCubic / 200ms easeInCubic",
+        "purpose": "App : entrée et sortie de feuille."
+      },
+      {
+        "name": "fullscreen",
+        "value": "300ms easeOutQuart",
+        "purpose": "App : ouverture de la saisie."
+      },
+      {
+        "name": "web-fast",
+        "value": "120ms",
+        "purpose": "Bureau : survol, pression."
+      },
+      {
+        "name": "web-panel",
+        "value": "180ms",
+        "purpose": "Bureau : panneau, popover, toast."
+      },
+      {
+        "name": "web-dialog",
+        "value": "240ms",
+        "purpose": "Bureau : dialogue."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "2xl",
+        "value": "1440px"
+      }
+    ],
+    "surfaceVariants": {
+      "sun": "Plein soleil (brand/tokens.json colors.sun) : fond #FFFFFF, encre #000000, sélection #FFE07A, bordures 2 px, cibles 56 px, aucune ombre, motif désactivé.",
+      "dark": "Sombre (brand/tokens.json colors.dark) : fond #0F1A21, encre #F4EEDC, primaire #7FD1B3, aucune ombre.",
+      "desktop": "Bureau (web/src/styles/tokens.css) : IBM Plex Sans Variable, corps 14, rayons 4/6, contrôles 32 px, ombres douces à trois niveaux."
+    }
+  },
+  "components": [
+    {
+      "name": "Bouton principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Seule action en vert plein d'une zone.",
+      "html": "<button class=\"ds-btn-primary\">Enregistrer</button>",
+      "css": ".ds-btn-primary { font: 600 16px/20px 'Atkinson Hyperlegible Next', system-ui, sans-serif; height: 48px; padding: 0 20px; border: 0; border-radius: 10px; background: #14503F; color: #FFFFFF; cursor: pointer; transition: transform 100ms ease-out, box-shadow 100ms ease-out; } .ds-btn-primary:hover { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.08); } .ds-btn-primary:active { transform: scale(0.98); box-shadow: inset 0 0 0 999px rgba(15,26,33,0.08); } .ds-btn-primary:focus-visible { outline: 2px solid #1D5E86; outline-offset: 2px; }"
+    },
+    {
+      "name": "Bouton tonal",
+      "kind": "button",
+      "refersTo": "button-tonal",
+      "description": "Action secondaire.",
+      "html": "<button class=\"ds-btn-tonal\">Ajouter une visite</button>",
+      "css": ".ds-btn-tonal { font: 600 16px/20px 'Atkinson Hyperlegible Next', system-ui, sans-serif; height: 48px; padding: 0 20px; border: 0; border-radius: 10px; background: #D6EBDF; color: #0B3A2D; cursor: pointer; } .ds-btn-tonal:hover { box-shadow: inset 0 0 0 999px rgba(15,26,33,0.05); } .ds-btn-tonal:active { transform: scale(0.98); } .ds-btn-tonal:focus-visible { outline: 2px solid #1D5E86; outline-offset: 2px; }"
+    },
+    {
+      "name": "Bouton danger",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Suppression ou action irréversible.",
+      "html": "<button class=\"ds-btn-danger\">Supprimer</button>",
+      "css": ".ds-btn-danger { font: 600 16px/20px 'Atkinson Hyperlegible Next', system-ui, sans-serif; height: 48px; padding: 0 20px; border: 0; border-radius: 10px; background: #B3261E; color: #FFFFFF; cursor: pointer; } .ds-btn-danger:hover { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.08); } .ds-btn-danger:active { transform: scale(0.98); } .ds-btn-danger:focus-visible { outline: 2px solid #1D5E86; outline-offset: 2px; }"
+    },
+    {
+      "name": "Bouton d'observation",
+      "kind": "custom",
+      "refersTo": "capture-button",
+      "description": "Signature : disque vert à anneau or, centre de la barre du bas.",
+      "html": "<button class=\"ds-capture\" aria-label=\"Nouvelle observation\"><svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" aria-hidden=\"true\"><path d=\"M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z\" fill=\"currentColor\"/></svg></button>",
+      "css": ".ds-capture { width: 64px; height: 64px; border-radius: 999px; border: 3px solid #F2B632; background: #14503F; color: #FFFFFF; display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgba(15,26,33,0.18); transition: transform 100ms ease-out; } .ds-capture:active { transform: scale(0.98); box-shadow: 0 2px 8px rgba(15,26,33,0.18), inset 0 0 0 999px rgba(15,26,33,0.08); } .ds-capture:focus-visible { outline: 2px solid #1D5E86; outline-offset: 2px; }"
+    },
+    {
+      "name": "Tuiles de choix",
+      "kind": "chip",
+      "refersTo": "choice-tile",
+      "description": "Choix visibles d'un appui, sélection en vert plein.",
+      "html": "<div class=\"ds-tiles\" role=\"radiogroup\" aria-label=\"Espèce\"><button class=\"ds-tile\" role=\"radio\" aria-checked=\"true\">Busard cendré</button><button class=\"ds-tile\" role=\"radio\" aria-checked=\"false\">Busard Saint-Martin</button></div>",
+      "css": ".ds-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ds-tile { font: 600 16px/20px 'Atkinson Hyperlegible Next', system-ui, sans-serif; min-height: 64px; padding: 0 12px; border-radius: 14px; border: 1px solid #D9CFA8; background: #FFFCF3; color: #0F1A21; text-align: left; cursor: pointer; transition: background 150ms cubic-bezier(0.2,0,0,1); } .ds-tile:hover { background: #F3EBD0; } .ds-tile[aria-checked=\"true\"] { background: #14503F; border-color: #14503F; color: #FFFFFF; } .ds-tile:active { transform: scale(0.98); } .ds-tile:focus-visible { outline: 2px solid #1D5E86; outline-offset: 2px; }"
+    },
+    {
+      "name": "Champ de texte",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "Libellé au-dessus, aide ou erreur en dessous ; Mono pour les codes.",
+      "html": "<label class=\"ds-field\"><span>Marque alaire</span><input value=\"R12\"><small>Lettres et chiffres, sans espace.</small></label>",
+      "css": ".ds-field { display: grid; gap: 4px; font: 400 15px/22px 'Atkinson Hyperlegible Next', system-ui, sans-serif; color: #4C6472; } .ds-field span { font: 600 16px/20px 'Atkinson Hyperlegible Next', system-ui, sans-serif; color: #0F1A21; } .ds-field input { font: 500 17px/24px 'Atkinson Hyperlegible Mono', ui-monospace, monospace; height: 52px; padding: 0 12px; border-radius: 10px; border: 1px solid #7D735F; background: #FFFFFF; color: #0F1A21; } .ds-field input:hover { border-color: #0F1A21; } .ds-field input:focus-visible { outline: 2px solid #1D5E86; outline-offset: 2px; } .ds-field small { font: 400 13px/18px 'Atkinson Hyperlegible Next', system-ui, sans-serif; }"
+    },
+    {
+      "name": "Carte de faits",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Groupe de faits sur surface, sans ombre, l'essentiel en tête.",
+      "html": "<article class=\"ds-card\"><h3>Nid N-042</h3><p class=\"ds-card-status\">Protégé</p><p>Prochaine visite : 14/06</p></article>",
+      "css": ".ds-card { background: #FFFCF3; border: 1px solid #D9CFA8; border-radius: 14px; padding: 16px; color: #0F1A21; font: 400 17px/24px 'Atkinson Hyperlegible Next', system-ui, sans-serif; display: grid; gap: 4px; } .ds-card h3 { margin: 0; font: 600 18px/24px 'Atkinson Hyperlegible Next', system-ui, sans-serif; } .ds-card p { margin: 0; } .ds-card-status { justify-self: start; font: 600 14px/18px 'Atkinson Hyperlegible Next', system-ui, sans-serif; padding: 4px 12px; border-radius: 999px; background: #14503F; color: #FFFFFF; }"
+    },
+    {
+      "name": "Pastille d'état",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "État toujours écrit, jamais porté par la seule couleur.",
+      "html": "<span class=\"ds-pill\"><span class=\"ds-pill-dot\" aria-hidden=\"true\"></span>En attente d'envoi</span>",
+      "css": ".ds-pill { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; background: #F3EBD0; color: #0F1A21; font: 600 14px/18px 'Atkinson Hyperlegible Next', system-ui, sans-serif; } .ds-pill-dot { width: 8px; height: 8px; border-radius: 999px; background: #8A5A00; }"
+    },
+    {
+      "name": "Marqueur d'espèce",
+      "kind": "custom",
+      "refersTo": "espece-cendre",
+      "description": "Observation = rond en couleur d'espèce avec sa lettre.",
+      "html": "<span class=\"ds-species\" role=\"img\" aria-label=\"Busard cendré\">C</span>",
+      "css": ".ds-species { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: #1F5FA6; color: #FFFFFF; font: 700 16px/1 'Atkinson Hyperlegible Next', system-ui, sans-serif; box-shadow: 0 0 0 2px #FFFFFF; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Le carnet de terrain",
+    "overview": "**Creative North Star: « Le carnet de terrain »**\n\nSauvBusard est le carnet qu'un bénévole sort de sa poche au bord d'un champ d'orge, puis le registre qu'il ouvre le soir sur son bureau. Papier blé, encre presque noire, un seul vert pour agir, l'or réservé aux signaux. Rien ne décore : chaque trait sert à noter, retrouver ou protéger un nid. L'emblème (busard cendré en plané au-dessus de deux épis) prête à l'interface sa forme ronde, son vert, son or et ses sillons, mais seulement aux moments d'accueil.\n\nLe carnet a deux formats. Sur le téléphone, c'est un carnet de poche : gros caractères (Atkinson Hyperlegible, corps 17), cibles de 48 px, une main, plein soleil, mode « Plein soleil » à fort contraste sans ombre. Sur le bureau, c'est le registre : même papier et même encre, mais densité d'un tableur et calme d'une carte topographique (IBM Plex Sans, corps 14, rayons 4 et 6 px, carte, tableau et fiche visibles ensemble). Les deux formats partagent les couleurs, les couleurs d'espèces, les statuts de nid et la grammaire des formes.\n\nRejeté : dégradés, ombres portées marquées, verre dépoli, illustrations décoratives, gabarits d'administration génériques (cartes arrondies colorées, icônes partout), barre d'app verte pleine, palettes de graphes « Tableau 10 », Inter et Roboto par défaut, toute animation en boucle.",
+    "keyCharacteristics": [
+      "Papier blé et encre, 16,3:1, chaleureux et peu réfléchissant au soleil.",
+      "Un seul vert d'action par écran ; l'or n'est jamais du texte sur fond clair.",
+      "Surfaces plates séparées par le ton et des filets de 1 px ; une ombre unique pour ce qui flotte au-dessus de la carte.",
+      "Grammaire des formes : observation = rond, nid = carré arrondi ; le statut d'un nid se lit sans couleur.",
+      "Le motif de sillons et la ligne de vol n'apparaissent qu'aux moments d'accueil."
+    ],
+    "rules": [
+      {
+        "name": "La règle du vert unique",
+        "body": "Un écran a une seule action en vert plein ; tout le reste est tonal, contour ou texte.",
+        "section": "colors"
+      },
+      {
+        "name": "La règle de l'or muet",
+        "body": "L'or est un signal, jamais un texte sur fond clair (1,69:1) ; quand il est un fond, le texte est en encre `#0F1A21`.",
+        "section": "colors"
+      },
+      {
+        "name": "La règle des 5:1 au soleil",
+        "body": "En plein soleil, texte et contrôles n'utilisent que des paires au-dessus de 5:1 (7:1 visé pour le texte) et aucune information n'est portée par la seule couleur.",
+        "section": "colors"
+      },
+      {
+        "name": "La règle du français typographique",
+        "body": "Espace fine insécable avant `; : ! ?` et dans « », virgule décimale, milliers en espace fine, unités après une espace insécable (`98 mm`, `2,4 km`), casse de phrase pour tous les libellés.",
+        "section": "typography"
+      },
+      {
+        "name": "La règle des chiffres alignés",
+        "body": "Tout nombre qui s'aligne ou change (compteur, tuiles, coordonnées, longueurs d'aile) est en chiffres tabulaires.",
+        "section": "typography"
+      },
+      {
+        "name": "La règle de la carte vivante",
+        "body": "Seul ce qui flotte au-dessus de la carte porte une ombre ; aucun panneau opaque ne masque la carte entière.",
+        "section": "elevation"
+      },
+      {
+        "name": "La règle du seul disque vert",
+        "body": "Le bouton d'observation (disque vert 64 px, anneau or 3 px, icône blanche) est la seule forme ronde verte de l'app : on le reconnaît sans lire.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** tirer toute couleur de `brand/tokens.json` (app) ou `web/src/styles/tokens.css` (bureau), jamais d'hexadécimal en dur dans un écran.",
+      "**Do** garder des cibles de 48 × 48 px (56 en plein soleil) et 8 px entre deux cibles, y compris pour les icônes de liste.",
+      "**Do** doubler toute couleur d'espèce ou de statut par une lettre, un motif ou un texte.",
+      "**Do** réserver le motif de sillons (lignes à 20°, or à 35 % ou vert à 12 %) et la ligne de vol (1,5 px or) à la connexion, l'attente, les états vides, la confirmation d'enregistrement, la frise du nid et l'en-tête des statistiques.",
+      "**Do** garder les animations courtes et confirmatives (100 à 300 ms sur l'app, 120 à 240 ms sur le bureau, courbe `cubic-bezier(0.2, 0, 0, 1)`) et les réduire à zéro avec le mouvement réduit.",
+      "**Do** utiliser les icônes Material Symbols Rounded sur l'app (24 px, 28 en plein soleil) et Lucide sur le bureau (trait 1,75, 16 ou 20 px)."
+    ],
+    "donts": [
+      "**Don't** mettre le motif de sillons dans un formulaire, sur la carte, dans une liste, une erreur, le mode plein soleil ou le contenu d'un autre utilisateur.",
+      "**Don't** écrire en or sur fond clair, ni poser du texte clair sur l'or.",
+      "**Don't** peindre la barre d'app en vert plein ni ajouter une seconde barre fixe en haut.",
+      "**Don't** utiliser dégradés, flou, `BackdropFilter`, ombre marquée, rebond, parallaxe ou animation en boucle (la synchro tourne un tour par envoi, pas plus).",
+      "**Don't** descendre sous 13 px (caption) sur l'app ni sous 12 px sur le bureau.",
+      "**Don't** modifier, recolorer, recadrer ou imiter le logo partenaire LPO (`brand/partners/lpo-54-55-88.png`)."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "3aa28660e2fb00ed246f4ea0f1b6a55913ee69f017ffe18c911678f9e3d2b374"
+  }
+}
