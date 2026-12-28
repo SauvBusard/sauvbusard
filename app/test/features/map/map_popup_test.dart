@@ -220,6 +220,7 @@ void main() {
         joinTargetProvider.overrideWith((ref, id) => target()),
         onlineProvider.overrideWith((ref) => Stream.value(true)),
         syncStatusProvider.overrideWith((ref) => Stream.value(0)),
+        syncRefusedProvider.overrideWith((ref) => Stream.value(0)),
         locationServiceProvider.overrideWithValue(location),
       ];
       await tester.pumpWidget(

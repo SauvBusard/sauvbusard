@@ -167,6 +167,9 @@ void main() {
     expect(qa(NestsKeys.historyEvent(6)), findsNothing);
     Navigator.of(tester.element(find.byType(SbSheetFrame))).pop();
     await settle(tester);
+    await tester.pump(const Duration(seconds: 8));
+    await settle(tester);
+    expect(find.byType(SnackBar), findsNothing);
 
     await tapKey(tester, NestsKeys.detailDelete);
     await tapKey(tester, NestsKeys.detailDeleteConfirm);

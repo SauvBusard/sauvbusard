@@ -596,11 +596,11 @@ Chaque puce est à la fois légende et filtre : marqueur miniature réel + libel
 │ ┌─────────────────────────────────────────────┐ │
 │ │ (BC) Busard cendré                    ✕     │ │ map.popup.close
 │ │ Mâle · indice 1 · 01/06/2026 10:15           │ │
-│ │ par obs_bruno · fiabilité 0,21  ⌖ exacte     │ │
-│ │                          [  Voir la fiche › ]│ │ map.popup.open
+│ │ par obs_bruno · 2 fiables, 1 douteuse        │ │
+│ │ [ Rejoindre ]            [  Voir la fiche › ]│ │ map.popup.join, map.popup.open
 │ └─────────────────────────────────────────────┘ │
 ```
-  (« Score » reste écrit dans le libellé accessible et dans le texte : « Score de fiabilité 0,21 » pour P08 qui cherche « Score ».)
+  (Aucun score de fiabilité : les votes s'écrivent en mots, rien sans vote. Pas de pastille « Position exacte » : toute position est exacte pour un compte actif.)
 - **Avis de cache** (`map.cache_notice`) : puce `infoContainer` sous les puces de période, « Données du 14/06 à 18:20 », appui = actualiser. Hors ligne sans cache : état vide (illustration `illus_offline`) « Carte indisponible hors ligne. Vos saisies restent possibles. » + bouton « Observer ».
 - **Tuiles** : chargement = fond `surfaceSunken` uni (pas de damier), sans animation.
 
