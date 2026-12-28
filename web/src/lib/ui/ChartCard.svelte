@@ -13,6 +13,9 @@
     view = $bindable('chart'),
     empty = false,
     busy = false,
+    insufficient = false,
+    insufficientText = 'Chaque groupe compte trop peu de nids terminés (moins de 5) pour conclure. Le détail reste disponible dans le tableau.',
+    badge,
     emptyTitle = 'Aucune donnée',
     emptyText = 'Aucune donnée ne correspond aux filtres choisis.',
     onexportpng,
@@ -26,6 +29,9 @@
     view?: 'chart' | 'table';
     empty?: boolean;
     busy?: boolean;
+    insufficient?: boolean;
+    insufficientText?: string;
+    badge?: string;
     emptyTitle?: string;
     emptyText?: string;
     onexportpng?: () => void;
@@ -40,6 +46,7 @@
   <header>
     <div class="titles">
       <h3>{title}</h3>
+      {#if badge}<p class="scope-badge" data-testid={testid ? `${testid}.badge` : undefined}>{badge}</p>{/if}
       {#if subtitle}<p class="subtitle tnum">{subtitle}</p>{/if}
     </div>
     <div class="tools">
@@ -69,6 +76,8 @@
       <EmptyState title={emptyTitle} text={emptyText} align="center" />
     {:else if view === 'table' && table}
       {@render table()}
+    {:else if insufficient}
+      <EmptyState title="Trop peu de données pour conclure" text={insufficientText} align="center" />
     {:else}
       {@render chart()}
     {/if}
@@ -100,6 +109,16 @@
   }
   .subtitle {
     margin: 2px 0 0;
+    font: var(--text-xs);
+    color: var(--text-muted);
+    text-wrap: pretty;
+  }
+  .scope-badge {
+    display: inline-block;
+    margin: var(--space-1) 0 0;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
     font: var(--text-xs);
     color: var(--text-muted);
   }

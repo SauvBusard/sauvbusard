@@ -11,7 +11,7 @@ describe('validate', () => {
   it('requires a position and a time', () => {
     const errors = validate(emptyDraft(DEFAULT_LAST, now), now);
     expect(errors.position).toBe('Choisissez la position');
-    expect(errors.time).toBe('Heure obligatoire');
+    expect(errors.time).toBe('Indiquez l’heure');
     expect(orderedErrors(errors).map((e) => e.field)).toEqual(['position', 'time']);
   });
   it('accepts a complete draft', () => {
@@ -23,12 +23,12 @@ describe('validate', () => {
     expect(validate({ ...valid(), time: '10:30' }, now).time).toBe('La date ne peut pas être dans le futur');
   });
   it('bounds count, tag, ring and notes like the app', () => {
-    expect(validate({ ...valid(), count: 0 }, now).count).toBe('Au moins 1');
-    expect(validate({ ...valid(), count: 1000 }, now).count).toBe('999 au maximum');
-    expect(validate({ ...valid(), count: null }, now).count).toBe('Effectif invalide');
-    expect(validate({ ...valid(), wingTag: 'X'.repeat(17) }, now).wingTag).toBe('16 caractères maximum');
-    expect(validate({ ...valid(), ring: 'X'.repeat(33) }, now).ring).toBe('32 caractères maximum');
-    expect(validate({ ...valid(), notes: 'x'.repeat(2001) }, now).notes).toBe('2000 caractères maximum');
+    expect(validate({ ...valid(), count: 0 }, now).count).toBe('Saisissez au moins 1');
+    expect(validate({ ...valid(), count: 1000 }, now).count).toBe('Saisissez 999 au maximum');
+    expect(validate({ ...valid(), count: null }, now).count).toBe('Saisissez un effectif entier');
+    expect(validate({ ...valid(), wingTag: 'X'.repeat(17) }, now).wingTag).toBe('Limitez à 16 caractères');
+    expect(validate({ ...valid(), ring: 'X'.repeat(33) }, now).ring).toBe('Limitez à 32 caractères');
+    expect(validate({ ...valid(), notes: 'x'.repeat(2001) }, now).notes).toBe('Limitez à 2000 caractères');
   });
 });
 

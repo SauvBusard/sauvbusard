@@ -13,13 +13,13 @@ const effort = expected.effort.departement as Record<string, { year: number; k: 
 const fr = (v: number, digits: number) => v.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: digits })
 
 test('P42 Analyse avancée @web', async ({ page, step }) => {
-  await step('P42.01', 'Reproduction 2026 : n trop faible grisé', async () => {
+  await step('P42.01', 'Reproduction 2026 : trop peu de données grisé', async () => {
     await login(page, 'gest_emma', { code: await freshTotp(TOTP_SECRET_EMMA), next: '/analyse/reproduction?annee=2026' })
     await expect(tid(page, 'analysis.chart.success_habitat')).toBeVisible({ timeout: 60_000 })
     await tid(page, 'analysis.chart.success_habitat.toggle.table').click()
     const small = intervals.y2026.filter((r) => r.finished > 0 && r.small && r.code)
     expect(small.length).toBeGreaterThan(0)
-    await expect(tid(page, 'analysis.chart.success_habitat.table')).toContainText('n trop faible')
+    await expect(tid(page, 'analysis.chart.success_habitat.table')).toContainText('Trop peu de données pour conclure')
   })
 
   await step('P42.02', 'Tableau 2024 : taux, bornes de Wilson et n attendus', async () => {

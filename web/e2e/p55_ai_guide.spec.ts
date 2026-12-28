@@ -158,7 +158,26 @@ test('P55 Aide IA pour le SQL @web-mock', async ({ page, context, mock, step }) 
     await expect(T(page, 'account.tokens')).toBeVisible()
   })
 
-  await step('P55.11', 'Compte en attente : pas d’aide IA, écran d’attente', async () => {
+  await step('P55.11', 'Analyse : tant que le bilan n’est pas prêt, des squelettes et aucun chiffre factice', async () => {
+    await page.addInitScript(() => {
+      const seen = { busy: false, skeleton: false, leak: false }
+      ;(window as unknown as { __tiles: typeof seen }).__tiles = seen
+      new MutationObserver(() => {
+        const tiles = document.querySelector('[data-testid="analysis.tiles"]')
+        if (!tiles || tiles.getAttribute('aria-busy') !== 'true') return
+        seen.busy = true
+        if (tiles.querySelector('[data-testid="analysis.tile.pairs_observed"] [role="status"]')) seen.skeleton = true
+        if (tiles.querySelector('.value')) seen.leak = true
+      }).observe(document, { subtree: true, childList: true, attributes: true })
+    })
+    await page.goto('/analyse')
+    await expect(T(page, 'analysis.tiles')).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 })
+    await expect(T(page, 'analysis.tile.pairs_observed').locator('.value')).toBeVisible()
+    const seen = await page.evaluate(() => (window as unknown as { __tiles: { busy: boolean; skeleton: boolean; leak: boolean } }).__tiles)
+    expect(seen).toEqual({ busy: true, skeleton: true, leak: false })
+  })
+
+  await step('P55.12', 'Compte en attente : pas d’aide IA, écran d’attente', async () => {
     await T(page, 'topbar.account').click()
     await T(page, 'account.logout').click()
     await expect(T(page, 'auth.login.screen')).toBeVisible()

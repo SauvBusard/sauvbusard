@@ -89,6 +89,48 @@ export function eventText(e: Pick<AdminEvent, 'action' | 'target_type' | 'target
   return `${EVENT_LABEL[e.action] ?? e.action} ${subject}${eventSuffix(e.action, e.detail)}`;
 }
 
+export interface EventParts {
+  lead: string;
+  subject: string | null;
+  href: string | null;
+  trail: string;
+}
+
+const SUBJECT_FALLBACK: Record<string, string> = {
+  user: 'ce compte',
+  observation: 'cette observation',
+  nest: 'ce nid',
+  nest_visit: 'cette visite de nid',
+  nest_chick: 'ce poussin',
+  photo: 'cette photo',
+  video: 'cette vidéo',
+  field_day: 'cette journée de terrain',
+  sector: 'ce secteur',
+};
+
+const NOUN_IN_LABEL = /(le compte|le secteur|le territoire suivi)$/;
+
+function subjectHref(type: string, id: string): string | null {
+  if (type === 'user') return `/admin/utilisateurs/${id}`;
+  if (type === 'observation') return `/observations/${id}`;
+  if (type === 'nest') return `/nids/${id}`;
+  return null;
+}
+
+export function eventParts(e: Pick<AdminEvent, 'action' | 'target_type' | 'target_id' | 'detail'>, names: Record<string, string> = {}): EventParts {
+  const lead = EVENT_LABEL[e.action] ?? e.action;
+  const trail = eventSuffix(e.action, e.detail);
+  const named = typeof e.detail.pseudonym === 'string' ? e.detail.pseudonym : typeof e.detail.name === 'string' ? e.detail.name : (names[e.target_id] ?? null);
+  const href = subjectHref(e.target_type, e.target_id);
+  if (named) return { lead, subject: named, href, trail };
+  if (NOUN_IN_LABEL.test(lead)) return { lead, subject: null, href: null, trail };
+  return { lead, subject: SUBJECT_FALLBACK[e.target_type] ?? 'cet élément', href, trail };
+}
+
+export function newestFirst<T extends { at: string }>(events: T[]): T[] {
+  return [...events].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
 export function journalAction(e: Pick<AdminEvent, 'action' | 'target_type' | 'target_id' | 'detail'>): string {
   return CARD_ACTIONS.has(e.action) ? eventText(e) : (EVENT_SHORT[e.action] ?? e.action);
 }

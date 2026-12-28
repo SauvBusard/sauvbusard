@@ -109,3 +109,12 @@ describe('premiers pas', () => {
     expect(showDock(fresh, { totpEnabled: false }, true, false)).toBe(false);
   });
 });
+
+describe('visite de la saisie', () => {
+  it('annonce la nidification probable et non une observation sensible', () => {
+    const step = CHAPTERS.flatMap((c) => c.steps).find((st) => st.id === 'behaviour')!;
+    expect(step.title).toBe('Comportement');
+    expect(step.body).toContain('nidification probable');
+    expect(step.body).not.toMatch(/sensible/i);
+  });
+});

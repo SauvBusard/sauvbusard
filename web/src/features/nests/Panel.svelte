@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { communeNameOf } from './commune';
+  import { communeNameOf, departementLabel } from './commune';
   import ExpandIcon from '@lucide/svelte/icons/maximize-2';
   import { sectorName } from '../../lib/table/sectors.svelte';
   import CopyIcon from '@lucide/svelte/icons/copy';
@@ -37,10 +37,11 @@
   import { openReportDialog, toggleBlock } from '../moderation';
   import { directionsUrl, geoUri } from '../observations/geo';
   import { deleteRecord } from './edit';
-  import { nextAction, sortedVisits } from './lifecycle';
+  import { buildTimeline, countLabel, nextAction, sortedVisits } from './lifecycle';
   import { nestAuthor, nestPermissions, nestView } from './privacy';
   import { TID } from './testids';
   import Thumb from './Thumb.svelte';
+  import TimelineStrip from './TimelineStrip.svelte';
   import type { NestDetailRecord } from './types';
 
   let { id }: { id: string } = $props();
@@ -52,14 +53,15 @@
   );
   const nest = $derived(query.data ? nestView(query.data, viewer) : null);
   const can = $derived(nest ? nestPermissions(nest, viewer) : null);
-  let communeName = $state<string | null>(null);
+  let communeName = $state<string | null | undefined>(undefined);
   $effect(() => {
     const insee = nest?.commune_insee ?? null;
-    communeName = null;
+    communeName = undefined;
     void communeNameOf(insee).then((name) => {
       if ((nest?.commune_insee ?? null) === insee) communeName = name;
     });
   });
+  const milestones = $derived(nest ? buildTimeline(nest).filter((e) => e.kind !== 'visit') : []);
   const visits = $derived(nest ? sortedVisits(nest.visits).reverse().slice(0, 3) : []);
 
   let phoneOpen = $state(false);
@@ -175,12 +177,19 @@
         <p class="action"><span class="muted">Action conseillée</span> {nextAction(nest.status)}</p>
       </section>
 
+      {#if milestones.length}
+        <section>
+          <h3>Chronologie</h3>
+          <TimelineStrip events={milestones} compact testid={TID.panelTimeline} />
+        </section>
+      {/if}
+
       <section>
         <h3>Lieu</h3>
         <dl>
           <dt>Lieu-dit</dt><dd>{nest.lieu_dit ?? '–'}</dd>
-          <dt>Commune</dt><dd>{#if nest.commune_insee}{communeName ?? ''} <small class="insee muted">INSEE {nest.commune_insee}</small>{:else}–{/if}</dd>
-          <dt>Département</dt><dd>{nest.departement_code ?? '–'}</dd>
+          <dt>Commune</dt><dd>{#if !nest.commune_insee}–{:else if communeName}{communeName} <small class="insee muted">INSEE {nest.commune_insee}</small>{:else if communeName === null}Commune non trouvée <small class="insee muted">(INSEE {nest.commune_insee})</small>{/if}</dd>
+          <dt>Département</dt><dd>{departementLabel(nest.departement_code)}</dd>
           <dt>Secteur</dt><dd>{sectorName(nest.sector_id)}</dd>
           {#if nest.local_code}<dt>{fieldLabel('local_code')}</dt><dd>{nest.local_code}</dd>{/if}
         </dl>
@@ -190,7 +199,7 @@
         <section data-testid={TID.panelFarmerContact}>
           <h3>Contact agriculteur</h3>
           <p class="contact">{nest.farmer_contact}</p>
-          <p class="help muted">Donnée personnelle : visible de l’auteur, des responsables du secteur et des gestionnaires de contenu.</p>
+          <p class="help muted">Donnée personnelle : visible de l’auteur, des responsables du secteur, des manageurs de données et des administrateurs.</p>
         </section>
       {/if}
 
@@ -214,7 +223,7 @@
           <h3>Dernières visites</h3>
           <ul class="visits">
             {#each visits as v (v.id)}
-              <li><span class="tnum">{formatDate(v.visited_at)}</span> <span class="muted">{v.eggs_seen ?? '–'} œuf(s) · {v.chicks_seen ?? '–'} poussin(s)</span></li>
+              <li><span class="tnum">{formatDate(v.visited_at)}</span> <span class="muted">{v.eggs_seen === null ? '–' : countLabel(v.eggs_seen, 'œuf')} · {v.chicks_seen === null ? '–' : countLabel(v.chicks_seen, 'poussin')}</span></li>
             {/each}
           </ul>
         </section>

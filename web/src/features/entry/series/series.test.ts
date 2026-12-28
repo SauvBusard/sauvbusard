@@ -150,9 +150,9 @@ describe('import and validation', () => {
     expect(summary.total).toBe(5);
     expect(summary.valid).toBe(3);
     expect(summary.invalid).toBe(2);
-    expect(validations[2]!.errors.time).toBe('Heure obligatoire');
+    expect(validations[2]!.errors.time).toBe('Indiquez l’heure');
     expect(validations[3]!.errors.species).toBe('Espèce « BSM » : choisir parmi la liste ([BSM→cyaneus])');
-    expect(summary.messages[0]).toContain('Ligne 3 : Heure obligatoire');
+    expect(summary.messages[0]).toContain('Ligne 3 : Indiquez l’heure');
   });
 
   it('builds the contract record and forces the wing tag only when read', () => {

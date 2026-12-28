@@ -115,3 +115,18 @@ describe('species trend end labels', () => {
     expect(marks.length).toBeGreaterThan(6);
   });
 });
+
+describe('rateChartSpec insufficient', () => {
+  const spec = (ns: number[]) =>
+    rateChartSpec({ title: 't', subtitle: 's', firstColumn: 'Culture', items: rateItems(ns.map((n, i) => ({ key: `k${i}`, label: `c${i}`, k: 1, n }))) });
+
+  it('flags a chart where every group is below the minimum', () => {
+    expect(spec([2, 3]).insufficient).toBe(true);
+    expect(spec([2, 12]).insufficient).toBe(false);
+    expect(spec([]).insufficient).toBe(false);
+  });
+
+  it('words the remark in plain French', () => {
+    expect(spec([2]).rows[0]!.at(-1)).toBe('Trop peu de données pour conclure');
+  });
+});

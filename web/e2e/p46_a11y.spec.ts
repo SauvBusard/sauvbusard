@@ -122,8 +122,11 @@ test('P46 Clavier seul, accessibilité, largeurs, thème @web-mock', async ({ pa
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/carte')
     await expect(T(page, 'gate.narrow')).toBeVisible()
+    await expect(T(page, 'gate.narrow')).toContainText('Pour le terrain, utilisez l’application mobile')
+    await expect(T(page, 'gate.narrow.install')).toHaveAttribute('href', /\/$/)
     await T(page, 'gate.narrow.continue').click()
-    await expect(T(page, 'banner.mobile_apps')).toContainText('Pour le terrain, utilisez l’application mobile')
+    await expect(T(page, 'gate.narrow')).toBeHidden()
+    await expect(T(page, 'banner.mobile_apps')).toHaveCount(0)
   })
 
   await step('P46.08', '390 px : administrateur, validations', async () => {

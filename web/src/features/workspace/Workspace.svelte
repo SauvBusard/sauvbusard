@@ -14,7 +14,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { openPanel, panel } from '../../app/panel';
   import { layout } from '../../app/layout.svelte';
-  import { router } from '../../app/router.svelte';
+  import { href, router } from '../../app/router.svelte';
   import { isTypingTarget } from '../../lib/ui/keys';
   import { invalidate, queryKey, useQuery } from '../../lib/data';
   import { MapLegend, MapView, parseView, formatView, POINT_BUDGET, inBounds } from '../../lib/map';
@@ -107,7 +107,8 @@
   const settled = $derived(!loading && !obsQuery.placeholder && !nestQuery.placeholder && !obsQuery.loading && !nestQuery.loading);
   const noun = $derived(kind === 'nest' ? ['nid', 'nids'] : ['observation', 'observations']);
 
-  const selectedKeys = $derived(selection.ids);
+  const openKey = $derived(panel.target ? rowKey(panel.target.kind === 'nest' ? 'nest' : 'observation', panel.target.id) : null);
+  const selectedKeys = $derived(openKey && !selection.ids.includes(openKey) ? [...selection.ids, openKey] : selection.ids);
   const selectedRows = $derived(
     kind === 'observation'
       ? selection.ids.map((k) => (k.startsWith('o:') ? obsRows.find((r) => r.id === k.slice(2)) : undefined)).filter((r): r is ObsRow => !!r)
@@ -201,9 +202,11 @@
       reveal(keys[0]!);
       return;
     }
-    setSelection(keys);
     reveal(keys[0]!);
-    if (keys.length === 1) openRow(first);
+    if (keys.length === 1) {
+      clearSelection();
+      openRow(first);
+    } else setSelection(keys);
   }
 
   function box(keys: string[], additive: boolean) {
@@ -216,7 +219,7 @@
   }
 
   function fit() {
-    fitRequest = { n: ++fitN, keys: selection.ids.length ? selection.ids : null };
+    fitRequest = { n: ++fitN, keys: selectedKeys.length ? selectedKeys : null };
   }
 
   function onview(view: View) {
@@ -231,10 +234,7 @@
     const next = tableRows[index < 0 ? (delta > 0 ? 0 : tableRows.length - 1) : Math.min(tableRows.length - 1, Math.max(0, index + delta))];
     if (!next) return;
     list.focusRow(next.id);
-    if (panel.target) {
-      setSelection([rowKey(kind, next.id)]);
-      openRow({ kind, id: next.id });
-    }
+    if (panel.target) openRow({ kind, id: next.id });
   }
 
   function exportCsv() {
@@ -299,7 +299,6 @@
       case 'Enter': {
         const id = activeList?.active();
         if (!id || !tableVisible || (e.target as HTMLElement).closest('button, a, [role="menuitem"], [role="grid"]')) return;
-        setSelection([rowKey(kind, id)]);
         openRow({ kind, id });
         break;
       }
@@ -362,7 +361,6 @@
     const key = rowKey(t.kind === 'nest' ? 'nest' : 'observation', t.id);
     if (rowByKey.has(key)) {
       untrack(() => {
-        if (selection.ids.length === 0) setSelection([key]);
         reveal(key);
       });
     }
@@ -412,6 +410,7 @@
       <IconButton icon={vertical ? RowsIcon : ColumnsIcon} label="Carte et tableau" size="sm" pressed={split.mode === 'both'} onclick={() => setSplit({ mode: 'both', ratio: split.ratio }, 'push')} testid={TID.splitModeOption('both')} />
       <IconButton icon={ListIcon} label="Tableau seul" shortcut="t" size="sm" pressed={split.mode === 'table'} onclick={() => setSplit({ mode: 'table' }, 'push')} testid={TID.splitModeOption('table')} />
     </div>
+    <Button variant="primary" size="sm" icon={PlusIcon} href={href(mode === 'nests' ? '/nids/nouveau' : '/observations/nouvelle')} testid={TID.create}>{mode === 'nests' ? 'Nouveau nid' : 'Nouvelle observation'}</Button>
   </div>
 
   {#if selectedRows.length > 0}

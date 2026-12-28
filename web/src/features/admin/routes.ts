@@ -21,7 +21,7 @@ export const routes: RouteDef[] = [
     crumbs: [{ label: 'Administration' }],
     access: 'admin',
     narrowOk: true,
-    nav: { group: 'admin', icon: HouseIcon, order: 10, label: 'Accueil', testid: TID.nav.home },
+    nav: { group: 'admin', icon: HouseIcon, order: 10, label: "Vue d’ensemble", testid: TID.nav.home },
   },
   {
     path: '/admin/validations',
@@ -103,7 +103,7 @@ export const routes: RouteDef[] = [
     access: 'admin',
     grade: 'data_manager',
     narrowOk: false,
-    nav: { group: 'admin', icon: Trash2Icon, order: 90, label: 'Corbeille', testid: TID.nav.trash },
+    nav: { group: 'admin', icon: Trash2Icon, order: 90, label: "Corbeille de l’association", testid: TID.nav.trash },
   },
   {
     path: '/admin/journal',

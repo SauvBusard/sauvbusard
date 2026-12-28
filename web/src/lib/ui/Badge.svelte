@@ -29,7 +29,7 @@
     height: 20px;
     padding: 0 var(--space-2);
     border-radius: var(--radius-pill);
-    font: var(--text-xs);
+    font: var(--text-sm);
     font-weight: 500;
     white-space: nowrap;
   }

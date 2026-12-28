@@ -10,6 +10,7 @@
   import { baselineOf, MIN_N, relativeChange, wilson } from '../../lib/opendata/stats';
   import { pairedRateChartSpec, rateChartSpec, rateItems, weeklyChartSpec, type SerieRow } from '../../lib/opendata/charts';
   import { formatInt, formatPercent, NNBSP } from '../../lib/ui/format';
+  import { TID } from './testids';
   import AnalysisPage from './components/AnalysisPage.svelte';
   import MapPanel from './components/MapPanel.svelte';
   import StatChart from './components/StatChart.svelte';
@@ -124,9 +125,10 @@
     { key: 'nests_failed', label: 'Nids en échec', value: formatInt(current.nests_failed), ...deltaOf('nests_failed') },
   ]);
   const intervalText = $derived(
-    finished === 0 ? undefined : finished < MIN_N ? 'n trop faible' : `IC 95 % : ${formatPercent(rate.low)} à ${formatPercent(rate.high)}`,
+    finished === 0 ? undefined : finished < MIN_N ? `Trop peu de nids (${formatInt(finished)}) pour conclure` : `Marge d’incertitude : ${formatPercent(rate.low)} à ${formatPercent(rate.high)}`,
   );
   const ready = $derived(yearly.ready);
+  const fledgedDelta = $derived(deltaOf('fledged_total'));
 </script>
 
 <AnalysisPage title="Tableau de bord" lead="Bilan de la saison pour la zone choisie. Un clic ou une brosse sur un graphe filtre les autres.">
@@ -134,25 +136,34 @@
   {#if baseline}
     <p class="baseline">Variation par rapport à la moyenne des saisons {baseline.range}.</p>
   {/if}
-  <div class="tiles" aria-busy={!ready}>
-    {#each tiles as t (t.key)}
-      <Tile label={t.label} value={t.value} delta={t.delta} trend={t.trend} deltaTone={t.tone} testid={`analysis.tile.${t.key}`} />
-    {/each}
-    <div class={{ weak: finished < MIN_N }}>
-      <Tile
-        label="Taux de succès"
-        value={finished ? formatPercent(rate.rate) : '–'}
-        delta={rateDelta?.text}
-        trend={rateDelta?.trend ?? 'flat'}
-        interval={intervalText}
-        n={finished}
-        testid="analysis.tile.success_rate"
-      />
+  <h2 class="sr-only">Chiffres clés</h2>
+  <div class="clusters" aria-busy={!ready} data-testid={TID.tiles}>
+    <div class="headline">
+      <div class={{ weak: finished < MIN_N }}>
+        <Tile
+          size="headline"
+          loading={!ready}
+          label="Taux de succès"
+          value={finished ? formatPercent(rate.rate) : '–'}
+          delta={rateDelta?.text}
+          trend={rateDelta?.trend ?? 'flat'}
+          interval={intervalText}
+          intervalHint="Marge d’incertitude à 95 % (intervalle de Wilson) : la part réelle a 95 chances sur 100 de se trouver dans cette fourchette."
+          n={finished}
+          testid="analysis.tile.success_rate"
+        />
+      </div>
+      <Tile size="headline" loading={!ready} label="Jeunes à l'envol" value={formatInt(current.fledged_total)} delta={fledgedDelta.delta} trend={fledgedDelta.trend} testid="analysis.tile.fledged_total" />
     </div>
-    <Tile label="Jeunes à l'envol" value={formatInt(current.fledged_total)} {...(() => { const d = deltaOf('fledged_total'); return { delta: d.delta, trend: d.trend }; })()} testid="analysis.tile.fledged_total" />
-    <Tile label="Dont grâce à la protection" value={formatInt(current.fledged_thanks_to_protection)} testid="analysis.tile.fledged_thanks_to_protection" />
+    <div class="tiles">
+      {#each tiles as t (t.key)}
+        <Tile loading={!ready} label={t.label} value={t.value} delta={t.delta} trend={t.trend} deltaTone={t.tone} testid={`analysis.tile.${t.key}`} />
+      {/each}
+      <Tile loading={!ready} label="Dont grâce à la protection" value={formatInt(current.fledged_thanks_to_protection)} testid="analysis.tile.fledged_thanks_to_protection" />
+    </div>
   </div>
 
+  <h2 class="sr-only">Graphiques</h2>
   <div class="grid">
     <StatChart
       spec={phenoSpec}
@@ -178,11 +189,21 @@
 </AnalysisPage>
 
 <style>
-  .tiles {
+  .clusters {
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: var(--space-3);
   }
+  .headline {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .headline > :global(*),
   .tiles > :global(*) {
     min-width: 0;
   }
@@ -202,7 +223,7 @@
   }
   @media (max-width: 1279px) {
     .tiles {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .grid {
       grid-template-columns: minmax(0, 1fr);

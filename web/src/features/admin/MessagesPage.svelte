@@ -10,9 +10,9 @@
   import PageHead from '../../lib/ui/PageHeader.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextArea from '../../lib/ui/TextArea.svelte';
-  import TextField from '../../lib/ui/TextField.svelte';
   import { formatDateTime, formatInt } from '../../lib/ui/format';
   import Confirm from './Confirm.svelte';
+  import { takenAt } from './when';
   import {
     adminMessage,
     getAdminNotifications,
@@ -28,6 +28,7 @@
 
   const TITLE_MAX = 60;
   const BODY_MAX = 300;
+  const SEND_WORD = 'ENVOYER';
 
   let title = $state('');
   let body = $state('');
@@ -125,7 +126,7 @@
   <PageHead title="Messages aux membres" lead="Notification envoyée sur les téléphones des membres qui l’acceptent, et relisible dans l’application pendant 90 jours." />
 
   <form class="compose adm-card" onsubmit={(e) => { e.preventDefault(); void openPreview(); }}>
-    <TextField label="Titre" bind:value={title} maxlength={TITLE_MAX} required autocomplete="off" help="{formatInt(title.length)} / {TITLE_MAX}" testid={TID.messages.title} />
+    <TextArea label="Titre" bind:value={title} maxlength={TITLE_MAX} rows={1} required autocomplete="off" style="resize: none" onkeydown={(e) => e.key === 'Enter' && e.preventDefault()} oninput={() => (title = title.replace(/\s*\n+\s*/g, ' '))} testid={TID.messages.title} />
     <TextArea label="Message" bind:value={body} maxlength={BODY_MAX} rows={4} required testid={TID.messages.body} />
     <p class="hint" data-testid={TID.messages.hint}>Pas de donnée personnelle, ni position ou code de nid.</p>
     <fieldset class="audience">
@@ -151,6 +152,7 @@
     consequence="Le message partira immédiatement et ne pourra pas être retiré."
     confirmLabel={preview ? `Envoyer à ${formatInt(preview.targeted_accounts)} ${preview.targeted_accounts > 1 ? 'comptes' : 'compte'} (${formatInt(preview.devices_targeted)} ${preview.devices_targeted > 1 ? 'appareils' : 'appareil'})` : 'Envoyer'}
     confirmTestid={TID.messages.send}
+    typed={SEND_WORD}
     busy={sending}
     disabled={!preview || preview.targeted_accounts === 0}
     error={sendError}
@@ -170,7 +172,7 @@
   <div class="history" data-testid={TID.messages.history}>
     <div class="head">
       <h2>Historique</h2>
-      <span class="muted tnum">{#if updatedAt}Relevé à {formatDateTime(updatedAt)}{/if}</span>
+      <span class="muted tnum">{#if updatedAt}Relevé {takenAt(updatedAt)}{/if}</span>
       <Button icon={RotateCwIcon} loading={loading && loaded} onclick={() => load(false)} testid={TID.messages.refresh}>Rafraîchir</Button>
     </div>
     {#if listError && !items.length}

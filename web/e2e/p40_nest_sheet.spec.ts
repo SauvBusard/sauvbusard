@@ -126,6 +126,7 @@ test('P40 Fiche de nid au bureau @web-mock', async ({ page, mock, step, context 
     await expect(couple).toContainText('Couple cantonné (sans œufs ni poussins)')
     await expect(couple.locator('.hint')).toHaveText('CPL')
     await expect(T(page, 'entry.nest.sheet_type').getByText('CPL', { exact: true })).toHaveCount(1)
+    await expect(T(page, 'entry.nest.sheet_type.NID').locator('xpath=..').locator('.hint')).toHaveText('NID')
     for (const id of ['entry.nest.nest_type', 'entry.nest.protection_method', 'entry.nest.habitat']) {
       await T(page, id).click()
       const options = page.locator(`[data-testid^="${id}.option."]`)
@@ -195,5 +196,16 @@ test('P40 Fiche de nid au bureau @web-mock', async ({ page, mock, step, context 
     await expect(form).toContainText('Date de la moisson')
     await expect(form).toContainText('Cause de l\'échec')
     for (const text of await form.locator('label, legend').allInnerTexts()) expect(text.trim(), text).not.toMatch(/^(NID|CPL|OBS|DED|CDS|CAG)$/)
+  })
+
+  await step('P40.14', 'Panneau du nid : chronologie, département nommé, pluriels', async () => {
+    await page.goto(`/carte?fiche=n%3A${ids.nestBruno}&liste=nids`)
+    const panel = T(page, 'panel.nest')
+    await expect(panel).toBeVisible()
+    await expect(T(page, 'panel.timeline')).toBeVisible()
+    await expect(panel).not.toContainText(/œuf\(s\)|poussin\(s\)/)
+    await expect(panel).not.toContainText('gestionnaires de contenu')
+    await expect(panel.locator('dt', { hasText: 'Département' }).locator('xpath=following-sibling::dd[1]')).toContainText(/[A-Za-zÀ-ÿ]{3,} \(\d{2}\)/)
+    await expect(panel).toContainText(/INSEE \d{5}/)
   })
 })

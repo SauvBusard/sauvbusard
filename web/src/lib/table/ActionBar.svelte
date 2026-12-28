@@ -12,7 +12,7 @@
   import { href } from '../../app/router.svelte';
   import BatchEditDialog from './BatchEditDialog.svelte';
   import BatchTransitionDialog from './BatchTransitionDialog.svelte';
-  import { commonTransitions, nounOf, restoreOps, trashOps, typeOf, type BulkKind, type BulkRow } from './bulk';
+  import { commonTransitions, nounOf, restoreHint, restoreOps, trashedLabel, trashOps, typeOf, type BulkKind, type BulkRow } from './bulk';
   import { runBatch } from './bulkrun';
   import { fullReference, loadFullReference } from './reference.svelte';
   import { ACTIONS } from './testids';
@@ -67,7 +67,7 @@
     const ids = rows.map((r) => r.id);
     try {
       const results = await runBatch(trashOps(type, ids), {
-        label: `${formatInt(ids.length)} ${nounOf(kind, ids.length)} mis à la corbeille`,
+        label: `${formatInt(ids.length)} ${nounOf(kind, ids.length)} ${trashedLabel(kind, ids.length)}`,
         undo: (res) => restoreOps(type, res.filter((r) => r.status === 'applied').map((r) => r.id)),
       });
       if (results.some((r) => r.status === 'applied')) {
@@ -125,7 +125,7 @@
 <ConfirmDialog
   bind:open={trashOpen}
   title="Mettre à la corbeille"
-  message={`Mettre ${formatInt(count)} ${nounOf(kind, count)} à la corbeille ? Vous pourrez les restaurer pendant 90 jours.`}
+  message={`Mettre ${formatInt(count)} ${nounOf(kind, count)} à la corbeille ? Vous pourrez ${restoreHint(kind, count)} pendant 90 jours.`}
   confirmLabel="Mettre à la corbeille"
   danger
   {busy}

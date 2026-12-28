@@ -56,6 +56,13 @@ test('P16 Données : tableau de bord @web', async ({ page, step }) => {
     await expect(table.locator('tbody tr')).toHaveCount(lines.length - 1)
   })
 
+  await step('P16.05b', 'Qualité : les graphes par saison sont annoncés « Toutes saisons »', async () => {
+    await tid(page, 'sidebar.item.quality').click()
+    await expect(tid(page, 'analysis.chart.photo_share.badge')).toHaveText('Toutes saisons')
+    await expect(tid(page, 'analysis.chart.unknown_share.badge')).toHaveText('Toutes saisons')
+    await expect(tid(page, 'analysis.chart.score.badge')).toHaveCount(0)
+  })
+
   await step('P16.06', 'Marques : chercher R12', async () => {
     await tid(page, 'sidebar.item.tags').click()
     await tid(page, 'analysis.tags.search').fill('R12')

@@ -44,7 +44,7 @@ export function nestColumns(getViewer: () => Viewer | null): ColumnDef<NestRow>[
     {
       key: 'status',
       label: 'Statut',
-      width: 150,
+      width: 184,
       defaultVisible: true,
       serverSort: 'status',
       rich: true,

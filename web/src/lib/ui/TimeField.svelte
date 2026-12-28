@@ -123,7 +123,7 @@
     transition: border-color var(--dur-fast) var(--ease);
   }
   input[type='text']::placeholder {
-    color: var(--text-disabled);
+    color: var(--text-muted);
   }
   input[type='text']:hover:not(:disabled) {
     border-color: var(--text-muted);

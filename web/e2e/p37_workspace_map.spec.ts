@@ -26,6 +26,8 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await expect(T(page, 'ws.tab.observations')).toBeVisible()
     await expect(T(page, 'ws.tab.nests')).toBeVisible()
     await expect(T(page, 'ws.count')).toContainText(/\d+ observations\s.\s\d+ nids/)
+    await expect(T(page, 'ws.create')).toHaveText('Nouvelle observation')
+    await expect(T(page, 'ws.create')).toHaveAttribute('href', /\/observations\/nouvelle$/)
     await expect(T(page, 'ws.map')).toHaveAttribute('data-feature-count', /^[1-9]\d*$/)
   })
 
@@ -66,6 +68,10 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     const candidate = mock.state.nests.find((n: { sector_id: string; id: string; deleted_at: string | null; farmer_contact: string | null }) => n.sector_id === sector && !n.deleted_at && n.id !== ids.nestBruno && n.farmer_contact)
     target = candidate.id
     await T(page, `grid.row.${target}`).click()
+    await expect(T(page, 'panel.nest')).toBeVisible()
+    await expect(T(page, `grid.row.${target}`)).toHaveAttribute('data-active', '')
+    await expect(T(page, `grid.check.${target}`)).not.toBeChecked()
+    await expect(T(page, 'ws.actions')).toHaveCount(0)
     await page.keyboard.press('f')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
@@ -78,7 +84,9 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
     await settled(page)
     expect(await project(page, target), 'le pictogramme a bougé avant le clic').toMatchObject({ x: pos.x, y: pos.y })
     await page.mouse.click(pos.x, pos.y)
-    await expect(T(page, `grid.row.${target}`)).toHaveAttribute('aria-selected', 'true')
+    await expect(T(page, `grid.row.${target}`)).toHaveAttribute('data-active', '')
+    await expect(T(page, `grid.row.${target}`)).toHaveAttribute('aria-selected', 'false')
+    await expect(T(page, 'ws.actions')).toHaveCount(0)
     await expect(T(page, `grid.row.${target}`)).toBeInViewport()
     await expect(T(page, 'panel.nest')).toBeVisible()
     await expect(T(page, 'panel.directions')).toBeVisible()
@@ -88,12 +96,15 @@ test('P37 Espace carte : carte et tableau synchronisés @web-mock', async ({ pag
 
   await step('P37.05', 'Ctrl+clic : deux éléments sélectionnés', async () => {
     await T(page, `grid.row.${ids.nestBruno}`).click({ modifiers: ['Control'] })
+    await T(page, `grid.row.${target}`).click({ modifiers: ['Control'] })
     await expect(T(page, 'ws.selection.count')).toContainText('2 sélectionnés')
     await expect(T(page, 'ws.actions')).toBeVisible()
   })
 
   await step('P37.06', 'Maj+glisser un rectangle autour du secteur', async () => {
     await T(page, 'ws.actions.clear').click()
+    await page.keyboard.press('Escape')
+    await expect(T(page, 'panel.nest')).toBeHidden()
     await T(page, 'ws.fit').click()
     const inSector = mock.state.nests.filter((n: { sector_id: string; deleted_at: string | null }) => n.sector_id === fixtures.ids.sectors.nord && !n.deleted_at)
     const all = mock.state.nests.filter((n: { deleted_at: string | null }) => !n.deleted_at)

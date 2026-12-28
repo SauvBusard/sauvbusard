@@ -74,7 +74,7 @@
   .text {
     display: grid;
     gap: var(--space-2);
-    max-width: 90ch;
+    max-width: 70ch;
   }
   a {
     color: var(--text);

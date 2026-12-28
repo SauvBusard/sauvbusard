@@ -18,12 +18,12 @@ export function meanChartSpec(args: { title: string; subtitle: string; items: Me
   const margins = { top: 28, right: 150, bottom: 40, left: 160 };
   const DY = { all: -8, ok: 8 } as const;
   const max = Math.max(1, ...args.items.map((i) => i.m.high ?? i.m.mean ?? 0));
-  const text = (i: MeanItem) => (i.m.mean === null ? '' : i.m.n < MIN_N ? `${formatNumber(i.m.mean, 2)} · n trop faible (n = ${i.m.n})` : `${formatNumber(i.m.mean, 2)} (n = ${i.m.n})`);
+  const text = (i: MeanItem) => (i.m.mean === null ? '' : i.m.n < MIN_N ? `${formatNumber(i.m.mean, 2)} · trop peu de données (${i.m.n}) pour conclure` : `${formatNumber(i.m.mean, 2)} (n = ${i.m.n})`);
   return {
     title: args.title,
     subtitle: args.subtitle,
     columns: ['Espèce', 'Population', 'Moyenne de jeunes à l’envol', 'Borne basse', 'Borne haute', 'Nids (n)', 'Remarque'],
-    rows: args.items.map((i) => [i.label, i.group === 'all' ? args.allLabel : args.okLabel, round3(i.m.mean), round3(i.m.low), round3(i.m.high), i.m.n, i.m.n < MIN_N ? 'n trop faible' : '']),
+    rows: args.items.map((i) => [i.label, i.group === 'all' ? args.allLabel : args.okLabel, round3(i.m.mean), round3(i.m.low), round3(i.m.high), i.m.n, i.m.n < MIN_N ? 'Trop peu de données pour conclure' : '']),
     height,
     margins,
     summary: `${labels.length} espèces, jeunes à l’envol par nid.`,
@@ -188,7 +188,7 @@ export function effortIndexSpec(rows: EffortRow[], args: { title: string; subtit
     title: args.title,
     subtitle: args.subtitle,
     columns: ['Département', 'Saison', 'Observations', 'Jours-observateur', 'Observations pour 100 jours-observateur', 'Borne basse', 'Borne haute', 'Remarque'],
-    rows: data.map((d) => [d.label, String(d.year), d.k, d.days, d.e.value === null ? null : Math.round(d.e.value * 100) / 100, d.e.low === null ? null : Math.round(d.e.low * 100) / 100, d.e.high === null ? null : Math.round(d.e.high * 100) / 100, d.small ? 'n trop faible' : '']),
+    rows: data.map((d) => [d.label, String(d.year), d.k, d.days, d.e.value === null ? null : Math.round(d.e.value * 100) / 100, d.e.low === null ? null : Math.round(d.e.low * 100) / 100, d.e.high === null ? null : Math.round(d.e.high * 100) / 100, d.small ? 'Trop peu de données pour conclure' : '']),
     height,
     margins,
     summary: `${deps.length} départements, ${years.length} saisons, observations pour 100 jours-observateur.`,

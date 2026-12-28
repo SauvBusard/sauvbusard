@@ -32,6 +32,10 @@ test('P83 Messages aux membres et état des notifications @web-mock', async ({ p
     await expect(page.getByText('20 / 60')).toBeVisible()
     await input(page, 'admin.messages.body').fill('Rendez-vous samedi à 14 h à la maison de la nature.')
     await expect(page.getByText('51 / 300')).toBeVisible()
+    const top = async (text: string) => (await page.getByText(text).boundingBox())!.y
+    const fieldY = async (id: string) => (await input(page, id).boundingBox())!.y
+    expect(await top('20 / 60')).toBeLessThan(await fieldY('admin.messages.title'))
+    expect(await top('51 / 300')).toBeLessThan(await fieldY('admin.messages.body'))
     await expect(T(page, 'admin.messages.preview')).toBeEnabled()
     await expect(input(page, 'admin.messages.title')).toHaveAttribute('maxlength', '60')
     await expect(input(page, 'admin.messages.body')).toHaveAttribute('maxlength', '300')
@@ -53,6 +57,12 @@ test('P83 Messages aux membres et état des notifications @web-mock', async ({ p
     await expect(T(page, 'admin.messages.preview.card')).toContainText('Rendez-vous samedi à 14 h')
     await expect(T(page, 'admin.messages.preview.counts')).toContainText(`${n} comptes, ${n} appareils`)
     await expect(T(page, 'admin.messages.send')).toContainText(`Envoyer à ${n} comptes (${n} appareils)`)
+    await expect(T(page, 'admin.messages.send')).toBeDisabled()
+    await expect(T(page, 'admin.confirm.dialog')).toContainText('Saisissez « ENVOYER » pour confirmer')
+    await T(page, 'admin.confirm.typed').fill('envoyer')
+    await expect(T(page, 'admin.messages.send')).toBeDisabled()
+    await T(page, 'admin.confirm.typed').fill('ENVOYER')
+    await expect(T(page, 'admin.messages.send')).toBeEnabled()
     expect(posts()).toHaveLength(0)
   })
 
@@ -85,6 +95,7 @@ test('P83 Messages aux membres et état des notifications @web-mock', async ({ p
     await input(page, 'admin.messages.title').fill('Réunion de printemps')
     await input(page, 'admin.messages.body').fill('Rendez-vous samedi à 14 h à la maison de la nature.')
     await T(page, 'admin.messages.preview').click()
+    await T(page, 'admin.confirm.typed').fill('ENVOYER')
     await T(page, 'admin.messages.send').click()
     await expect(T(page, 'admin.confirm.dialog')).toContainText('Ce message a déjà été envoyé dans les dernières 24 heures.')
     expect(stored()).toHaveLength(1)
@@ -100,6 +111,7 @@ test('P83 Messages aux membres et état des notifications @web-mock', async ({ p
     const n = activeOf(['confirmed_observer'])
     await expect(T(page, 'admin.messages.send')).toContainText(`Envoyer à ${n} comptes (${n} appareils)`)
     mock.state.notificationCooldown = true
+    await T(page, 'admin.confirm.typed').fill('ENVOYER')
     await T(page, 'admin.messages.send').click()
     await expect(T(page, 'admin.confirm.dialog')).toContainText('patientez une minute')
     expect(stored()).toHaveLength(1)
@@ -151,6 +163,7 @@ realTest('P83 Messages aux membres sur le serveur réel @web', async ({ page, st
     await page.getByTestId('admin.messages.audience.admin').check()
     await page.getByTestId('admin.messages.preview').click()
     await realExpect(page.getByTestId('admin.messages.preview.counts')).toContainText(/\d+ comptes?, \d+ appareils?/)
+    await page.getByTestId('admin.confirm.typed').fill('ENVOYER')
     await page.getByTestId('admin.messages.send').click()
     const row = page.locator('[data-testid^="admin.messages.row."]', { hasText: title })
     await realExpect(row).toBeVisible()

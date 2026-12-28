@@ -18,6 +18,7 @@
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import { toast } from '../../lib/ui/toasts.svelte';
   import { adminMessage } from '../admin/api';
+  import TypeIcon from '../trash/TypeIcon.svelte';
   import { afterRemoval, moveActive } from '../admin/approvalsNav';
   import Confirm from '../admin/Confirm.svelte';
   import '../admin/admin.css';
@@ -39,6 +40,7 @@
     reportCount,
     REASONS,
     TARGET_LABEL,
+    targetText,
     triageAction,
     type Decision,
     type ReportGroup,
@@ -83,7 +85,7 @@
 
   const columns: ColumnDef<ReportGroup>[] = [
     col('age', 'Âge', 64, (g) => ageHours(g.first_reported_at, now), { rich: true, text: (g) => ageLabel(ageHours(g.first_reported_at, now)) }),
-    col('target', 'Cible', 200, (g) => `${TARGET_LABEL[g.target_type]} · ${g.target_label}`),
+    col('target', 'Cible', 220, (g) => targetText(g), { rich: true }),
     col('author', 'Auteur', 120, (g) => g.target_author_pseudonym, { defaultVisible: false }),
     col('count', 'Signalements', 170, (g) => reportCount(g), { rich: true, text: (g) => `${reportCount(g)} · ${reasonSummary(g)}` }),
   ];
@@ -211,7 +213,7 @@
 
 <section class="adm-page" data-testid={TID.screen}>
   <PageHead title="Signalements" count={loaded ? all.length : null}>
-    Une cible par ligne, la plus ancienne d’abord. <Kbd keys="j" /> <Kbd keys="k" /> pour naviguer, <Kbd keys="d" /> sans suite, <Kbd keys="t" /> corbeille, <Kbd keys="s" /> suspendre. Un contenu est mis en retrait dès 3 signalements.
+    Une cible par ligne, la plus ancienne d’abord. <Kbd keys="j" /> <Kbd keys="k" /> pour naviguer, <Kbd keys="d" /> sans suite, <Kbd keys="t" /> corbeille, <Kbd keys="s" /> suspendre, <Kbd keys="b" /> corbeille et suspendre. Un contenu est mis en retrait dès 3 signalements.
   </PageHead>
 
   <div class="adm-toolbar">
@@ -260,6 +262,8 @@
             {#snippet cell(g, c)}
               {#if c.key === 'age'}
                 <span class={['tnum', { 'adm-warn': status === 'open' && isLate(ageHours(g.first_reported_at, now)) }]} data-testid={TID.age(g.target_type, g.target_id)}>{ageLabel(ageHours(g.first_reported_at, now))}{status === 'open' && isLate(ageHours(g.first_reported_at, now)) ? ' ⚠' : ''}</span>
+              {:else if c.key === 'target'}
+                <span class="target"><TypeIcon type={g.target_type} /><span class="txt">{targetText(g)}</span></span>
               {:else}
                 <span class="count"><strong class="tnum">{formatInt(reportCount(g))}</strong> · {reasonSummary(g)}</span>
               {/if}
@@ -333,6 +337,16 @@
   .hint {
     color: var(--text-muted);
     font: var(--text-sm);
+  }
+  .target {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .target :global(svg) {
+    flex: none;
+    color: var(--text-muted);
   }
   .count {
     overflow: hidden;

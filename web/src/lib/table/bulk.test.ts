@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BATCH_FIELDS, chunk, commonTransitions, fieldChangeOps, parseValue, previewText, summarise, transitionOps, trashOps, undoFieldChange, undoTransition, restoreOps, type BulkRow } from './bulk';
+import { BATCH_FIELDS, chunk, commonTransitions, fieldChangeOps, parseValue, previewText, summarise, transitionOps, trashOps, undoFieldChange, undoTransition, restoreOps, restoreHint, trashedLabel, type BulkRow } from './bulk';
 
 const row = (id: string, extra: Record<string, unknown> = {}): BulkRow => ({
   id,
@@ -65,5 +65,14 @@ describe('transition undo', () => {
   it('names the editable nest and observation fields in plain French', () => {
     expect(BATCH_FIELDS.nests.map((f) => f.label)).toEqual(['Type de culture', 'Méthode de protection', 'Accord de l’agriculteur', 'Jalons posés']);
     expect(BATCH_FIELDS.observations.find((f) => f.key === 'melanistic')?.label).toBe('Plumage sombre (mélanique)');
+  });
+
+  it('agrees the trash wording with the count and gender', () => {
+    expect(restoreHint('observations', 1)).toBe('la restaurer');
+    expect(restoreHint('nests', 1)).toBe('le restaurer');
+    expect(restoreHint('nests', 2)).toBe('les restaurer');
+    expect(trashedLabel('observations', 1)).toBe('mise à la corbeille');
+    expect(trashedLabel('observations', 3)).toBe('mises à la corbeille');
+    expect(trashedLabel('nests', 1)).toBe('mis à la corbeille');
   });
 });

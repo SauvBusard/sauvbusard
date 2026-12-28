@@ -10,7 +10,7 @@
   import Button from '../../lib/ui/Button.svelte';
   import EmptyState from '../../lib/ui/EmptyState.svelte';
   import ErrorState from '../../lib/ui/ErrorState.svelte';
-  import { formatBytes, formatDate, formatInt, formatRelative } from '../../lib/ui/format';
+  import { formatBytes, formatDate, formatDateTime, formatInt } from '../../lib/ui/format';
   import Select from '../../lib/ui/Select.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
   import TextField from '../../lib/ui/TextField.svelte';
@@ -20,6 +20,7 @@
   import { CARD_FILTER_OPTIONS } from './cards';
   import { col, createGrid, defaultActive, gridHeight } from '../account/kit/grid.svelte';
   import { TID } from './testids';
+  import { bytesOrDash, sinceLabel } from './when';
   import UserFiche from './UserFiche.svelte';
   import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
@@ -29,20 +30,22 @@
   const NATURAL_DESC: Record<UserSort, boolean> = { created_at: true, last_seen_at: true, media_bytes: true, pseudonym: false };
   const OPTIONAL = new Set(['email', 'display_name', 'role', 'created', 'synced', 'nests', 'totp', 'card']);
 
+  const seenAt = (u: AdminUser, key: string) => (key === 'seen' ? u.last_seen_at : u.last_sync_at);
+
   const columns: ColumnDef<AdminUser>[] = [
     col('pseudonym', 'Pseudonyme', 140, (u) => u.pseudonym, { serverSort: 'pseudonym' }),
     col('name', 'Prénom et nom', 150, (u) => fullName(u), { priority: 2, text: (u) => fullName(u) ?? '–' }),
     col('email', 'E-mail', 190, (u) => u.email ?? null, { priority: 4, text: (u) => u.email ?? '–' }),
     col('display_name', 'Nom affiché', 130, (u) => u.display_name, { priority: 5 }),
-    col('role', 'Grade', 110, (u) => ROLE_LABEL[u.role], { priority: 3 }),
+    col('role', 'Grade', 180, (u) => ROLE_LABEL[u.role], { priority: 3 }),
     col('status', 'État', 95, (u) => STATUS_LABEL[u.status], { rich: true }),
     col('card', 'Carte', 170, (u) => u.membership_card.state, { rich: true, priority: 3, text: (u) => u.membership_card.state }),
     col('created', 'Créé', 95, (u) => u.created_at, { serverSort: 'created_at', text: (u) => formatDate(u.created_at), priority: 4 }),
-    col('seen', 'Vu', 115, (u) => u.last_seen_at, { serverSort: 'last_seen_at', text: (u) => formatRelative(u.last_seen_at), priority: 2 }),
-    col('synced', 'Synchro', 115, (u) => u.last_sync_at, { text: (u) => (u.last_sync_at ? formatRelative(u.last_sync_at) : '–'), priority: 5 }),
+    col('seen', 'Vu', 115, (u) => u.last_seen_at, { serverSort: 'last_seen_at', rich: true, text: (u) => sinceLabel(u.last_seen_at), priority: 2 }),
+    col('synced', 'Synchro', 115, (u) => u.last_sync_at, { rich: true, text: (u) => sinceLabel(u.last_sync_at), priority: 5 }),
     col('observations', 'Observ.', 70, (u) => u.observation_count, { align: 'end', text: (u) => formatInt(u.observation_count), priority: 2 }),
     col('nests', 'Nids', 55, (u) => u.nest_count, { align: 'end', text: (u) => formatInt(u.nest_count), priority: 4 }),
-    col('storage', 'Stockage', 90, (u) => u.media_bytes, { align: 'end', serverSort: 'media_bytes', text: (u) => formatBytes(u.media_bytes), priority: 3 }),
+    col('storage', 'Stockage', 90, (u) => u.media_bytes, { align: 'end', serverSort: 'media_bytes', text: (u) => bytesOrDash(u.media_bytes, formatBytes), priority: 3 }),
     col('totp', '2FA', 50, (u) => (u.totp_enabled ? 1 : 0), { text: (u) => (u.totp_enabled ? 'Oui' : '–'), priority: 5 }),
   ];
   const grid = createGrid(() => columns, [{ key: 'created', desc: true }]);
@@ -220,6 +223,8 @@
         {#snippet cell(u, c)}
           {#if c.key === 'card'}
             <CardBadge card={u.membership_card} />
+          {:else if c.key === 'seen' || c.key === 'synced'}
+            <span class="when" title={seenAt(u, c.key) ? formatDateTime(seenAt(u, c.key)!) : undefined}>{sinceLabel(seenAt(u, c.key))}</span>
           {:else}
             <Badge tone={STATUS_TONE[u.status]}>{STATUS_LABEL[u.status]}</Badge>
           {/if}

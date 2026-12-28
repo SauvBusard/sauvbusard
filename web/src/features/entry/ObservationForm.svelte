@@ -375,11 +375,15 @@
           <Combobox label="Espèce" bind:value={draft.species} options={speciesOptions} required error={errors.species} testid={TID.obs.species} help="Tapez les premières lettres, puis Entrée." />
           <RadioGroup label="Sexe / âge" bind:value={draft.sex} options={toOptions(ref.sexes)} required size="sm" error={errors.sex} testid={TID.obs.sex} />
           <BreedingPicker label="Comportement" bind:value={draft.breeding} required error={errors.breeding} testid={TID.obs.behaviour} />
-          {#if !editing}
-            <p class="nestlink">Vous avez trouvé un nid ? <a href={href(nestLink(draft))} target="_blank" rel="noopener" data-testid={TID.obs.nestLink}>Créer une fiche nid</a></p>
-          {/if}
           {#if sensitive}
-            <p class="hint" role="status" data-testid={TID.obs.sensitiveHint}>Observation sensible : ne diffusez pas sa localisation en dehors de l’association</p>
+            <Banner tone="info" testid={TID.obs.nestProbable}>
+              Nidification probable : un nid est peut-être proche.
+              {#snippet action()}
+                {#if !editing}<a href={href(nestLink(draft))} target="_blank" rel="noopener" aria-label="Créer une fiche de nid (nouvel onglet)" data-testid={TID.obs.nestLink}>Créer une fiche de nid</a>{/if}
+              {/snippet}
+            </Banner>
+          {:else if !editing}
+            <p class="nestlink">Vous avez trouvé un nid ? <a href={href(nestLink(draft))} target="_blank" rel="noopener" aria-label="Créer une fiche de nid (nouvel onglet)" data-testid={TID.obs.nestLink}>Créer une fiche de nid</a></p>
           {/if}
           <div data-testid={TID.obs.tagStatus}>
             <RadioGroup label="Marquage" bind:value={draft.tagStatus} options={toOptions(ref.tag_statuses)} required size="sm" error={errors.tagStatus} testid={TID.obs.tagStatus + '.option'} />
@@ -420,6 +424,7 @@
 <style>
   .entry {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
     max-width: 1280px;
   }
@@ -431,6 +436,7 @@
   }
   .fields {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
   }
   .mapcol {
@@ -458,7 +464,7 @@
   }
   .two {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--space-3);
   }
   .two.align {
@@ -468,14 +474,6 @@
     margin: 0;
     font: var(--text-sm);
     color: var(--text-muted);
-  }
-  .hint {
-    margin: 0;
-    padding: var(--space-2) var(--space-3);
-    background: var(--warning-surface);
-    color: var(--warning-text);
-    border-radius: var(--radius-control);
-    font: var(--text-sm);
   }
   .summary {
     padding: var(--space-3) var(--space-4);

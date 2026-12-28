@@ -1,5 +1,6 @@
 <script lang="ts">
   import MonitorIcon from '@lucide/svelte/icons/monitor';
+  import { config } from '../../../app/config';
   import Button from '../../../lib/ui/Button.svelte';
   import { TID } from '../testids';
 
@@ -9,7 +10,8 @@
 <section class="gate" data-testid={TID.gate.narrow}>
   <MonitorIcon size={24} strokeWidth={1.75} aria-hidden="true" />
   <h1 tabindex="-1">Écran trop étroit</h1>
-  <p class="muted">Cette vue est faite pour un ordinateur. Les applications mobiles servent le terrain.</p>
+  <p class="muted">Cette vue est faite pour un ordinateur. Pour le terrain, utilisez l’application mobile.</p>
+  <Button variant="primary" href={`${config.pagesUrl}/`} testid={TID.gate.narrowInstall}>Installer l’application</Button>
   <Button onclick={oncontinue} testid={TID.gate.narrowContinue}>Continuer quand même</Button>
 </section>
 
