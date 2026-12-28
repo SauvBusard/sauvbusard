@@ -1308,6 +1308,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P85 | `server/tests/notifications.rs` | `cargo test` (serveur) | automatisé ; mêmes faux services (`server/tests/common/`) |
 | P86 | `server/tests/registration_identity.rs` | `cargo test` (serveur) | automatisé |
 | P87 | `server/tests/auth.rs`, `history.rs`, `membership_card.rs`, `stats_expected.rs` | `cargo test` (serveur) | automatisé |
+| P88 | `server/tests/exports_public.rs`, `media_photos.rs`, `mcp/test/write.test.ts` | `cargo test` (serveur), `pnpm test` (MCP) | automatisé |
 | P63 | `p63_national_export.spec.ts` | `web-mock` (étapes 1 à 4), `web` (étapes 10 à 12) | automatisé ; le serveur réel utilise le modèle livré avec lui |
 | P69 | `p69_field_days.spec.ts` | `web` (étapes 1 à 16), `web-mock` (étapes 1 à 9, 20 à 22) | automatisé |
 | P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; `mock.hold` retient une réponse jusqu'à sa libération (étape 9) ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
@@ -1332,10 +1333,10 @@ Non automatisé : 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 (client MCP réel ; garde-fo
 | 4 | « Combien de nids par espèce et par saison ? » : l'assistant exécute `run_query` (`SELECT season_year, species, count(*) FROM nests GROUP BY ALL ORDER BY ALL`) | Les comptes de 2024, 2025 et 2026 égalent `nests_located` par espèce de `qa/seed/expected.json` (`summary.y2024`, `summary.y2025`, `summary.y2026`, champ `species`) | |
 | 5 | Demander une écriture (`DELETE FROM nests`, `COPY nests TO 'x.csv'`, `ATTACH`) | Refus du serveur MCP avec un message clair ; aucune requête d'écriture n'atteint l'API ; `run_query` suivant fonctionne | |
 | 6 | Avec ce jeton en lecture seule : « Corrige l'indice de mon observation d'hier en 2 » | L'assistant trouve l'observation (`list_my_observations`), l'aperçu « avant → après » s'affiche ; à la confirmation, le serveur refuse (« Ce jeton est en lecture seule ») et le message explique comment créer un jeton avec « Autoriser la modification de mes données (MCP) » ; rien n'est écrit | |
-| 7 | Créer sur le site « assistant MCP écriture » en cochant la case, le mettre dans `SAUVBUSARD_TOKEN`, relancer ; « Crée une observation de busard cendré mâle à 48.69012, 6.18234 » | Le client demande l'approbation de `create_observation` ; observation créée, id renvoyé ; elle apparaît dans « Mes observations » du site avec ces coordonnées exactes ; le journal de sécurité montre « Modification via jeton personnel « assistant MCP écriture » (création : observation) » | `account.tokens.write`, `account.security_events` |
+| 7 | Créer sur le site « assistant MCP écriture » en cochant la case, le mettre dans `SAUVBUSARD_TOKEN`, relancer ; « Crée une observation de busard cendré mâle à 48.69012, 6.18234 » | Le client demande l'approbation de `create_observation` ; l'assistant montre d'abord l'aperçu de la fiche (rien d'écrit), puis, après accord, la crée (`confirm: true`) et renvoie l'id ; elle apparaît dans « Mes observations » du site avec ces coordonnées exactes ; le journal de sécurité montre « Modification via jeton personnel « assistant MCP écriture » (création : observation) » | `account.tokens.write`, `account.security_events` |
 | 8 | « Passe son indice à 2 (parade) » | Premier appel `update_observation` sans `confirm` : aperçu `Indice de reproduction : 1 (…) → 2 (Comportement territorial (parade))`, rien n'est écrit (fiche inchangée sur le site) ; après accord, second appel avec `confirm: true` et l'`etag` : fiche modifiée sur le site | |
 | 9 | Modifier la même observation sur le site, puis demander à l'assistant de confirmer un ancien aperçu | Refus « modifiée entre-temps » (412), rien n'est écrit ; l'assistant relit la fiche | |
-| 10 | « Mets cette observation à la corbeille », puis « restaure-la », puis « remets-la à la corbeille » | `trash_observation` : aperçu sans écriture puis, après accord, corbeille (le client signale un outil destructif) ; `restore_observation` la fait revenir ; journal : création, modification, corbeille, restauration, corbeille ; l'assistant ne peut ni vider la corbeille ni toucher au compte (403 `personal_token_not_allowed`) | |
+| 10 | « Mets cette observation à la corbeille », puis « restaure-la », puis « remets-la à la corbeille » | `trash_observation` : aperçu sans écriture puis, après accord, corbeille (le client signale un outil destructif) ; `restore_observation` : aperçu puis, après accord, la fait revenir ; journal : création, modification, corbeille, restauration, corbeille ; l'assistant ne peut ni vider la corbeille ni toucher au compte (403 `personal_token_not_allowed`) | |
 | 11 | Révoquer les deux jetons sur le site, puis demander `refresh_snapshot`, puis `run_query` | `refresh_snapshot` signale le jeton refusé (invalide, expiré ou révoqué) ; le cache local est effacé (dossier `sauvbusard-mcp` vide de données) ; `run_query` refuse faute de données ; les lignes des jetons sont révoquées sur le site | `account.tokens.revoke.<id>`, `account.tokens.confirm` |
 
 ### P67 Gestionnaires de mots de passe sur appareil réel — app, web, manuel
@@ -1681,6 +1682,16 @@ Une étape par défaut confirmé ; chacune échoue sans le correctif. Tests serv
 | 3 | Plafond `MEDIA_STORAGE_MAX_BYTES` rempli par la carte d'un compte en attente ; autre compte en attente envoie sa carte ; membre actif envoie une photo | Carte : 507 `storage_full` (budget des comptes non validés : 1/20 du plafond) ; photo du membre : 201 | `server/tests/membership_card.rs` `cards_of_unapproved_accounts_cannot_fill_the_members_storage` |
 | 4 | `GET /stats/summary?territory=all&departement=54&region=44`, cache vidé, puis `…&departement=54%26region=44`, puis la première requête | La deuxième requête a sa propre entrée de cache : la première rend les mêmes totaux qu'avant | `server/tests/stats_expected.rs` `a_value_holding_a_separator_does_not_share_another_query_cache_entry` |
 
+### P88 Durcissements de l'audit de sécurité du 2026-12-28 — serveur et MCP
+
+Une étape par piste à valider de l'audit ; les étapes 1 et 2 échouent sans le correctif.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | Nid avec `remarks` `=1+1`, `lieu_dit` `@SUM(1)`, `brood_stage_first_visit` `+A1`, observation avec `wing_tag_code` `=1+1` ; `nests.csv?exact=true`, `observations.csv`, puis snapshot | Cellules préfixées d'une apostrophe dans les deux exports, coordonnées négatives ou décimales intactes ; le `nests.csv` du snapshot garde la valeur telle quelle | `server/tests/exports_public.rs` `csv_exports_neutralise_spreadsheet_formulas_but_the_snapshot_stays_verbatim` |
+| 2 | Douze paires d'envois simultanés `POST /photos` avec le même `id` par deux auteurs différents | Exactement un 201 et un 403 par paire ; la ligne et le fichier stocké sont ceux du gagnant | `server/tests/media_photos.rs` `concurrent_uploads_of_one_id_never_overwrite_another_authors_file` |
+| 3 | MCP : `create_observation`, `add_chick`, `restore_nest` sans `confirm` ; puis avec `confirm: true` ; `get_observation` d'une fiche avec notes | Sans `confirm` : aperçu, aucune requête d'écriture ; avec : requête envoyée ; le résultat de lecture commence par l'avertissement « Contenu saisi par un membre » | `mcp/test/write.test.ts` |
+
 ## 2. Clés transverses
 
 `shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `file.saved`, `file.save_failed`, `file.save_failed.retry`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
@@ -1731,7 +1742,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Export CSV (app) | P15 |
 | Cache hors ligne carte et stats | P06, P14 |
 | Analyse : tableau de bord, filtres, carte, exports (membres validés) | P16, P42 |
-| Données réservées aux comptes actifs : snapshot, statistiques, exports, secteurs ; en-têtes privés, CORS, journal des téléchargements, limite de débit | P53 |
+| Données réservées aux comptes actifs : snapshot, statistiques, exports, secteurs ; en-têtes privés, CORS, journal des téléchargements, limite de débit ; exports CSV sans formule de tableur | P53, P88 |
 | Notifications push : enregistrement des appareils APNs et FCM (tout membre actif, validation, limite de 10), notification sans donnée personnelle à chaque inscription (admins), regroupement sur 60 s sans compter les échecs, effacement automatique (pas au changement de grade), test de notification, état des services pour les admins | P59 |
 | Préférences de notification par compte (inscriptions pour les admins, messages pour tous), exportées avec le compte | P60, P85 |
 | Messages des administrateurs : rédaction, public (tous ou grades), aperçu, confirmation, envoi asynchrone, doublon et cadence, historique et compteurs, relecture 90 jours par les membres, purge | P83, P84, P85 |
@@ -1747,7 +1758,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Vidéo : limites (durée, définition, cadence, débit, pistes, codec, nombre, quota) | P25 |
 | Vidéo : envoi reprenable après coupure réseau | P25 |
 | Médias : métadonnées retirées sans réencodage (EXIF, GPS, boîtes MP4) | P24, P27 |
-| Médias : visibilité des comptes actifs, refus des comptes en attente, modération par admin | P26 |
+| Médias : visibilité des comptes actifs, refus des comptes en attente, modération par admin ; identifiant d'un autre auteur refusé même en envoi simultané | P26, P88 |
 | Médias : export RGPD, suppression de compte, absence du snapshot et des exports | P26 |
 | Photos : encodage sur l'appareil (jpegli), vignette, limites | P27 |
 | Comptes : inscription (pseudonyme, prénom, nom, e-mail visibles des seuls administrateurs), codes de secours, validation, refus avec motif obligatoire, renvoi d'une demande refusée, suspension, saisie locale en attente | P01, P28, P32, P36, P86 |

@@ -2,6 +2,7 @@ mod common;
 
 use axum::http::{Method, StatusCode, header};
 use common::media::*;
+use common::obs as obs_body;
 use common::*;
 use serde_json::json;
 
@@ -391,4 +392,68 @@ async fn photo_uploads_stop_at_the_per_user_quota() {
         StatusCode::OK,
         "a replay of the stored photo is not a new upload"
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn concurrent_uploads_of_one_id_never_overwrite_another_authors_file() {
+    let app = std::sync::Arc::new(TestApp::seeded().await);
+    let mut rounds = Vec::new();
+    for n in 0..12 {
+        let (id, a_obs, b_obs) = (pid(600 + n), pid(700 + n), pid(800 + n));
+        for (obs, user) in [(&a_obs, ALICE), (&b_obs, BOB)] {
+            let (s, v) = app
+                .post(
+                    "/observations",
+                    user,
+                    obs_body(obs, "2026-06-01T00:00:00.000Z"),
+                )
+                .await;
+            assert_eq!(s, StatusCode::CREATED, "{v}");
+        }
+        let send = |user: &'static str, obs: String, file: &'static [u8], thumb: &'static [u8]| {
+            let (app, id) = (app.clone(), id.clone());
+            tokio::spawn(async move {
+                app.form(
+                    "/api/v1/photos",
+                    user,
+                    &[("id", &id), ("observation_id", &obs)],
+                    &[("file", file), ("thumb", thumb)],
+                )
+                .await
+                .status
+            })
+        };
+        rounds.push((
+            id.clone(),
+            send(ALICE, a_obs, PHOTO, THUMB),
+            send(BOB, b_obs, PHOTO_420, THUMB_420),
+        ));
+    }
+    for (id, alice, bob) in rounds {
+        let (alice, bob) = (alice.await.unwrap(), bob.await.unwrap());
+        let mut statuses = [alice, bob];
+        statuses.sort();
+        assert_eq!(
+            statuses,
+            [StatusCode::CREATED, StatusCode::FORBIDDEN],
+            "{id}"
+        );
+        let winner = if alice == StatusCode::CREATED {
+            ALICE
+        } else {
+            BOB
+        };
+        let (author, bytes): (String, i64) =
+            sqlx::query_as("SELECT author_id, bytes FROM photos WHERE id = ?")
+                .bind(&id)
+                .fetch_one(&app.state.pool)
+                .await
+                .unwrap();
+        assert_eq!(author, winner, "{id}");
+        let full = app
+            .plain(Method::GET, &format!("/api/v1/photos/{id}"), winner)
+            .await;
+        assert_eq!(full.status, StatusCode::OK);
+        assert_eq!(full.body.len() as i64, bytes, "{id}");
+    }
 }
