@@ -149,15 +149,38 @@ pub async fn check_storage(
         return Ok(());
     }
     let used: i64 = sqlx::query_scalar(
-        "SELECT (SELECT COALESCE(SUM(bytes), 0) FROM photos) + (SELECT COALESCE(SUM(bytes + poster_bytes), 0) FROM videos) + (SELECT COALESCE(SUM(membership_card_bytes), 0) FROM users)",
+        "SELECT (SELECT COALESCE(SUM(bytes), 0) FROM photos) + (SELECT COALESCE(SUM(bytes + poster_bytes), 0) FROM videos) + (SELECT COALESCE(SUM(membership_card_bytes), 0) FROM users WHERE status NOT IN ('pending', 'rejected'))",
     )
     .fetch_one(conn)
     .await?;
     if used as u64 + extra > cap {
-        return Err(ApiError::code(
-            StatusCode::INSUFFICIENT_STORAGE,
-            "storage_full",
-        ));
+        return Err(storage_full());
     }
     Ok(())
+}
+
+const UNAPPROVED_CARD_SHARE: u64 = 20;
+
+pub async fn check_unapproved_card_storage(
+    conn: &mut SqliteConnection,
+    state: &AppState,
+    extra: u64,
+) -> ApiResult<()> {
+    let cap = state.config.media_storage_max_bytes;
+    if cap == 0 {
+        return Ok(());
+    }
+    let used: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(membership_card_bytes), 0) FROM users WHERE status IN ('pending', 'rejected')",
+    )
+    .fetch_one(conn)
+    .await?;
+    if used as u64 + extra > cap / UNAPPROVED_CARD_SHARE {
+        return Err(storage_full());
+    }
+    Ok(())
+}
+
+fn storage_full() -> ApiError {
+    ApiError::code(StatusCode::INSUFFICIENT_STORAGE, "storage_full")
 }

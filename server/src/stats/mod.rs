@@ -29,8 +29,8 @@ pub fn clear_cache() {
 fn cache_key(state: &AppState, name: &str, p: &Params) -> String {
     let mut pairs: Vec<_> = p.iter().collect();
     pairs.sort();
-    let query: Vec<String> = pairs.iter().map(|(k, v)| format!("{k}={v}")).collect();
-    format!("{}|{name}|{}", state.config.database_url, query.join("&"))
+    let query = serde_json::to_string(&pairs).unwrap_or_default();
+    format!("{}|{name}|{query}", state.config.database_url)
 }
 
 async fn cached<F, Fut>(

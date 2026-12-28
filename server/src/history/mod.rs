@@ -456,6 +456,13 @@ async fn apply(
     };
     let was_deleted = current["deleted_at"].as_str().map(str::to_string);
     let want_deleted = to == 0 || !target["deleted_at"].is_null();
+    if let Some(at) = was_deleted.as_deref()
+        && !want_deleted
+        && !actor.is_admin()
+        && crate::trash::moderated(conn, kind.as_str(), id, at).await?
+    {
+        return Err(ApiError::forbidden("forbidden"));
+    }
     let deleted_at = if want_deleted {
         Value::String(was_deleted.clone().unwrap_or_else(|| at.to_string()))
     } else {
