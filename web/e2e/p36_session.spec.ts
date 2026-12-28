@@ -366,7 +366,7 @@ test('P36 Session web, double authentification, états du compte @web', async ({
     await tid(page, 'ws.actions.trash').click()
     await tid(page, 'confirm.ok').click()
     await expect(tid(page, `grid.row.${foreign}`)).toHaveCount(0)
-    await expect(tid(page, 'toast').filter({ hasText: 'mis à la corbeille' })).toBeVisible()
+    await expect(tid(page, 'toast').filter({ hasText: '1 observation mise à la corbeille' })).toBeVisible()
     await expect(page.getByText('Modification non autorisée.')).toHaveCount(0)
     expect(await memberSees()).toBe(404)
     await page.goto('/admin/corbeille')

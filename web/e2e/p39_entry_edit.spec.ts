@@ -82,7 +82,7 @@ test('P39 Saisie au bureau, modification en ligne, lots, annulation, conflit @we
     await picker.click()
     for (const code of [6, 7, 8]) await expect(T(page, `entry.obs.behaviour.option.${code}`)).toHaveCount(0)
     await T(page, 'entry.obs.behaviour.option.5').click()
-    await expect(T(page, 'entry.obs.nest_probable')).toContainText('Nidification probable : un nid est peut-être proche.')
+    await expect(T(page, 'entry.obs.nest_probable')).toContainText('Nidification certaine : un nid est sans doute proche.')
     await expect(T(page, 'entry.obs.nest_probable')).not.toContainText('sensible')
     await expect(T(page, 'entry.obs.nest_link')).toHaveCount(1)
     await expect(T(page, 'entry.obs.nest_link')).toHaveText('Créer une fiche de nid')

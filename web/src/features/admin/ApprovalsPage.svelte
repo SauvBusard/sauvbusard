@@ -248,14 +248,19 @@
       const t = e.target as Node;
       if (!menuEl?.contains(t) && !menuTrigger?.contains(t)) closeMenu(false);
     };
-    const dismiss = () => closeMenu(false);
+    const id = menu.id;
+    const follow = () => {
+      const r = menuTrigger?.isConnected ? menuTrigger.getBoundingClientRect() : null;
+      if (!r || r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) closeMenu(false);
+      else if (menu && (menu.top !== r.bottom + 4 || menu.right !== window.innerWidth - r.right)) menu = { id, top: r.bottom + 4, right: window.innerWidth - r.right };
+    };
     document.addEventListener('pointerdown', outside, true);
-    window.addEventListener('scroll', dismiss, true);
-    window.addEventListener('resize', dismiss);
+    window.addEventListener('scroll', follow, true);
+    window.addEventListener('resize', follow);
     return () => {
       document.removeEventListener('pointerdown', outside, true);
-      window.removeEventListener('scroll', dismiss, true);
-      window.removeEventListener('resize', dismiss);
+      window.removeEventListener('scroll', follow, true);
+      window.removeEventListener('resize', follow);
     };
   });
 
@@ -473,7 +478,7 @@
                 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
                 <span class="why" tabindex="0" role="group" aria-label="Valider, indisponible" aria-describedby={TID.approvals.blockedReason(u.id)} title={APPROVE_BLOCKED}>
                   <Button size="sm" variant="secondary" disabled onclick={() => approve([u.id])} testid={TID.approvals.approve(u.id)}>Valider <Kbd keys="a" /></Button>
-                  <span class="sr-only" id={TID.approvals.blockedReason(u.id)}>{APPROVE_BLOCKED}</span>
+                  <span class="sr-only" id={TID.approvals.blockedReason(u.id)} data-testid={TID.approvals.blockedReason(u.id)}>{APPROVE_BLOCKED}</span>
                 </span>
               {:else}
                 <Button size="sm" variant={u.id === active && !selected.size ? 'primary' : 'secondary'} disabled={busy} onclick={() => approve([u.id])} testid={TID.approvals.approve(u.id)}>Valider <Kbd keys="a" /></Button>

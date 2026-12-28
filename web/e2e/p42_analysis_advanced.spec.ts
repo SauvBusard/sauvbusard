@@ -13,6 +13,7 @@ const effort = expected.effort.departement as Record<string, { year: number; k: 
 const fr = (v: number, digits: number) => v.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: digits })
 
 test('P42 Analyse avancée @web', async ({ page, step }) => {
+  test.setTimeout(180_000)
   await step('P42.01', 'Reproduction 2026 : trop peu de données grisé', async () => {
     await login(page, 'gest_emma', { code: await freshTotp(TOTP_SECRET_EMMA), next: '/analyse/reproduction?annee=2026' })
     await expect(tid(page, 'analysis.chart.success_habitat')).toBeVisible({ timeout: 60_000 })
@@ -39,8 +40,13 @@ test('P42 Analyse avancée @web', async ({ page, step }) => {
   })
 
   await step('P42.03', 'Clic sur une barre : puce de filtre croisé et URL', async () => {
+    const bars = page.locator('[data-testid^="analysis.chart.success_habitat.row."]')
     await page.goto('/analyse?annee=2025')
-    const bar = page.locator('[data-testid^="analysis.chart.success_habitat.row."]').first()
+    expect(intervals.y2025.every((r) => r.small)).toBe(true)
+    await expect(tid(page, 'analysis.chart.success_habitat').getByText('Trop peu de données pour conclure', { exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect(bars).toHaveCount(0)
+    await page.goto('/analyse?annee=2024')
+    const bar = bars.first()
     await expect(bar).toBeVisible({ timeout: 60_000 })
     const code = (await bar.getAttribute('data-testid'))!.split('.').pop()!
     await bar.click()
@@ -52,6 +58,7 @@ test('P42 Analyse avancée @web', async ({ page, step }) => {
     await page.goto('/analyse?annee=2025')
     const plot = tid(page, 'analysis.chart.phenology.plot')
     await expect(plot).toBeVisible({ timeout: 60_000 })
+    await expect(tid(page, 'analysis.chart.phenology.brush')).toBeVisible({ timeout: 60_000 })
     const box = (await plot.boundingBox())!
     await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2)
     await page.mouse.down()

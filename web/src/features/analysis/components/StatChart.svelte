@@ -231,7 +231,7 @@
           </div>
         {/if}
       {/if}
-      {#if brush && spec}
+      {#if brush && spec && !pending}
         <form class="weeks" onsubmit={(e) => (e.preventDefault(), commitWeeks(true))} aria-label="Sélection de semaines">
           <NumberField label="Semaine de" bind:value={weekFrom} min={weekMin} max={weekMax} step={1} onchange={() => commitWeeks()} testid={`${testid}.week_from`} />
           <NumberField label="à" bind:value={weekTo} min={weekMin} max={weekMax} step={1} onchange={() => commitWeeks()} testid={`${testid}.week_to`} />

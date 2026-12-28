@@ -377,7 +377,7 @@
           <BreedingPicker label="Comportement" bind:value={draft.breeding} required error={errors.breeding} testid={TID.obs.behaviour} />
           {#if sensitive}
             <Banner tone="info" testid={TID.obs.nestProbable}>
-              Nidification probable : un nid est peut-être proche.
+              {Number(draft.breeding) >= 5 ? 'Nidification certaine' : 'Nidification probable'} : un nid est sans doute proche.
               {#snippet action()}
                 {#if !editing}<a href={href(nestLink(draft))} target="_blank" rel="noopener" aria-label="Créer une fiche de nid (nouvel onglet)" data-testid={TID.obs.nestLink}>Créer une fiche de nid</a>{/if}
               {/snippet}
