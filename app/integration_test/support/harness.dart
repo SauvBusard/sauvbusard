@@ -498,12 +498,12 @@ Future<void> selectMarkerOnMap(
   await tapQa(tester, 'shell.nav.map');
   await waitFor(tester, byQa('map.view'));
   await focusMap(tester, at, zoom);
-  final direct = byQa('map.marker.$id');
+  final direct = byQa('map.marker.$id').hitTestable();
   final grouped = find.byWidgetPredicate((w) {
     final k = w.key;
     return k is ValueKey<String> &&
         (k.value.startsWith('map.marker.stack.') || k.value.startsWith('map.marker.cell.'));
-  });
+  }).hitTestable();
   final deadline = DateTime.now().add(qaWait());
   while (direct.evaluate().isEmpty && grouped.evaluate().isEmpty) {
     if (DateTime.now().isAfter(deadline)) {

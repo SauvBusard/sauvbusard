@@ -27,7 +27,7 @@ const mapFloatSize = 56.0;
 const _floatMaxTextScale = 1.5;
 
 BoxDecoration _floatDecoration(SbTheme sb) => BoxDecoration(
-  color: sb.colors.surface,
+  color: Colors.white,
   borderRadius: BorderRadius.circular(SbRadius.m),
   border: Border.all(
     color: sb.isSun ? sb.colors.lineStrong : sb.colors.line,
@@ -68,6 +68,22 @@ class MapQuickBasemap extends ConsumerWidget {
                     basemapPreview(next),
                     fit: BoxFit.cover,
                     gaplessPlayback: true,
+                  ),
+                  Align(
+                    alignment: Alignment.topLeft,
+                    child: Container(
+                      margin: const EdgeInsets.all(3),
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        color: strip,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.layers_rounded,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                   Align(
                     alignment: Alignment.bottomCenter,

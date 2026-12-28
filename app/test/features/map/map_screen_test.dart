@@ -1,10 +1,12 @@
 
 import 'package:dio/dio.dart';
+import 'dart:ui' show Tristate;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart' show ScaffoldMessenger;
 import 'package:sauvbusard/core/reference/territory.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/device/connectivity_service.dart';
@@ -86,6 +88,11 @@ String _countText(WidgetTester tester) => (tester.widget<Text>(
   find.descendant(of: qa(MapKeys.count), matching: find.byType(Text)),
 )).data!;
 
+Future<void> dismissSnack(WidgetTester tester) async {
+  ScaffoldMessenger.of(tester.element(qa(MapKeys.view))).hideCurrentSnackBar();
+  await settle(tester);
+}
+
 void main() {
   late AppDatabase db;
 
@@ -147,7 +154,8 @@ void main() {
     expect(qa(MapKeys.popup), findsNothing);
 
     await tapKey(tester, MapKeys.marker('NEST_A'));
-    expect(find.textContaining('Position exacte'), findsOneWidget);
+    expect(qa(MapKeys.popup), findsOneWidget);
+    expect(find.textContaining('Nid'), findsWidgets);
 
     await disposeApp(tester);
   });
@@ -227,7 +235,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('the refresh button on the map reloads the community data', (
+  testWidgets('the freshness chip shows the data time and reloads on tap', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(420, 900));
@@ -242,9 +250,165 @@ void main() {
     await settle(tester);
     final before = loads;
     expect(qa(MapKeys.refresh), findsOneWidget);
+    expect(qa(MapKeys.cacheNotice), findsNothing);
+    expect(find.textContaining('Données de '), findsOneWidget);
     await tapKey(tester, MapKeys.refresh);
     await settle(tester);
     expect(loads, before + 1);
+    await disposeApp(tester);
+  });
+
+  testWidgets('a refresh that falls back to the cache says so', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var offline = false;
+    await tester.pumpWidget(
+      appWith(db, (o) async {
+        if (offline) {
+          throw DioException.connectionError(
+            requestOptions: o,
+            reason: 'offline',
+          );
+        }
+        return _online(o);
+      }),
+    );
+    await settle(tester);
+    offline = true;
+    await tapKey(tester, MapKeys.refresh);
+    await settle(tester);
+    expect(find.textContaining('Toujours hors ligne, données du'), findsOneWidget);
+    expect(qa(MapKeys.cacheNotice), findsOneWidget);
+    expect(qa(MapKeys.refresh), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('a touched marker is selected, lifted above the preview and hides the controls', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(appWith(db, _online));
+    await settle(tester);
+    expect(qa(MapKeys.layersQuick), findsOneWidget);
+    expect(
+      tester.getSemantics(qa(MapKeys.marker('OBS_A'))).flagsCollection.isSelected,
+      isNot(Tristate.isTrue),
+    );
+
+    await tapKey(tester, MapKeys.marker('OBS_A'));
+    expect(
+      tester.getSemantics(qa(MapKeys.marker('OBS_A'))).flagsCollection.isSelected,
+      Tristate.isTrue,
+    );
+    final camera = MapCamera.of(tester.element(find.byType(TileLayer).first));
+    final y = camera.latLngToScreenOffset(const LatLng(48.69, 6.0)).dy;
+    expect(y, lessThan(camera.size.height * 0.55));
+    expect(qa(MapKeys.layersQuick), findsNothing);
+    expect(qa(MapKeys.myLocation), findsNothing);
+    expect(qa(MapKeys.legendToggle), findsNothing);
+
+    await tapKey(tester, MapKeys.popupClose);
+    expect(qa(MapKeys.layersQuick), findsOneWidget);
+    expect(qa(MapKeys.myLocation), findsOneWidget);
+    expect(qa(MapKeys.legendToggle), findsOneWidget);
+    semantics.dispose();
+    await disposeApp(tester);
+  });
+
+  testWidgets('a filter that hides everything offers to reset it', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(appWith(db, _online));
+    await settle(tester);
+    expect(qa(MapKeys.filteredEmpty), findsNothing);
+    await tapKey(tester, MapKeys.legendToggle);
+    await tapKey(tester, MapKeys.layerSpecies('pygargus'));
+    await tapKey(tester, MapKeys.layerSpecies('cyaneus'));
+    await tapKey(tester, MapKeys.legendClose);
+    expect(qa(MapKeys.filteredEmpty), findsOneWidget);
+    expect(find.text('Rien avec ces filtres'), findsOneWidget);
+    await tapKey(tester, MapKeys.filteredEmptyReset);
+    expect(qa(MapKeys.filteredEmpty), findsNothing);
+    expect(qa(MapKeys.marker('OBS_A')), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('an empty community map says so without a reset button', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      appWith(db, (o) async {
+        if (o.path == '/observations' || o.path == '/nests') {
+          return (status: 200, body: {'items': <Object>[], 'next_cursor': null});
+        }
+        return _online(o);
+      }),
+    );
+    await settle(tester);
+    expect(qa(MapKeys.empty), findsOneWidget);
+    expect(qa(MapKeys.filteredEmpty), findsNothing);
+    expect(qa(MapKeys.filteredEmptyReset), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('position failures name the cause and offer to retry', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final semantics = tester.ensureSemantics();
+    final location = FakeLocationService(
+      permission: LocationPermissionState.denied,
+    );
+    await tester.pumpWidget(
+      appWith(
+        db,
+        _online,
+        extra: [locationServiceProvider.overrideWithValue(location)],
+      ),
+    );
+    await settle(tester);
+    expect(tester.getSemantics(qa(MapKeys.myLocation)).value, isEmpty);
+
+    await tapKey(tester, MapKeys.myLocation);
+    expect(find.textContaining('Localisation refusée'), findsOneWidget);
+    expect(qa(MapKeys.positionRetry), findsOneWidget);
+
+    await dismissSnack(tester);
+    location.setPermission(LocationPermissionState.deniedForever);
+    await tapKey(tester, MapKeys.myLocation);
+    expect(find.textContaining('Localisation refusée'), findsOneWidget);
+
+    await dismissSnack(tester);
+    location.setPermission(LocationPermissionState.serviceDisabled);
+    await tapKey(tester, MapKeys.myLocation);
+    expect(find.textContaining('Localisation désactivée'), findsOneWidget);
+
+    await dismissSnack(tester);
+    location
+      ..setPermission(LocationPermissionState.granted)
+      ..setPosition(null);
+    await tapKey(tester, MapKeys.myLocation);
+    expect(find.text('Aucun signal GPS pour l\'instant'), findsOneWidget);
+
+    location.setPosition(const GeoFix(lat: 48.68, lon: 5.89, accuracyM: 8));
+    await tapKey(tester, MapKeys.positionRetry);
+    expect(
+      tester.getSemantics(qa(MapKeys.myLocation)).value,
+      'Centrée sur votre position',
+    );
+    await tapKey(tester, MapKeys.myLocation);
+    expect(
+      tester.getSemantics(qa(MapKeys.myLocation)).value,
+      'Suit votre position',
+    );
+    semantics.dispose();
     await disposeApp(tester);
   });
 

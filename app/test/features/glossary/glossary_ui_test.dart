@@ -214,7 +214,7 @@ void main() {
   testWidgets('the behaviour sheet shows each meaning, grouped, without the help', (tester) async {
     await open(tester, '/capture');
     await _reveal(tester, CaptureKeys.behaviour);
-    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Vu en période de nidification · 1');
+    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Vu en période de nidification · indice 1');
     await tester.tap(qa(CaptureKeys.behaviour));
     await settle(tester);
     await tester.ensureVisible(qa('${CaptureKeys.behaviour}.option.4'));
@@ -229,7 +229,7 @@ void main() {
     await tester.tap(qa('${CaptureKeys.behaviour}.option.4'));
     await settle(tester);
     expect(qa(CaptureKeys.behaviourSheet), findsNothing);
-    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Construction du nid · 4');
+    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Construction du nid · indice 4');
     await disposeApp(tester);
   });
 

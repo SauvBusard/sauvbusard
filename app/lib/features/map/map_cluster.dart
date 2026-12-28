@@ -19,10 +19,10 @@ class MapClusterBubble extends StatelessWidget {
   final String? semanticLabel;
 
   static double sizeFor(int count) => switch (count) {
-    < 10 => 30,
-    < 100 => 34,
-    < 1000 => 38,
-    _ => 42,
+    < 10 => 36,
+    < 100 => 40,
+    < 1000 => 44,
+    _ => 48,
   };
 
   static String abbreviate(int count) {
@@ -50,29 +50,31 @@ class MapClusterBubble extends StatelessWidget {
           children: [
             Positioned.fill(
               child: RepaintBoundary(
-          child: CustomPaint(
-            painter: _ClusterRingPainter(
-              distribution: distribution,
-              halo: c.surface,
-              edge: sb.isSun ? c.lineStrong : c.line,
-              shadow: Colors.black.withValues(alpha: sb.isSun ? 0.35 : 0.5),
-            ),
-            child: Center(
-              child: Text(
-                abbreviate(count),
-                maxLines: 1,
-                textScaler: TextScaler.noScaling,
-                style: sb.text.label.copyWith(
-                  color: c.ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: count < 100 ? 13 : (count < 1000 ? 12 : 11),
-                  height: 1,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                child: CustomPaint(
+                  painter: _ClusterRingPainter(
+                    distribution: distribution,
+                    halo: c.surface,
+                    edge: sb.isSun ? c.lineStrong : c.line,
+                    shadow: sb.isSun || sb.isDark
+                        ? null
+                        : Colors.black.withValues(alpha: 0.5),
+                  ),
+                  child: Center(
+                    child: Text(
+                      abbreviate(count),
+                      maxLines: 1,
+                      textScaler: TextScaler.noScaling,
+                      style: sb.text.label.copyWith(
+                        color: c.ink,
+                        fontWeight: FontWeight.w800,
+                        fontSize: count < 100 ? 14 : 13,
+                        height: 1,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ),
             ),
             if (nests > 0)
               Positioned(
@@ -98,7 +100,7 @@ class MapClusterBubble extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.6, end: 1),
       duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutBack,
+      curve: Curves.easeOutCubic,
       builder: (context, v, child) => Transform.scale(scale: v, child: child),
       child: bubble,
     );
@@ -116,19 +118,21 @@ class _ClusterRingPainter extends CustomPainter {
   final Map<String, int> distribution;
   final Color halo;
   final Color edge;
-  final Color shadow;
+  final Color? shadow;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final radius = size.width / 2 - 1;
-    canvas.drawCircle(
-      center.translate(0, 1.5),
-      radius,
-      Paint()
-        ..color = shadow
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
+    if (shadow != null) {
+      canvas.drawCircle(
+        center.translate(0, 1.5),
+        radius,
+        Paint()
+          ..color = shadow!
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      );
+    }
     canvas.drawCircle(center, radius, Paint()..color = halo);
     canvas.drawCircle(
       center,

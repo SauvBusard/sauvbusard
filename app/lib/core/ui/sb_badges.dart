@@ -202,18 +202,10 @@ class SbSpeciesBadge extends StatelessWidget {
                   child: _SpeciesLetter(species: species, onColor: true),
                 ),
               if (own)
-                Positioned(
-                  top: -2,
-                  left: -2,
-                  child: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: sb.colors.accent,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: sb.colors.ink, width: 1.5),
-                    ),
-                  ),
+                const Positioned(
+                  top: -4,
+                  left: -4,
+                  child: SbOwnMark(),
                 ),
             ],
           ),
@@ -410,12 +402,71 @@ class SbNestCup extends StatelessWidget {
   );
 }
 
+class _OwnMarkPainter extends CustomPainter {
+  const _OwnMarkPainter({required this.fill, required this.edge, required this.halo});
+
+  final Color fill;
+  final Color edge;
+  final Color halo;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final outer = size.width / 2 - 1;
+    final inner = outer * 0.45;
+    final path = Path();
+    for (var i = 0; i < 10; i++) {
+      final r = i.isEven ? outer : inner;
+      final a = -math.pi / 2 + i * math.pi / 5;
+      final p = c + Offset(math.cos(a), math.sin(a)) * r;
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    path.close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = halo
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.5
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawPath(path, Paint()..color = fill);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = edge
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_OwnMarkPainter old) =>
+      old.fill != fill || old.edge != edge || old.halo != halo;
+}
+
+class SbOwnMark extends StatelessWidget {
+  const SbOwnMark({super.key, this.size = 16});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sb.colors;
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _OwnMarkPainter(fill: c.accent, edge: c.ink, halo: _badgeWhite),
+    );
+  }
+}
+
 class SbMapGlyph extends StatelessWidget {
   const SbMapGlyph({
     super.key,
     required this.species,
     this.nestStatus,
-    this.size = 30,
+    this.size = 36,
     this.own = false,
     this.unsynced = false,
   });
@@ -463,9 +514,9 @@ class SbMapGlyph extends StatelessWidget {
         ),
       ),
       Positioned(
-        left: 10 * u,
-        top: 4.2 * u,
-        child: SbIcon(sbStatusIcon(status.code), size: 10 * u, color: status.glyph),
+        left: 9.15 * u,
+        top: 4.65 * u,
+        child: SbIcon(sbStatusIcon(status.code), size: 11.7 * u, color: status.glyph),
       ),
     ];
   }
@@ -475,6 +526,7 @@ class SbMapGlyph extends StatelessWidget {
     final sb = context.sb;
     final token = SbSpecies.of(species);
     final status = nestStatus == null ? null : SbNestStatus.of(nestStatus);
+    final k = size / 36;
     return RepaintBoundary(
       child: SizedBox(
         width: size,
@@ -489,33 +541,52 @@ class SbMapGlyph extends StatelessWidget {
               ..._nest(status, token.fill),
             if (unsynced)
               Positioned.fill(
-                child: SbDashedBox(
-                  color: sb.colors.ink,
-                  width: 1.5,
-                  radius: size / 2,
-                  dash: 3,
-                  gap: 3,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: -1 * k,
+                      top: -1 * k,
+                      right: -1 * k,
+                      bottom: -1 * k,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: _badgeWhite, width: 4.5 * k),
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: SbDashedBox(
+                        color: sb.colors.ink,
+                        width: 2.5 * k,
+                        radius: size / 2,
+                        dash: 3,
+                        gap: 3,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             Positioned(
-              right: -4,
-              bottom: -4,
+              right: -4 * k,
+              bottom: -4 * k,
               child: Container(
-                width: 14,
-                height: 14,
+                width: 18 * k,
+                height: 18 * k,
                 decoration: BoxDecoration(
                   color: token.fill,
                   shape: BoxShape.circle,
-                  border: Border.all(color: _badgeWhite, width: 1.2),
+                  border: Border.all(color: _badgeWhite, width: 1.5 * k),
                 ),
                 alignment: Alignment.center,
                 child: _fixedText(
                   Text(
                     token.letter,
                     maxLines: 1,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: sbFontFamily,
-                      fontSize: 9,
+                      fontSize: 12 * k,
                       height: 1,
                       fontWeight: FontWeight.w800,
                       color: _badgeWhite,
@@ -526,17 +597,9 @@ class SbMapGlyph extends StatelessWidget {
             ),
             if (own)
               Positioned(
-                top: -3,
-                right: -3,
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(
-                    color: sb.colors.accent,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: sb.colors.ink, width: 1.2),
-                  ),
-                ),
+                top: -5 * k,
+                left: -5 * k,
+                child: SbOwnMark(size: 16 * k),
               ),
           ],
         ),

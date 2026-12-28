@@ -140,7 +140,7 @@
     "probable": "Comportements d'oiseaux installés : un nid est probablement proche.",
     "certain": "Preuve de reproduction : nourrissage, nid occupé, œufs, poussins ou jeunes volants."
   },
-  "breeding_line": "$label · $index",
+  "breeding_line": "$label · indice $index",
   "list_helps(map)": {
     "sheet_type.NID": "Au moins un œuf ou un poussin a été vu.",
     "sheet_type.CPL": "Un couple fréquente le secteur, mais aucun œuf ni poussin n'a été vu.",

@@ -17,11 +17,8 @@ void main() {
     await qaStep(tester, 'P06.01', 'Couper le réseau', () async {
       await expectTextIn(tester, 'map.count', matches(RegExp(r'\d{3}')));
       await setOnline(tester, false);
-      await expectTextIn(
-        tester,
-        'shell.offline_banner',
-        contains('Hors ligne – vos saisies seront envoyées plus tard'),
-      );
+      await expectTextIn(tester, 'shell.offline_banner', contains('Hors ligne'));
+      expect(find.text('Hors ligne – vos saisies seront envoyées plus tard'), findsNothing);
     });
 
     await qaStep(tester, 'P06.02', 'Créer 2 observations', () async {

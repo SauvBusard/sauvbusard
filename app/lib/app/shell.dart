@@ -83,9 +83,6 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver {
-  Timer? _collapse;
-  bool _offlineCollapsed = false;
-
   bool get _onMap => widget.location == '/map';
 
   @override
@@ -117,25 +114,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _collapse?.cancel();
     super.dispose();
-  }
-
-  void _trackOffline(bool offline) {
-    if (!offline || !_onMap) {
-      _collapse?.cancel();
-      _collapse = null;
-      if (_offlineCollapsed) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) setState(() => _offlineCollapsed = false);
-        });
-      }
-      return;
-    }
-    if (_offlineCollapsed || _collapse != null) return;
-    _collapse = Timer(const Duration(seconds: 5), () {
-      if (mounted) setState(() => _offlineCollapsed = true);
-    });
   }
 
   List<SbNavItem> _items({int adminBadge = -1}) => [
@@ -200,11 +179,10 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     final online = ref.watch(onlineProvider).value ?? true;
     final phase = ref.watch(syncPhaseProvider);
     final user = ref.watch(currentUserProvider);
-    _trackOffline(!online);
 
     final pendingAccount = widget.pendingAccount || (user?.isPending ?? false);
     final failed = phase == SyncPhase.failed && !pendingAccount;
-    final collapsedOffline = !online && _offlineCollapsed && _onMap && !failed;
+    final collapsedOffline = !online && _onMap && !failed;
     final chip = SyncStatusChip(collapsedOffline: collapsedOffline);
 
     final notice = failed
