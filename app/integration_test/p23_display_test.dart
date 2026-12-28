@@ -67,6 +67,22 @@ void main() {
       tester.platformDispatcher.clearTextScaleFactorTestValue();
     });
 
+    await qaStep(tester, 'P23.02b', 'Échelle de texte 2 : noms d\'espèces entiers, aucun mot coupé', () async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tapQa(tester, 'shell.nav.map');
+      await tapQa(tester, 'capture.fab');
+      await waitFor(tester, byQa('capture.screen'));
+      for (final (code, name) in [('pygargus', 'Cendré'), ('aeruginosus', 'Roseaux'), ('unknown', 'Indéterminé')]) {
+        final text = find.descendant(of: byQa('capture.species.option.$code'), matching: find.text(name));
+        expect(text, findsOneWidget, reason: name);
+        expect(tester.getSize(text).height, lessThan(60), reason: '$name tient sur une ligne');
+      }
+      await noLayoutError(tester);
+      await tapQa(tester, 'capture.close');
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+
     await qaStep(tester, 'P23.03', 'Mode plein soleil', () async {
       await tapQa(tester, 'shell.nav.settings');
       await tapQa(tester, 'settings.sun_mode');

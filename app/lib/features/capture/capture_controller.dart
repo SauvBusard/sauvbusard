@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show KeepAliveLink;
 import 'package:uuid/uuid.dart';
 
 import '../../core/auth/session.dart';
@@ -113,6 +114,7 @@ class CaptureFormState {
     this.lastBreeding,
     this.saving = false,
     this.nestId,
+    this.chosen = const {},
   });
 
   final String id;
@@ -145,6 +147,7 @@ class CaptureFormState {
   final int? lastBreeding;
   final bool saving;
   final String? nestId;
+  final Set<String> chosen;
 
   bool get hasLocation => lat != null && lon != null;
   bool get preparingVideo => videoProgress != null;
@@ -182,6 +185,7 @@ class CaptureFormState {
     Object? lastBreeding = _keep,
     bool? saving,
     Object? nestId = _keep,
+    Set<String>? chosen,
   }) {
     return CaptureFormState(
       id: id,
@@ -226,8 +230,22 @@ class CaptureFormState {
           : lastBreeding as int?,
       saving: saving ?? this.saving,
       nestId: identical(nestId, _keep) ? this.nestId : nestId as String?,
+      chosen: chosen ?? this.chosen,
     );
   }
+
+  static const choiceSpecies = 'species';
+  static const choiceSex = 'sex';
+  static const choiceBreeding = 'breeding';
+  static const choiceTag = 'tag';
+  static const allChoices = {
+    choiceSpecies,
+    choiceSex,
+    choiceBreeding,
+    choiceTag,
+  };
+
+  bool isChosen(String field) => chosen.contains(field);
 
   static const _keep = Object();
 }
@@ -239,16 +257,25 @@ class CaptureFormController extends Notifier<CaptureFormState> {
   StreamSubscription<GeoFix>? _gpsSubscription;
   late VideoPipeline _pipeline;
   CaptureFormState? _latest;
+  CaptureFormState? _baseline;
+  KeepAliveLink? _keepAlive;
+  bool _suspended = false;
   bool _saved = false;
   bool _disposed = false;
 
   @override
   CaptureFormState build() {
+    ref.watch(currentUserProvider.select((user) => user?.id));
     final now = ref.read(clockProvider).now().toLocal();
     _pipeline = ref.read(captureVideoPipelineProvider);
     _disposed = false;
     _saved = false;
     _latest = null;
+    _baseline = null;
+    _suspended = false;
+    _keepAlive = editId == null && !ref.read(practiceCaptureProvider)
+        ? ref.keepAlive()
+        : null;
     listenSelf((_, next) => _latest = next);
     ref.onDispose(_dispose);
     Future<void>.microtask(_init);
@@ -271,10 +298,58 @@ class CaptureFormController extends Notifier<CaptureFormState> {
   Future<void> _init() async {
     if (editId != null) {
       await _loadExisting(editId!);
+      _baseline = state;
     } else {
       await _loadDefaults();
+      _baseline = state;
       await _locate();
     }
+  }
+
+  bool get isDirty {
+    final b = _baseline;
+    if (b == null) return false;
+    final s = state;
+    return s.observedAt != b.observedAt ||
+        s.species != b.species ||
+        s.sex != b.sex ||
+        s.breedingIndex != b.breedingIndex ||
+        s.tagStatus != b.tagStatus ||
+        s.wingTagCode != b.wingTagCode ||
+        s.ringNumber != b.ringNumber ||
+        s.melanistic != b.melanistic ||
+        s.countText != b.countText ||
+        s.notes != b.notes ||
+        s.photos.length != b.photos.length ||
+        s.video?.id != b.video?.id ||
+        s.preparingVideo ||
+        s.removedPhotoIds.isNotEmpty ||
+        s.removedVideoIds.isNotEmpty ||
+        (s.source == LocationSource.map && (s.lat != b.lat || s.lon != b.lon));
+  }
+
+  void suspendLocation() {
+    if (_disposed || _gpsSubscription == null) return;
+    _gpsSubscription!.cancel();
+    _gpsSubscription = null;
+    _suspended = true;
+  }
+
+  void resumeLocation() {
+    if (_disposed || !_suspended) return;
+    _suspended = false;
+    if (state.source == LocationSource.gps) _locate();
+  }
+
+  void discard() {
+    if (editId != null) return;
+    ref.invalidateSelf();
+  }
+
+  void releaseIfClean() {
+    if (editId != null || isDirty) return;
+    _keepAlive?.close();
+    _keepAlive = null;
   }
 
   Future<void> _loadDefaults() async {
@@ -291,6 +366,7 @@ class CaptureFormController extends Notifier<CaptureFormState> {
           lastSpecies: species,
           lastSex: sex ?? 'unknown',
           lastBreeding: behaviour ?? 1,
+          chosen: {...next.chosen, CaptureFormState.choiceSpecies},
         );
       }
     }
@@ -298,7 +374,7 @@ class CaptureFormController extends Notifier<CaptureFormState> {
     state = next;
   }
 
-  void applyLastChoices() {
+  void applyLastChoices({bool asStart = false}) {
     final species = state.lastSpecies;
     if (species == null) return;
     state = state.copyWith(
@@ -309,7 +385,9 @@ class CaptureFormController extends Notifier<CaptureFormState> {
       wingTagCode: '',
       ringNumber: '',
       countText: '1',
+      chosen: CaptureFormState.allChoices,
     );
+    if (asStart) _baseline = state;
   }
 
   Future<void> _loadExisting(String id) async {
@@ -343,6 +421,7 @@ class CaptureFormController extends Notifier<CaptureFormState> {
       countText: '${row.count}',
       notes: row.notes,
       nestId: row.nestId,
+      chosen: CaptureFormState.allChoices,
       photos: [
         for (final p in photos)
           PhotoDraft(
@@ -427,10 +506,22 @@ class CaptureFormController extends Notifier<CaptureFormState> {
 
   void setObservedAt(DateTime value) =>
       state = state.copyWith(observedAt: value);
-  void setSpecies(String value) => state = state.copyWith(species: value);
-  void setSex(String value) => state = state.copyWith(sex: value);
-  void setBreeding(int value) => state = state.copyWith(breedingIndex: value);
-  void setTagStatus(String value) => state = state.copyWith(tagStatus: value);
+  void setSpecies(String value) => state = state.copyWith(
+    species: value,
+    chosen: {...state.chosen, CaptureFormState.choiceSpecies},
+  );
+  void setSex(String value) => state = state.copyWith(
+    sex: value,
+    chosen: {...state.chosen, CaptureFormState.choiceSex},
+  );
+  void setBreeding(int value) => state = state.copyWith(
+    breedingIndex: value,
+    chosen: {...state.chosen, CaptureFormState.choiceBreeding},
+  );
+  void setTagStatus(String value) => state = state.copyWith(
+    tagStatus: value,
+    chosen: {...state.chosen, CaptureFormState.choiceTag},
+  );
   void setWingTag(String value) => state = state.copyWith(wingTagCode: value);
   void setRing(String value) => state = state.copyWith(ringNumber: value);
   void setMelanistic(bool value) => state = state.copyWith(melanistic: value);
@@ -451,7 +542,9 @@ class CaptureFormController extends Notifier<CaptureFormState> {
 
   Future<void> addPhoto(EncodedPhoto photo) async {
     if (!canAddPhoto) return;
-    final assessment = await ref.read(photoAssistantProvider).assess(photo.bytes);
+    final assessment = await ref
+        .read(photoAssistantProvider)
+        .assess(photo.bytes);
     if (_disposed) return;
     state = state.copyWith(
       photoError: null,
@@ -469,8 +562,7 @@ class CaptureFormController extends Notifier<CaptureFormState> {
     );
   }
 
-  void setPhotoError(String? code) =>
-      state = state.copyWith(photoError: code);
+  void setPhotoError(String? code) => state = state.copyWith(photoError: code);
 
   void removePhoto(int index) {
     final photo = state.photos[index];
@@ -512,7 +604,9 @@ class CaptureFormController extends Notifier<CaptureFormState> {
           }
         },
       );
-      final digest = await sha256.bind(File(prepared.video.path).openRead()).first;
+      final digest = await sha256
+          .bind(File(prepared.video.path).openRead())
+          .first;
       if (_disposed) {
         await _deleteFile(prepared.video.path);
         return;
@@ -671,6 +765,8 @@ class CaptureFormController extends Notifier<CaptureFormState> {
           now: now,
         );
     _saved = true;
+    _keepAlive?.close();
+    _keepAlive = null;
     final kv = ref.read(kvDaoProvider);
     if ((await kv.pref(prefRememberLast)) != 'false') {
       await kv.setPref(prefLastSpecies, s.species);

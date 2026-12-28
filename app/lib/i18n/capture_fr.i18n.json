@@ -22,7 +22,20 @@
   "datetime": "Date et heure",
   "today": "Auj.",
   "yesterday": "Hier",
+  "first_day": "1er",
+  "months_short": ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
+  "draft": {
+    "resumed": "Observation en cours reprise",
+    "discard": "Abandonner",
+    "keep": "Continuer la saisie",
+    "discard_title": "Abandonner cette observation ?",
+    "discard_message": "Tout ce qui a été saisi sera perdu.",
+    "discard_edit_title": "Abandonner les modifications ?",
+    "discard_edit_message": "Les changements non enregistrés seront perdus."
+  },
   "species": "Espèce",
+  "default_value": "par défaut",
+  "value_default": "$value (par défaut)",
   "species_more": "Pâle, Maillard",
   "species_short(map)": {
     "pygargus": "Cendré",
@@ -34,19 +47,20 @@
   },
   "sex": "Sexe / âge",
   "sex_short": {
-    "female_type": "Type fem.",
-    "unknown": "Indét."
+    "female_type": "Type femelle",
+    "unknown": "Indéterminé"
   },
   "behaviour": "Comportement",
-  "create_nest": "Vous avez trouvé un nid ? Créer une fiche nid",
+  "create_nest": "Créer une fiche de nid",
+  "create_nest_hint": "Vous avez trouvé un nid ?",
   "behaviour_sheet_title": "Comportement observé",
   "behaviour_semantic": "$label, indice $index",
-  "behaviour_semantic_sensitive": "$label, indice $index, observation sensible",
+  "behaviour_semantic_sensitive": "$label, indice $index, nidification probable",
   "details": "Détails",
   "tag_status": "Marquage",
   "tag_status_short": {
-    "undefined": "Non défini",
-    "no": "Non marqué",
+    "undefined": "Pas vérifié",
+    "no": "Sans marque",
     "unread": "Marque non lue",
     "read": "Marque lue"
   },
@@ -58,7 +72,9 @@
   "count_dec": "Diminuer l'effectif",
   "notes": "Notes",
   "notes_hint": "Comportement, milieu, remarques…",
-  "sensitive_hint": "Observation sensible : visible des seuls membres vérifiés",
+  "nest_likely_hint": "Nidification probable : un nid est peut-être proche.",
+  "nest_likely_action": "Créer une fiche de nid",
+  "nest_likely_marker": "Nidification probable",
   "photos": "Photos et vidéo",
   "photo_add": "Photo",
   "photo_camera": "Appareil photo",

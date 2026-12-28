@@ -17,6 +17,7 @@ import 'capture_controller.dart';
 import 'capture_keys.dart';
 import 'capture_media_section.dart';
 import 'capture_position.dart';
+import 'capture_toast.dart';
 import 'capture_validation.dart';
 import 'widgets.dart';
 
@@ -41,6 +42,8 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     null: GlobalKey(),
   };
   bool _repeatApplied = false;
+  bool _resumed = false;
+  late final CaptureFormController _notifier;
   late final bool _practice =
       widget.editId == null && ref.read(practiceCaptureProvider);
 
@@ -50,6 +53,9 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
   @override
   void initState() {
     super.initState();
+    _notifier = _controller;
+    _resumed = widget.editId == null && !_practice && _notifier.isDirty;
+    Future<void>.microtask(_notifier.resumeLocation);
     if (_practice) {
       final id = ref.read(captureFormProvider(null)).id;
       ref.read(onboardingProvider.notifier).notePracticeDraft(id);
@@ -58,6 +64,8 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
 
   @override
   void dispose() {
+    _notifier.suspendLocation();
+    _notifier.releaseIfClean();
     _scroll.dispose();
     super.dispose();
   }
@@ -77,6 +85,36 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       duration: sbDuration(this.context, 250),
       curve: Curves.easeOutCubic,
     );
+  }
+
+  Future<bool> _confirmDiscard({required bool edit}) => showSbConfirm(
+    context: context,
+    title: edit
+        ? t.capture.draft.discard_edit_title
+        : t.capture.draft.discard_title,
+    message: edit
+        ? t.capture.draft.discard_edit_message
+        : t.capture.draft.discard_message,
+    confirmLabel: t.capture.draft.discard,
+    cancelLabel: t.capture.draft.keep,
+    destructive: true,
+    confirmQaKey: CaptureKeys.draftDiscardConfirm,
+    cancelQaKey: CaptureKeys.draftKeep,
+  );
+
+  Future<void> _abandon() async {
+    if (!await _confirmDiscard(edit: false) || !mounted) return;
+    _controller.discard();
+    setState(() => _resumed = false);
+  }
+
+  Future<void> _close() async {
+    if (widget.editId != null &&
+        _controller.isDirty &&
+        !await _confirmDiscard(edit: true)) {
+      return;
+    }
+    if (mounted) context.pop();
   }
 
   Future<void> _pickDateTime() async {
@@ -104,7 +142,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     final before = ref.read(captureFormProvider(widget.editId)).sensitive;
     _controller.setBreeding(index);
     if (!before && index >= codes.sensitiveBreedingIndex) {
-      announce(context, t.capture.sensitive_hint);
+      announce(context, t.capture.nest_likely_hint);
     }
   }
 
@@ -122,19 +160,13 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
 
   Future<void> _save() async {
     final router = GoRouter.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     if (_practice) {
       HapticFeedback.mediumImpact();
       announce(context, t.tutorial.practice.done);
-      messenger.showSnackBar(
-        SnackBar(
-          content: sbQa(
-            OnboardingKeys.practiceDone,
-            Text(t.tutorial.practice.done),
-          ),
-          persist: false,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        ),
+      showFlightLineToast(
+        context,
+        message: t.tutorial.practice.done,
+        qaKey: OnboardingKeys.practiceDone,
       );
       if (router.canPop()) {
         router.pop();
@@ -150,17 +182,13 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     if (widget.editId == null) {
       ref.read(newMarkerProvider.notifier).mark(id);
     }
-    messenger.showSnackBar(
-      SnackBar(
-        content: sbQa(CaptureKeys.saved, Text(t.capture.saved)),
-        action: SnackBarAction(
-          key: const ValueKey<String>(CaptureKeys.savedView),
-          label: t.capture.saved_view,
-          onPressed: () => router.go('/observations/$id'),
-        ),
-        persist: false,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      ),
+    showFlightLineToast(
+      context,
+      message: t.capture.saved,
+      qaKey: CaptureKeys.saved,
+      actionLabel: t.capture.saved_view,
+      actionQaKey: CaptureKeys.savedView,
+      onAction: () => router.go('/observations/$id'),
     );
     if (widget.editId != null) {
       router.go('/observations/$id');
@@ -173,12 +201,15 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
 
   String _dateLabel(DateTime value) {
     final now = ref.read(clockProvider).now().toLocal();
-    final day = SbFormat.relativeDay(
-      value,
-      now,
-      today: t.capture.today,
-      yesterday: t.capture.yesterday,
-    );
+    final a = DateTime(value.year, value.month, value.day);
+    final b = DateTime(now.year, now.month, now.day);
+    final diff = b.difference(a).inDays;
+    final day = diff == 0
+        ? t.capture.today
+        : diff == 1
+        ? t.capture.yesterday
+        : '${value.day == 1 ? t.capture.first_day : value.day} '
+              '${t.capture.months_short[value.month - 1]}';
     return '$day ${SbFormat.time(value)}';
   }
 
@@ -199,68 +230,84 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
         : null;
     final canSave = !state.loading && !state.saving && reason == null;
 
-    if (widget.repeatLast && !_repeatApplied && state.canRepeatLast) {
+    if (widget.repeatLast &&
+        !_repeatApplied &&
+        !_resumed &&
+        state.canRepeatLast) {
       _repeatApplied = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _controller.applyLastChoices();
+        if (mounted) _controller.applyLastChoices(asStart: true);
       });
     }
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: SbAppBar.preferred(
-        context,
-        SbAppBar(
-          title: _practice
-              ? t.tutorial.practice.title
-              : state.isEdit
-              ? t.capture.title_edit
-              : t.capture.title,
-          leading: SbLeading.close,
-          leadingLabel: t.capture.close,
-          leadingQaKey: CaptureKeys.close,
-          onLeading: () => context.pop(),
-          actions: [
-            _DateChip(
-              label: _dateLabel(state.observedAt),
-              onTap: _pickDateTime,
-            ),
-            const SizedBox(width: 4),
-          ],
-        ),
-      ),
-      body: sbQa(
-        CaptureKeys.screen,
-        Column(
-          children: [
-            Expanded(
-              child: state.loading
-                  ? Padding(
-                      padding: EdgeInsets.all(sb.margin),
-                      child: const SbSkeleton(kind: SbSkeletonKind.card),
-                    )
-                  : SingleChildScrollView(
-                      controller: _scroll,
-                      padding: const EdgeInsets.only(top: 8, bottom: 24),
-                      child: _form(context, state, issues),
-                    ),
-            ),
-            SbStickyActionBar(
-              reason: reason,
-              reasonQaKey: CaptureKeys.validationError,
-              onReasonTap: reason == null
-                  ? null
-                  : () => _jumpTo(issues.isEmpty ? null : issues.first.field),
-              primary: SbButton(
-                label: t.capture.save,
-                expanded: true,
-                leading: const Icon(Icons.check_rounded),
-                qaKey: CaptureKeys.save,
-                loading: state.saving,
-                onPressed: canSave ? _save : null,
+    final dateIssue = issues.any((i) => i.field == CaptureField.datetime);
+    final guardEdit = widget.editId != null && _controller.isDirty;
+
+    return PopScope(
+      canPop: !guardEdit,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Scaffold(
+        backgroundColor: c.background,
+        appBar: SbAppBar.preferred(
+          context,
+          SbAppBar(
+            title: _practice
+                ? t.tutorial.practice.title
+                : state.isEdit
+                ? t.capture.title_edit
+                : t.capture.title,
+            leading: SbLeading.close,
+            leadingLabel: t.capture.close,
+            leadingQaKey: CaptureKeys.close,
+            onLeading: _close,
+            actions: [
+              _DateChip(
+                label: _dateLabel(state.observedAt),
+                error: dateIssue ? t.capture.validation.future : null,
+                onTap: _pickDateTime,
               ),
-            ),
-          ],
+              const SizedBox(width: 4),
+            ],
+          ),
+        ),
+        body: sbQa(
+          CaptureKeys.screen,
+          Column(
+            children: [
+              Expanded(
+                child: state.loading
+                    ? Padding(
+                        padding: EdgeInsets.all(sb.margin),
+                        child: const SbSkeleton(kind: SbSkeletonKind.card),
+                      )
+                    : SingleChildScrollView(
+                        controller: _scroll,
+                        padding: const EdgeInsets.only(top: 8, bottom: 24),
+                        child: _form(context, state, issues),
+                      ),
+              ),
+              SbStickyActionBar(
+                reason: reason,
+                reasonQaKey: CaptureKeys.validationError,
+                onReasonTap: reason == null
+                    ? null
+                    : issues.isNotEmpty &&
+                          issues.first.field == CaptureField.datetime
+                    ? _pickDateTime
+                    : () => _jumpTo(issues.isEmpty ? null : issues.first.field),
+                primary: SbButton(
+                  label: t.capture.save,
+                  expanded: true,
+                  leading: const Icon(Icons.check_rounded),
+                  qaKey: CaptureKeys.save,
+                  loading: state.saving,
+                  onPressed: canSave ? _save : null,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -301,6 +348,19 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         padded([
+          if (_resumed) ...[
+            SbNotice(
+              message: t.capture.draft.resumed,
+              icon: Icons.edit_note_rounded,
+              qaKey: CaptureKeys.draftNotice,
+              action: SbNoticeAction(
+                label: t.capture.draft.discard,
+                qaKey: CaptureKeys.draftDiscard,
+                onTap: _abandon,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (_practice) ...[
             SbNotice(
               message: t.tutorial.practice.banner,
@@ -330,7 +390,11 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
           gap,
           SbGroupHeader(
             label: t.capture.species,
-            value: speciesLabel(state.species),
+            value: headerValue(
+              state,
+              CaptureFormState.choiceSpecies,
+              speciesLabel(state.species),
+            ),
             qaKey: CaptureKeys.species,
           ),
           const SizedBox(height: 6),
@@ -340,6 +404,8 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             moreQaKey: CaptureKeys.speciesMore,
             moreLabel: t.capture.species_more,
             value: state.species,
+            isDefault: !state.isChosen(CaptureFormState.choiceSpecies),
+            defaultLabel: t.capture.default_value,
             onChanged: _controller.setSpecies,
             choices: [
               for (final code in _primarySpecies) _speciesChoice(context, code),
@@ -351,7 +417,11 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
           gap,
           SbGroupHeader(
             label: t.capture.sex,
-            value: sexLabel(state.sex),
+            value: headerValue(
+              state,
+              CaptureFormState.choiceSex,
+              sexLabel(state.sex),
+            ),
             qaKey: CaptureKeys.sex,
           ),
           const SizedBox(height: 6),
@@ -359,7 +429,9 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             groupLabel: t.capture.sex,
             qaKey: CaptureKeys.sex,
             value: state.sex,
-            perRow: 3,
+            isDefault: !state.isChosen(CaptureFormState.choiceSex),
+            defaultLabel: t.capture.default_value,
+            perRow: 2,
             onChanged: _controller.setSex,
             choices: [
               for (final code in codes.sexes)
@@ -378,22 +450,34 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             ],
           ),
           gap,
-          SbGroupHeader(label: t.capture.behaviour),
+          SbGroupHeader(
+            label: t.capture.behaviour,
+            value: state.isChosen(CaptureFormState.choiceBreeding)
+                ? null
+                : t.capture.default_value,
+          ),
           const SizedBox(height: 6),
           BreedingPicker(
             qaKey: CaptureKeys.behaviour,
             value: state.breedingIndex,
+            isDefault: !state.isChosen(CaptureFormState.choiceBreeding),
             onChanged: _setBreeding,
           ),
-          if (!_practice) ...[
+          if (!_practice && !state.sensitive) ...[
             const SizedBox(height: 8),
-            SbButton(
-              label: t.capture.create_nest,
-              kind: SbButtonKind.text,
-              expanded: true,
-              leading: const Icon(Icons.egg_alt_outlined),
-              qaKey: CaptureKeys.createNest,
-              onPressed: () => _createNest(state),
+            Text(
+              t.capture.create_nest_hint,
+              style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SbButton(
+                label: t.capture.create_nest,
+                kind: SbButtonKind.text,
+                leading: const Icon(Icons.egg_alt_outlined),
+                qaKey: CaptureKeys.createNest,
+                onPressed: () => _createNest(state),
+              ),
             ),
           ],
           _Reveal(
@@ -401,9 +485,17 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
                 ? Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: SbNotice(
-                      message: t.capture.sensitive_hint,
-                      kind: SbNoticeKind.security,
-                      qaKey: CaptureKeys.sensitiveHint,
+                      message: t.capture.nest_likely_hint,
+                      kind: SbNoticeKind.info,
+                      icon: Icons.egg_alt_outlined,
+                      qaKey: CaptureKeys.nestLikelyHint,
+                      action: _practice
+                          ? null
+                          : SbNoticeAction(
+                              label: t.capture.nest_likely_action,
+                              qaKey: CaptureKeys.nestLikelyAction,
+                              onTap: () => _createNest(state),
+                            ),
                     ),
                   )
                 : const SizedBox(width: double.infinity),
@@ -440,7 +532,11 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
           gap,
           SbGroupHeader(
             label: t.capture.tag_status,
-            value: tagStatusLabel(state.tagStatus),
+            value: headerValue(
+              state,
+              CaptureFormState.choiceTag,
+              tagStatusLabel(state.tagStatus),
+            ),
             qaKey: CaptureKeys.tagStatus,
           ),
           const SizedBox(height: 6),
@@ -448,6 +544,8 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             groupLabel: t.capture.tag_status,
             qaKey: CaptureKeys.tagStatus,
             value: state.tagStatus,
+            isDefault: !state.isChosen(CaptureFormState.choiceTag),
+            defaultLabel: t.capture.default_value,
             perRow: 2,
             onChanged: _controller.setTagStatus,
             choices: [
@@ -475,6 +573,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
                         KeyedSubtree(
                           key: _fieldKeys[CaptureField.wingTag],
                           child: UpperCaseTextField(
+                            key: ValueKey('wing.${state.id}'),
                             qaKey: CaptureKeys.wingTagCode,
                             label: t.capture.wing_tag_code,
                             value: state.wingTagCode,
@@ -486,6 +585,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
                         KeyedSubtree(
                           key: _fieldKeys[CaptureField.ring],
                           child: UpperCaseTextField(
+                            key: ValueKey('ring.${state.id}'),
                             qaKey: CaptureKeys.ringNumber,
                             label: t.capture.ring_number,
                             value: state.ringNumber,
@@ -511,6 +611,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
           KeyedSubtree(
             key: _fieldKeys[CaptureField.notes],
             child: SbTextField(
+              key: ValueKey('notes.${state.id}'),
               qaKey: CaptureKeys.notes,
               label: t.capture.notes,
               hint: t.capture.notes_hint,
@@ -540,6 +641,9 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
 
   String _speciesShort(String code) => t.capture.species_short[code] ?? code;
 
+  String headerValue(CaptureFormState state, String field, String label) =>
+      state.isChosen(field) ? label : t.capture.value_default(value: label);
+
   SbChoice<String> _speciesChoice(BuildContext context, String code) {
     return SbChoice<String>(
       value: code,
@@ -554,9 +658,10 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
 }
 
 class _DateChip extends StatelessWidget {
-  const _DateChip({required this.label, required this.onTap});
+  const _DateChip({required this.label, required this.onTap, this.error});
 
   final String label;
+  final String? error;
   final VoidCallback onTap;
 
   @override
@@ -568,7 +673,9 @@ class _DateChip extends StatelessWidget {
       SbPressable(
         onTap: onTap,
         radius: 24,
-        semanticLabel: '${t.capture.datetime}, $label',
+        semanticLabel: error == null
+            ? '${t.capture.datetime}, $label'
+            : '${t.capture.datetime}, $label, $error',
         excludeChildSemantics: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: sb.target),
@@ -580,7 +687,10 @@ class _DateChip extends StatelessWidget {
               decoration: BoxDecoration(
                 color: c.surfaceSunken,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: c.lineStrong, width: sb.borderWidth),
+                border: Border.all(
+                  color: error == null ? c.lineStrong : c.danger,
+                  width: sb.borderWidth,
+                ),
               ),
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.3,
@@ -590,10 +700,14 @@ class _DateChip extends StatelessWidget {
                     Text(
                       label,
                       style: sb.text.label.copyWith(
+                        color: error == null ? null : c.danger,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                    Icon(Icons.arrow_drop_down_rounded, color: c.inkMuted),
+                    Icon(
+                      Icons.arrow_drop_down_rounded,
+                      color: error == null ? c.inkMuted : c.danger,
+                    ),
                   ],
                 ),
               ),

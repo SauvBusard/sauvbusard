@@ -65,6 +65,43 @@ void main() {
       await expectTextIn(tester, 'capture.datetime', contains('10:00'));
     });
 
+    await qaStep(tester, 'P03.01b', 'Fermer avec ✕ après une saisie : le brouillon est repris, Abandonner le vide', () async {
+      await enterQa(tester, 'capture.notes', 'Brouillon');
+      await tapQa(tester, 'capture.close');
+      await waitGone(tester, byQa('capture.screen'));
+      await tapQa(tester, 'capture.fab');
+      await waitFor(tester, byQa('capture.screen'));
+      await expectTextIn(tester, 'capture.draft.notice', contains('Observation en cours reprise'));
+      expect(fieldValue(tester, 'capture.notes'), 'Brouillon');
+      await tapQa(tester, 'capture.draft.discard');
+      await waitFor(tester, byQa('capture.draft.discard_confirm'));
+      await tapQa(tester, 'capture.draft.keep');
+      await waitGone(tester, byQa('capture.draft.discard_confirm'));
+      expect(fieldValue(tester, 'capture.notes'), 'Brouillon');
+      await tapQa(tester, 'capture.draft.discard');
+      await tapQa(tester, 'capture.draft.discard_confirm');
+      await waitGone(tester, byQa('capture.draft.notice'));
+      await waitFor(tester, byQa('capture.notes'));
+      expect(fieldValue(tester, 'capture.notes'), '');
+    });
+
+    await qaStep(tester, 'P03.01c', 'Date future : la pastille est en erreur et le message ouvre le sélecteur', () async {
+      await pickDate(tester, 'capture.datetime', '20/06/2026');
+      await tester.tap(find.text('OK'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await waitFor(tester, byQa('capture.validation_error'));
+      await expectTextIn(tester, 'capture.validation_error', contains('futur'));
+      await tapQa(tester, 'capture.validation_error');
+      await waitFor(tester, find.byType(DatePickerDialog));
+      await tester.tap(find.text('Annuler'));
+      await waitGone(tester, find.byType(DatePickerDialog));
+      await pickDate(tester, 'capture.datetime', '15/06/2026');
+      await tester.tap(find.text('OK'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await waitGone(tester, byQa('capture.validation_error'));
+      await expectTextIn(tester, 'capture.datetime', contains('10:00'));
+    });
+
     await qaStep(tester, 'P03.02', 'Espèce : Busard cendré', () async {
       await chooseOption(tester, 'capture.species', 'pygargus');
       await expectTextIn(tester, 'capture.species', contains('Busard cendré'));
@@ -88,17 +125,22 @@ void main() {
       await tapQa(tester, 'capture.behaviour.option.5');
       await waitGone(tester, byQa('capture.behaviour.sheet'));
       await expectTextIn(tester, 'capture.behaviour', contains('Passage de proie · 5'));
-      await waitFor(tester, byQa('capture.sensitive_hint'));
+      await waitFor(tester, byQa('capture.nest_likely_hint'));
       await expectTextIn(
         tester,
-        'capture.sensitive_hint',
-        contains('Observation sensible : visible des seuls membres vérifiés'),
+        'capture.nest_likely_hint',
+        contains('Nidification probable : un nid est peut-être proche.'),
       );
     });
 
-    await qaStep(tester, 'P03.04b', 'Fiche nid depuis la saisie, retour sans perte', () async {
-      await revealQa(tester, 'capture.create_nest');
-      await tapQa(tester, 'capture.create_nest');
+    await qaStep(tester, 'P03.04b', 'Le lien « Créer une fiche de nid » cède la place au message', () async {
+      await expectAbsent(tester, 'capture.create_nest');
+    });
+
+    await qaStep(tester, 'P03.04c', 'Fiche nid depuis le message de nidification probable', () async {
+      await revealQa(tester, 'capture.nest_likely_action');
+      await expectTextIn(tester, 'capture.nest_likely_action', contains('Créer une fiche de nid'));
+      await tapQa(tester, 'capture.nest_likely_action');
       await waitFor(tester, byQa('nest_form.screen'));
       await goBack(tester);
       await waitFor(tester, byQa('capture.screen'));

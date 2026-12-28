@@ -262,7 +262,9 @@ class _DetailBody extends ConsumerWidget {
                             t.observations.sync_error(
                               message: view.syncError == outsideTerritoryCode
                                   ? t.places.refused(
-                                      territory: ref.watch(territoryProvider).label,
+                                      territory: ref
+                                          .watch(territoryProvider)
+                                          .label,
                                     )
                                   : view.syncError!,
                             ),
@@ -437,7 +439,9 @@ class _DetailBody extends ConsumerWidget {
   }
 
   bool _showHistory(WidgetRef ref) {
-    if (view.local && ref.watch(pendingObservationIdsProvider).value?.contains(view.id) != false) {
+    if (view.local &&
+        ref.watch(pendingObservationIdsProvider).value?.contains(view.id) !=
+            false) {
       return false;
     }
     return canOpenHistory(ref.watch(currentUserProvider), view.authorId);
@@ -679,16 +683,11 @@ class _BehaviourGroup extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 8),
                 child: Semantics(
                   label: t.observations.mine.sensitive,
-                  child: Icon(Icons.shield_outlined, color: c.warning),
+                  child: Icon(Icons.egg_alt_rounded, color: c.inkMuted),
                 ),
               ),
           ],
         ),
-        if (view.sensitive)
-          Text(
-            t.observations.sensitive_hint,
-            style: sb.text.bodySmall.copyWith(color: c.inkMuted),
-          ),
       ],
     );
   }

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart' show Value;
@@ -160,7 +161,8 @@ void main() {
     expect(qa(ObservationsKeys.detailJoin), findsOneWidget);
     expect(qa(ObservationsKeys.detailNotes), findsOneWidget);
     expect(find.textContaining('48,68'), findsOneWidget);
-    expect(find.text('Observation sensible : visible des seuls membres vérifiés'), findsOneWidget);
+    expect(find.byIcon(Icons.egg_alt_rounded), findsOneWidget);
+    expect(find.textContaining('membres vérifiés'), findsNothing);
     await disposeApp(tester);
   });
 

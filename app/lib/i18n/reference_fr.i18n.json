@@ -40,10 +40,10 @@
     "9": "Jeune volant"
   },
   "tag_statuses(map)": {
-    "no": "Non",
+    "no": "Sans marque",
     "unread": "Non lu",
     "read": "Lu",
-    "undefined": "Non défini"
+    "undefined": "Pas vérifié"
   },
   "nest_statuses(map)": {
     "suspected": "Nid supposé",

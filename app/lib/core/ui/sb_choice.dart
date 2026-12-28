@@ -27,8 +27,21 @@ class SbChoice<T> {
   final bool enabled;
 }
 
-BoxDecoration _choiceDecoration(SbTheme sb, bool selected, bool enabled, double radius) {
+BoxDecoration _choiceDecoration(
+  SbTheme sb,
+  bool selected,
+  bool enabled,
+  double radius, {
+  bool isDefault = false,
+}) {
   final c = sb.colors;
+  if (selected && isDefault) {
+    return BoxDecoration(
+      color: c.surface,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: sb.isSun ? c.ink : c.primary, width: sb.isSun ? 3 : 2),
+    );
+  }
   if (selected) {
     return BoxDecoration(
       color: c.selected,
@@ -44,30 +57,38 @@ BoxDecoration _choiceDecoration(SbTheme sb, bool selected, bool enabled, double 
 }
 
 const sbSelectedBadgeKey = ValueKey<String>('sb.selected_badge');
+const sbDefaultBadgeKey = ValueKey<String>('sb.default_badge');
+
+String? _defaultSemantic(String label, bool active, String? defaultLabel) =>
+    active && defaultLabel != null ? '$label, $defaultLabel' : label;
 
 class _SelectedBadge extends StatelessWidget {
-  const _SelectedBadge({this.top = -5, this.right = -5});
+  const _SelectedBadge({this.top = -5, this.right = -5, this.isDefault = false});
 
   final double top;
   final double right;
+  final bool isDefault;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.sb.colors;
+    final sb = context.sb;
+    final c = sb.colors;
+    final accent = isDefault ? (sb.isSun ? c.ink : c.primary) : c.selected;
+    final fill = isDefault ? c.surface : c.onSelected;
     return Positioned(
       top: top,
       right: right,
       child: IgnorePointer(
         child: Container(
-          key: sbSelectedBadgeKey,
+          key: isDefault ? sbDefaultBadgeKey : sbSelectedBadgeKey,
           width: 18,
           height: 18,
           decoration: BoxDecoration(
-            color: c.onSelected,
+            color: fill,
             shape: BoxShape.circle,
-            border: Border.all(color: c.selected, width: 2),
+            border: Border.all(color: accent, width: 2),
           ),
-          child: Icon(Icons.check_rounded, size: 12, color: c.selected),
+          child: Icon(Icons.check_rounded, size: 12, color: accent),
         ),
       ),
     );
@@ -86,6 +107,8 @@ class SbChoiceTiles<T> extends StatefulWidget {
     this.qaKey,
     this.columns = 2,
     this.moreQaKey,
+    this.isDefault = false,
+    this.defaultLabel,
   });
 
   final List<SbChoice<T>> choices;
@@ -97,6 +120,8 @@ class SbChoiceTiles<T> extends StatefulWidget {
   final String? groupLabel;
   final String? qaKey;
   final int columns;
+  final bool isDefault;
+  final String? defaultLabel;
 
   @override
   State<SbChoiceTiles<T>> createState() => _SbChoiceTilesState<T>();
@@ -107,11 +132,44 @@ class _SbChoiceTilesState<T> extends State<SbChoiceTiles<T>> {
 
   bool get _selectedInMore => widget.moreChoices.any((o) => o.value == widget.value);
 
+  bool _wordsFit(BuildContext context, double width, bool compact) {
+    final sb = context.sb;
+    final all = [...widget.choices, ...widget.moreChoices];
+    final iconSpace = all.any((o) => o.icon != null) ? (compact ? 30.0 : 42.0) : 0.0;
+    final available = (width - 8 * (widget.columns - 1)) / widget.columns -
+        2 * (compact ? 8 : 12) -
+        2 * sb.borderWidth -
+        iconSpace;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    for (final choice in all) {
+      for (final word in choice.label.split(RegExp(r'[\s-]+'))) {
+        final painter = TextPainter(
+          text: TextSpan(text: word, style: sb.text.label),
+          textDirection: direction,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final fits = painter.width <= available;
+        painter.dispose();
+        if (!fits) return false;
+      }
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) => _build(context, constraints.maxWidth));
+  }
+
+  Widget _build(BuildContext context, double width) {
     final sb = context.sb;
     final scale = sbTextScale(context);
-    final columns = scale > 1.5 ? 1 : widget.columns;
+    final compact = scale > 1.5;
+    final columns = scale > 2.5 || (widget.columns > 1 && !_wordsFit(context, width, compact))
+        ? 1
+        : widget.columns;
     final showMore = _expanded || _selectedInMore;
     final all = [...widget.choices, if (showMore) ...widget.moreChoices];
     final rows = <Widget>[];
@@ -125,7 +183,9 @@ class _SbChoiceTilesState<T> extends State<SbChoiceTiles<T>> {
               for (var j = 0; j < columns; j++) ...[
                 if (j > 0) const SizedBox(width: 8),
                 Expanded(
-                  child: j < chunk.length ? _tile(context, chunk[j]) : const SizedBox.shrink(),
+                  child: j < chunk.length
+                      ? _tile(context, chunk[j], compact)
+                      : const SizedBox.shrink(),
                 ),
               ],
             ],
@@ -179,23 +239,34 @@ class _SbChoiceTilesState<T> extends State<SbChoiceTiles<T>> {
     );
   }
 
-  Widget _tile(BuildContext context, SbChoice<T> choice) {
+  Widget _tile(BuildContext context, SbChoice<T> choice, bool compact) {
     final sb = context.sb;
     final c = sb.colors;
     final selected = choice.value == widget.value;
-    final fg = selected ? c.onSelected : c.ink;
+    final asDefault = selected && widget.isDefault;
+    final fg = selected && !asDefault ? c.onSelected : c.ink;
     final tile = SbPressable(
       onTap: choice.enabled ? () => widget.onChanged(choice.value) : null,
       haptic: true,
       selected: selected,
       inGroup: true,
       radius: SbRadius.m,
-      semanticLabel: choice.semanticLabel ?? choice.label,
+      semanticLabel: _defaultSemantic(
+        choice.semanticLabel ?? choice.label,
+        asDefault,
+        widget.defaultLabel,
+      ),
       excludeChildSemantics: true,
       child: Container(
-        constraints: BoxConstraints(minHeight: sb.isSun ? 72 : 64),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: _choiceDecoration(sb, selected, choice.enabled, SbRadius.m),
+        constraints: BoxConstraints(minHeight: compact ? 56 : (sb.isSun ? 72 : 64)),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 8),
+        decoration: _choiceDecoration(
+          sb,
+          selected,
+          choice.enabled,
+          SbRadius.m,
+          isDefault: asDefault,
+        ),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -204,10 +275,10 @@ class _SbChoiceTilesState<T> extends State<SbChoiceTiles<T>> {
                 if (choice.icon != null) ...[
                   SbIcon(
                     choice.icon!,
-                    size: 32,
-                    color: selected ? c.onSelected : (choice.iconColor ?? c.ink),
+                    size: compact ? 24 : 32,
+                    color: selected && !asDefault ? c.onSelected : (choice.iconColor ?? c.ink),
                   ),
-                  const SizedBox(width: 10),
+                  SizedBox(width: compact ? 6 : 10),
                 ],
                 Expanded(
                   child: Column(
@@ -218,11 +289,11 @@ class _SbChoiceTilesState<T> extends State<SbChoiceTiles<T>> {
                         choice.label,
                         style: sb.text.label.copyWith(color: choice.enabled ? fg : c.inkMuted),
                       ),
-                      if (choice.short != null)
+                      if (choice.short != null && !compact)
                         Text(
                           choice.short!,
                           style: sb.text.caption.copyWith(
-                            color: selected ? c.onSelected : c.inkMuted,
+                            color: selected && !asDefault ? c.onSelected : c.inkMuted,
                           ),
                         ),
                     ],
@@ -230,7 +301,7 @@ class _SbChoiceTilesState<T> extends State<SbChoiceTiles<T>> {
                 ),
               ],
             ),
-            if (selected) const _SelectedBadge(top: -13, right: -19),
+            if (selected) _SelectedBadge(top: -13, right: -19, isDefault: asDefault),
           ],
         ),
       ),
@@ -252,6 +323,8 @@ class SbSegmented<T> extends StatelessWidget {
     this.groupLabel,
     this.qaKey,
     this.optionQaKey,
+    this.isDefault = false,
+    this.defaultLabel,
   });
 
   final List<SbChoice<T>> choices;
@@ -261,6 +334,8 @@ class SbSegmented<T> extends StatelessWidget {
   final String? groupLabel;
   final String? qaKey;
   final String Function(SbChoice<T> choice)? optionQaKey;
+  final bool isDefault;
+  final String? defaultLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -320,20 +395,25 @@ class SbSegmented<T> extends StatelessWidget {
     final sb = context.sb;
     final c = sb.colors;
     final selected = choice.value == value;
-    final fg = !choice.enabled ? c.inkMuted : (selected ? c.onSelected : c.ink);
+    final asDefault = selected && isDefault;
+    final fg = !choice.enabled ? c.inkMuted : (selected && !asDefault ? c.onSelected : c.ink);
     final segment = SbPressable(
       onTap: choice.enabled ? () => onChanged(choice.value) : null,
       haptic: true,
       selected: selected,
       inGroup: true,
       radius: SbRadius.s,
-      semanticLabel: choice.semanticLabel ?? choice.label,
+      semanticLabel: _defaultSemantic(
+        choice.semanticLabel ?? choice.label,
+        asDefault,
+        defaultLabel,
+      ),
       excludeChildSemantics: true,
       child: Container(
         constraints: BoxConstraints(minHeight: sb.target),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: selected
-            ? _choiceDecoration(sb, true, true, SbRadius.s)
+            ? _choiceDecoration(sb, true, true, SbRadius.s, isDefault: asDefault)
             : BoxDecoration(
                 color: c.surface,
                 borderRadius: BorderRadius.circular(SbRadius.s),
@@ -362,7 +442,7 @@ class SbSegmented<T> extends StatelessWidget {
                 ),
               ],
             ),
-            if (selected) const _SelectedBadge(top: -11, right: -19),
+            if (selected) _SelectedBadge(top: -11, right: -19, isDefault: asDefault),
           ],
         ),
       ),
