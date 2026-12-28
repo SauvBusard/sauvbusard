@@ -1,6 +1,7 @@
 import 'dart:ui' show Tristate;
 
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
@@ -457,6 +458,21 @@ void main() {
     testWidgets('survives 2.0 text scale with the labels capped at 1.3', (tester) async {
       await pumpHarness(tester, bar(), scale: 2);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the Observer label is never shrunk below the tab labels', (tester) async {
+      for (final scale in [1.0, 2.0]) {
+        await pumpHarness(tester, bar(), scale: scale);
+        final observe = find.text('Observer');
+        final tab = find.text('Saisies');
+        expect(find.ancestor(of: observe, matching: find.byType(FittedBox)), findsNothing);
+        double rendered(Finder f) {
+          final p = tester.renderObject<RenderParagraph>(f);
+          return p.textScaler.scale(p.text.style!.fontSize!);
+        }
+        expect(rendered(observe), greaterThanOrEqualTo(rendered(tab)));
+        expect(rendered(observe), greaterThanOrEqualTo(13));
+      }
     });
   });
 

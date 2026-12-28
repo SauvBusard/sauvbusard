@@ -15,11 +15,15 @@ class MapPopup extends StatelessWidget {
     required this.item,
     required this.onClose,
     this.own = false,
+    this.unsynced = false,
+    this.onBack,
   });
 
   final MapItem item;
   final VoidCallback onClose;
   final bool own;
+  final bool unsynced;
+  final VoidCallback? onBack;
 
   String _meta() {
     final o = item.observation;
@@ -43,6 +47,44 @@ class MapPopup extends StatelessWidget {
     final title = o == null
         ? '${t.map.popup.nest} · ${speciesLabel(item.species)}'
         : speciesLabel(item.species);
+    final scrollable = Flexible(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12, top: 4),
+              child: Text(_meta(), style: sb.text.body),
+            ),
+            if (author != null || o != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 12, top: 4),
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    if (author != null)
+                      Text(
+                        t.map.popup.by(pseudonym: author),
+                        style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                      ),
+                    if (author != null && o != null)
+                      Text(
+                        '·',
+                        style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                      ),
+                    if (o != null)
+                      Text(
+                        t.map.popup.score(score: SbFormat.decimal(o.score)),
+                        style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
     return SbCard(
       floating: true,
       qaKey: MapKeys.popup,
@@ -51,9 +93,20 @@ class MapPopup extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (onBack != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SbButton(
+                qaKey: MapKeys.popupBack,
+                label: t.map.popup.back,
+                kind: SbButtonKind.text,
+                leading: const Icon(Icons.arrow_back_rounded),
+                onPressed: onBack,
+              ),
+            ),
           Row(
             children: [
-              itemBadge(item, own: own),
+              itemBadge(item, own: own, unsynced: unsynced),
               const SizedBox(width: 12),
               Expanded(
                 child: Semantics(
@@ -77,50 +130,28 @@ class MapPopup extends StatelessWidget {
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 12, top: 4),
-            child: Text(_meta(), style: sb.text.body),
-          ),
-          if (author != null || o != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 12, top: 4),
-              child: Wrap(
-                spacing: 8,
-                children: [
-                  if (author != null)
-                    Text(
-                      t.map.popup.by(pseudonym: author),
-                      style: sb.text.bodySmall.copyWith(color: c.inkMuted),
-                    ),
-                  if (author != null && o != null)
-                    Text(
-                      '·',
-                      style: sb.text.bodySmall.copyWith(color: c.inkMuted),
-                    ),
-                  if (o != null)
-                    Text(
-                      t.map.popup.score(score: SbFormat.decimal(o.score)),
-                      style: sb.text.bodySmall.copyWith(color: c.inkMuted),
-                    ),
-                ],
-              ),
-            ),
+          scrollable,
           Padding(
             padding: const EdgeInsets.only(right: 12, top: 8),
             child: Wrap(
               spacing: 12,
               runSpacing: 8,
-              alignment: WrapAlignment.spaceBetween,
+              alignment: WrapAlignment.end,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                SbStatusPill(
-                  icon: Icons.place_outlined,
-                  label: t.map.popup.exact,
+                SbButton(
+                  qaKey: MapKeys.popupJoin,
+                  label: t.map.popup.join,
+                  kind: SbButtonKind.outline,
+                  leading: const Icon(Icons.near_me_outlined),
+                  onPressed: () => context.push(
+                    o != null ? '/join/${o.id}' : '/join/${item.id}?kind=nest',
+                  ),
                 ),
                 SbButton(
                   qaKey: MapKeys.popupOpen,
                   label: t.map.popup.open,
-                  leading: const Icon(Icons.chevron_right_rounded),
+                  kind: SbButtonKind.tonal,
                   onPressed: () => context.push(
                     o != null ? '/observations/${o.id}' : '/nests/${item.id}',
                   ),

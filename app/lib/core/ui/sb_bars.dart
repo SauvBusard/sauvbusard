@@ -367,16 +367,20 @@ class SbCaptureButton extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: ExcludeSemantics(
               child: SizedBox(
-                width: size + 20,
-                height: 18,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: 1.3,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: sb.text.labelSmall.copyWith(fontWeight: FontWeight.w600),
+                width: size + 24,
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.visible,
+                    textAlign: TextAlign.center,
+                    style: sb.text.labelSmall.copyWith(
+                      color: c.ink,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      height: 1,
                     ),
                   ),
                 ),

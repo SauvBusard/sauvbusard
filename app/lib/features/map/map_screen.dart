@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,7 +47,9 @@ const _softAnimation = AnimationsOptions(
   clusterCollapseCurve: Curves.easeOutCubic,
 );
 
-const _positionColor = Color(0xFF1D5E86);
+const _popupFraction = 0.45;
+const _popupMaxFraction = 0.6;
+const _sectorMaxTextScale = 1.3;
 
 final mapTileLayerProvider = Provider<Widget Function(Basemap)>(
   (ref) =>
@@ -69,6 +70,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   StreamSubscription<GeoFix>? _follow;
   bool _legendOpen = false;
   MapItem? _selected;
+  MapGroup? _selectedFrom;
+  LocationPermissionState _permission = LocationPermissionState.granted;
 
   Object? _markersKey;
   List<Marker> _markers = const [];
@@ -102,9 +105,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   Future<bool> _locate({required bool move}) async {
     final service = ref.read(locationServiceProvider);
-    if (await service.ensurePermission() != LocationPermissionState.granted) {
-      return false;
-    }
+    _permission = await service.ensurePermission();
+    if (_permission != LocationPermissionState.granted) return false;
     final fix = await service.current();
     if (!mounted || fix == null) return false;
     setState(() => _fix = fix);
@@ -118,9 +120,24 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         if (await _locate(move: true)) {
           if (mounted) setState(() => _mode = PositionMode.centered);
         } else if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(t.map.position.unavailable)));
+          final message = switch (_permission) {
+            LocationPermissionState.denied ||
+            LocationPermissionState.deniedForever => t.map.position.denied,
+            LocationPermissionState.serviceDisabled => t.map.position.disabled,
+            LocationPermissionState.granted => t.map.position.no_fix,
+          };
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(message),
+                action: SnackBarAction(
+                  key: const ValueKey(MapKeys.positionRetry),
+                  label: t.common.retry,
+                  onPressed: () => unawaited(_onPosition()),
+                ),
+              ),
+            );
         }
       case PositionMode.centered:
         _follow = ref.read(locationServiceProvider).watch().listen((fix) {
@@ -143,17 +160,48 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     setState(() => _mode = PositionMode.free);
   }
 
-  void _select(MapItem? item) {
+  void _select(MapItem? item, {MapGroup? from}) {
     setState(() {
       _selected = item;
+      _selectedFrom = item == null ? null : from;
       if (item != null) _legendOpen = false;
     });
+    if (item != null) _revealSelected(item);
+  }
+
+  void _revealSelected(MapItem item) {
+    if (!_mapReady) return;
+    final camera = _controller.camera;
+    final shift = camera.size.height * _popupFraction / 2;
+    final target = camera.projectAtZoom(LatLng(item.lat, item.lon));
+    _controller.move(
+      camera.unprojectAtZoom(Offset(target.dx, target.dy + shift)),
+      camera.zoom,
+    );
+  }
+
+  Future<void> _refresh() async {
+    await ref.read(remoteMapProvider.notifier).refresh();
+    if (!mounted) return;
+    final data = ref.read(mapDataProvider);
+    if (!data.fromCache) return;
+    final fetchedAt = data.fetchedAt;
+    final message = fetchedAt == null
+        ? t.map.still_offline_empty
+        : t.map.still_offline(
+            date: SbFormat.shortDate(fetchedAt.toLocal()),
+            time: SbFormat.time(fetchedAt.toLocal()),
+          );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _openLegend() {
     setState(() {
       _legendOpen = true;
       _selected = null;
+      _selectedFrom = null;
     });
     ref.read(onboardingProvider.notifier).markTask(FirstStepTask.legend);
   }
@@ -171,15 +219,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       pending: pending,
       me: me,
     );
-    if (picked != null && mounted) _select(picked);
+    if (picked != null && mounted) _select(picked, from: group);
   }
 
   List<Marker> _buildMarkers(
     VisibleMap visible,
     Set<String> pending,
     String? me,
+    String? selectedId,
+    bool sun,
   ) {
-    final key = (visible, pending, me);
+    final key = (visible, pending, me, selectedId, sun);
     if (_markersKey == key) return _markers;
     _markersKey = key;
     final groups = groupMapItems(visible);
@@ -189,11 +239,56 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           g,
           pending: pending,
           me: me,
+          selectedId: selectedId,
+          sun: sun,
           onItem: _select,
           onStack: (g) => _openStack(g, pending, me),
         ),
     ];
     return _markers;
+  }
+
+  Marker _sectorLabel(BuildContext context, MapSector s) {
+    final sb = context.sb;
+    final c = sb.colors;
+    final scaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: _sectorMaxTextScale);
+    final style = sb.text.label.copyWith(
+      color: c.primary,
+      fontWeight: FontWeight.w700,
+    );
+    final painter = TextPainter(
+      text: TextSpan(text: s.name, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width + 14;
+    final height = painter.height + 6;
+    painter.dispose();
+    return Marker(
+      point: s.labelPoint,
+      width: width,
+      height: height,
+      child: IgnorePointer(
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: _sectorMaxTextScale,
+          child: Container(
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            color: c.surface.withValues(alpha: 0.7),
+            child: Text(
+              s.name,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -208,10 +303,16 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final sb = context.sb;
     final c = sb.colors;
     final fix = _fix;
-    final markers = _buildMarkers(visible, pending, me);
+    final selected = _selected;
+    final markers = _buildMarkers(
+      visible,
+      pending,
+      me,
+      selected?.id,
+      sb.isSun,
+    );
     final fetchedAt = data.fetchedAt;
     final noCache = data.fromCache && fetchedAt == null;
-    final selected = _selected;
     final everythingEmpty = data.observations.isEmpty && data.nests.isEmpty;
 
     if (noCache && everythingEmpty) {
@@ -223,8 +324,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             illustration: SbIllustrationKind.offline,
             title: t.map.offline_empty.title,
             message: t.map.offline_empty.message,
-            actionLabel: t.map.offline_empty.observe,
-            onAction: () => context.push('/capture'),
           ),
         ),
       );
@@ -234,293 +333,334 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       observations: SbFormat.integer(visible.observations.length),
       nests: SbFormat.integer(visible.nests.length),
     );
-    final cacheLabel = !data.fromCache
-        ? null
-        : noCache
+    final loading = remote.isLoading;
+    final cached = data.fromCache;
+    final freshnessLabel = noCache
         ? t.map.no_cache
         : fetchedAt == null
         ? null
-        : t.map.cache_notice(
+        : cached
+        ? t.map.cache_notice(
             date: SbFormat.shortDate(fetchedAt.toLocal()),
             time: SbFormat.time(fetchedAt.toLocal()),
-          );
+          )
+        : t.map.fresh_notice(time: SbFormat.time(fetchedAt.toLocal()));
+    final showChip = freshnessLabel != null || loading;
+    final chipLabel = freshnessLabel ?? t.map.loading;
+    final noVisible = visible.observations.isEmpty && visible.nests.isEmpty;
+    final filteredEmpty =
+        !everythingEmpty && noVisible && filters.hasLayerFilters;
+    final trulyEmpty =
+        everythingEmpty && !loading && !remote.hasError && !noCache;
+    final showError = remote.hasError && !remote.hasValue;
 
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: QaId(
-            MapKeys.view,
-            child: FlutterMap(
-              mapController: _controller,
-              options: MapOptions(
-                initialCenter: defaultMapCenter,
-                initialZoom: 9,
-                minZoom: 3,
-                maxZoom: 19,
-                onMapReady: () {
-                  _mapReady = true;
-                  _fitTerritory();
-                },
-                backgroundColor: c.surfaceSunken,
-                onTap: (_, _) {
-                  if (_selected != null) _select(null);
-                  if (_legendOpen) _closeLegend();
-                },
-                onPositionChanged: (_, hasGesture) {
-                  if (hasGesture) _stopFollowing();
-                },
-              ),
-              children: [
-                ref.watch(mapTileLayerProvider)(filters.basemap),
-                if (filters.sectors && data.sectors.isNotEmpty)
-                  PolygonLayer(
-                    polygons: [
-                      for (final s in data.sectors)
-                        for (final ring in s.rings)
-                          Polygon(
-                            points: ring,
-                            color: c.primary.withValues(alpha: 0.12),
-                            borderColor: c.primary,
-                            borderStrokeWidth: 2,
-                          ),
-                    ],
-                  ),
-                if (filters.sectors && data.sectors.isNotEmpty)
-                  MarkerLayer(
-                    markers: [
-                      for (final s in data.sectors)
-                        if (s.name.isNotEmpty && s.rings.isNotEmpty)
-                          Marker(
-                            point: s.labelPoint,
-                            width: 160,
-                            height: 28,
-                            child: IgnorePointer(
-                              child: Center(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  color: c.surface.withValues(alpha: 0.7),
-                                  child: Text(
-                                    s.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: sb.text.label.copyWith(
-                                      color: c.primary,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                    ],
-                  ),
-                QaId(
-                  MapKeys.cluster,
-                  child: MarkerClusterLayerWidget(
-                    key: ObjectKey(markers),
-                    options: MarkerClusterLayerOptions(
-                      maxClusterRadius: 32,
-                      disableClusteringAtZoom: 17,
-                      size: const Size(clusterBox, clusterBox),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.all(40),
-                      maxZoom: 19,
-                      animationsOptions:
-                          (MediaQuery.maybeDisableAnimationsOf(context) ??
-                              false)
-                          ? _noAnimation
-                          : _softAnimation,
-                      markers: markers,
-                      builder: clusterBuilder,
-                    ),
-                  ),
+    Widget? chip;
+    if (showChip) {
+      final freshness = MapFreshnessChip(
+        label: chipLabel,
+        semanticLabel:
+            '$chipLabel. ${loading
+                ? t.map.loading
+                : cached
+                ? t.map.cache_notice_hint
+                : t.map.refresh}',
+        cached: cached,
+        loading: loading,
+        onTap: loading ? null : () => unawaited(_refresh()),
+      );
+      chip = cached ? QaId(MapKeys.cacheNotice, child: freshness) : freshness;
+    }
+
+    final box = markerBoxFor(sb.isSun);
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        children: [
+          Positioned.fill(
+            child: QaId(
+              MapKeys.view,
+              child: FlutterMap(
+                mapController: _controller,
+                options: MapOptions(
+                  initialCenter: defaultMapCenter,
+                  initialZoom: 9,
+                  minZoom: 3,
+                  maxZoom: 19,
+                  onMapReady: () {
+                    _mapReady = true;
+                    _fitTerritory();
+                  },
+                  backgroundColor: c.surfaceSunken,
+                  onTap: (_, _) {
+                    if (_selected != null) _select(null);
+                    if (_legendOpen) _closeLegend();
+                  },
+                  onPositionChanged: (_, hasGesture) {
+                    if (hasGesture) _stopFollowing();
+                  },
                 ),
-                if (fix != null) ...[
-                  if (fix.accuracyM != null)
-                    IgnorePointer(
-                      child: CircleLayer(
-                        circles: [
-                          CircleMarker(
-                            point: LatLng(fix.lat, fix.lon),
-                            radius: fix.accuracyM!,
-                            useRadiusInMeter: true,
-                            color: _positionColor.withValues(alpha: 0.12),
-                          ),
-                        ],
+                children: [
+                  ref.watch(mapTileLayerProvider)(filters.basemap),
+                  if (filters.sectors && data.sectors.isNotEmpty)
+                    PolygonLayer(
+                      polygons: [
+                        for (final s in data.sectors)
+                          for (final ring in s.rings)
+                            Polygon(
+                              points: ring,
+                              color: c.primary.withValues(alpha: 0.12),
+                              borderColor: c.primary,
+                              borderStrokeWidth: 2,
+                            ),
+                      ],
+                    ),
+                  if (filters.sectors && data.sectors.isNotEmpty)
+                    MarkerLayer(
+                      markers: [
+                        for (final s in data.sectors)
+                          if (s.name.isNotEmpty && s.rings.isNotEmpty)
+                            _sectorLabel(context, s),
+                      ],
+                    ),
+                  QaId(
+                    MapKeys.cluster,
+                    child: MarkerClusterLayerWidget(
+                      key: ObjectKey(markers),
+                      options: MarkerClusterLayerOptions(
+                        maxClusterRadius: (box + 12).round(),
+                        disableClusteringAtZoom: 17,
+                        size: Size(box, box),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.all(40),
+                        maxZoom: 19,
+                        animationsOptions:
+                            (MediaQuery.maybeDisableAnimationsOf(context) ??
+                                false)
+                            ? _noAnimation
+                            : _softAnimation,
+                        markers: markers,
+                        builder: clusterBuilder,
                       ),
                     ),
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: LatLng(fix.lat, fix.lon),
-                        width: 20,
-                        height: 20,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: _positionColor,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFFFFFFFF),
-                                width: 3,
+                  ),
+                  if (fix != null) ...[
+                    if (fix.accuracyM != null)
+                      IgnorePointer(
+                        child: CircleLayer(
+                          circles: [
+                            CircleMarker(
+                              point: LatLng(fix.lat, fix.lon),
+                              radius: fix.accuracyM!,
+                              useRadiusInMeter: true,
+                              color: c.info.withValues(alpha: 0.12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: LatLng(fix.lat, fix.lon),
+                          width: 20,
+                          height: 20,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: c.info,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: c.surface, width: 3),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
-                SimpleAttributionLayer(
-                  backgroundColor: c.surface.withValues(alpha: 0.8),
-                  builder: (context) => MediaQuery.withNoTextScaling(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      child: Text(
-                        t.map.attribution,
-                        style: sb.text.caption.copyWith(color: c.inkMuted),
+                      ],
+                    ),
+                  ],
+                  SimpleAttributionLayer(
+                    backgroundColor: c.surface.withValues(alpha: 0.8),
+                    builder: (context) => MediaQuery.withNoTextScaling(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          t.map.attribution,
+                          style: sb.text.caption.copyWith(color: c.inkMuted),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            top: 8,
+            left: 0,
+            right: 0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (chip != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Align(alignment: Alignment.topLeft, child: chip),
+                  ),
+                if (showError)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                    child: isMembershipDenial(remote.error)
+                        ? const MembersOnlyNotice(qaKey: MapKeys.membersOnly)
+                        : SbErrorState(
+                            title: t.map.load_error,
+                            retryLabel: t.common.retry,
+                            onRetry: () =>
+                                ref.read(remoteMapProvider.notifier).refresh(),
+                          ),
+                  ),
+                if (!_legendOpen && !showError && filteredEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                    child: _MapNotice(
+                      qaKey: MapKeys.filteredEmpty,
+                      title: t.map.filtered_empty.title,
+                      actionKey: MapKeys.filteredEmptyReset,
+                      actionLabel: t.map.filtered_empty.reset,
+                      onAction: () =>
+                          ref.read(mapFiltersProvider.notifier).reset(),
+                    ),
+                  ),
+                if (!_legendOpen && !showError && trulyEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                    child: _MapNotice(
+                      qaKey: MapKeys.empty,
+                      title: t.map.empty,
+                    ),
+                  ),
               ],
             ),
           ),
-        ),
-        if (remote.isLoading)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: Semantics(
-              label: t.map.loading,
-              child: LinearProgressIndicator(
-                minHeight: 3,
-                color: c.primary,
-                backgroundColor: c.primaryContainer,
+          if (_legendOpen)
+            Positioned.fill(
+              child: MapLegendPanel(
+                countText: countText,
+                onClose: _closeLegend,
               ),
             ),
-          ),
-        Positioned(
-          top: 8,
-          left: 0,
-          right: 0,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.topLeft,
-                        child: cacheLabel == null
-                            ? null
-                            : QaId(
-                                MapKeys.cacheNotice,
-                                child: MapChip(
-                                  icon: Icons.cloud_off_rounded,
-                                  tone: SbTone.info,
-                                  label: cacheLabel,
-                                  semanticLabel:
-                                      '$cacheLabel. ${t.map.cache_notice_hint}',
-                                  onTap: remote.isLoading
-                                      ? null
-                                      : () => ref
-                                            .read(remoteMapProvider.notifier)
-                                            .refresh(),
-                                ),
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (_legendOpen)
-          Positioned.fill(
-            child: MapLegendPanel(countText: countText, onClose: _closeLegend),
-          ),
-        if (remote.hasError && !remote.hasValue)
           Positioned(
             left: 8,
             right: 8,
-            top: 120,
-            child: isMembershipDenial(remote.error)
-                ? const MembersOnlyNotice(qaKey: MapKeys.membersOnly)
-                : SbErrorState(
-                    title: t.map.load_error,
-                    retryLabel: t.common.retry,
-                    onRetry: () =>
-                        ref.read(remoteMapProvider.notifier).refresh(),
-                  ),
-          ),
-        Positioned(
-          left: 8,
-          right: 8,
-          bottom: 0,
-          child: Padding(
-            padding: EdgeInsets.only(bottom: selected == null ? 28 : 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!_legendOpen && selected == null)
-                  FieldDayCard(day: SbFormat.localDay(ref.read(clockProvider).now())),
-                if (!_legendOpen)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Flexible(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: MapFilterPill(
-                            active: filters.hasLayerFilters,
-                            countText: countText,
-                            total: visible.observations.length + visible.nests.length,
-                            onTap: _openLegend,
+            bottom: 0,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: selected == null ? 28 : 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!_legendOpen && selected == null)
+                    FieldDayCard(
+                      day: SbFormat.localDay(ref.read(clockProvider).now()),
+                    ),
+                  if (!_legendOpen && selected == null)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Flexible(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: MapFilterPill(
+                              active: filters.hasLayerFilters,
+                              countText: countText,
+                              total:
+                                  visible.observations.length +
+                                  visible.nests.length,
+                              onTap: _openLegend,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 12),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const MapQuickBasemap(),
+                            const SizedBox(height: 8),
+                            MapPositionButton(mode: _mode, onTap: _onPosition),
+                          ],
+                        ),
+                      ],
+                    ),
+                  if (selected != null)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight * _popupMaxFraction,
                       ),
-                      const SizedBox(width: 12),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const MapRefreshButton(),
-                          const SizedBox(height: 8),
-                          const MapQuickBasemap(),
-                          const SizedBox(height: 8),
-                          MapPositionButton(mode: _mode, onTap: _onPosition),
-                        ],
+                      child: MapPopup(
+                        item: selected,
+                        own:
+                            selected.observation != null &&
+                            me != null &&
+                            selected.author == me,
+                        unsynced:
+                            selected.observation != null &&
+                            pending.contains(selected.id),
+                        onBack: _selectedFrom == null
+                            ? null
+                            : () {
+                                final group = _selectedFrom!;
+                                _select(null);
+                                unawaited(_openStack(group, pending, me));
+                              },
+                        onClose: () => _select(null),
                       ),
-                    ],
-                  ),
-                if (selected != null) ...[
-                  const SizedBox(height: 8),
-                  MapPopup(
-                    item: selected,
-                    own:
-                        selected.observation != null &&
-                        me != null &&
-                        selected.author == me,
-                    onClose: () => _select(null),
-                  ),
+                    ),
                 ],
-              ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MapNotice extends StatelessWidget {
+  const _MapNotice({
+    required this.qaKey,
+    required this.title,
+    this.actionKey,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String qaKey;
+  final String title;
+  final String? actionKey;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    return SbCard(
+      floating: true,
+      qaKey: qaKey,
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      child: Row(
+        children: [
+          Expanded(child: Text(title, style: sb.text.body)),
+          if (actionLabel != null) ...[
+            const SizedBox(width: 8),
+            SbButton(
+              qaKey: actionKey,
+              label: actionLabel!,
+              kind: SbButtonKind.tonal,
+              onPressed: onAction,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/map/map_cluster.dart';
 import 'package:sauvbusard/features/map/map_providers.dart';
 import 'package:sauvbusard/features/map/map_markers.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:sauvbusard/features/map/map_models.dart';
 
 import '../../core/ui/ui_test_support.dart';
@@ -50,11 +53,7 @@ void main() {
   testWidgets('stack and cluster bubbles flag nests', (tester) async {
     await pumpHarness(
       tester,
-      const MapClusterBubble(
-        count: 2,
-        distribution: {'pygargus': 2},
-        nests: 1,
-      ),
+      const MapClusterBubble(count: 2, distribution: {'pygargus': 2}, nests: 1),
       disableAnimations: true,
     );
     expect(find.byType(SbNestCup), findsOneWidget);
@@ -91,11 +90,17 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(container.read(newMarkerProvider), 'A');
-    final scale = tester.widget<Transform>(find.byType(Transform).first).transform.getMaxScaleOnAxis();
+    final scale = tester
+        .widget<Transform>(find.byType(Transform).first)
+        .transform
+        .getMaxScaleOnAxis();
     expect(scale, greaterThan(1.2));
     await tester.pump(const Duration(milliseconds: 500));
     expect(container.read(newMarkerProvider), isNull);
-    final settled = tester.widget<Transform>(find.byType(Transform).first).transform.getMaxScaleOnAxis();
+    final settled = tester
+        .widget<Transform>(find.byType(Transform).first)
+        .transform
+        .getMaxScaleOnAxis();
     expect(settled, 1);
   });
 
@@ -118,4 +123,74 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(container.read(newMarkerProvider), 'A');
   });
+
+  Marker marker(String? selectedId, {bool sun = false}) => exactMarker(
+    groupMapItems(
+      VisibleMap(observations: [obs('A', 48.1, 6.1)], nests: const []),
+    ).single,
+    pending: const {},
+    me: null,
+    onItem: (_) {},
+    onStack: (_) {},
+    selectedId: selectedId,
+    sun: sun,
+  );
+
+  test('marker hit box is 48 px, 56 px in the sun theme', () {
+    expect(marker(null).width, 48);
+    expect(marker(null).height, 48);
+    expect(marker(null, sun: true).width, 56);
+    expect(marker(null, sun: true).height, 56);
+    expect(markerBoxFor(false), 48);
+    expect(markerBoxFor(true), 56);
+  });
+
+  testWidgets('the selected marker shows a ring and says it is selected', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpHarness(
+      tester,
+      ProviderScope(child: marker('A').child),
+      disableAnimations: true,
+    );
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel(RegExp('Busard')))
+          .flagsCollection
+          .isSelected,
+      Tristate.isTrue,
+    );
+    final ring = tester.getSize(find.byType(SbMapGlyph).first);
+    expect(ring.width, markerGlyph);
+    await pumpHarness(
+      tester,
+      ProviderScope(child: marker('other').child),
+      disableAnimations: true,
+    );
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel(RegExp('Busard')))
+          .flagsCollection
+          .isSelected,
+      Tristate.isFalse,
+    );
+    handle.dispose();
+  });
+
+  testWidgets(
+    'the cluster count is at least 13 px and bubbles at least 36 px',
+    (tester) async {
+      for (final count in [5, 50, 500, 5000]) {
+        await pumpHarness(
+          tester,
+          MapClusterBubble(count: count, distribution: const {'pygargus': 1}),
+          disableAnimations: true,
+        );
+        final text = tester.widget<Text>(find.byType(Text));
+        expect(text.style!.fontSize, greaterThanOrEqualTo(13));
+        expect(MapClusterBubble.sizeFor(count), inInclusiveRange(36, 48));
+      }
+    },
+  );
 }

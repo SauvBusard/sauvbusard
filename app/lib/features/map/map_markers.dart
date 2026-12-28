@@ -12,9 +12,34 @@ import 'map_keys.dart';
 import 'map_models.dart';
 import 'map_providers.dart';
 
-const markerBox = 44.0;
-const clusterBox = 44.0;
-const markerGlyph = 30.0;
+const markerBox = 48.0;
+const clusterBox = 48.0;
+const markerGlyph = 36.0;
+
+double markerBoxFor(bool sun) => sun ? 56.0 : 48.0;
+
+class _SelectedRing extends StatelessWidget {
+  const _SelectedRing({required this.size, required this.child});
+
+  final double size;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sb.colors;
+    return Container(
+      width: size + 8,
+      height: size + 8,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: c.ink, width: 3),
+        boxShadow: [BoxShadow(color: c.surface, spreadRadius: 2)],
+      ),
+      child: child,
+    );
+  }
+}
 
 @immutable
 class MapItem {
@@ -141,14 +166,22 @@ Widget itemMarkerGlyph(
   );
 }
 
+Widget _ringed(bool selected, double size, Widget child) =>
+    selected ? _SelectedRing(size: size, child: child) : child;
+
 Marker exactMarker(
   MapGroup group, {
   required Set<String> pending,
   required String? me,
   required MapItemTap onItem,
   required MapGroupTap onStack,
+  String? selectedId,
+  bool sun = false,
 }) {
   final distribution = group.distribution;
+  final box = markerBoxFor(sun);
+  final selected =
+      selectedId != null && group.items.any((i) => i.id == selectedId);
   if (group.items.length > 1) {
     final nests = group.nestCount;
     final label = nests == 0
@@ -164,22 +197,27 @@ Marker exactMarker(
         nests: nests,
       ),
       point: group.point,
-      width: clusterBox,
-      height: clusterBox,
+      width: box,
+      height: box,
       child: QaId(
         MapKeys.marker('stack.${group.items.first.id}'),
         child: Semantics(
           button: true,
+          selected: selected,
           label: label,
           excludeSemantics: true,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => onStack(group),
             child: Center(
-              child: MapClusterBubble(
-                count: group.items.length,
-                distribution: distribution,
-                nests: nests,
+              child: _ringed(
+                selected,
+                MapClusterBubble.sizeFor(group.items.length),
+                MapClusterBubble(
+                  count: group.items.length,
+                  distribution: distribution,
+                  nests: nests,
+                ),
               ),
             ),
           ),
@@ -190,30 +228,31 @@ Marker exactMarker(
   final item = group.items.single;
   final o = item.observation;
   return Marker(
-    key: MapMarkerKey(
-      item.id,
-      distribution,
-      nests: item.nest != null ? 1 : 0,
-    ),
+    key: MapMarkerKey(item.id, distribution, nests: item.nest != null ? 1 : 0),
     point: group.point,
-    width: markerBox,
-    height: markerBox,
+    width: box,
+    height: box,
     child: QaId(
       MapKeys.marker(item.id),
       child: Semantics(
         button: true,
+        selected: selected,
         label: itemSemanticLabel(item),
         excludeSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => onItem(item),
           child: Center(
-            child: PulseOnce(
-              id: item.id,
-              child: itemMarkerGlyph(
-                item,
-                own: o != null && me != null && o.authorPseudonym == me,
-                unsynced: o != null && pending.contains(o.id),
+            child: _ringed(
+              selected,
+              markerGlyph,
+              PulseOnce(
+                id: item.id,
+                child: itemMarkerGlyph(
+                  item,
+                  own: o != null && me != null && o.authorPseudonym == me,
+                  unsynced: o != null && pending.contains(o.id),
+                ),
               ),
             ),
           ),

@@ -25,7 +25,7 @@ void main() {
 
     await qaStep(tester, 'P20.01', 'Alice : NEST_BRUNO sur la carte', () async {
       await selectMarkerOnMap(tester, ids['NEST_BRUNO']!, brunoPoint, zoom: 16);
-      await expectTextIn(tester, 'map.popup', contains('exacte'));
+      expect(textIn(tester, 'map.popup'), isNot(contains('exacte')));
     });
 
     await qaStep(tester, 'P20.02', 'Alice : la fiche', () async {
