@@ -19,7 +19,8 @@ abstract final class CaptureKeys {
   static const countInc = 'capture.count.inc';
   static const countDec = 'capture.count.dec';
   static const notes = 'capture.notes';
-  static const sensitiveHint = 'capture.sensitive_hint';
+  static const nestLikelyHint = 'capture.nest_likely_hint';
+  static const nestLikelyAction = 'capture.nest_likely_action';
   static const photoAdd = 'capture.photo.add';
   static const photoSourceCamera = 'capture.photo.source.camera';
   static const photoSourceGallery = 'capture.photo.source.gallery';
@@ -44,6 +45,10 @@ abstract final class CaptureKeys {
   static const photoBusy = 'capture.photo.busy';
   static const photoBusyRemove = 'capture.photo.busy.remove';
   static const close = 'capture.close';
+  static const draftNotice = 'capture.draft.notice';
+  static const draftDiscard = 'capture.draft.discard';
+  static const draftDiscardConfirm = 'capture.draft.discard_confirm';
+  static const draftKeep = 'capture.draft.keep';
   static const photoError = 'capture.photo.error';
 
   static String photoThumb(int i) => 'capture.photo.thumb.$i';

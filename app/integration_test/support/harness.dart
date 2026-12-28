@@ -539,6 +539,15 @@ Future<void> pickDate(WidgetTester tester, String key, String ddMmYyyy) async {
     of: find.byType(DatePickerDialog),
     matching: find.byType(TextField),
   );
+  if (field.evaluate().isEmpty) {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DatePickerDialog),
+        matching: find.byIcon(Icons.edit_outlined),
+      ),
+    );
+    await waitFor(tester, field);
+  }
   await tester.enterText(field.first, ddMmYyyy);
   await tester.pump(const Duration(milliseconds: 200));
   await tester.tap(find.text('OK'));

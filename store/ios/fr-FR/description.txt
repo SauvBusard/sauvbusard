@@ -11,7 +11,7 @@ COMPTE PAR PSEUDONYME
 
 SAISIE SUR LE TERRAIN
 • Enregistrez une observation en quelques gestes : espèce, sexe et âge, comportement (indices de reproduction), marquage, plumage sombre (mélanique), effectif, notes.
-• Un nid trouvé ? « Créer une fiche nid » l'ouvre déjà rempli (espèce, position, date).
+• Un nid trouvé ? « Créer une fiche de nid » l'ouvre déjà rempli (espèce, position, date).
 • Position par GPS ou en déplaçant un point sur la carte.
 • Ajoutez des photos et de courtes vidéos silencieuses (30 secondes), depuis l'appareil ou la galerie.
 • Hors ligne, tout est enregistré sur l'appareil puis envoyé automatiquement au retour du réseau.

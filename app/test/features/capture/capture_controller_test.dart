@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sauvbusard/core/auth/session.dart';
+import 'package:sauvbusard/core/api/models.dart';
 import 'package:sauvbusard/core/db/app_prefs.dart';
 import 'package:sauvbusard/core/db/daos.dart';
 import 'package:sauvbusard/core/db/database.dart';
@@ -214,5 +216,105 @@ void main() {
     expect(row.count, 2);
     expect(row.authorId, testUser.id);
     expect(await db.outboxDao.count(), 1);
+  });
+
+  test('the draft is dropped when another account signs in', () async {
+    final container = _container(db);
+    await _ready(container);
+    final controller = container.read(captureFormProvider(null).notifier);
+    controller.setNotes('Notes du premier compte');
+    expect(
+      container.read(captureFormProvider(null)).notes,
+      'Notes du premier compte',
+    );
+
+    container.read(sessionProvider.notifier).state = const SessionSignedIn(
+      Me(
+        id: '018f0000-0000-7000-8000-000000000002',
+        pseudonym: 'obs_bruno',
+        displayName: null,
+        role: 'observer',
+        locale: 'fr',
+        createdAt: null,
+        coordinatorSectorIds: [],
+        acceptedPrivacyPolicyVersion: '2026-12-01',
+        consentRequired: false,
+      ),
+    );
+    final s = await _ready(container);
+
+    expect(s.notes, isEmpty);
+  });
+
+  test('the draft is dropped on sign-out', () async {
+    final container = _container(db);
+    await _ready(container);
+    container.read(captureFormProvider(null).notifier).setNotes('Brouillon');
+
+    container.read(sessionProvider.notifier).state = const SessionSignedOut();
+    final s = await _ready(container);
+
+    expect(s.notes, isEmpty);
+  });
+
+  Future<CaptureFormState> settled(ProviderContainer container) async {
+    for (var i = 0; i < 50; i++) {
+      final s = container.read(captureFormProvider(null));
+      if (!s.loading && s.gps != GpsStatus.locating) return s;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    throw StateError('form not ready');
+  }
+
+  test('closing an untouched form starts the next one afresh', () async {
+    final container = _container(db);
+    final sub = container.listen(captureFormProvider(null), (_, _) {});
+    final first = await settled(container);
+    container.read(captureFormProvider(null).notifier).releaseIfClean();
+    sub.close();
+    await container.pump();
+
+    final again = container.listen(captureFormProvider(null), (_, _) {});
+    addTearDown(again.close);
+    final next = await settled(container);
+    expect(next.id, isNot(first.id));
+  });
+
+  test('closing a touched form keeps it as a draft', () async {
+    final container = _container(db);
+    final sub = container.listen(captureFormProvider(null), (_, _) {});
+    final first = await settled(container);
+    final controller = container.read(captureFormProvider(null).notifier);
+    controller.setNotes('Brouillon');
+    controller.releaseIfClean();
+    sub.close();
+    await container.pump();
+
+    final again = container.listen(captureFormProvider(null), (_, _) {});
+    addTearDown(again.close);
+    final next = await settled(container);
+    expect(next.id, first.id);
+    expect(next.notes, 'Brouillon');
+  });
+
+  test('values filled by the long press are a starting point, not a draft', () async {
+    final first = _container(db);
+    final saved = await _ready(first);
+    first.read(captureFormProvider(null).notifier)
+      ..setSpecies('cyaneus')
+      ..setSex('female');
+    await first.read(captureFormProvider(null).notifier).save();
+    expect(saved.id, isNotEmpty);
+
+    final container = _container(db);
+    await _ready(container);
+    final controller = container.read(captureFormProvider(null).notifier);
+    controller.applyLastChoices(asStart: true);
+    expect(container.read(captureFormProvider(null)).species, 'cyaneus');
+    expect(controller.isDirty, isFalse);
+
+    controller.applyLastChoices();
+    controller.setNotes('Vu');
+    expect(controller.isDirty, isTrue);
   });
 }

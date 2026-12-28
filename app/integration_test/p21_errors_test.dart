@@ -81,6 +81,15 @@ void main() {
       );
       await tapQa(tester, 'capture.close');
       await waitFor(tester, byQa('shell.nav.map'));
+      await tapQa(tester, 'capture.fab');
+      await waitFor(tester, byQa('capture.draft.notice'));
+      expect(fieldValue(tester, 'capture.wing_tag_code'), 'R12');
+      await tapQa(tester, 'capture.draft.discard');
+      await tapQa(tester, 'capture.draft.discard_confirm');
+      await waitGone(tester, byQa('capture.draft.notice'));
+      await expectTextIn(tester, 'capture.validation_error', isNot(contains('futur')));
+      await tapQa(tester, 'capture.close');
+      await waitFor(tester, byQa('shell.nav.map'));
     });
 
     await qaStep(tester, 'P21.06', 'Jeton d\'accès expiré : Mes saisies reste affiché', () async {
