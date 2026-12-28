@@ -1307,6 +1307,7 @@ Projets Playwright : `web` (serveur réel et snapshot du seed, étiquette `@web`
 | P59 | `server/tests/push_devices.rs` | `cargo test` (serveur) | automatisé ; faux APNs HTTP/2, faux FCM et faux point de jetons OAuth sur `127.0.0.1` |
 | P85 | `server/tests/notifications.rs` | `cargo test` (serveur) | automatisé ; mêmes faux services (`server/tests/common/`) |
 | P86 | `server/tests/registration_identity.rs` | `cargo test` (serveur) | automatisé |
+| P87 | `server/tests/auth.rs`, `history.rs`, `membership_card.rs`, `stats_expected.rs` | `cargo test` (serveur) | automatisé |
 | P63 | `p63_national_export.spec.ts` | `web-mock` (étapes 1 à 4), `web` (étapes 10 à 12) | automatisé ; le serveur réel utilise le modèle livré avec lui |
 | P69 | `p69_field_days.spec.ts` | `web` (étapes 1 à 16), `web-mock` (étapes 1 à 9, 20 à 22) | automatisé |
 | P56 | `p56_onboarding.spec.ts` | `web-mock` | automatisé ; `mock.hold` retient une réponse jusqu'à sa libération (étape 9) ; option `onboarding: true` du harnais ; une étape de la visite dont la cible manque (codes de secours quand la 2FA est inactive) est sautée par conception |
@@ -1669,6 +1670,17 @@ Décision du propriétaire du 2026-12-26 (`reference.md` « Identité de l'inscr
 | 8 | Base à la migration `0028` (compte, événement `token_write`), migration jusqu'à la dernière | Identité nulle pour l'ancien compte, événement gardé avec ses colonnes ; `registration_resubmitted` accepté ; e-mail en double (casse différente) et prénom de 65 caractères refusés par la base | `migration_0029_keeps_accounts_and_security_events` |
 | 9 | Carte d'adhérent envoyée par un compte refusé | 403 `account_rejected` (renvoyer d'abord la demande) | `server/tests/membership_card.rs` `refused_uploads_write_nothing` |
 
+### P87 Correctifs de l'audit de sécurité du 2026-12-28 — serveur
+
+Une étape par défaut confirmé ; chacune échoue sans le correctif. Tests serveur cités dans la colonne testid.
+
+| # | Action | Attendu | testid |
+|---|---|---|---|
+| 1 | `POST /auth/login` avec un identifiant de 200 000 caractères | 401 `invalid_credentials` ; aucun compteur d'échecs gardé en mémoire pour cet identifiant | `server/tests/auth.rs` `an_oversized_login_is_refused_without_holding_a_lock_key` |
+| 2 | Photo mise en corbeille par la modération (`trash`) ; manageur de données en session 2FA : `POST /photos/{id}/versions/1/restore` ; puis même requête par l'admin 2FA | Manageur : 403 `forbidden`, photo toujours en corbeille ; admin : 200, photo remise en ligne | `server/tests/history.rs` `a_revert_cannot_undo_a_moderation_takedown_except_by_an_admin` |
+| 3 | Plafond `MEDIA_STORAGE_MAX_BYTES` rempli par la carte d'un compte en attente ; autre compte en attente envoie sa carte ; membre actif envoie une photo | Carte : 507 `storage_full` (budget des comptes non validés : 1/20 du plafond) ; photo du membre : 201 | `server/tests/membership_card.rs` `cards_of_unapproved_accounts_cannot_fill_the_members_storage` |
+| 4 | `GET /stats/summary?territory=all&departement=54&region=44`, cache vidé, puis `…&departement=54%26region=44`, puis la première requête | La deuxième requête a sa propre entrée de cache : la première rend les mêmes totaux qu'avant | `server/tests/stats_expected.rs` `a_value_holding_a_separator_does_not_share_another_query_cache_entry` |
+
 ## 2. Clés transverses
 
 `shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `file.saved`, `file.save_failed`, `file.save_failed.retry`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
@@ -1685,7 +1697,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Fonctionnalité | Scénarios |
 |---|---|
 | Inscription, consentement, politique versionnée | P01, P02, P36 |
-| Connexion, déconnexion, erreurs d'auth | P01, P02, P21, P36 |
+| Connexion, déconnexion, erreurs d'auth | P01, P02, P21, P36, P87 |
 | Rafraîchissement et expiration de session (web : 24 h, « Rester connecté » 30 jours) | P21, P36 |
 | Point GPS | P03, P09 |
 | Point choisi ou déplacé sur la carte | P05, P21 |
@@ -1714,7 +1726,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Contrôles de cohérence | P12 |
 | Formulaire de nid : barre de sauts, champs de date, aide à l'âge hors table | P12 (14b) |
 | Commune, code postal, département, région et lieu-dit remplis hors ligne depuis la position, commune corrigée par nom ou code postal (jamais par code INSEE, sauf dépli pour une commune inconnue), saisie de l'utilisateur gardée, « Remplir depuis la position », code local proposé, hors zone et recherche en ligne sur demande | P12 (1b), P39 (15, 15b) |
-| Statistiques | P14 |
+| Statistiques | P14, P87 |
 | Export PNG (app) | P14 |
 | Export CSV (app) | P15 |
 | Cache hors ligne carte et stats | P06, P14 |
@@ -1763,7 +1775,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Signalement : observation, nid, photo, vidéo, profil ; motifs, commentaire, unicité, limite, hors ligne, Mes signalements | P33 |
 | Mise en retrait automatique à 3 signalements | P33, P34 |
 | Masquage : effets, discrétion, autres appareils, hors ligne, levée | P33 |
-| Modération : file, compteurs, sans suite, corbeille, suspension, journal, restauration admin, téléphone | P33, P34 |
+| Modération : file, compteurs, sans suite, corbeille, suspension, journal, restauration admin (aussi par retour arrière), téléphone | P33, P34, P87 |
 | Modération dans l'app : file des groupes ouverts, détail des signalements, sans suite, suspension, corbeille refusée pour un profil, groupes traités, compteur de l'accueil | P70 |
 | Web : accueil public, navigation, barre latérale, fil d'Ariane, palette, raccourcis | P35 |
 | Web : session à cookie de tous les rôles, 2FA, rechargement (dont pendant un rafraîchissement), plusieurs onglets, CSRF, écrans bloquants, inscription, récupération, « Rester connecté », actualisation admin des données, modification et corbeille du contenu d'autrui par un admin (2FA exigée) | P36 |

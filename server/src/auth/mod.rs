@@ -33,7 +33,7 @@ use std::time::Duration;
 
 pub fn valid_pseudonym(s: &str) -> bool {
     let n = s.chars().count();
-    (3..=32).contains(&n)
+    (3..=PSEUDONYM_MAX).contains(&n)
         && s.chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
 }
@@ -42,6 +42,7 @@ pub fn valid_password(s: &str) -> bool {
     (10..=128).contains(&s.chars().count())
 }
 
+pub const PSEUDONYM_MAX: usize = 32;
 pub const NAME_MAX: usize = 64;
 pub const EMAIL_MAX: usize = 254;
 
@@ -468,6 +469,10 @@ pub async fn login(
         check_web_request(&state, &headers)?;
     }
     let login = req.login.trim();
+    if login.chars().count() > PSEUDONYM_MAX {
+        let _ = password::hash(req.password).await;
+        return Err(ApiError::unauthorized("invalid_credentials"));
+    }
     let account_key = format!("login-fail:{}", login.to_lowercase());
     if let Some(wait) = state
         .limiter

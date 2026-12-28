@@ -1121,3 +1121,47 @@ async fn token_writes_and_admin_edits_are_attributed_to_their_author() {
     assert_ne!(top["via"], "system");
     assert_eq!(open_contexts(&app).await, 0);
 }
+
+#[tokio::test]
+async fn a_revert_cannot_undo_a_moderation_takedown_except_by_an_admin() {
+    let app = TestApp::seeded().await;
+    app.insert_photo(common::PHOTO_BOB, Some(OBS_BOB), None, BOB)
+        .await;
+    let (s, _) = app.report_from(COORD, 1, "photo", common::PHOTO_BOB).await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, _) = app.resolve("photo", common::PHOTO_BOB, "trash").await;
+    assert_eq!(s, StatusCode::OK);
+    let path = format!("/photos/{}", common::PHOTO_BOB);
+    let current = versions(&app, &path, ADMIN).await["current_version"]
+        .as_i64()
+        .unwrap();
+
+    sqlx::query("UPDATE users SET role = 'data_manager', totp_secret = 'secret', totp_enabled_at = '2026-01-01T00:00:00.000Z' WHERE id = ?")
+        .bind(ALICE)
+        .execute(&app.state.pool)
+        .await
+        .expect("grade");
+    let dm = sauvbusard_server::auth::token::issue_access(
+        common::SECRET.as_bytes(),
+        ALICE,
+        "data_manager",
+        true,
+        "",
+        900,
+    )
+    .expect("token");
+    let (s, v) = revert(&app, &path, 1, Some(current), ALICE, Some(dm)).await;
+    assert_eq!(
+        (s, v["code"].clone()),
+        (StatusCode::FORBIDDEN, json!("forbidden"))
+    );
+    let trashed = format!(
+        "SELECT COUNT(*) FROM photos WHERE id = '{}' AND deleted_at IS NOT NULL",
+        common::PHOTO_BOB
+    );
+    assert_eq!(app.count(&trashed).await, 1);
+
+    let (s, v) = revert(&app, &path, 1, Some(current), ADMIN, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(app.count(&trashed).await, 0);
+}

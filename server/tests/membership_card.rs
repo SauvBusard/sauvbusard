@@ -1259,3 +1259,49 @@ async fn the_seed_loads_cards_with_their_verifier() {
     .unwrap();
     assert_eq!(verified_by, "seed_admin");
 }
+
+#[tokio::test]
+async fn cards_of_unapproved_accounts_cannot_fill_the_members_storage() {
+    let cap: u64 = 50_000_000;
+    let app = TestApp::with_args(&[
+        "--registration-requires-membership-card",
+        "true",
+        "--media-storage-max-bytes",
+        &cap.to_string(),
+    ])
+    .await;
+    app.seed().await;
+    let first = signup(&app, "carte_a").await;
+    send_card(&app, &first).await;
+    sqlx::query("UPDATE users SET membership_card_bytes = ? WHERE id = ?")
+        .bind(cap as i64)
+        .bind(&first.id)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+
+    let second = signup(&app, "carte_b").await;
+    let (s, _, v) = upload(&app, &second.token, &card_jpeg(320, 200)).await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::INSUFFICIENT_STORAGE, Some("storage_full"))
+    );
+
+    let (ct, body) = multipart(
+        &[("id", &uid(9100)), ("observation_id", OBS_PLAIN)],
+        &[
+            ("file", common::media::PHOTO),
+            ("thumb", common::media::THUMB),
+        ],
+    );
+    let r = app
+        .call(
+            Method::POST,
+            "/api/v1/photos",
+            Some(ALICE),
+            &[("content-type", ct)],
+            body,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.json());
+}

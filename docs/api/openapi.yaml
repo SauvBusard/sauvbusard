@@ -451,7 +451,8 @@ paths:
         status). The device has encoded the image like a photo (jpegli, long side <= 2048, short side >= 64, <= 1 572 864 bytes, no EXIF); the server
         validates and sanitises it with the photo rules of POST /photos (role "image", no thumbnail), refusing with the same media codes, and writes nothing
         before validation succeeds. HTTP body limit 2 MiB (413 `payload_too_large`). 10 uploads per account per hour (429 `rate_limited`). Counted in
-        MEDIA_STORAGE_MAX_BYTES (507 `storage_full`), not in the per-user photo quota.
+        MEDIA_STORAGE_MAX_BYTES (507 `storage_full`), not in the per-user photo quota; cards of pending or rejected accounts
+        use their own budget of 1/20 of MEDIA_STORAGE_MAX_BYTES and do not count against photo and video uploads.
         On success the file is stored under a new random key, `state` becomes `submitted` (`submitted_at` = now, `resubmit_reason` = null) whatever the
         account status (an active account stays active), and the previous file, if any, is deleted. Response: the caller's `MembershipCard`.
         Never queued offline by clients.
@@ -1560,6 +1561,7 @@ paths:
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
         409 `version_is_current` when version `n` already equals the current content.
+        403 `forbidden` when the revert would bring back content trashed by moderation and the caller is not an admin.
       parameters:
         - name: If-Match
           in: header
@@ -1635,6 +1637,7 @@ paths:
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
         409 `version_is_current` when version `n` already equals the current content.
+        403 `forbidden` when the revert would bring back content trashed by moderation and the caller is not an admin.
       parameters:
         - name: If-Match
           in: header
@@ -1710,6 +1713,7 @@ paths:
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
         409 `version_is_current` when version `n` already equals the current content.
+        403 `forbidden` when the revert would bring back content trashed by moderation and the caller is not an admin.
       parameters:
         - name: If-Match
           in: header
@@ -1785,6 +1789,7 @@ paths:
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
         409 `version_is_current` when version `n` already equals the current content.
+        403 `forbidden` when the revert would bring back content trashed by moderation and the caller is not an admin.
       parameters:
         - name: If-Match
           in: header
@@ -1934,6 +1939,7 @@ paths:
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
         409 `version_is_current` when version `n` already equals the current content.
+        403 `forbidden` when the revert would bring back content trashed by moderation and the caller is not an admin.
       parameters:
         - name: If-Match
           in: header
@@ -2009,6 +2015,7 @@ paths:
         fields (département, région, secteur) are recomputed, the national nest code and the author are kept. A nest restored from the
         trash brings back its children, a nest sent back to the trash takes them along. Writes `admin_events` `content_reverted`.
         409 `version_is_current` when version `n` already equals the current content.
+        403 `forbidden` when the revert would bring back content trashed by moderation and the caller is not an admin.
       parameters:
         - name: If-Match
           in: header

@@ -499,3 +499,30 @@ async fn refresh_replay_within_grace_keeps_family_and_later_replay_revokes() {
         (StatusCode::UNAUTHORIZED, Some("refresh_reused"))
     );
 }
+
+#[tokio::test]
+async fn an_oversized_login_is_refused_without_holding_a_lock_key() {
+    let app = TestApp::new().await;
+    let login = "x".repeat(200_000);
+    let (s, _, v) = app
+        .anon(
+            Method::POST,
+            "/auth/login",
+            Some(json!({"login": login, "password": "wrong-password-1"})),
+        )
+        .await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::UNAUTHORIZED, Some("invalid_credentials"))
+    );
+    assert!(
+        app.state
+            .limiter
+            .blocked(
+                &format!("login-fail:{login}"),
+                1,
+                std::time::Duration::from_secs(900)
+            )
+            .is_none()
+    );
+}
