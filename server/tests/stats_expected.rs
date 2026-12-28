@@ -196,3 +196,17 @@ async fn empty_database_returns_empty_collections_and_null_rates() {
     let effort = fetch(&app, "/stats/effort").await;
     assert!(effort["totals"]["observations_per_observer_day"].is_null());
 }
+
+#[tokio::test]
+async fn a_value_holding_a_separator_does_not_share_another_query_cache_entry() {
+    let app = qa_app().await;
+    let legit = "/stats/summary?territory=all&departement=54&region=44";
+    sauvbusard_server::stats::clear_cache();
+    let clean = fetch(&app, legit).await;
+    sauvbusard_server::stats::clear_cache();
+    let (_, _, crafted) = app
+        .member_get("/stats/summary?territory=all&departement=54%26region=44")
+        .await;
+    assert_ne!(crafted, clean);
+    assert_eq!(fetch(&app, legit).await, clean);
+}

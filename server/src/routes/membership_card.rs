@@ -1,5 +1,5 @@
 use super::admin_users::{load_user, not_on_oneself};
-use super::media_common::{check_storage, read_form};
+use super::media_common::{check_storage, check_unapproved_card_storage, read_form};
 use crate::app::AppState;
 use crate::auth::accounts::{admin_event, card_request_event, remove_card};
 use crate::auth::extract::{ApiJson, AuthUser, MeUser};
@@ -128,7 +128,11 @@ pub async fn put_mine(
     .await?;
     expected(&status, &card_state)?;
     let len = clean.bytes.len();
-    check_storage(&mut tx, &state, len as u64).await?;
+    if status == "active" {
+        check_storage(&mut tx, &state, len as u64).await?;
+    } else {
+        check_unapproved_card_storage(&mut tx, &state, len as u64).await?;
+    }
     let key = membership_card_key();
     state
         .photos
