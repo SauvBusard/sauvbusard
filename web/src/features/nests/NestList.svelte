@@ -2,7 +2,8 @@
   import DownloadIcon from '@lucide/svelte/icons/download';
   import { untrack } from 'svelte';
   import { openPanel, panel } from '../../app/panel';
-  import { navigate } from '../../app/router.svelte';
+  import { href, navigate } from '../../app/router.svelte';
+  import { TID as WS } from '../workspace/testids';
   import { exportDisabledReason, exportFileName } from '../../lib/export/filename';
   import { downloadText } from '../../lib/export/download';
   import { session } from '../../lib/session/index.svelte';
@@ -104,7 +105,6 @@
     activeId = req.id;
     if (req.full) navigate(`/nids/${req.id}`);
     else {
-      if (embedded) setSelection([`n:${req.id}`]);
       openPanel({ kind: 'nest', id: req.id });
     }
   }
@@ -227,7 +227,9 @@
             {#snippet action()}<Button size="sm" onclick={clearFilters}>Effacer les filtres</Button>{/snippet}
           </EmptyState>
         {:else}
-          <EmptyState inset testid={emptyTestid} title="Aucun nid" text="Les nids enregistrés apparaîtront ici." />
+          <EmptyState inset testid={emptyTestid} title="Aucun nid" text="Les nids enregistrés apparaîtront ici.">
+            {#snippet action()}<Button variant="primary" size="sm" href={href('/nids/nouveau')} testid={WS.emptyCreate}>Nouveau nid</Button>{/snippet}
+          </EmptyState>
         {/if}
       {/snippet}
       {#snippet toolbarEnd()}

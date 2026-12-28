@@ -66,6 +66,9 @@
     color: var(--text-muted);
   }
   .action {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
     margin-top: var(--space-2);
   }
 </style>

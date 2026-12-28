@@ -242,13 +242,11 @@
     border: 0;
   }
   fieldset.card {
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-4) var(--space-4);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
+    gap: var(--space-3);
   }
   fieldset.card legend {
-    padding: 0 var(--space-1);
+    padding: 0;
+    margin-bottom: var(--space-2);
     font: var(--title-sm);
   }
   .label {

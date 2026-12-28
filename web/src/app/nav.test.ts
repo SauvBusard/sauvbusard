@@ -86,4 +86,19 @@ describe('sidebar navigation', () => {
     expect(signedIn.groups[1]!.items[0]).toMatchObject({ label: 'Mes marques', testid: 'sidebar.view.v1', active: true });
     expect(buildNav(routes, { ...ctx(null), views }).groups.some((g) => g.id === 'views')).toBe(false);
   });
+
+  it('collapses the analysis group by default on admin routes only', () => {
+    const admin = buildNav(routes, { ...ctx(me('admin')), path: '/admin' });
+    expect(admin.groups.find((g) => g.id === 'analysis')!.defaultCollapsed).toBe(true);
+    expect(admin.groups.find((g) => g.id === 'admin')!.defaultCollapsed).toBe(false);
+    expect(buildNav(routes, ctx(me('admin'))).groups.find((g) => g.id === 'analysis')!.defaultCollapsed).toBe(false);
+  });
+
+  it('gives the personal trash a neutral count', () => {
+    const trash = r('/corbeille', 'user', 'footer', { nav: { group: 'footer', icon, order: 1, testid: 't', count: 'trash' } });
+    const approvals = r('/admin/validations', 'admin', 'admin', { nav: { group: 'admin', icon, order: 1, testid: 'a', count: 'approvals' } });
+    const nav = buildNav([trash, approvals], { ...ctx(me('admin')), counts: { trash: 3, approvals: 2 } });
+    expect(nav.footer[0]).toMatchObject({ count: 3, tone: 'neutral' });
+    expect(nav.groups[0]!.items[0]).toMatchObject({ count: 2, tone: undefined });
+  });
 });

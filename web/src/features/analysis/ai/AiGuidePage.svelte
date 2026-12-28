@@ -7,7 +7,6 @@
   import { config } from '../../../app/config';
   import SnapshotBadge from '../../../lib/opendata/SnapshotBadge.svelte';
   import { snapshot } from '../../../lib/opendata/snapshot.svelte';
-  import Banner from '../../../lib/ui/Banner.svelte';
   import Button from '../../../lib/ui/Button.svelte';
   import ErrorState from '../../../lib/ui/ErrorState.svelte';
   import Skeleton from '../../../lib/ui/Skeleton.svelte';
@@ -64,8 +63,6 @@
     <SnapshotBadge testid={TID.snapshotDate} />
   </header>
 
-  <Banner tone="warning" testid={TID.privacy}>{AI_NOTICE} Ces données sont réservées à la conservation des busards : ne cherchez jamais à localiser un nid.</Banner>
-
   {#if failed}
     <ErrorState title="Guide indisponible" message="Le guide n’a pas pu être chargé. Vérifiez votre connexion puis réessayez." onretry={load} testid={TID.error} />
   {:else}
@@ -85,7 +82,7 @@
         <div class="actions">
           <Button icon={ClipboardCopyIcon} disabled={!data} testid={TID.copyContext} onclick={copyContext}>Copier le contexte + ma question</Button>
         </div>
-        <p class="notice"><ShieldAlertIcon size={14} strokeWidth={1.75} aria-hidden="true" />{AI_NOTICE}</p>
+        <p class="notice" data-testid={TID.privacy}><ShieldAlertIcon size={14} strokeWidth={1.75} aria-hidden="true" />{AI_NOTICE} Ces données sont réservées à la conservation des busards : ne cherchez jamais à localiser un nid.</p>
       </li>
       <li class="card">
         <span class="num" aria-hidden="true">3</span>
@@ -193,6 +190,8 @@
     gap: var(--space-4);
   }
   .titles {
+    flex: 1;
+    min-width: 0;
     display: grid;
     gap: var(--space-1);
     max-width: 760px;
@@ -225,8 +224,9 @@
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    color: var(--text);
     font: 600 0.8125rem/1 var(--font-sans);
   }
   .actions {

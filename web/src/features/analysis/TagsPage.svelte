@@ -74,7 +74,7 @@
       firstColumn: 'Espèce et saison',
       items: rateItems(sex.rows.map((r) => ({ key: `${r.species}-${r.year}`, label: `${codeLabel('species', r.species)} ${r.year}`, k: r.k, n: r.n }))),
       names: { k: 'Femelles', n: 'Poussins sexés (n)', rate: 'Part de femelles' },
-      xLabel: 'Part de femelles, intervalle de Wilson à 95 %',
+      xLabel: 'Part de femelles, avec marge d’incertitude',
     }),
   );
   const melSpec = $derived(
@@ -84,7 +84,7 @@
       firstColumn: byDepartement ? 'Département' : 'Région',
       items: rateItems(mel.rows.map((r) => ({ key: r.key, label: byDepartement ? departementLabel(r.key) : (cat?.regions.find((o) => o.value === r.key)?.label ?? r.key), k: r.k, n: r.n }))),
       names: { k: 'Mélaniques', n: 'Observations (n)', rate: 'Part de mélaniques' },
-      xLabel: 'Part des observations, intervalle de Wilson à 95 %',
+      xLabel: 'Part des observations, avec marge d’incertitude',
     }),
   );
 </script>

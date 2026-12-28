@@ -381,11 +381,11 @@ export function validateRow(row: SeriesRow, ref: SeriesRef, now: number = Date.n
   const errors: Validation['errors'] = {};
   const dateText = c.date.trim();
   const date = dateText ? parseDate(dateText) : null;
-  if (!dateText) errors.date = 'Date obligatoire';
+  if (!dateText) errors.date = 'Indiquez la date';
   else if (!date) errors.date = 'Date invalide (jj/mm/aaaa)';
   const timeText = c.time.trim();
   const time = timeText ? parseTime(timeText) : null;
-  if (!timeText) errors.time = 'Heure obligatoire';
+  if (!timeText) errors.time = 'Indiquez l’heure';
   else if (!time) errors.time = 'Heure invalide (hh:mm)';
 
   let observedAt: string | null = null;

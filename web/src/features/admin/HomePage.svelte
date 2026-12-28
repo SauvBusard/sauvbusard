@@ -7,12 +7,13 @@
   import ErrorState from '../../lib/ui/ErrorState.svelte';
   import Kbd from '../../lib/ui/Kbd.svelte';
   import Skeleton from '../../lib/ui/Skeleton.svelte';
-  import { formatBytes, formatDateTime, formatInt, formatRelative, formatTime } from '../../lib/ui/format';
-  import { adminMessage, getEvents, getHealth, getStorage, getSummary } from './api';
+  import { formatBytes, formatDateTime, formatInt, formatRelative } from '../../lib/ui/format';
+  import { adminMessage, getEvents, getHealth, getStorage, getSummary, getUser } from './api';
   import StackedBar from './StackedBar.svelte';
-  import { cardsHomeLink, eventText } from './cards';
+  import { cardsHomeLink, eventParts, newestFirst } from './cards';
   import { pendingAge } from './pending';
   import { TID } from './testids';
+  import { shortAt } from './when';
   import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
@@ -20,6 +21,21 @@
   const storage = useQuery(() => 'admin/storage-home', (s) => getStorage(null, s));
   const health = useQuery(() => 'admin/health-home', (s) => getHealth(s));
   const events = useQuery(() => 'admin/events-home', (s) => getEvents({ limit: 10 }, s));
+
+  const recent = $derived(newestFirst(events.data?.items ?? []));
+  let names = $state<Record<string, string>>({});
+  const asked = new Set<string>();
+  const lines = $derived(recent.map((e) => ({ e, p: eventParts(e, names) })));
+
+  $effect(() => {
+    const missing = [...new Set(recent.filter((e) => e.target_type === 'user' && !e.detail.pseudonym && !e.detail.name).map((e) => e.target_id))].filter((id) => !asked.has(id));
+    for (const id of missing) {
+      asked.add(id);
+      getUser(id)
+        .then((u) => (names = { ...names, [id]: u.pseudonym }))
+        .catch(() => undefined);
+    }
+  });
 
   const oldest = $derived(pendingAge(summary.data?.oldest_pending_at));
   const dead = $derived(summary.data ? Object.values(summary.data.dead_counts).reduce((a, b) => a + b, 0) : 0);
@@ -97,7 +113,7 @@
           </li>
         </ul>
         <p class="line">Version <span class="mono">{health.data.version}</span> · démarré {formatRelative(health.data.started_at)}</p>
-        <p class="line tnum">Dernière purge {health.data.last_purge_at ? formatTime(health.data.last_purge_at) : '–'} · dernier snapshot {health.data.last_snapshot_at ? formatTime(health.data.last_snapshot_at) : '–'}</p>
+        <p class="line tnum" data-testid={TID.summary.lastExport}>Dernier export des données : {health.data.last_snapshot_at ? shortAt(health.data.last_snapshot_at) : 'aucun'}</p>
       {:else}
         <Skeleton variant="rows" rows={3} />
       {/if}
@@ -111,8 +127,8 @@
     {:else if events.data}
       {#if events.data.items.length}
         <ol class="events">
-          {#each events.data.items as e (e.id)}
-            <li><span class="tnum muted when">{formatDateTime(e.at)}</span><span class="who">{e.actor_pseudonym}</span><span class="what">{eventText(e)}</span></li>
+          {#each lines as { e, p } (e.id)}
+            <li><span class="tnum muted when">{formatDateTime(e.at)}</span><span class="who">{e.actor_pseudonym}</span><span class="what">{p.lead}{#if p.subject}{' '}{#if p.href}<a href={href(p.href)}>{p.subject}</a>{:else}{p.subject}{/if}{/if}{p.trail}</span></li>
           {/each}
         </ol>
       {:else}

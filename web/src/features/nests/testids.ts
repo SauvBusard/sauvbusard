@@ -13,6 +13,7 @@ export const TID = {
   panelQr: 'panel.qr',
   panelAuthor: 'panel.author',
   panelAuthorHidden: 'panel.author_hidden',
+  panelTimeline: 'panel.timeline',
   panelOpen: 'panel.open_full',
   panelPhoto: (i: number) => `panel.photo.${i}`,
   screen: 'nest.screen',

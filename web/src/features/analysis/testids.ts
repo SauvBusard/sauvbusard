@@ -9,6 +9,7 @@ export const TID = {
     quality: 'sidebar.item.quality',
   },
   screen: 'analysis.screen',
+  tiles: 'analysis.tiles',
   snapshotDate: 'analysis.snapshot_date',
   tile: (key: string) => `analysis.tile.${key}`,
   map: 'analysis.map',

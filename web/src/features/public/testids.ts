@@ -5,6 +5,9 @@ export const TID = {
     register: 'home.register',
     members: 'home.members',
     login: 'home.login',
+    install: 'home.install',
+    installLink: 'home.install_link',
+    emblem: 'home.emblem',
   },
   legal: {
     footer: 'legal.footer',

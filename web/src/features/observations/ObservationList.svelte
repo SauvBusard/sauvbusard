@@ -2,7 +2,8 @@
   import { untrack } from 'svelte';
   import DownloadIcon from '@lucide/svelte/icons/download';
   import { closePanel, openPanel, panel } from '../../app/panel';
-  import { navigate } from '../../app/router.svelte';
+  import { href, navigate } from '../../app/router.svelte';
+  import { TID as WS } from '../workspace/testids';
   import { inverseOf, mutate, type BatchOperation } from '../../lib/data';
   import { problemMessage, session } from '../../lib/session/index.svelte';
   import ActionBar from '../../lib/table/ActionBar.svelte';
@@ -91,7 +92,6 @@
     activeId = req.id;
     if (req.full) navigate(`/observations/${req.id}`);
     else {
-      if (embedded) setSelection([selectionKey({ kind: 'observation', id: req.id })]);
       openPanel({ kind: 'observation', id: req.id });
     }
   }
@@ -240,7 +240,9 @@
             {#snippet action()}<Button size="sm" onclick={clearFilters}>Effacer les filtres</Button>{/snippet}
           </EmptyState>
         {:else}
-          <EmptyState inset testid={emptyTestid} title="Aucune observation" text="Les observations enregistrées apparaîtront ici." />
+          <EmptyState inset testid={emptyTestid} title="Aucune observation" text="Les observations enregistrées apparaîtront ici.">
+            {#snippet action()}<Button variant="primary" size="sm" href={href('/observations/nouvelle')} testid={WS.emptyCreate}>Nouvelle observation</Button>{/snippet}
+          </EmptyState>
         {/if}
       {/snippet}
       {#snippet toolbarEnd()}

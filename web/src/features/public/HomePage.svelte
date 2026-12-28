@@ -3,11 +3,14 @@
   import LockIcon from '@lucide/svelte/icons/lock';
   import SmartphoneIcon from '@lucide/svelte/icons/smartphone';
   import { config } from '../../app/config';
+  import { layout } from '../../app/layout.svelte';
   import { href } from '../../app/router.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Footer from './Footer.svelte';
   import { TID } from './testids';
 
+  const slogan = 'Recenser les busards, suivre leurs nids, protéger les nichées.';
+  const installUrl = `${config.pagesUrl}/`;
   const nav = [
     { path: '/regles', label: 'Règles' },
     { path: '/a-propos', label: 'À propos' },
@@ -37,10 +40,25 @@
           L’analyse des données du suivi est réservée aux membres inscrits et validés par l’association.
         </p>
         <div class="cta">
-          <Button variant="primary" iconEnd={ArrowRightIcon} href={href('/connexion?suite=%2Fcarte')} testid={TID.home.workspace}>Ouvrir l’espace de travail</Button>
+          {#if layout.phone}
+            <Button variant="primary" icon={SmartphoneIcon} href={installUrl} testid={TID.home.install}>Installer l’application</Button>
+            <Button variant="secondary" href={href('/connexion?suite=%2Fcarte')} testid={TID.home.workspace}>Ouvrir l’espace de travail</Button>
+          {:else}
+            <Button variant="primary" iconEnd={ArrowRightIcon} href={href('/connexion?suite=%2Fcarte')} testid={TID.home.workspace}>Ouvrir l’espace de travail</Button>
+          {/if}
           <Button variant="secondary" href={href('/inscription')} testid={TID.home.register}>Créer un compte</Button>
         </div>
       </div>
+      <div class="emblem furrow" data-testid={TID.home.emblem}>
+        <svg class="flight" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 96 C 90 96, 150 30, 200 30 S 320 80, 400 20" fill="none" vector-effect="non-scaling-stroke" />
+        </svg>
+        <img src={config.publicUrl('logo.svg')} alt="" width="168" height="168" />
+        <p class="slogan">{slogan}</p>
+      </div>
+    </section>
+
+    <section class="figures" aria-label="Accès réservé et application mobile">
       <aside class="members" data-testid={TID.home.members}>
         <LockIcon size={20} strokeWidth={1.75} aria-hidden="true" />
         <div>
@@ -49,18 +67,14 @@
             La saisie, la carte, les nids et l’analyse des données demandent un compte validé par un administrateur de l’association. Les localisations de nids
             ne sont jamais diffusées publiquement.
           </p>
-          <a href={href('/connexion')}>Se connecter</a>
         </div>
       </aside>
-    </section>
-
-    <section class="figures" aria-label="Application mobile">
       <aside class="apps">
         <SmartphoneIcon size={20} strokeWidth={1.75} aria-hidden="true" />
         <div>
           <h2>Sur le terrain : l’application mobile</h2>
           <p>Saisie hors ligne, photos, fiche de nid. Android (Google Play, Obtainium) et iOS (App Store, SideStore).</p>
-          <a href={href('/a-propos')}>Installer l’application</a>
+          <a href={installUrl} data-testid={TID.home.installLink}>Installer l’application</a>
         </div>
       </aside>
     </section>
@@ -95,7 +109,7 @@
     align-items: center;
     gap: var(--space-8);
     height: 56px;
-    padding: 0 var(--space-6);
+    padding: 0 max(var(--space-6), calc((100% - 1392px) / 2 + var(--space-6)));
     border-bottom: 1px solid var(--border);
     background: var(--surface);
   }
@@ -168,9 +182,49 @@
     gap: var(--space-3);
     margin-top: var(--space-2);
   }
+  .emblem {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: var(--space-4);
+    min-height: 360px;
+    padding: var(--space-8) var(--space-6);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background-color: var(--surface);
+  }
+  .emblem img {
+    position: relative;
+    border-radius: 50%;
+    box-shadow: 0 0 0 6px var(--surface);
+  }
+  .flight {
+    position: absolute;
+    inset: auto 0 var(--space-8) 0;
+    width: 100%;
+    height: 120px;
+  }
+  .flight path {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+  }
+  .slogan {
+    position: relative;
+    max-width: 28ch;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    font: var(--title-md);
+    text-align: center;
+    text-wrap: balance;
+  }
   .figures {
     display: grid;
-    margin-top: var(--space-12);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-6);
   }
   .members,
   .apps {
@@ -195,7 +249,6 @@
     font-size: 0.875rem;
     margin-bottom: var(--space-1);
   }
-  .members a,
   .apps a {
     display: inline-block;
     margin-top: var(--space-2);
@@ -203,6 +256,9 @@
   @media (max-width: 1279px) {
     .hero {
       grid-template-columns: 1fr;
+    }
+    .emblem {
+      min-height: 280px;
     }
     h1 {
       max-width: 22ch;
@@ -221,6 +277,12 @@
     }
     main {
       padding: var(--space-8) var(--space-4);
+    }
+    .emblem {
+      display: none;
+    }
+    .figures {
+      grid-template-columns: 1fr;
     }
     h1 {
       font: var(--title-lg);

@@ -217,3 +217,20 @@ pre,
   white-space: nowrap;
   text-align: right;
 }
+
+.furrow {
+  background-image: repeating-linear-gradient(
+    20deg,
+    transparent 0,
+    transparent 17px,
+    color-mix(in srgb, var(--accent) 35%, transparent) 17px,
+    color-mix(in srgb, var(--accent) 35%, transparent) 18px
+  );
+}
+
+.lead,
+.reading p,
+.reading li,
+.card p {
+  text-wrap: pretty;
+}

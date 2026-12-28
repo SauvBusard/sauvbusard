@@ -66,6 +66,7 @@ function toItem(def: RouteDef, ctx: NavContext): SidebarItem {
     countLabel: nav.count && count ? COUNT_LABEL[nav.count](count) : undefined,
     countTestid: nav.count ? SHELL.sidebarCount(nav.count) : undefined,
     shortcut: nav.goKey ? `g ${nav.goKey}` : undefined,
+    tone: nav.count === 'trash' ? 'neutral' : undefined,
   };
 }
 
@@ -76,6 +77,7 @@ export function buildNav(routes: RouteDef[], ctx: NavContext): { groups: Sidebar
     id: g.id,
     label: g.label,
     testid: g.testid,
+    defaultCollapsed: g.id === 'analysis' && ctx.path.startsWith('/admin'),
     items: visible.filter((r) => r.nav!.group === g.id).sort(byOrder).map((r) => toItem(r, ctx)),
   })).filter((g) => g.items.length);
   const views = ctx.me && !ctx.blocked ? (ctx.views ?? []) : [];

@@ -11,13 +11,26 @@
     countLabel?: string;
     countTestid?: string;
     shortcut?: string;
+    tone?: 'accent' | 'neutral';
   }
 
   export interface SidebarGroup {
     id: string;
     label: string;
     testid?: string;
+    defaultCollapsed?: boolean;
     items: SidebarItem[];
+  }
+
+  const STORAGE_KEY = 'sb.u.sidebar.groups';
+
+  function readCollapsed(): Record<string, boolean> {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+      return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    } catch {
+      return {};
+    }
   }
 </script>
 
@@ -25,6 +38,7 @@
   import type { Snippet } from 'svelte';
   import PanelLeftCloseIcon from '@lucide/svelte/icons/panel-left-close';
   import PanelLeftOpenIcon from '@lucide/svelte/icons/panel-left-open';
+  import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
   import IconButton from './IconButton.svelte';
   import Tooltip from './Tooltip.svelte';
 
@@ -51,6 +65,28 @@
   } = $props();
 
   const rail = $derived(collapsed && !overlay);
+  let choices = $state<Record<string, boolean>>(readCollapsed());
+  let scroller = $state<HTMLElement>();
+
+  function isCollapsed(group: SidebarGroup): boolean {
+    return !rail && (choices[group.id] ?? group.defaultCollapsed ?? false);
+  }
+
+  function toggleGroup(group: SidebarGroup) {
+    choices = { ...choices, [group.id]: !isCollapsed(group) };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(choices));
+    } catch {
+      return;
+    }
+  }
+
+  const activeHref = $derived(groups.flatMap((g) => g.items).find((i) => i.active)?.href);
+
+  $effect(() => {
+    if (!activeHref || !scroller) return;
+    scroller.querySelector<HTMLElement>('.item.active')?.scrollIntoView?.({ block: 'nearest' });
+  });
 </script>
 
 {#snippet entry(item: SidebarItem)}
@@ -59,7 +95,7 @@
       <item.icon size={18} strokeWidth={1.75} aria-hidden="true" />
       <span class="label">{item.label}</span>
       {#if item.count}
-        <span class="count tnum" data-testid={item.countTestid} aria-label={item.countLabel}>{item.count > 99 ? '99+' : item.count}</span>
+        <span class={['count', 'tnum', item.tone === 'neutral' && 'neutral']} data-testid={item.countTestid} aria-label={item.countLabel}>{item.count > 99 ? '99+' : item.count}</span>
       {/if}
     </a>
   {/snippet}
@@ -89,12 +125,28 @@
       tooltip={rail ? 'right' : 'bottom'}
     />
   </div>
-  <div class="scroll">
+  <div class="scroll" bind:this={scroller}>
     {#each groups as group (group.id)}
       <section class="group" data-testid={group.testid} aria-labelledby="sb-group-{group.id}">
-        <h2 id="sb-group-{group.id}" class={{ 'sr-only': rail }}>{group.label}</h2>
-        <ul>
-          {#each group.items as item (item.href)}
+        <h2 id="sb-group-{group.id}" class={{ 'sr-only': rail }}>
+          {#if rail}
+            {group.label}
+          {:else}
+          <button
+            type="button"
+            class="toggle"
+            aria-expanded={!isCollapsed(group)}
+            aria-controls="sb-list-{group.id}"
+            data-testid={group.testid ? `${group.testid}.toggle` : undefined}
+            onclick={() => toggleGroup(group)}
+          >
+            <span>{group.label}</span>
+            <ChevronDownIcon class={['chev', { folded: isCollapsed(group) }]} size={14} strokeWidth={2} aria-hidden="true" />
+          </button>
+          {/if}
+        </h2>
+        <ul id="sb-list-{group.id}">
+          {#each isCollapsed(group) ? group.items.filter((i) => i.active) : group.items as item (item.href)}
             {@render entry(item)}
           {/each}
         </ul>
@@ -189,12 +241,37 @@
     border-top: 1px solid var(--border);
   }
   h2 {
-    padding: var(--space-1) var(--space-4);
-    font: 600 0.6875rem/1rem var(--font-sans);
+    margin: 0;
+    font: 600 0.875rem/1rem var(--font-sans);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--text-muted);
   }
+  .toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: var(--space-1) var(--space-4);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+    border-radius: var(--radius-control);
+  }
+  .toggle:hover {
+    color: var(--text);
+  }
+  .toggle :global(.chev) {
+    transition: transform var(--dur-panel) var(--ease);
+  }
+  .toggle :global(.chev.folded) {
+    transform: rotate(-90deg);
+  }
+
   ul {
     margin: 0;
     padding: 0 var(--space-2);
@@ -263,8 +340,12 @@
     border-radius: var(--radius-pill);
     background: var(--accent);
     color: var(--on-accent);
-    font: 600 0.6875rem/18px var(--font-sans);
+    font: 600 0.875rem/18px var(--font-sans);
     text-align: center;
+  }
+  .count.neutral {
+    background: var(--surface-selected);
+    color: var(--text-muted);
   }
   .rail .count {
     position: absolute;
@@ -274,7 +355,7 @@
     height: 16px;
     padding: 0 4px;
     line-height: 16px;
-    font-size: 0.625rem;
+    font-size: 0.75rem;
     box-shadow: 0 0 0 2px var(--surface-muted);
   }
   .foot {

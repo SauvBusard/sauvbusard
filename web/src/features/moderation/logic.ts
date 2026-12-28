@@ -27,6 +27,10 @@ export const TARGET_LABEL: Record<ReportTargetType, string> = {
   user: 'Profil',
 };
 
+export function targetText(group: Pick<ReportGroup, 'target_type' | 'target_label'>): string {
+  return group.target_label.trim() || TARGET_LABEL[group.target_type];
+}
+
 const TARGET_DEFINITE: Record<ReportTargetType, string> = {
   observation: 'L’observation',
   nest: 'Le nid',
@@ -169,7 +173,7 @@ export function doneMessage(decision: Decision, group: ReportGroup): string {
   }
 }
 
-export type TriageAction = 'next' | 'previous' | 'dismiss' | 'trash' | 'suspend';
+export type TriageAction = 'next' | 'previous' | 'dismiss' | 'trash' | 'suspend' | 'trash_and_suspend';
 
 const KEYS: Record<string, TriageAction> = {
   j: 'next',
@@ -179,6 +183,7 @@ const KEYS: Record<string, TriageAction> = {
   d: 'dismiss',
   t: 'trash',
   s: 'suspend',
+  b: 'trash_and_suspend',
 };
 
 export interface KeyLike {

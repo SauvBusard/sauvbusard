@@ -73,6 +73,9 @@ test('P17 Atelier SQL @web', async ({ page, step, context }) => {
   })
 
   await step('P17.05', 'Schéma : déplier nests, cliquer habitat', async () => {
+    await expect(tid(page, 'sql.schema.gloss.nests')).toHaveText('Nids (bordereau)')
+    await expect(tid(page, 'sql.schema.gloss.chicks')).toHaveText('Poussins bagués')
+    await expect(tid(page, 'sql.schema.gloss.nest_visits')).toHaveText('Visites de nid')
     await tid(page, 'sql.schema.table.nests').click()
     await editorInput(page).click()
     await page.keyboard.press('Control+End')

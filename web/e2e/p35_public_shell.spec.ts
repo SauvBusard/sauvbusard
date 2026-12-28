@@ -20,6 +20,30 @@ test('P35 Accueil public, navigation, palette @web-mock', async ({ page, mock, s
     expect(mock.snapshotCalls).toEqual([])
   })
 
+  await step('P35.01b', 'Accueil : emblème et slogan ; une seule entrée de connexion hors en-tête et accroche', async () => {
+    await expect(T(page, 'home.emblem')).toContainText('Recenser les busards, suivre leurs nids, protéger les nichées.')
+    await expect(T(page, 'home.members').getByRole('link')).toHaveCount(0)
+    await expect(T(page, 'home.install')).toHaveCount(0)
+    await expect(T(page, 'home.install_link')).toBeVisible()
+  })
+
+  await step('P35.01c', '(390) Accueil : « Installer l’application » est l’action principale', async () => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await expect(T(page, 'home.install')).toBeVisible()
+    await expect(T(page, 'home.install')).toHaveClass(/primary/)
+    await expect(T(page, 'home.workspace')).not.toHaveClass(/primary/)
+    await expect(T(page, 'home.emblem')).toBeHidden()
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
+
+  await step('P35.01d', 'Adresse inconnue : « Page introuvable » avec suggestions', async () => {
+    await page.goto('/cette-page-nexiste-pas')
+    await expect(T(page, 'app.not_found')).toContainText('Page introuvable')
+    await expect(T(page, 'app.not_found.map')).toBeVisible()
+    await page.goto('/')
+  })
+
   await step('P35.02', 'Pages publiques : règles, sans données', async () => {
     await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Règles' }).click()
     await expect(page).toHaveURL(/\/regles/)

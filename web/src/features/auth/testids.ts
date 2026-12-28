@@ -102,6 +102,7 @@ export const TID = {
     mfaRequiredEnable: 'admin.mfa_required.enable',
     narrow: 'gate.narrow',
     narrowContinue: 'gate.narrow.continue',
+    narrowInstall: 'gate.narrow.install',
     logout: 'gate.logout',
   },
 } as const;

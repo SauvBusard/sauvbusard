@@ -60,7 +60,7 @@
   function zoneTitle(z: Zone | undefined, name: string): string {
     if (!z) return `${name} : aucune donnée`;
     if (z.nests < LOW_NESTS) return `${name} : effectif faible (${formatInt(z.nests)} nid${z.nests > 1 ? 's' : ''})`;
-    if (z.rate === null || z.finished < MIN_N) return `${name} : n trop faible (${formatInt(z.finished)} nid${z.finished > 1 ? 's' : ''} terminé${z.finished > 1 ? 's' : ''} sur ${formatInt(z.nests)})`;
+    if (z.rate === null || z.finished < MIN_N) return `${name} : trop peu de nids terminés pour conclure (${formatInt(z.finished)} sur ${formatInt(z.nests)})`;
     return `${name} : ${formatNumber(z.rate * 100, 0)} % de succès sur ${formatInt(z.finished)} nids terminés`;
   }
 
@@ -160,7 +160,7 @@
   const tableRows = $derived.by<Cell[][]>(() => {
     if (mode === 'mailles') return [...cells.rows].sort((a, b) => b.n - a.n).map((c) => [`${(c.gx * GRID_DEG + GRID_DEG / 2).toFixed(3)}, ${(c.gy * GRID_DEG + GRID_DEG / 2).toFixed(3)}`, c.n]);
     const zones = mode === 'sectors' ? sectorZones : depZones;
-    return zones.map((z) => [z.name, z.nests, z.finished, z.successes, z.rate === null ? null : Math.round(z.rate * 1000) / 1000, z.nests < LOW_NESTS ? 'effectif faible' : z.finished < 5 ? 'n trop faible' : '']);
+    return zones.map((z) => [z.name, z.nests, z.finished, z.successes, z.rate === null ? null : Math.round(z.rate * 1000) / 1000, z.nests < LOW_NESTS ? 'effectif faible' : z.finished < 5 ? 'Trop peu de données pour conclure' : '']);
   });
 
   const featureCount = $derived(mode === 'mailles' ? cells.rows.length : mode === 'sectors' ? sectorZones.length : depZones.length);

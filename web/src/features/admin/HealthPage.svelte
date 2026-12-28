@@ -10,6 +10,7 @@
   import { formatDateTime, formatRelative } from '../../lib/ui/format';
   import { adminMessage, getHealth, getPushStatus, type PushDelivery } from './api';
   import { TID } from './testids';
+  import { takenAt } from './when';
   import PageHead from '../../lib/ui/PageHeader.svelte';
   import './admin.css';
 
@@ -29,7 +30,7 @@
 <section class="adm-page" data-testid={TID.health.screen}>
   <PageHead title="État du serveur" lead="Lecture seule : aucune commande n’est disponible depuis le site.">
     {#snippet actions()}
-      {#if health.updatedAt}<span class="muted tnum">Relevé à {formatDateTime(health.updatedAt)}</span>{/if}
+      {#if health.updatedAt}<span class="muted tnum">Relevé {takenAt(health.updatedAt)}</span>{/if}
       <Button icon={RotateCwIcon} loading={health.loading} onclick={refresh} testid={TID.health.refresh}>Rafraîchir</Button>
     {/snippet}
   </PageHead>

@@ -118,7 +118,7 @@
       firstColumn: first,
       items: rateItems(rows.map((r) => ({ key: r.key, label: label(r.key), k: r.k, n: r.n }))),
       names: agreementNames,
-      xLabel: 'Part d’accord de l’agriculteur, intervalle de Wilson à 95 %',
+      xLabel: 'Part d’accord de l’agriculteur, avec marge d’incertitude',
     });
   }
   const agreeDepSpec = $derived(agreeSpec('Accord de l’agriculteur par département', 'Département', agreeDep.rows, departementLabel));
