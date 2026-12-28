@@ -119,7 +119,7 @@ void main() {
       }
     });
 
-    testWidgets('passes to one column above 1.5 text scale', (tester) async {
+    testWidgets('passes to one column above 2.5 text scale', (tester) async {
       await pumpHarness(
         tester,
         SbChoiceTiles<String>(
@@ -131,7 +131,7 @@ void main() {
           qaKey: 'sp',
           onChanged: (_) {},
         ),
-        scale: 2,
+        scale: 3,
       );
       final a = tester.getTopLeft(qa('sp.option.a'));
       final b = tester.getTopLeft(qa('sp.option.b'));

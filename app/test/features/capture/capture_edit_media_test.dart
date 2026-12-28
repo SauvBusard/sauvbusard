@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sauvbusard/app/router.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/sync/video_progress.dart';
 import 'package:sauvbusard/core/sync/video_upload.dart';
@@ -95,6 +96,37 @@ void main() {
     );
     await settle(tester);
     expect(find.text('Envoi de la vidéo : 75 %'), findsWidgets);
+    await disposeApp(tester);
+  });
+
+  testWidgets('closing an edited observation asks before dropping the changes', (tester) async {
+    tester.view.physicalSize = const Size(412, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await db.observationsDao.saveLocal(observationRow(_id), now: DateTime.utc(2026, 6, 15, 8));
+    final app = FeatureApp(db, (o) async => (status: 404, body: <String, Object?>{}));
+    await app.open(tester, '/observations/$_id');
+    app.container(tester).read(routerProvider).push('/observations/$_id/edit');
+    await settle(tester);
+
+    await tester.enterText(qa(CaptureKeys.notes), 'Modifié');
+    await settle(tester);
+    await tester.tap(qa(CaptureKeys.close));
+    await settle(tester);
+    expect(find.text('Abandonner les modifications ?'), findsOneWidget);
+
+    await tester.tap(qa(CaptureKeys.draftKeep));
+    await settle(tester);
+    expect(qa(CaptureKeys.screen), findsOneWidget);
+    expect(find.text('Modifié'), findsOneWidget);
+
+    await tester.tap(qa(CaptureKeys.close));
+    await settle(tester);
+    await tester.tap(qa(CaptureKeys.draftDiscardConfirm));
+    await settle(tester);
+    expect(qa(CaptureKeys.screen), findsNothing);
+    final row = await tester.runAsync(() => db.observationsDao.byId(_id));
+    expect(row?.notes, isNot('Modifié'));
     await disposeApp(tester);
   });
 }

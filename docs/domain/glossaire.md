@@ -120,6 +120,22 @@ Règles d'affichage : libellé courant en premier ; dans les formulaires de nid,
 | `tagged_read` | Marque lue | Marque lue | Marque alaire lue | — | Le code des marques des ailes a pu être lu. |
 | `tagged_unread` | Marque non lue | Marque non lue | Marque alaire vue, non lue | — | Des marques sont visibles sur les ailes, mais le code n'a pas pu être lu. |
 | `not_tagged` | Sans marque | Non marqué | Pas de marque alaire | — | — |
+
+## Marquage dans la saisie (`tag_status`)
+
+| Code stocké | Libellé | Sens |
+|---|---|---|
+| `undefined` | Pas vérifié | Le marquage n'a pas été regardé. |
+| `no` | Sans marque | Regardé : aucune marque. |
+| `unread` | Marque non lue | Marque vue, code illisible. |
+| `read` | Marque lue | Code lu. |
+
+## Sexe / âge : libellés courts de la saisie (`sex`)
+
+| Code stocké | Libellé (sans abréviation) |
+|---|---|
+| `female_type` | Type femelle |
+| `unknown` | Indéterminé |
 | `unknown` | Inconnu | Inconnu | Je ne sais pas | — | — |
 
 ## Précision de la date de moisson (`date_precision`)

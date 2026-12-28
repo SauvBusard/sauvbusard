@@ -7,6 +7,17 @@
   "discover": "Découvrir",
   "close": "Fermer",
   "versions": {
+    "v0_2_9": {
+      "items": [
+        "Saisie : fermer l'écran ne perd plus rien. L'observation en cours est reprise à la prochaine ouverture, avec « Abandonner » pour repartir de zéro. Une modification non enregistrée demande confirmation avant d'être abandonnée.",
+        "Saisie : tant que vous n'avez rien touché, l'espèce, le sexe, le comportement et le marquage sont marqués « par défaut » ; ils deviennent votre choix dès le premier appui.",
+        "Saisie : dès « Cris d'alarme », un message indique qu'un nid est peut-être proche et propose « Créer une fiche de nid ». Il remplace le bandeau « Observation sensible », devenu inexact : tous les membres vérifiés voient toutes les positions.",
+        "Saisie : une date dans le futur s'affiche en rouge, et toucher le message ouvre le choix de la date.",
+        "Saisie : libellés en clair (« Type femelle », « Pas vérifié », « Sans marque »), photo floue signalée comme un conseil et non comme une erreur, confirmation d'enregistrement plus visible.",
+        "Texte agrandi : les espèces restent sur deux colonnes."
+      ],
+      "store": "Saisie plus sûre : l'observation en cours est conservée si vous fermez l'écran, les valeurs par défaut sont signalées comme telles, une date future est indiquée sur la date elle-même. Dès « Cris d'alarme », l'app propose de créer la fiche de nid. Libellés en clair, photo floue signalée comme un conseil, espèces sur deux colonnes en texte agrandi."
+    },
     "v0_2_8": {
       "items": [
         "Inscription : les règles du pseudonyme sont affichées avant la saisie (3 à 32 caractères, sans espace ni accent), les erreurs disent quoi corriger, et le mot de passe indique combien de caractères il reste à saisir.",

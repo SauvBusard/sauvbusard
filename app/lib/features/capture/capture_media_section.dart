@@ -115,7 +115,13 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
     } on Object catch (e, stack) {
       if (!mounted) return;
       _controller.setPhotoError(
-        recordImageFailure(ref, e, origin: origin, stage: PhotoStage.pick, stack: stack).encoded,
+        recordImageFailure(
+          ref,
+          e,
+          origin: origin,
+          stage: PhotoStage.pick,
+          stack: stack,
+        ).encoded,
       );
       return;
     }
@@ -130,10 +136,12 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
     try {
       final decoded = await decodePhoto(picked.bytes);
       unawaited(
-        ref.read(diagnosticJournalProvider).record(
-          'image',
-          'decode ok fmt=${sniffImageFormat(picked.bytes)} in=${picked.bytes.length} ${decoded.width}x${decoded.height}',
-        ),
+        ref
+            .read(diagnosticJournalProvider)
+            .record(
+              'image',
+              'decode ok fmt=${sniffImageFormat(picked.bytes)} in=${picked.bytes.length} ${decoded.width}x${decoded.height}',
+            ),
       );
       if (!mounted) return;
       setState(() => _busyPhoto = false);
@@ -147,10 +155,12 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
       stage = PhotoStage.encode;
       final encoded = await encodePhoto(edited);
       unawaited(
-        ref.read(diagnosticJournalProvider).record(
-          'image',
-          'encode ok ${encoded.width}x${encoded.height} out=${encoded.bytes.length} thumb=${encoded.thumb.length}',
-        ),
+        ref
+            .read(diagnosticJournalProvider)
+            .record(
+              'image',
+              'encode ok ${encoded.width}x${encoded.height} out=${encoded.bytes.length} thumb=${encoded.thumb.length}',
+            ),
       );
       if (!mounted) return;
       stage = PhotoStage.save;
@@ -160,7 +170,13 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
     } catch (e, trace) {
       if (!mounted) return;
       _controller.setPhotoError(
-        recordImageFailure(ref, e, origin: origin, stage: stage, stack: trace).encoded,
+        recordImageFailure(
+          ref,
+          e,
+          origin: origin,
+          stage: stage,
+          stack: trace,
+        ).encoded,
       );
     } finally {
       if (mounted) setState(() => _busyPhoto = false);
@@ -190,7 +206,8 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
       final probe = await _controller.probeVideo(picked.path);
       if (!mounted) return;
       var start = 0;
-      final limit = mediaSpec.videoMaxDurationMs + MediaSpec.durationToleranceMs;
+      final limit =
+          mediaSpec.videoMaxDurationMs + MediaSpec.durationToleranceMs;
       if (probe.durationMs > limit) {
         final chosen = await context.push<int>(
           '/video-trim',
@@ -231,8 +248,7 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
           ),
           thumbnail: _PhotoThumb(photo: photos[i], index: i),
         ),
-      if (_busyPhoto)
-        const SbMediaItem(kind: SbMediaKind.photo, progress: 0.3),
+      if (_busyPhoto) const SbMediaItem(kind: SbMediaKind.photo, progress: 0.3),
       if (progress != null)
         SbMediaItem(
           kind: SbMediaKind.video,
@@ -313,7 +329,7 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               t.capture.photo_blurry,
-              style: sb.text.bodySmall.copyWith(color: c.danger),
+              style: sb.text.bodySmall.copyWith(color: c.warning),
             ),
           ),
         if (video != null && video.existing)
@@ -385,7 +401,12 @@ class _PhotoThumb extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         if (bytes != null)
-          Image.memory(bytes, fit: BoxFit.cover, cacheWidth: 192, gaplessPlayback: true)
+          Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            cacheWidth: 192,
+            gaplessPlayback: true,
+          )
         else if (photo.urlThumb != null)
           UrlImage(url: photo.urlThumb)
         else
@@ -398,7 +419,10 @@ class _PhotoThumb extends StatelessWidget {
               CaptureKeys.photoWaiting(index),
               Container(
                 padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  shape: BoxShape.circle,
+                ),
                 child: Icon(
                   Icons.cloud_off_rounded,
                   size: 16,
@@ -416,8 +440,11 @@ class _PhotoThumb extends StatelessWidget {
               CaptureKeys.photoBlur(index),
               Container(
                 padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle),
-                child: Icon(Icons.blur_on_rounded, size: 18, color: c.danger),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.blur_on_rounded, size: 18, color: c.warning),
               ),
             ),
           ),

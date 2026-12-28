@@ -88,7 +88,7 @@
       },
       "behaviour": {
         "title": "Le comportement",
-        "body": "Choisissez ce que fait l'oiseau, du moins au plus probable pour une nidification ; dès « Cris d'alarme », l'observation devient sensible, car un nid repéré peut être détruit. Pour un nid trouvé, « Créer une fiche nid », juste dessous, ouvre sa fiche déjà remplie."
+        "body": "Choisissez ce que fait l'oiseau, du moins au plus probable pour une nidification ; dès « Cris d'alarme », la nidification est probable et un nid est peut-être proche. Pour un nid trouvé, « Créer une fiche de nid », juste dessous, ouvre sa fiche déjà remplie."
       },
       "media": {
         "title": "Photo ou vidéo",

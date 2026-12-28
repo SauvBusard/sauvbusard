@@ -333,7 +333,7 @@ class _MineRow extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 8),
                 child: Semantics(
                   label: m.sensitive,
-                  child: Icon(Icons.shield_outlined, color: c.inkMuted),
+                  child: Icon(Icons.egg_alt_rounded, color: c.inkMuted),
                 ),
               ),
             const SizedBox(width: 8),

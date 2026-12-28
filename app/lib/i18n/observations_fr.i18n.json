@@ -21,7 +21,7 @@
       "one": "$n vidéo",
       "other": "$n vidéos"
     },
-    "sensitive": "Observation sensible",
+    "sensitive": "Nidification probable",
     "sent": "Envoyée",
     "pending": "En attente",
     "error_label": "Erreur, toucher pour corriger",
@@ -71,7 +71,6 @@
   },
   "precision_exact": "Position exacte",
   "precision_exact_accuracy": "Position exacte (± $meters m)",
-  "sensitive_hint": "Observation sensible : visible des seuls membres vérifiés",
   "source_gps": "GPS",
   "source_map": "Point choisi sur la carte",
   "location_line": "$coordinates ($source)",

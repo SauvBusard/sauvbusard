@@ -42,7 +42,9 @@ Uint8List _jpeg(int seed) {
 
 Future<void> _settle(WidgetTester tester, {int rounds = 12}) async {
   for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
@@ -69,7 +71,9 @@ Future<void> _golden(
       child: ProviderScope(
         overrides: [
           ...testOverrides(db),
-          clockProvider.overrideWithValue(FixedClock(DateTime(2026, 6, 15, 10))),
+          clockProvider.overrideWithValue(
+            FixedClock(DateTime(2026, 6, 15, 10)),
+          ),
           ...overrides,
         ],
         child: MediaQuery(
@@ -88,12 +92,16 @@ Future<void> _golden(
   );
   await _settle(tester);
   if (setup != null) {
-    final container = ProviderScope.containerOf(tester.element(find.byType(CaptureScreen)));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CaptureScreen)),
+    );
     await tester.runAsync(() => setup(container));
     await _settle(tester);
   }
   if (scrollToEnd) {
-    final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final scrollable = tester.state<ScrollableState>(
+      find.byType(Scrollable).first,
+    );
     scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -122,7 +130,13 @@ void main() {
 
   for (final mode in SbMode.values) {
     testWidgets('golden behaviour sheet ${mode.name}', (tester) async {
-      await _golden(tester, db, 'behaviour_sheet_${mode.name}', mode: mode, sheet: true);
+      await _golden(
+        tester,
+        db,
+        'behaviour_sheet_${mode.name}',
+        mode: mode,
+        sheet: true,
+      );
     }, skip: skip);
     for (final scale in [1.0, 2.0]) {
       final suffix = '${mode.name}_x${scale.toStringAsFixed(0)}';
@@ -148,10 +162,20 @@ void main() {
             ..setNotes('Chasse au-dessus du colza')
             ..setMelanistic(true);
           await controller.addPhoto(
-            EncodedPhoto(bytes: _jpeg(1), thumb: _jpeg(1), width: 96, height: 96),
+            EncodedPhoto(
+              bytes: _jpeg(1),
+              thumb: _jpeg(1),
+              width: 96,
+              height: 96,
+            ),
           );
           await controller.addPhoto(
-            EncodedPhoto(bytes: _jpeg(2), thumb: _jpeg(2), width: 96, height: 96),
+            EncodedPhoto(
+              bytes: _jpeg(2),
+              thumb: _jpeg(2),
+              width: 96,
+              height: 96,
+            ),
           );
         },
       );
@@ -171,10 +195,20 @@ void main() {
             ..setCountText('3')
             ..setNotes('Chasse au-dessus du colza');
           await controller.addPhoto(
-            EncodedPhoto(bytes: _jpeg(1), thumb: _jpeg(1), width: 96, height: 96),
+            EncodedPhoto(
+              bytes: _jpeg(1),
+              thumb: _jpeg(1),
+              width: 96,
+              height: 96,
+            ),
           );
           await controller.addPhoto(
-            EncodedPhoto(bytes: _jpeg(2), thumb: _jpeg(2), width: 96, height: 96),
+            EncodedPhoto(
+              bytes: _jpeg(2),
+              thumb: _jpeg(2),
+              width: 96,
+              height: 96,
+            ),
           );
         },
       );
@@ -245,7 +279,8 @@ void main() {
       tester,
       db,
       'invalid_light',
-      setup: (c) async => controllerOf(c).setObservedAt(DateTime(2026, 7, 1, 10)),
+      setup: (c) async =>
+          controllerOf(c).setObservedAt(DateTime(2026, 7, 1, 10)),
     );
   }, skip: skip);
 }

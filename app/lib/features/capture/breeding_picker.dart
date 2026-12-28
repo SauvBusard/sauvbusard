@@ -15,8 +15,10 @@ class BreedingPicker extends StatelessWidget {
     required this.value,
     required this.onChanged,
     required this.qaKey,
+    this.isDefault = false,
   });
 
+  final bool isDefault;
   final int value;
   final ValueChanged<int> onChanged;
   final String qaKey;
@@ -39,7 +41,8 @@ class BreedingPicker extends StatelessWidget {
       onTap: () => _open(context),
       haptic: true,
       radius: SbRadius.m,
-      semanticLabel: '${t.capture.behaviour} : ${behaviourSemantic(value)}',
+      semanticLabel:
+          '${t.capture.behaviour} : ${behaviourSemantic(value)}${isDefault ? ', ${t.capture.default_value}' : ''}',
       excludeChildSemantics: true,
       child: Container(
         constraints: BoxConstraints(minHeight: sb.isSun ? 72 : 64),
@@ -47,23 +50,44 @@ class BreedingPicker extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.surface,
           borderRadius: BorderRadius.circular(SbRadius.m),
-          border: Border.all(color: c.lineStrong, width: sb.borderWidth),
+          border: Border.all(
+            color: isDefault ? (sb.isSun ? c.ink : c.primary) : c.lineStrong,
+            width: isDefault ? (sb.isSun ? 3 : 2) : sb.borderWidth,
+          ),
         ),
         child: Row(
           children: [
-            SbIcon(sbBreedingIcon(value) ?? SbIcons.speciesUnknown, size: 28, color: c.ink),
+            SbIcon(
+              sbBreedingIcon(value) ?? SbIcons.speciesUnknown,
+              size: 28,
+              color: c.ink,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(breedingLine(value), style: sb.text.label.copyWith(color: c.ink)),
+                  Text(
+                    breedingLine(value),
+                    style: sb.text.label.copyWith(color: c.ink),
+                  ),
                   if (help.isNotEmpty)
-                    Text(help, style: sb.text.bodySmall.copyWith(color: c.inkMuted)),
+                    Text(
+                      help,
+                      style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                    ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
+            if (isDefault) ...[
+              Icon(
+                Icons.check_circle_outline_rounded,
+                size: 20,
+                color: sb.isSun ? c.ink : c.primary,
+              ),
+              const SizedBox(width: 6),
+            ],
             Icon(Icons.expand_more_rounded, size: 24, color: c.inkMuted),
           ],
         ),
@@ -118,7 +142,10 @@ Future<int?> showBreedingSheet(
 }
 
 String behaviourSemantic(int index) => index >= codes.sensitiveBreedingIndex
-    ? t.capture.behaviour_semantic_sensitive(index: index, label: breedingLabel(index))
+    ? t.capture.behaviour_semantic_sensitive(
+        index: index,
+        label: breedingLabel(index),
+      )
     : t.capture.behaviour_semantic(index: index, label: breedingLabel(index));
 
 class _Row extends StatelessWidget {
@@ -156,22 +183,36 @@ class _Row extends StatelessWidget {
           color: selected ? c.selected : c.surface,
           borderRadius: BorderRadius.circular(SbRadius.m),
           border: Border.all(
-            color: selected ? (sb.isSun ? c.lineStrong : c.primary) : c.lineStrong,
+            color: selected
+                ? (sb.isSun ? c.lineStrong : c.primary)
+                : c.lineStrong,
             width: selected ? (sb.isSun ? 3 : 2) : sb.borderWidth,
           ),
         ),
         child: Row(
           children: [
-            SbIcon(sbBreedingIcon(index) ?? SbIcons.speciesUnknown, size: 28, color: fg),
+            SbIcon(
+              sbBreedingIcon(index) ?? SbIcons.speciesUnknown,
+              size: 28,
+              color: fg,
+            ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(breedingLabel(index), style: sb.text.label.copyWith(color: fg)),
+              child: Text(
+                breedingLabel(index),
+                style: sb.text.label.copyWith(color: fg),
+              ),
             ),
             const SizedBox(width: 8),
             if (index >= codes.sensitiveBreedingIndex)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: Icon(Icons.shield_outlined, size: 18, color: muted),
+                child: Icon(
+                  Icons.egg_alt_rounded,
+                  size: 18,
+                  color: muted,
+                  semanticLabel: t.capture.nest_likely_marker,
+                ),
               ),
             Text('$index', style: sb.text.caption.copyWith(color: muted)),
             if (selected)
