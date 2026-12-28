@@ -14,7 +14,7 @@
     },
     "local_code": {
       "label": "Code local",
-      "help": "Repère libre, choisi par le responsable de secteur pour retrouver ses nids (ex. « BC-12 »). Facultatif."
+      "help": "Repère libre, choisi par le responsable de secteur pour retrouver ses nids (ex. « Toul-26-3 », proposé automatiquement). Facultatif."
     },
     "national_code": {
       "label": "Code national",

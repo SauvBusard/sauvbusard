@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -22,6 +21,7 @@ import '../capture/location_picker_screen.dart';
 import '../glossary/field_help.dart';
 import '../glossary/glossary_data.dart';
 import 'form_widgets.dart';
+import 'nest_form_drafts.dart';
 import 'nest_draft.dart';
 import 'nest_jump_bar.dart';
 import 'nest_record.dart';
@@ -90,13 +90,6 @@ List<SbOption<String>> _listOptions(
         ),
     ];
 
-String _speciesShort(String label) {
-  final bare = label
-      .replaceFirst('Busard ', '')
-      .replaceFirst(RegExp(r'^(des|de) '), '');
-  return bare.isEmpty ? label : '${bare[0].toUpperCase()}${bare.substring(1)}';
-}
-
 class NestPrefill {
   const NestPrefill({this.species, this.lat, this.lon, this.foundOn});
 
@@ -116,6 +109,51 @@ class NestFormScreen extends ConsumerStatefulWidget {
   ConsumerState<NestFormScreen> createState() => _NestFormScreenState();
 }
 
+const _primarySpecies = ['pygargus', 'cyaneus', 'aeruginosus', 'unknown'];
+const _moreSpecies = ['macrourus', 'maillardi'];
+const _entryStatuses = ['suspected', 'located', 'marked', 'protected'];
+
+List<String> _byFrequency(List<String> values, Map<String, int> counts) {
+  final top = [
+    for (final v in values)
+      if ((counts[v] ?? 0) > 0) v,
+  ]..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+  final head = top.take(6).toList();
+  return [...head, for (final v in values) if (!head.contains(v)) v];
+}
+
+class _FieldNote extends StatelessWidget {
+  const _FieldNote({required this.text, this.qaKey, this.warning = false});
+
+  final String text;
+  final String? qaKey;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final Widget body = warning
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.warning_amber_rounded, size: 16, color: sb.colors.warning),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  text,
+                  style: sb.text.bodySmall.copyWith(color: sb.colors.ink),
+                ),
+              ),
+            ],
+          )
+        : Text(text, style: sb.text.caption.copyWith(color: sb.colors.inkMuted));
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: sbQa(qaKey, body),
+    );
+  }
+}
+
 class _NestFormScreenState extends ConsumerState<NestFormScreen> {
   NestDraft? _draft;
   DateTime? _createdAt;
@@ -131,12 +169,23 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
   final _places = PlaceAutofill();
   var _pendingFill = false;
   var _searching = false;
+  var _resumed = false;
+  var _seasonFocused = false;
+  double? _accuracyM;
   String? _onlineError;
   List<({String? code, int year})> _mine = const [];
+  List<String> _habitatOrder = codes.habitats;
+  List<String> _protectionOrder = codes.protectionMethods;
+  late final NestFormDrafts _drafts;
+
+  bool get _isEdit => widget.editId != null;
+
+  bool get _guardEdit => _isEdit && (_draft?.isDirty ?? false);
 
   @override
   void initState() {
     super.initState();
+    _drafts = ref.read(nestFormDraftsProvider.notifier);
     _scroll.addListener(_trackSection);
     ref.listenManual(gazetteerProvider, (_, next) {
       if (next.hasValue && mounted) setState(_runAutofill);
@@ -176,6 +225,10 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
     if (current != _active) setState(() => _active = current);
   }
 
+  Duration get _scrollDuration => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : const Duration(milliseconds: 250);
+
   Future<void> _jump(String section) async {
     final target = _sectionKeys[section]?.currentContext;
     if (target == null) return;
@@ -185,12 +238,55 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
     });
     await Scrollable.ensureVisible(
       target,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 250),
+      duration: _scrollDuration,
       curve: Curves.easeOutCubic,
     );
     if (mounted) setState(() => _jumping = false);
+  }
+
+  Future<void> _scrollToKey(String key) async {
+    final root = _listKey.currentContext;
+    if (root == null) return;
+    Element? hit;
+    void visit(Element e) {
+      if (hit != null) return;
+      if (e.widget.key == ValueKey<String>(key)) {
+        hit = e;
+        return;
+      }
+      e.visitChildren(visit);
+    }
+
+    root.visitChildElements(visit);
+    final target = hit;
+    if (target == null || !target.mounted) return;
+    await Scrollable.ensureVisible(
+      target,
+      duration: _scrollDuration,
+      curve: Curves.easeOutCubic,
+      alignment: 0.15,
+    );
+  }
+
+  Future<void> _loadStats() async {
+    final me = ref.read(currentUserProvider);
+    final db = ref.read(appDatabaseProvider);
+    final rows =
+        await (db.select(db.nests)..where((n) => n.deletedAt.isNull())).get();
+    final habitats = <String, int>{};
+    final methods = <String, int>{};
+    for (final r in rows) {
+      final h = r.habitat;
+      if (h != null) habitats[h] = (habitats[h] ?? 0) + 1;
+      methods[r.protectionMethod] = (methods[r.protectionMethod] ?? 0) + 1;
+    }
+    _mine = [
+      for (final r in rows)
+        if (me != null && r.authorId == me.id)
+          (code: r.localCode, year: r.seasonYear),
+    ];
+    _habitatOrder = _byFrequency(codes.habitats, habitats);
+    _protectionOrder = _byFrequency(codes.protectionMethods, methods);
   }
 
   Future<void> _init() async {
@@ -198,7 +294,9 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
     if (editId != null) {
       final row = await ref.read(nestsDaoProvider).nestById(editId);
       if (row == null || !mounted) return;
-      final draft = NestDraft.fromRecord(NestRecord.fromRow(row));
+      final draft = NestDraft.fromRecord(NestRecord.fromRow(row))..markBaseline();
+      await _loadStats();
+      if (!mounted) return;
       setState(() {
         _draft = draft;
         _createdAt = row.createdAt;
@@ -209,58 +307,86 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
       });
       return;
     }
-    final now = ref.read(clockProvider).now();
-    final me = ref.read(currentUserProvider);
-    if (me != null) {
-      final db = ref.read(appDatabaseProvider);
-      final rows = await (db.select(db.nests)
-            ..where((n) => n.authorId.equals(me.id) & n.deletedAt.isNull()))
-          .get();
-      _mine = [for (final r in rows) (code: r.localCode, year: r.seasonYear)];
-    }
+    await _loadStats();
     if (!mounted) return;
+    final stored = _drafts.read<NestDraft>(newNestDraftKey());
+    if (stored != null && stored.isDirty) {
+      _resume(stored);
+      return;
+    }
+    await _startFresh();
+  }
+
+  void _resume(NestDraft draft) {
+    setState(() {
+      _draft = draft;
+      _createdAt = ref.read(clockProvider).now();
+      _resumed = true;
+      _moveIds
+        ..clear()
+        ..addAll([for (final _ in draft.moves) _nextMoveId++]);
+      _runAutofill();
+    });
+  }
+
+  Future<void> _startFresh() async {
+    final now = ref.read(clockProvider).now();
     final prefill = widget.prefill;
     final draft = NestDraft(
       id: const Uuid().v7(),
       seasonYear: prefill?.foundOn?.year ?? now.year,
-    );
+    )..nestFoundOn = SbFormat.isoDate(now);
     if (prefill != null) {
       final species = prefill.species;
-      if (species != null && species != 'unknown') draft.species = species;
+      if (species != null && species != 'unknown') {
+        draft
+          ..species = species
+          ..choose('species');
+      }
       if (prefill.lat != null && prefill.lon != null) {
         draft
           ..lat = prefill.lat
           ..lon = prefill.lon;
       }
       final foundOn = prefill.foundOn;
-      if (foundOn != null) draft.nestFoundOn = SbFormat.isoDate(foundOn);
+      if (foundOn != null) {
+        draft
+          ..nestFoundOn = SbFormat.isoDate(foundOn)
+          ..choose('nest_found_on');
+      }
     }
     setState(() {
       _draft = draft;
       _createdAt = now;
+      _moveIds.clear();
+      _resumed = false;
       if (draft.hasLocation) {
         _pendingFill = true;
         _runAutofill();
       }
+      draft.markBaseline();
     });
-    if (!draft.hasLocation) await _locate();
+    _drafts.keep(newNestDraftKey(), draft);
+    if (!draft.hasLocation) await _locate(initial: true);
   }
 
   void _runAutofill({bool force = false}) {
     final draft = _draft;
     final g = ref.read(gazetteerProvider).value;
     if (draft == null || !draft.hasLocation || g == null) return;
+    final clean = !_isEdit && !draft.isDirty;
     final found = g.lookup(draft.lat!, draft.lon!);
     if (_pendingFill || force) {
       _places.apply(draft, found, force: force, localCode: _localCode(draft));
     } else {
       _places.observe(found);
     }
+    if (clean) draft.markBaseline();
     _pendingFill = false;
     _onlineError = null;
   }
 
-  String Function(String)? _localCode(NestDraft draft) => widget.editId == null
+  String Function(String)? _localCode(NestDraft draft) => !_isEdit
       ? (name) => suggestLocalCode(
             communeName: name,
             seasonYear: draft.seasonYear,
@@ -298,7 +424,20 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
     });
   }
 
-  Future<void> _locate() async {
+  void _undoToast(String message, VoidCallback undo) {
+    SbToast.show(
+      context,
+      message: message,
+      actionLabel: t.nests.detail.undo,
+      qaKey: NestsKeys.formToast,
+      actionQaKey: NestsKeys.formToastUndo,
+      onAction: () {
+        if (mounted) setState(undo);
+      },
+    );
+  }
+
+  Future<void> _locate({bool initial = false}) async {
     final draft = _draft;
     if (draft == null) return;
     setState(() => _locating = true);
@@ -308,15 +447,48 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
       fix = await service.current();
     }
     if (!mounted) return;
+    setState(() => _locating = false);
+    if (fix == null) return;
+    final lat = double.parse(fix.lat.toStringAsFixed(5));
+    final lon = double.parse(fix.lon.toStringAsFixed(5));
+    final before = draft.hasLocation ? (lat: draft.lat!, lon: draft.lon!) : null;
+    if (_isEdit && before != null) {
+      final meters = const Distance().as(
+        LengthUnit.Meter,
+        LatLng(before.lat, before.lon),
+        LatLng(lat, lon),
+      );
+      final ok = await showSbConfirm(
+        context: context,
+        title: t.nests.form.gps_replace_title,
+        message: t.nests.form.gps_replace_message(
+          distance: distanceLabel(meters.round()),
+        ),
+        confirmLabel: t.nests.form.gps_replace,
+        cancelLabel: t.common.cancel,
+        confirmQaKey: NestsKeys.formGpsReplaceConfirm,
+        cancelQaKey: NestsKeys.formGpsReplaceKeep,
+      );
+      if (!ok || !mounted) return;
+    }
+    final clean = initial && !draft.isDirty;
     setState(() {
-      _locating = false;
-      if (fix != null) {
-        draft
-          ..lat = double.parse(fix.lat.toStringAsFixed(5))
-          ..lon = double.parse(fix.lon.toStringAsFixed(5));
-        _positionChanged();
-      }
+      _accuracyM = fix!.accuracyM;
+      draft
+        ..lat = lat
+        ..lon = lon;
+      _positionChanged();
+      if (clean) draft.markBaseline();
     });
+    if (before != null) {
+      _undoToast(t.nests.form.gps_replaced, () {
+        draft
+          ..lat = before.lat
+          ..lon = before.lon;
+        _accuracyM = null;
+        _positionChanged();
+      });
+    }
   }
 
   Future<void> _pick(NestDraft draft) async {
@@ -327,10 +499,43 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
     );
     if (picked == null || !mounted) return;
     setState(() {
+      _accuracyM = null;
       draft
         ..lat = double.parse(picked.latitude.toStringAsFixed(5))
         ..lon = double.parse(picked.longitude.toStringAsFixed(5));
       _positionChanged();
+    });
+  }
+
+  void _fillFromPosition(NestDraft draft) {
+    final before = (
+      insee: draft.communeInsee,
+      lieuDit: draft.lieuDit,
+      code: draft.localCode,
+    );
+    setState(() => _runAutofill(force: true));
+    _undoToast(t.nests.form.place_filled, () {
+      draft
+        ..communeInsee = before.insee
+        ..lieuDit = before.lieuDit
+        ..localCode = before.code;
+      _places
+        ..markEdited(PlaceField.commune)
+        ..markEdited(PlaceField.lieuDit)
+        ..markEdited(PlaceField.localCode);
+    });
+  }
+
+  void _removeMove(NestDraft draft, int i) {
+    final value = draft.moves[i];
+    final id = _moveIds[i];
+    setState(() {
+      draft.moves.removeAt(i);
+      _moveIds.removeAt(i);
+    });
+    _undoToast(t.nests.form.move_removed, () {
+      draft.moves.insert(i, value);
+      _moveIds.insert(i, id);
     });
   }
 
@@ -339,7 +544,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
     setState(() => _saving = true);
     final now = ref.read(clockProvider).now().toUtc();
     final me = ref.read(currentUserProvider);
-    final isEdit = widget.editId != null;
+    final isEdit = _isEdit;
     final companion = draft.toCompanion(
       now: now,
       createdAt: _createdAt ?? now,
@@ -361,6 +566,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
     );
     await ref.read(nestsDaoProvider).saveNest(companion, now: now);
     if (!mounted) return;
+    if (!isEdit) _drafts.drop(newNestDraftKey());
     SbToast.show(
       context,
       message: t.nests.form.saved,
@@ -369,7 +575,41 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
     context.go('/nests/${draft.id}');
   }
 
-  void _close() {
+  Future<bool> _confirmDiscard({required bool edit}) => showSbConfirm(
+        context: context,
+        title: edit
+            ? t.nests.draft.discard_edit_title
+            : t.nests.draft.discard_nest_title,
+        message: edit
+            ? t.nests.draft.discard_edit_message
+            : t.nests.draft.discard_message,
+        confirmLabel: t.nests.draft.discard,
+        cancelLabel: t.nests.draft.keep,
+        destructive: true,
+        confirmQaKey: NestsKeys.draftDiscardConfirm,
+        cancelQaKey: NestsKeys.draftKeep,
+      );
+
+  Future<void> _abandon() async {
+    if (!await _confirmDiscard(edit: false) || !mounted) return;
+    _drafts.drop(newNestDraftKey());
+    setState(() {
+      _resumed = false;
+      _draft = null;
+    });
+    await _startFresh();
+  }
+
+  void _release() {
+    final draft = _draft;
+    if (_isEdit || draft == null || draft.isDirty) return;
+    _drafts.drop(newNestDraftKey());
+  }
+
+  Future<void> _close() async {
+    if (_guardEdit && !await _confirmDiscard(edit: true)) return;
+    if (!mounted) return;
+    _release();
     if (context.canPop()) {
       context.pop();
     } else {
@@ -390,7 +630,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
   @override
   Widget build(BuildContext context) {
     final draft = _draft;
-    final isEdit = widget.editId != null;
+    final isEdit = _isEdit;
     final title = isEdit ? t.nests.edit_title : t.nests.new_title;
     final sb = context.sb;
     if (draft == null) {
@@ -403,20 +643,60 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
       );
     }
     final f = t.nests.fields;
-    final errors = draft.errors();
+    final issues = draft.issues();
+    final shownIssues = [
+      for (final i in issues)
+        if (!(i.key == NestsKeys.formSeasonYear && _seasonFocused)) i,
+    ];
+    final problem = {for (final i in shownIssues.reversed) i.key: i.message};
     final warnings = draft.warnings();
     final fieldWarnings = {
       for (final e in draft.fieldWarnings().entries)
         e.key: t.nests.form.warning(items: e.value),
     };
     void update(VoidCallback change) => setState(change);
-    final canSave = errors.isEmpty && !_saving;
+    void choose(String field, VoidCallback change) => setState(() {
+          draft.choose(field);
+          change();
+        });
+    final canSave = issues.isEmpty && !_saving;
     final gazetteer = ref.watch(gazetteerProvider).value;
     final found = _places.place;
     final insee = draft.communeInsee.trim().toUpperCase();
     final commune = gazetteer?.byInsee(insee) ??
         (found?.commune.insee == insee ? found?.commune : null);
     final lieuDitDistance = found?.lieuDit?.distanceM;
+
+    Widget dateField(
+      String key,
+      String label,
+      String? value,
+      ValueChanged<String?> onChanged, {
+      String? helpId,
+      String? choiceField,
+    }) {
+      final warning = fieldWarnings[key];
+      final defaulted =
+          choiceField != null && draft.isDefault(choiceField) && value != null;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FormDate(
+            qaKey: key,
+            label: label,
+            helpId: helpId,
+            value: value,
+            onChanged: (v) {
+              if (choiceField != null) draft.choose(choiceField);
+              onChanged(v);
+            },
+          ),
+          if (defaulted) _FieldNote(text: t.capture.default_value),
+          if (warning != null)
+            _FieldNote(text: warning, qaKey: '$key.warning', warning: true),
+        ],
+      );
+    }
 
     Widget moveRow(int i) => Row(
           key: ValueKey('move-row-${_moveIds[i]}'),
@@ -428,6 +708,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
                 label: f.move(n: '${i + 1}'),
                 value: draft.moves[i],
                 number: true,
+                errorText: problem[NestsKeys.formMove(i)],
                 onChanged: (v) => update(() => draft.moves[i] = v),
               ),
             ),
@@ -436,12 +717,14 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
               NestsKeys.formMoveRemove(i),
               SbPressable(
                 radius: 24,
-                semanticLabel: f.move_remove,
+                semanticLabel: f.move_remove_n(
+                  n: '${i + 1}',
+                  value: draft.moves[i].trim().isEmpty
+                      ? t.places.empty_value
+                      : '${draft.moves[i].trim()}\u00a0m',
+                ),
                 excludeChildSemantics: true,
-                onTap: () => update(() {
-                  draft.moves.removeAt(i);
-                  _moveIds.removeAt(i);
-                }),
+                onTap: () => _removeMove(draft, i),
                 child: SizedBox(
                   width: sb.target,
                   height: sb.target + 4,
@@ -457,6 +740,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
 
     Widget adult({
       required String heading,
+      required String identityField,
       required String identityKey,
       required String identity,
       required ValueChanged<String> onIdentity,
@@ -480,21 +764,36 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
               label: f.identity,
               value: identity,
               perRow: 2,
+              isDefault: draft.isDefault(identityField),
               helpId: 'adult_identity',
               choices: _listChoices('adult_identity', codes.adultIdentities, adultIdentityLabel),
-              onChanged: onIdentity,
+              onChanged: (v) => choose(identityField, () => onIdentity(v)),
             ),
-            const SizedBox(height: 16),
-            FormText(
-              qaKey: tagKey,
-              label: f.tag_code,
-              value: tag,
-              mono: true,
-              helpId: 'tag_code',
-              onChanged: onTag,
-            ),
-            const SizedBox(height: 16),
-            FormText(qaKey: ringKey, label: f.ring, value: ring, onChanged: onRing),
+            if (identity == 'tagged_read' || tag.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              FormText(
+                qaKey: tagKey,
+                upperCase: true,
+                label: f.tag_code,
+                value: tag,
+                mono: true,
+                helpId: 'tag_code',
+                errorText: problem[tagKey],
+                onChanged: onTag,
+              ),
+            ],
+            if (identity == 'ringed' || ring.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              FormText(
+                qaKey: ringKey,
+                upperCase: true,
+                label: f.ring,
+                value: ring,
+                mono: true,
+                errorText: problem[ringKey],
+                onChanged: onRing,
+              ),
+            ],
             const SizedBox(height: 16),
             FormSwitch(
               qaKey: melanisticKey,
@@ -506,41 +805,55 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           ],
         );
 
+    SbChoice<String> speciesChoice(String code) => SbChoice<String>(
+          value: code,
+          code: code,
+          label: t.capture.species_short[code] ?? code,
+          short: codes.speciesAbbr[code],
+          semanticLabel: speciesLabel(code),
+          icon: sbSpeciesIcon(code),
+          iconColor: sb.speciesColor(code),
+        );
+
+    final statusChoices = [
+      for (final v in _entryStatuses)
+        SbChoice(value: v, label: nestStatusLabel(v), code: v),
+    ];
+    final statusMore = [
+      for (final v in codes.nestStatuses)
+        if (!_entryStatuses.contains(v))
+          SbChoice(value: v, label: nestStatusLabel(v), code: v),
+    ];
+
     final sections = <String, List<Widget>>{
       'essential': [
-        FormPick<String>(
-          qaKey: NestsKeys.formStatus,
-          label: f.status,
-          value: draft.status,
-          enabled: !isEdit,
-          helpId: 'status',
-          options: _options(codes.nestStatuses, nestStatusLabel),
-          onChanged: (v) => update(() => draft.status = v),
-        ),
-        if (isEdit)
-          Text(
-            t.nests.form.status_locked,
-            style: sb.text.caption.copyWith(color: sb.colors.inkMuted),
+        if (!isEdit)
+          sbQa(
+            NestsKeys.formRequiredHint,
+            Text(
+              t.nests.form.required_hint,
+              style: sb.text.bodySmall.copyWith(color: sb.colors.inkMuted),
+            ),
           ),
         FormChoice<String>(
           qaKey: NestsKeys.formSpecies,
           label: f.species,
           value: draft.species,
+          tiles: true,
           perRow: 2,
-          choices: [
-            for (final v in codes.species)
-              SbChoice(
-                value: v,
-                label: speciesLabel(v),
-                short: _speciesShort(speciesLabel(v)),
-                code: v,
-              ),
-          ],
-          onChanged: (v) => update(() => draft.species = v),
+          isDefault: draft.isDefault('species'),
+          moreLabel: t.capture.species_more,
+          moreQaKey: NestsKeys.formSpeciesMore,
+          choices: [for (final c in _primarySpecies) speciesChoice(c)],
+          moreChoices: [for (final c in _moreSpecies) speciesChoice(c)],
+          onChanged: (v) => choose('species', () => draft.species = v),
         ),
         _LocationBlock(
           draft: draft,
           locating: _locating,
+          accuracyM: _accuracyM,
+          isEdit: isEdit,
+          error: problem[NestsKeys.formLocationPick],
           onPick: () => _pick(draft),
           onGps: _locate,
         ),
@@ -550,59 +863,10 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           ready: gazetteer != null,
           searching: _searching,
           onlineError: _onlineError,
-          onFill: () => update(() => _runAutofill(force: true)),
+          onFill: () => _fillFromPosition(draft),
           onOnline: () => _online(draft),
           territoryLabel: ref.watch(territoryProvider).label,
-        ),
-        FormChoice<String>(
-          qaKey: NestsKeys.formSheetType,
-          label: f.sheet_type,
-          value: draft.sheetType,
-          tiles: true,
-          helpId: 'sheet_type',
-          choices: _listChoices(
-            'sheet_type',
-            codes.sheetTypes,
-            sheetTypeLabel,
-            caption: true,
-          ),
-          onChanged: (v) => update(() => draft.sheetType = v),
-        ),
-        FormChoice<String>(
-          qaKey: NestsKeys.formNestType,
-          label: f.nest_type,
-          value: draft.nestType,
-          perRow: 2,
-          tiles: true,
-          helpId: 'nest_type',
-          choices: _listChoices(
-            'nest_type',
-            codes.nestTypes,
-            nestTypeLabel,
-            caption: true,
-          ),
-          onChanged: (v) => update(() => draft.nestType = v),
-        ),
-        FormText(
-          qaKey: NestsKeys.formSeasonYear,
-          label: f.season_year,
-          value: '${draft.seasonYear}',
-          number: true,
-          errorText: draft.seasonYear < 1990 || draft.seasonYear > 2100
-              ? t.nests.validation.year
-              : null,
-          onChanged: (v) => update(() => draft.seasonYear = int.tryParse(v) ?? 0),
-        ),
-        FormText(
-          qaKey: NestsKeys.formLocalCode,
-          label: f.local_code,
-          value: draft.localCode,
-          mono: true,
-          helpId: 'local_code',
-          helper: _places.isAuto(PlaceField.localCode, draft.localCode)
-              ? t.places.local_code_auto
-              : null,
-          onChanged: (v) => update(() => draft.localCode = v),
+          communeLabel: commune?.label,
         ),
         CommuneField(
           gazetteer: gazetteer,
@@ -619,6 +883,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           qaKey: NestsKeys.formLieuDit,
           label: f.lieu_dit,
           value: draft.lieuDit,
+          errorText: problem[NestsKeys.formLieuDit],
           helper: lieuDitDistance != null &&
                   _places.isAuto(PlaceField.lieuDit, draft.lieuDit)
               ? t.places.lieu_dit_auto(distance: distanceLabel(lieuDitDistance))
@@ -633,65 +898,188 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           helpId: 'habitat',
           options: _listOptions(
             'habitat',
-            codes.habitats,
+            _habitatOrder,
             habitatLabel,
             noneLabel: f.habitat_none,
           ),
           onChanged: (v) => update(() => draft.habitat = v),
         ),
+        FormCount(
+          qaKey: NestsKeys.formEggsCount,
+          warning: fieldWarnings[NestsKeys.formEggsCount],
+          label: f.eggs_count,
+          value: draft.eggsCount,
+          onChanged: (v) => update(() => draft.eggsCount = v),
+        ),
+        FormCount(
+          qaKey: NestsKeys.formChicksMax,
+          warning: fieldWarnings[NestsKeys.formChicksMax],
+          label: f.chicks_max,
+          value: draft.chicksMax,
+          onChanged: (v) => update(() => draft.chicksMax = v),
+        ),
+        FormPick<String>(
+          qaKey: NestsKeys.formProtectionMethod,
+          label: f.protection_method,
+          value: draft.protectionMethod,
+          isDefault: draft.isDefault('protection_method'),
+          helpId: 'protection_method',
+          options: _listOptions(
+            'protection_method',
+            _protectionOrder,
+            protectionMethodLabel,
+          ),
+          onChanged: (v) => choose('protection_method', () => draft.protectionMethod = v),
+        ),
+        if (isEdit) ...[
+          FormPick<String>(
+            qaKey: NestsKeys.formStatus,
+            label: f.status,
+            value: draft.status,
+            enabled: false,
+            helpId: 'status',
+            options: _options(codes.nestStatuses, nestStatusLabel),
+            onChanged: (v) => update(() => draft.status = v),
+          ),
+          Text(
+            t.nests.form.status_locked,
+            style: sb.text.caption.copyWith(color: sb.colors.inkMuted),
+          ),
+        ] else
+          FormChoice<String>(
+            qaKey: NestsKeys.formStatus,
+            label: f.status,
+            value: draft.status,
+            tiles: true,
+            perRow: 2,
+            isDefault: draft.isDefault('status'),
+            helpId: 'status',
+            moreLabel: t.nests.form.status_more,
+            moreQaKey: NestsKeys.formStatusMore,
+            choices: statusChoices,
+            moreChoices: statusMore,
+            onChanged: (v) => choose('status', () => draft.status = v),
+          ),
       ],
-      'dates': [
-        FormDate(
-          qaKey: NestsKeys.formPairFoundOn,
-          label: f.pair_found_on,
-          value: draft.pairFoundOn,
-          onChanged: (v) => update(() => draft.pairFoundOn = v),
-        ),
-        FormDate(
-          qaKey: NestsKeys.formNestFoundOn,
-          label: f.nest_found_on,
-          value: draft.nestFoundOn,
-          onChanged: (v) => update(() => draft.nestFoundOn = v),
-        ),
-        FormDate(
-          qaKey: NestsKeys.formFirstVisitOn,
-          label: f.first_visit_on,
-          value: draft.firstVisitOn,
-          onChanged: (v) => update(() => draft.firstVisitOn = v),
-        ),
-        FormDate(
-          qaKey: NestsKeys.formLayingEstimatedOn,
-          label: f.laying_estimated_on,
-          value: draft.layingEstimatedOn,
-          onChanged: (v) => update(() => draft.layingEstimatedOn = v),
-        ),
-        FormDate(
-          qaKey: NestsKeys.formFledgingOn,
-          label: f.fledging_on,
-          value: draft.fledgingOn,
-          onChanged: (v) => update(() => draft.fledgingOn = v),
-        ),
-        FormDate(
-          qaKey: NestsKeys.formHarvestOn,
-          helpId: 'harvest_on',
-          label: f.harvest_on,
-          value: draft.harvestOn,
-          onChanged: (v) => update(() => draft.harvestOn = v),
+      'sheet': [
+        FormChoice<String>(
+          qaKey: NestsKeys.formSheetType,
+          label: f.sheet_type,
+          value: draft.resolvedSheetType,
+          tiles: true,
+          isDefault: draft.isDefault('sheet_type'),
+          helpId: 'sheet_type',
+          choices: _listChoices(
+            'sheet_type',
+            codes.sheetTypes,
+            sheetTypeLabel,
+            caption: true,
+          ),
+          onChanged: (v) => choose('sheet_type', () => draft.sheetType = v),
         ),
         FormChoice<String>(
-          qaKey: NestsKeys.formHarvestPrecision,
-          label: f.harvest_precision,
-          value: draft.harvestPrecision,
-          perRow: 1,
-          helpId: 'harvest_precision',
-          choices: _listChoices('date_precision', codes.datePrecisions, datePrecisionLabel),
-          onChanged: (v) => update(() => draft.harvestPrecision = v),
+          qaKey: NestsKeys.formNestType,
+          label: f.nest_type,
+          value: draft.nestType,
+          perRow: 2,
+          tiles: true,
+          isDefault: draft.isDefault('nest_type'),
+          helpId: 'nest_type',
+          choices: _listChoices(
+            'nest_type',
+            codes.nestTypes,
+            nestTypeLabel,
+            caption: true,
+          ),
+          onChanged: (v) => choose('nest_type', () => draft.nestType = v),
         ),
+        Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (focused) => setState(() => _seasonFocused = focused),
+          child: FormText(
+            qaKey: NestsKeys.formSeasonYear,
+            label: f.season_year,
+            value: draft.seasonText,
+            number: true,
+            errorText: problem[NestsKeys.formSeasonYear],
+            onChanged: (v) => update(() {
+              draft.seasonText = v;
+              if (draft.seasonValid) {
+                _places.refreshLocalCode(draft, _localCode(draft));
+              }
+            }),
+          ),
+        ),
+        FormText(
+          qaKey: NestsKeys.formLocalCode,
+          label: f.local_code,
+          value: draft.localCode,
+          mono: true,
+          helpId: 'local_code',
+          errorText: problem[NestsKeys.formLocalCode],
+          helper: _places.isAuto(PlaceField.localCode, draft.localCode)
+              ? t.places.local_code_auto
+              : null,
+          onChanged: (v) => update(() => draft.localCode = v),
+        ),
+      ],
+      'dates': [
+        dateField(
+          NestsKeys.formPairFoundOn,
+          f.pair_found_on,
+          draft.pairFoundOn,
+          (v) => update(() => draft.pairFoundOn = v),
+        ),
+        dateField(
+          NestsKeys.formNestFoundOn,
+          f.nest_found_on,
+          draft.nestFoundOn,
+          (v) => update(() => draft.nestFoundOn = v),
+          choiceField: 'nest_found_on',
+        ),
+        dateField(
+          NestsKeys.formFirstVisitOn,
+          f.first_visit_on,
+          draft.firstVisitOn,
+          (v) => update(() => draft.firstVisitOn = v),
+        ),
+        dateField(
+          NestsKeys.formLayingEstimatedOn,
+          f.laying_estimated_on,
+          draft.layingEstimatedOn,
+          (v) => update(() => draft.layingEstimatedOn = v),
+        ),
+        dateField(
+          NestsKeys.formFledgingOn,
+          f.fledging_on,
+          draft.fledgingOn,
+          (v) => update(() => draft.fledgingOn = v),
+        ),
+        dateField(
+          NestsKeys.formHarvestOn,
+          f.harvest_on,
+          draft.harvestOn,
+          (v) => update(() => draft.harvestOn = v),
+          helpId: 'harvest_on',
+        ),
+        if (draft.harvestOn != null)
+          FormChoice<String>(
+            qaKey: NestsKeys.formHarvestPrecision,
+            label: f.harvest_precision,
+            value: draft.harvestPrecision,
+            perRow: 1,
+            isDefault: draft.isDefault('harvest_precision'),
+            helpId: 'harvest_precision',
+            choices: _listChoices('date_precision', codes.datePrecisions, datePrecisionLabel),
+            onChanged: (v) => choose('harvest_precision', () => draft.harvestPrecision = v),
+          ),
         FormText(
           qaKey: NestsKeys.formBroodStage,
           label: f.brood_stage,
           value: draft.broodStage,
           helpId: 'brood_stage',
+          errorText: problem[NestsKeys.formBroodStage],
           onChanged: (v) => update(() => draft.broodStage = v),
         ),
       ],
@@ -701,23 +1089,20 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           helpId: 'drone_used',
           label: f.drone_used,
           value: draft.droneUsed,
-          onChanged: (v) => update(() => draft.droneUsed = v),
+          onChanged: (v) => update(() {
+            draft.droneUsed = v;
+            if (!v) draft.droneFlights = '0';
+          }),
         ),
-        FormCount(
-          qaKey: NestsKeys.formDroneFlights,
-          warning: fieldWarnings['drone_flights'],
-          helpId: 'drone_flights',
-          label: f.drone_flights,
-          value: draft.droneFlights,
-          onChanged: (v) => update(() => draft.droneFlights = v),
-        ),
-        FormCount(
-          qaKey: NestsKeys.formEggsCount,
-          warning: fieldWarnings['eggs_count'],
-          label: f.eggs_count,
-          value: draft.eggsCount,
-          onChanged: (v) => update(() => draft.eggsCount = v),
-        ),
+        if (draft.droneUsed)
+          FormCount(
+            qaKey: NestsKeys.formDroneFlights,
+            warning: fieldWarnings[NestsKeys.formDroneFlights],
+            helpId: 'drone_flights',
+            label: f.drone_flights,
+            value: draft.droneFlights,
+            onChanged: (v) => update(() => draft.droneFlights = v),
+          ),
         FormChoice<String>(
           qaKey: NestsKeys.formLayingCode,
           label: f.laying_code,
@@ -743,13 +1128,6 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
       ],
       'chicks': [
         FormCount(
-          qaKey: NestsKeys.formChicksMax,
-          warning: fieldWarnings['chicks_max'],
-          label: f.chicks_max,
-          value: draft.chicksMax,
-          onChanged: (v) => update(() => draft.chicksMax = v),
-        ),
-        FormCount(
           qaKey: NestsKeys.formChicksDeadInNest,
           label: f.chicks_dead_in_nest,
           value: draft.chicksDeadInNest,
@@ -763,7 +1141,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         ),
         FormCount(
           qaKey: NestsKeys.formChicksRinged,
-          warning: fieldWarnings['chicks_ringed'],
+          warning: fieldWarnings[NestsKeys.formChicksRinged],
           label: f.chicks_ringed,
           helpId: 'chicks_ringed',
           value: draft.chicksRinged,
@@ -771,7 +1149,7 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         ),
         FormCount(
           qaKey: NestsKeys.formFledgedBeforeHarvest,
-          warning: fieldWarnings['fledged_before_harvest'],
+          warning: fieldWarnings[NestsKeys.formFledgedBeforeHarvest],
           helpId: 'fledged_before_harvest',
           label: f.fledged_before_harvest,
           value: draft.fledgedBeforeHarvest,
@@ -809,22 +1187,11 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           helpId: 'failure_cause',
           label: f.failure_cause,
           value: draft.failureCause,
+          errorText: problem[NestsKeys.formFailureCause],
           onChanged: (v) => update(() => draft.failureCause = v),
         ),
       ],
       'protection': [
-        FormPick<String>(
-          qaKey: NestsKeys.formProtectionMethod,
-          label: f.protection_method,
-          value: draft.protectionMethod,
-          helpId: 'protection_method',
-          options: _listOptions(
-            'protection_method',
-            codes.protectionMethods,
-            protectionMethodLabel,
-          ),
-          onChanged: (v) => update(() => draft.protectionMethod = v),
-        ),
         FormSwitch(
           qaKey: NestsKeys.formStakes,
           label: f.stakes,
@@ -832,19 +1199,19 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           helpId: 'stakes',
           onChanged: (v) => update(() => draft.stakes = v),
         ),
-        FormDate(
-          qaKey: NestsKeys.formProtectionInstalledOn,
+        dateField(
+          NestsKeys.formProtectionInstalledOn,
+          f.protection_installed_on,
+          draft.protectionInstalledOn,
+          (v) => update(() => draft.protectionInstalledOn = v),
           helpId: 'protection_installed_on',
-          label: f.protection_installed_on,
-          value: draft.protectionInstalledOn,
-          onChanged: (v) => update(() => draft.protectionInstalledOn = v),
         ),
-        FormDate(
-          qaKey: NestsKeys.formProtectionRemovedOn,
+        dateField(
+          NestsKeys.formProtectionRemovedOn,
+          f.protection_removed_on,
+          draft.protectionRemovedOn,
+          (v) => update(() => draft.protectionRemovedOn = v),
           helpId: 'protection_removed_on',
-          label: f.protection_removed_on,
-          value: draft.protectionRemovedOn,
-          onChanged: (v) => update(() => draft.protectionRemovedOn = v),
         ),
         Row(
           children: [
@@ -880,13 +1247,20 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
             ),
           ],
         ),
+        if (fieldWarnings[NestsKeys.formMovesTotal] != null)
+          _FieldNote(
+            text: fieldWarnings[NestsKeys.formMovesTotal]!,
+            qaKey: '${NestsKeys.formMovesTotal}.warning',
+            warning: true,
+          ),
       ],
       'adults': [
         adult(
           heading: f.male,
+          identityField: 'male_identity',
           identityKey: NestsKeys.formMaleIdentity,
           identity: draft.maleIdentity,
-          onIdentity: (v) => update(() => draft.maleIdentity = v),
+          onIdentity: (v) => draft.maleIdentity = v,
           tagKey: NestsKeys.formMaleTagCode,
           tag: draft.maleTagCode,
           onTag: (v) => update(() => draft.maleTagCode = v),
@@ -899,9 +1273,10 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
         ),
         adult(
           heading: f.female,
+          identityField: 'female_identity',
           identityKey: NestsKeys.formFemaleIdentity,
           identity: draft.femaleIdentity,
-          onIdentity: (v) => update(() => draft.femaleIdentity = v),
+          onIdentity: (v) => draft.femaleIdentity = v,
           tagKey: NestsKeys.formFemaleTagCode,
           tag: draft.femaleTagCode,
           onTag: (v) => update(() => draft.femaleTagCode = v),
@@ -918,19 +1293,21 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           qaKey: NestsKeys.formFarmerAgreement,
           label: f.farmer_agreement,
           value: draft.farmerAgreement,
+          isDefault: draft.isDefault('farmer_agreement'),
           choices: _choices(codes.farmerAgreements, farmerAgreementLabel),
-          onChanged: (v) => update(() => draft.farmerAgreement = v),
+          onChanged: (v) => choose('farmer_agreement', () => draft.farmerAgreement = v),
         ),
-        FormDate(
-          qaKey: NestsKeys.formFarmerContactedOn,
-          label: f.farmer_contacted_on,
-          value: draft.farmerContactedOn,
-          onChanged: (v) => update(() => draft.farmerContactedOn = v),
+        dateField(
+          NestsKeys.formFarmerContactedOn,
+          f.farmer_contacted_on,
+          draft.farmerContactedOn,
+          (v) => update(() => draft.farmerContactedOn = v),
         ),
         FormText(
           qaKey: NestsKeys.formFarmerContact,
           label: f.farmer_contact,
           value: draft.farmerContact,
+          errorText: problem[NestsKeys.formFarmerContact],
           helper: t.nests.form_ui.farmer_privacy,
           onChanged: (v) => update(() => draft.farmerContact = v),
         ),
@@ -941,60 +1318,105 @@ class _NestFormScreenState extends ConsumerState<NestFormScreen> {
           label: f.remarks,
           value: draft.remarks,
           maxLines: 4,
+          errorText: problem[NestsKeys.formRemarks],
           onChanged: (v) => update(() => draft.remarks = v),
         ),
       ],
     };
 
-    return Scaffold(
-      appBar: _bar(title),
-      body: QaId(
-        NestsKeys.formScreen,
-        child: Column(
+    final reason = shownIssues.isEmpty
+        ? null
+        : shownIssues.length == 1
+            ? shownIssues.first.message
+            : t.nests.form.errors_more(
+                first: shownIssues.first.message,
+                n: '${shownIssues.length - 1}',
+              );
+    final firstWarningKey = draft.fieldWarnings().keys.firstOrNull;
+
+    return PopScope(
+      canPop: !_guardEdit,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          _release();
+        } else {
+          _close();
+        }
+      },
+      child: Scaffold(
+        appBar: _bar(title),
+        body: QaId(
+          NestsKeys.formScreen,
+          child: Column(
+            children: [
+              NestJumpBar(active: _active, onJump: _jump),
+              Expanded(
+                child: ListView(
+                  key: _listKey,
+                  controller: _scroll,
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(100000),
+                  padding: EdgeInsets.fromLTRB(sb.margin, 0, sb.margin, 32),
+                  children: [
+                    if (_resumed) ...[
+                      const SizedBox(height: 12),
+                      SbNotice(
+                        message: t.nests.draft.resumed_nest,
+                        icon: Icons.edit_note_rounded,
+                        qaKey: NestsKeys.draftNotice,
+                        action: SbNoticeAction(
+                          label: t.nests.draft.discard,
+                          qaKey: NestsKeys.draftDiscard,
+                          onTap: _abandon,
+                        ),
+                      ),
+                    ],
+                    for (final s in nestFormSections)
+                      FormSection(
+                        sectionKey: _sectionKeys[s]!,
+                        title: nestFormSectionTitle(s),
+                        children: sections[s]!,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            NestJumpBar(active: _active, onJump: _jump),
-            Expanded(
-              child: ListView(
-                key: _listKey,
-                controller: _scroll,
-                scrollCacheExtent: const ScrollCacheExtent.pixels(100000),
-                padding: EdgeInsets.fromLTRB(sb.margin, 0, sb.margin, 32),
-                children: [
-                  for (final s in nestFormSections)
-                    FormSection(
-                      sectionKey: _sectionKeys[s]!,
-                      title: nestFormSectionTitle(s),
-                      children: sections[s]!,
-                    ),
-                ],
+            if (warnings.isNotEmpty)
+              SbNotice(
+                kind: SbNoticeKind.warning,
+                qaKey: NestsKeys.formWarning,
+                message: warnings.length == 1
+                    ? t.nests.form.warning_one
+                    : t.nests.form.warning_other(n: '${warnings.length}'),
+                action: firstWarningKey == null
+                    ? null
+                    : SbNoticeAction(
+                        label: t.nests.form.warning_see,
+                        onTap: () => _scrollToKey(firstWarningKey),
+                      ),
+              ),
+            SbStickyActionBar(
+              reason: reason,
+              reasonQaKey: NestsKeys.formValidationError,
+              onReasonTap: shownIssues.isEmpty
+                  ? null
+                  : () => _scrollToKey(shownIssues.first.key),
+              primary: SbButton(
+                qaKey: NestsKeys.formSave,
+                label: t.common.save,
+                expanded: true,
+                leading: const Icon(Icons.check_rounded),
+                loading: _saving,
+                onPressed: canSave ? () => _save(draft) : null,
               ),
             ),
           ],
         ),
-      ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (warnings.isNotEmpty)
-            SbNotice(
-              kind: SbNoticeKind.warning,
-              qaKey: NestsKeys.formWarning,
-              message: t.nests.form.warning(items: warnings.join(', ')),
-            ),
-          SbStickyActionBar(
-            reason: errors.isEmpty ? null : errors.join('\n'),
-            reasonQaKey: NestsKeys.formValidationError,
-            primary: SbButton(
-              qaKey: NestsKeys.formSave,
-              label: t.common.save,
-              expanded: true,
-              leading: const Icon(Icons.check_rounded),
-              loading: _saving,
-              onPressed: canSave ? () => _save(draft) : null,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1004,9 +1426,16 @@ class _LocationBlock extends StatelessWidget {
   const _LocationBlock({
     required this.draft,
     required this.locating,
+    required this.accuracyM,
+    required this.isEdit,
+    required this.error,
     required this.onPick,
     required this.onGps,
   });
+
+  final double? accuracyM;
+  final bool isEdit;
+  final String? error;
 
   final NestDraft draft;
   final bool locating;
@@ -1042,6 +1471,25 @@ class _LocationBlock extends StatelessWidget {
         SbGroupHeader(label: t.nests.fields.location),
         const SizedBox(height: 4),
         map,
+        if (draft.hasLocation && accuracyM != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: sbQa(
+              NestsKeys.formGpsAccuracy,
+              Text(
+                t.nests.form.gps_accuracy(m: '${accuracyM!.round()}'),
+                style: sb.text.caption.copyWith(color: sb.colors.inkMuted),
+              ),
+            ),
+          ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              error!,
+              style: sb.text.bodySmall.copyWith(color: sb.colors.danger),
+            ),
+          ),
         if (locating && !draft.hasLocation)
           Padding(
             padding: const EdgeInsets.only(top: 8),

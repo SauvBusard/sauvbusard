@@ -1,15 +1,22 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/reference/codes.dart' as codes;
+import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/labels.dart';
 import '../../core/ui/map_tiles.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../glossary/glossary_data.dart';
+import '../map/join_screen.dart' show externalNavigationUri;
 import '../observations/media_sync.dart';
+import '../observations/media_viewer.dart' show openVideoPlayer;
+import '../observations/observation_view.dart' show VideoRef;
 import 'nest_lifecycle.dart';
 import 'nest_record.dart';
 import 'nests_keys.dart';
@@ -21,10 +28,16 @@ String _date(DateTime value) => SbFormat.date(value.toLocal());
 String _nbsp(String value) => value.replaceAll(' ', SbFormat.nbsp);
 
 class NestHeader extends StatelessWidget {
-  const NestHeader({super.key, required this.data, required this.now});
+  const NestHeader({
+    super.key,
+    required this.data,
+    required this.now,
+    this.pending = false,
+  });
 
   final NestDetailData data;
   final DateTime now;
+  final bool pending;
 
   @override
   Widget build(BuildContext context) {
@@ -36,13 +49,8 @@ class NestHeader extends StatelessWidget {
     final sinceLabel = days == null
         ? null
         : days <= 0
-        ? t.nests.detail.status_since_today(
-            status: nestStatusLabel(nest.status),
-          )
-        : t.nests.detail.status_since_days(
-            status: nestStatusLabel(nest.status),
-            n: days,
-          );
+        ? t.nests.list.since_today
+        : t.nests.list.since_days(n: days);
     final place = [
       if (nest.str('local_code') != null) nest.str('local_code')!,
       if (nest.str('lieu_dit') != null) nest.str('lieu_dit')!,
@@ -89,22 +97,33 @@ class NestHeader extends StatelessWidget {
                 : sb.text.mono,
           ),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SbStatusPill(
-              qaKey: NestsKeys.detailPrecision,
-              icon: Icons.place_rounded,
-              tone: SbTone.neutral,
-              label: d.precision_exact,
-            ),
-            if (nest.underReview)
-              SbStatusPill(label: d.under_review, tone: SbTone.warning),
-          ],
+        const SizedBox(height: 4),
+        QaId(
+          NestsKeys.detailPrecision,
+          child: Text(
+            d.precision_exact,
+            style: sb.text.caption.copyWith(color: c.inkMuted),
+          ),
         ),
+        if (pending || nest.underReview) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (pending)
+                SbStatusPill(
+                  qaKey: NestsKeys.detailPending,
+                  icon: Icons.cloud_upload_outlined,
+                  tone: SbTone.neutral,
+                  label: t.nests.pending_sync,
+                ),
+              if (nest.underReview)
+                SbStatusPill(label: d.under_review, tone: SbTone.warning),
+            ],
+          ),
+        ],
         if (author != null) ...[
           const SizedBox(height: 8),
           QaId(
@@ -122,16 +141,17 @@ class NestHeader extends StatelessWidget {
   }
 }
 
-class NestMapCard extends StatelessWidget {
+class NestMapCard extends ConsumerWidget {
   const NestMapCard({super.key, required this.nest});
 
   final NestRecord nest;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final sb = context.sb;
     final d = t.nests.detail;
     final point = LatLng(nest.lat, nest.lon);
+    final coordinates = SbFormat.coordinates(nest.lat, nest.lon);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -155,9 +175,48 @@ class NestMapCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          SbFormat.coordinates(nest.lat, nest.lon),
-          style: sb.text.mono.copyWith(color: sb.colors.inkMuted),
+        QaId(
+          NestsKeys.detailCoordinates,
+          child: SbPressable(
+            semanticLabel: d.coordinates_semantic(value: coordinates),
+            excludeChildSemantics: true,
+            onLongPress: () async {
+              await Clipboard.setData(ClipboardData(text: coordinates));
+              if (context.mounted) {
+                SbToast.show(
+                  context,
+                  message: d.coordinates_copied,
+                  qaKey: NestsKeys.toast,
+                );
+              }
+            },
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: sb.target),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  coordinates,
+                  style: sb.text.mono.copyWith(color: sb.colors.inkMuted),
+                ),
+              ),
+            ),
+          ),
+        ),
+        SbButton(
+          qaKey: NestsKeys.detailDirections,
+          label: d.directions,
+          kind: SbButtonKind.tonal,
+          expanded: true,
+          leading: const Icon(Icons.directions_rounded),
+          onPressed: () => ref
+              .read(externalNavigatorProvider)
+              .open(
+                externalNavigationUri(
+                  nest.lat,
+                  nest.lon,
+                  defaultTargetPlatform,
+                ),
+              ),
         ),
       ],
     );
@@ -237,11 +296,32 @@ class NextStepCard extends StatelessWidget {
     required this.status,
     required this.transitions,
     required this.onTransition,
+    this.compact = false,
   });
 
   final String status;
   final List<String> transitions;
   final ValueChanged<String> onTransition;
+  final bool compact;
+
+  Future<void> _pickOther(BuildContext context, List<String> options) async {
+    final chosen = await showSbSheet<String>(
+      context: context,
+      title: t.nests.detail.other_status,
+      builder: (sheetContext) => Column(
+        children: [
+          for (final s in options)
+            SbListRow(
+              qaKey: NestsKeys.transition(s),
+              title: nestStatusLabel(s),
+              chevron: true,
+              onTap: () => Navigator.of(sheetContext).pop(s),
+            ),
+        ],
+      ),
+    );
+    if (chosen != null) onTransition(chosen);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -250,12 +330,17 @@ class NextStepCard extends StatelessWidget {
     final d = t.nests.detail;
     final action = nextActionLabel(status);
     if (isFinalStatus(status)) {
+      final failed = isFailureStatus(status);
       return SbCard(
-        tone: SbTone.success,
+        tone: failed ? SbTone.neutral : SbTone.success,
+        qaKey: NestsKeys.detailNextStep,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.check_circle_rounded, color: c.primary),
+            Icon(
+              failed ? Icons.inventory_2_outlined : Icons.check_circle_rounded,
+              color: failed ? c.inkMuted : c.primary,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -265,7 +350,10 @@ class NextStepCard extends StatelessWidget {
                     NestsKeys.detailNextAction,
                     child: Text(action, style: sb.text.titleSmall),
                   ),
-                  Text(d.ready_hint, style: sb.text.bodySmall),
+                  Text(
+                    failed ? d.closed_after_failure : d.ready_hint,
+                    style: sb.text.bodySmall,
+                  ),
                 ],
               ),
             ),
@@ -274,19 +362,30 @@ class NextStepCard extends StatelessWidget {
       );
     }
     final natural = naturalTransition(status, transitions);
-    final others = [
+    final visible = [
       for (final s in transitions)
-        if (s != natural) s,
+        if (s != natural &&
+            (!compact ||
+                (isFailureStatus(s) &&
+                    (codes.nestStatusTransitions[status] ?? const []).contains(
+                      s,
+                    ))))
+          s,
+    ];
+    final hidden = [
+      for (final s in transitions)
+        if (s != natural && !visible.contains(s)) s,
     ];
     SbButton button(String s, SbButtonKind kind, {bool expanded = false}) =>
         SbButton(
-          label: nestStatusLabel(s),
+          label: d.transition_button(status: nestStatusLabel(s)),
           kind: kind,
           expanded: expanded,
           qaKey: NestsKeys.transition(s),
           onPressed: () => onTransition(s),
         );
     return SbFactGroup(
+      qaKey: NestsKeys.detailNextStep,
       title: d.next_step,
       children: [
         Row(
@@ -296,7 +395,7 @@ class NextStepCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 3, right: 6),
               child: Icon(
                 Icons.arrow_forward_rounded,
-                size: 20,
+                size: scaledSize(context, 20),
                 color: c.primary,
               ),
             ),
@@ -316,7 +415,7 @@ class NextStepCard extends StatelessWidget {
                 : SbButtonKind.filled,
             expanded: true,
           ),
-        if (others.isNotEmpty)
+        if (visible.isNotEmpty)
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -329,7 +428,7 @@ class NextStepCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final s in others)
+                  for (final s in visible)
                     button(
                       s,
                       isFailureStatus(s)
@@ -339,6 +438,16 @@ class NextStepCard extends StatelessWidget {
                 ],
               ),
             ],
+          ),
+        if (hidden.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SbButton(
+              label: d.other_status_button,
+              kind: SbButtonKind.text,
+              qaKey: NestsKeys.transitionOther,
+              onPressed: () => _pickOther(context, hidden),
+            ),
           ),
       ],
     );
@@ -442,7 +551,7 @@ class LayingGroup extends StatelessWidget {
               children: [
                 for (final r in detail)
                   SizedBox(
-                    width: 150,
+                    width: sbTextScale(context) > 1.4 ? double.infinity : 150,
                     child: SbFact(label: r.$1, value: r.$2),
                   ),
               ],
@@ -453,6 +562,30 @@ class LayingGroup extends StatelessWidget {
   }
 
   String? _count(String key) => nest.integer(key)?.toString();
+}
+
+class _TapRow extends StatelessWidget {
+  const _TapRow({required this.body});
+
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: sb.target),
+      child: Row(
+        children: [
+          Expanded(child: body),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: scaledSize(context, 24),
+            color: sb.colors.inkMuted,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _RowDeleteButton extends StatelessWidget {
@@ -600,12 +733,14 @@ class _VisitRow extends StatelessWidget {
             _CountPill(
               icon: SbIcons.egg,
               text: eggs == null ? '—' : '×$eggs',
-              label: d.visit_eggs(n: eggs ?? 0),
+              label: eggs == null ? d.eggs_unknown : d.visit_eggs(n: eggs),
             ),
             _CountPill(
               icon: SbIcons.chick,
               text: chicks == null ? '—' : '×$chicks',
-              label: d.visit_chicks(n: chicks ?? 0),
+              label: chicks == null
+                  ? d.chicks_unknown
+                  : d.visit_chicks(n: chicks),
             ),
           ],
         ),
@@ -625,14 +760,13 @@ class _VisitRow extends StatelessWidget {
                   radius: SbRadius.xs,
                   semanticLabel: d.visit_semantic(
                     date: date,
-                    eggs: eggs ?? 0,
-                    chicks: chicks ?? 0,
+                    eggs: eggs == null ? d.eggs_unknown : d.visit_eggs(n: eggs),
+                    chicks: chicks == null
+                        ? d.chicks_unknown
+                        : d.visit_chicks(n: chicks),
                   ),
                   excludeChildSemantics: true,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: sb.target),
-                    child: Align(alignment: Alignment.centerLeft, child: body),
-                  ),
+                  child: _TapRow(body: body),
                 )
               : body,
         ),
@@ -722,7 +856,8 @@ class _ChickRow extends StatelessWidget {
     final measures = [
       chickSexLabel(chick.sex),
       if (chick.weightG != null) SbFormat.measure(chick.weightG!, 'g'),
-      if (chick.wingMm != null) 'aile ${SbFormat.measure(chick.wingMm!, 'mm')}',
+      if (chick.wingMm != null)
+        d.wing_n(value: SbFormat.measure(chick.wingMm!, 'mm')),
     ].join(' · ');
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -731,7 +866,9 @@ class _ChickRow extends StatelessWidget {
         Text(measures, style: sb.text.bodySmall),
         if (chick.ageDays != null)
           Text(
-            d.chick_age_line(
+            (chick.sex == 'female' || chick.sex == 'female_probable'
+                ? d.chick_age_line_female
+                : d.chick_age_line)(
               days: chick.ageDays!,
               date: chick.birthOn == null
                   ? '—'
@@ -753,10 +890,7 @@ class _ChickRow extends StatelessWidget {
                   radius: SbRadius.xs,
                   semanticLabel: d.chick_semantic(ring: ring),
                   excludeChildSemantics: true,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: sb.target),
-                    child: Align(alignment: Alignment.centerLeft, child: body),
-                  ),
+                  child: _TapRow(body: body),
                 )
               : body,
         ),
@@ -791,7 +925,9 @@ class ProtectionGroup extends StatelessWidget {
     final method = nest.str('protection_method') ?? 'NON';
     final installed = isoDateShort(nest.str('protection_installed_on'));
     final removed = isoDateShort(nest.str('protection_removed_on'));
-    final code = method == 'NON' ? null : glossaryOptionCode('protection_method', method);
+    final code = method == 'NON'
+        ? null
+        : glossaryOptionCode('protection_method', method);
     final moves = nest.moves;
     final total =
         nest.integer('protection_moves_total_m') ??
@@ -823,7 +959,8 @@ class ProtectionGroup extends StatelessWidget {
                         text: '  $code',
                         style: sb.text.caption.copyWith(color: c.inkMuted),
                       ),
-                    if (lines.isNotEmpty) TextSpan(text: ' · ${lines.join(' · ')}'),
+                    if (lines.isNotEmpty)
+                      TextSpan(text: ' · ${lines.join(' · ')}'),
                   ],
                 ),
                 style: sb.text.body,
@@ -861,12 +998,17 @@ class FarmerGroup extends StatelessWidget {
     final d = t.nests.detail;
     final contact = nest.str('farmer_contact');
     final contacted = isoDateShort(nest.str('farmer_contacted_on'));
-    final agreement = farmerAgreementLabel(
-      nest.str('farmer_agreement') ?? 'pending',
-    );
+    final agreementCode = nest.str('farmer_agreement');
+    final agreement = agreementCode == null
+        ? d.agreement_unset
+        : farmerAgreementLabel(agreementCode);
     return SbFactGroup(
       title: d.farmer,
-      action: Icon(Icons.lock_rounded, size: 20, color: c.inkMuted),
+      action: Semantics(
+        label: d.farmer_private,
+        image: true,
+        child: Icon(Icons.lock_rounded, size: 20, color: c.inkMuted),
+      ),
       children: [
         Row(
           children: [
@@ -941,8 +1083,11 @@ class InfoGroups extends ConsumerWidget {
         t.places.commune,
         insee == null || insee.isEmpty
             ? null
-            : (gazetteer?.byInsee(insee)?.label ?? t.places.unknown_commune(insee: insee)),
-        insee == null || insee.isEmpty ? null : t.nests.detail.insee(code: insee),
+            : (gazetteer?.byInsee(insee)?.label ??
+                  t.places.unknown_commune(insee: insee)),
+        insee == null || insee.isEmpty
+            ? null
+            : t.nests.detail.insee(code: insee),
       ),
       (f.lieu_dit, nest.str('lieu_dit'), null),
       (
@@ -965,7 +1110,9 @@ class InfoGroups extends ConsumerWidget {
       (f.brood_stage, nest.str('brood_stage_first_visit'), null),
       (
         f.drone_used,
-        nest.flag('drone_used') ? _drone(nest.integer('drone_flights') ?? 0) : null,
+        nest.flag('drone_used')
+            ? _drone(nest.integer('drone_flights') ?? 0)
+            : null,
         null,
       ),
       (f.failure_cause, nest.str('failure_cause'), null),
@@ -1057,6 +1204,106 @@ class _PhotoImage extends ConsumerWidget {
   }
 }
 
+class _MediaDelete extends StatelessWidget {
+  const _MediaDelete({
+    required this.qaKey,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String qaKey;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final c = sb.colors;
+    return Positioned(
+      right: 0,
+      top: 0,
+      child: QaId(
+        qaKey,
+        child: SbPressable(
+          onTap: onTap,
+          radius: 24,
+          semanticLabel: label,
+          excludeChildSemantics: true,
+          child: SizedBox(
+            width: sb.target,
+            height: sb.target,
+            child: Center(
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: c.surfaceRaised,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.lineStrong),
+                ),
+                child: Icon(Icons.close_rounded, size: 18, color: c.ink),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MediaAddTile extends StatelessWidget {
+  const _MediaAddTile({
+    required this.qaKey,
+    required this.icon,
+    required this.label,
+    required this.semanticLabel,
+    required this.size,
+    required this.onTap,
+  });
+
+  final String qaKey;
+  final IconData icon;
+  final String label;
+  final String semanticLabel;
+  final double size;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final c = sb.colors;
+    return QaId(
+      qaKey,
+      child: SbPressable(
+        onTap: onTap,
+        semanticLabel: semanticLabel,
+        excludeChildSemantics: true,
+        child: Container(
+          width: size,
+          constraints: BoxConstraints(minHeight: size),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(SbRadius.s),
+            border: Border.all(color: c.lineStrong, width: sb.borderWidth),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: c.primary),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: sb.text.caption.copyWith(color: c.primary),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class MediaGroup extends ConsumerWidget {
   const MediaGroup({
     super.key,
@@ -1087,24 +1334,28 @@ class MediaGroup extends ConsumerWidget {
     final photoLimit = media.photos.length >= maxNestPhotos;
     final videoLimit =
         media.videos.length + (preparingVideo == null ? 0 : 1) >= maxNestVideos;
-    const thumb = 80.0;
+    const thumb = 96.0;
     Widget tile(Widget child) => ClipRRect(
       borderRadius: BorderRadius.circular(SbRadius.s),
       child: SizedBox(width: thumb, height: thumb, child: child),
+    );
+    Widget backdrop(Widget child) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.scrim,
+        borderRadius: BorderRadius.circular(SbRadius.s),
+      ),
+      child: child,
     );
     final tiles = <Widget>[
       for (var i = 0; i < media.photos.length; i++)
         QaId(
           NestsKeys.photo(i),
           child: SizedBox(
-            width: thumb + 8,
-            height: thumb + 8,
+            width: thumb,
+            height: thumb,
             child: Stack(
-              clipBehavior: Clip.none,
               children: [
-                Positioned(
-                  left: 0,
-                  bottom: 0,
+                Positioned.fill(
                   child: SbPressable(
                     onTap: () => _open(context, media.photos[i]),
                     semanticLabel: d.photo_label(n: i + 1),
@@ -1124,38 +1375,10 @@ class MediaGroup extends ConsumerWidget {
                     ),
                   ),
                 if (editable && canDelete(media.photos[i].authorId))
-                  Positioned(
-                    right: -8,
-                    top: -8,
-                    child: QaId(
-                      NestsKeys.photoDelete(i),
-                      child: SbPressable(
-                        onTap: () => onDeletePhoto(media.photos[i], i),
-                        radius: 24,
-                        semanticLabel: d.photo_delete,
-                        excludeChildSemantics: true,
-                        child: SizedBox(
-                          width: sb.target,
-                          height: sb.target,
-                          child: Center(
-                            child: Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: c.surfaceRaised,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: c.lineStrong),
-                              ),
-                              child: Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: c.ink,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                  _MediaDelete(
+                    qaKey: NestsKeys.photoDelete(i),
+                    label: d.photo_delete,
+                    onTap: () => onDeletePhoto(media.photos[i], i),
                   ),
               ],
             ),
@@ -1165,17 +1388,26 @@ class MediaGroup extends ConsumerWidget {
         QaId(
           NestsKeys.video(i),
           child: SizedBox(
-            width: thumb + 8,
-            height: thumb + 8,
+            width: thumb,
+            height: thumb,
             child: Stack(
-              clipBehavior: Clip.none,
               children: [
-                Positioned(
-                  left: 0,
-                  bottom: 0,
-                  child: Semantics(
-                    label: d.video_label(n: i + 1),
-                    image: true,
+                Positioned.fill(
+                  child: SbPressable(
+                    onTap: () => openVideoPlayer(
+                      context,
+                      video: VideoRef(
+                        id: media.videos[i].id,
+                        durationMs: media.videos[i].durationMs ?? 0,
+                        urlPosterThumb: media.videos[i].urlPosterThumb,
+                        posterBytes: media.videos[i].posterBytes,
+                        sent: media.videos[i].sent,
+                      ),
+                      authorId: media.videos[i].authorId,
+                      canReport: false,
+                    ),
+                    semanticLabel: d.video_label(n: i + 1),
+                    excludeChildSemantics: true,
                     child: tile(
                       Stack(
                         fit: StackFit.expand,
@@ -1197,25 +1429,38 @@ class MediaGroup extends ConsumerWidget {
                           else
                             ColoredBox(color: c.surfaceSunken),
                           Center(
-                            child: Icon(
-                              Icons.play_circle_fill_rounded,
-                              size: 36,
-                              color: c.ink,
+                            child: backdrop(
+                              Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: Icon(
+                                  Icons.play_arrow_rounded,
+                                  size: 32,
+                                  color: c.onInverseSurface,
+                                ),
+                              ),
                             ),
                           ),
                           if (media.videos[i].durationMs != null)
                             Positioned(
                               right: 4,
                               bottom: 4,
-                              child: Text(
-                                SbFormat.duration(
-                                  media.videos[i].durationMs! ~/ 1000,
-                                ),
-                                style: sb.text.caption.copyWith(
-                                  color: c.ink,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                              child: backdrop(
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    SbFormat.duration(
+                                      media.videos[i].durationMs! ~/ 1000,
+                                    ),
+                                    style: sb.text.caption.copyWith(
+                                      color: c.onInverseSurface,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -1225,38 +1470,10 @@ class MediaGroup extends ConsumerWidget {
                   ),
                 ),
                 if (editable && canDelete(media.videos[i].authorId))
-                  Positioned(
-                    right: -8,
-                    top: -8,
-                    child: QaId(
-                      NestsKeys.videoDelete(i),
-                      child: SbPressable(
-                        onTap: () => onDeleteVideo(media.videos[i], i),
-                        radius: 24,
-                        semanticLabel: d.video_delete,
-                        excludeChildSemantics: true,
-                        child: SizedBox(
-                          width: sb.target,
-                          height: sb.target,
-                          child: Center(
-                            child: Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: c.surfaceRaised,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: c.lineStrong),
-                              ),
-                              child: Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: c.ink,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                  _MediaDelete(
+                    qaKey: NestsKeys.videoDelete(i),
+                    label: d.video_delete,
+                    onTap: () => onDeleteVideo(media.videos[i], i),
                   ),
               ],
             ),
@@ -1265,71 +1482,38 @@ class MediaGroup extends ConsumerWidget {
       if (preparingVideo != null)
         QaId(
           NestsKeys.videoPreparing,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: tile(
-              Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(color: c.surfaceSunken),
-                  Center(
-                    child: CircularProgressIndicator(
-                      value: preparingVideo,
-                      semanticsLabel: d.video_preparing,
-                    ),
+          child: tile(
+            Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(color: c.surfaceSunken),
+                Center(
+                  child: CircularProgressIndicator(
+                    value: preparingVideo,
+                    semanticsLabel: d.video_preparing,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       if (editable && !videoLimit)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: QaId(
-            NestsKeys.videoAdd,
-            child: SbPressable(
-              onTap: onAddVideo,
-              semanticLabel: d.video_add,
-              excludeChildSemantics: true,
-              child: Container(
-                width: thumb,
-                height: thumb,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(SbRadius.s),
-                  border: Border.all(
-                    color: c.lineStrong,
-                    width: sb.borderWidth,
-                  ),
-                ),
-                child: Icon(Icons.videocam_outlined, color: c.primary),
-              ),
-            ),
-          ),
+        _MediaAddTile(
+          qaKey: NestsKeys.videoAdd,
+          icon: Icons.videocam_outlined,
+          label: d.video_add_short,
+          semanticLabel: d.video_add,
+          size: thumb,
+          onTap: onAddVideo,
         ),
       if (editable && !photoLimit)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: QaId(
-            NestsKeys.photoAdd,
-            child: SbPressable(
-              onTap: onAddPhoto,
-              semanticLabel: d.photo_add,
-              excludeChildSemantics: true,
-              child: Container(
-                width: thumb,
-                height: thumb,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(SbRadius.s),
-                  border: Border.all(
-                    color: c.lineStrong,
-                    width: sb.borderWidth,
-                  ),
-                ),
-                child: Icon(Icons.add_a_photo_outlined, color: c.primary),
-              ),
-            ),
-          ),
+        _MediaAddTile(
+          qaKey: NestsKeys.photoAdd,
+          icon: Icons.add_a_photo_outlined,
+          label: d.photo_add_short,
+          semanticLabel: d.photo_add,
+          size: thumb,
+          onTap: onAddPhoto,
         ),
     ];
     return SbFactGroup(
@@ -1339,7 +1523,7 @@ class MediaGroup extends ConsumerWidget {
         if (tiles.isEmpty)
           Text(d.no_media, style: sb.text.body.copyWith(color: c.inkMuted))
         else
-          Wrap(spacing: 8, runSpacing: 0, children: tiles),
+          Wrap(spacing: 8, runSpacing: 8, children: tiles),
         for (var i = 0; i < media.videos.length; i++)
           VideoSyncLine(
             videoId: media.videos[i].id,
@@ -1362,7 +1546,7 @@ class MediaGroup extends ConsumerWidget {
           QaId(
             NestsKeys.photoLimit,
             child: Text(
-              d.photo_limit,
+              d.photo_limit(max: maxNestPhotos),
               style: sb.text.caption.copyWith(color: c.warning),
             ),
           ),
@@ -1370,7 +1554,7 @@ class MediaGroup extends ConsumerWidget {
           QaId(
             NestsKeys.videoLimit,
             child: Text(
-              d.video_limit,
+              d.video_limit(max: maxNestVideos),
               style: sb.text.caption.copyWith(color: c.warning),
             ),
           ),
@@ -1381,41 +1565,44 @@ class MediaGroup extends ConsumerWidget {
   void _open(BuildContext context, NestPhotoView photo) {
     showDialog<void>(
       context: context,
-      builder: (_) => Dialog.fullscreen(
-        backgroundColor: const Color(0xFF000000),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: InteractiveViewer(
-                maxScale: 4,
-                child: Consumer(
-                  builder: (context, ref, _) =>
-                      _PhotoImage(photo: photo, full: true),
+      builder: (dialogContext) {
+        final colors = dialogContext.sb.colors;
+        return Dialog.fullscreen(
+          backgroundColor: colors.inverseSurface,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: InteractiveViewer(
+                  maxScale: 4,
+                  child: Consumer(
+                    builder: (context, ref, _) =>
+                        _PhotoImage(photo: photo, full: true),
+                  ),
                 ),
               ),
-            ),
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topRight,
-                child: QaId(
-                  'shell.close',
+              SafeArea(
+                child: Align(
+                  alignment: Alignment.topRight,
                   child: QaId(
-                    NestsKeys.photoViewerClose,
-                    child: IconButton(
-                      tooltip: t.common.close,
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: Color(0xFFFFFFFF),
+                    'shell.close',
+                    child: QaId(
+                      NestsKeys.photoViewerClose,
+                      child: IconButton(
+                        tooltip: t.common.close,
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          color: colors.onInverseSurface,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

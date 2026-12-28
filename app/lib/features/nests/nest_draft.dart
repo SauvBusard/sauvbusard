@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 
@@ -5,16 +7,32 @@ import '../../core/db/database.dart';
 import '../../i18n/strings.g.dart';
 import 'nest_record.dart';
 import 'nest_rules.dart';
+import 'nests_keys.dart';
+
+typedef NestIssue = ({String key, String message});
+
+const nestChoiceFields = [
+  'status',
+  'sheet_type',
+  'nest_type',
+  'species',
+  'harvest_precision',
+  'protection_method',
+  'farmer_agreement',
+  'male_identity',
+  'female_identity',
+  'nest_found_on',
+];
 
 class NestDraft {
   NestDraft({
     required this.id,
-    required this.seasonYear,
+    required int seasonYear,
     this.status = 'suspected',
-    this.sheetType = 'NID',
+    this.sheetType = 'CPL',
     this.nestType = 'birth',
     this.species = 'unknown',
-  });
+  }) : seasonText = '$seasonYear';
 
   factory NestDraft.fromRecord(NestRecord r) {
     String text(String key) => r.str(key) ?? '';
@@ -27,6 +45,7 @@ class NestDraft {
       nestType: r.str('nest_type') ?? 'birth',
       species: r.species,
     )
+      ..chosen.addAll(nestChoiceFields)
       ..lat = r.lat
       ..lon = r.lon
       ..localCode = text('local_code')
@@ -75,7 +94,11 @@ class NestDraft {
   }
 
   final String id;
-  int seasonYear;
+  String seasonText;
+  int get seasonYear => int.tryParse(seasonText.trim()) ?? 0;
+  set seasonYear(int value) => seasonText = '$value';
+  final Set<String> chosen = {};
+  String? baseline;
   String status;
   String sheetType;
   String nestType;
@@ -156,7 +179,7 @@ class NestDraft {
       updatedAt: Value(now.toUtc()),
       species: Value(species),
       seasonYear: Value(seasonYear),
-      sheetType: Value(sheetType),
+      sheetType: Value(resolvedSheetType),
       nestType: Value(nestType),
       status: Value(status),
       localCode: Value(_clean(localCode)),
@@ -196,11 +219,11 @@ class NestDraft {
       ),
       maleIdentity: Value(maleIdentity),
       maleTagCode: Value(_clean(maleTagCode.toUpperCase())),
-      maleRing: Value(_clean(maleRing)),
+      maleRing: Value(_clean(maleRing.toUpperCase())),
       maleMelanistic: Value(maleMelanistic),
       femaleIdentity: Value(femaleIdentity),
       femaleTagCode: Value(_clean(femaleTagCode.toUpperCase())),
-      femaleRing: Value(_clean(femaleRing)),
+      femaleRing: Value(_clean(femaleRing.toUpperCase())),
       femaleMelanistic: Value(femaleMelanistic),
       farmerAgreement: Value(farmerAgreement),
       farmerContactedOn: Value(farmerContactedOn),
@@ -214,49 +237,135 @@ class NestDraft {
     );
   }
 
-  List<String> errors() {
+  bool isDefault(String field) => !chosen.contains(field);
+
+  void choose(String field) => chosen.add(field);
+
+  String get resolvedSheetType {
+    if (chosen.contains('sheet_type')) return sheetType;
+    final seen = (parseNonNegative(eggsCount) ?? 0) > 0 ||
+        (parseNonNegative(chicksMax) ?? 0) > 0;
+    return seen || status != 'suspected' ? 'NID' : 'CPL';
+  }
+
+  String get signature => jsonEncode([
+        id,
+        seasonText.trim(),
+        status,
+        resolvedSheetType,
+        nestType,
+        species,
+        lat,
+        lon,
+        localCode,
+        communeInsee,
+        lieuDit,
+        habitat,
+        pairFoundOn,
+        nestFoundOn,
+        firstVisitOn,
+        layingEstimatedOn,
+        fledgingOn,
+        harvestOn,
+        harvestPrecision,
+        broodStage,
+        droneUsed,
+        droneFlights,
+        eggsCount,
+        layingCode,
+        eggsUnhatched,
+        chicksMax,
+        chicksDeadInNest,
+        chicksMissing,
+        chicksRinged,
+        fledgedBeforeHarvest,
+        fledgedAfterHarvest,
+        fledgedRinged,
+        deadAfterFledging,
+        failureCause,
+        protectionMethod,
+        stakes,
+        protectionInstalledOn,
+        protectionRemovedOn,
+        moves,
+        maleIdentity,
+        maleTagCode,
+        maleRing,
+        maleMelanistic,
+        femaleIdentity,
+        femaleTagCode,
+        femaleRing,
+        femaleMelanistic,
+        farmerAgreement,
+        farmerContactedOn,
+        farmerContact,
+        remarks,
+      ]);
+
+  void markBaseline() => baseline = signature;
+
+  bool get isDirty => baseline != null && baseline != signature;
+
+  bool get seasonValid => seasonYear >= 1990 && seasonYear <= 2100;
+
+  List<String> errors() => [for (final i in issues()) i.message];
+
+  List<NestIssue> issues() {
     final f = t.nests.fields;
     final v = t.nests.validation;
-    final out = <String>[];
-    if (!hasLocation) out.add(v.location);
-    if (seasonYear < 1990 || seasonYear > 2100) out.add(v.year);
-    final insee = communeInsee.trim().toUpperCase();
-    if (insee.isNotEmpty && !inseePattern.hasMatch(insee)) out.add(v.commune);
-    final numbers = <String, String>{
-      f.drone_flights: droneFlights,
-      f.eggs_count: eggsCount,
-      f.eggs_unhatched: eggsUnhatched,
-      f.chicks_max: chicksMax,
-      f.chicks_dead_in_nest: chicksDeadInNest,
-      f.chicks_missing: chicksMissing,
-      f.chicks_ringed: chicksRinged,
-      f.fledged_before_harvest: fledgedBeforeHarvest,
-      f.fledged_after_harvest: fledgedAfterHarvest,
-      f.fledged_ringed: fledgedRinged,
-      f.dead_after_fledging: deadAfterFledging,
-      for (var i = 0; i < moves.length; i++) f.move(n: '${i + 1}'): moves[i],
-    };
-    numbers.forEach((label, value) {
-      if (!isBlankOrNonNegative(value)) out.add(v.number(field: label));
-    });
-    final limits = <String, ({String value, int max})>{
-      f.local_code: (value: localCode, max: 32),
-      f.lieu_dit: (value: lieuDit, max: 128),
-      f.brood_stage: (value: broodStage, max: 128),
-      f.failure_cause: (value: failureCause, max: 256),
-      f.tag_code: (value: maleTagCode, max: 16),
-      f.farmer_contact: (value: farmerContact, max: 512),
-      f.remarks: (value: remarks, max: 2000),
-    };
-    limits.forEach((label, rule) {
-      if (rule.value.length > rule.max) {
-        out.add(v.too_long(field: label, max: '${rule.max}'));
-      }
-    });
-    if (femaleTagCode.length > 16) {
-      out.add(v.too_long(field: f.tag_code, max: '16'));
+    final out = <NestIssue>[];
+    if (!hasLocation) {
+      out.add((key: NestsKeys.formLocationPick, message: v.location));
     }
-    if (moves.length > 6) out.add(v.moves_max);
+    if (!seasonValid) {
+      out.add((key: NestsKeys.formSeasonYear, message: v.year));
+    }
+    final insee = communeInsee.trim().toUpperCase();
+    if (insee.isNotEmpty && !inseePattern.hasMatch(insee)) {
+      out.add((key: NestsKeys.formCommune, message: v.commune));
+    }
+    final numbers = <(String, String, String)>[
+      (NestsKeys.formDroneFlights, f.drone_flights, droneFlights),
+      (NestsKeys.formEggsCount, f.eggs_count, eggsCount),
+      (NestsKeys.formEggsUnhatched, f.eggs_unhatched, eggsUnhatched),
+      (NestsKeys.formChicksMax, f.chicks_max, chicksMax),
+      (NestsKeys.formChicksDeadInNest, f.chicks_dead_in_nest, chicksDeadInNest),
+      (NestsKeys.formChicksMissing, f.chicks_missing, chicksMissing),
+      (NestsKeys.formChicksRinged, f.chicks_ringed, chicksRinged),
+      (NestsKeys.formFledgedBeforeHarvest, f.fledged_before_harvest, fledgedBeforeHarvest),
+      (NestsKeys.formFledgedAfterHarvest, f.fledged_after_harvest, fledgedAfterHarvest),
+      (NestsKeys.formFledgedRinged, f.fledged_ringed, fledgedRinged),
+      (NestsKeys.formDeadAfterFledging, f.dead_after_fledging, deadAfterFledging),
+      for (var i = 0; i < moves.length; i++)
+        (NestsKeys.formMove(i), f.move(n: '${i + 1}'), moves[i]),
+    ];
+    for (final (key, label, value) in numbers) {
+      if (!isBlankOrNonNegative(value)) {
+        out.add((key: key, message: v.number(field: label)));
+      }
+    }
+    final male = '${f.male} · ${f.tag_code}';
+    final female = '${f.female} · ${f.tag_code}';
+    final limits = <(String, String, String, int)>[
+      (NestsKeys.formLocalCode, f.local_code, localCode, 32),
+      (NestsKeys.formLieuDit, f.lieu_dit, lieuDit, 128),
+      (NestsKeys.formBroodStage, f.brood_stage, broodStage, 128),
+      (NestsKeys.formFailureCause, f.failure_cause, failureCause, 256),
+      (NestsKeys.formMaleTagCode, male, maleTagCode, 16),
+      (NestsKeys.formFemaleTagCode, female, femaleTagCode, 16),
+      (NestsKeys.formMaleRing, '${f.male} · ${f.ring}', maleRing, 32),
+      (NestsKeys.formFemaleRing, '${f.female} · ${f.ring}', femaleRing, 32),
+      (NestsKeys.formFarmerContact, f.farmer_contact, farmerContact, 512),
+      (NestsKeys.formRemarks, f.remarks, remarks, 2000),
+    ];
+    for (final (key, label, value, max) in limits) {
+      if (value.length > max) {
+        out.add((key: key, message: v.too_long(field: label, max: '$max')));
+      }
+    }
+    if (moves.length > 6) {
+      out.add((key: NestsKeys.formMoveAdd, message: v.moves_max));
+    }
     return out;
   }
 
@@ -275,37 +384,54 @@ class NestDraft {
     final fledged = fledgedTotal;
     final flights = parseNonNegative(droneFlights);
     final ringed = parseNonNegative(chicksRinged);
-    if (eggs != null && eggs > 8) out.add(('eggs_count', w.eggs(value: '$eggs')));
+    if (eggs != null && eggs > 8) {
+      out.add((NestsKeys.formEggsCount, w.eggs(value: '$eggs')));
+    }
     if (chicks != null && chicks > 8) {
-      out.add(('chicks_max', w.chicks(value: '$chicks')));
+      out.add((NestsKeys.formChicksMax, w.chicks(value: '$chicks')));
     }
     if (eggs != null && chicks != null && chicks > eggs) {
-      out.add(('chicks_max', w.chicks_vs_eggs));
+      out.add((NestsKeys.formChicksMax, w.chicks_vs_eggs));
     }
     if (chicks != null && fledged != null && fledged > chicks) {
-      out.add(('fledged_before_harvest', w.fledged_vs_chicks));
+      out.add((NestsKeys.formFledgedBeforeHarvest, w.fledged_vs_chicks));
     }
     if (chicks != null && ringed != null && ringed > chicks) {
-      out.add(('chicks_ringed', w.ringed_vs_chicks));
+      out.add((NestsKeys.formChicksRinged, w.ringed_vs_chicks));
     }
-    if (flights != null && flights > 20) {
-      out.add(('drone_flights', w.drone_flights(value: '$flights')));
+    if (droneUsed && flights != null && flights > 20) {
+      out.add((NestsKeys.formDroneFlights, w.drone_flights(value: '$flights')));
     }
-    if (movesTotal > 500) out.add((null, w.moves(value: '$movesTotal')));
-    if (_datesDisordered) out.add((null, w.dates_order));
+    if (movesTotal > 500) {
+      out.add((NestsKeys.formMovesTotal, w.moves(value: '$movesTotal')));
+    }
+    final disorder = datesDisorder;
+    if (disorder != null) {
+      out.add((
+        disorder.laterKey,
+        w.dates_order(later: disorder.later, earlier: disorder.earlier),
+      ));
+    }
     return out;
   }
 
-  bool get _datesDisordered {
-    final ordered = [
-      nestFoundOn,
-      firstVisitOn,
-      fledgingOn,
-    ].whereType<String>().toList();
+  ({String laterKey, String later, String earlier})? get datesDisorder {
+    final f = t.nests.fields;
+    final ordered = <(String, String, String?)>[
+      (NestsKeys.formNestFoundOn, f.nest_found_on, nestFoundOn),
+      (NestsKeys.formFirstVisitOn, f.first_visit_on, firstVisitOn),
+      (NestsKeys.formFledgingOn, f.fledging_on, fledgingOn),
+    ].where((d) => d.$3 != null).toList();
     for (var i = 1; i < ordered.length; i++) {
-      if (ordered[i].compareTo(ordered[i - 1]) < 0) return true;
+      if (ordered[i].$3!.compareTo(ordered[i - 1].$3!) < 0) {
+        return (
+          laterKey: ordered[i].$1,
+          later: ordered[i].$2,
+          earlier: ordered[i - 1].$2,
+        );
+      }
     }
-    return false;
+    return null;
   }
 
   @visibleForTesting

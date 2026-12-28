@@ -163,7 +163,7 @@ class _CommuneSearchState extends State<_CommuneSearch> {
         if (_query.trim().isNotEmpty && hits.isEmpty)
           Padding(
             padding: const EdgeInsets.all(8),
-            child: Text(p.commune_none, style: TextStyle(color: c.inkMuted)),
+            child: Text(p.commune_none, style: context.sb.text.body.copyWith(color: c.inkMuted)),
           ),
         Flexible(
           child: ListView(

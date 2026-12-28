@@ -20,13 +20,12 @@ Future<({int status, Object? body})> _offline(dynamic _) async =>
 
 Future<void> _reveal(WidgetTester tester, String key) async {
   if (qa(key).evaluate().isEmpty) {
-    await tester.scrollUntilVisible(
-      qa(key),
-      300,
-      scrollable: find
-          .descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable))
-          .first,
-    );
+    final scrollable = find
+        .descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable))
+        .first;
+    tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+    await tester.pump();
+    await tester.scrollUntilVisible(qa(key), 300, scrollable: scrollable);
   }
   await tester.ensureVisible(qa(key));
   await tester.pump();
@@ -65,10 +64,19 @@ void main() {
 
   String textOf(WidgetTester tester, String key) => tester
       .widget<EditableText>(
-        find.descendant(of: qa(key), matching: find.byType(EditableText)),
+        find.descendant(
+          of: find.byKey(ValueKey<String>(key), skipOffstage: false),
+          matching: find.byType(EditableText),
+          skipOffstage: false,
+        ),
       )
       .controller
       .text;
+
+  Future<String> shown(WidgetTester tester, String key) async {
+    await _reveal(tester, key);
+    return textOf(tester, key);
+  }
 
   String? communeDetail() {
     final f = find.descendant(of: qa(NestsKeys.formCommuneDetail), matching: find.byType(Text));
@@ -88,12 +96,22 @@ void main() {
     await settle(tester);
   }
 
-  Future<void> moveGps(WidgetTester tester, FeatureApp app, double lat, double lon) async {
+  Future<void> moveGps(
+    WidgetTester tester,
+    FeatureApp app,
+    double lat,
+    double lon, {
+    bool confirm = false,
+  }) async {
     (app.container(tester).read(locationServiceProvider) as FakeLocationService)
         .setPosition(GeoFix(lat: lat, lon: lon, accuracyM: 5));
     await _reveal(tester, NestsKeys.formLocationGps);
     await tester.tap(qa(NestsKeys.formLocationGps));
     await settle(tester);
+    if (confirm) {
+      await tester.tap(qa(NestsKeys.formGpsReplaceConfirm));
+      await settle(tester);
+    }
   }
 
   testWidgets('the position fills commune, lieu-dit and a local code', (tester) async {
@@ -104,9 +122,10 @@ void main() {
     expect(qa(NestsKeys.formCommuneInsee), findsNothing);
     expect(qa(NestsKeys.formPlaceOutOfArea), findsNothing);
     final lieuDit = testGazetteer.lookup(48.68, 5.89)!.lieuDit!;
-    expect(textOf(tester, NestsKeys.formLieuDit), lieuDit.name);
-    expect(textOf(tester, NestsKeys.formLocalCode), matches(RegExp(r'^Toul-\d\d-1$')));
+    expect(await shown(tester, NestsKeys.formLieuDit), lieuDit.name);
     expect(find.textContaining('Lieu-dit le plus proche, à'), findsOneWidget);
+    await _reveal(tester, NestsKeys.formLocalCode);
+    expect(await shown(tester, NestsKeys.formLocalCode), matches(RegExp(r'^Toul-\d\d-1$')));
     await disposeApp(tester);
   });
 
@@ -116,13 +135,13 @@ void main() {
     await _enter(tester, NestsKeys.formLocalCode, 'A-01');
     await moveGps(tester, app, 48.735, 5.82);
     expect(communeDetail(), endsWith('INSEE 54288'));
-    expect(textOf(tester, NestsKeys.formLieuDit), 'Mon champ');
-    expect(textOf(tester, NestsKeys.formLocalCode), 'A-01');
+    expect(await shown(tester, NestsKeys.formLieuDit), 'Mon champ');
+    expect(await shown(tester, NestsKeys.formLocalCode), 'A-01');
     await _reveal(tester, NestsKeys.formPlaceFill);
     await tester.tap(qa(NestsKeys.formPlaceFill));
     await settle(tester);
-    expect(textOf(tester, NestsKeys.formLieuDit), 'les Plantes');
-    expect(textOf(tester, NestsKeys.formLocalCode), 'A-01');
+    expect(await shown(tester, NestsKeys.formLieuDit), 'les Plantes');
+    expect(await shown(tester, NestsKeys.formLocalCode), 'A-01');
     expect(qa(NestsKeys.formPlaceFill), findsNothing);
     await disposeApp(tester);
   });
@@ -149,7 +168,7 @@ void main() {
     await moveGps(tester, app, 48.85661, 2.35222);
     await _reveal(tester, NestsKeys.formPlaceOutOfArea);
     expect(communeDetail(), isNull);
-    expect(textOf(tester, NestsKeys.formLocalCode), isEmpty);
+    expect(await shown(tester, NestsKeys.formLocalCode), isEmpty);
     expect(calls, isEmpty);
     await _reveal(tester, NestsKeys.formPlaceOnline);
     await tester.tap(qa(NestsKeys.formPlaceOnline));
@@ -189,16 +208,17 @@ void main() {
     final now = DateTime.utc(2026, 6, 15);
     await db.nestsDao.saveNest(draft.toCompanion(now: now, createdAt: now), now: now);
     final app = await open(tester, '/nests/n1/edit');
-    expect(textOf(tester, NestsKeys.formLieuDit), 'Lieu fictif');
-    expect(textOf(tester, NestsKeys.formLocalCode), isEmpty);
+    expect(await shown(tester, NestsKeys.formLieuDit), 'Lieu fictif');
+    await _reveal(tester, NestsKeys.formLocalCode);
+    expect(await shown(tester, NestsKeys.formLocalCode), isEmpty);
     await _reveal(tester, NestsKeys.formCommune);
     expect(communeShows('Nancy (54000)'), findsOneWidget);
     expect(communeDetail(), endsWith('INSEE 54395'));
     expect(qa(NestsKeys.formCommuneAuto), findsNothing);
     expect(qa(NestsKeys.formPlaceFill), findsOneWidget);
-    await moveGps(tester, app, 48.735, 5.82);
+    await moveGps(tester, app, 48.735, 5.82, confirm: true);
     expect(communeDetail(), endsWith('INSEE 54395'));
-    expect(textOf(tester, NestsKeys.formLocalCode), isEmpty);
+    expect(await shown(tester, NestsKeys.formLocalCode), isEmpty);
     await disposeApp(tester);
   });
 
@@ -255,7 +275,7 @@ void main() {
     expect(find.byType(AppBar), findsNothing);
 
     final method = find.byKey(
-      const ValueKey(NestsKeys.formProtectionMethod),
+      const ValueKey(NestsKeys.formStakes),
       skipOffstage: false,
     );
     expect(tester.getTopLeft(method).dy, greaterThan(892));
@@ -277,6 +297,8 @@ void main() {
     expect(qa(NestsKeys.formValidationError), findsNothing);
     await _enter(tester, NestsKeys.formSeasonYear, '12');
     expect(_saveEnabled(tester), isFalse);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
     expect(qa(NestsKeys.formValidationError), findsOneWidget);
     expect(find.textContaining('Saison entre 1990 et 2100'), findsWidgets);
     await _enter(tester, NestsKeys.formSeasonYear, '2026');
@@ -289,7 +311,8 @@ void main() {
     expect(qa(NestsKeys.formWarning), findsNothing);
     await _enter(tester, NestsKeys.formEggsCount, '12');
     expect(qa(NestsKeys.formWarning), findsOneWidget);
-    expect(find.textContaining('Valeur inhabituelle'), findsNWidgets(2));
+    expect(find.textContaining('Valeur inhabituelle'), findsOneWidget);
+    expect(find.text(t.nests.form.warning_one), findsOneWidget);
     expect(qa('${NestsKeys.formEggsCount}.warning'), findsOneWidget);
     expect(_saveEnabled(tester), isTrue);
     await _enter(tester, NestsKeys.formEggsCount, '4');
@@ -314,36 +337,36 @@ void main() {
 
   testWidgets('empty dates read "Non renseignée" and can be cleared', (tester) async {
     await open(tester, '/nests/new');
-    await _reveal(tester, NestsKeys.formNestFoundOn);
+    await _reveal(tester, NestsKeys.formPairFoundOn);
     final unset = t.nests.form_ui.date_unset;
     expect(
-      find.descendant(of: qa(NestsKeys.formNestFoundOn), matching: find.text(unset)),
+      find.descendant(of: qa(NestsKeys.formPairFoundOn), matching: find.text(unset)),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: qa(NestsKeys.formNestFoundOn),
+        of: qa(NestsKeys.formPairFoundOn),
         matching: find.byIcon(Icons.close_rounded),
       ),
       findsNothing,
     );
-    await tester.tap(qa(NestsKeys.formNestFoundOn));
+    await tester.tap(qa(NestsKeys.formPairFoundOn));
     await settle(tester);
     await tester.tap(find.text('OK'));
     await settle(tester);
     expect(
-      find.descendant(of: qa(NestsKeys.formNestFoundOn), matching: find.text(unset)),
+      find.descendant(of: qa(NestsKeys.formPairFoundOn), matching: find.text(unset)),
       findsNothing,
     );
     final clear = find.descendant(
-      of: qa(NestsKeys.formNestFoundOn),
+      of: qa(NestsKeys.formPairFoundOn),
       matching: find.byIcon(Icons.close_rounded),
     );
     expect(clear, findsOneWidget);
     await tester.tap(clear);
     await settle(tester);
     expect(
-      find.descendant(of: qa(NestsKeys.formNestFoundOn), matching: find.text(unset)),
+      find.descendant(of: qa(NestsKeys.formPairFoundOn), matching: find.text(unset)),
       findsOneWidget,
     );
     await disposeApp(tester);
@@ -353,6 +376,7 @@ void main() {
       (tester) async {
     await open(tester, '/nests/new');
     expect(qa('${NestsKeys.formSpecies}.option.pygargus'), findsOneWidget);
+    await _reveal(tester, '${NestsKeys.formSheetType}.option.CPL');
     expect(qa('${NestsKeys.formSheetType}.option.CPL'), findsOneWidget);
     await _reveal(tester, NestsKeys.formHabitat);
     await tester.tap(qa(NestsKeys.formHabitat));

@@ -31,6 +31,7 @@ void main() {
     String? wing,
     String? weight,
     String ring = 'FRP-0100',
+    String? expectText,
   }) async {
     final draft = NestDraft.blank('n1', 2026)
       ..species = species
@@ -57,6 +58,7 @@ void main() {
     if (wing != null) await enter(NestsKeys.chickWingMm, wing);
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
+    if (expectText != null) expect(find.textContaining(expectText), findsWidgets);
     await expectLater(find.byKey(key), matchesGoldenFile('goldens/$name.png'));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 10));
@@ -83,7 +85,11 @@ void main() {
     }, skip: !Platform.isLinux);
     testWidgets('chick error $suffix', (tester) async {
       await shoot(tester, 'chick_error_$suffix',
-          mode: mode, scale: 1, wing: '98', weight: 'abc');
+          mode: mode,
+          scale: 1,
+          wing: '98',
+          ring: 'FRP-${'0123456789' * 4}',
+          expectText: '32 caractères maximum');
     }, skip: !Platform.isLinux);
   }
 }
