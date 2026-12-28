@@ -461,3 +461,47 @@ async fn exact_nest_export_can_target_one_nest() {
     assert!(rows.len() >= 2, "the default export ignores nest_id");
     assert!(!header.contains(&"lieu_dit".to_string()));
 }
+
+#[tokio::test]
+async fn csv_exports_neutralise_spreadsheet_formulas_but_the_snapshot_stays_verbatim() {
+    let app = app().await;
+    let mut n = nest(&uid(960), "2026-06-01T00:00:00.000Z");
+    n["remarks"] = Value::from("=1+1");
+    n["lieu_dit"] = Value::from("@SUM(1)");
+    n["brood_stage_first_visit"] = Value::from("+A1");
+    let (status, v) = app.post("/nests", ALICE, n).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+    let mut o = common::obs(&uid(961), "2026-06-01T00:00:00.000Z");
+    o["tag_status"] = Value::from("read");
+    o["wing_tag_code"] = Value::from("=1+1");
+    let (status, v) = app.post("/observations", ALICE, o).await;
+    assert_eq!(status, StatusCode::CREATED, "{v}");
+
+    let (header, rows, _) = csv_of(&app, "/exports/nests.csv?exact=true", None).await;
+    let row = rows
+        .iter()
+        .find(|r| r[col(&header, "nest_id")] == uid(960))
+        .expect("nest");
+    assert_eq!(row[col(&header, "remarks")], "'=1+1");
+    assert_eq!(row[col(&header, "lieu_dit")], "'@SUM(1)");
+    assert_eq!(row[col(&header, "brood_stage_first_visit")], "'+A1");
+    assert_eq!(row[col(&header, "lat")], "48.69012");
+
+    let (header, rows, _) = csv_of(&app, "/exports/observations.csv", None).await;
+    let row = rows
+        .iter()
+        .find(|r| r[col(&header, "obs_id")] == uid(961))
+        .expect("observation");
+    assert_eq!(row[col(&header, "wing_tag_code")], "'=1+1");
+
+    let out = app.dir.path().join("snapshot-formulas");
+    sauvbusard_server::snapshot::generate(&app.state.pool, &app.state.config, &out)
+        .await
+        .expect("snapshot");
+    let (h, snap) = parse_csv(&std::fs::read(out.join("nests.csv")).expect("nests.csv"));
+    let row = snap
+        .iter()
+        .find(|r| r[col(&h, "nest_id")] == uid(960))
+        .expect("nest in snapshot");
+    assert_eq!(row[col(&h, "brood_stage_first_visit")], "+A1");
+}

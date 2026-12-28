@@ -1,4 +1,6 @@
-use super::media_common::{Target, check_parent, check_storage, count_for_parent, read_form};
+use super::media_common::{
+    Target, check_parent, check_storage, count_for_parent, existing_upload, read_form,
+};
 use super::util::Params;
 use crate::app::AppState;
 use crate::auth::extract::{AuthUser, MaybeAuth};
@@ -111,14 +113,7 @@ pub async fn create(
 
     let mut conn = state.pool.acquire().await?;
     check_parent(&mut conn, &actor, &target).await?;
-    if let Some(row) = sqlx::query("SELECT * FROM videos WHERE id = ?")
-        .bind(&id)
-        .fetch_optional(&mut *conn)
-        .await?
-    {
-        if !actor.is_author(row.get::<Option<String>, _>("author_id").as_deref()) {
-            return Err(ApiError::forbidden("forbidden"));
-        }
+    if let Some(row) = existing_upload(&mut conn, &actor, "videos", &id).await? {
         return Ok((StatusCode::OK, json_of(&state, &actor, &row).await?).into_response());
     }
     drop(conn);
@@ -137,6 +132,10 @@ pub async fn create(
     let poster_bytes = (poster.bytes.len() + thumb.bytes.len()) as u64;
 
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    if let Some(row) = existing_upload(&mut tx, &actor, "videos", &id).await? {
+        drop(tx);
+        return Ok((StatusCode::OK, json_of(&state, &actor, &row).await?).into_response());
+    }
     let max = if target.nest_id.is_some() {
         VIDEO_MAX_PER_NEST
     } else {

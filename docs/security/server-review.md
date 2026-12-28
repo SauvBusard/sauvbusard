@@ -32,7 +32,7 @@ Revue du serveur Rust (`server/`) après les vagues comptes et 2FA, corbeille et
 
 Vérifié conforme :
 - un compte en attente, refusé ou suspendu n'atteint aucune lecture de données, statistiques, exports et snapshot compris ;
-- aucune route hors `/health`, `/reference`, `/auth/*` ne répond 2xx sans compte, et un jeton personnel n'ouvre que le snapshot : tests `no_route_answers_data_without_an_active_account` et `personal_tokens_open_nothing_but_the_snapshot` (`tests/members_only.rs`), qui parcourent toutes les routes déclarées dans `src/` et vérifient qu'elles couvrent le contrat ;
+- aucune route hors `/health`, `/reference`, `/auth/*` ne répond 2xx sans compte, test `no_route_answers_data_without_an_active_account` (`tests/members_only.rs`), qui parcourt toutes les routes déclarées dans `src/` et vérifie qu'elles couvrent le contrat ; un jeton personnel lit en lecture seule, n'écrit qu'avec la portée `write` et les droits de son titulaire sans session 2FA, et n'atteint jamais la sécurité du compte ni l'administration (`tests/token_scopes.rs`) ;
 - un coordinateur n'atteint aucune route d'administration ;
 - aucun accès à un objet d'autrui (IDOR) sur `/nest-visits`, `/nest-chicks`, `/trash/{type}/{id}`, `/me/views/{id}`, `/photos/{id}` et `PUT /videos/{id}/content` ;
 - les opérations de `/batch` réutilisent les contrôles du domaine ;

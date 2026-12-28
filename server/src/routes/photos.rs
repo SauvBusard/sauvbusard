@@ -1,4 +1,6 @@
-use super::media_common::{Target, check_parent, check_storage, count_for_parent, read_form};
+use super::media_common::{
+    Target, check_parent, check_storage, count_for_parent, existing_upload, read_form,
+};
 use super::util::Params;
 use crate::app::AppState;
 use crate::auth::extract::AuthUser;
@@ -32,14 +34,7 @@ pub async fn upload(
 
     let mut conn = state.pool.acquire().await?;
     check_parent(&mut conn, &actor, &target).await?;
-    if let Some(row) = sqlx::query("SELECT * FROM photos WHERE id = ?")
-        .bind(&id)
-        .fetch_optional(&mut *conn)
-        .await?
-    {
-        if !actor.is_author(row.get::<Option<String>, _>("author_id").as_deref()) {
-            return Err(ApiError::forbidden("forbidden"));
-        }
+    if let Some(row) = existing_upload(&mut conn, &actor, "photos", &id).await? {
         return Ok((StatusCode::OK, Json(photo_json(&row))).into_response());
     }
     drop(conn);
@@ -51,6 +46,9 @@ pub async fn upload(
             .map_err(ApiError::internal)??;
 
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    if let Some(row) = existing_upload(&mut tx, &actor, "photos", &id).await? {
+        return Ok((StatusCode::OK, Json(photo_json(&row))).into_response());
+    }
     crate::history::begin_as(&mut tx, &actor, &state.clock.stamp()).await?;
     let max = if target.nest_id.is_some() {
         PHOTO_MAX_PER_NEST
