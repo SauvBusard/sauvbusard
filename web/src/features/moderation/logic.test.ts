@@ -14,6 +14,7 @@ import {
   reportCount,
   reportBody,
   reportErrorMessage,
+  targetText,
   triageAction,
   validateComment,
   type ReportGroup,
@@ -121,6 +122,7 @@ describe('keyboard', () => {
     expect(triageAction(key('d'))).toBe('dismiss');
     expect(triageAction(key('t'))).toBe('trash');
     expect(triageAction(key('s'))).toBe('suspend');
+    expect(triageAction(key('b'))).toBe('trash_and_suspend');
     expect(triageAction(key('a'))).toBeNull();
   });
   it('ignores modified keys', () => {
@@ -149,5 +151,12 @@ describe('report form', () => {
     expect(reportErrorMessage(422, 'validation')).toContain('propre contenu');
     expect(reportErrorMessage(404, 'not_found')).toContain('plus disponible');
     expect(reportErrorMessage(0, 'network')).toContain('Connexion');
+  });
+});
+
+describe('target text', () => {
+  it('shows the specific label, or the type when the label is empty', () => {
+    expect(targetText({ target_type: 'observation', target_label: 'Observation du 12/06/2026' })).toBe('Observation du 12/06/2026');
+    expect(targetText({ target_type: 'photo', target_label: ' ' })).toBe('Photo');
   });
 });

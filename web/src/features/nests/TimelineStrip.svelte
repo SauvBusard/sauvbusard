@@ -3,17 +3,17 @@
   import type { TimelineEvent } from './lifecycle';
   import { TID } from './testids';
 
-  let { events, onvisit }: { events: TimelineEvent[]; onvisit?: (id: string) => void } = $props();
+  let { events, onvisit, compact = false, testid = TID.timeline }: { events: TimelineEvent[]; onvisit?: (id: string) => void; compact?: boolean; testid?: string } = $props();
 
   let focused = $state<number | null>(null);
   const shown = $derived(focused === null ? null : events[focused]);
 </script>
 
-<div class="wrap">
+<div class={['wrap', compact && 'compact']}>
   {#if events.length === 0}
     <p class="empty muted">Aucune date renseignée pour ce nid.</p>
   {:else}
-    <ol class="strip" aria-label="Chronologie du nid" data-testid={TID.timeline}>
+    <ol class="strip" aria-label="Chronologie du nid" data-testid={testid}>
       {#each events as ev, i (ev.key)}
         <li class={['item', ev.tone, ev.kind]}>
           <button
@@ -35,7 +35,7 @@
         </li>
       {/each}
     </ol>
-    <p class="live" aria-hidden="true">
+    <p class="live" aria-hidden="true" hidden={compact}>
       {#if shown}<strong>{shown.title}</strong> · {formatDate(shown.date)}{shown.detail ? ` · ${shown.detail}` : ''}{/if}
     </p>
   {/if}
@@ -45,6 +45,9 @@
   .wrap {
     display: grid;
     gap: var(--space-1);
+  }
+  .compact .strip {
+    --step: 92px;
   }
   .empty {
     font: var(--text-sm);

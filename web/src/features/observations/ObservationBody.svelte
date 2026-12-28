@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fieldLabel } from '../../lib/glossary';
+  import { departementLabel } from '../nests/commune';
   import { sectorName } from '../../lib/table/sectors.svelte';
   import CopyIcon from '@lucide/svelte/icons/copy';
   import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
@@ -337,7 +338,9 @@
           <dd class="notes" data-testid={TID.notes}>{detail.notes}</dd>
         {/if}
         <dt>Département</dt>
-        <dd>{detail.departement_code ?? '–'}{detail.sector_id ? ` · ${sectorName(detail.sector_id)}` : ''}</dd>
+        <dd>{departementLabel(detail.departement_code)}</dd>
+        <dt>Secteur</dt>
+        <dd>{detail.sector_id ? sectorName(detail.sector_id) : '–'}</dd>
         {#if detail.possible_duplicate_ids.length}
           <dt>Doublons ?</dt>
           <dd>

@@ -204,6 +204,25 @@ Une palette de moisson tenue par l'encre : papier blé, vert profond, or rare, e
 ### Espèces et statuts de nid
 Couleurs d'espèces (clair / sombre, motif de secours) : busard cendré `#1F5FA6` / `#7DB3F0` plein ; Saint-Martin `#0F7A5C` / `#5CCB9F` hachures 45° ; des roseaux `#B8461B` / `#F39468` points ; pâle `#8E4585` / `#D99ACB` hachures −45° ; de Maillard `#6F5B2E` / `#CDB57A` croisillons ; indéterminé `#5E6A72` / `#A9B4BB` contour. Chaque espèce porte aussi sa lettre (C, S, R, P, M, ?). Statuts de nid, dans l'ordre du cycle : suspecté (blanc, contour pointillé gris), localisé (or), marqué (`#A65800`), protégé (vert blé), envolé (`#155E75`), échec (`#B3261E` ou `#5C1A14`, barré).
 
+### Bureau : jetons web
+Source : `web/src/styles/tokens.css`, aligné sur `brand/tokens.json` (surface, filets, information et focus) et gardé par `tokens.test.ts` (contrastes) et `brand.drift.test.ts` (espèces et statuts).
+
+| Jeton | Clair | Sombre | Usage |
+|---|---|---|---|
+| `--canvas` | `#FBF6E6` | `#0F1A21` | fond de page |
+| `--surface` | `#FFFCF3` | `#16252E` | cartes, barres |
+| `--surface-muted` | `#F3EBD0` | `#1D2F3A` | tableaux (en-têtes), pied de page, blocs d'aide |
+| `--surface-raised` | `#FFFFFF` | `#1D2F39` | menus, dialogues |
+| `--text` / `--text-muted` | `#0F1A21` / `#4C6472` | `#F4EEDC` / `#A9BBC6` | texte, libellés |
+| `--primary-fill` | `#14503F` | `#5FBF9A` | action unique en vert plein |
+| `--accent` | `#F2B632` | `#F2B632` | signaux, ligne de vol, sillons |
+| `--danger` | `#B3261E` | `#FFB4AB` | erreur, suppression |
+| `--warning-text` | `#7A4A00` | `#E8B04B` | avertissement |
+| `--info` | `#1D5E86` | `#8EC5E8` | information |
+| `--focus` | `#1D5E86` | `#8EC5E8` | anneau de focus (≥ 3:1 sur toutes les surfaces) |
+| `--control-border` | `#8F8566` | `#6F8796` | contour des champs (≥ 3:1) |
+| `--border` | `#D9CFA8` | `#2C414D` | filets (sillon) |
+
 ### Named Rules
 **La règle du vert unique.** Un écran a une seule action en vert plein ; tout le reste est tonal, contour ou texte.
 

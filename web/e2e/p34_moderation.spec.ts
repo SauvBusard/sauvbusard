@@ -31,6 +31,8 @@ test('P34 Modération dans l’administration @web-mock', async ({ page, mock, s
     await group('photo', photoId).click()
     await expect(T(page, 'admin.reports.preview')).toBeVisible()
     await expect(T(page, `admin.reports.group.photo.${photoId}.reporters`)).toContainText('novice')
+    await expect(group('photo', photoId)).not.toContainText('Photo · Photo')
+    await expect(T(page, `admin.reports.trash_suspend.photo.${photoId}`).locator('kbd')).toHaveCount(1)
   })
 
   await step('P34.03', 'Photo à la corbeille avec motif, confirmation', async () => {

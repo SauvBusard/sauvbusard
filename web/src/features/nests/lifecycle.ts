@@ -51,6 +51,10 @@ export function shiftDate(date: string, days: number): string {
   return t.toISOString().slice(0, 10);
 }
 
+export function countLabel(n: number, word: string): string {
+  return `${n} ${word}${n > 1 ? 's' : ''}`;
+}
+
 export type TimelineTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
 export interface TimelineEvent {
@@ -97,7 +101,7 @@ export function buildTimeline(nest: Pick<NestDetailRecord, 'pair_found_on' | 'ne
   add('harvest', nest.harvest_on, 'Moisson', { detail: precision ? `date ${precision}` : undefined, tone: 'warning' });
   add('remove', nest.protection_removed_on, 'Dépose de la protection');
   for (const v of nest.visits ?? []) {
-    const parts = [v.eggs_seen !== null && v.eggs_seen !== undefined ? `${v.eggs_seen} œuf${v.eggs_seen > 1 ? 's' : ''}` : null, v.chicks_seen !== null && v.chicks_seen !== undefined ? `${v.chicks_seen} poussin${v.chicks_seen > 1 ? 's' : ''}` : null].filter(Boolean);
+    const parts = [v.eggs_seen !== null && v.eggs_seen !== undefined ? countLabel(v.eggs_seen, 'œuf') : null, v.chicks_seen !== null && v.chicks_seen !== undefined ? countLabel(v.chicks_seen, 'poussin') : null].filter(Boolean);
     add('visit', v.visited_at, 'Visite', { detail: parts.join(', ') || undefined, visitId: v.id });
   }
   for (const e of nest.status_history ?? []) {

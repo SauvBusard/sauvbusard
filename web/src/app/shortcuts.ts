@@ -68,6 +68,7 @@ export const SHORTCUTS: { group: string; rows: ShortcutRow[] }[] = [
       { keys: 'd', label: 'Classer le signalement sans suite' },
       { keys: 't', label: 'Mettre le contenu signalé à la corbeille' },
       { keys: 's', label: 'Suspendre l’auteur' },
+      { keys: 'b', label: 'Mettre à la corbeille et suspendre l’auteur' },
     ],
   },
 ];

@@ -104,22 +104,22 @@ export function observedAt(draft: Pick<ObservationDraft, 'date' | 'time'>): Date
 export function validate(draft: ObservationDraft, now: Date = new Date()): Errors {
   const errors: Errors = {};
   if (!draft.position) errors.position = 'Choisissez la position';
-  if (!draft.date) errors.date = 'Date obligatoire';
-  if (!draft.time) errors.time = 'Heure obligatoire';
+  if (!draft.date) errors.date = 'Indiquez la date';
+  if (!draft.time) errors.time = 'Indiquez l’heure';
   if (draft.date && draft.time) {
     const at = observedAt(draft);
-    if (!at) errors.time = 'Date ou heure invalide';
+    if (!at) errors.time = 'Corrigez la date ou l’heure';
     else if (at.getTime() > now.getTime() + FUTURE_TOLERANCE_MS) errors[draft.date > todayLocal(now) ? 'date' : 'time'] = 'La date ne peut pas être dans le futur';
   } else if (draft.date && draft.date > todayLocal(now)) errors.date = 'La date ne peut pas être dans le futur';
   if (!draft.species) errors.species = 'Choisissez l’espèce';
   if (!draft.breeding) errors.breeding = 'Choisissez le comportement';
-  if (draft.count === null || !Number.isFinite(draft.count)) errors.count = 'Effectif invalide';
-  else if (!Number.isInteger(draft.count)) errors.count = 'Effectif invalide';
-  else if (draft.count < 1) errors.count = 'Au moins 1';
-  else if (draft.count > 999) errors.count = '999 au maximum';
-  if (draft.wingTag.trim().length > 16) errors.wingTag = '16 caractères maximum';
-  if (draft.ring.trim().length > 32) errors.ring = '32 caractères maximum';
-  if (draft.notes.length > 2000) errors.notes = '2000 caractères maximum';
+  if (draft.count === null || !Number.isFinite(draft.count)) errors.count = 'Saisissez un effectif entier';
+  else if (!Number.isInteger(draft.count)) errors.count = 'Saisissez un effectif entier';
+  else if (draft.count < 1) errors.count = 'Saisissez au moins 1';
+  else if (draft.count > 999) errors.count = 'Saisissez 999 au maximum';
+  if (draft.wingTag.trim().length > 16) errors.wingTag = 'Limitez à 16 caractères';
+  if (draft.ring.trim().length > 32) errors.ring = 'Limitez à 32 caractères';
+  if (draft.notes.length > 2000) errors.notes = 'Limitez à 2000 caractères';
   return errors;
 }
 

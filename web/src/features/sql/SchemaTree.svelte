@@ -7,7 +7,7 @@
   import type { TableInfo } from '../../lib/opendata/sqlTools';
   import { LOCAL_TABLE } from '../../lib/opendata/sqlTools';
   import { href } from '../../app/router.svelte';
-  import { describeColumn } from './describe';
+  import { describeColumn, describeTable } from './describe';
   import { TID } from './testids';
 
   let { tables, oninsert }: { tables: TableInfo[]; oninsert: (text: string) => void } = $props();
@@ -41,7 +41,10 @@
             onclick={() => (open[table.name] = !expanded)}
           >
             {#if expanded}<ChevronDownIcon size={14} aria-hidden="true" />{:else}<ChevronRightIcon size={14} aria-hidden="true" />{/if}
-            <span class={['name', { local: table.name === LOCAL_TABLE }]}>{table.name}</span>
+            <span class="label">
+              <span class={['name', { local: table.name === LOCAL_TABLE }]}>{table.name}</span>
+              {#if describeTable(table.name)}<span class="gloss" data-testid={TID.sql.schemaGloss(table.name)}>{describeTable(table.name)}</span>{/if}
+            </span>
             {#if table.rows !== null}<span class="count tnum">{formatInt(table.rows)}</span>{/if}
           </button>
           <button type="button" class="insert" aria-label={`Insérer ${table.name}`} title={`Insérer ${table.name}`} onclick={() => oninsert(table.name)}>+</button>
@@ -122,8 +125,8 @@
     min-width: 0;
     align-items: center;
     gap: var(--space-1);
-    height: 28px;
-    padding: 0 var(--space-2);
+    min-height: 28px;
+    padding: var(--space-0_5) var(--space-2);
     border: 0;
     background: transparent;
     font: var(--text-sm);
@@ -135,6 +138,19 @@
   .column:hover,
   .insert:hover {
     background: var(--hover);
+  }
+  .label {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+  }
+  .gloss {
+    font: var(--text-xs);
+    font-weight: 400;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .name {
     flex: 1;

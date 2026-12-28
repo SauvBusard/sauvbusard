@@ -61,7 +61,7 @@
       subtitle: subtitleOf(filters, snapshot.catalog, [{ label: 'nids avec dates d’envol et de moisson', value: harvest.rows.reduce((s, r) => s + r.nests, 0) }], generated),
       firstColumn: fieldLabel('habitat'),
       items: harvestItems,
-      xLabel: 'Part des nids, intervalle de Wilson à 95 %',
+      xLabel: 'Part des nids, avec marge d’incertitude',
       names: { k: 'Moisson avant envol', n: 'Nids (n)', rate: 'Part' },
       color: (pal) => () => pal.series[3]!,
     }),

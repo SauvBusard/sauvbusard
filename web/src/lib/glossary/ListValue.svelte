@@ -6,7 +6,7 @@
   const entry = $derived(listEntry(list, code));
 </script>
 
-{#if code}{entry?.label ?? code}{#if entry?.code}<small class="code"> · {entry.code}</small>{/if}{:else}–{/if}
+{#if code}{entry?.label ?? code}{#if entry?.code}<small class="code">{' · '}{entry.code}</small>{/if}{:else}–{/if}
 
 <style>
   .code {

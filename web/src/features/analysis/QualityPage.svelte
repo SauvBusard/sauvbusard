@@ -47,15 +47,15 @@
       xLabel: x,
     });
   }
-  const photoSpec = $derived(share('Part des observations avec photo', photo.rows, { k: 'Avec photo', n: 'Observations (n)', rate: 'Part avec photo' }, 'Part des observations, intervalle de Wilson à 95 %'));
-  const unknownSpec = $derived(share('Part des observations d’espèce indéterminée', unknown.rows, { k: 'Indéterminées', n: 'Observations (n)', rate: 'Part indéterminée' }, 'Part des observations, intervalle de Wilson à 95 %'));
+  const photoSpec = $derived(share('Part des observations avec photo', photo.rows, { k: 'Avec photo', n: 'Observations (n)', rate: 'Part avec photo' }, 'Part des observations, avec marge d’incertitude'));
+  const unknownSpec = $derived(share('Part des observations d’espèce indéterminée', unknown.rows, { k: 'Indéterminées', n: 'Observations (n)', rate: 'Part indéterminée' }, 'Part des observations, avec marge d’incertitude'));
 </script>
 
 <AnalysisPage title="Qualité des données" lead="Fiabilité des observations publiées : scores de confirmation, photos et espèces indéterminées." cross={false}>
   <div class="grid">
     <StatChart spec={histSpec} testid="analysis.chart.score" filename="sauvbusard-scores" loading={hist.loading} error={hist.error} />
-    <StatChart spec={photoSpec} testid="analysis.chart.photo_share" filename="sauvbusard-part-photo" loading={photo.loading} error={photo.error} />
-    <StatChart spec={unknownSpec} testid="analysis.chart.unknown_share" filename="sauvbusard-part-indeterminee" loading={unknown.loading} error={unknown.error} />
+    <StatChart spec={photoSpec} testid="analysis.chart.photo_share" filename="sauvbusard-part-photo" badge="Toutes saisons" loading={photo.loading} error={photo.error} />
+    <StatChart spec={unknownSpec} testid="analysis.chart.unknown_share" filename="sauvbusard-part-indeterminee" badge="Toutes saisons" loading={unknown.loading} error={unknown.error} />
   </div>
 </AnalysisPage>
 

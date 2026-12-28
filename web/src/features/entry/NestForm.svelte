@@ -242,7 +242,7 @@
   const speciesOptions = $derived((ref?.species ?? []).map((s) => ({ value: s.code, label: s.label_fr, hint: s.map_abbr })));
   const withHint = (list: ListId, items: { code: string; label_fr: string }[] | undefined) =>
     (items ?? []).map((c) => ({ value: c.code, label: c.label_fr, hint: codeHint(list, c.code) || undefined }));
-  const sheetOptions = $derived(withHint('sheet_type', ref?.sheet_types));
+  const sheetOptions = $derived(withHint('sheet_type', ref?.sheet_types).map((option) => ({ ...option, hint: option.hint ?? option.value })));
   const nestTypeOptions = $derived(withHint('nest_type', ref?.nest_types));
   const habitatOptions = $derived(withHint('habitat', ref?.habitats));
   const protectionOptions = $derived(withHint('protection_method', ref?.protection_methods));
@@ -393,6 +393,7 @@
 <style>
   .entry {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
     max-width: 1280px;
   }

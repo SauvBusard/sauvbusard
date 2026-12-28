@@ -21,6 +21,7 @@ export const TID = {
     localBanner: 'sql.local_banner',
     schema: 'sql.schema',
     schemaTable: (t: string) => `sql.schema.table.${t}`,
+    schemaGloss: (t: string) => `sql.schema.gloss.${t}`,
     schemaColumn: (t: string, c: string) => `sql.schema.column.${t}.${c}`,
     tabs: 'sql.tab',
     tabChart: 'sql.tab.chart',

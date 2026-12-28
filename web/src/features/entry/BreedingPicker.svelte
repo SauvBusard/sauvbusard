@@ -228,7 +228,7 @@
   }
   .row.selected {
     background: var(--surface-selected);
-    box-shadow: inset 3px 0 0 var(--primary-fill);
+    box-shadow: inset 0 0 0 1px var(--primary-fill);
   }
   .text {
     display: grid;

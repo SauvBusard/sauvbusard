@@ -233,10 +233,10 @@
     <h2>Tile</h2>
     <div class="grid">
       <Tile label="Couples nicheurs" value="128" />
-      <Tile label="Taux d’envol" value="64 %" delta="+4 pts" trend="up" deltaTone="good" interval="IC 95 % 58–71 %" n={212} />
+      <Tile label="Taux d’envol" value="64 %" delta="+4 pts" trend="up" deltaTone="good" interval="Marge d’incertitude : 58 à 71 %" n={212} />
       <Tile label="Nids en échec" value="31" delta="+6" trend="up" deltaTone="bad" n={212} />
       <Tile label="Observations" value="1 204" delta="stable" trend="flat" />
-      <Tile label="Productivité" value="1,8" delta="−0,2" trend="down" deltaTone="neutral" interval="IC 95 % 1,6–2,0" />
+      <Tile label="Productivité" value="1,8" delta="−0,2" trend="down" deltaTone="neutral" interval="Marge d’incertitude : 1,6 à 2,0" />
     </div>
   </section>
 

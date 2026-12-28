@@ -12,6 +12,7 @@ export interface ChartSpec {
   summary: string;
   height: number;
   margins: { top: number; right: number; bottom: number; left: number };
+  insufficient?: boolean;
   options: (p: Palette, width: number) => Plot.PlotOptions;
 }
 
@@ -166,13 +167,13 @@ export function rateTable(items: RateItem[], firstColumn: string, names: RateCol
       r.rate === null ? null : Math.round(r.rate * 1000) / 1000,
       r.low === null ? null : Math.round(r.low * 1000) / 1000,
       r.high === null ? null : Math.round(r.high * 1000) / 1000,
-      r.small ? 'n trop faible' : '',
+      r.small ? 'Trop peu de données pour conclure' : '',
     ]),
   };
 }
 
 export function rateLabel(r: RateItem): string {
-  return r.small ? `n trop faible (n = ${formatInt(r.n)})` : `${pct(r.rate)} (n = ${formatInt(r.n)})`;
+  return r.small ? `Trop peu de données (${formatInt(r.n)}) pour conclure` : `${pct(r.rate)} (n = ${formatInt(r.n)})`;
 }
 
 export function rateMarks(items: RateItem[], p: Palette, color: (r: RateItem) => string, selected: string | null = null): Plot.Markish[] {
@@ -218,12 +219,13 @@ export function rateChartSpec(args: {
     rows: table.rows,
     height,
     margins,
+    insufficient: items.length > 0 && items.every((r) => r.small),
     summary: `${items.length} groupes. ${best ? `Taux le plus élevé : ${best.label}, ${pct(best.rate)} sur ${best.n} nids terminés.` : 'Aucun groupe n’atteint 5 nids terminés.'}`,
     options: (p, width) => {
       const left = leftMargin(items.map((r) => r.label), width);
       return {
         ...baseOptions(p, width, { height, margins: { ...margins, left } }),
-        x: { label: args.xLabel ?? 'Taux de succès, intervalle de Wilson à 95 %', domain: [0, 1], tickFormat: (d: number) => `${Math.round(d * 100)} %`, grid: true, ticks: 5 },
+        x: { label: args.xLabel ?? 'Taux de succès, avec marge d’incertitude', domain: [0, 1], tickFormat: (d: number) => `${Math.round(d * 100)} %`, grid: true, ticks: 5 },
         y: { label: null, domain: items.map((r) => r.label), padding: 0.4, tickFormat: yTickFormat(left) },
         marks: rateMarks(items, p, args.color ? args.color(p) : () => p.primary, args.selected ?? null),
       };
@@ -335,16 +337,17 @@ export function pairedRateChartSpec(args: { title: string; subtitle: string; fir
       r.rate === null ? null : Math.round(r.rate * 1000) / 1000,
       r.low === null ? null : Math.round(r.low * 1000) / 1000,
       r.high === null ? null : Math.round(r.high * 1000) / 1000,
-      r.small ? 'n trop faible' : '',
+      r.small ? 'Trop peu de données pour conclure' : '',
     ]),
     height,
     margins,
+    insufficient: rated.length > 0 && rated.every((r) => r.small),
     summary: `${labels.length} cultures comparées entre nids protégés et sans intervention.`,
     options: (p, width) => {
       const left = leftMargin(labels, width);
       return {
       ...baseOptions(p, width, { height, margins: { ...margins, left } }),
-      x: { label: 'Taux de succès, intervalle de Wilson à 95 %', domain: [0, 1], tickFormat: (d: number) => `${Math.round(d * 100)} %`, grid: true, ticks: 5 },
+      x: { label: 'Taux de succès, avec marge d’incertitude', domain: [0, 1], tickFormat: (d: number) => `${Math.round(d * 100)} %`, grid: true, ticks: 5 },
       y: { label: null, domain: labels, padding: 0.3, tickFormat: yTickFormat(left) },
       marks: [
         Plot.ruleX([0], { stroke: p.grid }),
@@ -370,7 +373,7 @@ export function pairedRateChartSpec(args: { title: string; subtitle: string; fir
               x: (r: (typeof rated)[number]) => r.high ?? r.rate ?? 0,
               dx: 10,
               dy: DY[g],
-              text: (r: (typeof rated)[number]) => (r.small ? `n trop faible (n = ${r.n})` : `${pct(r.rate)} (n = ${r.n})`),
+              text: (r: (typeof rated)[number]) => (r.small ? `Trop peu de données (${r.n}) pour conclure` : `${pct(r.rate)} (n = ${r.n})`),
               textAnchor: 'start',
               fill: (r: (typeof rated)[number]) => (r.small ? p.weak : p.text),
             }),

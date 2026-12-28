@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline, chickAge, nestWarnings, nextAction, shiftDate } from './lifecycle';
+import { buildTimeline, chickAge, countLabel, nestWarnings, nextAction, shiftDate } from './lifecycle';
 
 const table = [
   { age_days: 8, pygargus: 42, cyaneus: 47 },
@@ -73,5 +73,14 @@ describe('nestWarnings', () => {
     expect(nestWarnings({ eggs_count: 3, chicks_max: 4 }).some((w) => w.field === 'chicks_max')).toBe(true);
     expect(nestWarnings({ chicks_max: 2, fledged_before_harvest: 2, fledged_after_harvest: 1 }).some((w) => w.field === 'fledged_before_harvest')).toBe(true);
     expect(nestWarnings({ laying_estimated_on: '2026-06-01', harvest_on: '2026-05-01' })).toHaveLength(1);
+  });
+});
+
+describe('countLabel', () => {
+  it('pluralises from two', () => {
+    expect(countLabel(0, 'œuf')).toBe('0 œuf');
+    expect(countLabel(1, 'œuf')).toBe('1 œuf');
+    expect(countLabel(2, 'œuf')).toBe('2 œufs');
+    expect(countLabel(3, 'poussin')).toBe('3 poussins');
   });
 });

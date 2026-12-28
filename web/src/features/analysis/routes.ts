@@ -52,7 +52,7 @@ export const routes: RouteDef[] = [
     access: 'user',
     grade: 'data_manager',
     snapshot: true,
-    nav: { group: 'analysis', icon: FootprintsIcon, order: 40, testid: TID.nav.effort },
+    nav: { group: 'analysis', icon: FootprintsIcon, order: 40, label: "Analyse de l’effort", testid: TID.nav.effort },
   },
   {
     path: '/analyse/comparaison',

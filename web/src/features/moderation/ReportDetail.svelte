@@ -133,9 +133,9 @@
       </div>
       <div class="actions">
         <Button disabled={busy || !can.dismiss} onclick={() => onask('dismiss')} testid={TID.dismiss(type, id)}>Sans suite <Kbd keys="d" /></Button>
-        <Button variant="danger" disabled={busy || !can.trash} onclick={() => onask('trash')} testid={TID.trash(type, id)} title={can.trash ? undefined : 'Un profil ne se met pas en corbeille'}>Corbeille <Kbd keys="t" /></Button>
-        <Button variant="danger" disabled={busy || !can.suspend} onclick={() => onask('suspend')} testid={TID.suspend(type, id)} title={can.suspend ? undefined : 'Auteur inconnu'}>Suspendre <Kbd keys="s" /></Button>
-        <Button variant="danger" disabled={busy || !can.trash_and_suspend} onclick={() => onask('trash_and_suspend')} testid={TID.trashSuspend(type, id)}>Corbeille et suspendre</Button>
+        <Button variant="secondary" disabled={busy || !can.trash} onclick={() => onask('trash')} testid={TID.trash(type, id)} title={can.trash ? undefined : 'Un profil ne se met pas en corbeille'}>Corbeille <Kbd keys="t" /></Button>
+        <Button variant="secondary" disabled={busy || !can.suspend} onclick={() => onask('suspend')} testid={TID.suspend(type, id)} title={can.suspend ? undefined : 'Auteur inconnu'}>Suspendre <Kbd keys="s" /></Button>
+        <Button variant="secondary" disabled={busy || !can.trash_and_suspend} onclick={() => onask('trash_and_suspend')} testid={TID.trashSuspend(type, id)} title={can.trash_and_suspend ? undefined : 'Corbeille ou auteur indisponible'}>Corbeille et suspendre <Kbd keys="b" /></Button>
       </div>
     </section>
   {/if}
@@ -276,6 +276,13 @@
     flex-wrap: wrap;
     gap: var(--space-2);
     margin-top: var(--space-3);
+  }
+  .actions :global(.btn.secondary:not(:disabled):nth-child(n + 2)) {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .actions :global(.btn.secondary:not(:disabled):nth-child(n + 2):hover) {
+    background: color-mix(in srgb, var(--danger) 8%, var(--surface));
   }
   .actions :global(.kbd) {
     margin-left: var(--space-1);

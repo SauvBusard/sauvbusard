@@ -131,7 +131,7 @@
 {#snippet topbar()}
   <TopBar onsearch={onpalette} crumbs={crumbBar}>
     {#snippet leading()}
-      {#if layout.phone}<IconButton icon={MenuIcon} label="Menu" onclick={toggleSidebar} />{/if}
+      {#if layout.phone}<span class="menu"><IconButton icon={MenuIcon} label="Menu" onclick={toggleSidebar} /></span>{/if}
     {/snippet}
     {#snippet trailing()}
       {#if pageChapter}
@@ -159,9 +159,6 @@
 {/snippet}
 
 {#snippet banners()}
-  {#if layout.phone}
-    <Banner tone="info" testid={SHELL.bannerMobileApps}>Pour le terrain, utilisez l’application mobile.</Banner>
-  {/if}
   {#if me && showBanner(me, cardBannerHidden)}
     <Banner tone="warning" testid={SHELL.bannerMembershipCard}>
       {bannerText(me.membership_card)}
@@ -188,6 +185,10 @@
 </AppShell>
 
 <style>
+  .menu {
+    display: flex;
+    margin-left: -9px;
+  }
   .scrim {
     position: fixed;
     inset: 0;

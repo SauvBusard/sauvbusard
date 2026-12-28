@@ -14,8 +14,9 @@
 </script>
 
 <div class="page">
+  <div class="band furrow" aria-hidden="true"></div>
   <a class="brand" href={href('/')}>
-    <img src={config.publicUrl('logo.svg')} alt="" width="28" height="28" />
+    <img src={config.publicUrl('logo.svg')} alt="" width="40" height="40" />
     <span>SauvBusard</span>
   </a>
   <main id="contenu" class="card" style:--w="{width}px" data-testid={testid}>
@@ -24,16 +25,36 @@
     {@render children()}
   </main>
   {#if below}<div class="below" style:--w="{width}px">{@render below()}</div>{/if}
+  <p class="slogan">Recenser les busards, suivre leurs nids, protéger les nichées.</p>
 </div>
 
 <style>
   .page {
+    position: relative;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
     align-items: center;
     padding: 12vh var(--space-4) var(--space-8);
     background: var(--canvas);
+  }
+  .band {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 160px;
+    mask-image: linear-gradient(to bottom, var(--text), transparent);
+    pointer-events: none;
+  }
+  .brand {
+    position: relative;
+  }
+  .slogan {
+    margin-top: var(--space-8);
+    max-width: 40ch;
+    color: var(--text-muted);
+    font: var(--text-sm);
+    text-align: center;
+    text-wrap: balance;
   }
   .brand {
     display: inline-flex;

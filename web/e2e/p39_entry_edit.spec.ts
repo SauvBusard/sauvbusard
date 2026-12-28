@@ -41,7 +41,7 @@ test('P39 Saisie au bureau, modification en ligne, lots, annulation, conflit @we
   await step('P39.04', 'Heure vide : résumé d’erreurs', async () => {
     await input(page, 'entry.obs.date').fill(today())
     await page.keyboard.press('Control+Enter')
-    await expect(T(page, 'entry.obs.errors')).toContainText('Heure obligatoire')
+    await expect(T(page, 'entry.obs.errors')).toContainText('Indiquez l’heure')
     await T(page, 'entry.obs.errors').getByRole('link', { name: /Heure/ }).click()
     await expect(input(page, 'entry.obs.time')).toBeFocused()
   })
@@ -82,7 +82,10 @@ test('P39 Saisie au bureau, modification en ligne, lots, annulation, conflit @we
     await picker.click()
     for (const code of [6, 7, 8]) await expect(T(page, `entry.obs.behaviour.option.${code}`)).toHaveCount(0)
     await T(page, 'entry.obs.behaviour.option.5').click()
-    await expect(T(page, 'entry.obs.sensitive_hint')).toBeVisible()
+    await expect(T(page, 'entry.obs.nest_probable')).toContainText('Nidification certaine : un nid est sans doute proche.')
+    await expect(T(page, 'entry.obs.nest_probable')).not.toContainText('sensible')
+    await expect(T(page, 'entry.obs.nest_link')).toHaveCount(1)
+    await expect(T(page, 'entry.obs.nest_link')).toHaveText('Créer une fiche de nid')
     await expect(T(page, 'entry.obs.nest_link')).toHaveAttribute('href', /\/nids\/nouveau\?espece=\w+&lat=[\d.]+&lon=[\d.]+&date=\d{4}-\d{2}-\d{2}/)
     await T(page, 'entry.obs.tag_status.option.read').locator('xpath=..').click()
     await expect(T(page, 'entry.obs.tag_status.option.read')).toBeChecked()
@@ -187,7 +190,7 @@ test('P39 Saisie au bureau, modification en ligne, lots, annulation, conflit @we
     await expect(T(page, 'series.summary')).toContainText('2 en erreur')
     for (const i of [0, 1, 4]) await expect(T(page, `series.row.${i}.status`)).toHaveAttribute('data-state', 'ok')
     for (const i of [2, 3]) await expect(T(page, `series.row.${i}.status`)).toHaveAttribute('data-state', 'error')
-    await expect(T(page, 'series.summary')).toHaveAttribute('title', /Heure obligatoire/)
+    await expect(T(page, 'series.summary')).toHaveAttribute('title', /Indiquez l’heure/)
     await expect(T(page, 'series.summary')).toHaveAttribute('title', /BSM/)
   })
 
@@ -316,5 +319,16 @@ test('P39 Saisie au bureau, modification en ligne, lots, annulation, conflit @we
     await expect(T(page, 'entry.obs.behaviour.option.9')).toContainText("Jeune de l'année qui vole déjà")
     await page.keyboard.press('Escape')
     await expect(list).toBeHidden()
+  })
+  await step('P39.19', '390 px : formulaires sans débordement après « Continuer quand même »', async () => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const path of ['/observations/nouvelle', '/nids/nouveau', '/nids']) {
+      await page.goto(path)
+      await T(page, 'gate.narrow.continue').click()
+      await expect(T(page, 'gate.narrow')).toBeHidden()
+      await expect(T(page, path === '/nids' ? 'ws.table' : 'entry.obs.screen').or(T(page, 'entry.nest.screen')).first()).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} déborde à 390 px`).toBeLessThanOrEqual(390)
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
   })
 })

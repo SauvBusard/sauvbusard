@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminMembershipCard } from './api';
-import { adminCardLine, approvalBlocked, APPROVE_BLOCKED, cardActions, cardFilterState, eventSuffix, eventText, journalAction, requestTooltip } from './cards';
+import { adminCardLine, approvalBlocked, APPROVE_BLOCKED, cardActions, cardFilterState, eventParts, eventSuffix, eventText, newestFirst, journalAction, requestTooltip } from './cards';
 
 const card = (over: Partial<AdminMembershipCard> = {}): AdminMembershipCard => ({
   state: 'submitted',
@@ -124,5 +124,22 @@ describe('journal suffix', () => {
     expect(eventSuffix('membership_card_requested', { reason: 'unreadable' })).toBe(' (carte illisible)');
     expect(eventSuffix('membership_card_viewed', {})).toBe('');
     expect(eventSuffix('user_approved', { reason: 'expired' })).toBe('');
+  });
+});
+
+describe('home log sentences', () => {
+  const ev = (action: string, target_type = 'user', detail: Record<string, unknown> = {}) => ({ action, target_type, target_id: '0198a7b2-1234-7abc-8def-0123456789ab', detail });
+
+  it('uses a resolved name, then a type-named fallback, never the raw id', () => {
+    const id = ev('membership_card_viewed').target_id;
+    expect(eventParts(ev('membership_card_viewed'), { [id]: 'obs_carte' })).toEqual({ lead: 'a consulté la carte d’adhérent de', subject: 'obs_carte', href: `/admin/utilisateurs/${id}`, trail: '' });
+    expect(eventParts(ev('content_deleted', 'photo'))).toMatchObject({ subject: 'cette photo', href: null });
+    expect(eventParts(ev('content_restored', 'observation'))).toMatchObject({ subject: 'cette observation', href: `/observations/${id}` });
+    expect(eventParts(ev('user_approved'))).toMatchObject({ subject: null, href: null });
+  });
+
+  it('sorts newest first', () => {
+    const list = [{ at: '2026-12-27T10:00:00Z' }, { at: '2026-12-28T09:00:00Z' }, { at: '2026-12-26T10:00:00Z' }];
+    expect(newestFirst(list).map((e) => e.at)).toEqual(['2026-12-28T09:00:00Z', '2026-12-27T10:00:00Z', '2026-12-26T10:00:00Z']);
   });
 });

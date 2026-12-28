@@ -3,6 +3,7 @@
   import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
   import MinusIcon from '@lucide/svelte/icons/minus';
   import { formatInt } from './format';
+  import Skeleton from './Skeleton.svelte';
 
   let {
     label,
@@ -12,6 +13,9 @@
     deltaTone = 'neutral',
     interval,
     n,
+    size = 'default',
+    loading = false,
+    intervalHint,
     testid,
   }: {
     label: string;
@@ -21,14 +25,20 @@
     deltaTone?: 'good' | 'bad' | 'neutral';
     interval?: string;
     n?: number;
+    size?: 'default' | 'headline';
+    loading?: boolean;
+    intervalHint?: string;
     testid?: string;
   } = $props();
 
   const Arrow = $derived(trend === 'up' ? ArrowUpIcon : trend === 'down' ? ArrowDownIcon : MinusIcon);
 </script>
 
-<div class="tile" data-testid={testid}>
+<div class={['tile', size]} data-testid={testid} aria-busy={loading}>
   <p class="label">{label}</p>
+  {#if loading}
+    <Skeleton variant="line" height="28px" width="60%" label={`Chargement : ${label}`} />
+  {:else}
   <p class="value tnum">{value}</p>
   {#if delta}
     <p class={['delta tnum', deltaTone]}>
@@ -37,9 +47,10 @@
   {/if}
   {#if interval || n !== undefined}
     <p class="meta tnum">
-      {#if interval}<span>{interval}</span>{/if}
+      {#if interval}<span title={intervalHint}>{interval}</span>{/if}
       {#if n !== undefined}<span>n = {formatInt(n)}</span>{/if}
     </p>
+  {/if}
   {/if}
 </div>
 
@@ -52,6 +63,17 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     background: var(--surface);
+  }
+  .headline {
+    padding: var(--space-6) var(--space-4);
+  }
+  .headline .label {
+    font: var(--text-md);
+    font-weight: 500;
+    color: var(--text);
+  }
+  .headline .value {
+    font: 600 2.5rem/1.1 var(--font-sans);
   }
   p {
     margin: 0;

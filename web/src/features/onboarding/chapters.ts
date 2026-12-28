@@ -149,8 +149,8 @@ export const CHAPTERS: ChapterDef[] = [
       {
         id: 'behaviour',
         target: 'entry.obs.behaviour',
-        title: 'Comportement et sensibilité',
-        body: 'Chaque comportement est décrit dans la liste, sans ouvrir d’aide. À partir de « Cris d’alarme », l’observation est sensible : sa localisation exacte est réservée aux membres vérifiés.',
+        title: 'Comportement',
+        body: 'Chaque comportement est décrit dans la liste, sans ouvrir d’aide. À partir de « Cris d’alarme », SauvBusard signale une nidification probable et propose de créer une fiche de nid.',
         prefer: ['bottom', 'right'],
       },
       {
@@ -315,7 +315,7 @@ export const CHAPTERS: ChapterDef[] = [
         id: 'tiles',
         target: 'analysis.tile.pairs_observed',
         title: 'Les chiffres clés',
-        body: 'Comparés à la moyenne des saisons précédentes ; « n trop faible » signale un effectif peu fiable.',
+        body: 'Comparés à la moyenne des saisons précédentes ; « Trop peu de nids pour conclure » signale un effectif peu fiable.',
         prefer: ['bottom', 'right'],
       },
       {

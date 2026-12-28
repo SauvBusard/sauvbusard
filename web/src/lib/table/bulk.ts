@@ -61,6 +61,16 @@ export function nounOf(kind: BulkKind, count: number): string {
   return count === 1 ? 'nid' : 'nids';
 }
 
+export function trashedLabel(kind: BulkKind, count: number): string {
+  if (kind === 'observations') return count === 1 ? 'mise à la corbeille' : 'mises à la corbeille';
+  return 'mis à la corbeille';
+}
+
+export function restoreHint(kind: BulkKind, count: number): string {
+  if (count > 1) return 'les restaurer';
+  return kind === 'observations' ? 'la restaurer' : 'le restaurer';
+}
+
 export function chunk<T>(items: T[], size = BATCH_LIMIT): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));

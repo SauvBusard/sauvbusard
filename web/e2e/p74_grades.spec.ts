@@ -143,7 +143,11 @@ test('P74 Grades : administration des grades @web-mock', async ({ page, mock, st
   await step('P74.08', 'Administrateur : valide un compte en attente avec le grade choisi', async () => {
     const pending = user('attente2')
     await page.goto('/admin/validations', { waitUntil: 'domcontentloaded' })
+    await expect(T(page, 'admin.approvals.grades')).toHaveCount(0)
+    await T(page, 'admin.approvals.grades_help').click()
     await expect(T(page, 'admin.approvals.grades')).toContainText('Manageur de données')
+    await page.keyboard.press('Escape')
+    await expect(T(page, 'admin.approvals.grades')).toHaveCount(0)
     await expect(T(page, `admin.approvals.grade.${pending.id}`)).toHaveValue('observer')
     await T(page, `admin.approvals.grade.${pending.id}`).selectOption('confirmed_observer')
     await shot(page, 'selecteur-grade-validations')
