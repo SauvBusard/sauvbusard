@@ -6,6 +6,7 @@ use crate::media::MediaError;
 use axum::extract::Multipart;
 use axum::http::StatusCode;
 use bytes::Bytes;
+use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, SqliteConnection};
 use std::collections::HashMap;
 
@@ -183,4 +184,24 @@ pub async fn check_unapproved_card_storage(
 
 fn storage_full() -> ApiError {
     ApiError::code(StatusCode::INSUFFICIENT_STORAGE, "storage_full")
+}
+
+pub async fn existing_upload(
+    conn: &mut SqliteConnection,
+    actor: &Actor,
+    table: &str,
+    id: &str,
+) -> ApiResult<Option<SqliteRow>> {
+    let sql = if table == "videos" {
+        "SELECT * FROM videos WHERE id = ?"
+    } else {
+        "SELECT * FROM photos WHERE id = ?"
+    };
+    let row = sqlx::query(sql).bind(id).fetch_optional(&mut *conn).await?;
+    if let Some(row) = &row
+        && !actor.is_author(row.get::<Option<String>, _>("author_id").as_deref())
+    {
+        return Err(ApiError::forbidden("forbidden"));
+    }
+    Ok(row)
 }

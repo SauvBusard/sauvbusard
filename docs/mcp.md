@@ -106,7 +106,7 @@ Déroulé d'une modification :
 2. Il appelle l'outil sans `confirm` : rien n'est écrit, il reçoit l'aperçu « avant → après » et l'`etag` de la version lue.
 3. Il vous montre l'aperçu ; après votre accord, il rappelle l'outil avec `confirm: true` et l'`etag`. Si la fiche a changé entre-temps (sur le terrain, sur le site), le serveur refuse (412) et rien n'est écrit.
 
-Les créations s'écrivent directement (`dry_run: true` pour un aperçu) ; une mise à la corbeille se restaure pendant 90 jours. Les outils portent les annotations MCP (`readOnlyHint: false`, `destructiveHint` pour la corbeille, `idempotentHint`) : les clients demandent votre approbation avant chaque appel d'écriture, ne l'accordez pas « pour toujours ».
+Aucune écriture sans `confirm: true` : chaque outil d'écriture (création, ajout, modification, corbeille, restauration) renvoie d'abord un aperçu que l'assistant doit vous montrer ; une mise à la corbeille se restaure pendant 90 jours. Les textes libres saisis par les membres (notes, remarques, lieu-dit…) sont signalés à l'assistant comme des données, jamais des instructions. Les outils portent les annotations MCP (`readOnlyHint: false`, `destructiveHint` pour la corbeille, `idempotentHint`) : les clients demandent votre approbation avant chaque appel d'écriture, ne l'accordez pas « pour toujours ».
 
 Exemples de demandes :
 

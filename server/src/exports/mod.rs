@@ -79,7 +79,7 @@ async fn observations_csv(
     actor.require_grade(Role::DataManager)?;
     let filter = obs_filter(&p)?;
     let salt = salt(&state)?;
-    let rows = public::observations(&state.pool, salt, &filter).await?;
+    let rows = spreadsheet_safe(public::observations(&state.pool, salt, &filter).await?);
     record(&state, &actor, "observations.csv", raw).await?;
     Ok(attachment(
         "text/csv; charset=utf-8",
@@ -133,7 +133,7 @@ async fn nests_csv(
         actor.require_grade(Role::DataManager)?;
     }
     let salt = salt(&state)?;
-    let rows = public::nests(&state.pool, salt, &filter, exact).await?;
+    let rows = spreadsheet_safe(public::nests(&state.pool, salt, &filter, exact).await?);
     record(&state, &actor, "nests.csv", raw).await?;
     Ok(attachment(
         "text/csv; charset=utf-8",
@@ -165,6 +165,21 @@ fn safe_cell(text: String) -> String {
     } else {
         text
     }
+}
+
+fn spreadsheet_safe(rows: Vec<public::Cells>) -> Vec<public::Cells> {
+    rows.into_iter()
+        .map(|row| {
+            row.into_iter()
+                .map(|v| match v {
+                    serde_json::Value::String(s) if s.parse::<f64>().is_err() => {
+                        safe_cell(s).into()
+                    }
+                    other => other,
+                })
+                .collect()
+        })
+        .collect()
 }
 
 async fn field_days_csv(
