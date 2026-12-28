@@ -21,7 +21,7 @@ import 'package:sauvbusard/core/device/clock.dart';
 import 'package:sauvbusard/core/device/location_service.dart';
 import 'package:sauvbusard/core/device/providers.dart';
 import 'package:sauvbusard/core/sync/sync_engine.dart';
-import 'package:sauvbusard/core/ui/map_tiles.dart' show Basemap;
+import 'package:sauvbusard/core/ui/map_tiles.dart' show Basemap, busardTileLayerOverrideProvider;
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/auth/auth_keys.dart';
 import 'package:sauvbusard/features/capture/capture_controller.dart';
@@ -267,15 +267,15 @@ Future<void> _prefs(AppDatabase db, {bool dark = false, bool sun = false}) async
   if (!dark && !sun) await db.kvDao.setPref(prefThemeMode, 'light');
 }
 
+Widget _storeTiles(Basemap basemap) => TileLayer(
+  tileProvider: CachedTileProvider(basemap == Basemap.ortho ? 'ortho' : 'plan', tilesDir, missingFile),
+  urlTemplate: 'stub://{z}/{x}/{y}',
+  maxNativeZoom: basemap == Basemap.ortho ? 18 : 19,
+);
+
 List<Override> _mapOverrides() => [
   fixedClock,
-  mapTileLayerProvider.overrideWithValue(
-    (basemap) => TileLayer(
-      tileProvider: CachedTileProvider(basemap == Basemap.ortho ? 'ortho' : 'plan', tilesDir, missingFile),
-      urlTemplate: 'stub://{z}/{x}/{y}',
-      maxNativeZoom: basemap == Basemap.ortho ? 18 : 19,
-    ),
-  ),
+  mapTileLayerProvider.overrideWithValue(_storeTiles),
   remoteMapProvider.overrideWith(() => FixedRemote(storeMapData())),
   localMapObservationsProvider.overrideWith((ref) => Stream.value(const [])),
   localMapNestsProvider.overrideWith((ref) => Stream.value(const [])),
@@ -524,7 +524,11 @@ List<Override> _plain() => [fixedClock, _online, _idleSync];
 Future<void> _nestShot(Ctx c, {bool dark = false, bool media = false}) async {
   await _prefs(c.db, dark: dark);
   await _seedNests(c.db);
-  final app = FeatureApp(c.db, notFound, extra: _plain());
+  final app = FeatureApp(
+    c.db,
+    notFound,
+    extra: [..._plain(), busardTileLayerOverrideProvider.overrideWithValue(_storeTiles)],
+  );
   await c.boot(app, '/nests/D1');
   final position = c.tester.state<ScrollableState>(find.byType(Scrollable).first).position;
   if (media) {
@@ -539,7 +543,10 @@ Future<void> _nestShot(Ctx c, {bool dark = false, bool media = false}) async {
       );
     }
   } else {
-    position.jumpTo(392);
+    await Scrollable.ensureVisible(
+      c.tester.element(qa(NestsKeys.detailNextStep)),
+      alignment: 0.02,
+    );
   }
   await settle(c.tester);
 }
