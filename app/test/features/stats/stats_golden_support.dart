@@ -235,6 +235,7 @@ Widget statsApp(
     }),
     onlineProvider.overrideWith((ref) => Stream.value(scenario.online)),
     syncStatusProvider.overrideWith((ref) => Stream.value(0)),
+    syncRefusedProvider.overrideWith((ref) => Stream.value(0)),
   ];
   return TranslationProvider(
     child: ProviderScope(

@@ -372,7 +372,40 @@ void main() {
       expect(qa('b0'), findsNothing);
       expect(find.descendant(of: qa('b2'), matching: find.text('2')), findsOneWidget);
       expect(find.text('À jour'), findsOneWidget);
-      expect(find.text('Échec'), findsNothing);
+      expect(find.text('Échec'), findsOneWidget);
+    });
+
+    testWidgets('keeps a short label for offline and failed above 1.5 text scale', (tester) async {
+      await pumpHarness(
+        tester,
+        const Column(
+          children: [
+            SbSyncChip(state: SbSyncState.offline, label: 'Hors ligne'),
+            SbSyncChip(state: SbSyncState.failed, label: '1 à corriger'),
+          ],
+        ),
+        scale: 2,
+      );
+      expect(find.text('Hors ligne'), findsOneWidget);
+      expect(find.text('1 à corriger'), findsOneWidget);
+    });
+
+    testWidgets('gives offline its own tone and a full target height', (tester) async {
+      await pumpHarness(
+        tester,
+        const Column(
+          children: [
+            SbSyncChip(state: SbSyncState.upToDate, label: 'À jour'),
+            SbSyncChip(state: SbSyncState.offline, label: 'Hors ligne'),
+          ],
+        ),
+      );
+      final upToDate = tester.widget<Text>(find.text('À jour')).style!.color;
+      final offline = tester.widget<Text>(find.text('Hors ligne')).style!.color;
+      expect(offline, isNot(upToDate));
+      final context = tester.element(find.text('Hors ligne'));
+      final box = find.ancestor(of: find.text('Hors ligne'), matching: find.byType(Container)).first;
+      expect(tester.getSize(box).height, greaterThanOrEqualTo(context.sb.target));
     });
 
     testWidgets('keeps only the icon above 1.5 text scale', (tester) async {
@@ -577,6 +610,14 @@ void main() {
       expect(
         SbFormat.relativeDay(DateTime(2026, 6, 14), DateTime(2026, 6, 15), today: 'a', yesterday: 'h'),
         'h',
+      );
+      expect(
+        SbFormat.relativeDay(DateTime(2025, 6, 10), DateTime(2026, 6, 15), today: 'a', yesterday: 'h'),
+        '10 juin 2025',
+      );
+      expect(
+        SbFormat.relativeDay(DateTime(2026, 6, 10), DateTime(2026, 6, 15), today: 'a', yesterday: 'h'),
+        '10 juin',
       );
     });
   });

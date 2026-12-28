@@ -115,6 +115,6 @@ abstract final class SbFormat {
     final diff = b.difference(a).inDays;
     if (diff == 0) return today;
     if (diff == 1) return yesterday;
-    return dayMonth(value);
+    return value.year == now.year ? dayMonth(value) : '${dayMonth(value)} ${value.year}';
   }
 }

@@ -148,7 +148,8 @@ void main() {
     expect(qa(MapKeys.popup), findsOneWidget);
     expect(find.text('Busard cendré'), findsWidgets);
     expect(find.text('par obs_bruno'), findsOneWidget);
-    expect(find.text('Score de fiabilité 0,50'), findsOneWidget);
+    expect(find.textContaining('Score de fiabilité'), findsNothing);
+    expect(find.text('2 fiables, 1 douteuse'), findsOneWidget);
     expect(qa(MapKeys.popupOpen), findsOneWidget);
     await tapKey(tester, MapKeys.popupClose);
     expect(qa(MapKeys.popup), findsNothing);

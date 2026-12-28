@@ -18,13 +18,26 @@ class MineEntry {
     required this.observation,
     required this.sync,
     required this.photoCount,
+    this.videoCount = 0,
+    this.waitingPhotos = 0,
+    this.waitingVideos = 0,
   });
 
   final Observation observation;
   final MineSync sync;
   final int photoCount;
+  final int videoCount;
+  final int waitingPhotos;
+  final int waitingVideos;
 
   String get id => observation.id;
+}
+
+class MineMediaCounts {
+  const MineMediaCounts({this.total = const {}, this.waiting = const {}});
+
+  final Map<String, int> total;
+  final Map<String, int> waiting;
 }
 
 class MineDay {
@@ -37,17 +50,25 @@ class MineDay {
 List<MineEntry> buildEntries(
   List<Observation> observations,
   Set<String> pending,
-  Map<String, int> photoCounts,
-) => [
+  Map<String, int> photoCounts, {
+  Map<String, int> videoCounts = const {},
+  Map<String, int> waitingPhotos = const {},
+  Map<String, int> waitingVideos = const {},
+}) => [
   for (final o in observations)
     MineEntry(
       observation: o,
       sync: o.syncError != null
           ? MineSync.error
-          : pending.contains(o.id)
+          : pending.contains(o.id) ||
+                (waitingPhotos[o.id] ?? 0) > 0 ||
+                (waitingVideos[o.id] ?? 0) > 0
           ? MineSync.pending
           : MineSync.sent,
       photoCount: photoCounts[o.id] ?? 0,
+      videoCount: videoCounts[o.id] ?? 0,
+      waitingPhotos: waitingPhotos[o.id] ?? 0,
+      waitingVideos: waitingVideos[o.id] ?? 0,
     ),
 ];
 
@@ -56,7 +77,8 @@ bool matchesFilter(MineEntry entry, MineFilter filter, DateTime now) =>
       MineFilter.all => true,
       MineFilter.pending => entry.sync == MineSync.pending,
       MineFilter.error => entry.sync == MineSync.error,
-      MineFilter.season => entry.observation.observedAt.toLocal().year == now.year,
+      MineFilter.season =>
+        entry.observation.observedAt.toLocal().year == now.year,
     };
 
 List<MineDay> groupByDay(
@@ -74,7 +96,12 @@ List<MineDay> groupByDay(
       currentKey = key;
       days.add(
         MineDay(
-          label: SbFormat.relativeDay(local, now, today: today, yesterday: yesterday),
+          label: SbFormat.relativeDay(
+            local,
+            now,
+            today: today,
+            yesterday: yesterday,
+          ),
           entries: [],
         ),
       );

@@ -129,7 +129,7 @@ void main() {
       await expectTextIn(
         tester,
         'capture.nest_likely_hint',
-        contains('Nidification probable : un nid est peut-être proche.'),
+        contains('Nidification certaine : un nid est sans doute proche.'),
       );
     });
 

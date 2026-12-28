@@ -244,6 +244,7 @@ Widget mapApp(
     ),
     onlineProvider.overrideWith((ref) => Stream.value(scenario.online)),
     syncStatusProvider.overrideWith((ref) => Stream.value(0)),
+    syncRefusedProvider.overrideWith((ref) => Stream.value(0)),
     locationServiceProvider.overrideWithValue(
       FakeLocationService(
         position: const GeoFix(lat: 48.70, lon: 5.90, accuracyM: 900),
@@ -290,6 +291,7 @@ Widget joinApp(
         ),
         onlineProvider.overrideWith((ref) => Stream.value(true)),
         syncStatusProvider.overrideWith((ref) => Stream.value(0)),
+        syncRefusedProvider.overrideWith((ref) => Stream.value(0)),
         locationServiceProvider.overrideWithValue(
           FakeLocationService(position: position),
         ),

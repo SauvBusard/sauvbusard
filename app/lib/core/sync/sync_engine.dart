@@ -126,3 +126,36 @@ final syncStatusProvider = StreamProvider<int>((ref) {
       .watchSingle()
       .map((row) => row.read<int>('n'));
 });
+
+const _refusedTables = <String>[
+  'observations',
+  'nests',
+  'nest_visits',
+  'nest_chicks',
+  'field_days',
+];
+
+final syncRefusedProvider = StreamProvider<int>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final counts = _refusedTables
+      .map(
+        (table) =>
+            '(SELECT COUNT(*) FROM $table WHERE sync_error IS NOT NULL '
+            'AND deleted_at IS NULL AND id NOT IN (SELECT entity_id FROM outbox))',
+      )
+      .join(' + ');
+  return db
+      .customSelect(
+        'SELECT $counts AS n',
+        readsFrom: {
+          db.observations,
+          db.nests,
+          db.nestVisits,
+          db.nestChicks,
+          db.fieldDays,
+          db.outbox,
+        },
+      )
+      .watchSingle()
+      .map((row) => row.read<int>('n'));
+});

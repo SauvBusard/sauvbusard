@@ -103,6 +103,8 @@ Map<String, dynamic> observationJson(
   'count': 1,
   'author_pseudonym': pseudonym,
   'score': 0.5,
+  'votes_up': 2,
+  'votes_down': 1,
   'location_precision': precision,
   'sensitive': breeding >= 3,
 };

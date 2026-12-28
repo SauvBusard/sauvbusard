@@ -19,8 +19,10 @@ import '../glossary/glossary_data.dart';
 import '../community/block_dialog.dart';
 import '../community/moderation.dart';
 import '../community/report_sheet.dart';
+import '../capture/widgets.dart' show announce;
 import '../content_rules.dart';
 import '../history/history_screen.dart';
+import '../nests/nest_form_screen.dart' show NestPrefill;
 import '../settings/trash/trash_keys.dart';
 import 'media_sync.dart';
 import 'media_viewer.dart';
@@ -45,6 +47,9 @@ class ObservationDetailScreen extends ConsumerWidget {
     final own = view?.isOwnedBy(me?.id) ?? false;
     final hidden =
         view != null && (view.authorHidden || blocks.isBlocked(view.authorId));
+    final menu = view == null
+        ? const <SbMenuEntry>[]
+        : _menu(context, ref, view, own: own, hidden: hidden);
     return QaId(
       ObservationsKeys.detailScreen,
       child: Scaffold(
@@ -58,23 +63,21 @@ class ObservationDetailScreen extends ConsumerWidget {
               onLeading: () => _back(context),
               actions: [
                 const SyncStatusChip(),
-                if (view != null)
+                if (menu.isNotEmpty)
                   SbOverflowMenu(
                     semanticLabel: t.observations.menu.label,
                     qaKey: ObservationsKeys.detailMore,
-                    entries: _menu(
-                      context,
-                      ref,
-                      view,
-                      own: own,
-                      hidden: hidden,
-                    ),
+                    entries: menu,
                   ),
               ],
             ),
             Expanded(
               child: view == null
-                  ? _Placeholder(loading: state.loading, id: id)
+                  ? _Placeholder(
+                      loading: state.loading,
+                      id: id,
+                      failure: state.loadFailure,
+                    )
                   : _DetailBody(
                       view: view,
                       state: state,
@@ -123,15 +126,6 @@ class ObservationDetailScreen extends ConsumerWidget {
             pseudonym: view.authorPseudonym,
           ),
         ),
-      if (own && view.local) ...[
-        SbMenuEntry(
-          label: t.observations.menu.delete,
-          icon: Icons.delete_outline_rounded,
-          danger: true,
-          qaKey: ObservationsKeys.detailMenuDelete,
-          onTap: () => _confirmDelete(context, ref, view.id),
-        ),
-      ],
     ];
   }
 }
@@ -168,9 +162,10 @@ Future<void> _confirmDelete(
 }
 
 class _Placeholder extends ConsumerWidget {
-  const _Placeholder({required this.loading, required this.id});
+  const _Placeholder({required this.loading, required this.id, this.failure});
 
   final bool loading;
+  final LoadFailure? failure;
   final String id;
 
   @override
@@ -189,11 +184,25 @@ class _Placeholder extends ConsumerWidget {
         ],
       );
     }
+    if (failure == LoadFailure.notFound) {
+      return SbEmptyState(
+        qaKey: ObservationsKeys.detailNotFound,
+        icon: Icons.search_off_rounded,
+        title: t.observations.not_found,
+        message: t.observations.not_found_message,
+        actionLabel: t.common.back,
+        onAction: () => _back(context),
+      );
+    }
     return SbEmptyState(
       qaKey: ObservationsKeys.detailError,
-      icon: Icons.search_off_rounded,
-      title: t.observations.not_found,
-      message: t.observations.load_error,
+      icon: failure == LoadFailure.offline
+          ? Icons.cloud_off_rounded
+          : Icons.error_outline_rounded,
+      title: t.observations.load_error,
+      message: failure == LoadFailure.offline
+          ? t.observations.load_offline_message
+          : t.observations.load_error_message,
       actionLabel: t.common.retry,
       onAction: () => ref.invalidate(observationDetailProvider(id)),
     );
@@ -219,7 +228,9 @@ class _DetailBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sb = context.sb;
     final c = sb.colors;
-    final precision = view.gpsAccuracyM != null && view.locationSource != 'map'
+    final precision = view.locationSource == 'map'
+        ? t.observations.source_map
+        : view.gpsAccuracyM != null
         ? t.observations.precision_exact_accuracy(
             meters: view.gpsAccuracyM!.round(),
           )
@@ -232,6 +243,8 @@ class _DetailBody extends ConsumerWidget {
       if (view.melanistic) t.observations.summary.melanistic,
     ].join(' · ');
     final canEdit = own && view.local;
+    final showEdit = canEdit && view.syncError == null;
+    final canSeeNotes = !view.underReview || own || admin;
     final manageVideos = (own || admin) && videos.isNotEmpty;
     return ListView(
       padding: EdgeInsets.fromLTRB(sb.margin, 12, sb.margin, 32),
@@ -305,9 +318,7 @@ class _DetailBody extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    t.observations.duplicate_hint(
-                      count: state.duplicateIds.length,
-                    ),
+                    t.observations.duplicate_hint(n: state.duplicateIds.length),
                     style: sb.text.bodySmall.copyWith(color: c.onInfoContainer),
                   ),
                 ),
@@ -353,12 +364,38 @@ class _DetailBody extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 16),
+        _BehaviourGroup(view: view, own: own),
+        const SizedBox(height: 16),
+        SbButton(
+          label: t.observations.join_title,
+          leading: const Icon(Icons.navigation_rounded),
+          expanded: true,
+          qaKey: ObservationsKeys.detailJoin,
+          onPressed: () => context.push('/join/${view.id}'),
+        ),
+        const SizedBox(height: 16),
         _WhenWhere(view: view),
-        const SizedBox(height: 12),
-        _BehaviourGroup(view: view),
         if (_hasMarking(view)) ...[
           const SizedBox(height: 12),
           _MarkingGroup(view: view),
+        ],
+        if (hidden) ...[
+          const SizedBox(height: 12),
+          QaId(
+            ObservationsKeys.detailMediaHidden,
+            child: Row(
+              children: [
+                Icon(Icons.visibility_off_outlined, color: c.inkMuted),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    t.observations.media_hidden,
+                    style: sb.text.body.copyWith(color: c.inkMuted),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
         if (view.notes.isNotEmpty && !hidden) ...[
           const SizedBox(height: 12),
@@ -376,9 +413,11 @@ class _DetailBody extends ConsumerWidget {
                     label: t.observations.under_review,
                   ),
                 ),
-              Opacity(
-                opacity: view.underReview ? 0.3 : 1,
-                child: Text(view.notes, style: sb.text.body),
+              Text(
+                canSeeNotes ? view.notes : t.observations.notes_under_review,
+                style: sb.text.body.copyWith(
+                  color: canSeeNotes ? c.ink : c.inkMuted,
+                ),
               ),
             ],
           ),
@@ -397,30 +436,24 @@ class _DetailBody extends ConsumerWidget {
           const SizedBox(height: 12),
           HistoryOpenRow(path: '/observations/${view.id}/history'),
         ],
-        const SizedBox(height: 16),
-        SbButton(
-          label: t.observations.join_title,
-          leading: const Icon(Icons.navigation_rounded),
-          expanded: true,
-          qaKey: ObservationsKeys.detailJoin,
-          onPressed: () => context.push('/join/${view.id}'),
-        ),
         if (canEdit) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           Row(
             children: [
-              Expanded(
-                child: SbButton(
-                  label: t.common.edit,
-                  kind: SbButtonKind.outline,
-                  leading: const Icon(Icons.edit_outlined),
-                  expanded: true,
-                  qaKey: ObservationsKeys.detailEdit,
-                  onPressed: () =>
-                      context.push('/observations/${view.id}/edit'),
+              if (showEdit) ...[
+                Expanded(
+                  child: SbButton(
+                    label: t.common.edit,
+                    kind: SbButtonKind.outline,
+                    leading: const Icon(Icons.edit_outlined),
+                    expanded: true,
+                    qaKey: ObservationsKeys.detailEdit,
+                    onPressed: () =>
+                        context.push('/observations/${view.id}/edit'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: SbButton(
                   label: t.common.delete,
@@ -486,6 +519,8 @@ class _Hero extends ConsumerWidget {
         openVideoPlayer(
           context,
           video: videos[index - photos.length],
+          index: index - photos.length,
+          total: videos.length,
           authorId: view.authorId,
           authorPseudonym: view.authorPseudonym,
           canReport: !own,
@@ -565,15 +600,84 @@ class _Hero extends ConsumerWidget {
           ),
         ),
     ];
-    return SbMediaHero(
-      qaKey: ObservationsKeys.detailPhotos,
-      pages: pages,
-      semanticLabel: t.observations.media.hero_label(count: total),
-      videoDurations: {
-        for (var j = 0; j < videos.length; j++)
-          photos.length + j: SbFormat.duration(videos[j].seconds),
+    return _HeroCounter(
+      total: total,
+      child: SbMediaHero(
+        qaKey: ObservationsKeys.detailPhotos,
+        pages: pages,
+        semanticLabel: t.observations.media.hero_label(count: total),
+        videoDurations: {
+          for (var j = 0; j < videos.length; j++)
+            photos.length + j: SbFormat.duration(videos[j].seconds),
+        },
+        onTap: open,
+      ),
+    );
+  }
+}
+
+class _HeroCounter extends StatefulWidget {
+  const _HeroCounter({required this.total, required this.child});
+
+  final int total;
+  final Widget child;
+
+  @override
+  State<_HeroCounter> createState() => _HeroCounterState();
+}
+
+class _HeroCounterState extends State<_HeroCounter> {
+  int _page = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.total < 2) return widget.child;
+    final sb = context.sb;
+    final c = sb.colors;
+    final label = t.observations.viewer.counter(
+      n: _page + 1,
+      total: widget.total,
+    );
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        final metrics = n.metrics;
+        if (metrics is PageMetrics && metrics.axis == Axis.horizontal) {
+          final page = metrics.page?.round() ?? 0;
+          if (page != _page && page >= 0 && page < widget.total) {
+            setState(() => _page = page);
+          }
+        }
+        return false;
       },
-      onTap: open,
+      child: Semantics(
+        value: label,
+        child: Stack(
+          children: [
+            widget.child,
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: ExcludeSemantics(
+                child: Container(
+                  key: const ValueKey(ObservationsKeys.detailHeroCounter),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.surface.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(SbRadius.xs),
+                  ),
+                  child: Text(
+                    label,
+                    style: sb.text.caption.copyWith(color: c.ink),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -635,15 +739,34 @@ class _WhenWhere extends ConsumerWidget {
             SizedBox(width: 140, child: miniMap),
             const SizedBox(width: 12),
             Expanded(
-              child: QaId(
-                ObservationsKeys.detailLocationSource,
-                child: Text(
-                  t.observations.location_line(
-                    coordinates: coordinates,
-                    source: source,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  QaId(
+                    ObservationsKeys.detailLocationSource,
+                    child: SelectableText(
+                      t.observations.location_line(
+                        coordinates: coordinates,
+                        source: source,
+                      ),
+                      style: sb.text.mono.copyWith(color: c.ink),
+                    ),
                   ),
-                  style: sb.text.mono.copyWith(fontSize: 14, color: c.ink),
-                ),
+                  SbButton(
+                    label: t.observations.coordinates_copy,
+                    kind: SbButtonKind.text,
+                    leading: const Icon(Icons.copy_rounded),
+                    qaKey: ObservationsKeys.detailCoordinatesCopy,
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: coordinates));
+                      if (!context.mounted) return;
+                      SbToast.show(
+                        context,
+                        message: t.observations.coordinates_copied,
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
           ],
@@ -654,15 +777,17 @@ class _WhenWhere extends ConsumerWidget {
 }
 
 class _BehaviourGroup extends StatelessWidget {
-  const _BehaviourGroup({required this.view});
+  const _BehaviourGroup({required this.view, required this.own});
 
   final ObservationView view;
+  final bool own;
 
   @override
   Widget build(BuildContext context) {
     final sb = context.sb;
     final c = sb.colors;
     final icon = SbIcons.all['breeding_${view.breedingIndex}'];
+    final label = sensitiveLabel(view.breedingIndex);
     return SbFactGroup(
       title: t.observations.groups.behaviour,
       children: [
@@ -678,16 +803,41 @@ class _BehaviourGroup extends StatelessWidget {
                 style: sb.text.body,
               ),
             ),
-            if (view.sensitive)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Semantics(
-                  label: t.observations.mine.sensitive,
-                  child: Icon(Icons.egg_alt_rounded, color: c.inkMuted),
-                ),
-              ),
           ],
         ),
+        if (view.sensitive) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SbStatusPill(
+              qaKey: ObservationsKeys.detailNestLikely,
+              icon: Icons.egg_alt_rounded,
+              label: label,
+            ),
+          ),
+          Text(
+            t.capture.nest_likely_hint(label: label),
+            style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+          ),
+          if (own)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SbButton(
+                label: t.capture.nest_likely_action,
+                kind: SbButtonKind.text,
+                leading: const Icon(Icons.egg_alt_outlined),
+                qaKey: ObservationsKeys.detailNestCreate,
+                onPressed: () => context.push(
+                  '/nests/new',
+                  extra: NestPrefill(
+                    species: view.species,
+                    lat: view.lat,
+                    lon: view.lon,
+                    foundOn: view.observedAt.toLocal(),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -833,10 +983,7 @@ class _AuthorRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   t.observations.author_hidden,
-                  style: sb.text.body.copyWith(
-                    color: c.inkMuted,
-                    fontStyle: FontStyle.italic,
-                  ),
+                  style: sb.text.body.copyWith(color: c.inkMuted),
                 ),
               ),
             ],
@@ -855,10 +1002,7 @@ class _AuthorRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   t.observations.author_deleted,
-                  style: sb.text.body.copyWith(
-                    color: c.inkMuted,
-                    fontStyle: FontStyle.italic,
-                  ),
+                  style: sb.text.body.copyWith(color: c.inkMuted),
                 ),
               ),
             ],
@@ -894,6 +1038,7 @@ class _VoteButton extends StatelessWidget {
     required this.activeIcon,
     required this.label,
     required this.onTap,
+    this.busy = false,
   });
 
   final String qaKey;
@@ -902,6 +1047,7 @@ class _VoteButton extends StatelessWidget {
   final IconData activeIcon;
   final String label;
   final VoidCallback? onTap;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -934,11 +1080,21 @@ class _VoteButton extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                active ? activeIcon : icon,
-                size: 20,
-                color: active ? c.onPrimaryContainer : c.ink,
-              ),
+              if (busy)
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: active ? c.onPrimaryContainer : c.ink,
+                  ),
+                )
+              else
+                Icon(
+                  active ? activeIcon : icon,
+                  size: 20,
+                  color: active ? c.onPrimaryContainer : c.ink,
+                ),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
@@ -1000,8 +1156,16 @@ class _VoteSection extends ConsumerWidget {
       VoteFailure.generic => t.observations.vote.generic,
       null => null,
     };
-    final votes = view.votesUp + view.votesDown;
-    final onVote = state.voting ? null : controller.vote;
+    final words = votesInWords(view.votesUp, view.votesDown);
+    final online = ref.watch(onlineProvider).value ?? true;
+    final onVote = state.voting || !online
+        ? null
+        : (int value) async {
+            final ok = await controller.vote(value);
+            if (ok && context.mounted) {
+              await announce(context, t.observations.vote.saved);
+            }
+          };
     return SbCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1015,6 +1179,7 @@ class _VoteSection extends ConsumerWidget {
             up: _VoteButton(
               qaKey: ObservationsKeys.detailVoteUp,
               active: view.myVote == 1,
+              busy: state.votingValue == 1,
               icon: Icons.thumb_up_outlined,
               activeIcon: Icons.thumb_up_rounded,
               label: t.observations.vote_up(count: view.votesUp),
@@ -1023,25 +1188,31 @@ class _VoteSection extends ConsumerWidget {
             down: _VoteButton(
               qaKey: ObservationsKeys.detailVoteDown,
               active: view.myVote == -1,
+              busy: state.votingValue == -1,
               icon: Icons.thumb_down_outlined,
               activeIcon: Icons.thumb_down_rounded,
               label: t.observations.vote_down(count: view.votesDown),
               onTap: onVote == null ? null : () => onVote(-1),
             ),
           ),
-          const SizedBox(height: 12),
-          QaId(
-            ObservationsKeys.detailScore,
-            child: Text(
-              votes == 0
-                  ? t.observations.score_none
-                  : t.observations.score(
-                      value: SbFormat.decimal(view.score),
-                      votes: votes,
-                    ),
-              style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+          if (words.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            QaId(
+              ObservationsKeys.detailScore,
+              child: Text(
+                words,
+                style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+              ),
             ),
-          ),
+          ],
+          if (!online)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                t.observations.vote.offline,
+                style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+              ),
+            ),
           if (view.myVote != null && !state.voteCounted)
             Padding(
               padding: const EdgeInsets.only(top: 8),

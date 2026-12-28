@@ -149,7 +149,7 @@ void main() {
       expect(popup, contains('Busard cendré'));
       expect(popup, contains('01/06/2026'));
       expect(popup, contains('obs_bruno'));
-      expect(popup, contains('Score'));
+      expect(popup, isNot(contains('Score')));
       expect(popup, contains('indice 1'));
       expect(popup, isNot(contains('exacte')));
       expect(byQa('map.popup.join'), findsOneWidget);
