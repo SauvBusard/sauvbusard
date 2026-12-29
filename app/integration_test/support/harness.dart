@@ -146,10 +146,17 @@ Future<void> settle(
 }
 
 String textIn(WidgetTester tester, String key) {
-  final texts = find.descendant(of: byQa(key), matching: find.byType(Text));
+  final texts = find.descendant(
+    of: byQa(key),
+    matching: find.byWidgetPredicate((w) => w is Text || w is SelectableText),
+  );
   return texts
       .evaluate()
-      .map((e) => (e.widget as Text).data ?? (e.widget as Text).textSpan?.toPlainText() ?? '')
+      .map((e) => switch (e.widget) {
+            final Text w => w.data ?? w.textSpan?.toPlainText() ?? '',
+            final SelectableText w => w.data ?? w.textSpan?.toPlainText() ?? '',
+            _ => '',
+          })
       .where((t) => t.isNotEmpty)
       .join(' ');
 }

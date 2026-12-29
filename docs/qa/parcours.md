@@ -378,7 +378,7 @@ Connecté en `obs_alice` (les données sont réservées aux membres validés).
 |---|---|---|---|
 | 1 | Alice : NEST_BRUNO sur la carte | l'aperçu ne porte plus de pastille « Position exacte » ; la preuve de position exacte est l'étape 2 | `map.popup` |
 | 2 | Alice : la fiche | « exacte » ; « B-01 · Lieu fictif Bruno » ; « 54395 » ; `nest_detail.farmer_contact` absent ; `nest_detail.edit` absent ; `nest_detail.transition.failed` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision`, `nest_detail.info` |
-| 3 | coord_chloe ouvre NEST_BRUNO | « exacte » ; « Agriculteur Fictif » | `shell.nav.map`, `map.popup.open`, `nest_detail.screen`, `nest_detail.precision`, `nest_detail.farmer_contact`, `nest_detail.transition.failed` |
+| 3 | coord_chloe ouvre NEST_BRUNO (protégé) | « exacte » ; « Agriculteur Fictif » ; le seul échec proposé en bouton est « Protégé en échec », le reste sous « Autre statut… » | `shell.nav.map`, `map.popup.open`, `nest_detail.screen`, `nest_detail.precision`, `nest_detail.farmer_contact`, `nest_detail.transition.failed_protected`, `nest_detail.transition.other` |
 | 4 | Chloé ouvre un nid hors secteur | « exacte » ; `nest_detail.farmer_contact` absent | `map.popup.open`, `nest_detail.screen`, `nest_detail.precision` |
 | 5 | Alice : bordereau exact accordé, sans contact agriculteur | Export national exact : 403 `grade_insufficient` ; bordereau du nid de Bruno : HTTP 200, « Lieu fictif Bruno », « Agriculteur Fictif » absent | — |
 

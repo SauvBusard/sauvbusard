@@ -49,7 +49,7 @@ void main() {
       await waitFor(tester, byQa('nest_detail.screen'));
       await expectTextIn(tester, 'nest_detail.precision', contains('exacte'));
       await expectTextIn(tester, 'nest_detail.farmer_contact', contains('Agriculteur Fictif'));
-      await revealQa(tester, 'nest_detail.transition.failed');
+      await revealQa(tester, 'nest_detail.transition.failed_protected');
     });
 
     await qaStep(tester, 'P20.04', 'Chloé ouvre un nid hors secteur', () async {
