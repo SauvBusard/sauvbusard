@@ -79,7 +79,7 @@ void main() {
       for (final label in ['Busard cendré', 'Busard Saint-Martin', 'Busard des roseaux', 'Busard pâle', 'Busard de Maillard', 'Busard indéterminé']) {
         expect(legend, contains(label));
       }
-      for (final symbol in ['Symboles', 'une coupe de nid', 'Point jaune', 'pas encore envoyée']) {
+      for (final symbol in ['Symboles', 'Nid : coupe', 'Étoile : votre saisie', 'pas encore envoyée']) {
         expect(legend, contains(symbol));
       }
 
@@ -118,9 +118,12 @@ void main() {
       await tapQa(tester, 'map.filter.period.season');
       final season = await countsAfter(tester, (c) => c != previous);
       previous = season;
+      await tapQa(tester, 'map.filter.dates');
       await pickDate(tester, 'map.filter.date_from', '01/05/2026');
       await pickDate(tester, 'map.filter.date_to', '31/05/2026');
       await countsAfter(tester, (c) => c != previous);
+      await tapQa(tester, 'map.filter.date_from.clear');
+      await tapQa(tester, 'map.filter.date_to.clear');
       await tapQa(tester, 'map.legend.close');
       await waitGone(tester, byQa('map.legend.panel'));
     });
@@ -146,7 +149,10 @@ void main() {
       expect(popup, contains('Busard cendré'));
       expect(popup, contains('01/06/2026'));
       expect(popup, contains('obs_bruno'));
-      expect(popup, contains('Score'));
+      expect(popup, isNot(contains('Score')));
+      expect(popup, contains('indice 1'));
+      expect(popup, isNot(contains('exacte')));
+      expect(byQa('map.popup.join'), findsOneWidget);
     });
 
     await qaStep(tester, 'P08.09', 'Voir', () async {
@@ -157,6 +163,9 @@ void main() {
     });
 
     await qaStep(tester, 'P08.10', 'Ma position', () async {
+      await expectAbsent(tester, 'map.my_location');
+      await tapQa(tester, 'map.popup.close');
+      await waitGone(tester, byQa('map.popup'));
       await tapQa(tester, 'map.my_location');
       await tester.pump(const Duration(milliseconds: 800));
       final camera = mapCamera(tester);
@@ -201,11 +210,38 @@ void main() {
       await waitFor(tester, byQa('map.legend.toggle'));
     });
 
-    await qaStep(tester, 'P08.13', 'Actualiser depuis le bouton de la carte', () async {
+    await qaStep(tester, 'P08.13', 'Actualiser depuis la puce de fraîcheur', () async {
       await tapQa(tester, 'map.refresh');
       await waitFor(tester, byQa('map.view'));
       await waitFor(tester, byQa('map.refresh'));
       await waitFor(tester, byQa('map.cluster'));
+    });
+
+    await qaStep(tester, 'P08.14', 'Filtres qui masquent tout, puis réinitialiser', () async {
+      await tapQa(tester, 'map.legend.toggle');
+      await waitFor(tester, byQa('map.legend.panel'));
+      for (final species in ['pygargus', 'cyaneus', 'aeruginosus', 'macrourus', 'maillardi', 'unknown']) {
+        final key = 'map.layer.species.$species';
+        await revealQa(tester, key);
+        await tapQa(tester, key);
+      }
+      await countsAfter(tester, (c) => c.observations == 0 && c.nests == 0);
+      await tapQa(tester, 'map.legend.close');
+      await waitGone(tester, byQa('map.legend.panel'));
+      await waitFor(tester, byQa('map.filtered_empty'));
+      await tapQa(tester, 'map.filtered_empty.reset');
+      await waitGone(tester, byQa('map.filtered_empty'));
+      await countsAfter(tester, (c) => c.observations > 0);
+    });
+
+    await qaStep(tester, 'P08.15', 'Marqueur touché : aperçu sans commandes', () async {
+      await selectMarkerOnMap(tester, ids['OBS_BRUNO_PUBLIC']!, const LatLng(48.699, 5.905));
+      await waitFor(tester, byQa('map.popup'));
+      await expectAbsent(tester, 'map.layers.quick');
+      await expectAbsent(tester, 'map.my_location');
+      await tapQa(tester, 'map.popup.close');
+      await waitGone(tester, byQa('map.popup'));
+      await waitFor(tester, byQa('map.layers.quick'));
     });
     qaFinish();
   });

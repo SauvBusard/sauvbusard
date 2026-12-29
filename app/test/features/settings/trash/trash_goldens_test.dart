@@ -99,6 +99,7 @@ void main() {
                     session: const SessionSignedIn(testUser),
                   ),
                   syncStatusProvider.overrideWith((ref) => Stream.value(0)),
+                  syncRefusedProvider.overrideWith((ref) => Stream.value(0)),
                 ],
                 child: RepaintBoundary(
                   key: key,

@@ -124,12 +124,12 @@ void main() {
       expect(byQa('capture.behaviour.option.8'), findsNothing);
       await tapQa(tester, 'capture.behaviour.option.5');
       await waitGone(tester, byQa('capture.behaviour.sheet'));
-      await expectTextIn(tester, 'capture.behaviour', contains('Passage de proie · 5'));
+      await expectTextIn(tester, 'capture.behaviour', contains('Passage de proie · indice 5'));
       await waitFor(tester, byQa('capture.nest_likely_hint'));
       await expectTextIn(
         tester,
         'capture.nest_likely_hint',
-        contains('Nidification probable : un nid est peut-être proche.'),
+        contains('Nidification certaine : un nid est sans doute proche.'),
       );
     });
 
@@ -144,7 +144,7 @@ void main() {
       await waitFor(tester, byQa('nest_form.screen'));
       await goBack(tester);
       await waitFor(tester, byQa('capture.screen'));
-      await expectTextIn(tester, 'capture.behaviour', contains('Passage de proie · 5'));
+      await expectTextIn(tester, 'capture.behaviour', contains('Passage de proie · indice 5'));
     });
 
     await qaStep(tester, 'P03.05', 'Marquage : Lu', () async {
@@ -246,7 +246,7 @@ void main() {
       await waitFor(tester, byQa('obs_detail.photo.0'));
       await expectTextIn(tester, 'obs_detail.precision', contains('exacte'));
       await revealQa(tester, 'obs_detail.precision');
-      expect(find.text('Passage de proie · 5', findRichText: true), findsOneWidget);
+      expect(find.text('Passage de proie · indice 5', findRichText: true), findsOneWidget);
       expect(find.textContaining('R12'), findsWidgets);
     });
 

@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
+import '../../core/reference/codes.dart' as codes;
+import '../../core/reference/labels.dart';
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import 'map_keys.dart';
@@ -91,12 +93,39 @@ class MapChip extends StatelessWidget {
   }
 }
 
-class MapPeriodFilter extends ConsumerWidget {
+List<String> mapFilterSummary(MapFilters filters, DateTime now) {
+  final hidden = filters.hiddenSpecies;
+  return [
+    if (hidden.length == 1)
+      t.map.legend.summary_species_one(name: speciesLabel(hidden.first))
+    else if (hidden.length > 1)
+      t.map.legend.summary_species_other(count: '${hidden.length}'),
+    if (filters.nestStatuses.isEmpty)
+      t.map.legend.summary_nests_none
+    else if (filters.nestStatuses.length != codes.nestStatuses.length)
+      t.map.legend.summary_nests_some,
+    if (filters.from != null ||
+        filters.to != null ||
+        filters.period == MapPeriod.range)
+      t.map.filter.dates
+    else if (filters.period == MapPeriod.d30)
+      t.map.filter.d30
+    else if (filters.period == MapPeriod.season)
+      t.map.filter.season(year: '${now.year}'),
+  ];
+}
+
+class MapPeriodFilter extends ConsumerStatefulWidget {
   const MapPeriodFilter({super.key});
 
-  Future<void> _pick(
-    BuildContext context,
-    WidgetRef ref, {
+  @override
+  ConsumerState<MapPeriodFilter> createState() => _MapPeriodFilterState();
+}
+
+class _MapPeriodFilterState extends ConsumerState<MapPeriodFilter> {
+  bool? _expanded;
+
+  Future<void> _pick({
     required DateTime? current,
     required String label,
     required void Function(DateTime) onPicked,
@@ -113,71 +142,133 @@ class MapPeriodFilter extends ConsumerWidget {
     if (picked != null) onPicked(picked);
   }
 
+  Widget _dateChip({
+    required String qaKey,
+    required String clearKey,
+    required String clearLabel,
+    required DateTime? value,
+    required String unset,
+    required String Function(String) set,
+    required String pickerLabel,
+    required void Function(DateTime) onPicked,
+    required VoidCallback onClear,
+  }) {
+    final sb = context.sb;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        MapChip(
+          qaKey: qaKey,
+          icon: Icons.event_rounded,
+          label: value == null ? unset : set(SbFormat.date(value)),
+          selected: value != null,
+          onTap: () =>
+              _pick(current: value, label: pickerLabel, onPicked: onPicked),
+        ),
+        if (value != null)
+          QaId(
+            clearKey,
+            child: SbPressable(
+              onTap: onClear,
+              radius: 24,
+              semanticLabel: clearLabel,
+              excludeChildSemantics: true,
+              child: SizedBox(
+                width: sb.isSun ? 56 : 48,
+                height: sb.isSun ? 56 : 48,
+                child: Center(
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 22,
+                    color: sb.colors.ink,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final filters = ref.watch(mapFiltersProvider);
     final notifier = ref.read(mapFiltersProvider.notifier);
     final now = ref.watch(clockProvider).now();
     final from = filters.from;
     final to = filters.to;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 4,
+    final expanded = _expanded ?? (from != null || to != null);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MapChip(
-          qaKey: MapKeys.periodAll,
-          label: t.map.filter.all,
-          selected: filters.period == MapPeriod.all,
-          onTap: () => notifier.setPeriod(MapPeriod.all),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            MapChip(
+              qaKey: MapKeys.periodAll,
+              label: t.map.filter.all,
+              selected: filters.period == MapPeriod.all,
+              onTap: () => notifier.setPeriod(MapPeriod.all),
+            ),
+            MapChip(
+              qaKey: MapKeys.period30d,
+              label: t.map.filter.d30,
+              selected: filters.period == MapPeriod.d30,
+              onTap: () => notifier.setPeriod(MapPeriod.d30),
+            ),
+            MapChip(
+              qaKey: MapKeys.periodSeason,
+              label: t.map.filter.season(year: '${now.year}'),
+              selected: filters.period == MapPeriod.season,
+              onTap: () => notifier.setPeriod(MapPeriod.season),
+            ),
+          ],
         ),
-        MapChip(
-          qaKey: MapKeys.period30d,
-          label: t.map.filter.d30,
-          selected: filters.period == MapPeriod.d30,
-          onTap: () => notifier.setPeriod(MapPeriod.d30),
-        ),
-        MapChip(
-          qaKey: MapKeys.periodSeason,
-          label: t.map.filter.season(year: '${now.year}'),
-          selected: filters.period == MapPeriod.season,
-          onTap: () => notifier.setPeriod(MapPeriod.season),
-        ),
-        MapChip(
-          qaKey: MapKeys.dateFrom,
-          icon: Icons.event_rounded,
-          label: from == null
-              ? t.map.filter.date_from_unset
-              : t.map.filter.date_from(date: SbFormat.shortDate(from)),
-          selected: from != null,
-          onTap: () => _pick(
-            context,
-            ref,
-            current: from,
-            label: t.map.filter.date_from_label,
-            onPicked: notifier.setFrom,
+        SbListRow(
+          qaKey: MapKeys.datesToggle,
+          title: t.map.filter.dates,
+          trailing: Icon(
+            expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+            color: context.sb.colors.inkMuted,
           ),
+          onTap: () => setState(() => _expanded = !expanded),
         ),
-        MapChip(
-          qaKey: MapKeys.dateTo,
-          icon: Icons.event_rounded,
-          label: to == null
-              ? t.map.filter.date_to_unset
-              : t.map.filter.date_to(date: SbFormat.shortDate(to)),
-          selected: to != null,
-          onTap: () => _pick(
-            context,
-            ref,
-            current: to,
-            label: t.map.filter.date_to_label,
-            onPicked: notifier.setTo,
+        if (expanded)
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              _dateChip(
+                qaKey: MapKeys.dateFrom,
+                clearKey: MapKeys.dateFromClear,
+                clearLabel: t.map.filter.date_from_clear,
+                value: from,
+                unset: t.map.filter.date_from_unset,
+                set: (date) => t.map.filter.date_from(date: date),
+                pickerLabel: t.map.filter.date_from_label,
+                onPicked: notifier.setFrom,
+                onClear: notifier.clearFrom,
+              ),
+              _dateChip(
+                qaKey: MapKeys.dateTo,
+                clearKey: MapKeys.dateToClear,
+                clearLabel: t.map.filter.date_to_clear,
+                value: to,
+                unset: t.map.filter.date_to_unset,
+                set: (date) => t.map.filter.date_to(date: date),
+                pickerLabel: t.map.filter.date_to_label,
+                onPicked: notifier.setTo,
+                onClear: notifier.clearTo,
+              ),
+            ],
           ),
-        ),
       ],
     );
   }
 }
 
-class MapFilterPill extends StatelessWidget {
+class MapFilterPill extends ConsumerWidget {
   const MapFilterPill({
     super.key,
     required this.active,
@@ -192,31 +283,117 @@ class MapFilterPill extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final sb = context.sb;
     final c = sb.colors;
-    final label = t.map.legend.open;
     final large = MediaQuery.textScalerOf(context).scale(16) > 22;
-    final count = QaId(
-      MapKeys.count,
-      child: Text(
-        countText,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: sb.text.bodySmall.copyWith(
-          color: c.ink,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      ),
+    final loading = ref.watch(
+      remoteMapProvider.select((r) => r.isLoading && !r.hasValue),
     );
+    final filters = ref.watch(mapFiltersProvider);
+    final visible = ref.watch(visibleMapProvider);
+    final summary = mapFilterSummary(filters, ref.watch(clockProvider).now());
+    final isActive = active && summary.isNotEmpty;
+    final shortCount = loading
+        ? t.map.loading_short
+        : t.map.count_short(
+            observations: SbFormat.integer(visible.observations.length),
+            nests: SbFormat.integer(visible.nests.length),
+          );
+    final fullCount = loading ? t.map.loading_short : countText;
+    final title = isActive
+        ? (summary.length == 1
+              ? t.map.legend.pill_active_one
+              : t.map.legend.pill_active_other(count: '${summary.length}'))
+        : t.map.legend.open;
+    final fg = isActive ? c.onPrimaryContainer : c.ink;
+    final muted = isActive ? c.onPrimaryContainer : c.inkMuted;
+    final countStyle = sb.text.bodySmall.copyWith(
+      color: muted,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final Widget text;
+    if (large) {
+      text = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: sb.text.label.copyWith(color: fg),
+          ),
+          QaId(
+            MapKeys.count,
+            child: Text(
+              shortCount,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: countStyle,
+            ),
+          ),
+        ],
+      );
+    } else if (isActive) {
+      text = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: sb.text.label.copyWith(color: fg),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              QaId(MapKeys.count, child: Text(shortCount, style: countStyle)),
+              Text(' · ', style: countStyle),
+              Flexible(
+                child: Text(
+                  summary.join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: countStyle,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    } else {
+      text = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title, style: sb.text.label.copyWith(color: fg)),
+          Text(' · ', style: sb.text.label.copyWith(color: c.inkMuted)),
+          Flexible(
+            child: QaId(
+              MapKeys.count,
+              child: Text(
+                fullCount,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: sb.text.bodySmall.copyWith(
+                  color: c.ink,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     final body = Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
       decoration: BoxDecoration(
-        color: c.surface,
+        color: isActive ? c.primaryContainer : c.surface,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: sb.isSun ? c.lineStrong : c.line,
+          color: isActive ? c.primary : (sb.isSun ? c.lineStrong : c.line),
           width: sb.borderWidth,
         ),
         boxShadow: sb.floatShadow,
@@ -224,61 +401,21 @@ class MapFilterPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Icon(Icons.tune_rounded, size: 22, color: c.ink),
-              if (active)
-                Positioned(
-                  right: -3,
-                  top: -3,
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: c.accent,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: c.ink, width: 1.5),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          Icon(Icons.tune_rounded, size: 22, color: fg),
           const SizedBox(width: 8),
-          if (large) ...[
-            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: sb.text.label)),
-            const SizedBox(width: 8),
-            QaId(
-              MapKeys.count,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: c.primaryContainer, borderRadius: BorderRadius.circular(12)),
-                child: Text(
-                  SbFormat.integer(total),
-                  maxLines: 1,
-                  style: sb.text.label.copyWith(
-                    color: c.onPrimaryContainer,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ),
-          ] else ...[
-            Text(label, style: sb.text.label),
-            Text(' · ', style: sb.text.label.copyWith(color: c.inkMuted)),
-            Flexible(child: count),
-          ],
+          Flexible(child: text),
         ],
       ),
     );
+    final label = t.map.legend.open;
     return QaId(
       MapKeys.legendToggle,
       child: SbPressable(
         onTap: onTap,
         radius: 24,
-        semanticLabel: active
-            ? '$label, ${t.map.filter.active}. $countText'
-            : '$label. $countText',
+        semanticLabel: isActive
+            ? '$label, ${t.map.filter.active}. ${summary.join(', ')}. $fullCount'
+            : '$label. $fullCount',
         excludeChildSemantics: true,
         child: body,
       ),
@@ -301,66 +438,121 @@ class MapPositionButton extends StatelessWidget {
       PositionMode.centered => (Icons.my_location, t.map.position.follow),
       PositionMode.following => (Icons.navigation_rounded, t.map.position.free),
     };
+    final state = switch (mode) {
+      PositionMode.free => null,
+      PositionMode.centered => t.map.position.state_centered,
+      PositionMode.following => t.map.position.state_following,
+    };
     final active = mode != PositionMode.free;
+    final following = mode == PositionMode.following;
     return QaId(
       MapKeys.myLocation,
-      child: SbPressable(
-        onTap: onTap,
-        radius: SbRadius.m,
-        semanticLabel: label,
-        excludeChildSemantics: true,
-        child: Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: active ? c.primary : c.surface,
-            borderRadius: BorderRadius.circular(SbRadius.m),
-            border: Border.all(
-              color: active ? c.primary : (sb.isSun ? c.lineStrong : c.line),
-              width: sb.borderWidth,
+      child: Semantics(
+        value: state,
+        child: SbPressable(
+          onTap: onTap,
+          radius: SbRadius.m,
+          semanticLabel: label,
+          excludeChildSemantics: true,
+          child: Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: active ? c.primaryContainer : c.surface,
+              borderRadius: BorderRadius.circular(SbRadius.m),
+              border: Border.all(
+                color: active ? c.primary : (sb.isSun ? c.lineStrong : c.line),
+                width: following ? sb.borderWidth + 2 : sb.borderWidth,
+              ),
+              boxShadow: sb.floatShadow,
             ),
-            boxShadow: sb.floatShadow,
+            child: Icon(
+              icon,
+              size: 26,
+              color: active ? c.onPrimaryContainer : c.ink,
+            ),
           ),
-          child: Icon(icon, size: 26, color: active ? c.onPrimary : c.ink),
         ),
       ),
     );
   }
 }
 
-class MapRefreshButton extends ConsumerWidget {
-  const MapRefreshButton({super.key});
+class MapFreshnessChip extends StatelessWidget {
+  const MapFreshnessChip({
+    super.key,
+    required this.label,
+    required this.semanticLabel,
+    required this.cached,
+    required this.loading,
+    required this.onTap,
+  });
+
+  final String label;
+  final String semanticLabel;
+  final bool cached;
+  final bool loading;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final sb = context.sb;
     final c = sb.colors;
-    final loading = ref.watch(remoteMapProvider.select((r) => r.isLoading));
+    final tone = cached ? sbToneColors(sb, SbTone.info) : null;
+    final bg = tone?.bg ?? c.surface;
+    final fg = tone?.fg ?? c.ink;
+    final pill = Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: sb.isSun ? c.lineStrong : c.line,
+          width: sb.borderWidth,
+        ),
+        boxShadow: sb.floatShadow,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (cached && !loading)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Icon(Icons.cloud_off_rounded, size: 18, color: fg),
+            ),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: sb.text.label.copyWith(color: fg),
+            ),
+          ),
+          const SizedBox(width: 8),
+          loading
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: c.primary,
+                  ),
+                )
+              : Icon(Icons.refresh_rounded, size: 18, color: fg),
+        ],
+      ),
+    );
     return QaId(
       MapKeys.refresh,
       child: SbPressable(
-        onTap: loading ? null : () => ref.read(remoteMapProvider.notifier).refresh(),
-        radius: SbRadius.m,
-        semanticLabel: t.map.refresh,
+        onTap: onTap,
+        radius: 24,
+        semanticLabel: semanticLabel,
         excludeChildSemantics: true,
-        child: Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(SbRadius.m),
-            border: Border.all(color: sb.isSun ? c.lineStrong : c.line, width: sb.borderWidth),
-            boxShadow: sb.floatShadow,
-          ),
-          child: Center(
-            child: loading
-                ? SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2.5, color: c.primary),
-                  )
-                : Icon(Icons.refresh_rounded, size: 26, color: c.ink),
-          ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(widthFactor: 1, heightFactor: 1, child: pill),
         ),
       ),
     );

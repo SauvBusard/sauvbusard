@@ -7,10 +7,13 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
+import 'package:sauvbusard/core/api/models.dart';
+import 'package:sauvbusard/core/auth/session.dart';
 import 'package:sauvbusard/core/db/database.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/nests/nest_detail_screen.dart';
 import 'package:sauvbusard/features/nests/nest_record.dart';
+import 'package:sauvbusard/features/nests/nests_keys.dart';
 import 'package:sauvbusard/features/nests/nests_list_screen.dart';
 import 'package:sauvbusard/features/nests/nests_providers.dart';
 import 'package:sauvbusard/i18n/strings.g.dart';
@@ -86,6 +89,8 @@ Future<void> _nest(
           habitat: Value(extra['habitat'] as String?),
           remarks: Value(extra['remarks'] as String?),
           stakes: Value((extra['stakes'] as bool?) ?? false),
+          sectorId: Value(extra['sector'] as String?),
+          syncError: Value(extra['syncError'] as String?),
         ),
       );
 }
@@ -301,6 +306,34 @@ Future<void> _seedDetail(AppDatabase db) async {
   );
 }
 
+const _manager = Me(
+  id: '018f0000-0000-7000-8000-000000000002',
+  pseudonym: 'resp_bob',
+  displayName: null,
+  role: 'confirmed_observer',
+  locale: 'fr',
+  createdAt: null,
+  coordinatorSectorIds: ['sector-1'],
+  acceptedPrivacyPolicyVersion: '2026-12-01',
+  consentRequired: false,
+);
+
+Future<void> _seedManaged(AppDatabase db) async {
+  await _nest(
+    db,
+    'M1',
+    status: 'located',
+    code: 'F-06',
+    lieu: 'Les Terres Hautes',
+    author: 'other',
+    extra: {'sector': 'sector-1', 'eggs': 4},
+    history: _history([
+      (null, 'suspected', '2026-06-02T08:00:00Z', null),
+      ('suspected', 'located', '2026-06-05T08:00:00Z', null),
+    ]),
+  );
+}
+
 Future<void> _pump(
   WidgetTester tester,
   AppDatabase db,
@@ -311,6 +344,7 @@ Future<void> _pump(
   double height = 892,
   Duration settleFor = const Duration(milliseconds: 600),
   List<Override> extra = const [],
+  SessionState session = const SessionSignedIn(testUser),
 }) async {
   LocaleSettings.setLocale(AppLocale.fr);
   final bg = SbTheme.of(mode).colors.background;
@@ -320,7 +354,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     TranslationProvider(
       child: ProviderScope(
-        overrides: [...testOverrides(db), ...extra],
+        overrides: [...testOverrides(db, session: session), ...extra],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: themeFor(mode),
@@ -483,7 +517,7 @@ void main() {
   testWidgets('new nest button sits in the filter row, no floating button, x2', (tester) async {
     await _golden(
       tester,
-      'list_active_light_x2',
+      'list_new_button_light_x2',
       db,
       const NestsListScreen(),
       mode: SbMode.light,
@@ -510,6 +544,79 @@ void main() {
       height: 5200,
       seed: () => _seedDetail(db),
     );
+  }, skip: !linux);
+
+  for (final mode in [SbMode.sun, SbMode.dark]) {
+    testWidgets('detail protected x2 ${mode.name}', (tester) async {
+      await _golden(
+        tester,
+        'detail_protected_${mode.name}_x2',
+        db,
+        const NestDetailScreen(id: 'D1'),
+        mode: mode,
+        scale: 2,
+        height: 5200,
+        seed: () => _seedDetail(db),
+      );
+    }, skip: !linux);
+  }
+
+  testWidgets('detail with a sync error light', (tester) async {
+    await _golden(
+      tester,
+      'detail_sync_error_light_x1',
+      db,
+      const NestDetailScreen(id: 'S1'),
+      mode: SbMode.light,
+      height: 1500,
+      seed: () => _nest(
+        db,
+        'S1',
+        status: 'located',
+        code: 'G-07',
+        lieu: 'Les Prés',
+        extra: {'syncError': 'forbidden'},
+        history: _history([
+          (null, 'suspected', '2026-06-02T08:00:00Z', null),
+          ('suspected', 'located', '2026-06-05T08:00:00Z', null),
+        ]),
+      ),
+    );
+  }, skip: !linux);
+
+  testWidgets('detail of a sector responsible with every transition light', (tester) async {
+    final key = GlobalKey();
+    await _seedManaged(db);
+    await _pump(
+      tester,
+      db,
+      const NestDetailScreen(id: 'M1'),
+      key,
+      mode: SbMode.light,
+      height: 1700,
+      session: const SessionSignedIn(_manager),
+    );
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byKey(key), matchesGoldenFile('goldens/detail_manager_light_x1.png'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 10));
+  }, skip: !linux);
+
+  testWidgets('transition sheet light', (tester) async {
+    await _seedDetail(db);
+    final key = GlobalKey();
+    await _pump(tester, db, const NestDetailScreen(id: 'D1'), key, mode: SbMode.light, height: 1400);
+    final target = find.byKey(ValueKey<String>(NestsKeys.transition('fledged')));
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/transition_sheet_light_x1.png'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 10));
   }, skip: !linux);
 
   testWidgets('detail final light', (tester) async {

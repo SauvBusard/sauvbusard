@@ -1,6 +1,7 @@
 import 'dart:ui' show Tristate;
 
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
@@ -371,7 +372,40 @@ void main() {
       expect(qa('b0'), findsNothing);
       expect(find.descendant(of: qa('b2'), matching: find.text('2')), findsOneWidget);
       expect(find.text('À jour'), findsOneWidget);
-      expect(find.text('Échec'), findsNothing);
+      expect(find.text('Échec'), findsOneWidget);
+    });
+
+    testWidgets('keeps a short label for offline and failed above 1.5 text scale', (tester) async {
+      await pumpHarness(
+        tester,
+        const Column(
+          children: [
+            SbSyncChip(state: SbSyncState.offline, label: 'Hors ligne'),
+            SbSyncChip(state: SbSyncState.failed, label: '1 à corriger'),
+          ],
+        ),
+        scale: 2,
+      );
+      expect(find.text('Hors ligne'), findsOneWidget);
+      expect(find.text('1 à corriger'), findsOneWidget);
+    });
+
+    testWidgets('gives offline its own tone and a full target height', (tester) async {
+      await pumpHarness(
+        tester,
+        const Column(
+          children: [
+            SbSyncChip(state: SbSyncState.upToDate, label: 'À jour'),
+            SbSyncChip(state: SbSyncState.offline, label: 'Hors ligne'),
+          ],
+        ),
+      );
+      final upToDate = tester.widget<Text>(find.text('À jour')).style!.color;
+      final offline = tester.widget<Text>(find.text('Hors ligne')).style!.color;
+      expect(offline, isNot(upToDate));
+      final context = tester.element(find.text('Hors ligne'));
+      final box = find.ancestor(of: find.text('Hors ligne'), matching: find.byType(Container)).first;
+      expect(tester.getSize(box).height, greaterThanOrEqualTo(context.sb.target));
     });
 
     testWidgets('keeps only the icon above 1.5 text scale', (tester) async {
@@ -457,6 +491,21 @@ void main() {
     testWidgets('survives 2.0 text scale with the labels capped at 1.3', (tester) async {
       await pumpHarness(tester, bar(), scale: 2);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the Observer label is never shrunk below the tab labels', (tester) async {
+      for (final scale in [1.0, 2.0]) {
+        await pumpHarness(tester, bar(), scale: scale);
+        final observe = find.text('Observer');
+        final tab = find.text('Saisies');
+        expect(find.ancestor(of: observe, matching: find.byType(FittedBox)), findsNothing);
+        double rendered(Finder f) {
+          final p = tester.renderObject<RenderParagraph>(f);
+          return p.textScaler.scale(p.text.style!.fontSize!);
+        }
+        expect(rendered(observe), greaterThanOrEqualTo(rendered(tab)));
+        expect(rendered(observe), greaterThanOrEqualTo(13));
+      }
     });
   });
 
@@ -561,6 +610,14 @@ void main() {
       expect(
         SbFormat.relativeDay(DateTime(2026, 6, 14), DateTime(2026, 6, 15), today: 'a', yesterday: 'h'),
         'h',
+      );
+      expect(
+        SbFormat.relativeDay(DateTime(2025, 6, 10), DateTime(2026, 6, 15), today: 'a', yesterday: 'h'),
+        '10 juin 2025',
+      );
+      expect(
+        SbFormat.relativeDay(DateTime(2026, 6, 10), DateTime(2026, 6, 15), today: 'a', yesterday: 'h'),
+        '10 juin',
       );
     });
   });

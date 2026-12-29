@@ -167,12 +167,14 @@ class ObsScenario {
     this.handler,
     this.online = true,
     this.pending = 0,
+    this.refused = 0,
     this.extra = const [],
   });
 
   final FakeHandler? handler;
   final bool online;
   final int pending;
+  final int refused;
   final List<Override> extra;
 }
 
@@ -202,6 +204,7 @@ Widget obsApp(
         ),
         onlineProvider.overrideWith((ref) => Stream.value(scenario.online)),
         syncStatusProvider.overrideWith((ref) => Stream.value(scenario.pending)),
+        syncRefusedProvider.overrideWith((ref) => Stream.value(scenario.refused)),
         ...scenario.extra,
       ],
       child: MaterialApp(

@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/db/database.dart';
+import '../../core/reference/codes.dart' as codes;
+import '../../i18n/strings.g.dart';
+import '../glossary/glossary_data.dart';
 
 @immutable
 class PhotoRef {
@@ -147,7 +150,7 @@ class ObservationView {
     melanistic: o.melanistic,
     count: o.count,
     notes: o.notes,
-    sensitive: o.sensitive || o.breedingIndex >= 3,
+    sensitive: o.sensitive || o.breedingIndex >= codes.sensitiveBreedingIndex,
     votesUp: o.votesUp,
     votesDown: o.votesDown,
     score: o.score,
@@ -189,7 +192,9 @@ class ObservationView {
       melanistic: json['melanistic'] as bool? ?? false,
       count: intOf(json['count'], 1),
       notes: json['notes'] as String? ?? '',
-      sensitive: json['sensitive'] as bool? ?? breeding >= 3,
+      sensitive:
+          json['sensitive'] as bool? ??
+          breeding >= codes.sensitiveBreedingIndex,
       votesUp: intOf(json['votes_up'], 0),
       votesDown: intOf(json['votes_down'], 0),
       score: dbl(json['score']) ?? 0,
@@ -284,3 +289,13 @@ class ObservationView {
 
   static const _keep = Object();
 }
+
+String sensitiveLabel(int breedingIndex) =>
+    breedingIndex >= codes.sensitiveBreedingIndex
+    ? breedingGroupLabel(breedingGroupOf(breedingIndex))
+    : t.observations.mine.sensitive;
+
+String votesInWords(int up, int down) => [
+  if (up > 0) t.observations.votes_up_words(n: up),
+  if (down > 0) t.observations.votes_down_words(n: down),
+].join(', ');

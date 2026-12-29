@@ -194,6 +194,7 @@ void main() {
                     ...testOverrides(db, session: SessionSignedIn(c.user)),
                     dioProvider.overrideWithValue(dio),
                     syncStatusProvider.overrideWith((ref) => Stream.value(0)),
+                    syncRefusedProvider.overrideWith((ref) => Stream.value(0)),
                     clockProvider.overrideWithValue(FixedClock(DateTime.utc(2026, 12, 23, 10))),
                   ],
                   child: RepaintBoundary(

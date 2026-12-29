@@ -43,6 +43,28 @@ final nestFilterProvider = NotifierProvider<NestFilterNotifier, NestFilter>(
   NestFilterNotifier.new,
 );
 
+class NestSearchNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void set(String value) => state = value;
+}
+
+final nestSearchProvider = NotifierProvider<NestSearchNotifier, String>(
+  NestSearchNotifier.new,
+);
+
+class NestSeasonNotifier extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void select(int? season) => state = season;
+}
+
+final nestSeasonProvider = NotifierProvider<NestSeasonNotifier, int?>(
+  NestSeasonNotifier.new,
+);
+
 final lastVisitsProvider = StreamProvider<Map<String, DateTime>>((ref) {
   final db = ref.watch(appDatabaseProvider);
   return (db.select(db.nestVisits)..where((v) => v.deletedAt.isNull()))
@@ -417,7 +439,7 @@ class NestActions {
     });
   }
 
-  Future<void> transition(
+  Future<Nest?> transition(
     NestDetailData data,
     String target, {
     String? note,
@@ -425,7 +447,7 @@ class NestActions {
   }) async {
     await ensureLocal(data);
     final row = await _db.nestsDao.nestById(data.nest.id);
-    if (row == null) return;
+    if (row == null) return null;
     final now = _now;
     final changedAt = at == null || at.isAfter(now) ? now : at.toUtc();
     final me = _ref.read(currentUserProvider);
@@ -456,6 +478,23 @@ class NestActions {
           ),
       now: now,
     );
+    return row;
+  }
+
+  Future<bool> undoTransition(Nest previous, {required bool authority}) async {
+    final pending = await _db.outboxDao
+        .watchPendingIds(OutboxEntity.nest)
+        .first;
+    if (!authority && !pending.contains(previous.id)) return false;
+    final now = _now;
+    await _db.nestsDao.saveNest(
+      previous.toCompanion(true).copyWith(
+            updatedAt: Value(now),
+            syncError: const Value(null),
+          ),
+      now: now,
+    );
+    return true;
   }
 
   Future<void> deleteNest(String id) =>

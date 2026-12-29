@@ -24,7 +24,9 @@ class PendingItem {
 
 Future<List<PendingItem>> loadPendingItems(AppDatabase db) async {
   final items = <PendingItem>[];
+  final queued = <String>{};
   for (final entry in await db.outboxDao.pending()) {
+    queued.add(entry.entityId);
     switch (entry.entity) {
       case 'observation':
         final row = await db.observationsDao.byId(entry.entityId);
@@ -62,6 +64,53 @@ Future<List<PendingItem>> loadPendingItems(AppDatabase db) async {
         );
     }
   }
+  bool refused(String? error, DateTime? deletedAt, String id) =>
+      error != null && deletedAt == null && !queued.contains(id);
+  for (final r in await db.select(db.observations).get()) {
+    if (!refused(r.syncError, r.deletedAt, r.id)) continue;
+    items.add(
+      PendingItem(
+        kind: PendingKind.observation,
+        id: r.id,
+        detail: r.species,
+        error: r.syncError,
+      ),
+    );
+  }
+  for (final r in await db.select(db.nests).get()) {
+    if (!refused(r.syncError, r.deletedAt, r.id)) continue;
+    items.add(
+      PendingItem(
+        kind: PendingKind.nest,
+        id: r.id,
+        detail: r.localCode,
+        error: r.syncError,
+      ),
+    );
+  }
+  for (final r in await db.select(db.nestVisits).get()) {
+    if (!refused(r.syncError, r.deletedAt, r.id)) continue;
+    items.add(
+      PendingItem(kind: PendingKind.visit, id: r.id, error: r.syncError),
+    );
+  }
+  for (final r in await db.select(db.nestChicks).get()) {
+    if (!refused(r.syncError, r.deletedAt, r.id)) continue;
+    items.add(
+      PendingItem(kind: PendingKind.chick, id: r.id, error: r.syncError),
+    );
+  }
+  for (final r in await db.select(db.fieldDays).get()) {
+    if (!refused(r.syncError, r.deletedAt, r.id)) continue;
+    items.add(
+      PendingItem(
+        kind: PendingKind.fieldDay,
+        id: r.id,
+        detail: r.day,
+        error: r.syncError,
+      ),
+    );
+  }
   final photos = await (db.select(
     db.photosLocal,
   )..where((p) => p.uploadedAt.isNull() & p.deletedAt.isNull())).get();
@@ -86,7 +135,16 @@ final pendingItemsProvider = StreamProvider.autoDispose<List<PendingItem>>((
   return db
       .customSelect(
         'SELECT 1',
-        readsFrom: {db.outbox, db.photosLocal, db.videosLocal},
+        readsFrom: {
+          db.outbox,
+          db.photosLocal,
+          db.videosLocal,
+          db.observations,
+          db.nests,
+          db.nestVisits,
+          db.nestChicks,
+          db.fieldDays,
+        },
       )
       .watch()
       .asyncMap((_) => loadPendingItems(db));

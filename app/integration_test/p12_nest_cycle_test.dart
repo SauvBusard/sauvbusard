@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sauvbusard/core/device/location_service.dart';
+import 'package:sauvbusard/core/ui/ui.dart' show sbDefaultBadgeKey;
 
 import 'support/harness.dart';
 import 'support/qa_step.dart';
@@ -15,6 +16,9 @@ const _statuses = [
   'failed_protected',
   'failed',
 ];
+
+Finder _defaultMark(String key) =>
+    find.byKey(sbDefaultBadgeKey, skipOffstage: false);
 
 Future<void> transition(WidgetTester tester, String status) async {
   await tapQa(tester, 'nest_detail.transition.$status');
@@ -57,16 +61,21 @@ void main() {
       await waitFor(tester, byQa('nest_form.screen'));
       await waitFor(tester, byQa('nest_form.location'));
       await expectTextIn(tester, 'nest_form.status', contains('Nid supposé'));
+      expect(_defaultMark('nest_form.status'), findsAtLeastNWidgets(2));
+      expect(byQa('nest_form.required_hint'), findsOneWidget);
       await expectTextIn(
         tester,
         'nest_form.species',
-        contains('Busard indéterminé'),
+        contains('Indéterminé'),
       );
+      expect(_defaultMark('nest_form.species'), findsAtLeastNWidgets(3));
+      await revealQa(tester, 'nest_form.sheet_type');
       await expectTextIn(
         tester,
         'nest_form.sheet_type',
-        contains('Nid avec œufs ou poussins'),
+        contains('Couple cantonné'),
       );
+      expect(_defaultMark('nest_form.sheet_type'), findsAtLeastNWidgets(3));
       await expectTextIn(
         tester,
         'nest_form.nest_type',
@@ -76,7 +85,7 @@ void main() {
       await expectTextIn(
         tester,
         'nest_form.protection_method',
-        contains('Aucune protection'),
+        allOf(contains('Aucune protection'), contains('par défaut')),
       );
       await revealQa(tester, 'nest_form.farmer_agreement');
       await expectTextIn(
@@ -84,6 +93,7 @@ void main() {
         'nest_form.farmer_agreement',
         contains('En attente'),
       );
+      expect(_defaultMark('nest_form.farmer_agreement'), findsAtLeastNWidgets(3));
       await revealQa(tester, 'nest_form.location');
       await expectTextIn(
         tester,
@@ -207,6 +217,39 @@ void main() {
       );
     });
 
+    await qaStep(
+      tester,
+      'P12.01e',
+      'Fermer garde la saisie, reprise avec « Abandonner »',
+      () async {
+        await chooseOption(tester, 'nest_form.species', 'pygargus');
+        await tapQa(tester, 'shell.close');
+        await waitGone(tester, byQa('nest_form.screen'));
+        await tapQa(tester, 'nests.new');
+        await waitFor(tester, byQa('nest_form.screen'));
+        await waitFor(tester, byQa('nest_form.draft.notice'));
+        await expectTextIn(
+          tester,
+          'nest_form.draft.notice',
+          contains('en cours reprise'),
+        );
+        await expectTextIn(
+          tester,
+          'nest_form.species',
+          contains('Cendré'),
+        );
+        await revealQa(tester, 'nest_form.location');
+        await expectTextIn(
+          tester,
+          'nest_form.location',
+          contains('48.68000, 5.89000'),
+        );
+        await tapQa(tester, 'nest_form.draft.discard');
+        await tapQa(tester, 'nest_form.draft.keep');
+        await waitFor(tester, byQa('nest_form.draft.notice'));
+      },
+    );
+
     await qaStep(tester, 'P12.02', 'Renseigner la fiche et enregistrer', () async {
       await chooseOption(tester, 'nest_form.species', 'pygargus');
       await tapQa(tester, 'nest_form.commune');
@@ -227,6 +270,14 @@ void main() {
     });
 
     await qaStep(tester, 'P12.03', 'Transitions possibles', () async {
+      await revealQa(tester, 'nest_detail.next_step');
+      expect(
+        tester.getTopLeft(byQa('nest_detail.next_step')).dy,
+        lessThan(tester.getTopLeft(byQa('nest_detail.lifecycle')).dy),
+      );
+      await revealQa(tester, 'nest_detail.directions');
+      expect(byQa('nest_detail.coordinates'), findsOneWidget);
+      expect(byQa('nest_detail.edit'), findsOneWidget);
       await revealQa(tester, 'nest_detail.status');
       for (final status in _statuses) {
         final key = 'nest_detail.transition.$status';
@@ -238,8 +289,23 @@ void main() {
       }
     });
 
-    await qaStep(tester, 'P12.04', 'Nid localisé', () async {
+    await qaStep(tester, 'P12.03b', 'Changement de statut annulable', () async {
       await transition(tester, 'located');
+      await expectTextIn(
+        tester,
+        'nest_detail.toast',
+        contains('Statut passé à « Nid localisé »'),
+      );
+      expect(byQa('nest_detail.undo'), findsOneWidget);
+    });
+
+    await qaStep(tester, 'P12.03c', 'Coordonnées copiables', () async {
+      await revealQa(tester, 'nest_detail.coordinates');
+      await tester.longPress(byQa('nest_detail.coordinates'));
+      await expectTextIn(tester, 'nest_detail.toast', contains('Coordonnées copiées'));
+    });
+
+    await qaStep(tester, 'P12.04', 'Nid localisé', () async {
       await expectTextIn(
         tester,
         'nest_detail.status',
@@ -296,7 +362,7 @@ void main() {
       await enterQa(tester, 'nest_form.move.0', '15');
       await tapQa(tester, 'nest_form.move.add');
       await enterQa(tester, 'nest_form.move.1', '20');
-      await expectTextIn(tester, 'nest_form.moves_total', contains('35 m'));
+      await expectTextIn(tester, 'nest_form.moves_total', contains('35 m'));
       await saveForm(tester);
     });
 
@@ -313,7 +379,10 @@ void main() {
     await qaStep(tester, 'P12.09', 'Ajouter une visite', () async {
       await tapQa(tester, 'nest_detail.visit.add');
       await waitFor(tester, byQa('visit_form.screen'));
+      await enterQa(tester, 'visit_form.eggs_seen', '7');
+      await waitFor(tester, byQa('visit_form.eggs_seen.warning'));
       await enterQa(tester, 'visit_form.eggs_seen', '4');
+      await waitGone(tester, byQa('visit_form.eggs_seen.warning'));
       await enterQa(tester, 'visit_form.chicks_seen', '0');
       await enterQa(tester, 'visit_form.notes', 'Couvaison en cours');
       tick(tester);
@@ -330,8 +399,12 @@ void main() {
     await qaStep(tester, 'P12.10', 'Ajouter un poussin', () async {
       await tapQa(tester, 'nest_detail.chick.add');
       await waitFor(tester, byQa('chick_form.screen'));
-      await enterQa(tester, 'chick_form.ring_number', 'FRP-0100');
+      await enterQa(tester, 'chick_form.ring_number', 'frp-0100');
+      await enterQa(tester, 'chick_form.weight_g', '0');
+      await waitFor(tester, byQa('chick_form.weight_g.error'));
+      await waitFor(tester, byQa('chick_form.validation_error'));
       await enterQa(tester, 'chick_form.weight_g', '250');
+      await waitGone(tester, byQa('chick_form.weight_g.error'));
       await chooseOption(tester, 'chick_form.sex', 'female_probable');
       await enterQa(tester, 'chick_form.wing_mm', '98');
       await pickDate(tester, 'chick_form.ringed_on', '15/06/2026');
@@ -345,6 +418,23 @@ void main() {
       await waitFor(tester, byQa('nest_detail.screen'));
       await revealQa(tester, 'nest_detail.chick.0');
       await expectTextIn(tester, 'nest_detail.chick.0', contains('FRP-0100'));
+    });
+
+    await qaStep(tester, 'P12.10b', 'Enregistrer et poussin suivant', () async {
+      await tapQa(tester, 'nest_detail.chick.add');
+      await waitFor(tester, byQa('chick_form.screen'));
+      await enterQa(tester, 'chick_form.ring_number', 'FRP-0100');
+      await waitFor(tester, byQa('chick_form.ring_number.warning'));
+      await enterQa(tester, 'chick_form.ring_number', 'FRP-0101');
+      await waitGone(tester, byQa('chick_form.ring_number.warning'));
+      await enterQa(tester, 'chick_form.wing_mm', '98');
+      tick(tester);
+      await tapQa(tester, 'chick_form.save_next');
+      await waitFor(tester, find.text('Poussin enregistré'));
+      await waitFor(tester, find.text('FRP-0102'));
+      expect(byQa('chick_form.screen'), findsOneWidget);
+      await tapQa(tester, 'shell.close');
+      await waitFor(tester, byQa('nest_detail.screen'));
     });
 
     await qaStep(tester, 'P12.11', 'Envols et moisson', () async {
@@ -414,6 +504,11 @@ void main() {
       await expectTextIn(
         tester,
         'nest_form.warning',
+        contains('1 valeur inhabituelle'),
+      );
+      await expectTextIn(
+        tester,
+        'nest_form.eggs_count.warning',
         contains('Valeur inhabituelle'),
       );
       expect(await enabled(tester, 'nest_form.save'), isTrue);
@@ -426,10 +521,11 @@ void main() {
       () async {
         const targets = {
           'essential': 'nest_form.species',
+          'sheet': 'nest_form.sheet_type',
           'dates': 'nest_form.pair_found_on',
-          'laying': 'nest_form.eggs_count',
-          'chicks': 'nest_form.chicks_max',
-          'protection': 'nest_form.protection_method',
+          'laying': 'nest_form.laying_code',
+          'chicks': 'nest_form.chicks_dead_in_nest',
+          'protection': 'nest_form.stakes',
           'adults': 'nest_form.male_identity',
           'farmer': 'nest_form.farmer_agreement',
           'remarks': 'nest_form.remarks',
@@ -447,7 +543,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 600));
         await expectTextIn(
           tester,
-          'nest_form.nest_found_on',
+          'nest_form.first_visit_on',
           contains('Non renseignée'),
         );
         await tapQa(tester, 'nest_form.jump.farmer');
@@ -464,6 +560,14 @@ void main() {
         );
         await tapQa(tester, 'shell.close');
         await waitGone(tester, byQa('chick_form.screen'));
+        await waitFor(tester, byQa('nest_detail.screen'));
+        await tapQa(tester, 'nest_detail.chick.add');
+        await waitFor(tester, byQa('chick_form.screen'));
+        await waitFor(tester, byQa('nest_form.draft.notice'));
+        await tapQa(tester, 'nest_form.draft.discard');
+        await tapQa(tester, 'nest_form.draft.discard_confirm');
+        await waitGone(tester, byQa('nest_form.draft.notice'));
+        await tapQa(tester, 'shell.close');
         await waitFor(tester, byQa('nest_detail.screen'));
       },
     );
@@ -484,6 +588,9 @@ void main() {
       }
       await tapQa(tester, 'nests.filter.active');
       await waitFor(tester, byQa('nests.filtered_empty'));
+      await tapQa(tester, 'nests.filtered_empty.reset');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(byQa('nests.filtered_empty'), findsNothing);
       await tapQa(tester, 'nests.filter.done');
       await tester.pump(const Duration(milliseconds: 300));
       final items = byQaPrefix('nests.item.');

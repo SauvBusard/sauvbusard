@@ -5,20 +5,33 @@
     "center": "Centrer sur ma position",
     "follow": "Suivre ma position",
     "free": "Arrêter le suivi",
-    "unavailable": "Position indisponible"
+    "denied": "Localisation refusée. Autorisez-la dans les réglages du téléphone.",
+    "disabled": "Localisation désactivée. Activez-la dans les réglages du téléphone.",
+    "no_fix": "Aucun signal GPS pour l'instant",
+    "state_centered": "Centrée sur votre position",
+    "state_following": "Suit votre position"
   },
   "attribution": "© IGN – Géoplateforme",
   "refresh": "Actualiser les données",
   "count": "Observations : $observations · Nids : $nests",
   "cache_notice": "Données du $date à $time",
   "cache_notice_hint": "Appuyer pour actualiser",
+  "fresh_notice": "Données de $time",
+  "still_offline": "Toujours hors ligne, données du $date à $time",
+  "still_offline_empty": "Toujours hors ligne",
+  "filtered_empty": {
+    "title": "Rien avec ces filtres",
+    "reset": "Tout réinitialiser"
+  },
+  "empty": "Aucune observation pour l'instant",
   "no_cache": "Carte non chargée : aucune donnée en cache",
   "loading": "Chargement de la carte…",
+  "loading_short": "Chargement…",
+  "count_short": "$observations obs. · $nests nids",
   "load_error": "Impossible de charger la carte",
   "offline_empty": {
     "title": "Carte indisponible hors ligne",
-    "message": "Vos saisies restent possibles.",
-    "observe": "Observer"
+    "message": "Vos saisies restent possibles."
   },
   "legend": {
     "toggle": "Filtres et légende",
@@ -29,16 +42,25 @@
     "collapse": "Réduire",
     "title": "Filtres et légende",
     "reset": "Tout réinitialiser",
+    "reset_done": "Filtres réinitialisés",
+    "undo": "Annuler",
+    "pill_active_one": "Filtres · 1 actif",
+    "pill_active_other": "Filtres · $count actifs",
+    "summary_species_one": "$name masqué",
+    "summary_species_other": "$count espèces masquées",
+    "summary_nests_none": "Nids masqués",
+    "summary_nests_some": "Nids filtrés",
+    "hidden_count": "$count masqué(s)",
     "period": "Période",
     "other_layers": "Autres couches",
     "species": "Espèces",
     "nests": "Nids",
     "symbols": "Symboles",
-    "symbol_observation": "Observation : le rapace vu, dans la couleur de son espèce, avec la lettre de l'espèce",
-    "symbol_nest": "Nid : une coupe de nid dans la couleur de l'espèce, avec sa lettre ; l'œuf posé dedans donne l'état",
-    "symbol_group": "Plusieurs éléments proches : le chiffre les compte, l'anneau montre les espèces, le petit nid signale qu'il y a au moins un nid",
-    "symbol_own": "Point jaune : votre saisie",
-    "symbol_unsynced": "Cercle pointillé : saisie pas encore envoyée",
+    "symbol_observation": "Observation : rapace de l'espèce, avec sa lettre",
+    "symbol_nest": "Nid : coupe, œuf selon son état",
+    "symbol_group": "Groupe : le chiffre compte les éléments proches",
+    "symbol_own": "Étoile : votre saisie",
+    "symbol_unsynced": "Contour pointillé : saisie pas encore envoyée",
     "sectors": "Secteurs"
   },
   "filter": {
@@ -50,6 +72,9 @@
     "date_from_unset": "Du…",
     "date_to_unset": "Au…",
     "date_from_label": "Date de début",
+    "date_from_clear": "Effacer la date de début",
+    "date_to_clear": "Effacer la date de fin",
+    "dates": "Dates précises",
     "date_to_label": "Date de fin",
     "active": "Filtres actifs"
   },
@@ -75,15 +100,17 @@
   "stack": {
     "title": "$count éléments ici",
     "title_with_nests": "$count éléments ici dont $nests nid(s)",
-    "observation": "Observation",
-    "nest": "Nid"
+    "observation": "Observations",
+    "nest": "Nids",
+    "close": "Fermer la liste",
+    "index": "indice $index"
   },
   "popup": {
     "by": "par $pseudonym",
-    "score": "Score de fiabilité $score",
     "open": "Voir la fiche",
     "close": "Fermer",
-    "exact": "Position exacte",
+    "join": "Rejoindre",
+    "back": "Retour à la liste",
     "nest": "Nid",
     "count": "Effectif : $count",
     "season": "saison $year"
@@ -95,6 +122,9 @@
     "open_external": "Ouvrir dans l'app de navigation",
     "external_opened": "Navigation externe ouverte",
     "not_found": "Observation introuvable",
+    "not_found_nest": "Nid introuvable",
+    "back_to_map": "Retour à la carte",
+    "retry_position": "Réessayer",
     "arrow_hint": "La flèche indique le cap par rapport au nord"
   }
 }

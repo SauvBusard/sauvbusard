@@ -27,8 +27,14 @@ Uint8List _renderCheckerTile(int seed) {
   const size = 256;
   const cell = 32;
   final palettes = [
-    [const [196, 214, 196], const [170, 190, 170]],
-    [const [200, 186, 150], const [170, 156, 120]],
+    [
+      const [196, 214, 196],
+      const [170, 190, 170],
+    ],
+    [
+      const [200, 186, 150],
+      const [170, 156, 120],
+    ],
   ];
   final palette = palettes[seed % palettes.length];
   final image = img.Image(width: size, height: size);
@@ -55,6 +61,10 @@ class CheckerTileProvider extends TileProvider {
   }
 }
 
+final busardTileLayerOverrideProvider = Provider<Widget Function(Basemap)?>(
+  (ref) => null,
+);
+
 class BusardTileLayer extends ConsumerWidget {
   const BusardTileLayer({super.key, this.basemap = Basemap.plan});
 
@@ -62,6 +72,8 @@ class BusardTileLayer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final custom = ref.watch(busardTileLayerOverrideProvider);
+    if (custom != null) return custom(basemap);
     final fake = ref.watch(appConfigProvider).fakeDevice;
     if (fake) {
       return TileLayer(

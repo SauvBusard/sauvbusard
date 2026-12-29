@@ -11,12 +11,21 @@
       "items": [
         "Saisie : fermer l'écran ne perd plus rien. L'observation en cours est reprise à la prochaine ouverture, avec « Abandonner » pour repartir de zéro. Une modification non enregistrée demande confirmation avant d'être abandonnée.",
         "Saisie : tant que vous n'avez rien touché, l'espèce, le sexe, le comportement et le marquage sont marqués « par défaut » ; ils deviennent votre choix dès le premier appui.",
-        "Saisie : dès « Cris d'alarme », un message indique qu'un nid est peut-être proche et propose « Créer une fiche de nid ». Il remplace le bandeau « Observation sensible », devenu inexact : tous les membres vérifiés voient toutes les positions.",
+        "Saisie : dès « Cris d'alarme », un message indique qu'un nid est sans doute proche et propose « Créer une fiche de nid ». Il remplace le bandeau « Observation sensible », devenu inexact : tous les membres vérifiés voient toutes les positions.",
         "Saisie : une date dans le futur s'affiche en rouge, et toucher le message ouvre le choix de la date.",
         "Saisie : libellés en clair (« Type femelle », « Pas vérifié », « Sans marque »), photo floue signalée comme un conseil et non comme une erreur, confirmation d'enregistrement plus visible.",
-        "Texte agrandi : les espèces restent sur deux colonnes."
+        "Texte agrandi : les espèces restent sur deux colonnes.",
+        "Carte : les groupes de points ne se chevauchent plus, les marqueurs sont plus grands, le point touché est cerclé et vos saisies portent une étoile.",
+        "Carte : la puce « Données de HH:MM » indique l'heure des données, le bouton « Filtres · N actifs » résume ce qui est masqué et « Rien avec ces filtres » s'affiche quand tout est filtré. Hors ligne, la puce de synchro suffit : plus de bandeau sur la carte.",
+        "Carte : l'aperçu propose « Rejoindre » directement, une pile montre d'abord les nids, le comportement se lit « … · indice N » et la légende commence par les symboles.",
+        "Mes saisies : une saisie refusée affiche « n à corriger » en rouge au lieu de « À jour », les saisies pas encore parties proposent « Envoyer maintenant » et une photo non envoyée garde la ligne en attente.",
+        "Observations : les votes se lisent en mots (« 2 fiables, 1 douteuse ») au lieu d'un score, et « Annuler » reste affiché 7 secondes.",
+        "Nids, visites et poussins : fermer la fiche garde la saisie, reprise avec « Abandonner » ; les valeurs par défaut sont marquées « par défaut » et seule la position est obligatoire pour un nouveau nid.",
+        "Nids : les erreurs s'affichent sur le champ concerné, un changement de statut s'annule depuis le message qui suit et les boutons disent « Passer à … ».",
+        "Fiche du nid : « Prochaine étape » en tête, bouton « Itinéraire », coordonnées copiables d'un appui long et refus d'envoi expliqués en français. La liste des nids gagne une recherche et un filtre de saison.",
+        "Poussins : « Enregistrer et poussin suivant », bague en majuscules avec alerte sur O/0, I/1 et les doublons. Visites : alerte au-delà de 6 œufs ou de plus de poussins que d'œufs."
       ],
-      "store": "Saisie plus sûre : l'observation en cours est conservée si vous fermez l'écran, les valeurs par défaut sont signalées comme telles, une date future est indiquée sur la date elle-même. Dès « Cris d'alarme », l'app propose de créer la fiche de nid. Libellés en clair, photo floue signalée comme un conseil, espèces sur deux colonnes en texte agrandi."
+      "store": "Fermer une saisie, une fiche de nid, de visite ou de poussin garde ce qui est rempli ; les valeurs par défaut sont signalées et les erreurs s'affichent sur le champ. Carte plus lisible : points qui ne se chevauchent plus, vos saisies marquées d'une étoile, « Rejoindre » depuis l'aperçu. Mes saisies signale les fiches à corriger et propose « Envoyer maintenant ». Fiche du nid : prochaine étape en tête, itinéraire, statut annulable. Poussins : « Enregistrer et poussin suivant »."
     },
     "v0_2_8": {
       "items": [

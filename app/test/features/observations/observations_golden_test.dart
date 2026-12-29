@@ -82,14 +82,14 @@ Future<void> _seedMine(WidgetTester tester, AppDatabase db) async {
   );
 }
 
-Widget _mine(SbMode mode, double scale, AppDatabase db, {List<Override> extra = const []}) =>
+Widget _mine(SbMode mode, double scale, AppDatabase db, {List<Override> extra = const [], int refused = 0}) =>
     obsApp(
       mode,
       scale,
       const MineScreen(),
       '/mine',
       db: db,
-      scenario: ObsScenario(pending: 1, extra: extra),
+      scenario: ObsScenario(pending: 1, refused: refused, extra: extra),
     );
 
 Widget _detail(
@@ -100,6 +100,7 @@ Widget _detail(
   Map<String, Object?>? remote, {
   bool online = true,
   bool hang = false,
+  int refused = 0,
 }) => obsApp(
   mode,
   scale,
@@ -108,6 +109,7 @@ Widget _detail(
   db: db,
   scenario: ObsScenario(
     online: online,
+    refused: refused,
     handler: (options) async {
       if (hang) await Completer<void>().future;
       final path = options.uri.path;
@@ -204,7 +206,7 @@ final _states = <_State>[
   _State('profile_offline', (m, s, db) => _profile(m, s, db, null, online: false)),
   _State('profile_loading', (m, s, db) => _profile(m, s, db, null, hang: true)),
   _State('profile_error', (m, s, db) => _profile(m, s, db, null)),
-  _State('mine_filled', (m, s, db) => _mine(m, s, db), seed: _seedMine, scales: [1.0, 2.0]),
+  _State('mine_filled', (m, s, db) => _mine(m, s, db, refused: 1), seed: _seedMine, scales: [1.0, 2.0]),
   _State(
     'mine_pending',
     (m, s, db) => _mine(m, s, db),
@@ -260,7 +262,7 @@ final _states = <_State>[
   ),
   _State(
     'detail_own_error',
-    (m, s, db) => _detail(m, s, db, 'OWN', null),
+    (m, s, db) => _detail(m, s, db, 'OWN', null, refused: 1),
     seed: (t, db) async {
       await db.observationsDao.saveLocal(
         observationRow('OWN', count: 2, breeding: 1, error: 'Photo trop lourde (2 Mio)'),

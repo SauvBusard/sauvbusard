@@ -18,18 +18,31 @@ abstract final class MapKeys {
   static const periodSeason = 'map.filter.period.season';
   static const dateFrom = 'map.filter.date_from';
   static const dateTo = 'map.filter.date_to';
+  static const dateFromClear = 'map.filter.date_from.clear';
+  static const dateToClear = 'map.filter.date_to.clear';
+  static const datesToggle = 'map.filter.dates';
   static const layersQuick = 'map.layers.quick';
   static const popup = 'map.popup';
   static const popupOpen = 'map.popup.open';
   static const popupClose = 'map.popup.close';
+  static const popupJoin = 'map.popup.join';
+  static const popupBack = 'map.popup.back';
   static const filterReset = 'map.filter.reset';
+  static const filteredEmpty = 'map.filtered_empty';
+  static const filteredEmptyReset = 'map.filtered_empty.reset';
+  static const empty = 'map.empty';
+  static const positionRetry = 'map.position.retry';
   static const stackSheet = 'map.stack.sheet';
+  static const stackClose = 'map.stack.close';
 
   static const joinScreen = 'join.screen';
   static const joinDistance = 'join.distance';
   static const joinBearing = 'join.bearing';
   static const joinOpenExternal = 'join.open_external';
   static const joinExternalOpened = 'join.external_opened';
+  static const joinBackToMap = 'join.back_to_map';
+  static const joinRetry = 'join.retry';
+  static const joinRetryPosition = 'join.retry_position';
 
   static String marker(String id) => 'map.marker.$id';
   static String stackItem(String id) => 'map.stack.item.$id';

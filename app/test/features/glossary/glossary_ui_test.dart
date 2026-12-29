@@ -20,13 +20,12 @@ Future<({int status, Object? body})> _offline(dynamic _) async =>
 
 Future<void> _reveal(WidgetTester tester, String key) async {
   if (qa(key).evaluate().isEmpty) {
-    await tester.scrollUntilVisible(
-      qa(key),
-      300,
-      scrollable: find
-          .descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable))
-          .first,
-    );
+    final scrollable = find
+        .descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable))
+        .first;
+    tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+    await tester.pump();
+    await tester.scrollUntilVisible(qa(key), 300, scrollable: scrollable);
   }
   await tester.ensureVisible(qa(key));
   await tester.pump();
@@ -71,7 +70,7 @@ void main() {
     final release = _texts(tester, qa('${NestsKeys.formNestType}.option.release_site'));
     expect(release, ['Site de lâcher']);
     expect(find.text('Culture d\'accueil'), findsNothing);
-    expect(find.text('Type de culture'), findsOneWidget);
+    expect(find.text('Type de culture', skipOffstage: false), findsOneWidget);
     await disposeApp(tester);
   });
 
@@ -117,13 +116,15 @@ void main() {
 
   testWidgets('every helped field exposes a help button', (tester) async {
     await open(tester, '/nests/new');
+    await _reveal(tester, '${NestsKeys.formMaleIdentity}.option.tagged_read');
+    await tester.tap(qa('${NestsKeys.formMaleIdentity}.option.tagged_read'));
+    await settle(tester);
     for (final key in [
       NestsKeys.formStatus,
       NestsKeys.formSheetType,
       NestsKeys.formNestType,
       NestsKeys.formLocalCode,
       NestsKeys.formHabitat,
-      NestsKeys.formHarvestPrecision,
       NestsKeys.formBroodStage,
       NestsKeys.formLayingCode,
       NestsKeys.formChicksRinged,
@@ -174,7 +175,17 @@ void main() {
 
   testWidgets('every field of the fixture shown in the form has its help inline', (tester) async {
     await open(tester, '/nests/new');
-    await _reveal(tester, NestsKeys.formRemarks);
+    await _reveal(tester, NestsKeys.formDroneUsed);
+    await tester.tap(qa(NestsKeys.formDroneUsed));
+    await settle(tester);
+    await _reveal(tester, NestsKeys.formHarvestOn);
+    await tester.tap(qa(NestsKeys.formHarvestOn));
+    await settle(tester);
+    await tester.tap(find.text('OK'));
+    await settle(tester);
+    await _reveal(tester, '${NestsKeys.formMaleIdentity}.option.tagged_read');
+    await tester.tap(qa('${NestsKeys.formMaleIdentity}.option.tagged_read'));
+    await settle(tester);
     for (final id in [
       'sheet_type',
       'nest_type',
@@ -202,11 +213,23 @@ void main() {
       'protection_installed_on',
       'protection_removed_on',
     ]) {
-      expect(
-        find.text(glossaryFieldHelp(id), skipOffstage: false),
-        findsWidgets,
-        reason: id,
-      );
+      final help = find.text(glossaryFieldHelp(id), skipOffstage: false);
+      if (help.evaluate().isEmpty) {
+        final position = tester
+            .state<ScrollableState>(
+              find
+                  .descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable))
+                  .first,
+            )
+            .position;
+        position.jumpTo(0);
+        await tester.pump();
+        for (var i = 0; i < 80 && help.evaluate().isEmpty; i++) {
+          position.jumpTo(position.pixels + 400);
+          await tester.pump();
+        }
+      }
+      expect(help, findsWidgets, reason: id);
     }
     await disposeApp(tester);
   });
@@ -214,7 +237,7 @@ void main() {
   testWidgets('the behaviour sheet shows each meaning, grouped, without the help', (tester) async {
     await open(tester, '/capture');
     await _reveal(tester, CaptureKeys.behaviour);
-    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Vu en période de nidification · 1');
+    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Vu en période de nidification · indice 1');
     await tester.tap(qa(CaptureKeys.behaviour));
     await settle(tester);
     await tester.ensureVisible(qa('${CaptureKeys.behaviour}.option.4'));
@@ -229,7 +252,7 @@ void main() {
     await tester.tap(qa('${CaptureKeys.behaviour}.option.4'));
     await settle(tester);
     expect(qa(CaptureKeys.behaviourSheet), findsNothing);
-    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Construction du nid · 4');
+    expect(_texts(tester, qa(CaptureKeys.behaviour)).first, 'Construction du nid · indice 4');
     await disposeApp(tester);
   });
 

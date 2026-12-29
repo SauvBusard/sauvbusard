@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
 import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
@@ -11,6 +12,7 @@ import '../../i18n/strings.g.dart';
 import 'map_cluster.dart';
 import 'map_controls.dart';
 import 'map_keys.dart';
+import 'map_markers.dart';
 import 'map_providers.dart';
 
 const legendHalfSize = 0.55;
@@ -268,6 +270,7 @@ class _LegendHeader extends ConsumerWidget {
                             ),
                           ),
                         ),
+                        const _ResetButton(),
                       ],
                     ),
                   ),
@@ -302,13 +305,38 @@ class _LegendHeader extends ConsumerWidget {
 }
 
 class _ResetButton extends ConsumerWidget {
+  const _ResetButton();
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) => SbButton(
-    qaKey: MapKeys.filterReset,
-    kind: SbButtonKind.text,
-    label: t.map.legend.reset,
-    onPressed: ref.read(mapFiltersProvider.notifier).reset,
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final active = ref.watch(
+      mapFiltersProvider.select((f) => f.hasLayerFilters),
+    );
+    return SbButton(
+      qaKey: MapKeys.filterReset,
+      kind: SbButtonKind.text,
+      label: t.map.legend.reset,
+      onPressed: active
+          ? () {
+              final notifier = ref.read(mapFiltersProvider.notifier);
+              final previous = ref.read(mapFiltersProvider);
+              notifier.reset();
+              final messenger = ScaffoldMessenger.maybeOf(context);
+              messenger
+                ?..clearSnackBars()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text(t.map.legend.reset_done),
+                    action: SnackBarAction(
+                      label: t.map.legend.undo,
+                      onPressed: () => notifier.restore(previous),
+                    ),
+                  ),
+                );
+            }
+          : null,
+    );
+  }
 }
 
 class _LegendBody extends ConsumerWidget {
@@ -320,23 +348,52 @@ class _LegendBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filters = ref.watch(mapFiltersProvider);
     final notifier = ref.read(mapFiltersProvider.notifier);
+    final data = ref.watch(mapDataProvider);
+    final now = ref.watch(clockProvider).now();
     final sb = context.sb;
     final noNests = filters.nestStatuses.isEmpty;
+    final speciesCounts = <String, int>{};
+    for (final o in data.observations) {
+      speciesCounts[o.species] = (speciesCounts[o.species] ?? 0) + 1;
+    }
+    final statusCounts = <String, int>{};
+    for (final n in data.nests) {
+      statusCounts[n.status] = (statusCounts[n.status] ?? 0) + 1;
+    }
+    final hiddenStatuses =
+        codes.nestStatuses.length - filters.nestStatuses.length;
+    final periodSummary = mapFilterSummary(filters, now).where(
+      (s) =>
+          s == t.map.filter.dates ||
+          s == t.map.filter.d30 ||
+          s == t.map.filter.season(year: '${now.year}'),
+    );
     return SingleChildScrollView(
       controller: controller,
       padding: EdgeInsets.fromLTRB(sb.margin, 0, sb.margin, sb.margin + 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(alignment: Alignment.centerLeft, child: _ResetButton()),
-          _SectionTitle(t.map.legend.period),
+          _SectionTitle(t.map.legend.symbols),
+          const _SymbolsList(),
+          _SectionTitle(
+            periodSummary.isEmpty
+                ? t.map.legend.period
+                : '${t.map.legend.period} · ${periodSummary.first}',
+          ),
           const MapPeriodFilter(),
-          _SectionTitle(t.map.legend.species),
+          _SectionTitle(
+            filters.hiddenSpecies.isEmpty
+                ? t.map.legend.species
+                : '${t.map.legend.species} · '
+                      '${t.map.legend.hidden_count(count: '${filters.hiddenSpecies.length}')}',
+          ),
           _ChipGrid([
             for (final code in codes.species)
               LegendChip(
                 qaKey: MapKeys.layerSpecies(code),
                 label: speciesLabel(code),
+                count: speciesCounts[code] ?? 0,
                 on: !filters.hiddenSpecies.contains(code),
                 leading: SbMapGlyph(species: code, size: 36),
                 onTap: () => notifier.toggleSpecies(code),
@@ -345,7 +402,10 @@ class _LegendBody extends ConsumerWidget {
           const SizedBox(height: 8),
           SbListRow(
             qaKey: MapKeys.layerNests,
-            title: t.map.legend.nests,
+            title: hiddenStatuses == 0
+                ? t.map.legend.nests
+                : '${t.map.legend.nests} · '
+                      '${t.map.legend.hidden_count(count: '$hiddenStatuses')}',
             switchValue: !noNests,
             onSwitch: notifier.setAllNests,
           ),
@@ -354,6 +414,7 @@ class _LegendBody extends ConsumerWidget {
               LegendChip(
                 qaKey: MapKeys.layerNestStatus(status),
                 label: nestStatusLabel(status),
+                count: statusCounts[status] ?? 0,
                 on: filters.nestStatuses.contains(status),
                 leading: SbMapGlyph(
                   species: null,
@@ -374,8 +435,6 @@ class _LegendBody extends ConsumerWidget {
             switchValue: filters.sectors,
             onSwitch: notifier.setSectors,
           ),
-          _SectionTitle(t.map.legend.symbols),
-          const _SymbolsList(),
         ],
       ),
     );
@@ -392,9 +451,9 @@ class _SymbolRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final sb = context.sb;
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
+      constraints: const BoxConstraints(minHeight: 40),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(
           children: [
             SizedBox(
@@ -415,20 +474,20 @@ class _SymbolsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sb = context.sb;
     return QaId(
       MapKeys.legendSymbols,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _SymbolRow(
-            symbol: const SbMapGlyph(species: 'pygargus'),
+            symbol: const SbMapGlyph(species: 'pygargus', size: markerGlyph),
             text: t.map.legend.symbol_observation,
           ),
           _SymbolRow(
             symbol: const SbMapGlyph(
               species: 'pygargus',
               nestStatus: 'protected',
+              size: markerGlyph,
             ),
             text: t.map.legend.symbol_nest,
           ),
@@ -441,19 +500,19 @@ class _SymbolsList extends StatelessWidget {
             text: t.map.legend.symbol_group,
           ),
           _SymbolRow(
-            symbol: Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: sb.colors.accent,
-                shape: BoxShape.circle,
-                border: Border.all(color: sb.colors.ink, width: 1.5),
-              ),
+            symbol: const SbMapGlyph(
+              species: 'pygargus',
+              own: true,
+              size: markerGlyph,
             ),
             text: t.map.legend.symbol_own,
           ),
           _SymbolRow(
-            symbol: const SbMapGlyph(species: 'unknown', unsynced: true),
+            symbol: const SbMapGlyph(
+              species: 'unknown',
+              unsynced: true,
+              size: markerGlyph,
+            ),
             text: t.map.legend.symbol_unsynced,
           ),
         ],
@@ -515,8 +574,10 @@ class LegendChip extends StatelessWidget {
     required this.leading,
     required this.onTap,
     this.qaKey,
+    this.count,
   });
 
+  final int? count;
   final String label;
   final bool on;
   final Widget leading;
@@ -540,7 +601,7 @@ class LegendChip extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Opacity(opacity: on ? 1 : 0.5, child: leading),
+          leading,
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -548,12 +609,32 @@ class LegendChip extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: sb.text.bodySmall.copyWith(
-                color: on ? c.onPrimaryContainer : c.inkMuted,
+                color: on ? c.onPrimaryContainer : c.ink,
                 fontWeight: on ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
           ),
-          if (on)
+          if (count != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Text(
+                SbFormat.integer(count!),
+                style: sb.text.bodySmall.copyWith(
+                  color: on ? c.onPrimaryContainer : c.inkMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          if (!on)
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Icon(
+                Icons.visibility_off_rounded,
+                size: 18,
+                color: c.inkMuted,
+              ),
+            )
+          else
             Padding(
               padding: const EdgeInsets.only(left: 4),
               child: SbCheckMark(

@@ -86,7 +86,7 @@ void main() {
     testWidgets('warns for a position in Moselle, names the territory', (tester) async {
       await tester.pumpWidget(_notice(_marginAt.lat, _marginAt.lon));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges'), findsOneWidget);
+      expect(find.textContaining('Hors du territoire suivi : Meurthe-et-Moselle, Meuse, Vosges'), findsOneWidget);
     });
 
     testWidgets('stays silent inside the territory and where the position is unknown', (tester) async {

@@ -8,8 +8,11 @@ import '../../core/db/database.dart';
 import '../../core/db/db_provider.dart';
 import '../../core/device/providers.dart';
 import '../../core/qa/qa_id.dart';
+import '../../core/reference/codes.dart' as codes;
 import '../../core/reference/labels.dart';
+import '../../core/reference/territory.dart';
 import '../../core/sync/sync_engine.dart';
+import '../../core/sync/sync_service.dart' show outsideTerritoryCode;
 import '../../core/ui/ui.dart';
 import '../../i18n/strings.g.dart';
 import '../glossary/glossary_data.dart';
@@ -26,18 +29,40 @@ final pendingObservationIdsProvider = StreamProvider<Set<String>>(
       ref.watch(outboxDaoProvider).watchPendingIds(OutboxEntity.observation),
 );
 
-final minePhotoCountsProvider = StreamProvider<Map<String, int>>((ref) {
+MineMediaCounts _countMedia<T>(
+  List<T> rows,
+  String? Function(T) observationId,
+  bool Function(T) waiting,
+) {
+  final total = <String, int>{};
+  final pending = <String, int>{};
+  for (final r in rows) {
+    final id = observationId(r);
+    if (id == null) continue;
+    total[id] = (total[id] ?? 0) + 1;
+    if (waiting(r)) pending[id] = (pending[id] ?? 0) + 1;
+  }
+  return MineMediaCounts(total: total, waiting: pending);
+}
+
+final minePhotoCountsProvider = StreamProvider<MineMediaCounts>((ref) {
   final db = ref.watch(appDatabaseProvider);
   return (db.select(
     db.photosLocal,
-  )..where((p) => p.deletedAt.isNull())).watch().map((rows) {
-    final counts = <String, int>{};
-    for (final r in rows) {
-      final id = r.observationId;
-      if (id != null) counts[id] = (counts[id] ?? 0) + 1;
-    }
-    return counts;
-  });
+  )..where((p) => p.deletedAt.isNull())).watch().map(
+    (rows) =>
+        _countMedia(rows, (r) => r.observationId, (r) => r.uploadedAt == null),
+  );
+});
+
+final mineVideoCountsProvider = StreamProvider<MineMediaCounts>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return (db.select(
+    db.videosLocal,
+  )..where((v) => v.deletedAt.isNull())).watch().map(
+    (rows) =>
+        _countMedia(rows, (r) => r.observationId, (r) => r.readyAt == null),
+  );
 });
 
 class MineScreen extends ConsumerStatefulWidget {
@@ -68,7 +93,10 @@ class _MineScreenState extends ConsumerState<MineScreen> {
     final sb = context.sb;
     final live = ref.watch(liveObservationsProvider);
     final pending = ref.watch(pendingObservationIdsProvider).value ?? const {};
-    final counts = ref.watch(minePhotoCountsProvider).value ?? const {};
+    final photos =
+        ref.watch(minePhotoCountsProvider).value ?? const MineMediaCounts();
+    final videos =
+        ref.watch(mineVideoCountsProvider).value ?? const MineMediaCounts();
     final now = ref.watch(clockProvider).now().toLocal();
     return ColoredBox(
       color: sb.colors.background,
@@ -91,19 +119,38 @@ class _MineScreenState extends ConsumerState<MineScreen> {
         ),
         data: (items) {
           final all = [
-            for (final e in buildEntries(items, pending, counts))
+            for (final e in buildEntries(
+              items,
+              pending,
+              photos.total,
+              videoCounts: videos.total,
+              waitingPhotos: photos.waiting,
+              waitingVideos: videos.waiting,
+            ))
               if (!_hidden.contains(e.id)) e,
           ];
           if (all.isEmpty) {
             return QaId(
               ObservationsKeys.mineEmpty,
-              child: SbEmptyState(
-                illustration: SbIllustrationKind.field,
-                title: t.observations.mine.empty_title,
-                message: t.observations.mine.empty_message,
-                actionLabel: t.observations.mine.empty_action,
-                actionQaKey: ObservationsKeys.mineEmptyAction,
-                onAction: () => context.push('/capture'),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: SbEmptyState(
+                      illustration: SbIllustrationKind.field,
+                      title: t.observations.mine.empty_title,
+                      message: t.observations.mine.empty_message,
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(sb.margin, 0, sb.margin, 16),
+                    child: SbButton(
+                      label: t.observations.mine.empty_action,
+                      kind: SbButtonKind.tonal,
+                      qaKey: ObservationsKeys.mineEmptyAction,
+                      onPressed: () => context.push('/capture'),
+                    ),
+                  ),
+                ],
               ),
             );
           }
@@ -119,6 +166,9 @@ class _MineScreenState extends ConsumerState<MineScreen> {
           );
           return Column(
             children: [
+              _UnsentBanner(
+                count: all.where((e) => e.sync != MineSync.sent).length,
+              ),
               _FilterBar(
                 selected: _filter,
                 pendingCount: all
@@ -181,6 +231,51 @@ class _MineScreenState extends ConsumerState<MineScreen> {
   }
 }
 
+class _UnsentBanner extends ConsumerWidget {
+  const _UnsentBanner({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (count == 0) return const SizedBox.shrink();
+    final sb = context.sb;
+    final c = sb.colors;
+    final m = t.observations.mine;
+    final online = ref.watch(onlineProvider).value ?? true;
+    return QaId(
+      ObservationsKeys.mineUnsentBanner,
+      child: Container(
+        width: double.infinity,
+        color: c.surfaceSunken,
+        padding: EdgeInsets.symmetric(horizontal: sb.margin, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(m.unsent_banner(n: count), style: sb.text.label),
+            if (!online) ...[
+              const SizedBox(height: 4),
+              Text(
+                m.send_offline,
+                style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+              ),
+            ],
+            const SizedBox(height: 8),
+            SbButton(
+              label: m.send_now,
+              kind: SbButtonKind.tonal,
+              qaKey: ObservationsKeys.mineSendNow,
+              onPressed: online
+                  ? () => ref.read(syncEngineProvider).syncNow()
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _FilterBar extends StatelessWidget {
   const _FilterBar({
     required this.selected,
@@ -214,20 +309,21 @@ class _FilterBar extends StatelessWidget {
     return Semantics(
       container: true,
       label: t.observations.mine.filters_label,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      child: Padding(
         padding: EdgeInsets.symmetric(horizontal: sb.margin, vertical: 8),
-        child: Row(
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            for (final f in MineFilter.values) ...[
-              if (f != MineFilter.all) const SizedBox(width: 8),
-              SbFilterChip(
-                label: _label(f),
-                selected: f == selected,
-                qaKey: ObservationsKeys.mineFilter(f.code),
-                onTap: () => onSelected(f),
+            for (final f in MineFilter.values)
+              IntrinsicWidth(
+                child: SbFilterChip(
+                  label: _label(f),
+                  selected: f == selected,
+                  qaKey: ObservationsKeys.mineFilter(f.code),
+                  onTap: () => onSelected(f),
+                ),
               ),
-            ],
           ],
         ),
       ),
@@ -248,11 +344,10 @@ class _DayHeader extends StatelessWidget {
       child: Semantics(
         header: true,
         child: Text(
-          label.toUpperCase(),
+          label,
           style: sb.text.caption.copyWith(
             color: sb.colors.inkMuted,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.6,
           ),
         ),
       ),
@@ -260,39 +355,87 @@ class _DayHeader extends StatelessWidget {
   }
 }
 
-class _MineRow extends StatelessWidget {
+class _MineRow extends ConsumerWidget {
   const _MineRow({required this.entry, required this.onDelete});
 
   final MineEntry entry;
   final VoidCallback onDelete;
 
+  Future<bool> _confirm(BuildContext context) async {
+    if (entry.sync == MineSync.sent) return true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => SbConfirmDialog(
+        title: t.observations.delete.title,
+        message: t.observations.delete.body,
+        confirmLabel: t.common.delete,
+        cancelLabel: t.common.cancel,
+        destructive: true,
+        confirmQaKey: ObservationsKeys.detailDeleteConfirm,
+        cancelQaKey: ObservationsKeys.detailDeleteCancel,
+      ),
+    );
+    return ok == true;
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final sb = context.sb;
     final c = sb.colors;
     final o = entry.observation;
     final m = t.observations.mine;
     final local = o.observedAt.toLocal();
-    final title = m.title_line(
-      species: speciesLabel(o.species),
-      sex: sexLabel(o.sex),
-      count: o.count,
-    );
+    final scale = sbTextScale(context).clamp(1.0, 1.6);
+    final iconSize = (sb.isSun ? 28.0 : 24.0) * scale;
+    final title = [
+      speciesLabel(o.species),
+      if (o.sex != 'unknown') sexLabel(o.sex),
+      t.observations.summary.count(n: o.count),
+    ].join(' · ');
     final meta = [
       SbFormat.time(local),
-      breedingLine(o.breedingIndex),
+      breedingLabel(o.breedingIndex),
       if (entry.photoCount > 0) m.photos(n: entry.photoCount),
+      if (entry.videoCount > 0) m.videos(n: entry.videoCount),
     ].join(' · ');
-    final sensitive = o.sensitive || o.breedingIndex >= 3;
+    final nestLabel = o.breedingIndex >= codes.sensitiveBreedingIndex
+        ? breedingGroupLabel(breedingGroupOf(o.breedingIndex))
+        : o.sensitive
+        ? m.sensitive
+        : null;
+    final waiting = [
+      if (entry.waitingPhotos > 0) m.waiting_photos(n: entry.waitingPhotos),
+      if (entry.waitingVideos > 0) m.waiting_videos(n: entry.waitingVideos),
+    ];
+    final pendingLabel = waiting.isEmpty
+        ? t.observations.pending_sync
+        : waiting.join(' · ');
     final stateLabel = switch (entry.sync) {
       MineSync.sent => m.sent,
-      MineSync.pending => t.observations.pending_sync,
+      MineSync.pending => pendingLabel,
       MineSync.error => m.error_label,
     };
+    final reason = o.syncError == null
+        ? null
+        : o.syncError == outsideTerritoryCode
+        ? t.places.refused(territory: ref.watch(territoryProvider).label)
+        : o.syncError!;
     final syncIcon = switch (entry.sync) {
-      MineSync.sent => Icon(Icons.cloud_done_outlined, color: c.inkMuted),
-      MineSync.pending => Icon(Icons.cloud_upload_outlined, color: c.accent),
-      MineSync.error => Icon(Icons.error_outline_rounded, color: c.danger),
+      MineSync.sent => Icon(
+        Icons.cloud_done_outlined,
+        size: iconSize,
+        color: c.inkMuted,
+      ),
+      MineSync.pending => Icon(
+        Icons.cloud_upload_outlined,
+        size: iconSize,
+        color: c.ink,
+      ),
+      MineSync.error => Icon(
+        Icons.error_outline_rounded,
+        size: iconSize,
+        color: c.danger,
+      ),
     };
     final row = ConstrainedBox(
       constraints: BoxConstraints(minHeight: sb.isSun ? 80 : 72),
@@ -302,7 +445,7 @@ class _MineRow extends StatelessWidget {
           children: [
             SbSpeciesBadge(
               species: o.species,
-              size: 40,
+              size: 40 * scale,
               unsynced: entry.sync != MineSync.sent,
               semanticLabel: speciesLabel(o.species),
             ),
@@ -317,7 +460,7 @@ class _MineRow extends StatelessWidget {
                     meta,
                     style: sb.text.bodySmall.copyWith(color: c.inkMuted),
                   ),
-                  if (entry.sync == MineSync.error)
+                  if (entry.sync == MineSync.error) ...[
                     Text(
                       m.error_label,
                       style: sb.text.bodySmall.copyWith(
@@ -325,17 +468,37 @@ class _MineRow extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    if (reason != null)
+                      Text(
+                        t.observations.sync_error(message: reason),
+                        style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+                      ),
+                  ],
+                  if (entry.sync == MineSync.pending || nestLabel != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          if (entry.sync == MineSync.pending)
+                            SbStatusPill(
+                              label: pendingLabel,
+                              icon: Icons.cloud_upload_outlined,
+                              tone: SbTone.warning,
+                            ),
+                          if (nestLabel != null)
+                            SbStatusPill(
+                              label: nestLabel,
+                              icon: Icons.egg_alt_rounded,
+                              outlined: true,
+                            ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
-            if (sensitive)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Semantics(
-                  label: m.sensitive,
-                  child: Icon(Icons.egg_alt_rounded, color: c.inkMuted),
-                ),
-              ),
             const SizedBox(width: 8),
             QaId(
               ObservationsKeys.mineItemSync(o.id),
@@ -350,11 +513,9 @@ class _MineRow extends StatelessWidget {
       radius: 0,
       scale: false,
       semanticLabel: m.item_label(
-        species: speciesLabel(o.species),
-        sex: sexLabel(o.sex),
-        count: o.count,
+        title: title,
         when: SbFormat.dateTime(local),
-        state: stateLabel,
+        state: nestLabel == null ? stateLabel : '$stateLabel, $nestLabel',
       ),
       excludeChildSemantics: true,
       child: row,
@@ -363,11 +524,14 @@ class _MineRow extends StatelessWidget {
       ObservationsKeys.mineItem(o.id),
       child: Semantics(
         customSemanticsActions: {
-          CustomSemanticsAction(label: m.delete): onDelete,
+          CustomSemanticsAction(label: m.delete): () async {
+            if (await _confirm(context)) onDelete();
+          },
         },
         child: Dismissible(
           key: ValueKey('mine.dismiss.${o.id}'),
           direction: DismissDirection.endToStart,
+          confirmDismiss: (_) => _confirm(context),
           onDismissed: (_) => onDelete(),
           background: Container(
             color: c.dangerContainer,

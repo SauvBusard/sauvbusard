@@ -7,6 +7,9 @@ List<RouteBase> mapRoutes() => [
   GoRoute(path: '/map', builder: (_, _) => const MapScreen()),
   GoRoute(
     path: '/join/:id',
-    builder: (_, state) => JoinScreen(id: state.pathParameters['id']!),
+    builder: (_, state) => JoinScreen(
+      id: state.pathParameters['id']!,
+      nest: state.uri.queryParameters['kind'] == 'nest',
+    ),
   ),
 ];

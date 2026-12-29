@@ -235,8 +235,13 @@ class _SbSyncChipState extends State<SbSyncChip> with SingleTickerProviderStateM
     final c = sb.colors;
     final compact = sbTextScale(context) > 1.5;
     final failed = widget.state == SbSyncState.failed;
-    final fg = failed ? c.danger : c.inkMuted;
-    final showLabel = !failed && !compact;
+    final offline = widget.state == SbSyncState.offline;
+    final fg = failed
+        ? c.danger
+        : offline
+        ? c.onInfoContainer
+        : c.inkMuted;
+    final showLabel = failed || offline || !compact;
     final showBadge = widget.count > 0;
     Widget icon = Icon(_icon, size: 20, color: fg);
     if (widget.state == SbSyncState.sending) {
@@ -245,11 +250,15 @@ class _SbSyncChipState extends State<SbSyncChip> with SingleTickerProviderStateM
     final badgeBg = failed ? c.danger : c.accent;
     final badgeFg = failed ? c.onDanger : c.onAccent;
     final chip = Container(
-      constraints: const BoxConstraints(minHeight: 40),
+      constraints: BoxConstraints(minHeight: sb.target),
       padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
       decoration: BoxDecoration(
-        color: failed ? c.dangerContainer : c.surfaceSunken,
-        borderRadius: BorderRadius.circular(20),
+        color: failed
+            ? c.dangerContainer
+            : offline
+            ? c.infoContainer
+            : c.surfaceSunken,
+        borderRadius: BorderRadius.circular(sb.target / 2),
         border: sb.isSun ? Border.all(color: c.lineStrong, width: 2) : null,
       ),
       child: Row(
@@ -301,7 +310,7 @@ class _SbSyncChipState extends State<SbSyncChip> with SingleTickerProviderStateM
       widget.qaKey,
       SbPressable(
         onTap: widget.onTap,
-        radius: 20,
+        radius: sb.target / 2,
         semanticLabel: widget.semanticLabel ?? widget.label,
         excludeChildSemantics: true,
         minSize: Size(sb.target, sb.target),
@@ -367,16 +376,20 @@ class SbCaptureButton extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: ExcludeSemantics(
               child: SizedBox(
-                width: size + 20,
-                height: 18,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: 1.3,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: sb.text.labelSmall.copyWith(fontWeight: FontWeight.w600),
+                width: size + 24,
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.visible,
+                    textAlign: TextAlign.center,
+                    style: sb.text.labelSmall.copyWith(
+                      color: c.ink,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      height: 1,
                     ),
                   ),
                 ),

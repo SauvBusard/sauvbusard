@@ -372,7 +372,7 @@ abstract final class SbToast {
     messenger.clearSnackBars();
     return messenger.showSnackBar(
       SnackBar(
-        duration: const Duration(seconds: 4),
+        duration: Duration(seconds: actionLabel == null ? 4 : 7),
         behavior: SnackBarBehavior.floating,
         backgroundColor: c.inverseSurface,
         margin: EdgeInsets.fromLTRB(sb.margin, 0, sb.margin, 16),

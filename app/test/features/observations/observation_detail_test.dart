@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:sauvbusard/core/device/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:sauvbusard/core/db/database.dart';
@@ -126,12 +127,19 @@ void main() {
     expect(qa(ObservationsKeys.detailEdit), findsNothing);
     expect(qa(ObservationsKeys.detailDelete), findsNothing);
     expect(find.text('Fiable · 2'), findsOneWidget);
-    expect(find.textContaining('Fiabilité 0,30 (sur 2 votes)'), findsOneWidget);
+    expect(find.text('2 fiables'), findsOneWidget);
+    expect(find.textContaining('Fiabilité'), findsNothing);
 
     await tester.tap(qa(ObservationsKeys.detailVoteUp));
     await settle(tester);
     expect(find.text('Fiable · 3'), findsOneWidget);
     expect(qa(ObservationsKeys.voteNotCountedHint), findsOneWidget);
+    expect(
+      find.text(
+        'Votre vote comptera quand votre compte aura 7 jours et 3 observations.',
+      ),
+      findsOneWidget,
+    );
     expect(app.requestsTo('/vote', method: 'PUT').single.data, {'value': 1});
 
     await tester.tap(qa(ObservationsKeys.detailVoteDown));
@@ -161,7 +169,9 @@ void main() {
     expect(qa(ObservationsKeys.detailJoin), findsOneWidget);
     expect(qa(ObservationsKeys.detailNotes), findsOneWidget);
     expect(find.textContaining('48,68'), findsOneWidget);
-    expect(find.byIcon(Icons.egg_alt_rounded), findsOneWidget);
+    expect(qa(ObservationsKeys.detailNestLikely), findsOneWidget);
+    expect(find.text('Nidification certaine'), findsWidgets);
+    expect(find.text('Photos et notes masquées'), findsNothing);
     expect(find.textContaining('membres vérifiés'), findsNothing);
     await disposeApp(tester);
   });
@@ -438,13 +448,11 @@ void main() {
     await tester.tap(qa(ObservationsKeys.detailPhoto(0)));
     await settle(tester);
     expect(qa(ObservationsKeys.photoViewerScreen), findsOneWidget);
-    expect(find.text('1 / 2'), findsOneWidget);
+    expect(find.text('Photo 1 sur 2'), findsOneWidget);
     await tester.drag(find.byType(PageView).last, const Offset(-400, 0));
     await settle(tester);
-    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.text('Photo 2 sur 2'), findsOneWidget);
 
-    await tester.tap(qa(ObservationsKeys.photoViewerMore));
-    await settle(tester);
     await tester.tap(qa(ObservationsKeys.photoViewerReport));
     await settle(tester);
     expect(find.text('Signaler cette photo'), findsOneWidget);
@@ -490,8 +498,6 @@ void main() {
     expect(app.requestsTo('/videos/v1', method: 'GET'), hasLength(1));
     expect(find.text('0:00 / 0:12'), findsNothing);
 
-    await tester.tap(qa(ObservationsKeys.videoPlayerMore));
-    await settle(tester);
     await tester.tap(qa(ObservationsKeys.videoPlayerReport));
     await settle(tester);
     expect(find.text('Signaler cette vidéo'), findsOneWidget);
@@ -506,6 +512,195 @@ void main() {
     await tester.tap(qa(ObservationsKeys.videoPlayerClose));
     await settle(tester);
     expect(qa(ObservationsKeys.videoPlayerScreen), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('a hidden author gets a line explaining the missing photos and notes', (
+    tester,
+  ) async {
+    await _tall(tester);
+    final app = FeatureApp(db, (options) async {
+      return (
+        status: 200,
+        body: remoteObservation(_otherId, authorHidden: true),
+      );
+    });
+    await app.open(tester, '/observations/$_otherId');
+    expect(qa(ObservationsKeys.detailMediaHidden), findsOneWidget);
+    expect(find.text('Photos et notes masquées'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('notes under review are replaced for other members and shown to their author', (
+    tester,
+  ) async {
+    await _tall(tester);
+    final app = FeatureApp(db, (options) async {
+      return (
+        status: 200,
+        body: remoteObservation(_otherId, underReview: true),
+      );
+    });
+    await app.open(tester, '/observations/$_otherId');
+    expect(find.text('Chasse au-dessus du colza'), findsNothing);
+    expect(find.text('Notes en cours d\'examen'), findsOneWidget);
+    expect(find.byType(Opacity), findsNothing);
+    await disposeApp(tester);
+
+    await db.observationsDao.saveLocal(
+      observationRow(_ownId, notes: 'Posé sur un piquet'),
+      now: DateTime.utc(2026, 6, 15, 8),
+    );
+    final own = FeatureApp(db, (options) async {
+      return (
+        status: 200,
+        body: remoteObservation(
+          _ownId,
+          authorId: meId,
+          pseudonym: 'obs_alice',
+          underReview: true,
+          notes: 'Posé sur un piquet',
+        ),
+      );
+    });
+    await own.open(tester, '/observations/$_ownId');
+    expect(find.text('Posé sur un piquet'), findsOneWidget);
+    expect(find.text('Notes en cours d\'examen'), findsNothing);
+    expect(find.text("En cours d'examen"), findsWidgets);
+    await disposeApp(tester);
+  });
+
+  testWidgets('a missing observation offers back, a network failure offers retry', (
+    tester,
+  ) async {
+    await _tall(tester);
+    final missing = FeatureApp(db, (options) async {
+      return (status: 404, body: {'status': 404, 'code': 'not_found', 'title': 'x'});
+    });
+    await missing.open(tester, '/observations/$_otherId');
+    expect(qa(ObservationsKeys.detailNotFound), findsOneWidget);
+    expect(find.text('Observation introuvable'), findsOneWidget);
+    expect(find.text('Retour'), findsOneWidget);
+    expect(find.text('Réessayer'), findsNothing);
+    await disposeApp(tester);
+
+    final failing = FeatureApp(db, (options) async {
+      return (status: 500, body: {'status': 500, 'code': 'internal', 'title': 'x'});
+    });
+    await failing.open(tester, '/observations/$_otherId');
+    expect(qa(ObservationsKeys.detailError), findsOneWidget);
+    expect(find.text("Impossible de charger l'observation"), findsOneWidget);
+    expect(find.text('Réessayer'), findsOneWidget);
+    expect(find.text('Observation introuvable'), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('offline disables the vote buttons and says why up front', (
+    tester,
+  ) async {
+    await _tall(tester);
+    final app = FeatureApp(
+      db,
+      (options) async => (status: 200, body: remoteObservation(_otherId)),
+      extra: [onlineProvider.overrideWith((ref) => Stream.value(false))],
+    );
+    await app.open(tester, '/observations/$_otherId');
+    expect(
+      find.text('Hors ligne : voter nécessite une connexion'),
+      findsOneWidget,
+    );
+    await tester.tap(qa(ObservationsKeys.detailVoteUp));
+    await settle(tester);
+    expect(app.requestsTo('/vote', method: 'PUT'), isEmpty);
+    await disposeApp(tester);
+  });
+
+  testWidgets('no votes show nothing, a map-picked point says so, coordinates copy', (
+    tester,
+  ) async {
+    await _tall(tester);
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final app = FeatureApp(db, (options) async {
+      return (
+        status: 200,
+        body: {
+          ...remoteObservation(_otherId, votesUp: 0, votesDown: 0, score: 0),
+          'location_source': 'map',
+        },
+      );
+    });
+    await app.open(tester, '/observations/$_otherId');
+    expect(qa(ObservationsKeys.detailScore), findsNothing);
+    expect(find.text('Pas encore de vote'), findsNothing);
+    expect(find.text('Position exacte'), findsNothing);
+    expect(find.text('Point choisi sur la carte'), findsWidgets);
+    await tester.ensureVisible(qa(ObservationsKeys.detailCoordinatesCopy));
+    await tester.tap(qa(ObservationsKeys.detailCoordinatesCopy));
+    await settle(tester);
+    expect(copied, ['48,68000 · 5,89000']);
+    expect(find.text('Coordonnées copiées'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('join and behaviour come before the date, and the author gets the nest action', (
+    tester,
+  ) async {
+    await _tall(tester);
+    await db.observationsDao.saveLocal(
+      observationRow(_ownId, breeding: 6),
+      now: DateTime.utc(2026, 6, 15, 8),
+    );
+    final app = FeatureApp(db, (options) async {
+      return (status: 404, body: {'status': 404, 'code': 'not_found', 'title': 'x'});
+    });
+    await app.open(tester, '/observations/$_ownId');
+    final join = tester.getTopLeft(qa(ObservationsKeys.detailJoin)).dy;
+    expect(
+      tester.getTopLeft(qa(ObservationsKeys.detailNestLikely)).dy,
+      lessThan(join),
+    );
+    expect(
+      tester.getTopLeft(qa(ObservationsKeys.detailLocationSource)).dy,
+      greaterThan(join),
+    );
+    expect(qa(ObservationsKeys.detailNestCreate), findsOneWidget);
+    await tester.tap(qa(ObservationsKeys.detailNestCreate));
+    await settle(tester);
+    expect(find.text('Nouveau nid'), findsWidgets);
+    await disposeApp(tester);
+  });
+
+  testWidgets('a refused own observation shows one edit and one delete path', (
+    tester,
+  ) async {
+    await _tall(tester);
+    await db.observationsDao.saveLocal(
+      observationRow(_ownId, error: 'outside_territory'),
+      now: DateTime.utc(2026, 6, 15, 8),
+    );
+    final app = FeatureApp(db, (options) async {
+      return (status: 404, body: {'status': 404, 'code': 'not_found', 'title': 'x'});
+    });
+    await app.open(tester, '/observations/$_ownId');
+    expect(qa(ObservationsKeys.detailSyncErrorEdit), findsOneWidget);
+    expect(qa(ObservationsKeys.detailEdit), findsNothing);
+    expect(qa(ObservationsKeys.detailDelete), findsOneWidget);
+    expect(qa(ObservationsKeys.detailMore), findsNothing);
     await disposeApp(tester);
   });
 }

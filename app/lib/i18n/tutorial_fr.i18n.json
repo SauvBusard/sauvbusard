@@ -136,7 +136,7 @@
     "nest": {
       "create": {
         "title": "Nouvelle fiche de nid",
-        "body": "Touchez « + Nid » dès qu'un nid ou un couple cantonné (installé sur un secteur) est repéré. Le point d'interrogation d'un champ l'explique ; tous les mots sont dans le glossaire, en Réglages."
+        "body": "Touchez « Nid », à côté de la recherche, dès qu'un nid ou un couple cantonné (installé sur un secteur) est repéré. Le point d'interrogation d'un champ l'explique ; tous les mots sont dans le glossaire, en Réglages."
       },
       "filters": {
         "title": "Filtrer par statut",
@@ -148,7 +148,7 @@
       },
       "lifecycle": {
         "title": "Le cycle du nid",
-        "body": "De suspecté à envolé : la frise montre l'étape atteinte et la suivante."
+        "body": "De « Nid supposé » à « Enclos retiré » : la prochaine étape s'affiche en tête, la frise montre le chemin parcouru."
       },
       "next_action": {
         "title": "La prochaine action",
@@ -160,13 +160,13 @@
       },
       "chicks": {
         "title": "Les poussins",
-        "body": "Bague, poids, aile : l'âge est estimé pour vous."
+        "body": "Date, bague, aile, poids, sexe : l'âge est estimé pour vous."
       }
     },
     "sync": {
       "chip": {
         "title": "L'état d'envoi",
-        "body": "« À jour » : tout est parti. « À envoyer » : des saisies attendent le réseau."
+        "body": "« À jour » : tout est parti ; « À envoyer » : des saisies attendent le réseau. « n à corriger » : des saisies refusées sont à reprendre."
       },
       "offline": {
         "title": "Sans réseau",
