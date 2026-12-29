@@ -13,6 +13,7 @@ class ChangelogEntry {
 }
 
 final List<ChangelogEntry> changelog = [
+  ChangelogEntry('0.2.10', () => t.whatsNew.versions.v0_2_10.items),
   ChangelogEntry('0.2.9', () => t.whatsNew.versions.v0_2_9.items),
   ChangelogEntry('0.2.8', () => t.whatsNew.versions.v0_2_8.items),
   ChangelogEntry('0.2.7', () => t.whatsNew.versions.v0_2_7.items),

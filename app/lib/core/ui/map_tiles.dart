@@ -88,6 +88,7 @@ class BusardTileLayer extends ConsumerWidget {
       urlTemplate: basemap == Basemap.plan ? planUrl : orthoUrl,
       userAgentPackageName: 'org.sauvbusard.app',
       maxNativeZoom: basemap == Basemap.plan ? 19 : 18,
+      retinaMode: RetinaMode.isHighDensity(context),
     );
   }
 }

@@ -49,17 +49,19 @@ Le projet est mené avec **LPO Meurthe-et-Moselle, Meuse, Vosges** (association 
 </p>
 
 > [!NOTE]
-> Le projet est en développement actif. Aucune version n'est encore publiée sur les stores ni dans les releases GitHub.
+> Le projet est en développement actif. L'app est publiée dans les [releases GitHub](https://github.com/SauvBusard/sauvbusard/releases) (APK, IPA) et sur l'App Store ; Google Play n'est encore ouvert qu'en test fermé. Le serveur MCP a ses propres releases `mcp-v*`.
 
 ## Fonctionnalités
 
 ### Sur le terrain
 
-- **Observation en quelques secondes** : point GPS, date et heure, espèce, sexe, comportement, marquage ; les champs obligatoires ont une valeur par défaut.
+- **Observation en quelques secondes** : point GPS, date et heure, espèce, sexe, comportement, marquage ; les champs obligatoires ont une valeur par défaut, signalée comme telle, et une saisie interrompue est reprise à la prochaine ouverture.
 - **Hors ligne d'abord** : tout se saisit sans réseau, la synchronisation part au retour de la connexion.
 - **Indice de reproduction** de 0 à 9 par observation, avec aide à la saisie.
 - **Photos et vidéos** : photos réencodées sur l'appareil (JPEG, côté long 2048 px au plus), vidéos de 30 s au plus et sans son ; EXIF, GPS et autres métadonnées retirés sur l'appareil puis par le serveur.
 - **Position ajustable** : placer ou déplacer le point sur la carte.
+- **Journées de terrain** : déclaration de vos sorties, avec estimation de la distance parcourue.
+- **Aide intégrée** : visite guidée, fenêtre « Nouveautés » après chaque mise à jour, glossaire de terrain.
 - **Fiches de nid** : visites, poussins avec âge estimé depuis la longueur de l'aile pliée, protections posées, historique des statuts de « suspecté » à « envolé ».
 
 ### En équipe
@@ -78,6 +80,15 @@ Le projet est mené avec **LPO Meurthe-et-Moselle, Meuse, Vosges** (association 
 - **Vos propres requêtes** : un éditeur SQL interroge le jeu de données réservé aux membres directement dans le navigateur, et une aide IA guide l'écriture des requêtes.
 
 <p align="center">
+  <a href="store/screenshots/android/phone/01-carte.png"><img src="store/screenshots/android/phone/01-carte.png" alt="Carte communautaire de l'app : observations, nids et aperçu avec « Rejoindre »" width="200"></a>
+  <a href="store/screenshots/android/phone/03-saisie.png"><img src="store/screenshots/android/phone/03-saisie.png" alt="Saisie d'une observation" width="200"></a>
+  <a href="store/screenshots/android/phone/04-nid.png"><img src="store/screenshots/android/phone/04-nid.png" alt="Fiche de nid" width="200"></a>
+  <a href="store/screenshots/android/phone/05-stats.png"><img src="store/screenshots/android/phone/05-stats.png" alt="Statistiques dans l'app" width="200"></a>
+  <br>
+  <sub>Captures de l'app avec le jeu de données fictif des stores, générées par <code>store/generate.sh</code> (<a href="store/README.md">store/</a>).</sub>
+</p>
+
+<p align="center">
   <img src="docs/assets/web-dashboard.png" alt="Tableau de bord du site d'analyse : tuiles de synthèse et carte des observations et des nids du Grand Est" width="860">
   <br>
   <sub>Capture d'une version antérieure du site d'analyse, avec le jeu de données fictif du parcours QA.</sub>
@@ -91,7 +102,7 @@ Busard cendré, busard Saint-Martin, busard des roseaux, busard pâle, et « bus
 
 | Plateforme | Canal | État |
 |---|---|---|
-| iOS | [App Store](https://apps.apple.com/fr/app/sauvbusard/id6850321501) | **publiée** |
+| iOS | [App Store](https://apps.apple.com/fr/app/sauvbusard/id6850321501) | **publiée** (fiche en ligne) |
 | iOS | TestFlight | préversions, sur invitation |
 | iOS | IPA des [releases GitHub](https://github.com/SauvBusard/sauvbusard/releases/latest), installée par [SideStore](docs/install/sidestore.md) | **disponible** |
 | Android | APK des [releases GitHub](https://github.com/SauvBusard/sauvbusard/releases/latest), mises à jour par [Obtainium](docs/install/obtainium.md) | **disponible** |
@@ -114,7 +125,7 @@ Chaque compte est validé par un administrateur avec la carte d'adhérent LPO, e
 Deux aides, pour les membres validés qui écrivent leurs requêtes avec un assistant IA :
 
 - **Le guide SQL** ([`docs/ai/sql-guide.md`](docs/ai/sql-guide.md)) décrit les sept tables, les codes, les règles métier, les pièges et vingt-sept requêtes DuckDB vérifiées à chaque modification. Il ne contient aucune donnée : le site le publie en `/llms.txt`, `/llms-full.txt` et `/ai/schema.json`, et sa page « Aide IA » (`/analyse/aide-ia`, réservée aux membres) le copie avec votre question.
-- **Le serveur MCP local** ([`mcp/`](mcp/), `sauvbusard-mcp`) branche Claude Code, Claude Desktop, OpenAI Codex CLI ou Mistral Vibe sur le snapshot : DuckDB en lecture seule sur votre machine, avec un jeton d'accès personnel (Compte > Sécurité > Jetons d'accès, révocable). Installation et configuration : [`docs/mcp.md`](docs/mcp.md) ; disponible à la première release `mcp-v*`, depuis un clone d'ici là.
+- **Le serveur MCP local** ([`mcp/`](mcp/), `sauvbusard-mcp`) branche Claude Code, Claude Desktop, OpenAI Codex CLI ou Mistral Vibe sur le snapshot : DuckDB en lecture seule sur votre machine, avec un jeton d'accès personnel (Compte > Sécurité > Jetons d'accès, révocable). Installation et configuration : [`docs/mcp.md`](docs/mcp.md) ; paquet publié dans les releases `mcp-v*` (dernière : 0.2.0), outils de modification disponibles avec un jeton autorisé à modifier.
 
 ## Vie privée
 
