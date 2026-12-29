@@ -70,6 +70,8 @@ class SyncStatusChip extends ConsumerWidget {
       qaKey: SyncChipKeys.syncNow,
       labelQaKey: collapsedOffline
           ? SyncChipKeys.offlineBanner
+          : phase == SyncPhase.failed
+          ? null
           : SyncChipKeys.syncStatus,
       badgeQaKey: SyncChipKeys.syncBadge,
     );
