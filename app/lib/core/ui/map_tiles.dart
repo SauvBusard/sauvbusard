@@ -81,6 +81,8 @@ class BusardTileLayer extends ConsumerWidget {
         tileProvider: CheckerTileProvider(basemap.index),
         urlTemplate: planUrl,
         userAgentPackageName: 'org.sauvbusard.app',
+        maxNativeZoom: basemap == Basemap.plan ? 19 : 18,
+        retinaMode: RetinaMode.isHighDensity(context),
       );
     }
     return TileLayer(

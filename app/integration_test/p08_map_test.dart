@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:sauvbusard/core/ui/map_tiles.dart' show Basemap;
@@ -242,6 +243,26 @@ void main() {
       await tapQa(tester, 'map.popup.close');
       await waitGone(tester, byQa('map.popup'));
       await waitFor(tester, byQa('map.layers.quick'));
+    });
+
+    await qaStep(tester, 'P08.16', 'Écran haute densité : tuiles retina', () async {
+      final logical = tester.view.physicalSize / tester.view.devicePixelRatio;
+      tester.view
+        ..devicePixelRatio = 2.6
+        ..physicalSize = logical * 2.6;
+      await tester.pump();
+      for (final basemap in [Basemap.ortho, Basemap.plan]) {
+        await tapQa(tester, 'map.layers.quick');
+        await waitFor(tester, find.byKey(ValueKey(basemap)));
+        final layer = tester.widget<TileLayer>(find.byKey(ValueKey(basemap)));
+        expect(layer.resolvedRetinaMode, RetinaMode.simulation);
+        expect(layer.maxNativeZoom + layer.zoomOffset, basemap == Basemap.plan ? 19 : 18);
+      }
+      tester.view
+        ..resetDevicePixelRatio()
+        ..resetPhysicalSize();
+      await tester.pump();
+      await waitFor(tester, byQa('map.view'));
     });
     qaFinish();
   });
