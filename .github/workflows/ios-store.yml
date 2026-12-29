@@ -60,6 +60,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       BUILD_NUMBER: ${{ inputs.build }}
       BUNDLE_GEMFILE: ${{ github.workspace }}/app/ios/fastlane/Gemfile
+      IOS_DIR: ${{ github.workspace }}/app/ios
       APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       APP_STORE_CONNECT_API_KEY_P8_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
