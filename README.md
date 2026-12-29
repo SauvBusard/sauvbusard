@@ -89,9 +89,9 @@ Le projet est mené avec **LPO Meurthe-et-Moselle, Meuse, Vosges** (association 
 </p>
 
 <p align="center">
-  <img src="docs/assets/web-dashboard.png" alt="Tableau de bord du site d'analyse : tuiles de synthèse et carte des observations et des nids du Grand Est" width="860">
+  <img src="docs/assets/web-dashboard.png" alt="Tableau de bord du site d'analyse : indicateurs de la saison, phénologie hebdomadaire et succès des nids par département" width="860">
   <br>
-  <sub>Capture d'une version antérieure du site d'analyse, avec le jeu de données fictif du parcours QA.</sub>
+  <sub>Capture du site d'analyse actuel (tableau de bord, bureau 1440 px), avec le jeu de données fictif du parcours QA.</sub>
 </p>
 
 ## Espèces suivies

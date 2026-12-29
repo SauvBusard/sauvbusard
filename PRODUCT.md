@@ -58,7 +58,7 @@ Outil propre à une association locale, construit avec elle autour du protocole 
 ## Evidence on Hand
 
 - Jeu de données fictif du parcours QA (pseudonymes, `@example.test`) ; captures QA dans `qa/artifacts/` après un passage de `qa/run.sh`.
-- Capture du tableau de bord : `docs/assets/web-dashboard.png` (version antérieure).
+- Capture du tableau de bord : `docs/assets/web-dashboard.png` (site actuel, jeu de données fictif du parcours QA).
 - Captures et textes des stores : `store/`.
 - Études : applications existantes (`docs/research/existing-apps.md`), audit de l'app (`docs/design/app.md` §0).
 - Aucun témoignage, chiffre d'usage ni bilan de nids protégés n'est disponible : ne pas en inventer. Aucune donnée réelle d'observation ne doit apparaître dans une maquette.

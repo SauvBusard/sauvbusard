@@ -37,4 +37,31 @@ platform :android do
       skip_upload_screenshots: true
     )
   end
+
+  lane :screenshots do
+    shots = File.expand_path("../../../store/screenshots/android", Dir.pwd)
+    Dir.mktmpdir do |dir|
+      images = File.join(dir, "fr-FR", "images")
+      {
+        "phone" => "phoneScreenshots",
+        "tablet7" => "sevenInchScreenshots",
+        "tablet10" => "tenInchScreenshots"
+      }.each do |source, target|
+        FileUtils.mkdir_p(File.join(images, target))
+        FileUtils.cp(Dir[File.join(shots, source, "*.png")].sort, File.join(images, target))
+      end
+      FileUtils.cp(File.join(shots, "feature-graphic.png"), File.join(images, "featureGraphic.png"))
+      FileUtils.cp(File.join(shots, "icon-512.png"), File.join(images, "icon.png"))
+      upload_to_play_store(
+        json_key_data: ENV.fetch("PLAY_SERVICE_ACCOUNT_JSON"),
+        track: ENV.fetch("PLAY_TRACK", "internal"),
+        metadata_path: dir,
+        skip_upload_aab: true,
+        skip_upload_apk: true,
+        skip_upload_metadata: true,
+        skip_upload_changelogs: true,
+        sync_image_upload: true
+      )
+    end
+  end
 end

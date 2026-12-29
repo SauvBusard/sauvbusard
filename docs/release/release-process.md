@@ -105,7 +105,7 @@ Résultat : artefacts `android-dist` et `ios-dist` sur la page de l'exécution ;
 - La CI `ci-ok` est verte sur `main`.
 - Les secrets et variables de `github.md` §7 sont présents.
 - Le travail « Version » refuse une version dont le tag existe ; le numéro de build suit la version.
-- `store/` à jour (textes, captures de `store/screenshots/`).
+- `store/` à jour (textes, captures de `store/screenshots/`), et captures envoyées aux stores par « Store — screenshots » (`store/README.md`, section « Captures »).
 - Le journal des versions (`app/lib/i18n/whatsNew_fr.i18n.json`) a une entrée pour cette release, au plus égale à la version publiée : la fenêtre « Nouveautés » de l'app n'affiche que les entrées dont la version est inférieure ou égale à celle de l'app installée. Si la release monte en `minor` ou `major`, renommer l'entrée à la version réellement publiée (`changelog.dart`, clés `v<X>_<Y>_<Z>` du JSON et étapes `news:` de la visite).
 - Les notes de version des stores viennent du journal : `store/check.sh` échoue si `android/fr-FR/changelogs/default.txt` ou `ios/fr-FR/release_notes.txt` s'en écartent (`cd app && dart run tool/store/release_notes.dart` les réécrit).
 
