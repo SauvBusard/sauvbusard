@@ -293,6 +293,7 @@ jobs:
             printf '%s\n' "${RELEASE_NOTES:0:500}" > "$GITHUB_WORKSPACE/store/android/fr-FR/changelogs/$BUILD_NUMBER.txt"
           fi
           bundle exec fastlane deploy
+          bundle exec fastlane screenshots
 
   ios:
     name: iOS
