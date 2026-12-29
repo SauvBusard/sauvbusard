@@ -73,6 +73,8 @@ Exigences relevées dans la documentation des stores en décembre 2026 (à revé
 
 Le contrôle des tailles et des canaux alpha est fait par `store/check.sh` (les captures sont écrites sans alpha).
 
+Envoi aux stores : les captures régénérées ne sont publiées nulle part tant qu'elles ne sont pas envoyées. Après chaque `store/generate.sh` mergé sur `main`, lancer « Store — screenshots » (Actions, `platforms=all`). Le workflow remplace toutes les captures brutes : Play (téléphone, tablettes 7 et 10 pouces, image de présentation, icône) par la lane `screenshots` de `app/android/fastlane`, et App Store (iPhone 6,9 et 6,5 pouces, iPad 13 pouces, sur la version en préparation) par celle de `app/ios/fastlane`. Côté Play, le compte de service doit avoir l'autorisation « Gérer la présence sur le Store » ; sans elle, Play répond 403.
+
 ## Règle : chaque changement visible met tout à jour
 
 Tout changement visible par les utilisateurs de l'app (écran, champ, règle, rôle, export) suit les mêmes étapes, dans la même pull request :

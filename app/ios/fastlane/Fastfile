@@ -115,4 +115,36 @@ platform :ios do
       force: true
     )
   end
+
+  lane :screenshots do
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ID"),
+      issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
+      key_content: ENV.fetch("APP_STORE_CONNECT_API_KEY_P8_BASE64"),
+      is_key_content_base64: true
+    )
+    shots = File.expand_path("../../store/screenshots/ios", ENV.fetch("IOS_DIR"))
+    Dir.mktmpdir do |dir|
+      locale = File.join(dir, "fr-FR")
+      FileUtils.mkdir_p(locale)
+      %w[iphone-6.9 iphone-6.5 ipad-13].each do |size|
+        Dir[File.join(shots, size, "*.png")].sort.each do |file|
+          FileUtils.cp(file, File.join(locale, "#{size}-#{File.basename(file)}"))
+        end
+      end
+      deliver(
+        api_key: api_key,
+        app_identifier: "org.sauvbusard.app",
+        platform: "ios",
+        screenshots_path: dir,
+        overwrite_screenshots: true,
+        skip_binary_upload: true,
+        skip_metadata: true,
+        skip_app_version_update: true,
+        submit_for_review: false,
+        run_precheck_before_submit: false,
+        force: true
+      )
+    end
+  end
 end

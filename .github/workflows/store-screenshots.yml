@@ -1,0 +1,73 @@
+name: Store — screenshots
+
+run-name: Store screenshots (${{ inputs.platforms }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Stores whose screenshots are replaced by store/screenshots
+        required: true
+        type: choice
+        options:
+          - all
+          - android
+          - ios
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-screenshots
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Google Play
+    if: ${{ github.ref == 'refs/heads/main' && inputs.platforms != 'ios' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/app/android/fastlane/Gemfile
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: ruby
+          bundler-cache: true
+
+      - name: Replace the Play screenshots and graphics
+        working-directory: app/android
+        run: bundle exec fastlane screenshots
+
+  ios:
+    name: App Store
+    if: ${{ github.ref == 'refs/heads/main' && inputs.platforms != 'android' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: release
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/app/ios/fastlane/Gemfile
+      IOS_DIR: ${{ github.workspace }}/app/ios
+      APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_API_KEY_P8_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: ruby
+          bundler-cache: true
+
+      - name: Replace the App Store screenshots
+        working-directory: app/ios
+        run: bundle exec fastlane screenshots
