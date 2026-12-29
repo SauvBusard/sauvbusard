@@ -88,25 +88,27 @@ platform :ios do
       is_key_content_base64: true
     )
     Dir.mktmpdir do |empty|
-      deliver(
-        api_key: api_key,
-        app_identifier: "org.sauvbusard.app",
-        platform: "ios",
-        app_version: ENV.fetch("VERSION"),
-        build_number: ENV.fetch("BUILD_NUMBER"),
-        metadata_path: empty,
-        release_notes: { "fr-FR" => release_notes },
-        skip_binary_upload: true,
-        screenshots_path: stage_screenshots(File.join(empty, "screenshots")),
-        overwrite_screenshots: true,
-        submit_for_review: true,
-        automatic_release: true,
-        reject_if_possible: true,
-        submission_information: { add_id_info_uses_idfa: false },
-        run_precheck_before_submit: false,
-        precheck_include_in_app_purchases: false,
-        force: true
-      )
+      Dir.mktmpdir do |shots|
+        deliver(
+          api_key: api_key,
+          app_identifier: "org.sauvbusard.app",
+          platform: "ios",
+          app_version: ENV.fetch("VERSION"),
+          build_number: ENV.fetch("BUILD_NUMBER"),
+          metadata_path: empty,
+          release_notes: { "fr-FR" => release_notes },
+          skip_binary_upload: true,
+          screenshots_path: stage_screenshots(shots),
+          overwrite_screenshots: true,
+          submit_for_review: true,
+          automatic_release: true,
+          reject_if_possible: true,
+          submission_information: { add_id_info_uses_idfa: false },
+          run_precheck_before_submit: false,
+          precheck_include_in_app_purchases: false,
+          force: true
+        )
+      end
     end
   end
 
