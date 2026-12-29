@@ -154,6 +154,14 @@ class _SbChoiceTilesState<T> extends State<SbChoiceTiles<T>> {
         painter.dispose();
         if (!fits) return false;
       }
+      final block = TextPainter(
+        text: TextSpan(text: choice.label, style: sb.text.label),
+        textDirection: direction,
+        textScaler: scaler,
+      )..layout(maxWidth: available > 0 ? available : 0);
+      final lines = block.computeLineMetrics().length;
+      block.dispose();
+      if (lines > 3) return false;
     }
     return true;
   }
@@ -289,7 +297,7 @@ class _SbChoiceTilesState<T> extends State<SbChoiceTiles<T>> {
                         choice.label,
                         style: sb.text.label.copyWith(color: choice.enabled ? fg : c.inkMuted),
                       ),
-                      if (choice.short != null && !compact)
+                      if (choice.short != null)
                         Text(
                           choice.short!,
                           style: sb.text.caption.copyWith(

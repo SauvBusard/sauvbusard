@@ -105,6 +105,7 @@ final List<Override> _store = [
   appDatabaseProvider.overrideWithValue(_db),
   syncAutoStartProvider.overrideWithValue(false),
   syncStatusProvider.overrideWith((ref) => Stream.value(0)),
+  syncRefusedProvider.overrideWith((ref) => Stream.value(0)),
 ];
 
 Override _upload(CardUploadState state) =>

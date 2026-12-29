@@ -70,6 +70,24 @@ class MapFiltersNotifier extends Notifier<MapFilters> {
     state = state.copyWith(period: MapPeriod.range, to: date);
   }
 
+  void clearFrom() {
+    state = state.copyWith(
+      period: state.to == null ? MapPeriod.all : MapPeriod.range,
+      from: null,
+    );
+  }
+
+  void clearTo() {
+    state = state.copyWith(
+      period: state.from == null ? MapPeriod.all : MapPeriod.range,
+      to: null,
+    );
+  }
+
+  void restore(MapFilters previous) {
+    state = previous.copyWith(basemap: state.basemap, sectors: state.sectors);
+  }
+
   void setBasemap(Basemap value) {
     _basemapChosen = true;
     state = state.copyWith(basemap: value);

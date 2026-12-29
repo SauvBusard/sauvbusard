@@ -347,7 +347,7 @@ class _SbStepperState extends State<SbStepper> {
 
   Widget _button(BuildContext context, {required bool plus}) {
     final sb = context.sb;
-    final size = widget.compact ? 40.0 : 56.0;
+    final size = widget.compact ? sb.target : 56.0;
     final value = widget.value;
     final enabled =
         value == null || (plus ? value < widget.max : value > widget.min);
@@ -411,23 +411,21 @@ class _SbStepperState extends State<SbStepper> {
         style: valueStyle,
         decoration: InputDecoration(
           isDense: true,
-          contentPadding: EdgeInsets.symmetric(vertical: widget.compact ? 8 : 10),
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
           errorText: null,
-          enabledBorder: widget.compact
-              ? InputBorder.none
-              : OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(SbRadius.s),
-                  borderSide: BorderSide(
-                    color: widget.errorText == null ? c.lineStrong : c.danger,
-                    width: sb.borderWidth,
-                  ),
-                ),
-          focusedBorder: widget.compact
-              ? InputBorder.none
-              : OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(SbRadius.s),
-                  borderSide: BorderSide(color: c.focus, width: 2),
-                ),
+          hintText: '—',
+          hintStyle: valueStyle.copyWith(color: c.inkMuted),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(SbRadius.s),
+            borderSide: BorderSide(
+              color: widget.errorText == null ? c.lineStrong : c.danger,
+              width: sb.borderWidth,
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(SbRadius.s),
+            borderSide: BorderSide(color: c.focus, width: 2),
+          ),
         ),
         onChanged: (text) {
           final parsed = int.tryParse(text);
@@ -443,13 +441,14 @@ class _SbStepperState extends State<SbStepper> {
         },
       ),
     );
-    final row = Row(
-      mainAxisSize: MainAxisSize.min,
+    final row = Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: widget.compact ? 8 : 12,
+      runSpacing: 8,
       children: [
         _button(context, plus: false),
-        SizedBox(width: widget.compact ? 4 : 12),
         sbQa(widget.qaKey, Semantics(label: widget.label, value: _text(widget.value), child: field)),
-        SizedBox(width: widget.compact ? 4 : 12),
         _button(context, plus: true),
       ],
     );
@@ -457,7 +456,7 @@ class _SbStepperState extends State<SbStepper> {
       crossAxisAlignment: CrossAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        FittedBox(fit: BoxFit.scaleDown, child: row),
+        row,
         if (widget.errorText != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -726,10 +725,7 @@ class SbPickerField extends StatelessWidget {
                         child: Text(
                           empty ? (placeholder ?? '') : value!,
                           style: empty
-                              ? sb.text.body.copyWith(
-                                  color: c.inkMuted,
-                                  fontStyle: FontStyle.italic,
-                                )
+                              ? sb.text.body.copyWith(color: c.inkMuted)
                               : sb.text.body,
                         ),
                       ),

@@ -3,7 +3,12 @@
   "detail_title": "Observation",
   "join_title": "Rejoindre",
   "not_found": "Observation introuvable",
-  "load_error": "Impossible de charger cette observation. Vérifiez la connexion puis réessayez.",
+  "not_found_message": "Elle n'existe plus ou a été supprimée.",
+  "load_error": "Impossible de charger l'observation",
+  "load_error_message": "Une erreur est survenue. Réessayez dans un instant.",
+  "load_offline_message": "Vous êtes hors ligne et cette observation n'est pas enregistrée sur ce téléphone.",
+  "media_hidden": "Photos et notes masquées",
+  "notes_under_review": "Notes en cours d'examen",
   "mine": {
     "today": "Aujourd'hui",
     "yesterday": "Hier",
@@ -12,7 +17,6 @@
     "filter_error": "En erreur",
     "filter_season": "Cette saison",
     "filters_label": "Filtrer les saisies",
-    "title_line": "$species · $sex · $count",
     "photos(plural)": {
       "one": "$n photo",
       "other": "$n photos"
@@ -33,7 +37,21 @@
     "filtered_empty_message": "Changez de filtre pour retrouver vos saisies.",
     "filtered_empty_action": "Tout afficher",
     "load_error": "Impossible d'afficher vos saisies",
-    "item_label": "$species, $sex, $count, $when, $state"
+    "item_label": "$title, $when, $state",
+    "waiting_photos(plural)": {
+      "one": "$n photo en attente d'envoi",
+      "other": "$n photos en attente d'envoi"
+    },
+    "waiting_videos(plural)": {
+      "one": "$n vidéo en attente d'envoi",
+      "other": "$n vidéos en attente d'envoi"
+    },
+    "unsent_banner(plural)": {
+      "one": "$n saisie sur le téléphone, pas encore envoyée",
+      "other": "$n saisies sur le téléphone, pas encore envoyées"
+    },
+    "send_now": "Envoyer maintenant",
+    "send_offline": "Hors ligne : l'envoi reprendra au retour du réseau"
   },
   "pending_sync": "En attente d'envoi",
   "sent": "Envoyée",
@@ -79,19 +97,31 @@
   "author_hidden": "Utilisateur masqué",
   "author_line": "$pseudonym",
   "author_open": "Voir le profil de $pseudonym",
-  "score": "Fiabilité $value (sur $votes votes)",
-  "score_none": "Pas encore de vote",
+  "votes_up_words(plural)": {
+    "one": "$n fiable",
+    "other": "$n fiables"
+  },
+  "votes_down_words(plural)": {
+    "one": "$n douteuse",
+    "other": "$n douteuses"
+  },
   "vote_up": "Fiable · $count",
   "vote_down": "Douteuse · $count",
   "vote_title": "Cette observation vous semble-t-elle fiable ?",
   "vote": {
-    "not_counted_hint": "Votre vote sera compté après 7 jours et 3 observations",
+    "not_counted_hint": "Votre vote comptera quand votre compte aura 7 jours et 3 observations.",
+    "saved": "Vote enregistré",
     "offline": "Hors ligne : voter nécessite une connexion",
     "own": "Vous ne pouvez pas voter sur vos propres observations",
     "limit": "Limite de votes atteinte pour aujourd'hui",
     "generic": "Vote impossible pour le moment"
   },
-  "duplicate_hint": "Doublon possible : $count saisie(s) proche(s) de la même espèce",
+  "duplicate_hint(plural)": {
+    "one": "Doublon possible : $n saisie proche de la même espèce",
+    "other": "Doublon possible : $n saisies proches de la même espèce"
+  },
+  "coordinates_copy": "Copier les coordonnées",
+  "coordinates_copied": "Coordonnées copiées",
   "menu": {
     "label": "Plus d'actions",
     "report": "Signaler",
@@ -123,7 +153,11 @@
     "counter": "$n / $total",
     "more": "Plus d'actions",
     "report": "Signaler",
-    "unavailable": "Photo indisponible"
+    "unavailable": "Photo indisponible",
+    "offline": "Photo indisponible hors ligne",
+    "retry": "Réessayer",
+    "loading": "Chargement de la photo",
+    "video_of": "Vidéo $n sur $total"
   },
   "player": {
     "close": "Fermer le lecteur",
@@ -133,7 +167,11 @@
     "pause": "Pause",
     "no_sound": "Sans son",
     "unavailable": "La lecture n'est pas disponible sur cet appareil",
-    "error": "Lecture impossible pour le moment",
-    "seek": "Position dans la vidéo"
+    "offline": "Vidéo non téléchargée : reconnectez-vous pour la lire",
+    "unreadable": "Lecture impossible : le fichier vidéo est illisible",
+    "error": "Lecture impossible : la vidéo n'est pas encore disponible",
+    "retry": "Réessayer",
+    "seek": "Position dans la vidéo",
+    "position_of": "$position sur $total"
   }
 }

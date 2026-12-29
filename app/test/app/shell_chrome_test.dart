@@ -9,6 +9,7 @@ import 'package:sauvbusard/core/sync/sync_engine.dart';
 import 'package:sauvbusard/core/ui/sync_queue_sheet.dart';
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/capture/capture_keys.dart';
+import 'package:sauvbusard/features/map/map_screen.dart';
 import 'package:sauvbusard/features/settings/settings_keys.dart';
 
 import '../support/feature_app.dart';
@@ -131,6 +132,26 @@ void main() {
       await disposeApp(tester);
     });
   }
+
+  testWidgets('offline on the map, the sync chip is the only signal and the map never shifts', (tester) async {
+    tester.view.physicalSize = const Size(420, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = FeatureApp(
+      db,
+      (options) async => (status: 404, body: <String, Object?>{}),
+      extra: [onlineProvider.overrideWith((ref) => Stream.value(false))],
+    );
+    await app.open(tester, '/map');
+
+    expect(find.byType(SbNotice), findsNothing);
+    expect(qa(ShellKeys.offlineBanner), findsOneWidget);
+    final top = tester.getTopLeft(find.byType(MapScreen)).dy;
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.byType(SbNotice), findsNothing);
+    expect(tester.getTopLeft(find.byType(MapScreen)).dy, top);
+    await disposeApp(tester);
+  });
 
   testWidgets('online, pushed screens show no banner', (tester) async {
     tester.view.physicalSize = const Size(420, 1000);

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/api/problem.dart';
 import '../../core/auth/session.dart';
 import '../../core/db/db_provider.dart';
 import '../../core/db/database.dart';
@@ -25,13 +26,17 @@ class JoinTarget {
     required this.lat,
     required this.lon,
     required this.species,
-    required this.observedAt,
+    this.observedAt,
+    this.seasonYear,
+    this.nest = false,
   });
 
   final double lat;
   final double lon;
   final String species;
-  final DateTime observedAt;
+  final DateTime? observedAt;
+  final int? seasonYear;
+  final bool nest;
 }
 
 final joinTargetProvider = FutureProvider.autoDispose
@@ -52,7 +57,43 @@ final joinTargetProvider = FutureProvider.autoDispose
             (d) => (d is String ? jsonDecode(d) : d) as Map<String, dynamic>,
           );
       return _fromJson(json);
-    });
+    }, retry: (_, _) => null);
+
+final joinNestTargetProvider = FutureProvider.autoDispose
+    .family<JoinTarget?, String>((ref, id) async {
+      final local = await ref.read(nestsDaoProvider).nestById(id);
+      if (local != null) {
+        return JoinTarget(
+          lat: local.lat,
+          lon: local.lon,
+          species: local.species,
+          seasonYear: local.seasonYear,
+          nest: true,
+        );
+      }
+      final db = ref.read(appDatabaseProvider);
+      final cached = await (db.select(
+        db.publicNestsCache,
+      )..where((c) => c.id.equals(id))).getSingleOrNull();
+      if (cached != null) {
+        return _nestFromJson(jsonDecode(cached.json) as Map<String, dynamic>);
+      }
+      final json = await ref
+          .read(apiClientProvider)
+          .get(
+            '/nests/$id',
+            (d) => (d is String ? jsonDecode(d) : d) as Map<String, dynamic>,
+          );
+      return _nestFromJson(json);
+    }, retry: (_, _) => null);
+
+JoinTarget _nestFromJson(Map<String, dynamic> json) => JoinTarget(
+  lat: (json['lat'] as num).toDouble(),
+  lon: (json['lon'] as num).toDouble(),
+  species: json['species'] as String? ?? 'unknown',
+  seasonYear: (json['season_year'] as num?)?.toInt(),
+  nest: true,
+);
 
 JoinTarget _fromRow(Observation o) => JoinTarget(
   lat: o.lat,
@@ -80,9 +121,10 @@ Uri externalNavigationUri(double lat, double lon, TargetPlatform platform) {
 }
 
 class JoinScreen extends ConsumerStatefulWidget {
-  const JoinScreen({super.key, required this.id});
+  const JoinScreen({super.key, required this.id, this.nest = false});
 
   final String id;
+  final bool nest;
 
   @override
   ConsumerState<JoinScreen> createState() => _JoinScreenState();
@@ -91,6 +133,7 @@ class JoinScreen extends ConsumerStatefulWidget {
 class _JoinScreenState extends ConsumerState<JoinScreen> {
   GeoFix? _fix;
   bool _permissionDenied = false;
+  bool _locating = true;
   StreamSubscription<GeoFix>? _sub;
 
   @override
@@ -100,15 +143,37 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
   }
 
   Future<void> _start() async {
+    await _sub?.cancel();
+    _sub = null;
+    if (mounted) {
+      setState(() {
+        _permissionDenied = false;
+        _locating = true;
+      });
+    }
     final service = ref.read(locationServiceProvider);
     if (await service.ensurePermission() != LocationPermissionState.granted) {
-      if (mounted) setState(() => _permissionDenied = true);
+      if (mounted) {
+        setState(() {
+          _permissionDenied = true;
+          _locating = false;
+        });
+      }
       return;
     }
     final first = await service.current();
-    if (mounted && first != null) setState(() => _fix = first);
+    if (!mounted) return;
+    setState(() {
+      if (first != null) _fix = first;
+      _locating = first == null;
+    });
     _sub = service.watch().listen((fix) {
-      if (mounted) setState(() => _fix = fix);
+      if (mounted) {
+        setState(() {
+          _fix = fix;
+          _locating = false;
+        });
+      }
     });
   }
 
@@ -146,7 +211,10 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final target = ref.watch(joinTargetProvider(widget.id));
+    final provider = widget.nest
+        ? joinNestTargetProvider(widget.id)
+        : joinTargetProvider(widget.id);
+    final target = ref.watch(provider);
     final data = target.value;
     final ready = data != null;
     return QaId(
@@ -166,25 +234,35 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                 padding: EdgeInsets.all(16),
                 child: SbSkeleton(kind: SbSkeletonKind.card),
               ),
-              error: (_, _) => Padding(
+              error: (error, _) => Padding(
                 padding: const EdgeInsets.all(16),
                 child: SbErrorState(
-                  title: t.common.error_generic,
+                  title: error is ApiException && error.isNetwork
+                      ? t.common.error_network
+                      : t.common.error_generic,
                   retryLabel: t.common.retry,
-                  onRetry: () => ref.invalidate(joinTargetProvider(widget.id)),
+                  retryQaKey: MapKeys.joinRetry,
+                  onRetry: () => ref.invalidate(provider),
                 ),
               ),
               data: (data) {
                 if (data == null) {
                   return SbEmptyState(
                     icon: Icons.search_off_rounded,
-                    title: t.map.join.not_found,
+                    title: widget.nest
+                        ? t.map.join.not_found_nest
+                        : t.map.join.not_found,
+                    actionLabel: t.map.join.back_to_map,
+                    actionQaKey: MapKeys.joinBackToMap,
+                    onAction: () => context.go('/map'),
                   );
                 }
                 return _Compass(
                   target: data,
                   fix: _fix,
                   permissionDenied: _permissionDenied,
+                  locating: _locating,
+                  onRetryPosition: _start,
                 );
               },
             ),
@@ -210,11 +288,15 @@ class _Compass extends StatelessWidget {
     required this.target,
     required this.fix,
     required this.permissionDenied,
+    required this.locating,
+    required this.onRetryPosition,
   });
 
   final JoinTarget target;
   final GeoFix? fix;
   final bool permissionDenied;
+  final bool locating;
+  final VoidCallback onRetryPosition;
 
   @override
   Widget build(BuildContext context) {
@@ -236,22 +318,47 @@ class _Compass extends StatelessWidget {
             SbSpeciesBadge(species: target.species, size: 36),
             const SizedBox(height: 8),
             Text(
-              speciesLabel(target.species),
+              target.nest
+                  ? '${t.map.popup.nest} · ${speciesLabel(target.species)}'
+                  : speciesLabel(target.species),
               style: sb.text.titleSmall,
               textAlign: TextAlign.center,
             ),
-            Text(
-              SbFormat.longDate(target.observedAt.toLocal()),
-              style: sb.text.bodySmall.copyWith(color: c.inkMuted),
-            ),
+            if (target.observedAt != null)
+              Text(
+                SbFormat.dateTime(target.observedAt!.toLocal()),
+                style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+              )
+            else if (target.seasonYear != null)
+              Text(
+                t.map.popup.season(year: target.seasonYear!),
+                style: sb.text.bodySmall.copyWith(color: c.inkMuted),
+              ),
             const SizedBox(height: 24),
-            if (distance == null || bearing == null)
+            if (distance == null || bearing == null) ...[
+              if (locating && !permissionDenied)
+                const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+              if (locating && !permissionDenied) const SizedBox(height: 12),
               Text(
                 permissionDenied ? t.map.join.no_position : t.map.join.locating,
                 textAlign: TextAlign.center,
                 style: sb.text.body.copyWith(color: c.inkMuted),
-              )
-            else ...[
+              ),
+              if (permissionDenied || !locating) ...[
+                const SizedBox(height: 12),
+                SbButton(
+                  qaKey: MapKeys.joinRetryPosition,
+                  label: t.map.join.retry_position,
+                  kind: SbButtonKind.tonal,
+                  leading: const Icon(Icons.refresh_rounded),
+                  onPressed: onRetryPosition,
+                ),
+              ],
+            ] else ...[
               QaId(
                 MapKeys.joinBearing,
                 child: Semantics(

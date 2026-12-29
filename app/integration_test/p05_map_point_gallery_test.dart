@@ -93,7 +93,7 @@ void main() {
       await tapQa(tester, 'mine.item.$id');
       await waitFor(tester, byQa('obs_detail.screen'));
       await expectTextIn(tester, 'obs_detail.location_source', contains('carte'));
-      await waitFor(tester, byQa('obs_detail.photo.0'));
+      await revealQa(tester, 'obs_detail.photo.0');
       expect(byQa('obs_detail.photo.1'), findsNothing);
     });
     qaFinish();

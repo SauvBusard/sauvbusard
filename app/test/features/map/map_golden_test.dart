@@ -22,12 +22,14 @@ class _State {
     this.scenario, {
     this.prepare,
     this.scales = const [1.0],
+    this.modes = SbMode.values,
   });
 
   final String name;
   final MapScenario scenario;
   final _Prepare? prepare;
   final List<double> scales;
+  final List<SbMode> modes;
 }
 
 Future<void> _tap(WidgetTester tester, String key) async {
@@ -61,6 +63,11 @@ final _states = [
     'offline_empty',
     MapScenario(data: MapData(fromCache: true), online: false),
   ),
+  _State(
+    'dense',
+    MapScenario(data: denseData()),
+    modes: const [SbMode.light, SbMode.sun],
+  ),
   const _State('empty', MapScenario(data: MapData())),
   const _State('loading', MapScenario(data: MapData(), loading: true)),
 ];
@@ -69,7 +76,7 @@ void main() {
   setUpAll(loadBundledFonts);
 
   for (final state in _states) {
-    for (final mode in SbMode.values) {
+    for (final mode in state.modes) {
       for (final scale in state.scales) {
         final name =
             'map_${state.name}_${mode.name}_x${scale.toStringAsFixed(0)}';

@@ -35,6 +35,10 @@ final class SbColors {
     required this.scrim,
     required this.inverseSurface,
     required this.onInverseSurface,
+    required this.mediaBackdrop,
+    required this.mediaScrim,
+    required this.onMedia,
+    required this.mediaTrack,
   });
 
   final Color background;
@@ -69,6 +73,10 @@ final class SbColors {
   final Color scrim;
   final Color inverseSurface;
   final Color onInverseSurface;
+  final Color mediaBackdrop;
+  final Color mediaScrim;
+  final Color onMedia;
+  final Color mediaTrack;
 
   static const light = SbColors(
     background: Color(0xFFFBF6E6),
@@ -103,6 +111,10 @@ final class SbColors {
     scrim: Color(0x660F1A21),
     inverseSurface: Color(0xFF0F1A21),
     onInverseSurface: Color(0xFFFFFFFF),
+    mediaBackdrop: Color(0xFF000000),
+    mediaScrim: Color(0x99000000),
+    onMedia: Color(0xFFFFFFFF),
+    mediaTrack: Color(0x66FFFFFF),
   );
 
   static const dark = SbColors(
@@ -138,6 +150,10 @@ final class SbColors {
     scrim: Color(0x99000000),
     inverseSurface: Color(0xFFF4EEDC),
     onInverseSurface: Color(0xFF0F1A21),
+    mediaBackdrop: Color(0xFF000000),
+    mediaScrim: Color(0x99000000),
+    onMedia: Color(0xFFFFFFFF),
+    mediaTrack: Color(0x66FFFFFF),
   );
 
   static const sun = SbColors(
@@ -173,6 +189,10 @@ final class SbColors {
     scrim: Color(0x990F1A21),
     inverseSurface: Color(0xFF000000),
     onInverseSurface: Color(0xFFFFFFFF),
+    mediaBackdrop: Color(0xFF000000),
+    mediaScrim: Color(0xCC000000),
+    onMedia: Color(0xFFFFFFFF),
+    mediaTrack: Color(0xB3FFFFFF),
   );
 
   static SbColors lerp(SbColors a, SbColors b, double t) => SbColors(
@@ -208,6 +228,10 @@ final class SbColors {
     scrim: Color.lerp(a.scrim, b.scrim, t)!,
     inverseSurface: Color.lerp(a.inverseSurface, b.inverseSurface, t)!,
     onInverseSurface: Color.lerp(a.onInverseSurface, b.onInverseSurface, t)!,
+    mediaBackdrop: Color.lerp(a.mediaBackdrop, b.mediaBackdrop, t)!,
+    mediaScrim: Color.lerp(a.mediaScrim, b.mediaScrim, t)!,
+    onMedia: Color.lerp(a.onMedia, b.onMedia, t)!,
+    mediaTrack: Color.lerp(a.mediaTrack, b.mediaTrack, t)!,
   );
 }
 

@@ -94,6 +94,7 @@ void main() {
       await tapQa(tester, 'obs_detail.video.0.play');
       await waitFor(tester, byQa('video_player.screen'));
       await waitFor(tester, byQa('video_player.toggle'));
+      expect(find.text('Vidéo 1 sur 1'), findsOneWidget);
     });
 
     await qaStep(tester, 'P24.08', 'Fermer le lecteur', () async {

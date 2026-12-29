@@ -21,6 +21,7 @@ class FormText extends StatefulWidget {
     this.helper,
     this.errorText,
     this.helpId,
+    this.upperCase = false,
   });
 
   final String qaKey;
@@ -31,6 +32,7 @@ class FormText extends StatefulWidget {
   final bool number;
   final int maxLines;
   final bool mono;
+  final bool upperCase;
   final String? helper;
   final String? errorText;
 
@@ -84,7 +86,15 @@ class _FormTextState extends State<FormText> {
       keyboardType: w.number
           ? TextInputType.number
           : (w.maxLines > 1 ? TextInputType.multiline : TextInputType.text),
-      inputFormatters: w.number ? [FilteringTextInputFormatter.digitsOnly] : null,
+      inputFormatters: w.number
+          ? [FilteringTextInputFormatter.digitsOnly]
+          : w.upperCase
+          ? [
+              TextInputFormatter.withFunction(
+                (_, next) => next.copyWith(text: next.text.toUpperCase()),
+              ),
+            ]
+          : null,
       onChanged: (v) {
         _typed = true;
         w.onChanged(v);
@@ -101,6 +111,9 @@ class FormDate extends ConsumerWidget {
     required this.value,
     required this.onChanged,
     this.helpId,
+    this.allowFuture = true,
+    this.isDefault = false,
+    this.errorText,
   });
 
   final String qaKey;
@@ -108,6 +121,9 @@ class FormDate extends ConsumerWidget {
   final String? value;
   final ValueChanged<String?> onChanged;
   final String? helpId;
+  final bool allowFuture;
+  final bool isDefault;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -119,19 +135,26 @@ class FormDate extends ConsumerWidget {
     return SbPickerField(
       qaKey: qaKey,
       label: label,
-      value: parsed == null ? null : SbFormat.date(parsed),
+      value: parsed == null
+          ? null
+          : isDefault
+              ? '${SbFormat.date(parsed)} (${t.capture.default_value})'
+              : SbFormat.date(parsed),
+      errorText: errorText,
       placeholder: t.nests.form_ui.date_unset,
       leading: const Icon(Icons.event_rounded),
       clearLabel: t.nests.fields.date_clear,
       onClear: () => onChanged(null),
       onTap: () async {
         final now = ref.read(clockProvider).now();
+        final today = DateTime(now.year, now.month, now.day);
+        final last = allowFuture ? DateTime(now.year + 2, 12, 31) : today;
+        final start = parsed ?? today;
         final picked = await showDatePicker(
           context: context,
-          initialDate: parsed ?? now,
+          initialDate: start.isAfter(last) ? last : start,
           firstDate: DateTime(1990),
-          lastDate: DateTime(now.year + 2, 12, 31),
-          initialEntryMode: DatePickerEntryMode.input,
+          lastDate: last,
           helpText: label,
         );
         if (picked != null) onChanged(SbFormat.isoDate(picked));
@@ -205,15 +228,6 @@ class FormCount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final help = helpId;
-    if (help == null) return _line(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [_line(context), FieldHelpText(fieldId: help)],
-    );
-  }
-
-  Widget _line(BuildContext context) {
     final sb = context.sb;
     final stepper = SbStepper(
       qaKey: qaKey,
@@ -227,49 +241,84 @@ class FormCount extends StatelessWidget {
       onCleared: () => onChanged(''),
     );
     final help = helpId;
-    final text = help == null
-        ? Text(label, style: sb.text.body)
-        : Row(
-            children: [
-              Flexible(child: Text(label, style: sb.text.body)),
-              FieldHelpButton(qaKey: qaKey, fieldId: help),
-            ],
-          );
+    final helpButton = help == null
+        ? null
+        : FieldHelpButton(qaKey: qaKey, fieldId: help);
+    final text = Text(label, style: sb.text.label.copyWith(color: sb.colors.ink));
     final Widget line = sbTextScale(context) > 1.4
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [text, const SizedBox(height: 4), stepper],
+            children: [
+              if (helpButton == null)
+                text
+              else
+                Row(
+                  children: [Expanded(child: text), helpButton],
+                ),
+              const SizedBox(height: 4),
+              stepper,
+            ],
           )
         : Row(
             children: [
               Expanded(child: text),
               const SizedBox(width: 12),
               stepper,
+              ?helpButton,
             ],
           );
     final note = warning;
-    if (note == null) return line;
+    if (note == null && help == null) return line;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         line,
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: sbQa(
-            '$qaKey.warning',
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.warning_amber_rounded, size: 16, color: sb.colors.warning),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(note, style: sb.text.caption.copyWith(color: sb.colors.ink)),
+        if (help != null) FieldHelpText(fieldId: help),
+        if (note != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: FormWarning(qaKey: '$qaKey.warning', message: note),
+          ),
+      ],
+    );
+  }
+}
+
+class FormWarning extends StatelessWidget {
+  const FormWarning({super.key, required this.qaKey, required this.message});
+
+  final String qaKey;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final sb = context.sb;
+    final c = sb.colors;
+    return sbQa(
+      qaKey,
+      Semantics(
+        liveRegion: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: c.warningContainer,
+            borderRadius: BorderRadius.circular(SbRadius.s),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.warning_amber_rounded, size: 20, color: c.warning),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: sb.text.bodySmall.copyWith(color: c.onWarningContainer),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -285,8 +334,10 @@ class FormPick<T> extends StatelessWidget {
     this.enabled = true,
     this.emptyLabel,
     this.helpId,
+    this.isDefault = false,
   });
 
+  final bool isDefault;
   final String qaKey;
   final String label;
   final T value;
@@ -315,7 +366,11 @@ class FormPick<T> extends StatelessWidget {
       qaKey: qaKey,
       label: label,
       enabled: enabled,
-      value: unset ? null : current!.label,
+      value: unset
+          ? null
+          : isDefault
+          ? '${current!.label} (${t.capture.default_value})'
+          : current!.label,
       placeholder: emptyLabel ?? t.nests.form_ui.date_unset,
       onTap: () async {
         final picked = await showSbOptionSheet<T>(
@@ -343,8 +398,15 @@ class FormChoice<T> extends StatelessWidget {
     this.perRow,
     this.tiles = false,
     this.helpId,
+    this.isDefault = false,
+    this.moreChoices = const [],
+    this.moreLabel,
+    this.moreQaKey,
   });
 
+  final List<SbChoice<T>> moreChoices;
+  final String? moreLabel;
+  final String? moreQaKey;
   final String qaKey;
   final String label;
   final T value;
@@ -353,11 +415,12 @@ class FormChoice<T> extends StatelessWidget {
   final int? perRow;
   final bool tiles;
   final String? helpId;
+  final bool isDefault;
 
   @override
   Widget build(BuildContext context) {
     String? current;
-    for (final c in choices) {
+    for (final c in [...choices, ...moreChoices]) {
       if (c.value == value) current = c.label;
     }
     return Column(
@@ -378,9 +441,14 @@ class FormChoice<T> extends StatelessWidget {
             qaKey: qaKey,
             groupLabel: label,
             choices: choices,
+            moreChoices: moreChoices,
+            moreLabel: moreLabel,
+            moreQaKey: moreQaKey,
             value: value,
             columns: perRow ?? 2,
             onChanged: onChanged,
+            isDefault: isDefault,
+            defaultLabel: t.capture.default_value,
           )
         else
           SbSegmented<T>(
@@ -390,6 +458,8 @@ class FormChoice<T> extends StatelessWidget {
             value: value,
             perRow: perRow,
             onChanged: onChanged,
+            isDefault: isDefault,
+            defaultLabel: t.capture.default_value,
           ),
         if (helpId != null) FieldHelpText(fieldId: helpId!),
       ],

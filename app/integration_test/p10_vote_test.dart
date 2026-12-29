@@ -7,10 +7,6 @@ import 'support/qa_step.dart';
 int count(WidgetTester tester, String key) =>
     int.parse(RegExp(r'·\s*(\d+)').firstMatch(textIn(tester, key))!.group(1)!);
 
-double score(WidgetTester tester) => double.parse(
-  RegExp(r'(\d+,\d+)').firstMatch(textIn(tester, 'obs_detail.score'))!.group(1)!.replaceAll(',', '.'),
-);
-
 bool active(WidgetTester tester, String key) => isActive(tester, key);
 
 Future<void> waitCount(WidgetTester tester, String key, int expected) async {
@@ -34,20 +30,17 @@ void main() {
     await loginAs(tester, 'obs_alice');
     late int up0;
     late int down0;
-    late double score0;
-    late double scoreUp;
 
     await qaStep(tester, 'P10.01', 'Alice vote « Fiable »', () async {
       await openObservationFromMap(tester, target, at);
       await revealQa(tester, 'obs_detail.vote_up');
       up0 = count(tester, 'obs_detail.vote_up');
       down0 = count(tester, 'obs_detail.vote_down');
-      score0 = score(tester);
       await tapQa(tester, 'obs_detail.vote_up');
       await waitCount(tester, 'obs_detail.vote_up', up0 + 1);
       expect(active(tester, 'obs_detail.vote_up'), isTrue);
-      scoreUp = score(tester);
-      expect(scoreUp, isNot(score0));
+      await expectTextIn(tester, 'obs_detail.score', contains('${up0 + 1} fiable'));
+      expect(textIn(tester, 'obs_detail.score'), isNot(contains('Fiabilité')));
     });
 
     await qaStep(tester, 'P10.02', 'Alice vote « Douteuse »', () async {
@@ -56,7 +49,7 @@ void main() {
       expect(active(tester, 'obs_detail.vote_down'), isTrue);
       expect(active(tester, 'obs_detail.vote_up'), isFalse);
       expect(count(tester, 'obs_detail.vote_up'), up0);
-      expect(score(tester), lessThan(scoreUp));
+      await expectTextIn(tester, 'obs_detail.score', contains('${down0 + 1} douteuse'));
     });
 
     await qaStep(tester, 'P10.03', 'Réappuyer « Douteuse »', () async {
@@ -80,7 +73,7 @@ void main() {
       await openObservationFromMap(tester, target, at);
       await tapQa(tester, 'obs_detail.vote_up');
       await waitFor(tester, byQa('vote.not_counted_hint'));
-      await expectTextIn(tester, 'vote.not_counted_hint', contains('Votre vote sera compté après 7 jours et 3 observations'),
+      await expectTextIn(tester, 'vote.not_counted_hint', contains('Votre vote comptera quand votre compte aura 7 jours et 3 observations.'),
       );
       expect(count(tester, 'obs_detail.vote_up'), up0);
     });

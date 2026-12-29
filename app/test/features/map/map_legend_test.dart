@@ -1,10 +1,14 @@
 import 'package:flutter/semantics.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sauvbusard/core/reference/codes.dart' as codes;
 import 'package:sauvbusard/core/ui/ui.dart';
 import 'package:sauvbusard/features/map/map_keys.dart';
 import 'package:sauvbusard/features/map/map_legend.dart';
+import 'package:sauvbusard/features/map/map_markers.dart';
+import 'package:sauvbusard/features/map/map_providers.dart';
 
 import '../../core/ui/ui_test_support.dart';
 import 'map_golden_support.dart';
@@ -27,6 +31,13 @@ Future<void> _open(
   await settle(tester);
   expect(qa(MapKeys.legendPanel), findsOneWidget);
   expect(qa(MapKeys.legendToggle), findsNothing);
+}
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  await tester.ensureVisible(qa(key));
+  await tester.pump();
+  await tester.tap(qa(key));
+  await settle(tester);
 }
 
 Future<void> _dispose(WidgetTester tester) async {
@@ -65,10 +76,10 @@ void main() {
           .first,
     );
     for (final text in [
-      'Observation : le rapace vu',
-      'Nid : une coupe de nid',
-      'Point jaune',
-      'Cercle pointillé',
+      'Observation : rapace de l',
+      'Nid : coupe',
+      'Étoile : votre saisie',
+      'Contour pointillé',
     ]) {
       expect(
         find.descendant(of: symbols, matching: find.textContaining(text)),
@@ -79,22 +90,182 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('the symbols come before the period and filters', (tester) async {
+    await _open(tester);
+    final symbols = tester.getTopLeft(qa(MapKeys.legendSymbols)).dy;
+    expect(symbols, lessThan(tester.getTopLeft(qa(MapKeys.periodAll)).dy));
+    expect(
+      symbols,
+      lessThan(tester.getTopLeft(qa(MapKeys.layerSpecies('pygargus'))).dy),
+    );
+    final own = find.descendant(
+      of: qa(MapKeys.legendSymbols),
+      matching: find.byWidgetPredicate((w) => w is SbMapGlyph && w.own),
+    );
+    expect(own, findsOneWidget);
+    expect(tester.widget<SbMapGlyph>(own).size, markerGlyph);
+    await _dispose(tester);
+  });
+
+  testWidgets('reset is disabled without filters, then resets and undoes', (
+    tester,
+  ) async {
+    await _open(tester);
+    SbButton reset() => tester.widget<SbButton>(
+      find.byWidgetPredicate(
+        (w) => w is SbButton && w.qaKey == MapKeys.filterReset,
+      ),
+    );
+    expect(reset().onPressed, isNull);
+    await _tap(tester, MapKeys.layerSpecies('pygargus'));
+    expect(reset().onPressed, isNotNull);
+    expect(find.textContaining('1 masqué'), findsOneWidget);
+    await _tap(tester, MapKeys.filterReset);
+    expect(reset().onPressed, isNull);
+    expect(find.text('Filtres réinitialisés'), findsOneWidget);
+    await tester.tap(find.text('Annuler'));
+    await settle(tester);
+    expect(reset().onPressed, isNotNull);
+    await _dispose(tester);
+  });
+
+  testWidgets('a hidden species keeps its text and shows an eye-off icon', (
+    tester,
+  ) async {
+    await _open(tester);
+    final chip = qa(MapKeys.layerSpecies('pygargus'));
+    expect(
+      find.descendant(
+        of: chip,
+        matching: find.byIcon(Icons.visibility_off_rounded),
+      ),
+      findsNothing,
+    );
+    await _tap(tester, MapKeys.layerSpecies('pygargus'));
+    expect(
+      find.descendant(
+        of: chip,
+        matching: find.byIcon(Icons.visibility_off_rounded),
+      ),
+      findsOneWidget,
+    );
+    await _dispose(tester);
+  });
+
+  testWidgets('dates are revealed on demand and each one clears alone', (
+    tester,
+  ) async {
+    await _open(tester);
+    expect(qa(MapKeys.dateFrom), findsNothing);
+    await _tap(tester, MapKeys.datesToggle);
+    expect(qa(MapKeys.dateFrom), findsOneWidget);
+    expect(qa(MapKeys.dateFromClear), findsNothing);
+    final container = ProviderScope.containerOf(
+      tester.element(qa(MapKeys.legendPanel)),
+    );
+    final notifier = container.read(mapFiltersProvider.notifier);
+    notifier.setFrom(DateTime(2026, 6, 1));
+    notifier.setTo(DateTime(2026, 6, 30));
+    await settle(tester);
+    expect(find.text('Du 01/06/2026'), findsOneWidget);
+    final size = tester.getSize(qa(MapKeys.dateFromClear));
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+    await _tap(tester, MapKeys.dateFromClear);
+    expect(container.read(mapFiltersProvider).from, isNull);
+    expect(container.read(mapFiltersProvider).to, isNotNull);
+    await _tap(tester, MapKeys.dateToClear);
+    expect(container.read(mapFiltersProvider).hasLayerFilters, isFalse);
+    await _dispose(tester);
+  });
+
+  testWidgets('the pill shows the active count and what is hidden', (
+    tester,
+  ) async {
+    await _open(tester);
+    await _tap(tester, MapKeys.layerSpecies('pygargus'));
+    await tester.tap(qa(MapKeys.legendClose));
+    await settle(tester);
+    final pill = qa(MapKeys.legendToggle);
+    expect(
+      find.descendant(of: pill, matching: find.text('Filtres · 1 actif')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: pill,
+        matching: find.textContaining('Busard cendré masqué'),
+      ),
+      findsOneWidget,
+    );
+    await _dispose(tester);
+  });
+
+  testWidgets('the pill says loading before the first data', (tester) async {
+    final db = memoryDatabase();
+    addTearDown(db.close);
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      mapApp(SbMode.light, 1, const MapScenario(loading: true), db: db),
+    );
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: qa(MapKeys.legendToggle),
+        matching: find.textContaining('Chargement…'),
+      ),
+      findsOneWidget,
+    );
+    await _dispose(tester);
+  });
+
+  testWidgets('large text keeps the unit in the pill', (tester) async {
+    final db = memoryDatabase();
+    addTearDown(db.close);
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      mapApp(SbMode.light, 1.6, const MapScenario(), db: db),
+    );
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: qa(MapKeys.legendToggle),
+        matching: find.textContaining(' obs. · '),
+      ),
+      findsOneWidget,
+    );
+    await _dispose(tester);
+  });
+
   testWidgets('filter tiles draw the pictogram of the map', (tester) async {
     await _open(tester);
     final scrollable = find
-        .descendant(of: qa(MapKeys.legendPanel), matching: find.byType(Scrollable))
+        .descendant(
+          of: qa(MapKeys.legendPanel),
+          matching: find.byType(Scrollable),
+        )
         .first;
     for (final code in codes.species) {
       final tile = qa(MapKeys.layerSpecies(code));
       await tester.scrollUntilVisible(tile, 200, scrollable: scrollable);
-      final badge = find.descendant(of: tile, matching: find.byType(SbMapGlyph));
+      final badge = find.descendant(
+        of: tile,
+        matching: find.byType(SbMapGlyph),
+      );
       expect(badge, findsOneWidget, reason: code);
       expect(tester.widget<SbMapGlyph>(badge).species, code);
     }
     for (final status in codes.nestStatuses) {
       final tile = qa(MapKeys.layerNestStatus(status));
       await tester.scrollUntilVisible(tile, 200, scrollable: scrollable);
-      final badge = find.descendant(of: tile, matching: find.byType(SbMapGlyph));
+      final badge = find.descendant(
+        of: tile,
+        matching: find.byType(SbMapGlyph),
+      );
       expect(badge, findsOneWidget, reason: status);
       expect(tester.widget<SbMapGlyph>(badge).nestStatus, status);
     }
@@ -125,11 +296,7 @@ void main() {
     tester,
   ) async {
     await _open(tester);
-    await tester.fling(
-      qa(MapKeys.layerSpecies('pygargus')),
-      const Offset(0, 400),
-      2000,
-    );
+    await tester.fling(qa(MapKeys.legendSymbols), const Offset(0, 400), 2000);
     await settle(tester);
     expect(qa(MapKeys.legendPanel), findsNothing);
     await _dispose(tester);
@@ -167,8 +334,7 @@ void main() {
     tester,
   ) async {
     await _open(tester);
-    await tester.tap(qa(MapKeys.layerSpecies('pygargus')));
-    await settle(tester);
+    await _tap(tester, MapKeys.layerSpecies('pygargus'));
     await tester.tap(qa(MapKeys.legendClose));
     await settle(tester);
     expect(qa(MapKeys.legendPanel), findsNothing);

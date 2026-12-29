@@ -17,11 +17,8 @@ void main() {
     await qaStep(tester, 'P06.01', 'Couper le réseau', () async {
       await expectTextIn(tester, 'map.count', matches(RegExp(r'\d{3}')));
       await setOnline(tester, false);
-      await expectTextIn(
-        tester,
-        'shell.offline_banner',
-        contains('Hors ligne – vos saisies seront envoyées plus tard'),
-      );
+      await expectTextIn(tester, 'shell.offline_banner', contains('Hors ligne'));
+      expect(find.text('Hors ligne – vos saisies seront envoyées plus tard'), findsNothing);
     });
 
     await qaStep(tester, 'P06.02', 'Créer 2 observations', () async {
@@ -39,6 +36,8 @@ void main() {
       await waitGone(tester, byQa('mine.item.$second'));
       await revealQa(tester, 'mine.item.$first');
       expect(pendingCount(tester), greaterThanOrEqualTo(1));
+      await expectTextIn(tester, 'mine.unsent_banner', contains('pas encore envoyée'));
+      await expectTextIn(tester, 'mine.item.$first', contains("En attente d'envoi"));
     });
 
     await qaStep(tester, 'P06.04', 'Carte communautaire en cache', () async {
@@ -51,6 +50,7 @@ void main() {
       await setOnline(tester, true);
       await waitGone(tester, byQa('shell.offline_banner'));
       await expectPending(tester, 0, timeout: const Duration(seconds: 15) * (qaWait().inSeconds ~/ 10));
+      await waitGone(tester, byQa('mine.unsent_banner'));
     });
 
     await qaStep(tester, 'P06.06', 'Vérifier via l\'API', () async {

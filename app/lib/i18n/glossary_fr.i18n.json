@@ -21,7 +21,7 @@
     "sheet_type": "« Nid » dès que vous avez vu au moins un œuf ou un poussin. Sinon « Couple cantonné » : un couple reste sur le même secteur (parades, apports de proies), mais aucun œuf ni poussin n'a été vu.",
     "nest_type": "D'où viennent les poussins suivis sur cette fiche. Dans presque tous les cas : « Nid naturel ».",
     "habitat": "Culture ou milieu dans lequel le nid est installé : blé, orge, prairie, friche…",
-    "local_code": "Repère libre, choisi par le responsable de secteur pour retrouver ses nids (ex. « BC-12 »). Facultatif.",
+    "local_code": "Repère libre, choisi par le responsable de secteur pour retrouver ses nids (ex. « Toul-26-3 », proposé automatiquement). Facultatif.",
     "national_code": "Identifiant calculé automatiquement pour la base nationale busards : année, espèce, commune et lettre d'ordre. Rien à saisir.",
     "status": "Étape du suivi : supposé, localisé, jalonné (piquets posés pour repérer le nid), protégé (enclos posé), puis envol des jeunes ou échec.",
     "harvest_precision": "Sans le jour exact de la moisson, notez une date repère et dites si la moisson a eu lieu avant ou après cette date.",
@@ -140,7 +140,7 @@
     "probable": "Comportements d'oiseaux installés : un nid est probablement proche.",
     "certain": "Preuve de reproduction : nourrissage, nid occupé, œufs, poussins ou jeunes volants."
   },
-  "breeding_line": "$label · $index",
+  "breeding_line": "$label · indice $index",
   "list_helps(map)": {
     "sheet_type.NID": "Au moins un œuf ou un poussin a été vu.",
     "sheet_type.CPL": "Un couple fréquente le secteur, mais aucun œuf ni poussin n'a été vu.",

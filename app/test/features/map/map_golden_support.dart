@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_map/flutter_map.dart';
@@ -137,9 +138,9 @@ MapData sampleData({bool fromCache = false}) => MapData(
     obs('PENDING', 48.60, 6.05, species: 'cyaneus', pseudonym: 'obs_alice'),
     obs('LONE', 48.95, 6.40, species: 'aeruginosus'),
     obs('UNK', 48.30, 6.55, species: 'unknown'),
-    obs('S1', 48.62, 6.45, species: 'pygargus'),
-    obs('S2', 48.62, 6.45, species: 'cyaneus'),
-    obs('S3', 48.62, 6.45, species: 'maillardi'),
+    obs('S1', 48.62, 6.62, species: 'pygargus'),
+    obs('S2', 48.62, 6.62, species: 'cyaneus'),
+    obs('S3', 48.62, 6.62, species: 'maillardi'),
     obs('X1', 48.50, 5.85),
     obs('X2', 48.50, 5.85, species: 'cyaneus'),
   ],
@@ -160,6 +161,53 @@ MapData sampleData({bool fromCache = false}) => MapData(
   fetchedAt: DateTime.utc(2026, 6, 14, 16, 20),
   fromCache: fromCache,
 );
+
+MapData denseData() {
+  final random = math.Random(7);
+  const species = [
+    'pygargus',
+    'cyaneus',
+    'aeruginosus',
+    'pygargus',
+    'macrourus',
+    'pygargus',
+    'cyaneus',
+    'unknown',
+  ];
+  double spread(double center, double span) =>
+      center + (random.nextDouble() - 0.5) * span;
+  return MapData(
+    observations: [
+      for (var i = 0; i < 105; i++)
+        obs(
+          'D$i',
+          spread(48.69, 0.9),
+          spread(6.18, 0.9),
+          species: species[i % species.length],
+          pseudonym: i % 11 == 0 ? 'obs_alice' : 'obs_bruno',
+        ),
+    ],
+    nests: [
+      for (var i = 0; i < 6; i++)
+        nest(
+          'DN$i',
+          spread(48.69, 0.9),
+          spread(6.18, 0.9),
+          status: const [
+            'protected',
+            'suspected',
+            'located',
+            'marked',
+            'protected',
+            'fledged_cleared',
+          ][i],
+          species: species[i],
+        ),
+    ],
+    sectors: const [],
+    fetchedAt: DateTime.utc(2026, 6, 14, 16, 20),
+  );
+}
 
 class MapScenario {
   const MapScenario({
@@ -196,6 +244,7 @@ Widget mapApp(
     ),
     onlineProvider.overrideWith((ref) => Stream.value(scenario.online)),
     syncStatusProvider.overrideWith((ref) => Stream.value(0)),
+    syncRefusedProvider.overrideWith((ref) => Stream.value(0)),
     locationServiceProvider.overrideWithValue(
       FakeLocationService(
         position: const GeoFix(lat: 48.70, lon: 5.90, accuracyM: 900),
@@ -242,6 +291,7 @@ Widget joinApp(
         ),
         onlineProvider.overrideWith((ref) => Stream.value(true)),
         syncStatusProvider.overrideWith((ref) => Stream.value(0)),
+        syncRefusedProvider.overrideWith((ref) => Stream.value(0)),
         locationServiceProvider.overrideWithValue(
           FakeLocationService(position: position),
         ),

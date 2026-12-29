@@ -151,7 +151,6 @@ void main() {
       await setOnline(tester, false);
       await tapQa(tester, 'obs_detail.photo.0');
       await waitFor(tester, byQa('photo_viewer.screen'));
-      await tapQa(tester, 'photo_viewer.more');
       await tapQa(tester, 'photo_viewer.report');
       await sendReport(tester, 'inappropriate');
       await waitFor(tester, byQa('report.done'));

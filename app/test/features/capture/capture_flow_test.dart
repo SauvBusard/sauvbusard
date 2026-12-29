@@ -312,7 +312,7 @@ void main() {
     expect(_qa(CaptureKeys.nestLikelyHint), findsNothing);
     expect(
       find.textContaining(
-        'Vu en période de nidification · 1',
+        'Vu en période de nidification · indice 1',
         findRichText: true,
       ),
       findsOneWidget,
@@ -393,7 +393,7 @@ void main() {
       await _settle(tester);
 
       expect(
-        find.textContaining('Construction du nid · 4', findRichText: true),
+        find.textContaining('Construction du nid · indice 4', findRichText: true),
         findsOneWidget,
       );
       expect(_qa(CaptureKeys.nestLikelyHint), findsOneWidget);

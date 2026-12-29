@@ -145,6 +145,7 @@ String behaviourSemantic(int index) => index >= codes.sensitiveBreedingIndex
     ? t.capture.behaviour_semantic_sensitive(
         index: index,
         label: breedingLabel(index),
+        group: breedingGroupLabel(breedingGroupOf(index)).toLowerCase(),
       )
     : t.capture.behaviour_semantic(index: index, label: breedingLabel(index));
 
@@ -211,7 +212,7 @@ class _Row extends StatelessWidget {
                   Icons.egg_alt_rounded,
                   size: 18,
                   color: muted,
-                  semanticLabel: t.capture.nest_likely_marker,
+                  semanticLabel: breedingGroupLabel(breedingGroupOf(index)),
                 ),
               ),
             Text('$index', style: sb.text.caption.copyWith(color: muted)),

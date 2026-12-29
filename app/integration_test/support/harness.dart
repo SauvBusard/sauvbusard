@@ -146,10 +146,17 @@ Future<void> settle(
 }
 
 String textIn(WidgetTester tester, String key) {
-  final texts = find.descendant(of: byQa(key), matching: find.byType(Text));
+  final texts = find.descendant(
+    of: byQa(key),
+    matching: find.byWidgetPredicate((w) => w is Text || w is SelectableText),
+  );
   return texts
       .evaluate()
-      .map((e) => (e.widget as Text).data ?? (e.widget as Text).textSpan?.toPlainText() ?? '')
+      .map((e) => switch (e.widget) {
+            final Text w => w.data ?? w.textSpan?.toPlainText() ?? '',
+            final SelectableText w => w.data ?? w.textSpan?.toPlainText() ?? '',
+            _ => '',
+          })
       .where((t) => t.isNotEmpty)
       .join(' ');
 }
@@ -498,12 +505,12 @@ Future<void> selectMarkerOnMap(
   await tapQa(tester, 'shell.nav.map');
   await waitFor(tester, byQa('map.view'));
   await focusMap(tester, at, zoom);
-  final direct = byQa('map.marker.$id');
+  final direct = byQa('map.marker.$id').hitTestable();
   final grouped = find.byWidgetPredicate((w) {
     final k = w.key;
     return k is ValueKey<String> &&
         (k.value.startsWith('map.marker.stack.') || k.value.startsWith('map.marker.cell.'));
-  });
+  }).hitTestable();
   final deadline = DateTime.now().add(qaWait());
   while (direct.evaluate().isEmpty && grouped.evaluate().isEmpty) {
     if (DateTime.now().isAfter(deadline)) {

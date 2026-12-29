@@ -596,11 +596,11 @@ Chaque puce est à la fois légende et filtre : marqueur miniature réel + libel
 │ ┌─────────────────────────────────────────────┐ │
 │ │ (BC) Busard cendré                    ✕     │ │ map.popup.close
 │ │ Mâle · indice 1 · 01/06/2026 10:15           │ │
-│ │ par obs_bruno · fiabilité 0,21  ⌖ exacte     │ │
-│ │                          [  Voir la fiche › ]│ │ map.popup.open
+│ │ par obs_bruno · 2 fiables, 1 douteuse        │ │
+│ │ [ Rejoindre ]            [  Voir la fiche › ]│ │ map.popup.join, map.popup.open
 │ └─────────────────────────────────────────────┘ │
 ```
-  (« Score » reste écrit dans le libellé accessible et dans le texte : « Score de fiabilité 0,21 » pour P08 qui cherche « Score ».)
+  (Aucun score de fiabilité : les votes s'écrivent en mots, rien sans vote. Pas de pastille « Position exacte » : toute position est exacte pour un compte actif.)
 - **Avis de cache** (`map.cache_notice`) : puce `infoContainer` sous les puces de période, « Données du 14/06 à 18:20 », appui = actualiser. Hors ligne sans cache : état vide (illustration `illus_offline`) « Carte indisponible hors ligne. Vos saisies restent possibles. » + bouton « Observer ».
 - **Tuiles** : chargement = fond `surfaceSunken` uni (pas de damier), sans animation.
 
@@ -767,8 +767,8 @@ Après enregistrement : retour à l'écran d'origine ; vibration moyenne ; toast
 
 ### 4.10 Visionneuse photo et lecteur vidéo
 
-- Fond `#000000`, barre haute translucide noire 60 % (pas de flou) : ✕ (`photo_viewer.close`), « 2 / 6 », « … » (`photo_viewer.more` → « Signaler » `photo_viewer.report`). Glisser horizontal entre médias, pincer pour zoomer (×4), glisser vers le bas pour fermer.
-- Vidéo (`video_player.*`) : affiche jusqu'à l'appui ; bouton lecture 72 px central ; barre basse : lecture/pause 48, curseur de progression (poignée 24, zone 48), temps Mono « 0:04 / 0:12 », pastille « Sans son » (évite de croire à une panne) ; « … » (`video_player.more`, `video_player.report`) ; ✕ (`video_player.close`). Pas de lecture automatique, pas de boucle.
+- Fond `#000000`, barre haute translucide noire 60 % (pas de flou) : ✕ (`photo_viewer.close`), « 2 / 6 », « Photo n sur N », bouton « Signaler » (`photo_viewer.report`, 48 px). Glisser horizontal entre médias, pincer pour zoomer (×4), double toucher pour passer de ×1 à ×2,5 au point touché, glisser vers le bas pour fermer (la page suit le doigt et s'estompe, sans effet si zoomé ou à deux doigts). Photo en chargement : vignette et indicateur ; échec : « Photo indisponible hors ligne » et « Réessayer » (`photo_viewer.retry`).
+- Vidéo (`video_player.*`) : affiche jusqu'à l'appui ; bouton lecture 72 px central ; barre basse : lecture/pause 48, curseur de progression (poignée 24, zone 48), temps Mono « 0:04 / 0:12 », pastille « Sans son » (évite de croire à une panne) ; « Signaler » (`video_player.report`) ; titre « Vidéo n sur N » ; toucher l'image bascule lecture et pause (`video_player.surface`) ; échec réseau : « Vidéo non téléchargée : reconnectez-vous pour la lire » et « Réessayer » (`video_player.retry`) ; ✕ (`video_player.close`). Pas de lecture automatique, pas de boucle.
 
 ### 4.11 Liste des nids
 

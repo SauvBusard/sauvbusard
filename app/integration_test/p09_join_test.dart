@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:sauvbusard/core/device/location_service.dart';
@@ -22,6 +25,10 @@ void main() {
 
     await qaStep(tester, 'P09.01', 'Détail OBS_BRUNO_PUBLIC puis Rejoindre', () async {
       await openObservationFromMap(tester, ids['OBS_BRUNO_PUBLIC']!, const LatLng(48.699, 5.905));
+      expect(
+        tester.getTopLeft(byQa('obs_detail.join')).dy,
+        lessThan(tester.getTopLeft(byQa('obs_detail.coordinates_copy')).dy),
+      );
       await tapQa(tester, 'obs_detail.join');
       await waitFor(tester, byQa('join.screen'));
       await waitFor(tester, byQa('join.bearing'));
@@ -60,6 +67,32 @@ void main() {
       await expectTextIn(tester, 'obs_detail.precision', contains('Position exacte'));
       await revealQa(tester, 'obs_detail.join');
       await expectTextIn(tester, 'obs_detail.notes', contains('secteur sensible'));
+    });
+    await qaStep(tester, 'P09.05', 'Rejoindre directement depuis l\'aperçu de la carte', () async {
+      await goBack(tester);
+      await waitFor(tester, byQa('map.view'));
+      await selectMarkerOnMap(tester, ids['OBS_BRUNO_PUBLIC']!, const LatLng(48.699, 5.905));
+      await tapQa(tester, 'map.popup.join');
+      await waitFor(tester, byQa('join.screen'));
+      await waitFor(tester, byQa('join.bearing'));
+      await expectTextIn(tester, 'join.distance', matches(RegExp(r'\d')));
+    });
+
+    await qaStep(tester, 'P09.06', 'Rejoindre un nid depuis l\'aperçu de la carte', () async {
+      final dataset = jsonDecode(File('${Directory.current.path}/../qa/seed/dataset.json').readAsStringSync()) as Map<String, dynamic>;
+      final bruno = (dataset['nests'] as List).cast<Map<String, dynamic>>().firstWhere((n) => n['id'] == ids['NEST_BRUNO']);
+      await goBack(tester);
+      await waitFor(tester, byQa('map.view'));
+      await selectMarkerOnMap(
+        tester,
+        ids['NEST_BRUNO']!,
+        LatLng((bruno['lat'] as num).toDouble(), (bruno['lon'] as num).toDouble()),
+        zoom: 16,
+      );
+      await tapQa(tester, 'map.popup.join');
+      await waitFor(tester, byQa('join.screen'));
+      await waitFor(tester, byQa('join.bearing'));
+      await expectTextIn(tester, 'join.distance', matches(RegExp(r'\d')));
     });
     qaFinish();
   });

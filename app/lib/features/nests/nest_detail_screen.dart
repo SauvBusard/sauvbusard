@@ -21,6 +21,7 @@ import '../capture/video_trim_screen.dart';
 import '../community/moderation.dart';
 import '../content_rules.dart';
 import '../community/report_sheet.dart';
+import '../history/history_keys.dart';
 import '../history/history_screen.dart';
 import 'nest_detail_sections.dart';
 import 'nest_lifecycle.dart';
@@ -50,6 +51,27 @@ class NestDetailScreen extends ConsumerWidget {
               context.canPop() ? context.pop() : context.go('/nests'),
           actions: [
             const SyncStatusChip(),
+            if (data != null && canEditNest(me, data.nest))
+              QaId(
+                NestsKeys.detailEdit,
+                child: SbPressable(
+                  semanticLabel: t.nests.detail.edit_button,
+                  excludeChildSemantics: true,
+                  radius: 24,
+                  onTap: () async {
+                    await ref.read(nestActionsProvider).ensureLocal(data);
+                    if (context.mounted) context.push('/nests/$id/edit');
+                  },
+                  child: SizedBox(
+                    width: context.sb.target,
+                    height: context.sb.target,
+                    child: Icon(
+                      Icons.edit_outlined,
+                      color: context.sb.colors.ink,
+                    ),
+                  ),
+                ),
+              ),
             if (data != null && data.nest.authorId != me?.id)
               SbOverflowMenu(
                 qaKey: NestsKeys.detailMore,
@@ -120,15 +142,35 @@ class NestBody extends ConsumerWidget {
       ),
       builder: (_) => _TransitionSheet(target: target),
     );
-    if (result == null) return;
-    await ref
-        .read(nestActionsProvider)
-        .transition(
-          data,
-          target,
-          note: isFailureStatus(target) ? result.note : null,
-          at: result.at,
+    if (result == null || !context.mounted) return;
+    final host = Navigator.of(context, rootNavigator: true).context;
+    final actions = ref.read(nestActionsProvider);
+    final me = ref.read(currentUserProvider);
+    final authority = me != null && hasSectorAuthority(me, data.nest);
+    final previous = await actions.transition(
+      data,
+      target,
+      note: isFailureStatus(target) ? result.note : null,
+      at: result.at,
+    );
+    if (previous == null || !host.mounted) return;
+    final d = t.nests.detail;
+    SbToast.show(
+      host,
+      message: d.status_changed(status: nestStatusLabel(target)),
+      actionLabel: d.undo,
+      qaKey: NestsKeys.toast,
+      actionQaKey: NestsKeys.undo,
+      onAction: () async {
+        final restored = await actions.undoTransition(
+          previous,
+          authority: authority,
         );
+        if (!restored && host.mounted) {
+          SbToast.show(host, message: d.undo_sent, qaKey: NestsKeys.toast);
+        }
+      },
+    );
   }
 
   Future<void> _confirmThenDelete(
@@ -180,6 +222,7 @@ class NestBody extends ConsumerWidget {
     );
     if (!ok || !context.mounted) return;
     final actions = ref.read(nestActionsProvider);
+    final host = Navigator.of(context, rootNavigator: true).context;
     await actions.ensureLocal(data);
     await actions.deleteNest(data.nest.id);
     if (!context.mounted) return;
@@ -189,7 +232,15 @@ class NestBody extends ConsumerWidget {
       actionLabel: d.undo,
       qaKey: NestsKeys.toast,
       actionQaKey: NestsKeys.undo,
-      onAction: () => actions.restoreNest(data.nest.id),
+      onAction: () async {
+        try {
+          await actions.restoreNest(data.nest.id);
+        } on Object {
+          if (host.mounted) {
+            SbToast.show(host, message: d.restore_failed);
+          }
+        }
+      },
     );
     context.go('/nests');
   }
@@ -320,10 +371,10 @@ class NestBody extends ConsumerWidget {
         ref.watch(nestMediaProvider(nest.id)).value ?? const NestMedia();
     final showContact = canSeeFarmerContact(me, nest);
     final actions = ref.read(nestActionsProvider);
+    final pendingIds = ref.watch(pendingNestIdsProvider).value;
+    final pending = pendingIds?.contains(nest.id) ?? false;
     final showHistory =
-        (!data.local ||
-            ref.watch(pendingNestIdsProvider).value?.contains(nest.id) ==
-                false) &&
+        (!data.local || pendingIds?.contains(nest.id) == false) &&
         canOpenHistory(me, nest.authorId);
 
     final syncError = data.syncError;
@@ -341,18 +392,28 @@ class NestBody extends ConsumerWidget {
                   color: sb.colors.onDangerContainer,
                 ),
               ),
-              Text(
-                d.sync_error(
-                  message: syncError == outsideTerritoryCode
-                      ? t.places.refused(
-                          territory: ref.watch(territoryProvider).label,
-                        )
-                      : syncError,
-                ),
-                style: sb.text.bodySmall.copyWith(
-                  color: sb.colors.onDangerContainer,
+              QaId(
+                NestsKeys.detailSyncReason,
+                child: Text(
+                  d.sync_error(
+                    message: syncError == outsideTerritoryCode
+                        ? t.places.refused(
+                            territory: ref.watch(territoryProvider).label,
+                          )
+                        : nestSyncReason(syncError),
+                  ),
+                  style: sb.text.bodySmall.copyWith(
+                    color: sb.colors.onDangerContainer,
+                  ),
                 ),
               ),
+              if (syncError != outsideTerritoryCode)
+                Text(
+                  d.sync_error_code(code: syncError),
+                  style: sb.text.caption.copyWith(
+                    color: sb.colors.onDangerContainer,
+                  ),
+                ),
               if (editable) ...[
                 const SizedBox(height: 12),
                 Align(
@@ -368,15 +429,15 @@ class NestBody extends ConsumerWidget {
             ],
           ),
         ),
-      NestHeader(data: data, now: now),
-      NestMapCard(nest: nest),
+      NestHeader(data: data, now: now, pending: pending),
+      NextStepCard(
+        status: nest.status,
+        transitions: transitions,
+        compact: me != null && hasSectorAuthority(me, nest),
+        onTransition: (s) => _transition(context, ref, s),
+      ),
       NestLifecycleCard(data: data),
-      if (editable)
-        NextStepCard(
-          status: nest.status,
-          transitions: transitions,
-          onTransition: (s) => _transition(context, ref, s),
-        ),
+      NestMapCard(nest: nest),
       LayingGroup(nest: nest),
       VisitsGroup(
         visits: data.visits,
@@ -441,29 +502,33 @@ class NestBody extends ConsumerWidget {
         ),
       ),
       InfoGroups(nest: nest),
-      if (showHistory) HistoryOpenRow(path: '$base/history'),
-      if (data.history.isNotEmpty)
-        SbCard(
-          padding: EdgeInsets.zero,
-          child: SbListRow(
-            qaKey: NestsKeys.history,
-            title: d.history_count(n: data.history.length),
-            chevron: true,
-            onTap: () => showSbSheet<void>(
-              context: context,
-              title: d.history_title,
-              builder: (_) => HistorySheet(events: data.history),
-            ),
-          ),
-        ),
-      if (editable)
-        SbButton(
-          qaKey: NestsKeys.detailEdit,
-          label: d.edit_button,
-          kind: SbButtonKind.tonal,
-          expanded: true,
-          leading: const Icon(Icons.edit_outlined),
-          onPressed: () => _openForm(context, ref, '$base/edit'),
+      if (showHistory || data.history.isNotEmpty)
+        SbFactGroup(
+          qaKey: NestsKeys.detailHistory,
+          title: d.history_section,
+          children: [
+            if (data.history.isNotEmpty)
+              SbListRow(
+                qaKey: NestsKeys.history,
+                title: d.history_status_row(n: data.history.length),
+                leading: const Icon(Icons.timeline_rounded),
+                chevron: true,
+                onTap: () => showSbSheet<void>(
+                  context: context,
+                  title: d.history_title,
+                  builder: (_) => HistorySheet(events: data.history),
+                ),
+              ),
+            if (showHistory)
+              SbListRow(
+                qaKey: HistoryKeys.open,
+                title: t.history.open,
+                subtitle: t.history.open_hint,
+                leading: const Icon(Icons.history_rounded),
+                chevron: true,
+                onTap: () => context.push('$base/history'),
+              ),
+          ],
         ),
       if (editable)
         SbButton(
@@ -488,16 +553,16 @@ class NestBody extends ConsumerWidget {
   }
 }
 
-class _TransitionSheet extends StatefulWidget {
+class _TransitionSheet extends ConsumerStatefulWidget {
   const _TransitionSheet({required this.target});
 
   final String target;
 
   @override
-  State<_TransitionSheet> createState() => _TransitionSheetState();
+  ConsumerState<_TransitionSheet> createState() => _TransitionSheetState();
 }
 
-class _TransitionSheetState extends State<_TransitionSheet> {
+class _TransitionSheetState extends ConsumerState<_TransitionSheet> {
   DateTime? _date;
   String _note = '';
 
@@ -505,7 +570,7 @@ class _TransitionSheetState extends State<_TransitionSheet> {
   Widget build(BuildContext context) {
     final d = t.nests.detail;
     final failure = isFailureStatus(widget.target);
-    final today = DateTime.now();
+    final today = ref.read(clockProvider).now();
     final shown = _date ?? today;
     final isToday =
         shown.year == today.year &&
@@ -547,7 +612,7 @@ class _TransitionSheetState extends State<_TransitionSheet> {
           expanded: true,
           onPressed: () {
             final at = _date == null || isToday
-                ? DateTime.now()
+                ? today
                 : DateTime(
                     shown.year,
                     shown.month,
