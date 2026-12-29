@@ -2,11 +2,10 @@
 
 Date de la recherche : 2026-12-21. Recherche web uniquement. Toute information non confirmée par une source consultée est marquée "non vérifié".
 
-## 1. BUZ'obs et l'écosystème busards.com
+## 1. L'écosystème busards.com
 
 ### Ce qui est vérifié
 
-- Aucune page publique, aucune fiche de store (Google Play interrogé) et aucun guide PDF ne mentionne "BUZ'obs", "Buzobs" ou "BUZobs" (plusieurs recherches web). Le nom, l'éditeur, les plateformes, les écrans, les captures et les specs sont donc **non vérifiés**. L'hypothèse de travail est que BUZ'obs est l'"Appli terrain" de busards.com, ce qui est **non vérifié**.
 - Le site https://busards.com/ existe : "Le site pour les protecteurs des busards". C'est une application web monopage (contenu chargé en JavaScript, "Chargement…"), avec connexion réservée aux utilisateurs enregistrés (connexion par mot de passe ou "Recevoir un lien par courriel"). L'éditeur n'est indiqué ni sur la page d'accueil, ni sur la page Coordination (aucun lien "mentions légales" ni "à propos"). Source : https://busards.com/ , https://busards.com/ressources/coordination
 - Plan du site (menu visible publiquement) :
   - Général : tableau de bord, signaler une observation (/signaler-observation, public), dernières observations, outils, ressources, aide.
@@ -27,7 +26,7 @@ Date de la recherche : 2026-12-21. Recherche web uniquement. Toute information n
 
 ### Points de douleur connus
 
-Aucun retour utilisateur public sur BUZ'obs n'a été trouvé : **non vérifié**. À recueillir par entretien avec des bénévoles. Hypothèses plausibles à tester : connexion obligatoire, interface d'administration lourde, mode hors ligne à confirmer, absence d'export grand public, double saisie papier/numérique.
+Aucun retour utilisateur public sur l'appli terrain de busards.com n'a été trouvé : **non vérifié**. À recueillir par entretien avec des bénévoles. Hypothèses plausibles à tester : connexion obligatoire, interface d'administration lourde, mode hors ligne à confirmer, absence d'export grand public, double saisie papier/numérique.
 
 ## 2. Applications comparables
 
@@ -72,9 +71,9 @@ Enseignements : (a) la valeur de NaturaList tient au hors ligne et à l'écosyst
   Note : 2886 correspond à "Accipiter macrourus" (synonyme de Circus macrourus, même nom vernaculaire) ; utiliser 2884. Les pages INPN HTML 2883 et 2889 affichaient des titres divergents lors de la recherche (rendu peu fiable) : se fier à l'API.
 - **Codes de nidification EBCC / EBBA2** : trois catégories (possible, probable, certain). Liste complète des codes non confirmée par une source ; de mémoire, non vérifié : NB (construction du nid) = probable ; ON (nid occupé), FY (nourrissage de jeunes), NY (nid avec jeunes) = certain. À récupérer sur ebcc.info / documentation EBBA2 avant implémentation. Proposition : mapper les statuts de nid de l'app vers ces codes pour l'export.
 
-## 5. Idées d'amélioration par rapport à BUZ'obs, priorisées
+## 5. Idées d'amélioration par rapport à l'appli terrain de busards.com, priorisées
 
-Hypothèse : BUZ'obs est proche de l'appli terrain de busards.com ; certaines idées peuvent déjà exister (non vérifié).
+Certaines idées peuvent déjà exister dans l'appli terrain de busards.com (non vérifié).
 
 ### Priorité 1 (cœur, MVP)
 
@@ -109,6 +108,6 @@ Hypothèse : BUZ'obs est proche de l'appli terrain de busards.com ; certaines id
 
 ## 6. Limites de cette recherche
 
-- Aucune donnée directe sur BUZ'obs (nom, fonctionnalités, plaintes) : à compléter avec les captures et un entretien utilisateurs.
+- Aucune donnée directe sur l'appli terrain de busards.com (fonctionnalités, plaintes) : à compléter avec les captures et un entretien utilisateurs.
 - Plusieurs pages de busards.com sont rendues côté client et illisibles pour l'outil.
 - Plusieurs caractéristiques des concurrents (licence Observation.org, BirdTrack, ODK, CyberTracker, Epicollect5) restent non vérifiées.
