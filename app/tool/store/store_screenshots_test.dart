@@ -267,10 +267,13 @@ Future<void> _prefs(AppDatabase db, {bool dark = false, bool sun = false}) async
   if (!dark && !sun) await db.kvDao.setPref(prefThemeMode, 'light');
 }
 
-Widget _storeTiles(Basemap basemap) => TileLayer(
-  tileProvider: CachedTileProvider(basemap == Basemap.ortho ? 'ortho' : 'plan', tilesDir, missingFile),
-  urlTemplate: 'stub://{z}/{x}/{y}',
-  maxNativeZoom: basemap == Basemap.ortho ? 18 : 19,
+Widget _storeTiles(Basemap basemap) => Builder(
+  builder: (context) => TileLayer(
+    tileProvider: CachedTileProvider(basemap == Basemap.ortho ? 'ortho' : 'plan', tilesDir, missingFile),
+    urlTemplate: 'stub://{z}/{x}/{y}',
+    maxNativeZoom: basemap == Basemap.ortho ? 18 : 19,
+    retinaMode: RetinaMode.isHighDensity(context),
+  ),
 );
 
 List<Override> _mapOverrides() => [
@@ -400,8 +403,8 @@ Future<void> _nest(
     sheetType: 'NID',
     nestType: 'birth',
     status: status,
-    lat: 48.69123,
-    lon: 6.18456,
+    lat: 48.4742,
+    lon: 6.0950,
     authorId: Value(testUser.id),
     authorPseudonym: const Value('obs_alice'),
     localCode: Value(code),

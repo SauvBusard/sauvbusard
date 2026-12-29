@@ -52,11 +52,12 @@ class CachedTileProvider extends TileProvider {
 
   @override
   ImageProvider getImage(TileCoordinates c, TileLayer options) {
-    final id = '$layer ${c.z} ${c.x} ${c.y}';
+    final z = c.z + options.zoomOffset.round();
+    final id = '$layer $z ${c.x} ${c.y}';
     final cached = _bytes[id];
     if (cached != null) return MemoryImage(cached);
     final ext = layer == 'ortho' ? 'jpg' : 'png';
-    final file = File('$dir/$layer/${c.z}/${c.x}/${c.y}.$ext');
+    final file = File('$dir/$layer/$z/${c.x}/${c.y}.$ext');
     if (file.existsSync()) {
       return MemoryImage(_bytes[id] = file.readAsBytesSync());
     }
