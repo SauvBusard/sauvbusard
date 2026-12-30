@@ -381,6 +381,7 @@ class SbMediaStrip extends StatelessWidget {
     this.videoLimitLabel,
     this.photoLimitReached = false,
     this.videoLimitReached = false,
+    this.showVideo = true,
     this.hint,
     this.photoAddQaKey,
     this.videoAddQaKey,
@@ -402,6 +403,7 @@ class SbMediaStrip extends StatelessWidget {
   final String? videoLimitLabel;
   final bool photoLimitReached;
   final bool videoLimitReached;
+  final bool showVideo;
   final String? hint;
   final String? photoAddQaKey;
   final String? videoAddQaKey;
@@ -612,16 +614,18 @@ class SbMediaStrip extends StatelessWidget {
                   photoAddQaKey,
                   photoLimitQaKey,
                 ),
-                const SizedBox(width: 8),
-                add(
-                  Icons.videocam_outlined,
-                  videoLabel,
-                  onAddVideo,
-                  videoLimitReached,
-                  videoLimitLabel,
-                  videoAddQaKey,
-                  videoLimitQaKey,
-                ),
+                if (showVideo) ...[
+                  const SizedBox(width: 8),
+                  add(
+                    Icons.videocam_outlined,
+                    videoLabel,
+                    onAddVideo,
+                    videoLimitReached,
+                    videoLimitLabel,
+                    videoAddQaKey,
+                    videoLimitQaKey,
+                  ),
+                ],
                 for (var i = 0; i < items.length; i++) ...[
                   const SizedBox(width: 8),
                   thumb(i, items[i]),

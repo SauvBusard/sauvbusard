@@ -2,7 +2,7 @@
 
 Mise à jour du 2026-12-23 : plus aucune position n'est floutée (accès sécurisé par la carte d'adhérent LPO). Les mentions résiduelles de mailles floutées dans les maquettes sont historiques ; la source de vérité est `docs/architecture.md` §5.
 
-Contrat de la tâche T39. Le site `web/` (Svelte 5, Vite, TypeScript) devient **l'application de bureau complète** de SauvBusard. L'app Flutter n'est plus publiée sur le web : elle reste Android et iOS (Linux desktop pour la QA seulement). Système de design, budgets et dépendances : `docs/design/web.md`. Contrat technique : `docs/architecture.md` §8.5 et §16, `docs/api/openapi.yaml`. Scénarios : `docs/qa/parcours.md` P16, P17, P32, P34, P35 à P47.
+Contrat de la tâche T39. Le site `web/` (Svelte 5, Vite, TypeScript) devient **l'application de bureau complète** de SauvBusard. L'app Flutter reste Android et iOS (Linux desktop pour la QA) ; elle est aussi publiée sur le web à `https://app-bird.bb-bbb.com` (origine propre, distincte du site), uniquement pour les téléphones Android trop anciens pour le store (usage terrain hors ligne), pas comme produit de bureau. Système de design, budgets et dépendances : `docs/design/web.md`. Contrat technique : `docs/architecture.md` §8.5 et §16, `docs/api/openapi.yaml`. Scénarios : `docs/qa/parcours.md` P16, P17, P32, P34, P35 à P47.
 
 ## 1. Pour qui, pour quoi
 
@@ -191,7 +191,7 @@ Contrat exact : `docs/architecture.md` §8.5. Résumé des décisions :
 
 ### 5.1 Un seul modèle pour tous
 
-Tout utilisateur du site se connecte avec `session: "web"` : jeton d'accès (15 min) **en mémoire de l'onglet seulement**, jeton de rafraîchissement dans le cookie `sb_refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`). Rien dans `localStorage` ni `sessionStorage` qui permette d'agir au nom de l'utilisateur. L'app Flutter web et son jeton en `localStorage` disparaissent.
+Tout utilisateur du site se connecte avec `session: "web"` : jeton d'accès (15 min) **en mémoire de l'onglet seulement**, jeton de rafraîchissement dans le cookie `sb_refresh` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`). Rien dans `localStorage` ni `sessionStorage` qui permette d'agir au nom de l'utilisateur. L'ancienne app Flutter web de bureau et son jeton en `localStorage` disparaissent ; la version `app-bird.bb-bbb.com` pour vieux téléphones est la même app que sur mobile, sur une origine séparée de celle du site, et n'est pas concernée par cette règle de bureau.
 
 ### 5.2 Durées
 

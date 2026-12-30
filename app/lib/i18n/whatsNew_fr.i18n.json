@@ -7,6 +7,12 @@
   "discover": "Découvrir",
   "close": "Fermer",
   "versions": {
+    "v0_2_11": {
+      "items": [
+        "Téléphones trop anciens pour les boutiques : SauvBusard s'ouvre aussi dans Chrome, à l'adresse app-bird.bb-bbb.com. Saisies, photos, carte et exports fonctionnent, les vidéos ne sont pas disponibles."
+      ],
+      "store": "SauvBusard s'ouvre aussi dans Chrome pour les téléphones trop anciens pour les boutiques : saisies, photos, carte et exports, sans les vidéos."
+    },
     "v0_2_10": {
       "items": [
         "Carte : le fond (plan ou photo) est net sur les écrans haute définition, plus de rendu flou, y compris dans les aperçus de position et les fiches."

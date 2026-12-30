@@ -9,7 +9,7 @@ Parcours de bout en bout, joués comme par un humain (appui, saisie, glisser), a
 - **app** : Flutter `integration_test` sur Linux desktop (`xvfb-run`), faux matériel, serveur local réel.
 - **web** : application web de bureau `web/` (build statique, `VITE_API_URL` du serveur QA, `VITE_QA=true`, snapshot produit depuis la même base seedée) pilotée par Playwright dans Chromium, fenêtre **1440 × 900**, souris et clavier réels (`click`, `dblclick`, `hover`, `mouse.move`/`down`/`up` pour les glissers, `keyboard.press`, `pressSequentially` ; `fill` n'est permis que pour coller un texte long). Les étapes marquées « (1024) » ou « (390) » changent la fenêtre en 1024 × 768 ou 390 × 844. Les étapes vidéo (P41) tournent dans le projet `web-chrome` (Google Chrome stable : H.264 dans WebCodecs et `<video>`). Les scénarios web s'exécutent dans l'ordre numérique sur une seule base seedée : une étape qui dépend d'une précédente le dit.
 - **serveur** : tests d'intégration `server/tests/*.rs` (`cargo test`), sans capture ; la colonne testid cite le test. Pour les règles que seule l'API peut prouver (toutes les routes, horloge injectée).
-- La cible **web-app** (app Flutter compilée pour le navigateur) est retirée avec la publication web de l'app : les étapes qu'elle couvrait sont reprises sur le bureau (P01, P02, P28, P33 → P36 et P44 ; P08 → P37 ; P27 → P41 ; fumée P00 → P35 étape 1).
+- **web-app** : l'application Flutter compilée pour le navigateur (`app/tool/build_web.sh --base-href /`, `BUSARD_QA=true`, sans faux matériel), servie à la racine par `qa/static-server.mjs` avec les en-têtes de sécurité lus dans `deploy/app/Caddyfile` (même CSP qu'en production, `connect-src` ouvert à l'API du serveur QA), pilotée par Playwright dans Chromium avec le profil mobile Pixel 7 (412 × 915). Vrais capteurs du navigateur : géolocalisation accordée par le test (48,68 ; 5,89 ; ± 8 m), sélecteur de fichiers pour la photo, horloge réelle, tuiles simulées au niveau réseau. Seul le scénario P89 la joue ; les autres parcours de l'app restent sur la cible app (Linux).
 
 ### Clés
 
@@ -1722,6 +1722,24 @@ Une étape par piste à valider de l'audit ; les étapes 1 et 2 échouent sans l
 | 2 | Douze paires d'envois simultanés `POST /photos` avec le même `id` par deux auteurs différents | Exactement un 201 et un 403 par paire ; la ligne et le fichier stocké sont ceux du gagnant | `server/tests/media_photos.rs` `concurrent_uploads_of_one_id_never_overwrite_another_authors_file` |
 | 3 | MCP : `create_observation`, `add_chick`, `restore_nest` sans `confirm` ; puis avec `confirm: true` ; `get_observation` d'une fiche avec notes | Sans `confirm` : aperçu, aucune requête d'écriture ; avec : requête envoyée ; le résultat de lecture commence par l'avertissement « Contenu saisi par un membre » | `mcp/test/write.test.ts` |
 
+### P89 App terrain sur le web (téléphones anciens) — web-app
+
+Parcours d'une seule session de navigateur, sur la base seedée. Le scénario échoue au moindre message d'erreur de la console, exception de page ou violation de CSP (`securitypolicyviolation`), hors les échecs réseau voulus des étapes 5 à 6, les réponses 401 (le serveur QA expire le jeton d'accès en 5 s, l'app le renouvelle) et les avertissements du pilote GL de Chromium (rendu logiciel).
+
+| # | Action | Attendu | Clé |
+|---|---|---|---|
+| 1 | Ouvrir la racine | Écran de connexion ; le service worker est `activated` ; l'adresse reste `/` | `auth.login.screen` |
+| 2 | Se connecter avec `obs_alice` | Bienvenue du premier lancement (le navigateur n'a rien mémorisé), « Plus tard » ; puis carte affichée, puce « Filtres » qui annonce « Observations : » avec son total (le libellé accessible de la puce remplace la clé `map.count`, absorbée par le bouton sur le web), synchro « À jour » lue sur `shell.sync_now` (le libellé `sync.status` y est absorbé de même) | `tutorial.welcome`, `tutorial.welcome.later`, `shell.nav.map`, `map.view`, `shell.sync_now` |
+| 3 | « + Observation » : position du navigateur (± 8 m), espèce Busard cendré, notes, photo choisie dans le sélecteur de fichiers puis validée dans l'éditeur ; le bouton d'ajout de vidéo n'existe pas | Pastille de position « GPS ± 8 m » ; vignette de la photo ; l'ajout de photo est visible, l'ajout de vidéo n'existe pas et le compteur ne parle que de photos (« 1 / 6 photos ») | `capture.fab`, `capture.screen`, `capture.location.summary`, `capture.species.option.pygargus`, `capture.notes`, `capture.photo.add`, `capture.video.add` (absent), `capture.photo.source.gallery`, `photo_editor.screen`, `photo_editor.done_bar`, `capture.photo.thumb.0` |
+| 4 | Enregistrer | « Observation enregistrée », puis synchro « À jour » ; l'API rend l'observation d'`obs_alice` avec 1 photo | `capture.save`, `capture.saved`, `shell.sync_now` |
+| 5 | Couper le réseau du navigateur puis recharger la page | L'application démarre depuis le service worker sans réseau, toujours connectée (aucun écran de connexion), puce de synchro « Hors ligne » | `shell.nav.map`, `auth.login.screen` (absent), `shell.sync_now` |
+| 6 | Hors ligne : créer une observation (espèce, notes) et l'enregistrer, puis ouvrir Saisies | « Observation enregistrée » ; bandeau « 1 saisie sur le téléphone, pas encore envoyée » ; le serveur ne la connaît pas | `capture.fab`, `capture.save`, `capture.saved`, `shell.nav.mine`, `mine.unsent_banner` |
+| 7 | Rétablir le réseau | Le bandeau disparaît, synchro « À jour » ; l'API rend la deuxième observation | `mine.unsent_banner` (absent), `shell.sync_now` |
+| 8 | Réglages, « Télécharger mes données » | Le navigateur télécharge `sauvbusard-export.json` : JSON dont `user.pseudonym` vaut `obs_alice` et dont les observations contiennent celle de l'étape 6 | `shell.nav.settings`, `settings.export_data` |
+| 9 | Fin du parcours | Aucune erreur de console, aucune exception de page, aucune violation de CSP | — |
+
+Toutes les étapes sont automatisées. Hors du scénario, sur appareil réel (Android 6 à 9, Chrome 96 à 108) : appareil photo (le sélecteur ouvre l'appareil photo ou la galerie selon le téléphone), installation à l'écran d'accueil, mise à jour de la version après un déploiement (le nouveau service worker attend la fermeture des onglets) ; à jouer à la main avant chaque publication du site.
+
 ## 2. Clés transverses
 
 `shell.nav.map`, `shell.nav.mine`, `shell.nav.nests`, `shell.nav.stats`, `shell.nav.settings`, `shell.offline_banner`, `shell.sync_badge`, `shell.sync_now`, `sync.status`, `sync.conflict_notice`, `file.saved`, `file.save_failed`, `file.save_failed.retry`, `capture.fab`. Réglages : `settings.logout`, `settings.export_data`, `settings.delete_account`, `settings.public_profile` (admin), `settings.remember_last`, `settings.theme.dark`, `settings.sun_mode`, `settings.privacy_policy`, `settings.about`.
@@ -1741,17 +1759,17 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Connexion, déconnexion, erreurs d'auth | P01, P02, P21, P36, P87 |
 | Rafraîchissement et expiration de session (web : 24 h, « Rester connecté » 30 jours) | P21, P36 |
 | Brouillon de saisie conservé à la fermeture, repris, abandonné sur confirmation | P03 |
-| Point GPS | P03, P09 |
+| Point GPS | P03, P09, P89 |
 | Point choisi ou déplacé sur la carte | P05, P21 |
 | Photo appareil + retouche | P03 |
-| Photo galerie, retrait de photo | P05 |
+| Photo galerie, retrait de photo | P05, P89 |
 | Retrait EXIF | P03 |
 | Date/heure, date future signalée sur la pastille | P03, P21 |
 | Espèce, sexe, comportement, marquage, mélanique, effectif, notes | P03, P04, P07 |
 | Valeurs par défaut, derniers choix | P04 |
 | Validation des champs | P21 |
 | Indication de sensibilité | P03, P09 |
-| Hors ligne et synchronisation | P06, P21, P22 |
+| Hors ligne et synchronisation | P06, P21, P22, P89 |
 | Conflit dernière écriture gagnante | P22 |
 | Modifier / supprimer ses observations | P06, P07 |
 | Carte : légende, couches, filtres, fonds (vignette en un appui, choix mémorisé), période et secteurs dans la légende, position | P08 |
@@ -1783,7 +1801,7 @@ Clés présentes dans l'app et exercées indirectement ou par plusieurs scénari
 | Jetons d'accès personnels : création avec réauthentification, liste, usage, expiration, révocation, limite de 5 ; portées `read` (snapshot, lectures en direct) et `write` (contenu du membre avec ses droits ordinaires, `If-Match`, sans droits 2FA, jamais le compte ni l'administration, limite de débit, journal `token_write`) | P53 |
 | Données réservées aux membres validés : aucune donnée anonyme, compte en attente, jeton Bearer sur chaque fichier, session expirée, compte suspendu, hors ligne, effacement à la déconnexion, jetons d'accès (lecture seule par défaut, portée « modification » sur option, avertissement, écriture réelle journalisée) | P54 |
 | Atelier SQL : complétion, schéma, graphe, exports, partage, limites, historique, requêtes enregistrées, fichier local | P17 |
-| Export RGPD | P18 |
+| Export RGPD | P18, P89 |
 | Suppression de compte | P19 |
 | Rôles | P20 |
 | Thème, accessibilité | P23 |

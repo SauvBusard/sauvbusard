@@ -1,5 +1,7 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 class AppConfig {
   const AppConfig({
     this.apiBaseUrl = 'http://localhost:8787',
@@ -11,7 +13,7 @@ class AppConfig {
   factory AppConfig.fromEnvironment() {
     const artifacts = String.fromEnvironment('QA_ARTIFACTS_DIR');
     String? dir = artifacts.isEmpty ? null : artifacts;
-    dir ??= Platform.environment['QA_ARTIFACTS_DIR'];
+    if (!kIsWeb) dir ??= Platform.environment['QA_ARTIFACTS_DIR'];
     return AppConfig(
       apiBaseUrl: const String.fromEnvironment(
         'BUSARD_API_URL',

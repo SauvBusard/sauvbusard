@@ -62,7 +62,7 @@ export function parseParcours(text) {
         const keys = [...cells[cells.length - 2].matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((t) => KEY_SHAPE.test(t))
         current.steps.push({ id: `${current.id}.${cells[1].replace(/^\d+/, (d) => d.padStart(2, '0'))}`, keys })
         const isWeb = current.targets.includes('web')
-        const isApp = current.targets.includes('app')
+        const isApp = current.targets.includes('app') || current.targets.includes('web-app')
         for (const k of keys) {
           if (isApp) appKeys.add(k)
           if (isWeb) webKeys.add(k)
@@ -142,7 +142,7 @@ export function checkCoverage({ parcoursText, root, allowMissingTests = false, o
   const missing = []
   for (const s of parcours.scenarios) {
     const wantsApp = s.targets.includes('app') && only !== 'web'
-    const wantsWeb = s.targets.includes('web') && only !== 'app'
+    const wantsWeb = (s.targets.includes('web') || s.targets.includes('web-app')) && only !== 'app'
     for (const step of s.steps) {
       if (s.exempt.has(step.id)) continue
       if (wantsApp && !steps.app.has(step.id)) missing.push(`(3) étape ${step.id} sans qaStep dans app/integration_test`)

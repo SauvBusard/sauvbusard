@@ -10,7 +10,7 @@ Flutter 3.50 (fvm), Rust 1.100, Node 24 + pnpm, `xvfb-run`, GTK 3, clang, cmake,
 
 ```bash
 rtk qa/run.sh                 # tout : app (Linux desktop), web (site de bureau)
-rtk qa/run.sh --only app      # ou web
+rtk qa/run.sh --only app      # ou web, ou web-app (app Flutter compilée pour le navigateur, P89)
 rtk qa/run.sh --scenario P12  # un parcours (filtre transmis à flutter test --plain-name et à playwright --grep)
 ```
 

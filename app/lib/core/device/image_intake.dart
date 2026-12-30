@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:busard_media/busard_media.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
 import '../db/daos.dart';
 import '../diagnostics/diagnostic_journal.dart';
@@ -201,7 +203,23 @@ class PhotoIntake {
     }
   }
 
+  Future<PickedPhoto> _processWeb(String path, String name) async {
+    final bytes = await XFile(path).readAsBytes();
+    if (bytes.isEmpty) {
+      throw const ImageIntakeException(ImageIntakeReason.empty, detail: 'size=0');
+    }
+    final format = sniffImageFormat(bytes);
+    if (format == 'pdf' || format == 'text') {
+      throw ImageIntakeException(ImageIntakeReason.notAnImage, format: format, detail: 'size=${bytes.length}');
+    }
+    if (bytes.length > maxRawBytes) {
+      throw ImageIntakeException(ImageIntakeReason.tooLarge, format: format, detail: 'size=${bytes.length}');
+    }
+    return PickedPhoto(bytes: bytes, name: name);
+  }
+
   Future<PickedPhoto> _process(String path, String name) async {
+    if (kIsWeb) return _processWeb(path, name);
     final file = File(path);
     final length = await _settledLength(file);
     if (length == 0) {

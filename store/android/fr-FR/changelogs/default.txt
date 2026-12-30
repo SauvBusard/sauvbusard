@@ -1,1 +1,1 @@
-Carte plus nette sur les écrans haute définition : le plan et la photo aérienne ne sont plus flous, sur la carte comme dans les aperçus de position et les fiches.
+SauvBusard s'ouvre aussi dans Chrome pour les téléphones trop anciens pour les boutiques : saisies, photos, carte et exports, sans les vidéos.

@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
 abstract class FileSaver {
   Future<bool> saveBytes({
@@ -20,6 +22,10 @@ class SystemFileSaver implements FileSaver {
     required Uint8List bytes,
     required String mimeType,
   }) async {
+    if (kIsWeb) {
+      await XFile.fromData(bytes, mimeType: mimeType, name: filename).saveTo(filename);
+      return true;
+    }
     final path = await FlutterFileDialog.saveFile(
       params: SaveFileDialogParams(
         data: bytes,
