@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1497,7 +1497,7 @@ class MediaGroup extends ConsumerWidget {
             ),
           ),
         ),
-      if (editable && !videoLimit)
+      if (editable && !videoLimit && !kIsWeb)
         _MediaAddTile(
           qaKey: NestsKeys.videoAdd,
           icon: Icons.videocam_outlined,

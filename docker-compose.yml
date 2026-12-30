@@ -81,7 +81,7 @@ services:
       S3_BUCKET: ${PHOTO_BUCKET:-sauvbusard-photos}
       S3_ACCESS_KEY: ${SERVICE_PASSWORD_S3KEY}
       S3_SECRET_KEY: ${SERVICE_PASSWORD_64_S3SECRET}
-      CORS_ORIGINS: ${PUBLIC_SITE_URL:-https://bird.bb-bbb.com}
+      CORS_ORIGINS: ${PUBLIC_SITE_URL:-https://bird.bb-bbb.com},${PUBLIC_APP_URL:-https://app-bird.bb-bbb.com}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       DATA_CONTROLLER: ${DATA_CONTROLLER:-LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO)}
@@ -147,10 +147,29 @@ services:
     environment:
       SERVICE_FQDN_WEB_8080: /
       API_UPSTREAM: server:8787
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-https://app-bird.bb-bbb.com}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}
       PUBLIC_SNAPSHOT_URL: ${PUBLIC_SNAPSHOT_URL:-${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}}
       APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
       ANDROID_PLAY_SIGNING_SHA256: ${ANDROID_PLAY_SIGNING_SHA256:-}
+
+  app:
+    build:
+      context: .
+      dockerfile: deploy/app/Dockerfile
+      args:
+        PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+    environment:
+      SERVICE_FQDN_APP_8080: /
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api-bird.bb-bbb.com}
 
 volumes:
   s3-data:

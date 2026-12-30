@@ -31,6 +31,17 @@ export default defineConfig({
   },
   projects: [
     {
+      name: 'web-app',
+      grep: /@web-app/,
+      use: {
+        ...devices['Pixel 7'],
+        baseURL: process.env.QA_WEB_APP_URL ?? 'http://127.0.0.1:8788',
+        permissions: ['geolocation'],
+        geolocation: { latitude: 48.68, longitude: 5.89, accuracy: 8 },
+        launchOptions: chromium.launchOptions
+      }
+    },
+    {
       name: 'web',
       grep: /@web(?![-\w])/,
       use: chromium

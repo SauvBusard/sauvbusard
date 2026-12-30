@@ -1,7 +1,9 @@
 *
 !web
+!app
 !brand/partners
 !deploy/web/Caddyfile
+!deploy/app/Caddyfile
 !deploy/web/well-known.sh
 !docs/api/openapi.yaml
 !docs/ai/sql-guide.md
@@ -14,3 +16,14 @@ web/public/legal.json
 **/.env.*
 web/public/jpegli
 web/wasm/jpegli/test/.dist*
+app/build
+app/.dart_tool
+app/android
+app/ios
+app/linux
+app/test
+app/integration_test
+app/lib/**/*.g.dart
+app/lib/**/*.drift.dart
+app/packages/**/build
+app/packages/**/.dart_tool

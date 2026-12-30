@@ -86,6 +86,7 @@ jobs:
               - 'docker-compose.yml'
               - '**/Dockerfile'
               - '.dockerignore'
+              - 'app/**'
               - 'server/.dockerignore'
               - 'server/Cargo.lock'
               - 'web/pnpm-lock.yaml'
@@ -255,6 +256,29 @@ jobs:
       - run: tool/gen.sh
       - run: flutter build apk --debug --target-platform android-arm64
 
+  app-web:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.x
+          cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/.dart_tool/build
+          key: build-runner-${{ runner.os }}-${{ hashFiles('app/pubspec.lock', 'app/build.yaml', 'app/slang.yaml') }}
+      - run: tool/build_web.sh --base-href / --dart-define=BUSARD_API_URL=https://api.example.test
+
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -348,6 +372,9 @@ jobs:
           - name: web
             context: .
             file: deploy/web/Dockerfile
+          - name: app
+            context: .
+            file: deploy/app/Dockerfile
           - name: backup
             context: deploy/backup
             file: deploy/backup/Dockerfile
@@ -364,7 +391,7 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           push: false
-          load: ${{ matrix.name == 'web' }}
+          load: ${{ matrix.name == 'web' || matrix.name == 'app' }}
           tags: sauvbusard-${{ matrix.name }}:ci
           cache-from: type=gha,scope=smoke-${{ matrix.name }}
           cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope=smoke-{0}', matrix.name) || '' }}
@@ -378,7 +405,19 @@ jobs:
           jq -e '.webcredentials.apps == ["ABCDE12345.org.sauvbusard.app"]' aasa.json
           [ "$(fetch assetlinks.json assetlinks.json)" = "application/json" ]
           jq -e '.[0].relation == ["delegate_permission/common.get_login_creds"] and .[0].target.package_name == "org.sauvbusard.app" and (.[0].target.sha256_cert_fingerprints | length == 2 and .[0] == "96:EB:CC:62:11:7B:63:2D:57:C1:0A:5A:03:76:88:86:51:59:7B:B8:FB:37:04:3E:DA:92:8B:A1:C9:F1:32:2E")' assetlinks.json
+          [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://127.0.0.1:18080/app/nests)" = "308 https://app-bird.bb-bbb.com/" ]
           docker rm -f web
+      - name: Field app served by the app image
+        if: matrix.name == 'app'
+        run: |
+          docker run -d --name app -p 18081:8080 sauvbusard-app:ci
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:18081/healthz || { docker logs app; exit 1; }
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/)" = 200 ]
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/sw.js)" = 200 ]
+          curl -fsS http://127.0.0.1:18081/nests/42 | cmp - <(curl -fsS http://127.0.0.1:18081/index.html)
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/missing.js)" = 404 ]
+          curl -fsSI http://127.0.0.1:18081/ | grep -i "^content-security-policy:.*frame-ancestors 'none'"
+          docker rm -f app
 
   mcp:
     needs: changes
@@ -407,7 +446,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [changes, server, server-test, server-deny, app, app-media, app-android, web, web-duckdb, docker-compose, docker-build, openapi, mcp]
+    needs: [changes, server, server-test, server-deny, app, app-media, app-android, app-web, web, web-duckdb, docker-compose, docker-build, openapi, mcp]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

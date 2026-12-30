@@ -43,8 +43,8 @@
 		reverse_proxy {$API_UPSTREAM:server:8787}
 	}
 
-	redir /app / 308
-	redir /app/* / 308
+	redir /app {$PUBLIC_APP_URL:https://app-bird.bb-bbb.com}/ 308
+	redir /app/* {$PUBLIC_APP_URL:https://app-bird.bb-bbb.com}/ 308
 
 	handle {
 		@page not path_regexp \.[A-Za-z0-9]+$

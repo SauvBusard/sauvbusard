@@ -129,3 +129,14 @@ test('lettered steps are matched with their two-digit id', () => {
   const root = tree({ ...good, 'app/integration_test/p01_test.dart': "qaStep(t, 'P01.01', 'a'); qaBug(t, 'P01.01b', 'x', 'y', () {}); qaStep(t, 'P01.02', 'b');" })
   assert.deepEqual(checkCoverage({ parcoursText: lettered, root }).errors, [])
 })
+
+test('a web-app scenario needs its steps in web/e2e and its keys in app/lib', () => {
+  const text = doc.replace('## 2. Clés transverses', '### P03 Application sur le web — web-app\n\n| # | Action | Attendu | Clé |\n|---|---|---|---|\n| 1 | Ouvrir | Écran | `auth.login.screen` |\n| 2 | Saisir | Champ | `capture.missing.key` |\n\n## 2. Clés transverses').replace('| Site | P02 |', '| Site | P02 |\n| Web | P03 |')
+  const p = parseParcours(text)
+  assert.deepEqual(p.scenarios[2].targets, ['web-app'])
+  const r = checkCoverage({ parcoursText: text, root: tree(good) })
+  assert.ok(r.errors.some((e) => e.includes('capture.missing.key')))
+  assert.ok(r.errors.some((e) => e.includes('P03.01')))
+  const fixed = tree({ ...good, 'app/lib/features/auth/auth_keys.dart': good['app/lib/features/auth/auth_keys.dart'] + " const m = 'capture.missing.key';", 'web/e2e/p03.spec.ts': "step('P03.01', 'a'); step('P03.02', 'b');" })
+  assert.deepEqual(checkCoverage({ parcoursText: text, root: fixed }).errors, [])
+})

@@ -5,17 +5,20 @@ Pile complète (API, photos, sauvegarde, sites) déployée depuis `docker-compos
 | Service | Rôle | Public | Port interne |
 |---|---|---|---|
 | `server` | API Rust (SQLite dans le volume `data`) | `https://api-bird.bb-bbb.com` | 8787 |
-| `web` | Application de bureau Svelte (`/`, build Node/pnpm de `web/`), Caddy sans TLS ; `/app` et `/app/*` redirigent vers `/` | `https://bird.bb-bbb.com` | 8080 |
+| `web` | Application de bureau Svelte (`/`, build Node/pnpm de `web/`), Caddy sans TLS ; `/app` et `/app/*` redirigent vers `PUBLIC_APP_URL` | `https://bird.bb-bbb.com` | 8080 |
+| `app` | App terrain Flutter web installable (build Flutter de `app/` par `app/tool/build_web.sh`, pour les téléphones Android trop anciens pour le store), Caddy sans TLS, `deploy/app/Dockerfile` | `https://app-bird.bb-bbb.com` | 8080 |
 | `s3` | Garage, stockage objet S3 des photos (volume `s3-data`) | non | 3900 |
 | `s3-init` | Initialisation idempotente de Garage (layout, clé, buckets), tâche unique | non | |
 | `db-restore` | Restaure la base depuis la réplique si le volume `data` est vide, tâche unique | non | |
 | `backup` | Litestream : réplique continue de la base SQLite | non | |
 
+L'app terrain est compilée avec `PUBLIC_API_URL` (argument de build du service `app`, `--dart-define=BUSARD_API_URL`) : la changer impose de reconstruire l'image. Elle est servie sur sa propre origine (`PUBLIC_APP_URL`), pour que ses jetons de session en `localStorage` restent isolés de ceux du site ; l'API doit donc autoriser cette origine par CORS (`CORS_ORIGINS` = `PUBLIC_SITE_URL` et `PUBLIC_APP_URL`, déjà câblé dans le compose). Le service worker `/sw.js` met l'app en cache pour l'usage hors ligne ; une nouvelle version s'applique au lancement suivant. Le premier build du service `app` télécharge le SDK Flutter et dure plusieurs minutes de plus.
+
 Le fichier compose ne publie aucun port hôte et ne gère pas le TLS : le proxy Traefik de Coolify termine HTTPS et route par domaine. Le serveur et le conteneur `web` envoient tous deux `Strict-Transport-Security: max-age=31536000` (sans `includeSubDomains`, pour ne pas toucher aux autres sous-domaines de `bb-bbb.com`).
 
 Les envois de vidéos en cours (`MEDIA_UPLOAD_DIR=/data/uploads`) sont écrits sur disque local, dans le volume `data` : ils survivent à un redémarrage du serveur et l'app reprend là où elle s'était arrêtée. Ils ne sont jamais envoyés vers S3 avant validation complète.
 
-Ordre de démarrage garanti par `depends_on` : `s3` (sain) puis `s3-init` (terminé) puis `db-restore` (terminé) puis `server` (sain) puis `backup`. `web` démarre indépendamment (il sert `/legal.json` en relayant `server`, sans bloquer s'il est absent).
+Ordre de démarrage garanti par `depends_on` : `s3` (sain) puis `s3-init` (terminé) puis `db-restore` (terminé) puis `server` (sain) puis `backup`. `web` et `app` démarrent indépendamment (`web` sert `/legal.json` en relayant `server`, sans bloquer s'il est absent).
 
 ## 1. DNS
 
@@ -25,10 +28,11 @@ Coolify tourne derrière le tunnel Cloudflare `home-tunnel` (LXC 104), dont la r
 |---|---|---|
 | `bird.bb-bbb.com` | CNAME (proxifié) | `<id du tunnel>.cfargotunnel.com` |
 | `api-bird.bb-bbb.com` | CNAME (proxifié) | `<id du tunnel>.cfargotunnel.com` |
+| `app-bird.bb-bbb.com` | CNAME (proxifié) | `<id du tunnel>.cfargotunnel.com` |
 
-`cloudflared tunnel route dns home-tunnel <nom>` crée chaque entrée (`sync-domains.py` le fait aussi après un déploiement Coolify). L'API est sur `api-bird` et non `api.bird` : le certificat Cloudflare gratuit ne couvre qu'un niveau de sous-domaine (`*.bb-bbb.com`).
+`cloudflared tunnel route dns home-tunnel <nom>` crée chaque entrée (`sync-domains.py` le fait aussi après un déploiement Coolify). L'API et l'app sont sur `api-bird` et `app-bird`, non `api.bird` et `app.bird` : le certificat Cloudflare gratuit ne couvre qu'un niveau de sous-domaine (`*.bb-bbb.com`).
 
-Sur le réseau local, Technitium résout ces deux noms vers HAProxy (`192.168.1.13`, certificat `*.bb-bbb.com`), qui relaie vers le port 80 de Coolify.
+Sur le réseau local, Technitium résout ces trois noms vers HAProxy (`192.168.1.13`, certificat `*.bb-bbb.com`), qui relaie vers le port 80 de Coolify.
 
 ## 2. Créer la ressource
 
@@ -43,10 +47,11 @@ Dans la ressource, section **Domains** (un champ par service ayant un port expos
 
 - service `server` : `http://api-bird.bb-bbb.com:8787`
 - service `web` : `http://bird.bb-bbb.com:8080`
+- service `app` : `http://app-bird.bb-bbb.com:8080`
 
 En `http://` : le tunnel et HAProxy parlent HTTP à Traefik ; un domaine en `https://` ferait rediriger Traefik vers HTTPS en boucle.
 
-Le suffixe `:8787` / `:8080` est le port interne du conteneur, pas un port public. Le fichier compose déclare `SERVICE_FQDN_SERVER_8787` et `SERVICE_FQDN_WEB_8080` : Coolify pré-remplit un domaine temporaire (sslip.io) pour ces deux services, à remplacer par les domaines ci-dessus. Aucun autre service n'a de domaine.
+Le suffixe `:8787` / `:8080` est le port interne du conteneur, pas un port public. Le fichier compose déclare `SERVICE_FQDN_SERVER_8787`, `SERVICE_FQDN_WEB_8080` et `SERVICE_FQDN_APP_8080` : Coolify pré-remplit un domaine temporaire (sslip.io) pour ces trois services, à remplacer par les domaines ci-dessus. Aucun autre service n'a de domaine.
 
 ## 4. Variables d'environnement
 
@@ -62,8 +67,9 @@ Onglet **Environment Variables**. Coolify génère et conserve entre les déploi
 | `SERVICE_PASSWORD_S3KEY` | générée (32 caractères) | Identifiant de clé S3 ; Garage accepte tout identifiant alphanumérique de 8 caractères ou plus et `s3-init` l'importe. |
 | `SERVICE_PASSWORD_64_S3SECRET` | générée (64 caractères) | Secret de la clé S3. |
 | `DATA_CONTROLLER` | optionnelle | Défaut : « LPO Meurthe-et-Moselle, Meuse, Vosges (association locale LPO) ». |
-| `PUBLIC_SITE_URL` | optionnelle | Défaut `https://bird.bb-bbb.com` ; devient `CORS_ORIGINS`. |
-| `PUBLIC_API_URL` | optionnelle, **build** et exécution | Défaut `https://api-bird.bb-bbb.com` ; compilée dans le site et reprise par l'en-tête `Content-Security-Policy` du conteneur web (`connect-src`, `media-src`). Un changement impose un nouveau build. |
+| `PUBLIC_SITE_URL` | optionnelle | Défaut `https://bird.bb-bbb.com` ; premier élément de `CORS_ORIGINS`. |
+| `PUBLIC_APP_URL` | optionnelle | Défaut `https://app-bird.bb-bbb.com` ; second élément de `CORS_ORIGINS` et cible de la redirection `/app` du site. |
+| `PUBLIC_API_URL` | optionnelle, **build** et exécution | Défaut `https://api-bird.bb-bbb.com` ; compilée dans le site et reprise par l'en-tête `Content-Security-Policy` des conteneurs web et app (`connect-src`, `media-src`). Un changement impose un nouveau build des deux. |
 | `PUBLIC_SNAPSHOT_URL` | optionnelle, **build** et exécution | Défaut `<PUBLIC_API_URL>/snapshot/` ; ajoutée au `connect-src` de la CSP. |
 | `APPLE_TEAM_ID` | optionnelle, **à saisir** (exécution, service `web`) | Identifiant d'équipe Apple à 10 caractères (même valeur que le secret GitHub `APPLE_TEAM_ID`, « Membership details » de `https://developer.apple.com/account`). Au démarrage, le conteneur web écrit `/.well-known/apple-app-site-association` (`{"webcredentials":{"apps":["<APPLE_TEAM_ID>.org.sauvbusard.app"]}}`) : l'app iOS et le site partagent alors les mots de passe enregistrés (`docs/autofill.md`). Vide : fichier absent (404). |
 | `ANDROID_PLAY_SIGNING_SHA256` | optionnelle, **à saisir** (exécution, service `web`) | Empreinte SHA-256 du certificat de signature d'application de Google Play (Play Console > SauvBusard > Test et publication > Intégrité de l'appli > Signature d'application > « Empreinte du certificat SHA-256 », format `AA:BB:…`, plusieurs séparées par des virgules). Ajoutée à `/.well-known/assetlinks.json`, qui contient toujours l'empreinte de la clé d'importation (`96:EB:CC:62:…:32:2E`). Sans elle, l'association site-app ne vaut que pour les APK signés avec la clé d'importation, pas pour les installations depuis Google Play. |
@@ -168,7 +174,8 @@ Mesurer : lancer `deploy/measure-downtime.sh 240` depuis un poste avant de décl
    curl -sS -o /dev/null -w '%{http_code}\n' https://api-bird.bb-bbb.com/api/v1/stats/summary      # 401
    curl -fsS -H "Authorization: Bearer $SAUVBUSARD_TOKEN" https://api-bird.bb-bbb.com/snapshot/manifest.json   # 200 avec un jeton personnel d'un compte actif
    curl -fsSI https://bird.bb-bbb.com/                            # 200 text/html
-   curl -fsSI https://bird.bb-bbb.com/app/                        # 308 vers /
+   curl -fsSI https://bird.bb-bbb.com/app/                        # 308 vers https://app-bird.bb-bbb.com/
+   curl -fsSI https://app-bird.bb-bbb.com/                        # 200 text/html (app terrain)
    curl -fsS https://bird.bb-bbb.com/legal.json                   # contact RGPD relayé depuis l'API
    ```
 
@@ -220,7 +227,7 @@ Les points suivants dépendent de Coolify et n'ont pas pu être exécutés en lo
 ## Annexe : essai local
 
 ```bash
-./deploy/local.sh up -d --build --wait server backup web   # génère deploy/.env.local (ignoré par git)
-# API http://localhost:18787, site http://localhost:18080, S3 http://localhost:13900
+./deploy/local.sh up -d --build --wait server backup web app   # génère deploy/.env.local (ignoré par git)
+# API http://localhost:18787, site http://localhost:18080, app terrain http://localhost:18081 (service `app`), S3 http://localhost:13900
 ./deploy/local.sh down -v
 ```

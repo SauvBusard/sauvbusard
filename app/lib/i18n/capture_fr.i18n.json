@@ -93,6 +93,7 @@
   "video_semantic": "Vidéo de $duration",
   "video_privacy_hint": "Évitez de filmer des personnes ou des plaques ; le son n'est pas conservé.",
   "media_counts": "$photos / $maxPhotos photos · $videos / $maxVideos vidéo",
+  "media_counts_photos": "$photos / $maxPhotos photos",
   "video_error": {
     "title": "La vidéo n'a pas pu être ajoutée",
     "unsupportedPlatform": "L'ajout de vidéo est disponible dans l'app mobile.",

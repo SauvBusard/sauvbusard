@@ -1,0 +1,36 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: {$PUBLIC_API_URL:https://api-bird.bb-bbb.com} https://data.geopf.fr; img-src 'self' data: blob:; media-src 'self' blob: {$PUBLIC_API_URL:https://api-bird.bb-bbb.com}; font-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	}
+
+	header ?Cache-Control "no-cache"
+
+	handle /healthz {
+		respond 200
+	}
+
+	handle {
+		@page not path_regexp \.[A-Za-z0-9]+$
+		rewrite @page /index.html
+		file_server
+	}
+
+	handle_errors {
+		header Cache-Control "no-store"
+		respond "{err.status_code} {err.status_text}" {err.status_code}
+	}
+}

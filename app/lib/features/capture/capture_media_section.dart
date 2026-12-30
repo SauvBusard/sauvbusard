@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:busard_media/busard_media.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -299,16 +300,22 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
           photoLabel: t.capture.photo_add,
           videoLabel: t.capture.video_add,
           removeLabel: t.capture.photo_remove,
-          counts: t.capture.media_counts(
-            photos: photos.length,
-            maxPhotos: maxPhotosPerObservation,
-            videos: videoCount,
-            maxVideos: maxVideosPerObservation,
-          ),
+          counts: kIsWeb
+              ? t.capture.media_counts_photos(
+                  photos: photos.length,
+                  maxPhotos: maxPhotosPerObservation,
+                )
+              : t.capture.media_counts(
+                  photos: photos.length,
+                  maxPhotos: maxPhotosPerObservation,
+                  videos: videoCount,
+                  maxVideos: maxVideosPerObservation,
+                ),
           photoLimitLabel: t.capture.photo_limit(max: maxPhotosPerObservation),
           videoLimitLabel: t.capture.video_limit,
           photoLimitReached: photos.length >= maxPhotosPerObservation,
           videoLimitReached: videoCount >= maxVideosPerObservation,
+          showVideo: !kIsWeb,
           photoAddQaKey: CaptureKeys.photoAdd,
           videoAddQaKey: CaptureKeys.videoAdd,
           photoLimitQaKey: CaptureKeys.photoLimit,
@@ -341,16 +348,17 @@ class _CaptureMediaSectionState extends ConsumerState<CaptureMediaSection> {
             removeQaKey: CaptureKeys.videoSyncRemove,
             onRemove: _controller.removeVideo,
           ),
-        sbQa(
-          CaptureKeys.videoPrivacyHint,
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              t.capture.video_privacy_hint,
-              style: sb.text.caption.copyWith(color: c.inkMuted),
+        if (!kIsWeb)
+          sbQa(
+            CaptureKeys.videoPrivacyHint,
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                t.capture.video_privacy_hint,
+                style: sb.text.caption.copyWith(color: c.inkMuted),
+              ),
             ),
           ),
-        ),
         if (photoError != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),

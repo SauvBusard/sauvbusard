@@ -9,6 +9,7 @@ free_port() {
 API_PORT="${QA_API_PORT:-$(free_port)}"
 GEO_PORT="${QA_GEO_PORT:-$(free_port)}"
 WEB_PORT="${QA_WEB_PORT:-$(free_port)}"
+WEB_APP_PORT="${QA_WEB_APP_PORT:-$(free_port)}"
 API_URL="http://127.0.0.1:$API_PORT"
 profile="${QA_SERVER_PROFILE:-release}"
 export TZ="${QA_TZ:-Europe/Paris}"
@@ -20,7 +21,7 @@ shard="${QA_SHARD:-}"
 allow_missing=()
 
 usage() {
-  echo "usage: qa/run.sh [--only app|web|web-mock] [--scenario <regex>] [--file <name>] [--shard i/N] [--allow-missing-tests]"
+  echo "usage: qa/run.sh [--only app|web|web-mock|web-app] [--scenario <regex>] [--file <name>] [--shard i/N] [--allow-missing-tests]"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -36,7 +37,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$only" in
-  ""|app|web|web-mock) ;;
+  ""|app|web|web-mock|web-app) ;;
   *) usage >&2; exit 2 ;;
 esac
 
@@ -45,7 +46,7 @@ targets=(app web)
 
 if [[ -z "${QA_SKIP_COVERAGE:-}" ]]; then
   coverage_scope=()
-  [[ "$only" == web || "$only" == web-mock ]] && coverage_scope=(--only web)
+  [[ "$only" == web || "$only" == web-mock || "$only" == web-app ]] && coverage_scope=(--only web)
   node "$QA/coverage.mjs" "${coverage_scope[@]}" "${allow_missing[@]}"
 fi
 
@@ -129,7 +130,7 @@ server_env() {
   export AUTH_RATE_LIMIT_PER_MIN=1000
   export PRIVACY_CONTACT_EMAIL=privacy@example.test
   export SUPPORT_CONTACT=support@example.test
-  export CORS_ORIGINS="http://127.0.0.1:$WEB_PORT"
+  export CORS_ORIGINS="http://127.0.0.1:$WEB_PORT,http://127.0.0.1:$WEB_APP_PORT"
   export GEO_API_URL="http://127.0.0.1:$GEO_PORT"
   export RUST_LOG="${RUST_LOG:-info,tower_http::trace::on_response=debug}"
 }
@@ -161,7 +162,8 @@ fresh_server() {
 
 serve_static() {
   local dir="$1" port="$2"
-  node "$QA/static-server.mjs" "$dir" "$port" >>"$run_dir/static.log" 2>&1 &
+  shift 2
+  node "$QA/static-server.mjs" "$dir" "$port" "$@" >>"$run_dir/static.log" 2>&1 &
   pids+=("$!")
   for _ in $(seq 1 40); do
     if curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1; then
@@ -197,6 +199,7 @@ merge_playwright_json() {
 playwright_run() {
   local project="$1" tag="$2" status=0
   local out="${project%-*}"
+  [[ "$project" == web-app ]] && out=web-app
   mkdir -p "$run_dir/$out"
   local grep_args=()
   [[ -n "$scenario" ]] && grep_args=(--grep "$scenario")
@@ -213,6 +216,7 @@ playwright_run() {
       QA_SEED_DIR="$seed_dir" \
       QA_PHOTO_DIR="${PHOTO_DIR:-}" \
       QA_WEB_URL="http://127.0.0.1:$WEB_PORT" \
+      QA_WEB_APP_URL="http://127.0.0.1:$WEB_APP_PORT" \
       pnpm -C "$QA" exec playwright test "$spec" --project="$project" --pass-with-no-tests "${grep_args[@]}" || status=$?
     merge_playwright_json "$part" "$run_dir/$out/playwright.json"
   done
@@ -418,6 +422,28 @@ target_web_mock() {
   playwright_run web-mock '@web-mock'
 }
 
+build_web_app() {
+  if [[ -n "${QA_WEB_APP_DIST:-}" ]]; then
+    rm -rf "$tmp/web-app-dist"
+    cp -r "$QA_WEB_APP_DIST" "$tmp/web-app-dist"
+    return 0
+  fi
+  (
+    cd "$ROOT/app"
+    tool/build_web.sh --base-href / --dart-define=BUSARD_QA=true --dart-define="BUSARD_API_URL=$API_URL"
+  )
+  rm -rf "$tmp/web-app-dist"
+  cp -r "$ROOT/app/build/web" "$tmp/web-app-dist"
+}
+
+target_web_app() {
+  start_fake_geo
+  fresh_server web-app
+  build_web_app
+  PUBLIC_API_URL="$API_URL" serve_static "$tmp/web-app-dist" "$WEB_APP_PORT" --headers-from "$ROOT/deploy/app/Caddyfile"
+  playwright_run web-app '@web-app'
+}
+
 ran=()
 for target in "${targets[@]}"; do
   report_target="${target%-mock}"
@@ -428,6 +454,7 @@ for target in "${targets[@]}"; do
     app) target_app || code=$? ;;
     web) target_web || code=$? ;;
     web-mock) target_web_mock || code=$? ;;
+    web-app) target_web_app || code=$? ;;
   esac
   stop_server
   if [[ ( -n "$scenario" || -n "$shard" ) && ! -f "$run_dir/$report_target/steps.jsonl" && "$code" -eq 0 ]]; then

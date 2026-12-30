@@ -19,6 +19,10 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
             },
           )
         : null,
+    web: DriftWebOptions(
+      sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+      driftWorker: Uri.parse('drift_worker.js'),
+    ),
   );
   final db = AppDatabase(connection);
   ref.onDispose(db.close);

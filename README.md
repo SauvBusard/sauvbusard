@@ -106,8 +106,9 @@ Busard cendré, busard Saint-Martin, busard des roseaux, busard pâle, et « bus
 | iOS | TestFlight | préversions, sur invitation |
 | iOS | IPA des [releases GitHub](https://github.com/SauvBusard/sauvbusard/releases/latest), installée par [SideStore](docs/install/sidestore.md) | **disponible** |
 | Android | APK des [releases GitHub](https://github.com/SauvBusard/sauvbusard/releases/latest), mises à jour par [Obtainium](docs/install/obtainium.md) | **disponible** |
+| Android (ancien) | [version web installable](docs/install/web.md) sur `https://app-bird.bb-bbb.com`, hors ligne | **en ligne** |
 | Android | Google Play | test fermé, sur invitation ; publication publique à venir |
-| Navigateur (bureau) | application de bureau sur [`https://bird.bb-bbb.com`](https://bird.bb-bbb.com) (l'app Flutter n'existe pas sur le web) | **en ligne** |
+| Navigateur (bureau) | application de bureau sur [`https://bird.bb-bbb.com`](https://bird.bb-bbb.com) ; app terrain hors ligne sur [`app-bird.bb-bbb.com`](https://app-bird.bb-bbb.com) pour les vieux téléphones Android | **en ligne** |
 
 L'application est réservée aux membres de l'association : un compte doit être validé par un administrateur (carte d'adhérent LPO) avant d'accéder aux données.
 
